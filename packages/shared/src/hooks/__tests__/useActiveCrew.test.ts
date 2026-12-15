@@ -50,6 +50,29 @@ beforeEach(() => {
 });
 
 describe('useActiveCrew', () => {
+  it('reports its own failure in user words, not the store error, and flags a cached crew as stale', async () => {
+    useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1'), error: 'Invalid invite code' });
+    selectCrew.mockRejectedValue(Object.assign(new Error('x'), { name: 'ApiClientError', status: 0, isNetworkError: true }));
+    const { result } = renderHook(() => useActiveCrew());
+    await waitFor(() => expect(result.current.stale).toBe(true));
+    expect(result.current.error).toBe("You're offline. Check your connection and try again.");
+    expect(result.current.status).toBe('ready');
+  });
+
+  it('hides a raw exception message behind the generic words', async () => {
+    useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1') });
+    selectCrew.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { result } = renderHook(() => useActiveCrew());
+    await waitFor(() => expect(result.current.error).toBe('Something went wrong. Try again.'));
+  });
+
+  it('has no error and is not stale before anything fails', () => {
+    useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1'), error: 'Invalid invite code' });
+    const { result } = renderHook(() => useActiveCrew());
+    expect(result.current.error).toBeNull();
+    expect(result.current.stale).toBe(false);
+  });
+
   it('selects crews[0] when none is active', async () => {
     useCrewStore.setState({ crews: [crew('c1'), crew('c2')] });
     const { result } = renderHook(() => useActiveCrew());

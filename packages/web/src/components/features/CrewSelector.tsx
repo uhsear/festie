@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, useId } from 'react';
 import type { Crew, Festival } from '@festie/shared/types';
 import { festivalLabel, groupCrewsByFestival } from '@festie/shared/utils';
-import { ChevronDown, Plus, LogIn, Users } from 'lucide-react';
+import { ChevronDown, Plus, LogIn, Check } from 'lucide-react';
 import Button from '../ui/Button';
 import { cn } from '@/lib/utils';
 import { useHaptics } from '@/hooks/useHaptics';
@@ -17,6 +17,8 @@ interface CrewSelectorProps {
   /** Printed after the festival so the switcher also says how big the crew is. */
   memberCount?: number;
 }
+
+const memberTotal = (crew: Crew) => crew.memberCount ?? crew.members?.length ?? 0;
 
 export default function CrewSelector({
   crews,
@@ -188,8 +190,16 @@ export default function CrewSelector({
                         : 'text-text-primary hover:bg-bg-card',
                     )}
                   >
-                    {crew.name}
-                    <Users className="ml-2 w-4 h-4 text-text-muted" aria-hidden="true" />
+                    <span className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate">{crew.name}</span>
+                      {memberTotal(crew) > 0 && (
+                        <span className="shrink-0 text-xs font-normal text-text-secondary">
+                          {memberTotal(crew)}
+                          <span className="sr-only"> {memberTotal(crew) === 1 ? 'member' : 'members'}</span>
+                        </span>
+                      )}
+                      {selectedCrewId === crew.id && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                    </span>
                   </button>
                 ));
                 if (!group.label) return <React.Fragment key="unknown">{options}</React.Fragment>;

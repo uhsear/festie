@@ -37,7 +37,8 @@ describe('MembersTab', () => {
   it('renders all member names', () => {
     render(<MembersTab {...makeProps()} />);
     expect(screen.getByText('Alice')).toBeInTheDocument();
-    expect(screen.getByText('Bob (you)')).toBeInTheDocument();
+    expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(screen.getByText('(you)')).toBeInTheDocument();
     expect(screen.getByText('Charlie')).toBeInTheDocument();
   });
 
@@ -185,7 +186,7 @@ describe('MembersTab', () => {
 
   it('marks the current user with (you)', () => {
     render(<MembersTab {...makeProps({ currentUserId: 'u2' })} />);
-    expect(screen.getByText('Bob (you)')).toBeInTheDocument();
+    expect(screen.getByText('(you)')).toBeInTheDocument();
     expect(screen.queryByText('Alice (you)')).not.toBeInTheDocument();
   });
 
@@ -254,5 +255,27 @@ describe('MembersTab safety menu', () => {
     useCrewStore.setState({ activeCrew: null } as never);
     render(<MembersTab {...makeProps()} />);
     expect(screen.queryByRole('button', { name: /^Report or block/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps (you) outside the clamped name and titles the full name', () => {
+    render(<MembersTab {...makeProps()} />);
+    const name = screen.getByText('Bob');
+    expect(name).toHaveClass('line-clamp-2');
+    expect(name.parentElement).toHaveAttribute('title', 'Bob');
+    expect(screen.getByText('(you)')).not.toBe(name);
+  });
+
+  it('renders the tail between the member list and Membership, and Danger zone last', () => {
+    render(<MembersTab {...makeProps({ isOwner: true, currentUserId: 'u1', onLeaveCrew: vi.fn(), onDeleteCrew: vi.fn(), tail: <div data-testid="tail" /> })} />);
+    const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const tail = screen.getByTestId('tail');
+    expect(follows(screen.getByText('Charlie'), tail)).toBe(true);
+    expect(follows(tail, screen.getByRole('heading', { name: 'Membership' }))).toBe(true);
+    expect(follows(screen.getByRole('heading', { name: 'Membership' }), screen.getByRole('heading', { name: 'Danger zone' }))).toBe(true);
+  });
+
+  it('hides the manage actions on an archived festival', () => {
+    render(<MembersTab {...makeProps({ isOwner: true, currentUserId: 'u1', readOnly: true })} />);
+    expect(screen.queryByRole('button', { name: /^Manage/ })).not.toBeInTheDocument();
   });
 });

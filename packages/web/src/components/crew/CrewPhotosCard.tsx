@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCrewStore } from '@festie/shared/stores';
 import { useToast } from '../../lib/toastContext';
@@ -11,6 +11,8 @@ import { inputBase } from '../../lib/styles';
 interface Props {
   crewId: string;
   currentUrl: string | null;
+  /** Archived festival: the album link can be opened but not added, edited or removed. */
+  readOnly?: boolean;
   /** Called after a successful save so the parent can refresh active crew
    *  state — `activeCrew` lives in Zustand (crewStore), not the query cache. */
   onSaved?: () => void | Promise<void>;
@@ -20,13 +22,23 @@ interface Props {
 // (the R2 upload pipeline is deferred). This card stores a single shared-album
 // URL (e.g. Google Photos / Apple shared album) that any crew member can paste;
 // everyone can open it. Server: member-gated PUT /crews/:crewId/photo-album.
-export default function CrewPhotosCard({ crewId, currentUrl, onSaved }: Props) {
+export default function CrewPhotosCard({ crewId, currentUrl, readOnly = false, onSaved }: Props) {
   const { toast, toastError } = useToast();
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState(currentUrl || '');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const updatePhotoAlbum = useCrewStore((s) => s.updatePhotoAlbum);
+  const urlRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+
+  // Move focus into the form on open and back to the card on close, so a keyboard user keeps their place.
+  useEffect(() => {
+    if (editing) urlRef.current?.focus();
+    else if (wasEditing.current) cardRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   // Keep the form in sync if the parent-supplied value changes (e.g. another
   // member/tab saves an album link via socket).
@@ -74,16 +86,19 @@ export default function CrewPhotosCard({ crewId, currentUrl, onSaved }: Props) {
         <p className="text-xs text-text-secondary">
           Paste a shared album link (Google Photos, Apple shared album, etc.) so the crew can view and add photos.
         </p>
-        <input
-          className={`${inputBase} min-h-11`}
-          type="url"
-          inputMode="url"
-          placeholder="https://photos.app.goo.gl/…"
-          aria-label="Shared album URL"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          maxLength={2048}
-        />
+        <label className="block text-xs text-text-muted">
+          Shared album link
+          <input
+            ref={urlRef}
+            className={`${inputBase} min-h-11 mt-1`}
+            type="url"
+            inputMode="url"
+            placeholder="https://photos.app.goo.gl/…"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            maxLength={2048}
+          />
+        </label>
         {!isValid && <p className="text-xs text-[var(--color-text-danger)]">Link must start with https://</p>}
         <div className="flex gap-2">
           <Button
@@ -121,8 +136,10 @@ export default function CrewPhotosCard({ crewId, currentUrl, onSaved }: Props) {
   }
 
   if (!currentUrl) {
+    if (readOnly) return null;
     return (
       <button
+        ref={cardRef}
         type="button"
         onClick={() => setEditing(true)}
         className="w-full py-1.5 px-2 min-h-11 rounded-xl bg-bg-card border border-dashed border-border hover:border-border-light text-left transition-colors cursor-pointer"
@@ -149,7 +166,9 @@ export default function CrewPhotosCard({ crewId, currentUrl, onSaved }: Props) {
           <ExternalLink className="w-4 h-4" aria-hidden="true" />
           Open
         </a>
+        {!readOnly && (
         <button
+          ref={cardRef}
           type="button"
           onClick={() => setEditing(true)}
           className="text-xs text-text-secondary hover:text-text-primary min-h-11 px-1"
@@ -157,6 +176,7 @@ export default function CrewPhotosCard({ crewId, currentUrl, onSaved }: Props) {
         >
           Edit
         </button>
+        )}
       </div>
     </div>
   );

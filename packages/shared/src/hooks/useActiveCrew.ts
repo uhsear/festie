@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isApiClientError, mapErrorToUserMessage } from '../services/errors';
 import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useFestivalStore } from '../stores/festivalStore';
@@ -11,11 +12,22 @@ import {
   type CrewScreenStatus,
 } from '../utils/crewPlan';
 
+const LOAD_FAILED = 'Something went wrong. Try again.';
+
 /**
  * The crew a crew screen shows. Loads the crews once, selects the crew of the selected
  * festival (else the first) when none is open, and reports what to render (skeleton, error card, "No crew yet").
  */
-export function useActiveCrew(): { status: CrewScreenStatus; crew: Crew | null; crews: Crew[]; retry: () => void } {
+export function useActiveCrew(): {
+  status: CrewScreenStatus;
+  crew: Crew | null;
+  crews: Crew[];
+  /** Why this hook's own load failed, in user words (offline, server, generic); null when it has not failed. */
+  error: string | null;
+  /** True when a cached crew is on screen but its refetch failed, so the roster may be out of date. */
+  stale: boolean;
+  retry: () => void;
+} {
   const user = useAuthStore((s) => s.user);
   const crews = useCrewStore((s) => s.crews);
   const crew = useCrewStore((s) => s.activeCrew);
@@ -23,11 +35,12 @@ export function useActiveCrew(): { status: CrewScreenStatus; crew: Crew | null; 
   const festivalId = useFestivalStore((s) => s.currentFestival?.id);
   // Only this hook's own load and select failures count. crewStore.error is also
   // written by createCrew and joinByCode, which must not turn "No crew yet" into an error card.
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const track = useCallback((p: Promise<unknown>) => {
     p.then(
-      () => setFailed(false),
-      () => setFailed(true),
+      () => setFailure(null),
+      // A raw exception message never reaches the screen: only API failures say offline or server.
+      (err: unknown) => setFailure(isApiClientError(err) ? mapErrorToUserMessage(err, LOAD_FAILED) : LOAD_FAILED),
     );
   }, []);
 
@@ -82,10 +95,12 @@ export function useActiveCrew(): { status: CrewScreenStatus; crew: Crew | null; 
       crewCount: crews.length,
       joiningOnly: crews.length > 0 && !openCrewId,
       loading: crewLoading,
-      error: failed ? 'failed' : null,
+      error: failure,
     }),
     crew,
     crews,
+    error: failure,
+    stale: !!crew && failure !== null,
     retry,
   };
 }

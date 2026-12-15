@@ -19,6 +19,7 @@ import CrewPhotosCard from '../components/crew/CrewPhotosCard';
 import CrewInviteBar from '../components/crew/CrewInviteBar';
 import JoinCrewSheet from '../components/crew/JoinCrewSheet';
 import ReformCrewButton from '../components/crew/ReformCrewButton';
+import StaleNote from '../components/crew/StaleNote';
 import CrewTabBar from '../components/crew/CrewTabBar';
 import CrewTabContent from '../components/crew/CrewTabContent';
 import CreateCrewDialog from '../components/crew/CreateCrewDialog';
@@ -32,7 +33,8 @@ import PromptDialog from '../components/ui/PromptDialog';
 import UserPickerDialog from '../components/admin/UserPickerDialog';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { useActiveCrew } from '@festie/shared/hooks';
+import { useActiveCrew, useFestivalReadOnly } from '@festie/shared/hooks';
+import { mapErrorToUserMessage } from '@festie/shared/services/errors';
 import { fetchCrewSettlementPlan } from '@festie/shared/services';
 import { balancesQueryOptions, pollsQueryOptions } from '../hooks/useCrewAttention';
 import {
@@ -69,7 +71,6 @@ export default function CrewView() {
 function CrewViewInner() {
   const user = useAuthStore((state) => state.user);
   const crews = useCrewStore((state) => state.crews);
-  const crewError = useCrewStore((state) => state.loadError);
   const offlineMode = useUIStore((state) => state.offlineMode);
   const activeCrew = useCrewStore((state) => state.activeCrew);
   const selectCrew = useCrewStore((state) => state.selectCrew);
@@ -101,6 +102,7 @@ function CrewViewInner() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [renameError, setRenameError] = useState<string | undefined>();
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinError, setJoinError] = useState<string | undefined>();
   const [sheetCode, setSheetCode] = useState<string | null>(null);
@@ -111,7 +113,8 @@ function CrewViewInner() {
   const [kickTarget, setKickTarget] = useState<CrewMember | null>(null);
   const [transferTarget, setTransferTarget] = useState<CrewMember | null>(null);
 
-  const { status, retry } = useActiveCrew();
+  const { status, retry, error: loadError, stale } = useActiveCrew();
+  const readOnly = useFestivalReadOnly();
   const userId = user?.id;
 
   // Group labels in the crew picker need festival names; crews of every festival load at once.
@@ -250,11 +253,13 @@ function CrewViewInner() {
 
   const submitRename = async (name: string) => {
     if (!activeCrew) return;
+    setRenameError(undefined);
     try {
       await updateCrew(activeCrew.id, { name });
       toast(crewCopy.renamed, 'success');
       setRenameOpen(false);
     } catch (e) {
+      setRenameError(mapErrorToUserMessage(e, "Couldn't rename crew. Try again."));
       toastError(e, "Couldn't rename crew. Try again.");
     }
   };
@@ -318,8 +323,11 @@ function CrewViewInner() {
           crew={activeCrew}
           selector={selector}
           action={
-            isOwner && (
-              <IconButton label="Rename crew" icon={<Pencil className="w-4 h-4" />} onClick={() => setRenameOpen(true)} />
+            isOwner && !readOnly && (
+              <IconButton label="Rename crew" icon={<Pencil className="w-4 h-4" />} onClick={() => {
+                  setRenameError(undefined);
+                  setRenameOpen(true);
+                }} />
             )
           }
         />
@@ -332,7 +340,7 @@ function CrewViewInner() {
 
       {!activeCrew ? (
         status === 'loading' ? (
-          <CrewSkeleton />
+          <CrewSkeleton withSelector={!selector} />
         ) : status === 'joining' ? (
           <Card padding="lg" className="space-y-4">
             <EmptyState
@@ -346,7 +354,7 @@ function CrewViewInner() {
             <EmptyState
               illustration={offlineMode ? 'offline' : 'loadError'}
               title="Couldn't load your crew"
-              description={crewError ?? 'Check your connection, then try again.'}
+              description={loadError ?? 'Something went wrong. Try again.'}
               cta={{ label: 'Try again', onClick: retry }}
             />
           </Card>
@@ -373,6 +381,7 @@ function CrewViewInner() {
             <FreshnessChip surface="crew" />
             <OfflineStatusChip />
           </div>
+          <StaleNote show={stale} onRetry={retry} />
 
           <CrewTabContent
             tab={tab}
@@ -386,16 +395,56 @@ function CrewViewInner() {
             onForceAdd={handleForceAdd}
             onTransferOwnership={handleTransferOwnership}
             onKick={handleKick}
-            onLeaveCrew={handleLeaveCrew}
-            onDeleteCrew={() => setConfirmKind('delete')}
+            onLeaveCrew={readOnly ? undefined : handleLeaveCrew}
+            onDeleteCrew={readOnly ? undefined : () => setConfirmKind('delete')}
+            readOnly={readOnly}
             maxMembers={crew?.maxMembers}
             focusSosUserId={focusSosUserId}
+            membersTail={
+              <section aria-labelledby="crew-setup-heading" className="space-y-4 pt-2">
+                <h3 id="crew-setup-heading" className={sectionHeading}>
+                  Invite and setup
+                </h3>
+                {activeCrew.inviteCode && (
+                  <CrewInviteBar
+                    inviteCode={activeCrew.inviteCode}
+                    crewId={activeCrew.id}
+                    crewName={activeCrew.name}
+                    isOwner={isOwner}
+                    expiresAt={activeCrew.inviteExpiresAt}
+                    memberCount={members.length}
+                    maxMembers={activeCrew.maxMembers}
+                  />
+                )}
+
+                <CrewTotemCard
+                  crewId={activeCrew.id}
+                  totemName={crew?.totem_name ?? null}
+                  totemEmoji={crew?.totem_emoji ?? null}
+                  isOwner={isOwner && !readOnly}
+                  onSaved={() => selectCrew(activeCrew.id)}
+                />
+
+                <CrewPhotosCard
+                  crewId={activeCrew.id}
+                  currentUrl={crew?.photoAlbumUrl ?? null}
+                  readOnly={readOnly}
+                  onSaved={() => selectCrew(activeCrew.id)}
+                />
+
+                <ReformCrewButton
+                  crewId={activeCrew.id}
+                  sourceFestivalId={activeCrew.festivalId}
+                  crewName={activeCrew.name}
+                />
+              </section>
+            }
             findLead={
               <>
                 <CrewFacesRow />
                 {members.length <= 1 && activeCrew.inviteCode && (
                   <Card padding="md" className="space-y-2">
-                    <h2 className="text-base font-bold text-text-primary">{crewCopy.inviteCardTitle}</h2>
+                    <h3 className="text-base font-bold text-text-primary">{crewCopy.inviteCardTitle}</h3>
                     <p className="text-sm text-text-secondary">{crewCopy.inviteCardBody(activeCrew.name)}</p>
                     <CrewInviteBar
                       inviteCode={activeCrew.inviteCode}
@@ -412,52 +461,12 @@ function CrewViewInner() {
                   crewId={activeCrew.id}
                   currentLocation={crew?.homeBaseLocation ?? null}
                   currentTime={crew?.homeBaseTime ?? null}
-                  isOwner={isOwner}
+                  isOwner={isOwner && !readOnly}
                   onSaved={() => selectCrew(activeCrew.id)}
                 />
               </>
             }
           />
-
-          {/* Setup rows (invite, totem, photos, reform) live with Members, as on mobile. */}
-          {tab === 'members' && (
-          <section aria-labelledby="crew-setup-heading" className="space-y-4 pt-2">
-            <h2 id="crew-setup-heading" className={sectionHeading}>
-              Plan and setup
-            </h2>
-            {activeCrew.inviteCode && members.length > 1 && (
-              <CrewInviteBar
-                inviteCode={activeCrew.inviteCode}
-                crewId={activeCrew.id}
-                crewName={activeCrew.name}
-                isOwner={isOwner}
-                expiresAt={activeCrew.inviteExpiresAt}
-                memberCount={members.length}
-                maxMembers={activeCrew.maxMembers}
-              />
-            )}
-
-            <CrewTotemCard
-              crewId={activeCrew.id}
-              totemName={crew?.totem_name ?? null}
-              totemEmoji={crew?.totem_emoji ?? null}
-              isOwner={isOwner}
-              onSaved={() => selectCrew(activeCrew.id)}
-            />
-
-            <CrewPhotosCard
-              crewId={activeCrew.id}
-              currentUrl={crew?.photoAlbumUrl ?? null}
-              onSaved={() => selectCrew(activeCrew.id)}
-            />
-
-            <ReformCrewButton
-              crewId={activeCrew.id}
-              sourceFestivalId={activeCrew.festivalId}
-              crewName={activeCrew.name}
-            />
-          </section>
-          )}
         </div>
       )}
 
@@ -491,6 +500,8 @@ function CrewViewInner() {
         defaultValue={activeCrew?.name ?? ''}
         confirmLabel="Save"
         maxLength={60}
+        error={renameError}
+        onInputChange={() => setRenameError(undefined)}
         onConfirm={submitRename}
       />
       <HandOverDialog

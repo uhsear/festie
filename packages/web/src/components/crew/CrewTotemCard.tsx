@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { crewCopy } from '@festie/shared/utils/crewManage';
 import { useToast } from '../../lib/toastContext';
@@ -37,6 +37,16 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(totemName ?? '');
   const [emoji, setEmoji] = useState(totemEmoji ?? '');
+  const nameRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+
+  // Move focus into the form on open and back to the card on close, so a keyboard user keeps their place.
+  useEffect(() => {
+    if (editing) nameRef.current?.focus();
+    else if (wasEditing.current) cardRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   // Keep the form in sync if the parent-supplied values change (e.g. another
   // tab/user edits the totem and the crew reloads).
@@ -79,25 +89,28 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
           </h3>
           <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={() => setEditing(false)} />
         </div>
-        <div className="space-y-1">
+        <label className="block space-y-1 text-xs text-text-muted">
+          Totem name
           <input
+            ref={nameRef}
             className={`${inputBase} min-h-11`}
             placeholder="Giant inflatable flamingo"
-            aria-label="Totem name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={TOTEM_NAME_MAX}
           />
-        </div>
+        </label>
         <div className="space-y-1">
-          <input
-            className={`${inputBase} min-h-11`}
-            placeholder="Emoji"
-            aria-label="Totem emoji"
-            value={emoji}
-            onChange={(e) => setEmoji(e.target.value)}
-            maxLength={TOTEM_EMOJI_MAX}
-          />
+          <label className="block space-y-1 text-xs text-text-muted">
+            Totem emoji
+            <input
+              className={`${inputBase} min-h-11`}
+              placeholder="Emoji"
+              value={emoji}
+              onChange={(e) => setEmoji(e.target.value)}
+              maxLength={TOTEM_EMOJI_MAX}
+            />
+          </label>
           <p className="text-xs text-text-muted">
             Type an emoji (or a couple) — paste from your keyboard's emoji panel.
           </p>
@@ -115,39 +128,51 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
     );
   }
 
+  const body = (
+    <div className="flex items-center gap-3">
+      {hasTotem ? (
+        <>
+          <span className="text-2xl leading-none flex-shrink-0" aria-hidden="true">
+            {totemEmoji || <Flag className="w-6 h-6" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="type-caption text-text-muted leading-none">
+              Find your crew
+            </p>
+            <p className="text-sm font-bold text-text-primary truncate mt-0.5">{totemName || 'Our totem'}</p>
+          </div>
+        </>
+      ) : (
+        <>
+          <Flag className="w-4 h-4 flex-shrink-0 text-text-muted" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <span className="text-xs text-text-secondary">{crewCopy.addTotem}</span>
+            <p className="text-xs text-text-muted mt-0.5">{crewCopy.totemExplainer}</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+  const frame = `w-full py-2 px-3 min-h-11 rounded-xl bg-bg-card border text-left ${hasTotem ? 'border-accent-aqua/40' : 'border-dashed border-border'}`;
+
+  // Static info is not a control: a disabled button would read as "dimmed, button".
+  if (!isOwner) {
+    return (
+      <div data-testid="crew-totem-card" className={frame}>
+        {body}
+      </div>
+    );
+  }
+
   return (
     <button
+      ref={cardRef}
       type="button"
-      onClick={() => (isOwner ? setEditing(true) : undefined)}
-      disabled={!isOwner}
+      onClick={() => setEditing(true)}
       data-testid="crew-totem-card"
-      className={`w-full py-2 px-3 min-h-11 rounded-xl bg-bg-card border text-left transition-colors ${
-        hasTotem ? 'border-accent-aqua/40' : 'border-dashed border-border hover:border-border-light'
-      } ${isOwner ? 'cursor-pointer' : 'cursor-default'}`}
+      className={`${frame} transition-colors cursor-pointer ${hasTotem ? '' : 'hover:border-border-light'}`}
     >
-      <div className="flex items-center gap-3">
-        {hasTotem ? (
-          <>
-            <span className="text-2xl leading-none flex-shrink-0" aria-hidden="true">
-              {totemEmoji || <Flag className="w-6 h-6" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="type-caption text-text-muted leading-none">
-                Find your crew
-              </p>
-              <p className="text-sm font-bold text-text-primary truncate mt-0.5">{totemName || 'Our totem'}</p>
-            </div>
-          </>
-        ) : (
-          <>
-            <Flag className="w-4 h-4 flex-shrink-0 text-text-muted" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <span className="text-xs text-text-secondary">{crewCopy.addTotem}</span>
-              <p className="text-xs text-text-muted mt-0.5">{crewCopy.totemExplainer}</p>
-            </div>
-          </>
-        )}
-      </div>
+      {body}
     </button>
   );
 }

@@ -27,6 +27,8 @@ const h = vi.hoisted(() => ({
   toast: vi.fn(),
   search: {} as Record<string, unknown>,
   status: undefined as string | undefined,
+  loadError: null as string | null,
+  stale: false,
   retry: vi.fn(),
   confirms: {} as Record<string, { open: boolean; description?: string; onConfirm: () => void }>,
   plan: { balances: [] as { userId: string; balance: number }[], settlements: [], currency: 'USD' },
@@ -108,8 +110,11 @@ vi.mock('../components/ui/skeletons/CrewSkeleton', () => ({
 vi.mock('@festie/shared/hooks', () => ({
   useActiveCrew: () => ({
     status: h.status ?? (storeState.activeCrew ? 'ready' : 'none'),
+    error: h.loadError,
+    stale: h.stale,
     retry: h.retry,
   }),
+  useFestivalReadOnly: () => false,
 }));
 
 vi.mock('../components/crew/CrewFacesRow', () => ({ default: () => <div data-testid="crew-faces" /> }));
@@ -128,9 +133,9 @@ vi.mock('../components/crew/CrewTabBar', () => ({
 
 // CrewTabContent stays real; stub only the tab bodies it composes.
 vi.mock('../components/crew/MembersTab', () => ({
-  default: (props: NonNullable<typeof h.members>) => {
+  default: (props: NonNullable<typeof h.members> & { tail?: React.ReactNode }) => {
     h.members = props;
-    return <div data-testid="MembersTab" />;
+    return <div data-testid="MembersTab">{props.tail}</div>;
   },
 }));
 vi.mock('../components/crew/CreateCrewDialog', () => ({
@@ -243,6 +248,8 @@ describe('CrewView', () => {
     h.search = {};
     h.plan = { balances: [], settlements: [], currency: 'USD' };
     h.status = undefined;
+    h.loadError = null;
+    h.stale = false;
     h.confirms = {};
     h.handOver = null;
     h.members = null;
@@ -302,6 +309,24 @@ describe('CrewView', () => {
     expect(screen.queryByText('No crew yet')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(h.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('prints the hook error on the load-error card, not the store error', () => {
+    h.status = 'error';
+    h.loadError = "You're offline. Check your connection and try again.";
+    setStoreState({ error: 'Invalid invite code' });
+    render(<CrewView />);
+    expect(screen.getByText(h.loadError)).toBeInTheDocument();
+    expect(screen.queryByText('Invalid invite code')).not.toBeInTheDocument();
+  });
+
+  it('shows the saved-data note with Retry above the tabs when a cached crew fails to refresh', () => {
+    h.stale = true;
+    ownerCrew([me]);
+    render(<CrewView />);
+    expect(screen.getByText(/Showing saved data/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.retry).toHaveBeenCalled();
   });
 
   it('shows Create crew and Join with code inside the empty state and opens their prompts', () => {
@@ -599,11 +624,19 @@ describe('CrewView', () => {
     expect(screen.queryByTestId('crew-invite-bar')).not.toBeInTheDocument();
   });
 
-  it('puts the setup block and invite bar on the Members tab', () => {
+  it('puts the setup block and invite bar on the Members tab, inside the tab panel', () => {
     h.search = { tab: 'members' };
     ownerCrew([me, bob]);
     render(<CrewView />);
-    expect(screen.getByTestId('crew-invite-bar')).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).getByTestId('crew-invite-bar')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Invite and setup' })).toBeInTheDocument();
+  });
+
+  it('offers the invite bar on the Members tab of a solo crew', () => {
+    h.search = { tab: 'members' };
+    ownerCrew([me]);
+    render(<CrewView />);
+    expect(within(screen.getByRole('tabpanel')).getByTestId('crew-invite-bar')).toBeInTheDocument();
   });
 
   it('keeps the faces row and invite card off the other tabs', () => {

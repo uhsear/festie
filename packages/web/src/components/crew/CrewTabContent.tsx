@@ -29,6 +29,10 @@ interface CrewTabContentProps {
   maxMembers?: number;
   /** Raiser to aim the Find tab's map at (from an SOS banner or push). */
   focusSosUserId?: string;
+  /** Archived festival: Members hides the owner's manage actions. */
+  readOnly?: boolean;
+  /** Invite and setup rows, rendered inside the Members panel between the list and Membership. */
+  membersTail?: React.ReactNode;
   /** Crew-wide rows (faces, invite, Home Base) that open the Find tab, so the tab bar stays under the header. */
   findLead?: React.ReactNode;
 }
@@ -53,6 +57,8 @@ export default function CrewTabContent({
   onDeleteCrew,
   maxMembers,
   focusSosUserId,
+  readOnly,
+  membersTail,
   findLead,
 }: CrewTabContentProps) {
   return (
@@ -79,6 +85,8 @@ export default function CrewTabContent({
           onLeaveCrew={onLeaveCrew}
           onDeleteCrew={onDeleteCrew}
           maxMembers={maxMembers}
+          readOnly={readOnly}
+          tail={membersTail}
         />
       )}
       {tab === 'find' && (
