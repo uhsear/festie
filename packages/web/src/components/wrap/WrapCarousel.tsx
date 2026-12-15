@@ -99,7 +99,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
   };
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Your wrap cards">
+    <section className="flex flex-col gap-3" aria-roledescription="carousel" aria-label="Your wrap cards">
       <div className="relative">
         <div
           ref={listRef}
@@ -108,12 +108,15 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
           style={layout.desktop ? { paddingInline: `calc(50% - ${layout.width / 2 - sideOverlap(layout.width)}px)` } : undefined}
         >
           {cards.map((card, i) => (
+            // Side posters are a pointer shortcut only; the dots and Previous/Next buttons are the keyboard path.
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
             <div
               key={card.kind}
               role="group"
               aria-roledescription="slide"
               aria-label={`Card ${i + 1} of ${cards.length}`}
-              className="group shrink-0 snap-center transition-[transform,opacity] duration-(--duration-fast)"
+              onClick={layout.desktop && i !== index ? () => goTo(i) : undefined}
+              className={`group shrink-0 snap-center transition-[transform,opacity] duration-(--duration-fast)${layout.desktop && i !== index ? ' cursor-pointer' : ''}`}
               style={
                 layout.desktop
                   ? {
@@ -135,7 +138,8 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
             </div>
           ))}
         </div>
-        {reachedEnd && index === cards.length - 1 && <ConfettiBurst />}
+        {/* Stays mounted once reached: the burst fades out by itself and never replays on a return to the last card. */}
+        {reachedEnd && <ConfettiBurst />}
       </div>
 
       <div className="mx-auto flex w-full max-w-lg flex-wrap items-center justify-center gap-2 px-6">
@@ -150,7 +154,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
             <button
               key={card.kind}
               type="button"
-              aria-label={`Card ${i + 1} of ${cards.length}`}
+              aria-label={`${card.kicker}, card ${i + 1} of ${cards.length}`}
               aria-current={i === index ? 'true' : undefined}
               onClick={() => goTo(i)}
               className="min-h-11 min-w-11 flex items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"

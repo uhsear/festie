@@ -7,6 +7,7 @@ interface SegmentedTablistProps<T extends string> {
   options: readonly { value: T; label: ReactNode }[];
   value: T;
   onChange: (value: T) => void;
+  /** Id of the controlled panel. Each tab gets the id `${panelId}-tab-${value}` for the panel's aria-labelledby. */
   panelId: string;
   /** Soft aqua tint (default) or a solid aqua fill for the selected tab. */
   tone?: 'soft' | 'solid';
@@ -42,6 +43,7 @@ export default function SegmentedTablist<T extends string>({
           key={o.value}
           type="button"
           role="tab"
+          id={`${panelId}-tab-${o.value}`}
           aria-selected={value === o.value}
           aria-controls={panelId}
           onClick={() => onChange(o.value)}

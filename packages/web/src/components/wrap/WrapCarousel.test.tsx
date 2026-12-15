@@ -35,12 +35,12 @@ describe('WrapCarousel', () => {
 
   it('moves the current card with next and previous', () => {
     render(<WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />);
-    const dots = screen.getAllByRole('button', { name: /^Card \d of 3$/ });
+    const dots = screen.getAllByRole('button', { name: /, card \d of 3$/ });
     expect(dots.map((d) => d.getAttribute('aria-current'))).toEqual(['true', null, null]);
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
-    expect(screen.getAllByRole('button', { name: /^Card \d of 3$/ })[1]!.getAttribute('aria-current')).toBe('true');
+    expect(screen.getAllByRole('button', { name: /, card \d of 3$/ })[1]!.getAttribute('aria-current')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Previous card' }));
-    expect(screen.getAllByRole('button', { name: /^Card \d of 3$/ })[0]!.getAttribute('aria-current')).toBe('true');
+    expect(screen.getAllByRole('button', { name: /, card \d of 3$/ })[0]!.getAttribute('aria-current')).toBe('true');
   });
 
   it('shares the current card node', () => {
@@ -81,6 +81,29 @@ describe('WrapCarousel', () => {
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: original });
       Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalHeight });
+    }
+  });
+
+  it('names the dots by kicker and marks the section as a carousel', () => {
+    const { container } = render(
+      <WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />,
+    );
+    expect(container.querySelector('section')!.getAttribute('aria-roledescription')).toBe('carousel');
+    expect(screen.getByRole('button', { name: 'YOUR TOP SETS, card 2 of 3' })).toBeTruthy();
+  });
+
+  it('moves to a side poster when it is clicked on desktop', () => {
+    const original = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
+    try {
+      const { container } = render(
+        <WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />,
+      );
+      const slides = container.querySelectorAll<HTMLElement>('[aria-roledescription="slide"]');
+      fireEvent.click(slides[1]!);
+      expect(screen.getAllByRole('button', { name: /, card \d of 3$/ })[1]!.getAttribute('aria-current')).toBe('true');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: original });
     }
   });
 });

@@ -199,7 +199,7 @@ function WrapPageInner() {
     const crew = data.crew;
     const sameAsActive = !!crew && activeCrew?.id === crew.id;
     panel = (
-      <div id="wrap-tab-panel">
+      <div id="wrap-tab-panel" role="tabpanel" aria-labelledby={`wrap-tab-panel-tab-${tab}`}>
         <CrewWrapTab
           crewId={crew?.id ?? null}
           crewName={crew?.name ?? 'Your crew'}
@@ -216,7 +216,7 @@ function WrapPageInner() {
     );
   } else if (cards.length === 0) {
     panel = (
-      <div id="wrap-tab-panel" className="max-w-lg mx-auto pt-4">
+      <div id="wrap-tab-panel" role="tabpanel" aria-labelledby={`wrap-tab-panel-tab-${tab}`} className="max-w-lg mx-auto pt-4">
         <Card padding="lg">
           <EmptyState
             icon={<WrapIcon className="w-16! h-16!" aria-hidden="true" />}
@@ -229,7 +229,12 @@ function WrapPageInner() {
     );
   } else {
     panel = (
-      <div id="wrap-tab-panel" className="max-w-lg w-full mx-auto flex flex-col gap-6 pt-6 pb-6">
+      <div
+        id="wrap-tab-panel"
+        role="tabpanel"
+        aria-labelledby={`wrap-tab-panel-tab-${tab}`}
+        className="max-w-lg w-full mx-auto flex flex-col gap-6 pt-6 pb-6"
+      >
         {user.username && (
           <div className="flex items-center gap-3 rounded-xl border border-border bg-bg-card p-3">
             <p id="wrap-handle-title" className="min-w-0 flex-1 text-sm text-text-primary">
@@ -278,7 +283,7 @@ function WrapPageInner() {
                 >
                   <RatingTag rating={s.rating} compact />
                   <span className="flex-1 min-w-0 text-sm text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2"><ArtistNameButton name={artistOf(s)} /></span>
-                  {s.stageName && <span className="text-xs text-text-muted">{s.stageName}</span>}
+                  {s.stageName && <span className="max-w-[40%] shrink-0 truncate text-xs text-text-muted">{s.stageName}</span>}
                 </div>
               ))}
             </div>
@@ -354,6 +359,7 @@ function CrewWrapTab({
   const slug = useFestivalStore((s) => s.festivals.find((f) => f.id === festivalId)?.slug);
   const [sharing, setSharing] = useState(false);
   const [showMoney, setShowMoney] = useState(false);
+  const [showAllSets, setShowAllSets] = useState(false);
   const myUserId = useAuthStore((s) => s.user?.id);
 
   const { data, isLoading, isError, error, refetch } = useQuery<CrewWrapResponse>({
@@ -391,6 +397,7 @@ function CrewWrapTab({
             icon={<Users className="w-12 h-12" aria-hidden="true" />}
             title="No active crew"
             description={`Join or select a crew to see your ${COPY.wrap.crewName}.`}
+            cta={{ label: 'Go to Crew', onClick: () => void navigate({ to: '/crew' }) }}
           />
         </Card>
       </div>
@@ -457,7 +464,7 @@ function CrewWrapTab({
                 label="Most-overlapping taste"
                 value={`${wrap.topOverlap.aName} + ${wrap.topOverlap.bName}`}
                 sub={
-                  `${wrap.topOverlap.shared} shared favourite${wrap.topOverlap.shared === 1 ? '' : 's'}` +
+                  `${wrap.topOverlap.shared} shared pick${wrap.topOverlap.shared === 1 ? '' : 's'}` +
                   (wrap.topOverlap.sharedSets.length ? ` · ${wrap.topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
                 }
               />
@@ -531,13 +538,18 @@ function CrewWrapTab({
             Sets you saw together
           </h2>
           <div className="rounded-lg bg-bg-card border border-border p-4 space-y-2">
-            {wrap.setsSeenTogether.slice(0, 10).map((s) => (
+            {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
               <div key={s.setId} className="flex items-center gap-3">
                 <span className="flex-1 min-w-0 text-sm text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2"><ArtistNameButton name={artistOf(s)} /></span>
-                <span className="text-xs font-semibold text-accent-aqua">{s.count} loved it</span>
+                <span className="text-xs font-semibold text-accent-aqua">{s.count} of you loved it</span>
               </div>
             ))}
           </div>
+          {wrap.setsSeenTogether.length > RATED_PREVIEW_ROWS && (
+            <Button variant="secondary" fullWidth className="mt-3 min-h-[44px]" onClick={() => setShowAllSets((v) => !v)}>
+              {showAllSets ? 'Show fewer' : `Show all ${wrap.setsSeenTogether.length}`}
+            </Button>
+          )}
         </section>
       )}
 
@@ -551,17 +563,17 @@ function CrewWrapTab({
           <div className="space-y-3">
             {wrap.perMember.map((m) => (
               <div key={m.userId} className="rounded-lg bg-bg-card border border-border p-4">
-                <div className="text-sm font-semibold text-text-primary mb-1">{m.name}</div>
+                <div className="text-sm font-semibold text-text-primary mb-1 break-words [overflow-wrap:anywhere]">{m.name}</div>
                 {m.topSets.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {m.topSets.map((s) => (
                       <span
                         key={s.setId}
-                        className="text-xs px-2 py-1 rounded-full bg-bg-secondary border border-border text-text-secondary inline-flex items-center gap-1"
+                        className="text-xs px-2 py-1 rounded-full bg-bg-secondary border border-border text-text-secondary inline-flex min-w-0 max-w-full items-center gap-1 break-words [overflow-wrap:anywhere]"
                       >
                         {(() => {
                           const Icon = RATING_META[s.rating]?.Icon ?? Trophy;
-                          return <Icon className="w-4 h-4" aria-hidden="true" />;
+                          return <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />;
                         })()}
                         <ArtistNameButton name={artistOf(s)} />
                       </span>
@@ -607,7 +619,7 @@ function Superlative({ label, value, sub }: { label: string; value: string; sub?
   return (
     <div className="rounded-lg bg-bg-card border border-border p-4">
       <div className="text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-muted">{label}</div>
-      <div className="text-base font-bold text-text-primary mt-1">{value}</div>
+      <div className="text-base font-bold text-text-primary mt-1 break-words [overflow-wrap:anywhere]">{value}</div>
       {sub && <div className="text-xs text-text-secondary mt-0.5">{sub}</div>}
     </div>
   );

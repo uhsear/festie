@@ -11,8 +11,9 @@ describe('mobile Crew Wrap awards', () => {
     expect(wrap).not.toMatch(/Planned the most sets|Offered rides|Ran the polls/);
   });
 
-  it('renders a named list and hides it when there are no awards', () => {
+  it('renders the awards under a heading, with no list role without list items, and hides them when there are none', () => {
     expect(wrap).toContain('awardRows.length > 0');
-    expect(wrap).toContain('accessibilityLabel="Crew awards"');
+    expect(wrap).toContain('<SectionLabel>Crew awards</SectionLabel>');
+    expect(wrap).not.toContain('accessibilityRole="list"');
   });
 });
