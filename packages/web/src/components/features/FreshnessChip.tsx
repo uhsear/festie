@@ -65,17 +65,15 @@ export default function FreshnessChip({ surface, className }: FreshnessChipProps
             : 'bg-text-secondary/10 text-text-secondary',
         )}
       >
-        <SignalDot state={signal} />
+        <SignalDot state={signal} className="w-2.5 h-2.5" />
         {label}
+        {signal === 'stale' && <span className="sr-only">, may be out of date</span>}
       </span>
 
       {/* Only the queued count is live. The freshness label changes every minute and must not be announced. */}
       <span role="status">
         {pendingSync > 0 && (
-          <span
-            className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent-aqua/15 text-accent-aqua font-semibold"
-            aria-label={`${pendingSync} change${pendingSync === 1 ? '' : 's'} queued`}
-          >
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent-aqua/15 text-accent-aqua font-semibold">
             {pendingSync} queued
           </span>
         )}

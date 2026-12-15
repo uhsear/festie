@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Check, Download } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import {
   festivalPhase,
+  offlineActionLabel,
   offlineReminderAt,
   offlineReminderText,
   offlineStatusLabel,
@@ -29,6 +31,7 @@ function Chip({
   const { summary, download, isDownloading, hasMap } = useOfflineDownload(festivalId);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const days = useFestivalStore((s) => s.days);
+  const offlineMode = useUIStore((s) => s.offlineMode);
 
   // 30s tick so "synced N ago" keeps advancing from the device clock.
   const [, setTick] = useState(0);
@@ -42,7 +45,8 @@ function Chip({
   if (summary.overall === 'ready') {
     return (
       <div className={cn('flex items-center text-xs tabular-nums', className)}>
-        <span role="status" className={cn(PILL, 'min-h-8')}>
+        {/* Not a live region: "synced N ago" ticks every minute and would be re-announced. */}
+        <span className={cn(PILL, 'min-h-8')}>
           <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
           {offlineStatusLabel(summary)}
         </span>
@@ -59,6 +63,8 @@ function Chip({
           ? 'Downloading for offline…'
           : offlineStatusLabel(summary, undefined, hasMap);
   const busy = isDownloading || summary.overall === 'syncing';
+  // Downloading needs signal: offline, say so and disable instead of failing every step.
+  const offlineBlocked = offlineMode && !busy;
 
   // The web side of the day-before reminder: from 18:00 festival time on the
   // eve of day 1 until the pack is ready or the festival is over.
@@ -72,7 +78,7 @@ function Chip({
     <button
       type="button"
       onClick={() => void download()}
-      disabled={busy}
+      disabled={busy || offlineBlocked}
       aria-busy={busy || undefined}
       className={cn(
         PILL,
@@ -81,7 +87,7 @@ function Chip({
       )}
     >
       <Download className="w-4 h-4" aria-hidden="true" />
-      {label}
+      {offlineBlocked ? offlineActionLabel(summary, true) : label}
     </button>
   );
 
