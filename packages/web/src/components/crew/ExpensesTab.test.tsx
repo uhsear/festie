@@ -158,7 +158,7 @@ describe('ExpensesTab', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
     await userEvent.type(screen.getByLabelText('Description'), 'Gas');
     await userEvent.type(screen.getByLabelText('Amount'), '60');
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/crews/crew-1/expenses', {
         description: 'Gas',

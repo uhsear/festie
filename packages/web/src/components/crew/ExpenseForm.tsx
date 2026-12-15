@@ -258,13 +258,13 @@ export default function ExpenseForm({
         </div>
         {!uneven && evenHint && <div className="text-xs text-text-muted mt-1 tabular-nums">{evenHint}</div>}
         {uneven ? (
-          <div className="mt-2 space-y-2">
+          <div role="group" aria-label="Uneven split" className="mt-2 space-y-2">
             {members
               .filter((m) => splitWith.includes(m.userId))
               .map((m) => (
                 <Input
                   key={m.userId}
-                  label={nameOf(m)}
+                  label={`Amount for ${nameOf(m)}`}
                   type="number"
                   inputMode="decimal"
                   step="0.01"
@@ -331,7 +331,7 @@ export default function ExpenseForm({
         className="select-none"
       />
       <Button type="submit" variant="primary" isLoading={busy} className="w-full min-h-11" disabled={!canSubmit}>
-        {editing ? 'Save changes' : 'Add'}
+        {editing ? 'Save changes' : 'Add expense'}
       </Button>
     </form>
   );

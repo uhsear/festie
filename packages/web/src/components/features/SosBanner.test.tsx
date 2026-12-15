@@ -102,6 +102,7 @@ describe('SosBanner', () => {
       act(() => void vi.advanceTimersByTime(10_000));
       expect(wrap).not.toHaveClass('inset-x-0');
       expect(wrap).toHaveClass('right-2');
+      expect(screen.getByTestId('sos-banner')).toHaveClass('h-12');
     });
 
     it('flashes twice on arrival, once per new raiser, not on the minute tick', () => {
