@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { followFestivalCrew, useCrewStore } from '../stores/crewStore';
 import { useFestivalStore } from '../stores/festivalStore';
@@ -49,6 +49,10 @@ export interface CrewDayOf {
   crew: Crew | null;
   whereabouts: CrewWhereabout[];
   meet: ActiveMeet | null;
+  /** `ready` once the user's crews are known (or there is no user). Show "start a crew" only then. */
+  crewStatus: 'loading' | 'failed' | 'ready';
+  /** Retry the crew load after `failed`. */
+  retryCrews: () => void;
 }
 
 /**
@@ -70,6 +74,26 @@ export function useCrewDayOf(nowMs: number, days: ReadonlyArray<FestivalDay>, ti
   const peers = useLiveLocationStore((s) => s.peers);
   const lostContact = useLiveLocationStore((s) => s.lostContact);
   const sos = useActiveSos();
+
+  // A cold deep link lands here before any crew screen has loaded crews; load them so "no crew" is a fact, not a gap.
+  const [crewsLoad, setCrewsLoad] = useState<'loading' | 'failed' | 'ready'>('loading');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId || useCrewStore.getState().crews.length > 0) return;
+    let cancelled = false;
+    setCrewsLoad('loading');
+    useCrewStore
+      .getState()
+      .loadCrews()
+      .then(() => !cancelled && setCrewsLoad('ready'))
+      .catch(() => !cancelled && setCrewsLoad('failed'));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, loadAttempt]);
+  const retryCrews = useCallback(() => setLoadAttempt((n) => n + 1), []);
+  const crewStatus = !user || crew || crews.length > 0 ? 'ready' : crewsLoad;
 
   // No festival chosen yet: open the first crew, as the crew screen does.
   const festivalCrewId = festivalId ? crewForFestival(crews, null, { id: festivalId })?.id : defaultCrewId(crews, null);
@@ -96,7 +120,7 @@ export function useCrewDayOf(nowMs: number, days: ReadonlyArray<FestivalDay>, ti
   }, [crewId]);
 
   return useMemo(() => {
-    if (!user || !crew) return { crew: null, whereabouts: [], meet: null };
+    if (!user || !crew) return { crew: null, whereabouts: [], meet: null, crewStatus, retryCrews };
     const members = crewMembers.length ? crewMembers : crew.members || [];
     return {
       crew,
@@ -111,8 +135,10 @@ export function useCrewDayOf(nowMs: number, days: ReadonlyArray<FestivalDay>, ti
         nowMs,
       }),
       meet: selectActiveMeet({ meetingPoints, crew, days, nowMs, timeZone }),
+      crewStatus,
+      retryCrews,
     };
-  }, [user, crew, crewMembers, statuses, peers, lostContact, sos, meetingPoints, nowMs, days, timeZone]);
+  }, [user, crew, crewMembers, statuses, peers, lostContact, sos, meetingPoints, nowMs, days, timeZone, crewStatus, retryCrews]);
 }
 
 /** The crew hub's face row: each crewmate with their stage and a walk or last-seen caption. */

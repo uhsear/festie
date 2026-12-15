@@ -44,16 +44,16 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
 
   if (!user || items.length === 0) return null;
 
-  const toggle = (setId: string) => {
+  const toggle = (setId: string, artist: string) => {
     const previous = caughtFor(data, overlay, setId);
     const next = previous === true ? null : true;
     const setMark = (value: boolean | null) => setOverlay((m) => new Map(m).set(setId, value));
     setMark(next);
-    setAnnouncement(next ? 'Marked as caught' : 'Mark removed');
+    setAnnouncement(next ? `Marked ${artist} as caught` : `Removed caught mark for ${artist}`);
     qc.setQueryData<WrapResponse>(['wrap', festivalId], (w) => w && applyCaughtMark(w, setId, next));
     markCaught(setId, next, user.id).catch((e) => {
       setMark(previous);
-      setAnnouncement(next ? "Couldn't save. Mark removed" : "Couldn't save. Mark restored");
+      setAnnouncement(next ? `Couldn't save ${artist}. Mark removed` : `Couldn't save ${artist}. Mark restored`);
       qc.invalidateQueries({ queryKey: ['wrap', festivalId] });
       toastError(e, "Couldn't save that. Try again.");
     });
@@ -82,7 +82,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
                 type="button"
                 aria-pressed={caught}
                 aria-label={caught ? `Caught, ${artist}` : `Caught it, ${artist}`}
-                onClick={() => toggle(item.set.id)}
+                onClick={() => toggle(item.set.id, artist)}
                 className={cn(buttonClass, caught && 'border-accent-aqua text-accent-aqua')}
               >
                 {caught && <Check className="w-4 h-4" aria-hidden="true" />}

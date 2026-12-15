@@ -7,6 +7,8 @@ import {
   TextInput,
   View,
   type HostInstance,
+  type StyleProp,
+  type TextStyle,
   type TextInputInstance,
 } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -17,7 +19,10 @@ import {
   ADD_SET_LIMIT,
   applyCaughtMark,
   artistDisplayName,
+  billedNameSegments,
   buildCaughtChecklist,
+  CAUGHT_COPY,
+  caughtDayLabel,
   caughtSetFromLineup,
   checklistCountLine,
   festivalLoadState,
@@ -38,7 +43,7 @@ import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
-import { ArtistNameButton } from '../components/ArtistName';
+import { ArtistNameButton, ArtistNameInline } from '../components/ArtistName';
 
 interface FestivalDetail {
   days: (FestivalDay & { sets?: FestivalSet[] })[];
@@ -47,6 +52,26 @@ interface FestivalDetail {
 }
 
 const SAVE_ERROR = "Couldn't save that. Try again.";
+
+const dayKeyOf = (dayIndex: number | null) => String(dayIndex ?? 'tba');
+
+/** A caught row's name: each B2B artist opens its own sheet; a missing artist is plain text, not a made-up artist. */
+function BilledName({ name, separator, textStyle }: { name: string | null | undefined; separator?: string; textStyle: StyleProp<TextStyle> }) {
+  if (!name) return <Text style={textStyle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{CAUGHT_COPY.unknownArtist}</Text>;
+  const segments = billedNameSegments(name, separator);
+  if (segments.length === 1) return <ArtistNameButton target={segments[0]!.target} textStyle={textStyle}>{name}</ArtistNameButton>;
+  const sep = separator || 'b2b';
+  return (
+    <Text style={textStyle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      {segments.map((seg, i) => (
+        <Text key={`${seg.label}-${i}`}>
+          {i > 0 ? ` ${sep} ` : ''}
+          <ArtistNameInline target={seg.target}>{seg.label}</ArtistNameInline>
+        </Text>
+      ))}
+    </Text>
+  );
+}
 
 /**
  * "What you caught": every pick for a festival plus sets the user added,
@@ -64,14 +89,10 @@ export default function CaughtScreen() {
 function CaughtBody() {
   const router = useRouter();
   const styles = useStyles();
-  const t = useTokens();
   const largeText = useLargeText();
   const haptics = useHaptics();
   const { festival: festivalParam } = useLocalSearchParams<{ festival?: string }>();
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
-  const storeSets = useFestivalDataStore((s) => s.sets) as FestivalSet[];
-  const storeDays = useFestivalDataStore((s) => s.days);
-  const storeStages = useFestivalDataStore((s) => s.stages);
   const festivals = useFestivalDataStore((s) => s.festivals);
   const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
   const festivalsError = useFestivalDataStore((s) => s.error);
@@ -80,17 +101,13 @@ function CaughtBody() {
   const festivalId = festivalParam || currentFestival?.id;
   const isCurrent = !!festivalId && festivalId === currentFestival?.id;
 
-  const inputRef = useRef<TextInputInstance>(null);
   const subtitleRef = useRef<HostInstance>(null);
+  // Section header nodes by day, so Remove can land screen reader focus on the day instead of the list top.
+  const dayHeaderRefs = useRef(new Map<string, HostInstance>());
   const [data, setData] = useState<WrapResponse | null>(null);
   const [error, setError] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [reload, setReload] = useState(0);
-  const [adding, setAdding] = useState(false);
-  const [query, setQuery] = useState('');
-  const [detail, setDetail] = useState<FestivalDetail | null>(null);
-  const [detailError, setDetailError] = useState(false);
-  const [detailTry, setDetailTry] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -114,25 +131,6 @@ function CaughtBody() {
     }, [festivalId, reload]),
   );
 
-  // A past festival's lineup is fetched once, when the add section first opens.
-  useEffect(() => {
-    if (!adding || isCurrent || !festivalId || detail) return;
-    let cancelled = false;
-    api
-      .get<FestivalDetail>(`/festivals/${festivalId}`)
-      .then((res) => {
-        if (cancelled) return;
-        setDetail(res);
-        setDetailError(false);
-      })
-      .catch(() => {
-        if (!cancelled) setDetailError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [adding, isCurrent, festivalId, detail, detailTry]);
-
   const showError = useCallback((e: unknown) => {
     useUIStore.getState().showToast(mapErrorToUserMessage(e, SAVE_ERROR), { kind: 'error' });
   }, []);
@@ -141,7 +139,8 @@ function CaughtBody() {
     (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet) => {
       if (!userId) return;
       setData((w) => (w ? applyCaughtMark(w, setId, next, added) : w));
-      AccessibilityInfo.announceForAccessibility(announce);
+      // Add and Remove show a toast that announces itself, so they pass '' to avoid a double announcement.
+      if (announce) AccessibilityInfo.announceForAccessibility(announce);
       markCaught(setId, next, userId).catch((e) => {
         haptics.warning();
         showError(e);
@@ -162,39 +161,99 @@ function CaughtBody() {
   const checklist = useMemo(() => (data ? buildCaughtChecklist(data) : null), [data]);
   const countLine = checklist ? checklistCountLine(checklist.counts) : '';
   const sections = useMemo(
-    () => (checklist ? checklist.days.map((d) => ({ title: d.label, data: d.rows })) : []),
+    () => (checklist ? checklist.days.map((d) => ({ title: d.label, dayKey: dayKeyOf(d.dayIndex), data: d.rows })) : []),
     [checklist],
   );
 
-  const lineup = useMemo(
-    () => (isCurrent ? storeSets : detail ? lineupFromDays(detail.days) : []),
-    [isCurrent, storeSets, detail],
+  const b2bSeparator = isCurrent ? currentFestival?.b2bSeparator : undefined;
+  const renderRow = useCallback(
+    ({ item }: { item: ChecklistRow }) => {
+    const artist = item.artist || CAUGHT_COPY.unknownArtist;
+    const meta = [item.stageName, item.startTime ? formatTime(item.startTime) : null].filter(Boolean).join(' · ');
+    const removed = `Removed mark for ${artist}`;
+    const toggle = (value: boolean, done: string) =>
+      item.caught === value ? mark(item.setId, null, removed) : mark(item.setId, value, done);
+    return (
+      <View style={styles.row}>
+        <View style={styles.rowHead}>
+          <View style={styles.rowText}>
+            <BilledName name={item.artist} separator={b2bSeparator} textStyle={styles.artist} />
+            {meta ? (
+              <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {meta}
+              </Text>
+            ) : null}
+            {item.added ? (
+              <Text style={styles.tag} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                Added
+              </Text>
+            ) : null}
+          </View>
+          {!item.started ? (
+            <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              Not played yet
+            </Text>
+          ) : null}
+        </View>
+        {item.started ? (
+          <>
+            <View style={[styles.buttons, largeText && styles.buttonsStacked]}>
+              {item.added ? (
+                <Button
+                  label="Remove"
+                  variant="ghost"
+                  accessibilityLabel={`Remove ${artist}`}
+                  onPress={() => {
+                    mark(item.setId, null, '');
+                    useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' });
+                    focusNode(dayHeaderRefs.current.get(dayKeyOf(item.dayIndex)) ?? subtitleRef.current);
+                  }}
+                />
+              ) : (
+                <>
+                  <Button
+                    label="Saw it"
+                    variant={item.caught === true ? 'primary' : 'secondary'}
+                    accessibilityLabel={`Saw it, ${artist}`}
+                    accessibilityState={{ selected: item.caught === true }}
+                    onPress={() => toggle(true, `Marked ${artist} as seen`)}
+                    style={styles.button}
+                  />
+                  <Button
+                    label="Missed it"
+                    variant={item.caught === false ? 'primary' : 'secondary'}
+                    accessibilityLabel={`Missed it, ${artist}`}
+                    accessibilityState={{ selected: item.caught === false }}
+                    onPress={() => toggle(false, `Marked ${artist} as missed`)}
+                    style={styles.button}
+                  />
+                </>
+              )}
+            </View>
+            {item.caught === true || item.added ? (
+              <RatingButtons
+                key={item.setId}
+                setId={item.setId}
+                festivalId={festivalId ?? ''}
+                name={artist}
+                initial={{ rating: item.rating, note: null }}
+                compact
+                showMemory={false}
+                showCaption={false}
+                onRated={() => {
+                  if (item.caught !== true) mark(item.setId, true, `Marked ${artist} as seen`);
+                }}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </View>
+    );
+    },
+    [mark, largeText, festivalId, styles, focusNode, b2bSeparator],
   );
-  const lineupDays = (isCurrent ? storeDays : (detail?.days ?? [])) as FestivalDay[];
-  const stages = useMemo(
-    () => (isCurrent ? storeStages : (detail?.stages ?? [])) as Stage[],
-    [isCurrent, storeStages, detail],
-  );
-  const b2bSeparator = isCurrent ? currentFestival?.b2bSeparator : detail?.b2bSeparator;
-  const stageName = useCallback((id?: string | null) => stages.find((s) => s.id === id)?.name ?? null, [stages]);
 
-  const results = useMemo(() => {
-    if (!data) return [];
-    return findSetsToAdd({
-      lineup,
-      days: lineupDays,
-      excludeIds: new Set([...data.planned, ...(data.caughtExtra ?? [])].map((s) => s.setId)),
-      query,
-      stages,
-      // eslint-disable-next-line react-hooks/purity -- recomputed only when the inputs change; wall-clock is an input
-      nowMs: Date.now(),
-      timeZone: resolveFestivalTimeZone(data.festival),
-      festivalOver: isWrapUnlocked(data.festival),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- lineupDays follows lineup
-  }, [data, lineup, query, stages]);
-
-  const header = <Stack.Screen options={{ title: 'What you caught', headerShown: true }} />;
+  const header = <Stack.Screen options={{ title: CAUGHT_COPY.title, headerShown: true }} />;
   const loadingView = (
     <View style={styles.screen}>
       {header}
@@ -222,7 +281,7 @@ function CaughtBody() {
     return (
       <View style={styles.screen}>
         {header}
-        <EmptyState icon="musical-notes-outline" title="Nothing to check off yet" message="Choose a festival first."
+        <EmptyState icon="musical-notes-outline" title={COPY.festivalLoad.noneTitle} message={COPY.festivalLoad.noneBody}
           action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       </View>
@@ -248,7 +307,7 @@ function CaughtBody() {
       <View style={styles.screen}>
         {header}
         <LoadErrorState
-          title="Couldn't load your sets"
+          title={CAUGHT_COPY.loadErrorTitle}
           message={COPY.festivalLoad.errorBody}
           action={{
             label: 'Try again',
@@ -278,96 +337,167 @@ function CaughtBody() {
     );
   }
 
-  const renderRow = ({ item }: { item: ChecklistRow }) => {
-    const artist = item.artist || 'Unknown artist';
-    const meta = [item.stageName, item.startTime ? formatTime(item.startTime) : null].filter(Boolean).join(' · ');
-    const removed = `Removed mark for ${artist}`;
-    const toggle = (value: boolean, done: string) =>
-      item.caught === value ? mark(item.setId, null, removed) : mark(item.setId, value, done);
-    return (
-      <View style={styles.row}>
-        <View style={styles.rowHead}>
-          <View style={styles.rowText}>
-            <ArtistNameButton name={artist} textStyle={styles.artist} />
-            {meta ? (
-              <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {meta}
-              </Text>
-            ) : null}
-            {item.added ? (
-              <Text style={styles.tag} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                Added
-              </Text>
-            ) : null}
-          </View>
-          {!item.started ? (
-            <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              Not played yet
+
+  return (
+    <View style={styles.screen}>
+      {header}
+      <SectionList
+        sections={sections}
+        keyExtractor={(r) => r.setId}
+        renderItem={renderRow}
+        renderSectionHeader={({ section }) => (
+          <Text
+            ref={(node) => {
+              if (node) dayHeaderRefs.current.set(section.dayKey, node);
+              else dayHeaderRefs.current.delete(section.dayKey);
+            }}
+            style={styles.dayHeader}
+            accessibilityRole="header"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
+            {section.title}
+          </Text>
+        )}
+        stickySectionHeadersEnabled={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={styles.content}
+        ListHeaderComponent={
+          <View style={styles.top}>
+            <Text ref={subtitleRef} style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {data.festival.name}
             </Text>
-          ) : null}
-        </View>
-        {item.started ? (
-          <>
-            <View style={[styles.buttons, largeText && styles.buttonsStacked]}>
-              {item.added ? (
+            {countLine ? (
+              <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLiveRegion="polite">
+                {countLine}
+              </Text>
+            ) : null}
+            {error ? (
+              <View style={styles.stale}>
+                <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {CAUGHT_COPY.staleBanner}
+                </Text>
                 <Button
-                  label="Remove"
-                  variant="ghost"
-                  accessibilityLabel={`Remove ${artist}`}
+                  label="Try again"
+                  variant="secondary"
+                  size="sm"
                   onPress={() => {
-                    mark(item.setId, null, removed);
-                    useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' });
-                    focusNode(subtitleRef.current);
+                    setError(false);
+                    setReload((n) => n + 1);
                   }}
                 />
-              ) : (
-                <>
-                  <Button
-                    label="Saw it"
-                    variant={item.caught === true ? 'primary' : 'secondary'}
-                    accessibilityLabel={`Saw it, ${artist}`}
-                    accessibilityState={{ selected: item.caught === true }}
-                    onPress={() => toggle(true, `Marked ${artist} as seen`)}
-                    style={styles.button}
-                  />
-                  <Button
-                    label="Missed it"
-                    variant={item.caught === false ? 'primary' : 'secondary'}
-                    accessibilityLabel={`Missed it, ${artist}`}
-                    accessibilityState={{ selected: item.caught === false }}
-                    onPress={() => toggle(false, `Marked ${artist} as missed`)}
-                    style={styles.button}
-                  />
-                </>
-              )}
-            </View>
-            {item.caught === true || item.added ? (
-              <RatingButtons
-                key={item.setId}
-                setId={item.setId}
-                festivalId={festivalId}
-                name={artist}
-                initial={{ rating: item.rating, note: null }}
-                compact
-                showMemory={false}
-                showCaption={false}
-                onRated={() => {
-                  if (item.caught !== true) mark(item.setId, true, `Marked ${artist} as seen`);
-                }}
-              />
+              </View>
             ) : null}
-          </>
-        ) : null}
-      </View>
-    );
-  };
+            {checklist.days.length > 0 ? (
+              <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {ratingCaption(null)}
+              </Text>
+            ) : (
+              <EmptyState
+                icon="musical-notes-outline"
+                title="Nothing to check off yet"
+                message="Pick sets from the lineup, or add a set you caught."
+              />
+            )}
+            <AddPanel
+              festivalId={festivalId}
+              data={data}
+              onlyAction={checklist.days.length === 0}
+              mark={mark}
+              focusNode={focusNode}
+            />
+          </View>
+        }
+      />
+    </View>
+  );
+}
+
+/**
+ * The "Add a set I caught" section. It owns the search query, so typing re-renders only this panel and not the
+ * hundreds of rows in the list beside it.
+ */
+function AddPanel({
+  festivalId,
+  data,
+  onlyAction,
+  mark,
+  focusNode,
+}: {
+  festivalId: string;
+  data: WrapResponse;
+  onlyAction: boolean;
+  mark: (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet) => void;
+  focusNode: (node: HostInstance | null) => void;
+}) {
+  const styles = useStyles();
+  const t = useTokens();
+  const currentFestival = useFestivalDataStore((s) => s.currentFestival);
+  const storeSets = useFestivalDataStore((s) => s.sets) as FestivalSet[];
+  const storeDays = useFestivalDataStore((s) => s.days);
+  const storeStages = useFestivalDataStore((s) => s.stages);
+  const isCurrent = festivalId === currentFestival?.id;
+  const inputRef = useRef<TextInputInstance>(null);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState('');
+  const [detail, setDetail] = useState<FestivalDetail | null>(null);
+  const [detailError, setDetailError] = useState(false);
+  const [detailTry, setDetailTry] = useState(0);
+
+  // A past festival's lineup is fetched once, when the add section first opens.
+  useEffect(() => {
+    if (!adding || isCurrent || !festivalId || detail) return;
+    let cancelled = false;
+    api
+      .get<FestivalDetail>(`/festivals/${festivalId}`)
+      .then((res) => {
+        if (cancelled) return;
+        setDetail(res);
+        setDetailError(false);
+      })
+      .catch(() => {
+        if (!cancelled) setDetailError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [adding, isCurrent, festivalId, detail, detailTry]);
+
+  const lineup = useMemo(
+    () => (isCurrent ? storeSets : detail ? lineupFromDays(detail.days) : []),
+    [isCurrent, storeSets, detail],
+  );
+  const lineupDays = (isCurrent ? storeDays : (detail?.days ?? [])) as FestivalDay[];
+  const stages = useMemo(
+    () => (isCurrent ? storeStages : (detail?.stages ?? [])) as Stage[],
+    [isCurrent, storeStages, detail],
+  );
+  const b2bSeparator = isCurrent ? currentFestival?.b2bSeparator : detail?.b2bSeparator;
+  const stageName = useCallback((id?: string | null) => stages.find((s) => s.id === id)?.name ?? null, [stages]);
+
+  const results = useMemo(() => {
+    if (!data) return [];
+    return findSetsToAdd({
+      lineup,
+      days: lineupDays,
+      excludeIds: new Set([...data.planned, ...(data.caughtExtra ?? [])].map((s) => s.setId)),
+      query,
+      stages,
+      // eslint-disable-next-line react-hooks/purity -- recomputed only when the inputs change; wall-clock is an input
+      nowMs: Date.now(),
+      timeZone: resolveFestivalTimeZone(data.festival),
+      festivalOver: isWrapUnlocked(data.festival),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lineupDays follows lineup
+  }, [data, lineup, query, stages]);
 
   // Sits in the list header, under the empty state, so it never hides below hundreds of rows.
-  const addPanel = (
+  return (
     <View style={styles.addSection}>
       <Button
         label="Add a set I caught"
-        variant={checklist.days.length === 0 ? 'primary' : 'secondary'}
+        variant={onlyAction ? 'primary' : 'secondary'}
         accessibilityState={{ expanded: adding }}
         onPress={() => setAdding((v) => !v)}
       />
@@ -432,14 +562,14 @@ function CaughtBody() {
           {results.map((set) => {
             const artist = artistDisplayName(set, b2bSeparator);
             const dayLabel =
-              set.dayIndex == null ? COPY.tba.time : (lineupDays[set.dayIndex]?.label ?? `Day ${set.dayIndex + 1}`);
+              set.dayIndex == null ? COPY.tba.time : caughtDayLabel(lineupDays[set.dayIndex], set.dayIndex);
             const meta = [stageName(set.stageId), dayLabel, set.startTime ? formatTime(set.startTime) : null]
               .filter(Boolean)
               .join(' · ');
             return (
               <View key={set.id} style={styles.result}>
                 <View style={styles.rowText}>
-                  <ArtistNameButton name={artist} textStyle={styles.artist} />
+                  <BilledName name={artist} separator={b2bSeparator} textStyle={styles.artist} />
                   {meta ? (
                     <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                       {meta}
@@ -452,7 +582,7 @@ function CaughtBody() {
                   size="sm"
                   accessibilityLabel={`Add ${artist}`}
                   onPress={() => {
-                    mark(set.id, true, `Added ${artist}`, caughtSetFromLineup(set, stageName(set.stageId), b2bSeparator));
+                    mark(set.id, true, '', caughtSetFromLineup(set, stageName(set.stageId), b2bSeparator));
                     useUIStore.getState().showToast(`Added ${artist} to ${dayLabel}`, { kind: 'success' });
                     setQuery('');
                     focusNode(inputRef.current);
@@ -463,67 +593,6 @@ function CaughtBody() {
           })}
         </View>
       ) : null}
-    </View>
-  );
-
-  return (
-    <View style={styles.screen}>
-      {header}
-      <SectionList
-        sections={sections}
-        keyExtractor={(r) => r.setId}
-        renderItem={renderRow}
-        renderSectionHeader={({ section }) => (
-          <Text style={styles.dayHeader} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {section.title}
-          </Text>
-        )}
-        stickySectionHeadersEnabled={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.content}
-        ListHeaderComponent={
-          <View style={styles.top}>
-            <Text ref={subtitleRef} style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {data.festival.name}
-            </Text>
-            {countLine ? (
-              <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLiveRegion="polite">
-                {countLine}
-              </Text>
-            ) : null}
-            {error ? (
-              <View style={styles.stale}>
-                <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  Can&apos;t refresh. Showing what we have.
-                </Text>
-                <Button
-                  label="Try again"
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => {
-                    setError(false);
-                    setReload((n) => n + 1);
-                  }}
-                />
-              </View>
-            ) : null}
-            {checklist.days.length > 0 ? (
-              <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {ratingCaption(null)}
-              </Text>
-            ) : (
-              <EmptyState
-                icon="musical-notes-outline"
-                title="Nothing to check off yet"
-                message="Pick sets from the lineup, or add a set you caught."
-              />
-            )}
-            {addPanel}
-          </View>
-        }
-      />
     </View>
   );
 }

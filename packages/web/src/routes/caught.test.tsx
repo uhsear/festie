@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, within } from '@testing-library/react';
+import { screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { renderWithQueryClient } from '../test-utils';
 import CaughtPage from './caught';
 
@@ -184,11 +184,11 @@ describe('CaughtPage', () => {
     fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'zebra' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add Zebra Band' }));
     expect(mocks.markCaught).toHaveBeenLastCalledWith('x1', true, 'u1');
-    const row = screen.getByText('Zebra Band').closest('li')!;
+    const row = (await screen.findByText('Zebra Band')).closest('li')!;
     expect(within(row).getByText('Added')).toBeInTheDocument();
     fireEvent.click(within(row).getByRole('button', { name: 'Remove Zebra Band' }));
     expect(mocks.markCaught).toHaveBeenLastCalledWith('x1', null, 'u1');
-    expect(screen.queryByText('Added')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Added')).toBeNull());
   });
 
   it('shows the empty state and still offers the add section', async () => {
@@ -236,7 +236,7 @@ describe('CaughtPage', () => {
     mocks.festivalsLoaded = false;
     renderPage();
     expect(screen.getByRole('heading', { level: 1, name: 'What you caught' })).toBeInTheDocument();
-    expect(screen.queryByText('Choose a festival first.')).toBeNull();
+    expect(screen.queryByText('No festival selected')).toBeNull();
   });
 
   it('shows the festival load error with no festival when the list failed to load', () => {
@@ -245,16 +245,41 @@ describe('CaughtPage', () => {
     mocks.loadState = 'error';
     renderPage();
     expect(screen.getByText('load-error')).toBeInTheDocument();
-    expect(screen.queryByText('Choose a festival first.')).toBeNull();
+    expect(screen.queryByText('No festival selected')).toBeNull();
   });
 
   it('asks for a festival when none is chosen', () => {
     mocks.search = {};
     mocks.current = null;
     renderPage();
-    expect(screen.getByText('Choose a festival first.')).toBeInTheDocument();
+    expect(screen.getByText('No festival selected')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a set I caught' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Choose a festival' }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' });
+  });
+
+  it('keeps the list and shows a stale banner when a background refetch fails', async () => {
+    renderPage();
+    const sawIt = await screen.findByRole('button', { name: 'Saw it, Artist A' });
+    mocks.fail = true;
+    mocks.markCaught.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(sawIt);
+    expect(await screen.findByText("Can't refresh. Showing what we have.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saw it, Artist A' })).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your sets")).toBeNull();
+  });
+
+  it('shows a missing artist as plain text, not an artist button', async () => {
+    mocks.wrap = { festival, planned: [planned({ artist: null })] };
+    renderPage();
+    expect(await screen.findByText('Unknown artist')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Unknown artist' })).toBeNull();
+  });
+
+  it('gives each B2B artist its own button', async () => {
+    mocks.wrap = { festival, planned: [planned({ artist: 'A b2b B' })] };
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Open A' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open B' })).toBeInTheDocument();
   });
 });

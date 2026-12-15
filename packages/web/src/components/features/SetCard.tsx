@@ -245,8 +245,12 @@ function SetCard({
           'absolute inset-0 z-[1] cursor-pointer border-0 bg-transparent p-0 m-0',
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px] focus-visible:rounded-[inherit]',
         )}
-        aria-label={`${artistName} — ${stageName}, ${
-          set.startTime && set.endTime ? `${formatTime(set.startTime)} to ${formatTime(set.endTime)}` : 'time TBA'
+        aria-label={`${artistName}${stageName ? ` — ${stageName}` : ''}, ${
+          set.startTime && set.endTime
+            ? `${formatTime(set.startTime)} to ${formatTime(set.endTime)}`
+            : set.startTime
+              ? `starts at ${formatTime(set.startTime)}`
+              : COPY.tba.time
         }${move ? `, ${move.a11y}` : ''}`}
         onClick={() => {
           tap();
@@ -307,15 +311,17 @@ function SetCard({
             </span>
           )}
         </div>
-        <div
-          className={cn(
-            'card-stage',
-            'max-w-full truncate type-caption font-semibold',
-            dimmed ? 'text-text-secondary' : 'text-text-primary',
-          )}
-        >
-          {stageName}
-        </div>
+        {stageName && (
+          <div
+            className={cn(
+              'card-stage',
+              'max-w-full truncate type-caption font-semibold',
+              dimmed ? 'text-text-secondary' : 'text-text-primary',
+            )}
+          >
+            {stageName}
+          </div>
+        )}
       </div>
 
       {/* Artist name */}

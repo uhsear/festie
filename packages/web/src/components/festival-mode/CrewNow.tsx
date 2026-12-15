@@ -73,9 +73,9 @@ export function CrewNowSection({ crewName, rows, onOpenCrew, onInviteCrew }: Cre
   const more = rows.length - MAX_ROWS;
   return (
     <section aria-labelledby="fm-crew-title" className="flex flex-col gap-2" data-testid="fm-crew">
-      <h2 id="fm-crew-title" className="type-label font-semibold text-text-primary flex items-center gap-1.5 min-w-0">
-        <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{crewName}</span>
+      <h2 id="fm-crew-title" className="type-label font-semibold text-text-primary flex items-start gap-1.5 min-w-0">
+        <Users className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <span className="line-clamp-2 break-words">{crewName}</span>
       </h2>
       <div className="rounded-lg border border-border bg-bg-card">
         {shown.length === 0 ? (
@@ -89,7 +89,7 @@ export function CrewNowSection({ crewName, rows, onOpenCrew, onInviteCrew }: Cre
               >
                 <Avatar name={row.name} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="type-label text-text-primary font-semibold truncate">{row.name}</p>
+                  <p className="type-label text-text-primary font-semibold break-words">{row.name}</p>
                   <p className="type-caption text-text-secondary truncate tabular-nums">
                     {row.statusLabel
                       ? `${row.statusLabel}${row.statusAt ? ` · ${timeAgo(row.statusAt)}` : ''}`
@@ -189,8 +189,9 @@ export function MeetNowCard({ meet, nowMs, timeZone, onOpenMeet }: MeetProps) {
 interface PromptProps {
   title: string;
   body: string;
-  cta: string;
-  onAction: () => void;
+  /** Omit both while the crew is still loading: there is nothing to act on yet. */
+  cta?: string;
+  onAction?: () => void;
 }
 
 interface WrapUpProps {
@@ -237,9 +238,11 @@ export function CrewPrompt({ title, body, cta, onAction }: PromptProps) {
           <p className="type-label text-text-secondary mt-1">{body}</p>
         </div>
       </div>
-      <Button variant="primary" fullWidth onClick={onAction}>
-        {cta}
-      </Button>
+      {cta && (
+        <Button variant="primary" fullWidth onClick={onAction}>
+          {cta}
+        </Button>
+      )}
     </section>
   );
 }

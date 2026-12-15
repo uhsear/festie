@@ -10,6 +10,7 @@ import {
   fmtZonedWeekday,
   festivalStartCopy,
   festivalTint,
+  LIVE_CARD_LIMIT,
   startsInIsRelative,
   formatBatteryLabel,
   lostContactLabel,
@@ -132,7 +133,10 @@ export function NowHero({
   const t = useTokens();
   const s = useStyles();
   const largeText = useLargeText();
-  const { phase, current, upcoming, todayCount, startsAt, startsAtTimed } = selection;
+  const { phase, current, upcoming, todayCount, startsAt, startsAtTimed, lineupEmpty } = selection;
+  const [showAllLive, setShowAllLive] = useState(false);
+  const moreLive = current.length - LIVE_CARD_LIMIT;
+  const shownLive = showAllLive ? current : current.slice(0, LIVE_CARD_LIMIT);
   const live = current.length > 0;
   const next = upcoming[0];
   const name = (set: FestivalSet) => artistDisplayName(set, b2bSeparator);
@@ -144,7 +148,7 @@ export function NowHero({
 
   let body: ReactNode;
   if (live) {
-    body = current.map(({ set, end, priority }) => {
+    const liveCards = shownLive.map(({ set, end, priority }) => {
       const stage = getStageName(set.stageId) || '';
       const endingSoon = end - nowMs <= ENDING_SOON_MIN * 60_000;
       const crewLine = getCrewLine?.(set.id);
@@ -184,7 +188,20 @@ export function NowHero({
         </SetChangeEnter>
       );
     });
-  } else if (phase === 'none') {
+    body = (
+      <>
+        {liveCards}
+        {moreLive > 0 ? (
+          <Button
+            label={showAllLive ? 'Show fewer live' : `Show ${moreLive} more live`}
+            variant="ghost"
+            onPress={() => setShowAllLive((v) => !v)}
+            accessibilityState={{ expanded: showAllLive }}
+          />
+        ) : null}
+      </>
+    );
+  } else if (phase === 'none' || (phase === 'during' && lineupEmpty)) {
     body = (
       <Quiet icon="calendar-outline" title="Set times aren't out yet" body="Now and next appear once the schedule is published." />
     );
@@ -464,7 +481,7 @@ export function MeetNow({
   );
 }
 
-export function CrewPrompt({ title, body, cta, onPress }: { title: string; body: string; cta: string; onPress: () => void }) {
+export function CrewPrompt({ title, body, cta, onPress }: { title: string; body: string; cta?: string; onPress?: () => void }) {
   const t = useTokens();
   const s = useStyles();
   return (
@@ -478,7 +495,7 @@ export function CrewPrompt({ title, body, cta, onPress }: { title: string; body:
           <Text style={s.secondary}>{body}</Text>
         </View>
       </View>
-      <Button label={cta} onPress={onPress} />
+      {cta ? <Button label={cta} onPress={onPress} /> : null}
     </View>
   );
 }

@@ -9,7 +9,10 @@ import type { WrapResponse } from '@festie/shared/types';
 import {
   ADD_SET_LIMIT,
   applyCaughtMark,
+  billedNameSegments,
   buildCaughtChecklist,
+  CAUGHT_COPY,
+  caughtDayLabel,
   caughtSetFromLineup,
   checklistCountLine,
   findSetsToAdd,
@@ -30,6 +33,7 @@ import { cn } from '../lib/utils';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useToast } from '../lib/toastContext';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
+import React from 'react';
 import { ArtistNameButton } from '../components/features/ArtistName';
 
 // The only action on an empty page: centred under the empty-state copy and filled.
@@ -65,8 +69,8 @@ function CaughtPageInner() {
       <EmptyState
         headingLevel={1}
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
-        title="Nothing to check off yet"
-        description="Choose a festival first."
+        title={COPY.festivalLoad.noneTitle}
+        description={COPY.festivalLoad.noneBody}
         cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
       />
     );
@@ -91,6 +95,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   const { toast, toastError } = useToast();
   const navigate = useNavigate();
   const [announcement, setAnnouncement] = useState('');
+  const b2bSeparator = useFestivalStore((s) => (s.currentFestival?.id === festivalId ? s.currentFestival.b2bSeparator : undefined));
 
   const { data, error, isLoading, isError, isFetching, refetch } = useQuery<WrapResponse>({
     queryKey: ['wrap', festivalId],
@@ -109,7 +114,8 @@ function CaughtList({ festivalId }: { festivalId: string }) {
     (setId: string, next: boolean | null, message: string, added?: ReturnType<typeof caughtSetFromLineup>) => {
       if (!userId) return;
       qc.setQueryData<WrapResponse>(['wrap', festivalId], (w) => w && applyCaughtMark(w, setId, next, added));
-      setAnnouncement(message);
+      // Add and Remove show a toast with its own live region, so they pass '' to avoid a double announcement.
+      if (message) setAnnouncement(message);
       markCaught(setId, next, userId).catch((e) => {
         void qc.invalidateQueries({ queryKey: ['wrap', festivalId] });
         toastError(e, "Couldn't save that. Try again.");
@@ -128,7 +134,8 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   }, []);
 
   // A retry keeps isError true until it settles, so show the loading state while it runs.
-  if (isError && !isFetching) {
+  // With data in hand a failed refetch keeps the list and shows a stale banner instead (below).
+  if (isError && !isFetching && !data) {
     if (isApiClientError(error) && error.status === 404) {
       return (
         <EmptyState
@@ -145,13 +152,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         headingLevel={1}
         illustration="loadError"
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
-        title="Couldn't load your sets"
+        title={CAUGHT_COPY.loadErrorTitle}
         description={COPY.festivalLoad.errorBody}
         cta={{ label: 'Try again', onClick: () => refetch() }}
       />
     );
   }
-  if (isLoading || isError || !data || !checklist) {
+  if (isLoading || !data || !checklist) {
     return (
       <CaughtSkeleton />
     );
@@ -175,12 +182,20 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   return (
     <div className="max-w-[560px] mx-auto w-full py-4">
       <h1 id="caught-heading" tabIndex={-1} className="text-lg font-bold text-text-primary outline-none">
-        What you caught
+        {CAUGHT_COPY.title}
       </h1>
       <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
       <p className="text-xs text-text-secondary mt-1" aria-live="polite">
         {countLine}
       </p>
+      {isError && (
+        <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="caught-stale">
+          <p className="text-xs text-text-secondary">{CAUGHT_COPY.staleBanner}</p>
+          <button type="button" onClick={() => refetch()} disabled={isFetching} className={chipClass}>
+            {COPY.festivalLoad.retry}
+          </button>
+        </div>
+      )}
       {/* The hint and the shortcut describe rows, so they wait for a row. */}
       {!isEmpty && <p className="text-xs text-text-secondary mt-1">{ratingCaption(null)}</p>}
       <span className="sr-only" aria-live="polite">
@@ -207,16 +222,16 @@ function CaughtList({ festivalId }: { festivalId: string }) {
           </h2>
           <ul className="rounded-lg border border-border bg-bg-card divide-y divide-border">
             {day.rows.map((row) => {
-              const name = row.artist || 'Unknown artist';
+              const name = row.artist || CAUGHT_COPY.unknownArtist;
               const meta = [row.stageName, row.startTime ? formatTime(row.startTime) : null]
                 .filter(Boolean)
                 .join(' · ');
               return (
                 <li key={row.setId} className="p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-[1_1_12rem]">
                       <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
-                        <ArtistNameButton name={name} />
+                        <BilledName name={row.artist} separator={b2bSeparator} />
                         {row.added && (
                           <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-text-secondary">
                             Added
@@ -231,7 +246,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                         type="button"
                         aria-label={`Remove ${name}`}
                         onClick={() => {
-                          apply(row.setId, null, `Removed mark for ${name}`);
+                          apply(row.setId, null, '');
                           toast(`Removed ${name}`, 'success');
                           focusAfterRemove(dayKey);
                         }}
@@ -275,6 +290,22 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         );
       })}
     </div>
+  );
+}
+
+/** A caught row's name: each B2B artist opens its own sheet; a missing artist is plain text, not a made-up artist. */
+function BilledName({ name, separator }: { name: string | null | undefined; separator?: string }) {
+  if (!name) return <>{CAUGHT_COPY.unknownArtist}</>;
+  const sep = separator || 'b2b';
+  return (
+    <>
+      {billedNameSegments(name, separator).map((seg, i) => (
+        <React.Fragment key={`${seg.label}-${i}`}>
+          {i > 0 && ` ${sep} `}
+          <ArtistNameButton target={seg.target}>{seg.label}</ArtistNameButton>
+        </React.Fragment>
+      ))}
+    </>
   );
 }
 
@@ -344,7 +375,7 @@ function AddSet({
 
   const stageName = (set: FestivalSet) => source?.stages.find((s) => s.id === set.stageId)?.name ?? null;
   const dayLabel = (set: FestivalSet) =>
-    set.dayIndex == null ? COPY.tba.time : data.festival.days[set.dayIndex]?.label || `Day ${set.dayIndex + 1}`;
+    set.dayIndex == null ? COPY.tba.time : caughtDayLabel(data.festival.days[set.dayIndex], set.dayIndex);
 
   return (
     <section className="mt-4">
@@ -409,7 +440,7 @@ function AddSet({
             <ul className="mt-3 rounded-lg border border-border bg-bg-card divide-y divide-border">
               {results.map((set) => {
                 const label = caughtSetFromLineup(set, stageName(set), source?.b2b);
-                const name = label.artist || 'Unknown artist';
+                const name = label.artist || CAUGHT_COPY.unknownArtist;
                 const meta = [label.stageName, dayLabel(set), set.startTime ? formatTime(set.startTime) : null]
                   .filter(Boolean)
                   .join(' · ');
@@ -417,7 +448,7 @@ function AddSet({
                   <li key={set.id} className="flex flex-wrap items-center gap-2 p-3">
                     <div className="min-w-0 flex-1">
                       <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
-                        <ArtistNameButton name={name} />
+                        <BilledName name={label.artist} separator={source?.b2b} />
                       </div>
                       <div className="text-xs text-text-secondary">{meta}</div>
                     </div>
@@ -425,7 +456,7 @@ function AddSet({
                       type="button"
                       aria-label={`Add ${name}`}
                       onClick={() => {
-                        onAdd(set.id, true, `Added ${name}`, label);
+                        onAdd(set.id, true, '', label);
                         toast(`Added ${name} to ${dayLabel(set)}`, 'success');
                         setQuery('');
                         inputRef.current?.focus();

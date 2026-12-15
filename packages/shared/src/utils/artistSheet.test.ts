@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { FestivalSet } from '../types/domain';
 import type { LineupEntry } from '../types/domain';
-import { artistNameSegments, artistTargetFromName, enrichArtistTarget, lineupEntrySegments } from './artistSheet';
+import { artistNameSegments, billedNameSegments, artistTargetFromName, enrichArtistTarget, lineupEntrySegments } from './artistSheet';
 
 const base = { id: 's1', festivalId: 'f', stageId: 'st', startTime: '', endTime: '', createdAt: '', updatedAt: '' };
 const set = (over: Partial<FestivalSet>): FestivalSet => ({ ...base, ...over });
@@ -78,5 +78,13 @@ describe('lineupEntrySegments', () => {
     const segs = lineupEntrySegments(entry({ displayName: 'The Duo' }), undefined, false);
     expect(segs).toHaveLength(1);
     expect(segs[0]!.label).toBe('The Duo');
+  });
+});
+
+describe('billedNameSegments', () => {
+  it('splits a name on the B2B separator and keeps a plain name whole', () => {
+    expect(billedNameSegments('A b2b B').map((s) => s.label)).toEqual(['A', 'B']);
+    expect(billedNameSegments('A x B', 'x').map((s) => s.target.title)).toEqual(['A', 'B']);
+    expect(billedNameSegments('Bob2bob').map((s) => s.label)).toEqual(['Bob2bob']);
   });
 });

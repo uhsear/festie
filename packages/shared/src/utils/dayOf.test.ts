@@ -101,6 +101,13 @@ describe('selectNowNext', () => {
     expect(fmtZonedWeekday(r.startsAt!, TZ)).toBe('Fri');
   });
 
+  it('flags an empty lineup during the festival so surfaces do not claim "no picks today"', () => {
+    const r = selectNowNext({ sets: [], days: DAYS, picks, nowMs: ny('2026-09-04', '19:30'), timeZone: TZ });
+    expect(r.phase).toBe('during');
+    expect(r.lineupEmpty).toBe(true);
+    expect(selectNowNext({ sets: SETS, days: DAYS, picks, nowMs: ny('2026-09-04', '19:30'), timeZone: TZ }).lineupEmpty).toBe(false);
+  });
+
   it('reports no picks today while other days still have picks', () => {
     const r = selectNowNext({ sets: SETS, days: DAYS, picks: { sat: 'must' }, nowMs: ny('2026-09-04', '19:30'), timeZone: TZ });
     expect(r.phase).toBe('during');

@@ -307,7 +307,9 @@ function CardsViewInner() {
                 const idx = renderIndex.get(set.id) ?? 0;
                 const entry = entryBySetId.get(set.id);
                 const sc = entry ? 'var(--color-overlay-3)' : getStageColor(set.stageId);
-                const sn = entry ? COPY.tba.stage : getStageName(set.stageId) || COPY.tba.stage;
+                // A festival with no stages has nothing to be "TBA" about, so the card drops the stage line.
+                const unknownStage = stages.length === 0 ? '' : COPY.tba.stage;
+                const sn = entry ? unknownStage : getStageName(set.stageId) || set.stageName || unknownStage;
                 const others = entry ? [] : getOtherPicks(set.id);
                 const open = entry
                   ? () =>

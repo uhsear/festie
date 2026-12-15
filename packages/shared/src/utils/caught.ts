@@ -7,6 +7,20 @@ import { setMatchesSearch } from './setSearch';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
 import { isWrapUnlocked } from './wrap';
 
+/** Copy shared by the web and mobile caught screens, so the two cannot drift. */
+export const CAUGHT_COPY = {
+  title: 'What you caught',
+  unknownArtist: 'Unknown artist',
+  loadErrorTitle: "Couldn't load your sets",
+  staleBanner: "Can't refresh. Showing what we have.",
+  chooseFestival: 'Choose a festival first.',
+} as const;
+
+/** A day's label, else `Day N`. `??` would keep an empty label and print a blank heading. */
+export function caughtDayLabel(day: { label?: string | null } | undefined, dayIndex: number): string {
+  return day?.label || `Day ${dayIndex + 1}`;
+}
+
 const CATCH_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 interface CatchableSet {
@@ -104,7 +118,7 @@ export function buildCaughtChecklist(
     .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
     .map(([dayIndex, dayRows]) => ({
       dayIndex,
-      label: dayIndex === null ? COPY.tba.day : (festDays[dayIndex]?.label ?? `Day ${dayIndex + 1}`),
+      label: dayIndex === null ? COPY.tba.day : caughtDayLabel(festDays[dayIndex], dayIndex),
       rows: dayRows.sort((a, b) => startKey(a.startTime) - startKey(b.startTime)),
     }));
 

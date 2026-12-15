@@ -74,7 +74,7 @@ function FestivalModeViewInner() {
     next && isFixRecent(fix.at, nowMs)
       ? walkToStage(fix.coord, stageCoord(stages, next.set.stageId), next.start, nowMs)
       : null;
-  const { crew, whereabouts, meet } = useCrewDayOf(nowMs, days, timeZone);
+  const { crew, whereabouts, meet, crewStatus, retryCrews } = useCrewDayOf(nowMs, days, timeZone);
   const after = selection.phase === 'after';
   const crewId = crew?.id;
   const expenseBalances = useCrewStore((s) => s.expenseBalances);
@@ -179,6 +179,17 @@ function FestivalModeViewInner() {
         body="Sign in to see where your friends are and where you're meeting."
         cta="Sign in"
         onAction={() => navigate({ to: '/login', search: { next: '/festival-mode' } })}
+      />
+    );
+  } else if (!after && crewStatus === 'loading') {
+    crewSlot = <CrewPrompt title="Finding your crew" body="Checking which crews you are in." />;
+  } else if (!after && crewStatus === 'failed') {
+    crewSlot = (
+      <CrewPrompt
+        title="Couldn't load your crews"
+        body="Check your connection and try again."
+        cta="Try again"
+        onAction={retryCrews}
       />
     );
   } else if (!after) {

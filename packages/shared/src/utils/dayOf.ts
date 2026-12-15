@@ -60,6 +60,8 @@ export interface NowNextSelection {
   upcoming: DayOfSet[];
   /** How many source sets (picks, or the lineup) fall on the current logical day. */
   todayCount: number;
+  /** True when no set has a usable time (nothing scheduled or still loading), so "no picks today" would be untrue. */
+  lineupEmpty: boolean;
 }
 
 // A logical festival day runs 06:00 to 06:00 the next morning, because sets
@@ -111,6 +113,9 @@ export function nowPositionPercent(
   return ((nowMin - bounds.minMin) / (bounds.maxMin - bounds.minMin)) * 100;
 }
 
+/** Live cards shown before a "Show N more live" disclosure, so parallel stages cannot bury Up Next and crew. */
+export const LIVE_CARD_LIMIT = 3;
+
 interface SelectNowNextInput {
   sets: FestivalSet[];
   days: ReadonlyArray<Pick<FestivalDay, 'date'>>;
@@ -135,7 +140,7 @@ export function selectNowNext({
 }: SelectNowNextInput): NowNextSelection {
   const dated = days.filter((d) => d?.date);
   if (!dated.length) {
-    return { phase: 'none', dayIndex: null, startsAt: null, startsAtTimed: false, current: [], upcoming: [], todayCount: 0 };
+    return { phase: 'none', dayIndex: null, startsAt: null, startsAtTimed: false, current: [], upcoming: [], todayCount: 0, lineupEmpty: true };
   }
 
   const lineup: DayOfSet[] = [];
@@ -174,6 +179,7 @@ export function selectNowNext({
       .sort((a, b) => a.start - b.start)
       .slice(0, upcomingLimit),
     todayCount: dayIndex === null ? 0 : source.filter((s) => s.set.dayIndex === dayIndex).length,
+    lineupEmpty: lineup.length === 0,
   };
 }
 

@@ -98,7 +98,7 @@ export default function FestivalModeScreen() {
     next && isFixRecent(fix.at, nowMs)
       ? walkToStage(fix.coord, stageCoord(stages, next.set.stageId), next.start, nowMs)
       : null;
-  const { crew, whereabouts, meet } = useCrewDayOf(nowMs, days, timeZone);
+  const { crew, whereabouts, meet, crewStatus, retryCrews } = useCrewDayOf(nowMs, days, timeZone);
   const after = selection.phase === 'after';
   // A festival with no dates, or dates but no set times yet, has no schedule to download.
   const hasScheduleToSave = selection.phase !== 'none' && (selection.phase !== 'before' || selection.startsAtTimed);
@@ -255,7 +255,16 @@ export default function FestivalModeScreen() {
                 onOpen={() => router.push(meetHref(meet, meetingPoints))}
               />
             </>
-          ) : after ? null : (
+          ) : after ? null : crewStatus === 'loading' ? (
+            <CrewPrompt title="Finding your crew" body="Checking which crews you are in." />
+          ) : crewStatus === 'failed' ? (
+            <CrewPrompt
+              title="Couldn't load your crews"
+              body="Check your connection and try again."
+              cta="Try again"
+              onPress={retryCrews}
+            />
+          ) : (
             <CrewPrompt
               title={`Start a crew for ${currentFestival.name}`}
               body="Start one or join with an invite code to see each other here. Crews of other festivals stay on the Crew tab."

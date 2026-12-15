@@ -4,7 +4,7 @@ import { read } from './read-source';
 describe('Now & Next live card parity and large text', () => {
   const src = read('components/NowSurface.tsx');
   it('shows the priority on live cards and names it in the accessibility label', () => {
-    expect(src).toContain('current.map(({ set, end, priority })');
+    expect(src).toContain('shownLive.map(({ set, end, priority })');
     expect(src).toContain('testID="fm-live-priority"');
     expect(src).toContain("${priority ? `, ${PRIORITY_SYMBOLS[priority].label}` : ''}");
   });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { fmtZonedClock, type NowNextSelection } from '@festie/shared/utils';
 import NowHero from './NowHero';
 
@@ -52,6 +53,33 @@ describe('NowHero walk time', () => {
     renderHero();
     expect(screen.getByText('Head to Main')).toBeInTheDocument();
     expect(screen.getByText('in 1h 30m')).not.toHaveClass('text-accent-amber');
+  });
+});
+
+describe('NowHero sparse and crowded states', () => {
+  const base = { phase: 'during', current: [], upcoming: [], todayCount: 0, startsAt: null } as unknown as NowNextSelection;
+  const show = (sel: NowNextSelection, lineupMode = false) =>
+    render(
+      <NowHero selection={sel} nowMs={NOW} timeZone="UTC" lineupMode={lineupMode} getStageName={() => 'Main'} onOpenSet={vi.fn()} onBrowse={vi.fn()} />,
+    );
+
+  it('says set times are not out when the festival has no timed sets', () => {
+    show({ ...base, lineupEmpty: true });
+    expect(screen.getByText("Set times aren't out yet")).toBeInTheDocument();
+    expect(screen.queryByText('No picks today')).not.toBeInTheDocument();
+  });
+
+  it('caps live cards and discloses the rest', async () => {
+    const current = Array.from({ length: 5 }, (_, i) => ({
+      set: { id: `l${i}`, artist: `Live ${i}`, stageId: 'main' },
+      start: NOW - 60_000,
+      end: NOW + 30 * 60_000,
+      priority: null,
+    }));
+    show({ ...base, current } as unknown as NowNextSelection, true);
+    expect(screen.getAllByTestId('fm-now-card')).toHaveLength(3);
+    await userEvent.click(screen.getByRole('button', { name: 'Show 2 more live' }));
+    expect(screen.getAllByTestId('fm-now-card')).toHaveLength(5);
   });
 });
 

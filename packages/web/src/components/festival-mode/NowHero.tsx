@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CalendarClock, Footprints, Music } from 'lucide-react';
 import type { FestivalSet } from '@festie/shared/types';
 import {
@@ -7,6 +7,7 @@ import {
   fmtTimeLeft,
   fmtZonedClock,
   festivalStartCopy,
+  LIVE_CARD_LIMIT,
   startsInIsRelative,
   type DayOfSet,
   type NowNextSelection,
@@ -113,7 +114,10 @@ export default function NowHero({
   walk,
   getCrewLine,
 }: Props) {
-  const { phase, current, upcoming, todayCount, startsAt, startsAtTimed } = selection;
+  const { phase, current, upcoming, todayCount, startsAt, startsAtTimed, lineupEmpty } = selection;
+  const [showAllLive, setShowAllLive] = useState(false);
+  const moreLive = current.length - LIVE_CARD_LIMIT;
+  const shownLive = showAllLive ? current : current.slice(0, LIVE_CARD_LIMIT);
   const live = current.length > 0;
   const next = upcoming[0];
   const name = (s: FestivalSet) => artistDisplayName(s, b2bSeparator);
@@ -122,7 +126,7 @@ export default function NowHero({
   if (live) {
     body = (
       <div className="flex flex-col gap-2">
-        {current.map(({ set, end, priority }: DayOfSet) => {
+        {shownLive.map(({ set, end, priority }: DayOfSet) => {
           const stage = getStageName(set.stageId) || '';
           const endingSoon = end - nowMs <= ENDING_SOON_MIN * 60_000;
           const crewLine = getCrewLine?.(set.id);
@@ -162,9 +166,20 @@ export default function NowHero({
             </div>
           );
         })}
+        {moreLive > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowAllLive((v) => !v)}
+            aria-expanded={showAllLive}
+            className="min-h-11 px-1 text-left type-caption font-semibold text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+            data-testid="fm-live-more"
+          >
+            {showAllLive ? 'Show fewer live' : `Show ${moreLive} more live`}
+          </button>
+        )}
       </div>
     );
-  } else if (phase === 'none') {
+  } else if (phase === 'none' || (phase === 'during' && lineupEmpty)) {
     body = <Quiet icon={<CalendarClock />} title="Set times aren't out yet" body="Now and next appear once the schedule is published." />;
   } else if (phase === 'before') {
     body = (

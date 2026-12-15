@@ -49,7 +49,7 @@ export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getSt
                   <span className="block type-label text-text-primary font-semibold break-words">
                     <ArtistName set={set} separator={b2bSeparator} />
                   </span>
-                  {stage && <span className="block type-caption text-text-secondary truncate">{stage}</span>}
+                  {stage && <span className="block type-caption text-text-secondary line-clamp-2 break-words">{stage}</span>}
                   {crewLine && <span className="block type-caption text-text-secondary break-words" data-testid="fm-crew-line">{crewLine}</span>}
                 </span>
                 {relative && <span className="type-caption text-accent-aqua tabular-nums shrink-0">{startsIn}</span>}

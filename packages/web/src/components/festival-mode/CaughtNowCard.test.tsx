@@ -106,6 +106,6 @@ describe('CaughtNowCard', () => {
     await userEvent.click(btn);
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.any(Error), "Couldn't save that. Try again."));
     expect(btn).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText("Couldn't save. Mark removed")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't save Odesza. Mark removed")).toBeInTheDocument();
   });
 });
