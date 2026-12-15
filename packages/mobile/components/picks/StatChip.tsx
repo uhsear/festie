@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useStyles } from './styles';
@@ -28,7 +29,7 @@ export default function StatChip({
   const styles = useStyles();
   const accent = danger ? t.colors.accent.coral : t.colors.accent.aqua;
   return (
-    <TouchableOpacity
+    <AppPressable
       style={[styles.statChip, active && (danger ? styles.statChipActiveDanger : styles.statChipActive)]}
       onPress={onPress}
       activeOpacity={0.8}
@@ -55,6 +56,6 @@ export default function StatChip({
       >
         {count}
       </Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 }

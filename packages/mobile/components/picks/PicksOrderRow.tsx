@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { type PicksOrder } from '@festie/shared/utils';
 import { MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useStyles } from './styles';
@@ -20,7 +21,7 @@ export default function PicksOrderRow({
       const active = order === value;
       const label = value === 'openers' ? 'Openers first' : 'Headliners first';
       return (
-        <TouchableOpacity
+        <AppPressable
           key={value}
           style={[styles.segmentBtn, active && styles.segmentBtnActive]}
           onPress={() => setOrderHaptic(value)}
@@ -35,7 +36,7 @@ export default function PicksOrderRow({
           >
             {label}
           </Text>
-        </TouchableOpacity>
+        </AppPressable>
       );
     })}
   </View>
