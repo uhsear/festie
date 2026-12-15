@@ -9,6 +9,17 @@ export const GRID_ZOOM_LEVELS = [1.4, 1.9, 2.4] as const;
 /** More 15-minute slots than this means a set has a wrong end time: the day would draw as a huge poster. */
 const GRID_MAX_SLOTS = 200;
 
+/** Smallest height of a grid tile, so a short set stays a 44px tap target. */
+export const GRID_MIN_TILE_PX = 44;
+
+/**
+ * Drawn tile height: the block (minus its 2px inset) floored at the tap target, then clipped
+ * so it ends before the next set that starts on the same stage (`maxHeightPx`).
+ */
+export function gridTileHeightPx(blockPx: number, maxHeightPx?: number): number {
+  return Math.max(1, Math.min(Math.max(blockPx - 2, GRID_MIN_TILE_PX), maxHeightPx ?? Infinity));
+}
+
 /** Whether a day spans too many 15-minute slots to draw as a grid or timeline. */
 export function gridTimesOff(totalSlots: number): boolean {
   return totalSlots > GRID_MAX_SLOTS;
