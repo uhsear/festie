@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { CloudOff } from 'lucide-react';
+import { AlertTriangle, CloudOff } from 'lucide-react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { failedBarText, offlineBarText } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
+import { useToast } from '../../lib/toastContext';
 import PendingSyncSheet from './PendingSyncSheet';
 
 /**
@@ -28,11 +29,27 @@ export default function OfflineBanner() {
   const failedSync = useUIStore((state) => state.failedSync);
   const failedCount = failedSync.length;
   const queue = useOfflineQueueContext();
+  const { toast } = useToast();
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [flushing, setFlushing] = useState(false);
 
-  const handleFlush = () => {
-    queue?.processQueue().catch(() => {});
+  // One drain at a time. If the count did not drop, the link is still bad: say so, and that nothing is lost.
+  const handleFlush = async () => {
+    if (flushing) return;
+    setFlushing(true);
+    const before = useUIStore.getState().pendingSync;
+    let failed = false;
+    try {
+      await queue?.processQueue();
+    } catch {
+      failed = true;
+    } finally {
+      setFlushing(false);
+    }
+    if (failed || useUIStore.getState().pendingSync >= before) {
+      toast("Still can't reach the server. Your changes are safe.", 'info', 5000);
+    }
   };
 
   // ── State resolution (FAILED > OFFLINE > SYNCING) ─────────────────
@@ -76,6 +93,8 @@ export default function OfflineBanner() {
         <div className="flex items-center gap-3 min-w-0">
           {isOfflineRow ? (
             <CloudOff className="w-4 h-4 text-accent-amber flex-shrink-0" aria-hidden="true" />
+          ) : showFailed ? (
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
           ) : (
             <div className="w-2 h-2 rounded-full bg-bg-primary animate-pulse flex-shrink-0" />
           )}
@@ -94,10 +113,12 @@ export default function OfflineBanner() {
           )}
           {!showFailed && showSyncing && (
             <button
-              onClick={handleFlush}
-              className="text-xs font-bold text-inherit px-2 py-1 rounded bg-bg-primary/10 hover:bg-bg-primary/20 min-h-[44px]"
+              onClick={() => void handleFlush()}
+              disabled={flushing}
+              aria-busy={flushing}
+              className="text-xs font-bold text-inherit px-2 py-1 rounded bg-bg-primary/10 hover:bg-bg-primary/20 min-h-[44px] disabled:opacity-60"
             >
-              Sync now
+              {flushing ? 'Syncing…' : 'Sync now'}
             </button>
           )}
         </div>

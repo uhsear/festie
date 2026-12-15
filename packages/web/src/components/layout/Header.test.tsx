@@ -151,6 +151,15 @@ describe('Header', () => {
       expect(container.querySelector('[aria-hidden="true"].bg-accent-amber')).not.toBeNull();
     });
 
+    it('keeps a visible short label at phone widths so colour is not the only cue', () => {
+      render(<Header />);
+      act(() => void vi.advanceTimersByTime(5500));
+      const short = screen.getByText('Paused');
+      expect(short).toHaveAttribute('aria-hidden', 'true');
+      expect(short).toHaveClass('min-[481px]:hidden');
+      expect(screen.getByText(PAUSED)).toHaveClass('max-[480px]:sr-only');
+    });
+
     it('stays silent while offline, signed out, or outside a festival', () => {
       mockOffline = true;
       const { unmount } = render(<Header />);

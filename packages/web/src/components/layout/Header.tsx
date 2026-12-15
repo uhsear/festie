@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared';
 import { useInboxStore, selectInboxUnread } from '@festie/shared/stores/inboxStore';
 import { APP_SECTIONS, badgeA11yLabel } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
+import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { INBOX_COPY, inboxBadgeLabel } from '@festie/shared/constants/inboxCopy';
 import BrandMark from '../brand/BrandMark';
 import BrandWordmark from '../brand/BrandWordmark';
@@ -25,27 +25,14 @@ function trackInstallShown() {
   if (window.matchMedia('(min-width: 768px)').matches) postInstallEvent('shown');
 }
 
-// A socket drop shorter than this is routine (reconnect, tab resume), so it stays silent.
-const SOCKET_DOWN_CUE_MS = 5000;
-
-/** True once the realtime socket should be up but has been down for SOCKET_DOWN_CUE_MS. */
-function useSocketDownCue(): boolean {
+/** True once the realtime socket should be up but has been down long enough to say so. */
+function useHeaderSocketDownCue(): boolean {
   const user = useAuthStore((state) => state.user);
   const inFestival = useFestivalStore((state) => !!state.currentFestivalId && !!state.currentProfile);
   const offline = useUIStore((state) => state.offlineMode);
   const socketUp = useUIStore((state) => state.connected);
   // useSocket only joins with a festival and a profile; offline has its own bar.
-  const expected = !!user && inFestival && !offline && !socketUp;
-  const [down, setDown] = useState(false);
-  useEffect(() => {
-    if (!expected) {
-      setDown(false);
-      return;
-    }
-    const timer = setTimeout(() => setDown(true), SOCKET_DOWN_CUE_MS);
-    return () => clearTimeout(timer);
-  }, [expected]);
-  return expected && down;
+  return useSocketDownCue(!!user && inFestival && !offline && !socketUp);
 }
 
 export default function Header() {
@@ -63,7 +50,7 @@ export default function Header() {
 
   // Realtime socket cue. Offline is the OfflineBanner's job, so this shows only when
   // the network is up and the live-updates socket has stayed down.
-  const socketDown = useSocketDownCue();
+  const socketDown = useHeaderSocketDownCue();
 
   // Availability mirrors the captured install prompt so the button hides where
   // it would no-op (Firefox/Safari, or after a successful install).
@@ -108,7 +95,9 @@ export default function Header() {
                     className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)]"
                     aria-hidden="true"
                   />
-                  <span className="type-micro text-accent-amber max-[480px]:sr-only">Live updates paused, reconnecting…</span>
+                  <span className="type-micro text-accent-amber max-[480px]:sr-only">{SOCKET_DOWN_COPY}</span>
+                  {/* Short visible label at phone widths, so the cue is not colour alone. */}
+                  <span className="type-micro text-accent-amber min-[481px]:hidden" aria-hidden="true">Paused</span>
                 </>
               )}
             </span>

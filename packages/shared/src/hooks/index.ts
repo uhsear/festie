@@ -50,3 +50,4 @@ export * from './useSetContext';
 export * from './useViewAs';
 export * from './useCrewOverlapStatus';
 export * from './useRealtimeSync';
+export * from './useSocketDownCue';
