@@ -77,7 +77,17 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
   }, [reload]);
 
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const canSubmit = !busy && !loadError && title.trim() !== '' && message.trim() !== '' && (when === 'now' || sendAtLocal !== '');
+  // Why Send is off, said in words: a disabled button explains nothing and cannot take focus.
+  const blockReason = loadError
+    ? 'Reload the list first.'
+    : title.trim() === ''
+      ? 'Add a title.'
+      : message.trim() === ''
+        ? 'Add a message.'
+        : when === 'later' && sendAtLocal === ''
+          ? 'Pick a send time.'
+          : null;
+  const canSubmit = !busy && blockReason === null;
 
   const create = async () => {
     setBusy(true);
@@ -230,15 +240,26 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
             />
           </div>
         )}
-        <button type="submit" className="px-4 py-1.5 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-90 disabled:opacity-50 transition-colors text-sm font-medium min-h-11" disabled={!canSubmit}>
+        <button
+          type="submit"
+          className="px-4 py-1.5 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-90 disabled:opacity-50 transition-colors text-sm font-medium min-h-11"
+          disabled={!canSubmit}
+          aria-describedby={blockReason ? 'announce-submit-reason' : undefined}
+        >
           {when === 'now' ? (organizer ? COPY.organizer.submitNow : COPY.submitNow(recipients ?? 0)) : COPY.submitLater}
         </button>
+        {blockReason && (
+          <p id="announce-submit-reason" className="text-xs text-text-muted">
+            {blockReason}
+          </p>
+        )}
       </form>
 
       {!loaded ? (
         <LoadingState label="Loading announcements…" />
       ) : loadError && items.length === 0 ? (
         <EmptyState
+          headingLevel={4}
           illustration="loadError"
           title="Couldn't load announcements"
           description={mapErrorToUserMessage(loadError, 'Check your connection, then try again.')}

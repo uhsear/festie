@@ -182,6 +182,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const verifiedOwner = organizer && orgRole === 'owner' && formOrg?.verified === true;
   // A verified organization's save alerts at once, so its members get the checkbox an admin has.
   const verifiedMember = organizer && formOrg?.verified === true;
+  // The organizer panels below the editor open only for an owner of a live festival (Interest also needs a verified organization).
+  const announcementsOpen = !!festivalId && organizer && orgRole === 'owner' && !!meta.publishedAt && formOrg?.status === 'active';
+  const interestOpen = !!festivalId && verifiedOwner && !!meta.publishedAt;
   // A viewer, or a member of a suspended organization, reads only (plan-v3 5.5 and 5.6).
   const canWrite = !organizer || (orgRole !== 'viewer' && formOrg?.status !== 'suspended');
   const openView: OpenView | null = !canWrite && requestedView ? 'edit' : requestedView;
@@ -682,6 +685,23 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           }
         />
       )}
+      {(announcementsOpen || interestOpen) && (
+        <nav aria-label="Jump to" className="flex flex-wrap gap-2">
+          {[
+            ...(announcementsOpen ? [['Announcements', 'festival-announcements']] : []),
+            ...(interestOpen ? [['Interest', 'festival-interest']] : []),
+          ].map(([label, target]) => (
+            <button
+              key={target}
+              type="button"
+              onClick={() => document.getElementById(target!)?.scrollIntoView?.({ block: 'start' })}
+              className="min-h-11 rounded-xl border border-glass-border px-3 text-sm text-text-primary hover:bg-bg-card"
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       <FestivalEditForm
         key={`${festivalId ?? 'new'}-${discardCount}`}
         formData={formData}
@@ -714,10 +734,34 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         onCancel={() => leave({ tab: 'festivals', ...(q && { q }) })}
       />
       {festivalId && !organizer && <FestivalAnnouncements festivalId={festivalId} festivalName={savedName} />}
-      {festivalId && organizer && orgRole === 'owner' && !!meta.publishedAt && formOrg?.status === 'active' && (
-        <FestivalAnnouncements festivalId={festivalId} festivalName={savedName} scope="manage" pushAllowed={formOrg.verified} />
+      {announcementsOpen && formOrg && (
+        <div id="festival-announcements">
+          <FestivalAnnouncements festivalId={festivalId!} festivalName={savedName} scope="manage" pushAllowed={formOrg.verified} />
+        </div>
       )}
-      {festivalId && verifiedOwner && !!meta.publishedAt && <ManageInterest festivalId={festivalId} days={original?.days} />}
+      {interestOpen && (
+        <div id="festival-interest">
+          <ManageInterest festivalId={festivalId!} days={original?.days} />
+        </div>
+      )}
+      {festivalId && organizer && formOrg && (!announcementsOpen || !interestOpen) && (
+        <div className="space-y-1 text-sm text-text-muted">
+          {!announcementsOpen && (
+            <p>
+              {orgRole === 'owner'
+                ? 'Announcements unlock once the festival is live and your organization is active.'
+                : 'Only an owner of your organization can send announcements.'}
+            </p>
+          )}
+          {!interestOpen && (
+            <p>
+              {orgRole === 'owner'
+                ? 'Interest counts unlock once the festival is live and your organization is verified.'
+                : 'Only an owner of your organization can see interest counts.'}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 

@@ -226,3 +226,14 @@ describe('FestivalAnnouncements for an organization owner', () => {
     expect(await screen.findByText(/This sends a push and shows a banner/)).toBeInTheDocument();
   });
 });
+
+describe('FestivalAnnouncements submit reason', () => {
+  it('names why Send is off and clears the reason once the form is complete', async () => {
+    api.adminList.mockResolvedValue({ announcements: [], recipients: 5 });
+    renderIt();
+    expect(await screen.findByText('Add a title.')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await fill(user);
+    expect(screen.queryByText(/^Add a /)).toBeNull();
+  });
+});

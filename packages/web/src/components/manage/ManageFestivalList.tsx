@@ -40,6 +40,11 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
   const canCreate = organizations.some((o) => o.role === 'owner' && o.status !== 'suspended');
   const canImport = organizations.some((o) => o.role !== 'viewer' && o.status !== 'suspended');
   const festivals = (query.data ?? []).filter((f) => !f.deleted);
+  const emptyDescription = canCreate
+    ? 'Create a draft to get started. Only your team and Festie can see it.'
+    : organizations.some((o) => o.role === 'owner')
+      ? 'Creating festivals is paused while your access is paused.'
+      : 'Your team has no festivals yet. An owner of your organization creates the first one.';
   const [qr, setQr] = useState<{ name: string; link: string } | null>(null);
 
   const copy = async (link: string) => {
@@ -120,6 +125,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
   else if (query.isError) {
     body = (
       <EmptyState
+        headingLevel={3}
         illustration="loadError"
         title="Couldn't load festivals"
         description={mapErrorToUserMessage(query.error, 'Check your connection, then try again.')}
@@ -129,9 +135,10 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
   } else if (festivals.length === 0) {
     body = (
       <EmptyState
+        headingLevel={3}
         icon={<CalendarPlus className="w-9 h-9" aria-hidden="true" />}
         title="No festivals yet"
-        description={canCreate ? 'Create a draft to get started. Only your team and Festie can see it.' : 'Your team has no festivals yet. An owner of your organization creates the first one.'}
+        description={emptyDescription}
       />
     );
   } else if (organizations.length > 1) {
@@ -141,7 +148,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
           const mine = festivals.filter((f) => f.organizationId === org.id);
           return (
             <section key={org.id} aria-label={org.name} className="space-y-3">
-              <h2 className="type-label text-text-primary">{org.name}</h2>
+              <h3 className="type-label text-text-primary">{org.name}</h3>
               {mine.length === 0 ? (
                 <p className="text-sm text-text-muted">No festivals yet.</p>
               ) : (

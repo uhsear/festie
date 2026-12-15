@@ -38,3 +38,22 @@ describe('ManageOrgProfile', () => {
     expect(screen.getByRole('link', { name: 'https://v.example' })).toHaveAttribute('rel', 'noreferrer');
   });
 });
+
+describe('ManageOrgProfile save and validation', () => {
+  it('shows inline errors and does not save an invalid form', async () => {
+    renderWithQueryClient(ui(org()), createTestQueryClient());
+    await userEvent.clear(screen.getByLabelText(/^Name/));
+    await userEvent.type(screen.getByLabelText('Contact email'), 'nope');
+    await userEvent.click(screen.getByRole('button', { name: 'Save organization' }));
+    expect(screen.getByText('Enter a name with at least 2 characters.')).toBeInTheDocument();
+    expect(screen.getByText(/Enter an email address/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Contact email')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('shows an unsaved cue once a field changes', async () => {
+    renderWithQueryClient(ui(org()), createTestQueryClient());
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Website'), 'x');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+});
