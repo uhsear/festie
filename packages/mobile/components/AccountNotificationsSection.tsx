@@ -1,4 +1,4 @@
-import { View, Text, Linking } from 'react-native';
+import { View, Text, Linking, Platform } from 'react-native';
 import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useUIStore } from '@festie/shared/stores';
@@ -7,6 +7,7 @@ import { useAnnounce } from '../hooks/useAnnounce';
 import { useMobilePush } from '../hooks/useMobilePush';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useStatusCardPref, setStatusCardEnabled } from '../hooks/useStatusCardPref';
 import Button from './Button';
 
 /**
@@ -21,6 +22,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
   const { registered, busy, error, register, unregister, permission, canAskAgain } = push;
   const offlineMode = useUIStore((s) => s.offlineMode);
   useAnnounce(error);
+  const statusCardOn = useStatusCardPref() !== false;
   const blocked = permission === 'denied' && !canAskAgain && !registered;
   // The first refusal resets the switch silently; say so and that it can be asked again.
   const declined = permission === 'denied' && canAskAgain && !registered;
@@ -82,6 +84,33 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
           accessibilityState={{ disabled: busy || offlineMode, checked: registered }}
         />
         )}
+      </View>
+
+      <View style={styles.row}>
+        <View style={styles.rowIcon}>
+          <Ionicons
+            name={statusCardOn ? 'albums' : 'albums-outline'}
+            size={t.iconSize.md}
+            color={statusCardOn ? t.colors.accent.aqua : t.colors.text.secondary}
+          />
+        </View>
+        <View style={styles.rowBody}>
+          <Text style={styles.rowTitle}>Festival status card</Text>
+          <Text style={styles.rowHint}>
+            {Platform.OS === 'ios'
+              ? 'Shows your current or next set on the lock screen. This device only.'
+              : 'Keeps your current or next set in a pinned notification. This device only.'}
+          </Text>
+        </View>
+        <AppSwitch
+          value={statusCardOn}
+          onValueChange={(v) => {
+            haptics.select();
+            setStatusCardEnabled(v);
+          }}
+          accessibilityLabel="Festival status card"
+          accessibilityState={{ checked: statusCardOn }}
+        />
       </View>
 
       {error ? (

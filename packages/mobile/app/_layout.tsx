@@ -44,6 +44,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import HeaderTitle from '../components/HeaderTitle';
 import { snoozeReminder, useLocalReminders } from '../hooks/useLocalReminders';
 import { useOngoingNotification } from '../hooks/useOngoingNotification';
+import { useStatusCardPref } from '../hooks/useStatusCardPref';
 import { useOtaUpdatePrompt } from '../hooks/useOtaUpdatePrompt';
 import { ensureAndroidChannels, unregisterPushOnSignOut, usePushTokenRotation } from '../hooks/useMobilePush';
 import { headerTitleType, useTokens } from '../hooks/useTokens';
@@ -434,7 +435,10 @@ function AuthGate() {
   // Persisted festival/profile data can render before the saved session has
   // been revalidated. Never publish those personal picks to a notification or
   // Live Activity until auth is known-good for this launch.
-  useOngoingNotification(sessionChecked && !!user);
+  // The device-local "Festival status card" switch (Account > Notifications) can turn it off;
+  // off also ends the Live Activity and clears the widget snapshot via the hook's disabled path.
+  const statusCardPref = useStatusCardPref();
+  useOngoingNotification(sessionChecked && !!user && statusCardPref === true);
 
   useEffect(() => {
     AsyncStorage.getItem(INTRO_KEY)

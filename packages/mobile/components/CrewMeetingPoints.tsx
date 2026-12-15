@@ -467,7 +467,7 @@ export default function CrewMeetingPoints({
       {showForm ? (
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
-            <Text style={styles.formTitle}>{editingId ? COPY.meetingPoint.edit : COPY.meetingPoint.add}</Text>
+            <Text style={styles.formTitle} accessibilityRole="header">{editingId ? COPY.meetingPoint.edit : COPY.meetingPoint.add}</Text>
             <TouchableOpacity
               onPress={reset}
               style={styles.iconButton}
