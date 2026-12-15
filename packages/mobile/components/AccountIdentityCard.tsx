@@ -5,7 +5,7 @@ import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { File } from 'expo-file-system';
 import { useAuth } from '@festie/shared/hooks';
-import { AVATAR_COPY, ACCOUNT_COPY } from '@festie/shared/constants';
+import { AVATAR_COPY, ACCOUNT_COPY, AVATAR_SIZE_PX } from '@festie/shared/constants';
 import { getApiBase, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { absoluteAvatarUrl, identityLabel } from '@festie/shared/utils';
@@ -321,8 +321,8 @@ const useStyles = makeStyles((t) => ({
     padding: t.spacing[4],
   },
   avatarTap: {
-    width: 64,
-    height: 64,
+    width: AVATAR_SIZE_PX.lg,
+    height: AVATAR_SIZE_PX.lg,
   },
   camBadge: {
     position: 'absolute',

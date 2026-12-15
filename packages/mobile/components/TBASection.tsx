@@ -353,7 +353,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.light,
   },
   pickText: {
-    ...typeStyle('micro', 600),
+    ...typeStyle('caption', 600),
     color: t.colors.text.muted,
   },
   crewRow: {

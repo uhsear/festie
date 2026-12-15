@@ -1046,7 +1046,7 @@ const useStyles = makeStyles((t: Tokens) => ({
     paddingVertical: t.spacing[2],
   },
   hintText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   headerBar: {
@@ -1171,7 +1171,7 @@ const useStyles = makeStyles((t: Tokens) => ({
     paddingLeft: t.spacing[3],
   },
   clashMinutes: {
-    ...typeStyle('micro', 700),
+    ...typeStyle('caption', 700),
     color: t.colors.clash.mark,
   },
   titleRow: {

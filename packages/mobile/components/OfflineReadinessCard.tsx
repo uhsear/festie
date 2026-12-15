@@ -405,7 +405,7 @@ const useRowStyles = makeStyles((t) => ({
     color: t.colors.text.danger,
   },
   timeLabel: {
-    ...typeStyle('micro', undefined, { tabular: true }),
+    ...typeStyle('caption', undefined, { tabular: true }),
     color: t.colors.accent.aqua,
     flexShrink: 0,
   },
