@@ -529,7 +529,7 @@ export async function sendLineupDropEmail({ to, userId, username, festivalName, 
     ${_urlFallback(festivalUrl)}`;
   const footer = _reengagementFooter('New lineups, days and set times', config, prep);
   const html = _wrapTemplate('New lineup', bodyHtml, footer.html);
-  const text = `Hey ${username || 'there'},\n\nThe lineup for ${name} ${hasTimes ? 'just dropped.' : sentence}\n\nSee the lineup: ${festivalUrl}\n\n${footer.text}`;
+  const text = `Hey ${username || 'there'},\n\nThe lineup for ${name} ${sentence}\n\nSee the lineup: ${festivalUrl}\n\n${footer.text}`;
   const subject = hasTimes ? `${name} lineup just dropped` : `${name} lineup is out`;
   return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type: 'lineup_drop', redis });
 }
@@ -576,14 +576,14 @@ export async function sendSetTimesOutEmail({ to, userId, username, festivalName,
   const noteHtml = note ? `<p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${escapeHtml(note)}</p>` : '';
   const bodyHtml = `
     <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${escapeHtml(the)} for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. Pick your sets and spot clashes before the weekend.</p>
+    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${escapeHtml(the)} for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. Pick your sets and spot clashes.</p>
     ${noteHtml}
     ${_buttonHtml(festivalUrl, 'See the schedule')}
     ${_urlFallback(festivalUrl)}`;
   const footer = _reengagementFooter('New lineups, days and set times', config, prep);
   const html = _wrapTemplate('Set times are out', bodyHtml, footer.html);
   const noteText = note ? `\n\n${note}` : '';
-  const text = `Hey ${username || 'there'},\n\n${the} for ${name} are out. Pick your sets and spot clashes before the weekend.${noteText}\n\nSee the schedule: ${festivalUrl}\n\n${footer.text}`;
+  const text = `Hey ${username || 'there'},\n\n${the} for ${name} are out. Pick your sets and spot clashes.${noteText}\n\nSee the schedule: ${festivalUrl}\n\n${footer.text}`;
   const subject = days ? `${name}: ${days} set times are out` : `${name} set times are out`;
   return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type: 'set_times_out', redis });
 }
@@ -613,12 +613,12 @@ export async function sendCrewReformEmail({
   const fest = festivalName ? ` for ${festivalName}` : '';
   const bodyHtml = `
     <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px"><strong style="color:${emailColors.text}">${escapeHtml(crew)}</strong> is getting back together${escapeHtml(fest)}. Jump in to plan picks, meeting points, and logistics with the crew.</p>
+    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px"><strong style="color:${emailColors.text}">${escapeHtml(crew)}</strong> is back together${escapeHtml(fest)}. Jump in.</p>
     ${_buttonHtml(url, 'Join the crew')}
     ${_urlFallback(url)}`;
   const footer = _reengagementFooter('Crew re-forms', config, prep);
   const html = _wrapTemplate('Your crew is back together', bodyHtml, footer.html);
-  const text = `Hey ${username || 'there'},\n\n${crew} is getting back together${fest}.\n\nJoin the crew: ${url}\n\n${footer.text}`;
+  const text = `Hey ${username || 'there'},\n\n${crew} is back together${fest}. Jump in.\n\nJoin the crew: ${url}\n\n${footer.text}`;
   return sendEmail({ to, subject: `${crew} reformed${fest}`, html, text, headers: prep.headers, config, log, _client, type: 'crew_reformed', redis });
 }
 

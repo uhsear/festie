@@ -467,6 +467,8 @@ describe('email: layout and copy', () => {
     await sendCrewReformEmail({ to: 'cr@example.com', userId: 'user-1', username: 'u', crewName: 'Crew', config, log: createMockLog(), _client: createMockClient(send) });
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.ok(msg.text.includes('Join the crew: https://festie.test/crew\n'));
+    assert.ok(msg.text.includes('Crew is back together. Jump in.'));
+    assert.ok(msg.html.includes('is back together. Jump in.'));
   });
 
   it('a declined publish note reads as one sentence with a single period', async () => {
@@ -730,7 +732,9 @@ describe('email: sendSetTimesOutEmail', () => {
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.equal(msg.subject, 'EDC <Las Vegas> set times are out');
     assert.ok(msg.html.includes(`The set times for <strong style="color:${emailColors.text}">EDC &lt;Las Vegas&gt;</strong> are out.`));
-    assert.ok(msg.html.includes('Pick your sets and spot clashes before the weekend.'));
+    assert.ok(msg.html.includes('Pick your sets and spot clashes.'));
+    assert.ok(!/weekend/.test(msg.html + msg.text));
+    assert.ok(msg.text.includes('Pick your sets and spot clashes.'));
     assert.ok(msg.html.includes('See the schedule'));
     assert.ok(msg.html.includes('https://festie.test/?festival=edc%2027'));
     assert.ok(!msg.html.includes('<b>u</b>'));
@@ -801,6 +805,7 @@ describe('email: sendLineupDropEmail copy', () => {
   it('with timed sets, keeps today\'s copy', async () => {
     const msg = await send();
     assert.ok(msg.html.includes('Start picking your sets.'));
+    assert.ok(msg.text.includes('The lineup for Fest is out. Start picking your sets.'));
     assert.equal(msg.subject, 'Fest lineup just dropped');
   });
 });
