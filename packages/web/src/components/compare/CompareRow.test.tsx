@@ -68,6 +68,14 @@ describe('CompareRow', () => {
     expect(badge.className).not.toContain('amber');
   });
 
+  it('names the row header from its content, so time and stage are announced', () => {
+    renderInTable(<CompareRow {...defaultProps} />);
+    const header = screen.getByRole('rowheader');
+    expect(header).not.toHaveAttribute('aria-labelledby');
+    expect(header).toHaveTextContent(/Daft Punk/);
+    expect(header).toHaveTextContent(/2:00 PM/);
+  });
+
   it('keeps a lone pick neutral', () => {
     renderInTable(<CompareRow {...defaultProps} isConsensus={false} />);
     const badge = screen.getByTestId('compare-picked-count');
@@ -125,8 +133,4 @@ describe('CompareRow', () => {
     expect(onAdd).toHaveBeenCalledWith('set-1', 'want-to-see', 'Daft Punk');
   });
 
-  it('names the row header by the artist only', () => {
-    renderInTable(<CompareRow {...defaultProps} />);
-    expect(screen.getByRole('rowheader', { name: 'Daft Punk' })).toBeInTheDocument();
-  });
 });
