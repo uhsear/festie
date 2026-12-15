@@ -4,7 +4,6 @@ import {
   findNodeHandle,
   SectionList,
   Text,
-  TextInput,
   View,
   type HostInstance,
   type StyleProp,
@@ -38,6 +37,7 @@ import EmptyState from '../components/EmptyState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import LoadErrorState from '../components/LoadErrorState';
 import Button from '../components/Button';
+import TextField from '../components/TextField';
 import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -520,8 +520,8 @@ function AddPanel({
       />
       {adding ? (
         <View style={styles.addBody}>
-          <TextInput
-            ref={inputRef}
+          <TextField
+            inputRef={inputRef}
             style={styles.input}
             value={query}
             onChangeText={setQuery}
@@ -654,14 +654,10 @@ const useStyles = makeStyles((t) => ({
   addSection: { marginTop: t.spacing[4], gap: t.spacing[2] },
   addBody: { gap: t.spacing[2] },
   input: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
     backgroundColor: t.colors.bg.card,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
+    marginBottom: 0,
   },
   stale: { gap: t.spacing[2], alignItems: 'flex-start' },
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },

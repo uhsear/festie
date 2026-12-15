@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchFestivalPreview } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { resolveStageColor, type FestivalPreview } from '@festie/shared/utils';
+import AppPressable from '../../components/AppPressable';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -141,7 +142,7 @@ export default function AdminFestivalPreviewScreen() {
             {preview.days.map((d) => {
               const selected = d.key === dayKey;
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={d.key}
                   style={[styles.chip, selected && styles.chipActive]}
                   onPress={() => setDayKey(d.key)}
@@ -150,7 +151,7 @@ export default function AdminFestivalPreviewScreen() {
                   accessibilityState={{ selected }}
                 >
                   <Text style={[styles.chipLabel, selected && styles.chipLabelActive]}>{d.label}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </ScrollView>

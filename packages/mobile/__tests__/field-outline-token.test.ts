@@ -15,7 +15,6 @@ const FIELD_STYLES: Record<string, string[]> = {
   'components/AccountPaymentHandlesSection.tsx': ['inputWrap'],
   'components/AccountDangerSection.tsx': ['input'],
   'components/AccountEmailSection.tsx': ['input'],
-  'app/caught.tsx': ['input'],
   'app/admin/artists.tsx': ['search'],
   'app/admin/audit.tsx': ['input'],
   'app/admin/crews.tsx': ['search'],

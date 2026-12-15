@@ -8,7 +8,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
   useWindowDimensions,
   type HostInstance,
@@ -48,6 +47,7 @@ import type { FestivalSet, Priority } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import AppPressable from '../components/AppPressable';
 import SegmentedControl from '../components/SegmentedControl';
 import ScheduleImagePoster from '../components/ScheduleImagePoster';
 import LockscreenPoster from '../components/LockscreenPoster';
@@ -569,7 +569,7 @@ export default function PicksImageScreen() {
     role: 'button' | 'radio' | 'checkbox' = 'button',
     hint?: string,
   ) => (
-    <TouchableOpacity
+    <AppPressable
       key={key}
       style={[styles.chip, active && styles.chipActive, !enabled && styles.chipDisabled]}
       onPress={() => {
@@ -590,7 +590,7 @@ export default function PicksImageScreen() {
       >
         {label}
       </Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 
   const heading = (text: string) => (
@@ -616,11 +616,11 @@ export default function PicksImageScreen() {
   );
 
   const linkButton = (label: string, onPress: () => void) => (
-    <TouchableOpacity onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}>
+    <AppPressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}>
       <Text style={styles.link} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {label}
       </Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 
   const modeOptions = MODE_OPTIONS.filter((o) => o.value !== 'crew' || activeCrew);
@@ -693,7 +693,7 @@ export default function PicksImageScreen() {
             onMomentumScrollEnd={(e) => setPreviewPage(Math.round(e.nativeEvent.contentOffset.x / previewW))}
           >
             {lockModel.pages.map((_, i) => (
-              <TouchableOpacity
+              <AppPressable
                 key={i}
                 activeOpacity={0.9}
                 onPress={() => setFullSize(true)}
@@ -703,7 +703,7 @@ export default function PicksImageScreen() {
               >
                 <LockscreenPoster model={lockModel} page={i} pointScale={scale} />
                 {canvas === 'lockscreen' ? <LockscreenOverlay width={previewW} height={layout.height * scale} clock={clock} /> : null}
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </ScrollView>
           <Text style={styles.hintCenter} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -758,7 +758,7 @@ export default function PicksImageScreen() {
 
         {ready ? (
           <>
-            <TouchableOpacity
+            <AppPressable
               style={[styles.primaryButton, (saving || crewWaiting) && styles.disabled]}
               onPress={() => void handleSave()}
               disabled={saving || crewWaiting}
@@ -771,7 +771,7 @@ export default function PicksImageScreen() {
               <Text style={styles.primaryButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
                 {saving ? 'Making image…' : crewWaiting ? "Loading your crew's picks…" : saveLabel}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
             <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {[IOS ? 'Next: tap Save Image.' : 'Next: pick Photos or Files to keep it.', timesAsOf].filter(Boolean).join(' ')}
             </Text>
@@ -917,7 +917,7 @@ export default function PicksImageScreen() {
           </>
         ) : null}
 
-        <TouchableOpacity
+        <AppPressable
           onPress={() => setMoreOpen((v) => !v)}
           accessibilityRole="button"
           accessibilityState={{ expanded: moreOpen }}
@@ -930,7 +930,7 @@ export default function PicksImageScreen() {
           <Text style={styles.link} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {moreOpen ? 'Hide' : 'Show'}
           </Text>
-        </TouchableOpacity>
+        </AppPressable>
 
         {moreOpen ? (
           <>
@@ -955,7 +955,7 @@ export default function PicksImageScreen() {
             <SegmentedControl options={SHAPE_OPTIONS} value={shape} onChange={setShape} accessibilityLabel="Format" />
             {profile ? (
               <>
-                <TouchableOpacity
+                <AppPressable
                   style={[styles.secondaryButton, (printing || !festival) && styles.disabled]}
                   onPress={() => void handlePrintable()}
                   disabled={printing || !festival}
@@ -968,7 +968,7 @@ export default function PicksImageScreen() {
                   <Text style={styles.secondaryButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
                     {COPY.picks.printable}
                   </Text>
-                </TouchableOpacity>
+                </AppPressable>
                 <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   A web page with your picks and your crew's schedules, ready to print.
                 </Text>
@@ -1023,7 +1023,7 @@ export default function PicksImageScreen() {
                 {`Image ${visiblePage + 1} of ${pageCount}`}
               </Text>
             ) : null}
-            <TouchableOpacity
+            <AppPressable
               style={[styles.closeButton, { top: insets.top + 8 }]}
               onPress={() => setFullSize(false)}
               accessibilityRole="button"
@@ -1032,7 +1032,7 @@ export default function PicksImageScreen() {
               <Text style={styles.closeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 Close
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
         </Modal>
       ) : null}
