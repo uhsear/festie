@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Checkbox from '../ui/Checkbox';
 import { useNavigate } from '@tanstack/react-router';
 import { api } from '@festie/shared/services/api';
 import { useAuthStore } from '@festie/shared/stores/authStore';
@@ -277,16 +278,13 @@ function AdminUsersList() {
                       className="block lg:table-row mb-3 rounded-xl border border-glass-border bg-bg-card/40 p-2 last:mb-0 transition-colors hover:bg-bg-primary/20 lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
                     >
                       <td data-label="Select" className={cellBase}>
-                        <label className="flex min-h-11 min-w-11 items-center justify-center">
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${user.username}`}
-                            checked={selected.has(user.id)}
-                            disabled={isSelf}
-                            onChange={() => onToggleSelect(user.id)}
-                            className="h-5 w-5"
-                          />
-                        </label>
+                        <Checkbox
+                          label={<span className="sr-only">{`Select ${user.username}`}</span>}
+                          checked={selected.has(user.id)}
+                          disabled={isSelf}
+                          onChange={() => onToggleSelect(user.id)}
+                          className="min-w-11 justify-center"
+                        />
                       </td>
                       <td data-label="Username" className={`${cellBase} font-medium text-text-primary`}>
                         <span className="flex items-center gap-2">

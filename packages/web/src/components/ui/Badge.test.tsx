@@ -23,7 +23,7 @@ describe('Badge', () => {
     render(<Badge variant="must">Must</Badge>);
     const el = screen.getByText('Must');
     expect(el.className).toContain('bg-accent-coral/20');
-    expect(el.className).toContain('text-accent-coral');
+    expect(el.className).toContain('text-[var(--color-coral-tint-text)]');
   });
 
   it('applies want variant styling', () => {

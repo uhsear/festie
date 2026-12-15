@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import Checkbox from '../ui/Checkbox';
 import { pluralize } from '@festie/shared/utils/format';
 import { rowButton } from './adminFestivalStyles';
 import type { OpenView } from './AdminFestivalSubTabs';
@@ -34,12 +35,11 @@ export default function FestivalListRow({
   <div
       className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between hover:bg-bg-card/80 transition-colors"
   >
-    <input
-      type="checkbox"
-      aria-label={`Select ${festival.name}`}
+    <Checkbox
+      label={<span className="sr-only">{`Select ${festival.name}`}</span>}
       checked={selected}
       onChange={onToggleSelected}
-      className="mr-3 h-5 w-5 shrink-0"
+      className="mr-3 shrink-0"
     />
     <div className="flex-1 min-w-0">
       <h2 className="text-base font-semibold text-text-primary">

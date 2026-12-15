@@ -18,6 +18,13 @@ const files = [
   'components/admin/MapZonesPanel.tsx',
   'components/admin/SetEditor.tsx',
   'components/admin/FestivalListRow.tsx',
+  'components/ui/Badge.tsx',
+  'components/admin/AdminDashboard.tsx',
+  'components/admin/AdminUserDetail.tsx',
+  'components/admin/AnnouncedNames.tsx',
+  'components/admin/FestivalMapEditor.tsx',
+  'components/admin/MapAmenitiesPanel.tsx',
+  'components/admin/MapSiteplanPanel.tsx',
 ];
 const read = (f: string) => readFileSync(root + f, 'utf8');
 
@@ -35,5 +42,39 @@ describe('admin contrast', () => {
     expect(offenders).toEqual([]);
     expect(read('components/admin/adminStyles.ts')).toContain('border-border-input');
     expect(read('components/admin/MapNameInput.tsx')).toContain('border-border-input');
+  });
+
+  // R4gaps-9: raw checkboxes drop the primitive's 24px box, 44px target and focus ring.
+  it.each([
+    'components/admin/AdminOrganizations.tsx',
+    'components/admin/AdminUsers.tsx',
+    'components/admin/AnnouncedNames.tsx',
+    'components/admin/DayEditor.tsx',
+    'components/admin/FestivalEditForm.tsx',
+    'components/admin/FestivalListRow.tsx',
+    'components/admin/LineupImport.tsx',
+    'components/admin/LineupImportMap.tsx',
+    'components/admin/SetEditor.tsx',
+    'components/admin/SetTimeReleasePanel.tsx',
+    'components/crew/SchedulePollComposer.tsx',
+    'routes/friend-picks.tsx',
+    'routes/register.tsx',
+  ])('%s: uses ui/Checkbox, not a raw checkbox', (f) => {
+    expect(read(f)).not.toMatch(/type=["']checkbox["']/);
+  });
+
+  // R4gaps-22: faint borders on form fields fail the 3:1 outline rule.
+  it.each([
+    'components/admin/AdminLayout.tsx',
+    'components/admin/AdminCommandPalette.tsx',
+    'components/admin/MapBasemapPanel.tsx',
+    'components/admin/AnnouncedNames.tsx',
+    'routes/caught.tsx',
+    'components/account/NotificationSection.tsx',
+  ])('%s: select and input fields use border-border-input', (f) => {
+    const offenders = read(f)
+      .split('\n')
+      .filter((l) => /<(?:input|select|textarea)\b|(?:FIELD|INPUT_CLASS) =/.test(l) && /border-glass-border|border-border(?![-\w])/.test(l));
+    expect(offenders).toEqual([]);
   });
 });

@@ -24,6 +24,7 @@ import {
 } from '@festie/shared/utils/lineupImport';
 import type { TimeReleasePanelData } from '@festie/shared/utils/timeReleases';
 import { useToast } from '../../lib/toastContext';
+import Checkbox from '../ui/Checkbox';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import LineupImportHistory from './LineupImportHistory';
 import type { FestivalScope } from '@festie/shared/services/festivalAdmin';
@@ -31,7 +32,7 @@ import SetTimeReleasePanel from './SetTimeReleasePanel';
 import LineupImportMap from './LineupImportMap';
 import LineupImportResult from './LineupImportResult';
 import LineupImportSource from './LineupImportSource';
-import { checkboxLabel, downloadText, inputClass, primaryButton, secondaryButton, slug } from './lineupImportShared';
+import { downloadText, inputClass, primaryButton, secondaryButton, slug } from './lineupImportShared';
 
 interface LineupImportProps {
   festivalId: string;
@@ -375,45 +376,36 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
           </div>
         )}
         <div className="space-y-2">
-          <label className={checkboxLabel}>
-            <input
-              type="checkbox"
-              checked={updateExisting}
-              disabled={loading}
-              onChange={(e) => {
-                setUpdateExisting(e.target.checked);
-                void runPreview(rows, e.target.checked, createMissing);
-              }}
-            />
-            Update sets that match
-          </label>
+          <Checkbox
+            label="Update sets that match"
+            checked={updateExisting}
+            disabled={loading}
+            onChange={(e) => {
+              setUpdateExisting(e.target.checked);
+              void runPreview(rows, e.target.checked, createMissing);
+            }}
+          />
           <p className="text-xs text-text-muted">
             Sets match by artist and day. When this is off, matching sets stay as they are.
           </p>
-          <label className={checkboxLabel}>
-            <input
-              type="checkbox"
-              checked={createMissing}
-              disabled={loading}
-              onChange={(e) => {
-                setCreateMissing(e.target.checked);
-                void runPreview(rows, updateExisting, e.target.checked);
-              }}
-            />
-            Create new stages and days
-          </label>
-          <label className={checkboxLabel}>
-            <input
-              type="checkbox"
-              checked={moveDays}
-              disabled={loading}
-              onChange={(e) => {
-                setMoveDays(e.target.checked);
-                void runPreview(rows, updateExisting, createMissing, e.target.checked);
-              }}
-            />
-            Move sets to the day in the file
-          </label>
+          <Checkbox
+            label="Create new stages and days"
+            checked={createMissing}
+            disabled={loading}
+            onChange={(e) => {
+              setCreateMissing(e.target.checked);
+              void runPreview(rows, updateExisting, e.target.checked);
+            }}
+          />
+          <Checkbox
+            label="Move sets to the day in the file"
+            checked={moveDays}
+            disabled={loading}
+            onChange={(e) => {
+              setMoveDays(e.target.checked);
+              void runPreview(rows, updateExisting, createMissing, e.target.checked);
+            }}
+          />
           <p className="text-xs text-text-muted">
             For rows with a set id. When this is off, a row with another day is skipped and the other rows still import.
           </p>

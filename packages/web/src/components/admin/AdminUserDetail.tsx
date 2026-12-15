@@ -157,7 +157,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
                 <div className="text-text-primary">
                   {auditRowLabel(a.action, a.status)}
                   {a.status !== 'success' && (
-                    <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-coral/20 text-accent-coral text-xs">Failed</span>
+                    <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-coral/20 text-[var(--color-coral-tint-text)] text-xs">Failed</span>
                   )}
                 </div>
                 <div className="text-xs text-text-muted">

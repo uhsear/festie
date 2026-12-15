@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import Checkbox from '../ui/Checkbox';
 import { useQueryClient } from '@tanstack/react-query';
 import { SearchX } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -185,10 +186,11 @@ export default function AdminOrganizations() {
                   ))}
                 </select>
               </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-text-primary">
-                <input type="checkbox" checked={ownerless} onChange={(e) => setOwnerless(e.target.checked)} />
-                Only organizations with no owner
-              </label>
+              <Checkbox
+                label="Only organizations with no owner"
+                checked={ownerless}
+                onChange={(e) => setOwnerless(e.target.checked)}
+              />
             </div>
 
             {orgs.isPending ? (

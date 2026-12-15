@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import Checkbox from '../ui/Checkbox';
 import { rowButton } from './adminFestivalStyles';
 import { timeReleaseApi } from '@festie/shared/services/timeReleases';
 import {
@@ -185,17 +186,11 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
           </label>
         )}
         {partialText && (
-          <label className="flex items-start gap-2 text-sm text-text-primary">
-            <input
-              type="checkbox"
-              checked={partialOk}
-              onChange={(e) => setPartialOk(e.target.checked)}
-              className="mt-1"
-            />
-            <span>
-              {partialText} Send anyway. This date cannot be sent again.
-            </span>
-          </label>
+          <Checkbox
+            label={`${partialText} Send anyway. This date cannot be sent again.`}
+            checked={partialOk}
+            onChange={(e) => setPartialOk(e.target.checked)}
+          />
         )}
         <div className="flex gap-2">
           <Button type="button" variant="secondary" disabled={busy} className="flex-1 min-h-11" onClick={() => setTarget(null)}>

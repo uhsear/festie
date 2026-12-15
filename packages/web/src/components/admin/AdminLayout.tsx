@@ -63,7 +63,7 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
             id="admin-section"
             value={activeTab}
             onChange={(e) => onTabChange(e.target.value)}
-            className="w-full min-h-11 rounded-md border border-glass-border bg-bg-primary px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+            className="w-full min-h-11 rounded-md border border-border-input bg-bg-primary px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           >
             {tabs.map((tab) => (
               <option key={tab.id} value={tab.id}>

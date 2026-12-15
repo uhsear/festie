@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Checkbox from '../ui/Checkbox';
 import { Plus } from 'lucide-react';
 import {
   describeShiftResult,
@@ -775,22 +776,16 @@ export default function FestivalEditForm({
       )}
 
       {editingId && (!organizer || (alertsOn && !readOnly)) && (
-        <div className="flex items-start gap-3 border-t border-glass-border pt-4 text-sm text-text-primary">
-          <input
-            id="festival-notify-pickers"
-            type="checkbox"
+        <div className="border-t border-glass-border pt-4">
+          <Checkbox
+            label={<span className="font-medium">Tell people whose picks changed</span>}
+            aria-describedby="festival-notify-pickers-help"
             checked={notifyPickers}
             onChange={(e) => onNotifyPickersChange(e.target.checked)}
-            className="mt-1"
           />
-          <div className="flex flex-col gap-1">
-            <label htmlFor="festival-notify-pickers" className="font-medium">
-              Tell people whose picks changed
-            </label>
-            <span className="text-xs text-text-muted">
-              Sends one alert to each person who picked a set you moved, removed or gave its first time on a day whose set-time alert already went out, and, when cancel alerts are on, to each person who marked an act you cancelled.
-            </span>
-          </div>
+          <p id="festival-notify-pickers-help" className="pl-8 text-xs text-text-muted">
+            Sends one alert to each person who picked a set you moved, removed or gave its first time on a day whose set-time alert already went out, and, when cancel alerts are on, to each person who marked an act you cancelled.
+          </p>
         </div>
       )}
 

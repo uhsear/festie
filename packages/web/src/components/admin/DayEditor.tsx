@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import Checkbox from '../ui/Checkbox';
 import type { Artist } from '@festie/shared/types';
 import type { SetEngagementMap } from '@festie/shared/services';
 import SetEditor, { SetRow, Stage } from './SetEditor';
@@ -143,19 +144,17 @@ export default function DayEditor({
           ) : (
             <div className="space-y-2">
               <div className="hidden md:grid grid-cols-[auto_1fr_140px_7.5rem_7.5rem_auto] gap-2 text-xs text-text-muted px-1">
-                <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all shown"
-                    checked={allShownSelected}
-                    onChange={(e) =>
-                      onSelectAll?.(
-                        shown.map((s) => s.id),
-                        e.target.checked,
-                      )
-                    }
-                  />
-                </label>
+                <Checkbox
+                  label={<span className="sr-only">Select all shown</span>}
+                  className="min-w-11 justify-center"
+                  checked={allShownSelected}
+                  onChange={(e) =>
+                    onSelectAll?.(
+                      shown.map((s) => s.id),
+                      e.target.checked,
+                    )
+                  }
+                />
                 <div>Artist</div>
                 <div>Stage</div>
                 <div>Start</div>

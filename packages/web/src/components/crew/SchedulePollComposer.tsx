@@ -223,15 +223,11 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
             )}
           </fieldset>
           <PollEndPicker labelId="schedule-poll-ends-label" value={endChoice} onChange={setEndChoice} />
-          <label className="flex items-center gap-2 min-h-11 text-sm text-text-primary cursor-pointer">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-accent-aqua"
-              checked={multiAnswer}
-              onChange={(e) => setMultiAnswer(e.target.checked)}
-            />
-            Allow more than one answer
-          </label>
+          <Checkbox
+            label="Allow more than one answer"
+            checked={multiAnswer}
+            onChange={(e) => setMultiAnswer(e.target.checked)}
+          />
           <Button type="submit" variant="primary" isLoading={busy} disabled={!canCreate} className="w-full min-h-11">
             Create schedule poll
           </Button>

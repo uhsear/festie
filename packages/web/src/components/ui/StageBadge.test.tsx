@@ -108,10 +108,16 @@ describe('getStageBadgeStyle', () => {
     expect(style.background).toBeTruthy();
   });
 
-  it('handles invalid hex gracefully', () => {
-    const style = getStageBadgeStyle('not-a-color');
-    expect(style.background).toBe('not-a-color');
+  it('falls back to a white-safe hex for a CSS-variable colour', () => {
+    const style = getStageBadgeStyle('var(--color-text-muted)');
+    expect(style.background).toMatch(/^#[0-9a-f]{6}$/);
+    expect(ratio(String(style.background), '#ffffff')).toBeGreaterThanOrEqual(4.5);
     expect(style.color).toBe('var(--color-text-on-accent)');
+  });
+
+  it('keeps a valid tint for a faded chip with a CSS-variable colour', () => {
+    const style = getStageBadgeStyle('var(--color-stage-fallback)', 'chip', false);
+    expect(style.background).toMatch(/^#[0-9a-f]{8}$/);
   });
 
   it('returns text-shadow for accessibility', () => {
