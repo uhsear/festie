@@ -70,10 +70,10 @@ export default function ScheduleViewSwitcher({
         onPress={() => router.push('/grid')}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel="Full grid"
+        accessibilityLabel="Grid"
       >
         <Text style={styles.fullGridText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          Full grid
+          Grid
         </Text>
         <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
       </TouchableOpacity>

@@ -91,4 +91,25 @@ describe('TBASection', () => {
     }
     expect((container.firstElementChild as HTMLElement).className).toContain('max-md:mx-6');
   });
+
+  it('heads a mixed day with an h2 and each stage lane with an h3, and names a pick without the raw token', () => {
+    const { container } = render(
+      <TBASection
+        sets={[mk('a', 's1')]}
+        stages={stages}
+        getMyPick={() => 'want-to-see'}
+        getOtherPicks={() => []}
+        conflictIds={new Set()}
+        canPick={false}
+        currentFestival={null}
+        getStageColor={() => '#ff3366'}
+        onSavePick={vi.fn()}
+        onOpenDetail={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('TBA — Times Not Yet Announced');
+    expect(container.querySelector('h3[data-stage-header]')).not.toBeNull();
+    const open = container.querySelector('button[aria-label*="time TBA"]')!;
+    expect(open.getAttribute('aria-label')).not.toContain('want-to-see');
+  });
 });

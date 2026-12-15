@@ -63,23 +63,23 @@ export default function TBASection({
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{COPY.grid.tbaBody}</p>
         </div>
       ) : (
-        <div className="text-[length:var(--font-size-12)] font-bold text-[var(--color-text-muted)] uppercase tracking-[0.5px] mb-3">
-          TBA — Times Not Yet Announced
-        </div>
+        <h2 className="text-[length:var(--font-size-12)] font-bold text-[var(--color-text-muted)] uppercase tracking-[0.5px] mb-3">
+          {COPY.grid.tbaSectionTitle}
+        </h2>
       )}
       {/* Columns flex from 220px and share the card width, so they start at the heading's edge instead of being centred in from it.
           Each column is a tinted lane that stretches to the card's bottom, like the stage columns of the grid it will become. */}
       <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[var(--space-4)]">
         {groups.map((g) => (
           <div key={g.stage?.id ?? 'unknown-stage'} className="rounded-b-sm bg-[var(--color-overlay-2)]">
-            <div
+            <h3
               data-stage-header
               className="mb-2 border-t-[3px] px-2 pt-1.5 text-[length:var(--font-size-14)] font-bold text-[var(--color-text-primary)]"
               style={{ borderTopColor: g.stage ? getStageColor(g.stage.id) : 'var(--color-border)' }}
             >
               {g.stage?.name ?? COPY.grid.stageUnknown}{' '}
               <span className="font-normal text-[var(--color-text-muted)]">· {g.sets.length}</span>
-            </div>
+            </h3>
             {/* One lane (no stages yet) spans the whole card, so wrap its cards into columns instead of one long list. */}
             <div
               data-tba-sets
@@ -121,7 +121,7 @@ export default function TBASection({
               <button
                 type="button"
                 className="absolute inset-0 z-[1] cursor-pointer border-0 bg-transparent p-0 m-0"
-                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, time TBA${myPick ? ', priority: ' + myPick : ''}`}
+                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, time TBA${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
                 onClick={() => onOpenDetail(s)}
               />
               <div className="relative z-[2] pointer-events-none font-semibold text-sm mb-1">

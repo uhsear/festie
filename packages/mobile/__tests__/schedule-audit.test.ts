@@ -14,7 +14,7 @@ describe('Schedule tab audit fixes', () => {
   });
   it('keeps one page ScrollView for timeline and fallback so the search input is not remounted', () => {
     const src = index();
-    expect(src).toMatch(/const hasTimeline = timeBounds !== null && visibleStages\.length > 0;/);
+    expect(src).toMatch(/const hasTimeline = timeBounds !== null && visibleStages\.length > 0 && !timesOff;/);
     expect(src).not.toMatch(/\) : timeBounds && visibleStages\.length > 0 \? \(/);
     expect(src.match(/ref=\{timelineScrollRef\}/g)).toHaveLength(1);
   });

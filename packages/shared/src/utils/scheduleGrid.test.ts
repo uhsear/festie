@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
 import {
   GRID_ZOOM_LEVELS, buildClashMarks, defaultZoomIndex, gridNeighbour, groupUntimedByStage,
-  nextPickInCycle, twoUpColumnWidth,
+  gridTimesOff, nextPickInCycle, twoUpColumnWidth,
 } from './scheduleGrid';
 import type { ConflictGroup, ConflictPick } from './pickConflicts';
 import type { FestivalSet, Stage } from '../types/domain';
@@ -35,6 +35,13 @@ describe('nextPickInCycle', () => {
     expect(nextPickInCycle('maybe')).toBe('want-to-see');
     expect(nextPickInCycle('want-to-see')).toBe('must');
     expect(nextPickInCycle('must')).toBeNull();
+  });
+});
+
+describe('gridTimesOff', () => {
+  it('flags a day wider than 200 slots', () => {
+    expect(gridTimesOff(200)).toBe(false);
+    expect(gridTimesOff(201)).toBe(true);
   });
 });
 

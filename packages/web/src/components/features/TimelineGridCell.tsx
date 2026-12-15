@@ -270,7 +270,8 @@ function TimelineGridCell({
             crewCount
           )}
           {showPickRow && (
-            <div className="tl-pick-row pointer-events-auto ml-auto flex shrink-0 gap-[var(--space-1)]">
+            // A touch screen hides the row: its ~30x24px buttons are too small to tap safely. The set sheet is the touch path.
+            <div className="tl-pick-row pointer-events-auto ml-auto flex shrink-0 gap-[var(--space-1)] [@media(pointer:coarse)]:hidden">
               {PICK_BUTTONS.map((p) => {
                 const active = myPick === p;
                 return (

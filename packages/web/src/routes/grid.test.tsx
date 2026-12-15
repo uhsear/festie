@@ -360,6 +360,15 @@ describe('GridView', () => {
     expect(setActiveStages).toHaveBeenCalledWith([]);
   });
 
+  it('says the festival has no stages, and links to Cards, instead of a stage filter that does nothing', () => {
+    setFilters({ ...timedDay, stages: [], visibleStages: [] });
+    render(<GridView />);
+    expect(screen.getByText('No stages yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all stages' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Cards view' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
+  });
+
   it('says the times look wrong, and links to Cards, when the day spans over 200 slots', () => {
     setFilters({ ...timedDay, timeBounds: { minMin: 0, maxMin: 3300, totalSlots: 220 } });
     render(<GridView />);
@@ -547,7 +556,7 @@ describe('GridView', () => {
     render(<GridView />);
     const grid = screen.getByTestId('timeline-grid');
     expect(grid.style.gridTemplateRows).toContain('36px');
-    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
     expect(grid.style.gridTemplateRows).toContain('29px');
   });
