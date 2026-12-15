@@ -75,6 +75,7 @@ export default function ManageTeam({ organization }: Props) {
   if (detail.isError) {
     return (
       <EmptyState
+        headingLevel={3}
         illustration="loadError"
         title="Couldn't load your team"
         description={mapErrorToUserMessage(detail.error, 'Check your connection, then try again.')}

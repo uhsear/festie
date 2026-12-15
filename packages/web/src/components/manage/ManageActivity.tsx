@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchManageActivity, type ManageActivityEntry } from '@festie/shared/services/organizer';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -17,6 +17,8 @@ const targetName = (entry: ManageActivityEntry): string => {
 };
 
 const PAGE_SIZE = 20;
+// The server's default page (lib/schemas/organization.ts); the client reads no further.
+const SERVER_CAP = 50;
 
 const dayKey = (ms: number) => new Date(ms).toDateString();
 
@@ -37,11 +39,18 @@ export default function ManageActivity({ organizationId }: Props) {
     retry: false,
   });
   const [shown, setShown] = useState(PAGE_SIZE);
+  // The button unmounts when the last page loads, so focus moves to the first row it revealed.
+  const [focusFrom, setFocusFrom] = useState<number | null>(null);
+  const firstNewRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focusFrom !== null) firstNewRow.current?.focus();
+  }, [focusFrom]);
 
   if (activity.isPending) return <LoadingState label="Loading activity…" />;
   if (activity.isError) {
     return (
       <EmptyState
+        headingLevel={3}
         illustration="loadError"
         title="Couldn't load the activity"
         description={mapErrorToUserMessage(activity.error, 'Check your connection, then try again.')}
@@ -51,7 +60,7 @@ export default function ManageActivity({ organizationId }: Props) {
   }
   const entries: ManageActivityEntry[] = activity.data;
   if (entries.length === 0) {
-    return <EmptyState compact title="No activity yet" description="Changes to your festivals and team show up here." />;
+    return <EmptyState compact headingLevel={3} title="No activity yet" description="Changes to your festivals and team show up here." />;
   }
   const visible = entries.slice(0, shown);
   const groups: Array<{ heading: string; items: Array<{ entry: ManageActivityEntry; ms: number }> }> = [];
@@ -64,13 +73,18 @@ export default function ManageActivity({ organizationId }: Props) {
   }
   return (
     <section aria-label="Activity" className="space-y-3">
-      <p className="text-sm text-text-muted">{entries.length === 1 ? 'The latest change' : `The latest ${entries.length} changes`} by your team and by Festie.</p>
+      <p className="text-sm text-text-muted">{entries.length === 1 ? 'The latest change' : `The latest ${entries.length} changes`} by your team and by Festie.{entries.length >= SERVER_CAP && ' Older changes are not listed here.'}</p>
       {groups.map((group) => (
         <div key={group.heading} className="space-y-2">
           <h3 className="type-label text-text-primary">{group.heading}</h3>
           <ul className="list-none space-y-2 p-0">
             {group.items.map(({ entry, ms }) => (
-              <li key={entry.id} className="rounded-xl border border-glass-border p-3">
+              <li
+                key={entry.id}
+                ref={visible.indexOf(entry) === focusFrom ? firstNewRow : undefined}
+                tabIndex={-1}
+                className="rounded-xl border border-glass-border p-3 focus-visible:outline-2 focus-visible:outline-accent-aqua"
+              >
                 <p className="text-sm text-text-primary">{targetName(entry) ? `${auditActionLabel(entry.action)}: ${targetName(entry)}` : auditActionLabel(entry.action)}</p>
                 <p className="text-xs text-text-muted">{Number.isNaN(ms) ? entry.actor : `${entry.actor} · ${timeOf(ms)}`}</p>
               </li>
@@ -81,7 +95,10 @@ export default function ManageActivity({ organizationId }: Props) {
       {entries.length > shown && (
         <button
           type="button"
-          onClick={() => setShown((n) => n + PAGE_SIZE)}
+          onClick={() => {
+            setFocusFrom(shown);
+            setShown((n) => n + PAGE_SIZE);
+          }}
           className="inline-flex min-h-11 items-center rounded-xl border border-glass-border px-3 text-sm text-text-primary hover:bg-bg-card"
         >
           Show older ({entries.length - shown})

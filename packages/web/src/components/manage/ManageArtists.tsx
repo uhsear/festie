@@ -62,6 +62,7 @@ export default function ManageArtists({ organization }: Props) {
   const [busy, setBusy] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const firstNewSuggestion = useRef<HTMLLIElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const createNameRef = useRef<HTMLInputElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -86,6 +87,11 @@ export default function ManageArtists({ organization }: Props) {
     retry: false,
   });
   const suggestions = useQuery({ queryKey: ['manage', 'artist-suggestions'], queryFn: fetchManageArtistSuggestions, retry: false });
+
+  // The Show more button unmounts on click, so focus moves to the first suggestion it revealed.
+  useEffect(() => {
+    if (showAllSuggestions) firstNewSuggestion.current?.focus();
+  }, [showAllSuggestions]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['manage'] });
 
@@ -124,6 +130,7 @@ export default function ManageArtists({ organization }: Props) {
       setNewName('');
       setNewLabel('');
       setNewLink('');
+      setMatches(null);
       await refresh();
     } catch (err) {
       toastError(err, "Couldn't create the artist. Check the name and try again.");
@@ -179,7 +186,7 @@ export default function ManageArtists({ organization }: Props) {
     <form aria-label={`Edit ${artistTitle(editing)}`} onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         Name
-        <input ref={nameRef} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} className={INPUT_CLASS} />
+        <input ref={nameRef} required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} className={INPUT_CLASS} />
       </label>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         Note that tells same-name artists apart
@@ -219,11 +226,11 @@ export default function ManageArtists({ organization }: Props) {
           <button type="submit" disabled={found.isFetching} className={smallButton}>Search</button>
         </form>
         {found.isError ? (
-          <EmptyState title="Couldn't load artists" description={mapErrorToUserMessage(found.error, 'Try again.')} cta={{ label: 'Retry', onClick: () => void found.refetch() }} />
+          <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load artists" description={mapErrorToUserMessage(found.error, 'Check your connection, then try again.')} cta={{ label: 'Retry', onClick: () => void found.refetch() }} />
         ) : found.isPending ? (
           <p role="status" className="text-sm text-text-muted">Searching…</p>
         ) : found.data?.length === 0 ? (
-          <p className="text-sm text-text-muted">No artist matches. Create it below.</p>
+          <p className="text-sm text-text-muted">{canWrite ? 'No artist matches. Create it below.' : 'No artist matches.'}</p>
         ) : (
           <ul className="space-y-2">
             {found.data?.map((artist) => (
@@ -252,7 +259,10 @@ export default function ManageArtists({ organization }: Props) {
       <section aria-labelledby="manage-artists-match" className="space-y-3">
         <h3 id="manage-artists-match" className="type-subheading text-text-primary">Match names</h3>
         <form onSubmit={(e) => void match(e)} className="space-y-2">
-          <textarea aria-label="Artist names, one per line" value={names} onChange={(e) => setNames(e.target.value)} rows={3} className={INPUT_CLASS} placeholder="One name per line" aria-describedby="manage-artists-match-hint" />
+          <textarea aria-label="Artist names, one per line" value={names} onChange={(e) => {
+            setNames(e.target.value);
+            setMatches(null);
+          }} rows={3} className={INPUT_CLASS} placeholder="One name per line" aria-describedby="manage-artists-match-hint" />
           <p id="manage-artists-match-hint" className="text-xs text-text-muted">
             {nameCount} of {MAX_MATCH_NAMES} names.{nameCount > MAX_MATCH_NAMES ? ` Only the first ${MAX_MATCH_NAMES} are matched.` : ''}
           </p>
@@ -314,15 +324,20 @@ export default function ManageArtists({ organization }: Props) {
       <section aria-labelledby="manage-artists-suggestions" className="space-y-3">
         <h3 id="manage-artists-suggestions" className="type-subheading text-text-primary">Changes you sent to Festie</h3>
         {suggestions.isError ? (
-          <EmptyState title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Try again.')} cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }} />
+          <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Check your connection, then try again.')} cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }} />
         ) : suggestions.isPending ? (
           <p role="status" className="text-sm text-text-muted">Loading your suggestions…</p>
         ) : suggestions.data?.length === 0 ? (
           <p className="text-sm text-text-muted">No suggestions yet. A change to an artist that other festivals share appears here.</p>
         ) : (
           <ul className="space-y-2">
-            {(showAllSuggestions ? suggestions.data : suggestions.data?.slice(0, SUGGESTIONS_SHOWN))?.map((s) => (
-              <li key={s.id} className="rounded-xl border border-glass-border p-3 text-sm text-text-primary">
+            {(showAllSuggestions ? suggestions.data : suggestions.data?.slice(0, SUGGESTIONS_SHOWN))?.map((s, i) => (
+              <li
+                key={s.id}
+                ref={showAllSuggestions && i === SUGGESTIONS_SHOWN ? firstNewSuggestion : undefined}
+                tabIndex={-1}
+                className="rounded-xl border border-glass-border p-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-accent-aqua"
+              >
                 <p>
                   {s.artistName}{' '}
                   <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_CHIP[s.status]}`}>{STATUS_TEXT[s.status]}</span>

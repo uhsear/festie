@@ -11,7 +11,21 @@ interface Props {
   canEdit: boolean;
 }
 
+const validWebsite = (value: string) => {
+  try {
+    return /^https?:$/.test(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+
 const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
+
+const FieldError = ({ id, text }: { id: string; text: string }) => (
+  <span id={id} role="alert" className="text-text-danger">
+    {text}
+  </span>
+);
 
 /** The profile of the organization: name, the display name teammates and emails use, contact and website. */
 export default function ManageOrgProfile({ organization, canEdit }: Props) {
@@ -23,6 +37,7 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
   const [contactEmail, setContactEmail] = useState(organization.contactEmail ?? '');
   const [website, setWebsite] = useState(organization.website ?? '');
   const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
   // A verified name is part of the badge: only Festie staff rename it, from the admin organization page (the server enforces the same rule).
   const nameLocked = organization.verified;
 
@@ -40,6 +55,16 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
   };
   if (serverKey !== base && (formKey === base || formKey === serverKey)) applyServer();
   const changedElsewhere = serverKey !== base;
+  const dirty = formKey !== serverKey;
+  // Native bubbles are not persistent and iOS Safari skips some, so the form checks itself (noValidate) and says what is wrong.
+  const errors = {
+    name: !nameLocked && name.trim().length < 2 ? 'Enter a name with at least 2 characters.' : '',
+    displayName: displayName.trim() !== '' && displayName.trim().length < 2 ? 'Use at least 2 characters, or leave it empty.' : '',
+    contactEmail: contactEmail.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim()) ? 'Enter an email address like name@example.com.' : '',
+    website: website.trim() !== '' && !validWebsite(website.trim()) ? 'Enter a full web address starting with https://.' : '',
+  };
+  const hasErrors = Object.values(errors).some(Boolean);
+  const shown = (field: keyof typeof errors) => (tried ? errors[field] : '');
 
   if (!canEdit) {
     return (
@@ -78,6 +103,8 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
+    setTried(true);
+    if (hasErrors) return;
     setBusy(true);
     try {
       await updateManageOrganization(organization.id, {
@@ -87,6 +114,11 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
         contactEmail: orNull(contactEmail),
         website: orNull(website),
       });
+      // Show what was saved: the server keeps the trimmed text, so a padded draft would read as someone else's change.
+      if (!nameLocked) setName(name.trim());
+      setDisplayName(displayName.trim());
+      setContactEmail(contactEmail.trim());
+      setWebsite(website.trim());
       toast('Organization saved.', 'success');
       await queryClient.invalidateQueries({ queryKey: adminKeys.manageOrganization(organization.id) });
       await queryClient.invalidateQueries({ queryKey: ['manage', 'me'] });
@@ -98,27 +130,31 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
   };
 
   return (
-    <form onSubmit={save} aria-label="Organization profile" className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <form onSubmit={save} noValidate aria-label="Organization profile" className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <div className="flex flex-col gap-1 text-xs text-text-muted">
         <label htmlFor={`${id}-name`}>
           Name <span aria-hidden="true">(required)</span>
         </label>
-        <input id={`${id}-name`} required minLength={2} maxLength={80} value={name} disabled={nameLocked} aria-describedby={nameLocked ? `${id}-name-hint` : undefined} onChange={(e) => setName(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        <input id={`${id}-name`} required minLength={2} maxLength={80} value={name} disabled={nameLocked} aria-invalid={!!shown('name')} aria-describedby={[nameLocked && `${id}-name-hint`, shown('name') && `${id}-name-error`].filter(Boolean).join(' ') || undefined} onChange={(e) => setName(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        {shown('name') && <FieldError id={`${id}-name-error`} text={shown('name')} />}
         {nameLocked && <span id={`${id}-name-hint`}>Verified organizations can only be renamed by Festie support.</span>}
       </div>
       <div className="flex flex-col gap-1 text-xs text-text-muted">
         <label htmlFor={`${id}-display`}>Display name</label>
-        <input id={`${id}-display`} minLength={2} maxLength={80} value={displayName} aria-describedby={`${id}-display-hint`} onChange={(e) => setDisplayName(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        <input id={`${id}-display`} minLength={2} maxLength={80} value={displayName} aria-invalid={!!shown('displayName')} aria-describedby={`${id}-display-hint${shown('displayName') ? ` ${id}-display-error` : ''}`} onChange={(e) => setDisplayName(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        {shown('displayName') && <FieldError id={`${id}-display-error`} text={shown('displayName')} />}
         <span id={`${id}-display-hint`}>Teammates and emails use this instead of the name. Leave it empty to use the name.</span>
       </div>
       <div className="flex flex-col gap-1 text-xs text-text-muted">
         <label htmlFor={`${id}-email`}>Contact email</label>
-        <input id={`${id}-email`} type="email" maxLength={254} value={contactEmail} aria-describedby={`${id}-email-hint`} onChange={(e) => setContactEmail(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        <input id={`${id}-email`} type="email" maxLength={254} value={contactEmail} aria-invalid={!!shown('contactEmail')} aria-describedby={`${id}-email-hint${shown('contactEmail') ? ` ${id}-email-error` : ''}`} onChange={(e) => setContactEmail(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        {shown('contactEmail') && <FieldError id={`${id}-email-error`} text={shown('contactEmail')} />}
         <span id={`${id}-email-hint`}>Where Festie writes to you about your festivals.</span>
       </div>
       <div className="flex flex-col gap-1 text-xs text-text-muted">
         <label htmlFor={`${id}-website`}>Website</label>
-        <input id={`${id}-website`} type="url" maxLength={2048} placeholder="https://" value={website} onChange={(e) => setWebsite(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        <input id={`${id}-website`} type="url" maxLength={2048} placeholder="https://" value={website} aria-invalid={!!shown('website')} aria-describedby={shown('website') ? `${id}-website-error` : undefined} onChange={(e) => setWebsite(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        {shown('website') && <FieldError id={`${id}-website-error`} text={shown('website')} />}
       </div>
       {changedElsewhere && (
         <p role="status" className="text-sm text-accent-amber md:col-span-2">
@@ -128,10 +164,11 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
           </button>
         </p>
       )}
-      <div className="md:col-span-2">
-        <button type="submit" disabled={busy || name.trim().length < 2} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 text-sm font-medium text-[var(--text-on-light-accent)] disabled:opacity-50">
+      <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+        <button type="submit" disabled={busy} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 text-sm font-medium text-[var(--text-on-light-accent)] disabled:opacity-50">
           Save organization
         </button>
+        {dirty && <span className="text-xs text-text-muted">Unsaved changes</span>}
       </div>
     </form>
   );

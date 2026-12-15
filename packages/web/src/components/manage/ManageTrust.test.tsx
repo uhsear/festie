@@ -114,3 +114,16 @@ describe('ManageActivity grouping', () => {
     expect(within(screen.getAllByRole('listitem')[0]!).getByText(/Alex · /)).toBeInTheDocument();
   });
 });
+
+describe('ManageActivity paging', () => {
+  it('moves focus to the first newly shown row and says when the server cap hides older changes', async () => {
+    const entries = Array.from({ length: 50 }, (_, i) => ({
+      id: `a${i}`, action: 'festival.published', targetType: 'festival', targetId: 'f1', createdAt: '2026-11-03T10:00:00.000Z', actor: 'Festie support', details: { name: `Fest ${i}` },
+    }));
+    mockGet.mockResolvedValue(entries);
+    render(<ManageActivity organizationId="org-a" />);
+    expect(await screen.findByText(/Older changes are not listed here/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Show older/ }));
+    expect(screen.getByText('Festival published: Fest 20').closest('li')).toHaveFocus();
+  });
+});

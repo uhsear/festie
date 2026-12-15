@@ -37,7 +37,7 @@ interface EmptyStateProps {
   /** A short, icon-only block for an empty section that shares a screen with others. Drops the illustration and the 200px floor. */
   compact?: boolean;
   /** Heading level of the title. Defaults to 2; a page with no other content passes 1. */
-  headingLevel?: 1 | 2 | 3;
+  headingLevel?: 1 | 2 | 3 | 4;
 }
 
 export default function EmptyState({

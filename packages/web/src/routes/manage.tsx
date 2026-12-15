@@ -57,7 +57,7 @@ function ManagePageInner() {
 
   let body: React.ReactNode;
   if (me.isPending) {
-    body = <LoadingState label="Loading…" />;
+    body = <LoadingState label="Loading your organizations…" />;
   } else if (user?.organizerPlatform === false) {
     body = <EmptyState title="Organizer tools are paused right now" description="Check back soon. Your festivals and team are safe." />;
   } else if (me.isError) {
@@ -96,7 +96,7 @@ function ManagePageInner() {
         {!editing && (
           <div className="flex flex-wrap items-end justify-between gap-3">
             {organizations.length > 1 ? (
-              <label className="flex flex-col gap-1 text-xs text-text-muted">
+              <label className="flex flex-col gap-1 text-sm text-text-muted">
                 Organization
                 <select
                   value={current.id}
@@ -115,7 +115,10 @@ function ManagePageInner() {
                 </select>
               </label>
             ) : (
-              <p className="text-sm text-text-secondary">{current.name}</p>
+              <p className="text-sm text-text-secondary">
+                <span className="text-text-muted">Organization: </span>
+                {current.name}
+              </p>
             )}
             <nav aria-label="Manage section" className="flex flex-wrap gap-2">
               {tabs.map((id) => (

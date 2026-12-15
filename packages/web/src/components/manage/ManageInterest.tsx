@@ -51,6 +51,7 @@ export default function ManageInterest({ festivalId, days }: Props) {
         <LoadingState label="Loading interest…" />
       ) : failed ? (
         <EmptyState
+          headingLevel={4}
           illustration="loadError"
           title="Couldn't load interest"
           description={mapErrorToUserMessage(interest.error, 'Check your connection, then try again.')}
@@ -60,6 +61,8 @@ export default function ManageInterest({ festivalId, days }: Props) {
         <p className="text-sm text-text-muted">
           Counts show once {minJoined} people have joined this festival. This protects the people who joined.
         </p>
+      ) : days === undefined ? (
+        <LoadingState label="Loading the lineup…" />
       ) : rows.length === 0 ? (
         <p className="text-sm text-text-muted">Nobody has picked a set yet.</p>
       ) : (
