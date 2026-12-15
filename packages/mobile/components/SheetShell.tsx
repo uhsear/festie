@@ -78,6 +78,7 @@ export default function SheetShell({
         entering={reduceMotion ? undefined : SlideInDown.duration(durationSpatial.med)}
         exiting={reduceMotion ? undefined : SlideOutDown.duration(durationSpatial.med)}
         accessibilityViewIsModal
+        onAccessibilityEscape={onClose}
       >
         <Pressable
           style={styles.grabberHit}

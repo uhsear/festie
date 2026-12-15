@@ -141,19 +141,19 @@ export default function JoinInviteScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <BrandMark />
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           <DisplayWords text="Crew invite" fontSize={styles.title.fontSize} />
         </Text>
 
         <InviteCard code={validCode} onStatus={handleStatus} />
         {!validCode ? (
-          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {INVALID_LINK_MESSAGE}
           </Text>
         ) : null}
 
         {error ? (
-          <LiveText style={styles.error}>{error}</LiveText>
+          <LiveText style={styles.error} maxFontSizeMultiplier={MAX_FONT_SCALE}>{error}</LiveText>
         ) : null}
 
         {inviteUsable && user ? (

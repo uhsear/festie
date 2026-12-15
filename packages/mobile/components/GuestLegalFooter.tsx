@@ -1,7 +1,8 @@
-import { View, Text, TouchableOpacity, Linking, Alert } from 'react-native';
+import { View, Text, Linking, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
+import AppPressable from './AppPressable';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
 
 const SITE = 'https://festie.us';
@@ -54,7 +55,7 @@ export async function openPage(path: string) {
 export default function GuestLegalFooter() {
   const styles = useStyles();
   const router = useRouter();
-  const { ariaLabel, privacy, terms, help, termsPath, helpHref } = GUEST_LEGAL_COPY;
+  const { privacy, terms, help, termsPath, helpHref } = GUEST_LEGAL_COPY;
   const items = [
     { label: privacy, hint: 'Opens the privacy policy', onPress: () => router.push('/privacy') },
     { label: terms, hint: 'Opens the terms of service in a browser', onPress: () => void openPage(termsPath) },
@@ -69,7 +70,7 @@ export default function GuestLegalFooter() {
     },
   ];
   return (
-    <View style={styles.row} accessibilityLabel={ariaLabel} testID="guest-legal-footer">
+    <View style={styles.row} testID="guest-legal-footer">
       {items.map((item, i) => (
         <View key={item.label} style={{ flexDirection: 'row', alignItems: 'center' }}>
           {i > 0 ? (
@@ -77,7 +78,7 @@ export default function GuestLegalFooter() {
               ·
             </Text>
           ) : null}
-          <TouchableOpacity
+          <AppPressable
             style={styles.link}
             onPress={item.onPress}
             accessibilityRole="link"
@@ -85,7 +86,7 @@ export default function GuestLegalFooter() {
             accessibilityHint={item.hint}
           >
             <Text style={styles.linkText}>{item.label}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ))}
     </View>
