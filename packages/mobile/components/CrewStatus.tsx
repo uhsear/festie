@@ -3,7 +3,7 @@ import { View, Text, Alert, Linking, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
-import { useAutoArrive, useFestival } from '@festie/shared/hooks';
+import { useAutoArrive, useFestival, useFestivalReadOnly } from '@festie/shared/hooks';
 import {
   CREW_STATUS_PRESETS,
   arrivedMessage,
@@ -64,6 +64,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  const readOnly = useFestivalReadOnly();
 
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const statuses = useCrewStore((s) => s.crewStatuses);
@@ -270,7 +271,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
           <Ionicons name="navigate-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.headerTitle}>Crew status</Text>
         </View>
-        {!showForm && !showPresets ? (
+        {!readOnly && !showForm && !showPresets ? (
           <AppPressable
             style={styles.headerButton}
             onPress={() => setShowPresets(true)}
@@ -478,7 +479,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
                     </AppPressable>
                   ) : null}
                 </View>
-                {isMe ? (
+                {isMe && !readOnly ? (
                   <AppPressable
                     onPress={clearMine}
                     disabled={busy}

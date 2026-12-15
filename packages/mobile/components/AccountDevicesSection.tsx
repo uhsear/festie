@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Alert } from 'react-native';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
@@ -16,7 +16,7 @@ import { useHaptics } from '../hooks/useHaptics';
  * opens (GET /auth/sessions); each other device can be signed out, or all of
  * them at once (DELETE /auth/sessions).
  */
-export default function AccountDevicesSection() {
+export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const t = useTokens();
   const offlineMode = useUIStore((s) => s.offlineMode);
   const styles = useStyles();
@@ -26,6 +26,12 @@ export default function AccountDevicesSection() {
   // The device being signed out; its button stays disabled so a double tap sends one DELETE.
   const [signingOutId, setSigningOutId] = useState<string | null>(null);
   const { devices, loading, error, reload, signOut, signOutOthers } = useSignedInDevices(open);
+
+  // Pull-to-refresh on the Account tab bumps refreshSignal; a closed card has nothing on screen to refresh.
+  useEffect(() => {
+    if (open && refreshSignal > 0) void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new signal reloads; opening already loads
+  }, [refreshSignal]);
 
   const run = async (action: () => Promise<void>, message: string, id: string | null = null) => {
     if (signingOutId) return;

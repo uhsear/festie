@@ -16,6 +16,7 @@ import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festi
 import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy, pluralize } from '@festie/shared/utils';
+import type { Priority } from '@festie/shared/types';
 import { COPY, PRIORITY_LABEL, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
@@ -42,6 +43,12 @@ const ROW_H = 112;
 const ROW_H_PER_SCALE = 100;
 function compareRowHeight(fontScale: number): number {
   return Math.max(ROW_H, Math.ceil(ROW_H_PER_SCALE * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE)));
+}
+
+function memberPickSummary(columns: { profileId: string; name: string; isMe: boolean }[], picks: Record<string, Priority | undefined>): string {
+  return columns
+    .map((c) => `${c.isMe ? 'You' : c.name}: ${picks[c.profileId] ? PRIORITY_SYMBOLS[picks[c.profileId]!].label : 'no pick'}`)
+    .join(', ');
 }
 
 export default function CrewCompareScreen() {
@@ -379,7 +386,7 @@ export default function CrewCompareScreen() {
           </View>
           <View style={styles.gridWrap}>
             <View style={styles.pinnedColumn}>
-              {rows.map(({ set, pickers: pickedBy }) => {
+              {rows.map(({ set, picks, pickers: pickedBy }) => {
                 const name = artistDisplayName(set, currentFestival?.b2bSeparator);
                 const stageName = getStageName(set.stageId);
                 const stageColor = ensureStageTextContrast(
@@ -398,8 +405,8 @@ export default function CrewCompareScreen() {
                     onPress={() => router.push(`/set/${set.id}`)}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    // Each pick cell names its member, so the row label only counts.
-                    accessibilityLabel={`${[name, timeRange, stageName].filter(Boolean).join(', ')}. ${pickedBy} of ${columns.length} picked.`}
+                    // One summary per row: every member's pick, so the row reads as a unit.
+                    accessibilityLabel={`${[name, timeRange, stageName].filter(Boolean).join(', ')}. ${pickedBy} of ${columns.length} picked. ${memberPickSummary(columns, picks)}`}
                     accessibilityHint="Opens the set."
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >

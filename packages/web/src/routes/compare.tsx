@@ -266,11 +266,11 @@ function CompareViewInner() {
                 Swipe the grid sideways for more members.
               </p>
             )}
-            {/* Own scroller on both axes: sticky header cells pin against the nearest scroller, which overflow-x-auto alone made a non-scrolling box. */}
+            {/* Below lg the grid is its own scroller on both axes (overflow-x-auto alone made a non-scrolling box for sticky cells). From lg up it is not a scroller, so the header pins to the page's main scroller. */}
             <div
               ref={setGrid}
-              style={{ maxHeight: gridMaxHeight }}
-              className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[calc(100dvh-8rem)] [overscroll-behavior-y:auto]"
+              style={{ '--grid-max-h': gridMaxHeight ? `${gridMaxHeight}px` : undefined } as React.CSSProperties}
+              className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[var(--grid-max-h,calc(100dvh-8rem))] [overscroll-behavior-y:auto] lg:overflow-visible lg:max-h-none"
               role="region"
               aria-label="Crew picks by set"
               tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel

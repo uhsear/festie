@@ -4,11 +4,11 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import PollsTab from './PollsTab';
 
-const { apiGet, closePoll } = vi.hoisted(() => ({ apiGet: vi.fn(), closePoll: vi.fn() }));
+const { apiGet, apiPost, closePoll } = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), closePoll: vi.fn() }));
 
 vi.mock('@festie/shared/services/api', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services/api')>()),
-  api: { get: apiGet, post: vi.fn() },
+  api: { get: apiGet, post: apiPost },
 }));
 vi.mock('@festie/shared', async (orig) => {
   const actual = await orig<typeof import('@festie/shared')>();
@@ -24,8 +24,20 @@ vi.mock('@festie/shared', async (orig) => {
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
 vi.mock('../../hooks/useHaptics', () => ({ useHaptics: () => ({ select: vi.fn(), warning: vi.fn() }) }));
 vi.mock('./PollItem', () => ({
-  default: ({ poll: p, onClose }: { poll: { id: string }; onClose: (id: string) => void }) => (
-    <button onClick={() => onClose(p.id)}>{`end ${p.id}`}</button>
+  default: ({
+    poll: p,
+    onClose,
+    onVote,
+  }: {
+    poll: { id: string; votes: { option: number }[] };
+    onClose: (id: string) => void;
+    onVote: (id: string, i: number) => void;
+  }) => (
+    <>
+      <button onClick={() => onClose(p.id)}>{`end ${p.id}`}</button>
+      <button onClick={() => onVote(p.id, 1)}>{`vote ${p.id}`}</button>
+      <span data-testid={`votes-${p.id}`}>{p.votes.map((v) => v.option).join(',')}</span>
+    </>
   ),
 }));
 vi.mock('./SchedulePollComposer', () => ({ default: () => <div /> }));
@@ -118,6 +130,19 @@ describe('PollsTab failed refetch', () => {
     expect(await screen.findByText(/Showing saved data/)).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load polls")).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create poll/ })).toBeInTheDocument();
+  });
+});
+
+describe('PollsTab vote', () => {
+  it('shows the vote at once and rolls it back when the request fails', async () => {
+    apiGet.mockResolvedValue({ polls: [poll('1')] });
+    let reject!: (e: Error) => void;
+    apiPost.mockReturnValue(new Promise((_, r) => (reject = r)));
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'vote 1' }));
+    await waitFor(() => expect(screen.getByTestId('votes-1')).toHaveTextContent('1'));
+    await act(async () => reject(new Error('nope')));
+    await waitFor(() => expect(screen.getByTestId('votes-1')).toBeEmptyDOMElement());
   });
 });
 

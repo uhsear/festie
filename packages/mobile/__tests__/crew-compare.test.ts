@@ -133,6 +133,10 @@ describe('crew compare design sweep round 5', () => {
     expect(src).toContain('<Animated.ScrollView');
     expect(src).not.toContain('headerScrollRef');
   });
+  it('each row label summarises every member pick', () => {
+    expect(src).toContain('memberPickSummary(columns, picks)');
+    expect(src).toContain("'no pick'");
+  });
   it('hands screen-reader focus to the new pick cell after Add', () => {
     expect(src).toContain('AccessibilityInfo.setAccessibilityFocus');
     expect(src).toContain('findNodeHandle(node)');

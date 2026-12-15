@@ -23,7 +23,7 @@ const formatClock = (iso: string) =>
  * The status-location row comes from GET /account/sharing so it covers every crew,
  * not only the open one; it falls back to local data when that call fails.
  */
-export default function AccountPrivacySection() {
+export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -75,6 +75,14 @@ export default function AccountPrivacySection() {
   useEffect(() => {
     loadBlocked();
   }, [loadBlocked]);
+
+  // Pull-to-refresh on the Account tab bumps refreshSignal; the mount load already covers signal 0.
+  useEffect(() => {
+    if (refreshSignal > 0 && user) {
+      load();
+      loadBlocked();
+    }
+  }, [refreshSignal, user, load, loadBlocked]);
 
   const summary = useMemo(
     () =>

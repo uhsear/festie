@@ -319,7 +319,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         style={styles.rail}
         accessible
         accessibilityRole="progressbar"
-        accessibilityLabel="Progress through sets"
+        accessibilityLabel="Rating progress"
         accessibilityValue={{ min: 1, max: data.sets.length, now: index + 1, text: `${index + 1} of ${data.sets.length}` }}
       >
         <View
@@ -371,6 +371,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
             setId={set.setId}
             festivalId={festivalId}
             showMemory={false}
+            onCleared={() => setRatedIds(({ [set.setId]: _cleared, ...rest }) => rest)}
             onRated={() => {
               setRatedIds((prev) => ({ ...prev, [set.setId]: true }));
               AccessibilityInfo.announceForAccessibility('Saved, next set');

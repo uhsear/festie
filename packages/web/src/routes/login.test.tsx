@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 // Mock dependencies
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
-let mockSearch: { next?: string; reset?: true } = {};
+let mockSearch: { next?: string; reset?: true; expired?: true } = {};
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
   useSearch: () => mockSearch,
@@ -228,6 +228,13 @@ describe('LoginPage', () => {
     mockSearch = { reset: true };
     render(<LoginPage />);
     expect(screen.getByRole('status')).toHaveTextContent('Password changed. Sign in with your new password.');
+    expect(mockNavigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login', replace: true }));
+  });
+
+  it('explains an expired sign-up link, then clears the param', () => {
+    mockSearch = { expired: true };
+    render(<LoginPage />);
+    expect(screen.getByRole('status')).toHaveTextContent('Sign-up took too long. Start again.');
     expect(mockNavigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login', replace: true }));
   });
 

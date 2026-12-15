@@ -28,7 +28,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "Festie uses your location to drop a meeting point, point you toward your crew, and, only when you turn it on, share your live location with your crew or send an SOS.",
-        "NSCameraUsageDescription": "Festie uses the camera to scan a friend's plan QR code so they can join your festival plan offline.",
+        "NSCameraUsageDescription": "Festie uses the camera to scan a friend's picks QR code so you can add their picks offline.",
         "NSPhotoLibraryAddUsageDescription": "Festie saves the plan, grid and wrap images you share to your photo library when you tap Save Image."
       },
       "privacyManifests": {
@@ -307,7 +307,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Festie uses the camera to scan a friend's plan QR code so they can join your festival plan offline.",
+          "cameraPermission": "Festie uses the camera to scan a friend's picks QR code so you can add their picks offline.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

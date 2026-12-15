@@ -20,7 +20,7 @@ const RESET_LABEL = PRIVACY_COPY.resetLinks.button;
  * and names the festival the page shows. Also holds "Reset my share links", which
  * revokes every picks link and calendar feed the user has sent.
  */
-export default function AccountPublicScheduleSection() {
+export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -33,6 +33,8 @@ export default function AccountPublicScheduleSection() {
   const [statusFailed, setStatusFailed] = useState(false);
   const [statusTry, setStatusTry] = useState(0);
   const on = user?.publicSchedule === true;
+  // Open and Share show a spinner until the lookup settles, so a slow or failed one is not mistaken for a dead button.
+  const statusLoading = on && !status && !statusFailed;
 
   useEffect(() => {
     if (!on) {
@@ -53,7 +55,7 @@ export default function AccountPublicScheduleSection() {
     return () => {
       live = false;
     };
-  }, [on, statusTry]);
+  }, [on, statusTry, refreshSignal]);
 
   if (!user) return null;
 
@@ -139,6 +141,7 @@ export default function AccountPublicScheduleSection() {
             <Button
               label="Share"
               size="sm"
+              loading={statusLoading}
               variant="secondary"
               onPress={() =>
                 void Share.share(nativeSharePayload(ACCOUNT_COPY.shareMessage, url, Platform.OS === 'ios')).catch(() =>
@@ -149,6 +152,7 @@ export default function AccountPublicScheduleSection() {
             <Button
               label="Open"
               size="sm"
+              loading={statusLoading}
               variant="secondary"
               onPress={() =>
                 void Linking.openURL(url).catch(() =>

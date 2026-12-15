@@ -4,6 +4,7 @@ import { meetingPointEditLine } from '@festie/shared/utils';
 import { meetingPointKind } from '@festie/shared/constants';
 import { Check, Clock, Navigation, Pencil, Repeat, Trash2 } from 'lucide-react';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
+import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
 import SyncMarker from './SyncMarker';
 
@@ -105,11 +106,16 @@ export default function MeetingPointCard({
       </div>
       {/* Under 480px the buttons drop to their own row so the title keeps the width. */}
       <div className="flex basis-full items-center justify-end gap-1 shrink-0 min-[480px]:basis-auto">
-        <IconButton
-          label={`Directions to ${p.label} (opens in a new tab)`}
-          icon={<Navigation className="w-4 h-4" />}
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="min-h-11"
+          aria-label={`Directions to ${p.label} (opens in a new tab)`}
           onClick={() => onDirections(p)}
-        />
+        >
+          <Navigation className="w-4 h-4" aria-hidden="true" /> Directions
+        </Button>
         {canEdit && (
           <>
             <IconButton

@@ -16,6 +16,11 @@ describe('wrap and rate design sweep round 5 source guards', () => {
     expect(rate).toContain('text: `${index + 1} of ${data.sets.length}`');
   });
 
+  it('rate drops a cleared rating from the rated count so All rated stays true to the saved ratings', () => {
+    expect(rate).toContain('onCleared={() => setRatedIds(');
+    expect(read('components/RatingButtons.tsx')).toContain('onCleared?.()');
+  });
+
   it('rate puts Back left and Skip right in one row', () => {
     expect(rate.indexOf('label="Back"')).toBeLessThan(rate.indexOf('label="Skip"'));
     expect(rate).toContain('styles.navRow');

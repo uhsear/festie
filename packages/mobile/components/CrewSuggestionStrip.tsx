@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { View, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,10 +27,12 @@ import ArtistName from './ArtistName';
  *
  * One-tap Add applies the crew's top priority through the optimistic,
  * offline-queued `savePick`; the row then disappears on its own because
- * useCrewNudges stops returning a set the user has picked. Dismissal is
- * in-memory for the screen's lifetime (React Native has no per-session web
- * storage; ClashPrompt uses the same pattern). Renders nothing when there is nothing to suggest.
+ * useCrewNudges stops returning a set the user has picked. Dismissals persist
+ * in AsyncStorage so a reload does not bring them back. Renders nothing when
+ * there is nothing to suggest, and until the saved dismissals are read.
  */
+const DISMISSED_KEY = 'festie.crewSuggestions.dismissed';
+
 export default function CrewSuggestionStrip({ title = 'Your crew is seeing these' }: { title?: string }) {
   const nudges = useCrewNudges();
   const t = useTokens();
@@ -44,11 +47,27 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
   const stages = useFestivalDataStore((s) => s.stages);
   const myPicks = useFestivalDataStore(selectMyPicks);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(DISMISSED_KEY)
+      .then((raw) => {
+        const ids: unknown = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(ids)) return;
+        setDismissed((prev) => new Set([...prev, ...ids.filter((id): id is string => typeof id === 'string')]));
+      })
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+  }, []);
 
   const dismiss = useCallback(
     (setId: string) => {
       haptics.tap();
-      setDismissed((prev) => new Set(prev).add(setId));
+      setDismissed((prev) => {
+        const next = new Set(prev).add(setId);
+        AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify([...next])).catch(() => {});
+        return next;
+      });
     },
     [haptics],
   );
@@ -88,7 +107,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
   );
 
   const visible = nudges.filter((n) => !dismissed.has(n.set.id));
-  if (visible.length === 0) return null;
+  if (!loaded || visible.length === 0) return null;
 
   return (
     <Animated.View style={styles.card} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)}>

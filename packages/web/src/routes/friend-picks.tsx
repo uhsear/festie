@@ -188,6 +188,7 @@ function FriendPicksInner() {
     if (!payload || scrolled.current || window.location.hash !== '#add') return;
     scrolled.current = true;
     document.getElementById('add')?.scrollIntoView();
+    document.getElementById('add-heading')?.focus({ preventScroll: true });
   }, [payload]);
 
   if (ref === null) return <Message text={BAD_LINK} />;

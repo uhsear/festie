@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearch, Link } from '@tanstack/react-router';
 import { useAuth } from '@festie/shared';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { AUTH_COPY, COPY } from '@festie/shared/constants';
+import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
 import { useToast } from '../lib/toastContext';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -31,7 +31,7 @@ export default function LoginPage() {
 
 function LoginPageInner() {
   const navigate = useNavigate();
-  const { next, reset } = useSearch({ from: '/login' });
+  const { next, reset, expired } = useSearch({ from: '/login' });
   const { login, isLoading } = useAuth();
   const { toast } = useToast();
 
@@ -47,6 +47,12 @@ function LoginPageInner() {
     setShowReset(true);
     void navigate({ to: '/login', search: (prev) => ({ ...prev, reset: undefined }), replace: true });
   }, [reset, navigate]);
+  const [showExpired, setShowExpired] = useState(false);
+  useEffect(() => {
+    if (!expired) return;
+    setShowExpired(true);
+    void navigate({ to: '/login', search: (prev) => ({ ...prev, expired: undefined }), replace: true });
+  }, [expired, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +85,15 @@ function LoginPageInner() {
       <InviteBanner />
 
       <AuthTabs active="login" />
+
+      {showExpired && (
+        <div
+          role="status"
+          className="w-full max-w-[360px] mb-4 p-3 rounded-xl border border-accent-amber/30 bg-accent-amber/10 text-sm text-text-primary relative z-[1]"
+        >
+          {PROVIDER_COPY.signupExpired}
+        </div>
+      )}
 
       {showReset && (
         <div

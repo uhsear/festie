@@ -103,7 +103,7 @@ export default function UserPickerDialog({ open, onOpenChange, title, existingUs
                 <p className="text-xs text-text-muted truncate">{maskEmail(u.email)}</p>
               </div>
               {existingUserIds.includes(u.id) ? (
-                <span className="text-xs text-text-muted shrink-0">Already in crew</span>
+                <span className="text-xs text-text-muted shrink-0">Already a member</span>
               ) : (
                 <Button
                   variant="secondary"

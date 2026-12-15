@@ -52,7 +52,9 @@ export default function FriendPicksScreen() {
   const router = useRouter();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
-  const { from } = useLocalSearchParams<{ from?: string }>();
+  const { from, add } = useLocalSearchParams<{ from?: string; add?: string }>();
+  const listRef = useRef<FlatList<Item>>(null);
+  const scrolledToAdd = useRef(false);
   const ref = parseSharedPicksRef(from);
 
   const user = useAuthStore((s) => s.user);
@@ -165,6 +167,15 @@ export default function FriendPicksScreen() {
       setBusy(false);
     }
   }, [plan, busy, haptics]);
+
+  // `add=1` (the web hash link) jumps to the Add section and gives it screen-reader focus, once.
+  useEffect(() => {
+    if (add !== '1' || !comparison || scrolledToAdd.current) return;
+    scrolledToAdd.current = true;
+    listRef.current?.scrollToEnd({ animated: false });
+    const heading = findNodeHandle(addHeadingRef.current);
+    if (heading) AccessibilityInfo.setAccessibilityFocus(heading);
+  }, [add, comparison]);
 
   // Sign-in sends the user back to this shared link instead of the home tab.
   const goAuth = (route: '/(auth)/login' | '/(auth)/register') => {
@@ -401,6 +412,7 @@ export default function FriendPicksScreen() {
     <View style={styles.screen}>
       {screen}
       <FlatList
+        ref={listRef}
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[4]) }]}
         data={items}

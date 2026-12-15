@@ -87,5 +87,6 @@ describe('links', () => {
     expect(buildFriendPicksUrl('u/alice', { add: true })).toBe('https://festie.us/friend-picks?from=u%2Falice#add');
     expect(buildFriendPicksUrl('tok', { origin: 'http://localhost:5173' })).toBe('http://localhost:5173/friend-picks?from=tok');
     expect(buildFriendPicksAppLink('u/alice')).toBe('festie://friend-picks?from=u%2Falice');
+    expect(buildFriendPicksAppLink('u/alice', { add: true })).toBe('festie://friend-picks?from=u%2Falice&add=1');
   });
 });

@@ -21,7 +21,7 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
   const navigate = useNavigate();
   const [envLabel, setEnvLabel] = useState<string | null>(null);
 
-  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
   // Arrow keys on the phone select only preview a section; Enter or blur applies it.
   const arrowed = useRef(false);
@@ -30,12 +30,12 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
 
   useEffect(() => {
     setPendingTab(activeTab);
-    // The pathname never changes between sections, so move focus to the content ourselves.
+    // The pathname never changes between sections, so move focus to the section heading ourselves.
     if (firstRender.current) {
       firstRender.current = false;
       return;
     }
-    sectionRef.current?.focus();
+    headingRef.current?.focus();
   }, [activeTab]);
 
   const commitPending = () => {
@@ -139,11 +139,16 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
         {/* Content area — <section> rather than <main> because AppShell's
             #main-content is already the page's <main>. Using two main
             landmarks violates `landmark-no-duplicate-main`. */}
-        <section ref={sectionRef} tabIndex={-1} className="flex-1 min-w-0 focus:outline-none" aria-label="Admin content">
+        <section className="flex-1 min-w-0" aria-label="Admin content">
           <p aria-live="polite" className="sr-only">
             {activeLabel && `${activeLabel} section`}
           </p>
-          <div className="px-4 py-6 md:px-6 max-w-6xl mx-auto">{children}</div>
+          <div className="px-4 py-6 md:px-6 max-w-6xl mx-auto">
+            <h2 ref={headingRef} tabIndex={-1} className="type-heading text-text-primary mb-4 focus:outline-none">
+              {activeLabel}
+            </h2>
+            {children}
+          </div>
         </section>
       </div>
     </div>

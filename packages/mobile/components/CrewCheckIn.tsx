@@ -3,7 +3,7 @@ import { View, Text, Alert } from 'react-native';
 import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { useCheckIn } from '@festie/shared/hooks';
+import { useCheckIn, useFestivalReadOnly } from '@festie/shared/hooks';
 import { checkinErrorMessage, type SosPosition } from '@festie/shared/services';
 import { CHECKIN_COPY, CHECKIN_DURATIONS } from '@festie/shared/constants';
 import { formatCountdown } from '@festie/shared/utils';
@@ -42,6 +42,7 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  const readOnly = useFestivalReadOnly();
   const { checkin, busy, start, done } = useCheckIn(crewId);
   const now = useNow(30_000);
   const [starting, setStarting] = useState(false);
@@ -72,6 +73,9 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
       Alert.alert(CHECKIN_COPY.title, checkinErrorMessage(err, 'done'));
     }
   }, [done, haptics]);
+
+  // Archived festival: a safety timer is meaningless and nothing may be started.
+  if (readOnly) return null;
 
   const dueMs = checkin ? new Date(checkin.dueAt).getTime() : 0;
 
