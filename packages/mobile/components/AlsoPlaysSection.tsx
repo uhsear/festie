@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { useAlsoPlays, useCanPick, usePicks } from '@festie/shared/hooks';
+import { useAlsoPlays, useCanPick, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY } from '@festie/shared/constants';
 import { artistDisplayName } from '@festie/shared/utils';
@@ -21,6 +21,8 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
   const stages = useFestivalDataStore((s) => s.stages);
   const { getMyPick, savePick } = usePicks();
   const canPick = useCanPick();
+  // An archived festival is read-only: the chip stays visible but disabled, like the pick buttons above.
+  const readOnly = useFestivalReadOnly();
   const [savingId, setSavingId] = useState<string | null>(null);
   const myPick = getMyPick(set.id);
 
@@ -45,7 +47,7 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
   const artist = artistDisplayName(set, festival?.b2bSeparator);
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={styles.sectionLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {COPY.alsoPlays.heading}
       </Text>
       {slots.map((slot) => {
@@ -71,12 +73,12 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
             </AppPressable>
             {canPickToo ? (
               <AppPressable
-                style={[styles.chip, savingId === slot.set.id && styles.chipDisabled]}
-                disabled={savingId !== null}
+                style={[styles.chip, (savingId === slot.set.id || readOnly) && styles.chipDisabled]}
+                disabled={savingId !== null || readOnly}
                 onPress={() => pickToo(slot.set.id)}
                 accessibilityRole="button"
                 accessibilityLabel={COPY.alsoPlays.pickTooA11y(artist, slot.when)}
-                accessibilityState={{ disabled: savingId !== null }}
+                accessibilityState={{ disabled: savingId !== null || readOnly }}
               >
                 <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {COPY.alsoPlays.pickToo}

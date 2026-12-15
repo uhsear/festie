@@ -138,12 +138,14 @@ vi.mock('./ClashPrompt', () => ({
   ),
 }));
 const mockClearPick = vi.fn();
+const readOnlyMock = vi.hoisted(() => ({ value: false }));
 const moveMock = vi.hoisted(() => ({ value: null as null | { chip: string; line: string; a11y: string } }));
 vi.mock('@festie/shared/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@festie/shared/hooks')>()),
   useSpotifyPreview: () => mockUseSpotifyPreview(),
   usePickClear: () => mockClearPick,
   useCanPick: () => true,
+  useFestivalReadOnly: () => readOnlyMock.value,
   useSetMove: () => moveMock.value,
   useViewAs: () => ({ target: null, clear: vi.fn(), ...mockViewAs }),
 }));
@@ -243,6 +245,7 @@ describe('DetailPanel', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    readOnlyMock.value = false;
     mockPathname.value = '/cards';
     vi.mocked(useDetailPanelData).mockReturnValue(defaultDetailData());
     vi.mocked(hasSetStarted).mockReturnValue(false);
@@ -602,8 +605,17 @@ describe('DetailPanel', () => {
     });
     render(<DetailPanel {...defaultProps} />);
     await user.click(screen.getByRole('button', { name: /Reminder 30m/ }));
-    await user.click(screen.getByRole('button', { name: 'Reminder 30 minutes before, click to clear' }));
+    await user.click(screen.getByRole('button', { name: 'Remind me 30 minutes before' }));
     expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', null);
+  });
+
+  it('says why the controls are disabled in an archived festival, and says nothing otherwise', () => {
+    const { unmount } = render(<DetailPanel {...defaultProps} />);
+    expect(screen.queryByText('This festival has ended. Picks and notes are read-only.')).not.toBeInTheDocument();
+    unmount();
+    readOnlyMock.value = true;
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('This festival has ended. Picks and notes are read-only.');
   });
 
   it('shows the old slot under the time when the set moved', () => {

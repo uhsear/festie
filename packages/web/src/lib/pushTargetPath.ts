@@ -46,6 +46,12 @@ export function pushTargetPath(target: PushTarget): PushTargetPath {
 
 type Navigate = (opts: { to: string; search?: Record<string, string> }) => unknown;
 
+/** False when a tap on this inbox row would go nowhere, so the row must not look tappable. */
+export function inboxItemHasTarget(item: InboxItem): boolean {
+  // An SOS row still switches to its crew when tapped, so it counts as a target.
+  return resolvePushTarget(item.data) !== null || (item.type === 'crew_sos' && !!item.data.crewId);
+}
+
 /** Opens the place the push for this inbox row would open. */
 export function openInboxItem(item: InboxItem, navigate: Navigate): void {
   const { crewId } = item.data;

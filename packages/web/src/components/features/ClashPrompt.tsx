@@ -31,6 +31,8 @@ interface Props {
    * offline-queued and shows an Undo toast; `label` is the cleared act's name.
    */
   onClear: (setId: string, label: string) => void;
+  /** Archived festival: Keep X / Keep Y would clear a pick, so they are disabled. "Keep both" stays live. */
+  readOnly?: boolean;
 }
 
 /**
@@ -60,7 +62,7 @@ function overlapStartLabel(a: FestivalSet, b: FestivalSet): string {
  * savePick(...,null). Shows once per pair per session; once resolved or
  * dismissed, one quiet "Clashes with" line carries the signal.
  */
-export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, getPriority, onClear }: Props) {
+export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, getPriority, onClear, readOnly = false }: Props) {
   // Session-dismissed pairs (resolve or "keep both"). Seeded from sessionStorage
   // so a closed/reopened panel doesn't re-nag the same clash.
   const [dismissed, setDismissed] = useState<Set<string>>(() => {
@@ -137,6 +139,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
                 variant="secondary"
                 size="sm"
                 type="button"
+                disabled={readOnly}
                 aria-label={`Keep ${currentName}, clear ${otherName}`}
                 onClick={() => {
                   onClear(c.id, otherName);
@@ -149,6 +152,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
                 variant="secondary"
                 size="sm"
                 type="button"
+                disabled={readOnly}
                 aria-label={`Keep ${otherName}, clear ${currentName}`}
                 onClick={() => {
                   onClear(currentSet.id, currentName);

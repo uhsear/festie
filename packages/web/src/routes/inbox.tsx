@@ -5,7 +5,7 @@ import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useInboxStore, isInboxItemUnread, INBOX_SAVED_NOTICE, type InboxItem } from '@festie/shared/stores/inboxStore';
 import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants/inboxCopy';
 import { NOTIFICATION_SETTINGS_LABEL, timeAgo } from '@festie/shared/utils';
-import { openInboxItem } from '../lib/pushTargetPath';
+import { inboxItemHasTarget, openInboxItem } from '../lib/pushTargetPath';
 import ArtistName from '../components/features/ArtistName';
 import EmptyState from '../components/ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
@@ -96,14 +96,9 @@ export default function InboxView() {
           {items.map((item) => {
             const unread = isInboxItemUnread(item, seenAtOnOpen.current);
             const ago = timeAgo(Date.parse(item.createdAt));
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => open(item)}
-                  aria-label={inboxRowLabel(item, ago, unread)}
-                  className={`flex w-full min-h-11 items-start gap-3 rounded-lg py-3 text-left hover:bg-bg-card-hover ${FOCUS_RING}`}
-                >
+            const tappable = inboxItemHasTarget(item);
+            const rowBody = (
+              <>
                   <span
                     aria-hidden="true"
                     className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? 'bg-accent-aqua' : 'bg-transparent'}`}
@@ -116,8 +111,25 @@ export default function InboxView() {
                       {[ago, item.festivalName].filter(Boolean).join(' · ')}
                     </span>
                   </span>
-                  <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-                </button>
+                  {tappable && <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />}
+              </>
+            );
+            return (
+              <li key={item.id}>
+                {tappable ? (
+                  <button
+                    type="button"
+                    onClick={() => open(item)}
+                    aria-label={inboxRowLabel(item, ago, unread)}
+                    className={`flex w-full min-h-11 items-start gap-3 rounded-lg py-3 text-left hover:bg-bg-card-hover ${FOCUS_RING}`}
+                  >
+                    {rowBody}
+                  </button>
+                ) : (
+                  <div role="group" aria-label={inboxRowLabel(item, ago, unread)} className="flex w-full min-h-11 items-start gap-3 py-3">
+                    {rowBody}
+                  </div>
+                )}
                 <InboxArtist setId={item.data.setId} />
               </li>
             );

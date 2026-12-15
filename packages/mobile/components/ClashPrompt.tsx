@@ -38,6 +38,8 @@ interface Props {
    * resolving a clash works on dead signal.
    */
   onClear: (setId: string, label: string) => void;
+  /** Archived festival: Keep X / Keep Y would clear a pick, so they are disabled. "Keep both" stays live. */
+  readOnly?: boolean;
 }
 
 /** Stable, order-independent key so a resolved/dismissed pair never re-nags. */
@@ -60,7 +62,7 @@ function overlapStartLabel(a: FestivalSet, b: FestivalSet): string {
  * pair (in-memory for the screen's lifetime); after "Keep both" one quiet
  * "Clashes with" line stays as the lasting signal so we don't double-nag.
  */
-export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, getPriority, onClear }: Props) {
+export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, getPriority, onClear, readOnly = false }: Props) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -155,20 +157,24 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
             ) : null}
             <View style={styles.actions}>
               <TouchableOpacity
-                style={styles.keepButton}
+                style={[styles.keepButton, readOnly && styles.keepDisabled]}
                 onPress={() => resolve(c.id, otherName, key)}
+                disabled={readOnly}
                 activeOpacity={0.7}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: readOnly }}
                 accessibilityLabel={`Keep ${currentName}, clear ${otherName}`}
               >
                 <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
                 <Text style={styles.keepText} numberOfLines={2}>{`Keep ${currentName}`}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.keepButton}
+                style={[styles.keepButton, readOnly && styles.keepDisabled]}
                 onPress={() => resolve(currentSet.id, currentName, key)}
+                disabled={readOnly}
                 activeOpacity={0.7}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: readOnly }}
                 accessibilityLabel={`Keep ${otherName}, clear ${currentName}`}
               >
                 <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
@@ -284,6 +290,7 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
     maxWidth: '100%',
   },
+  keepDisabled: { opacity: 0.5 },
   keepText: {
     ...typeStyle('label'),
     color: t.colors.accent.aqua,

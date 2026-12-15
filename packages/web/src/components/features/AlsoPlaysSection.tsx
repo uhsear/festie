@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { useAlsoPlays, useCanPick, useFestival, usePicks } from '@festie/shared/hooks';
+import { useAlsoPlays, useCanPick, useFestival, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
 import { artistDisplayName } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
@@ -18,6 +18,8 @@ export default function AlsoPlaysSection({ set }: { set: FestivalSet }) {
   const setDetailSet = useUIStore((s) => s.setDetailSet);
   const { getMyPick, savePick } = usePicks();
   const canPick = useCanPick();
+  // An archived festival is read-only: the control stays visible but disabled, like the pick buttons above.
+  const readOnly = useFestivalReadOnly();
   const { toastError } = useToast();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -66,7 +68,7 @@ export default function AlsoPlaysSection({ set }: { set: FestivalSet }) {
                   variant="secondary"
                   size="sm"
                   className="min-h-11"
-                  disabled={busyId === slot.set.id}
+                  disabled={busyId === slot.set.id || readOnly}
                   aria-label={COPY.alsoPlays.pickTooA11y(artist, slot.when)}
                   onClick={() => pickToo(slot.set.id)}
                 >

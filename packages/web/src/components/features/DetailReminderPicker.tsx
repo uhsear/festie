@@ -1,5 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { Check } from 'lucide-react';
+import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { reminderDeliveryProblem, type ReminderPermission } from '@festie/shared/utils';
@@ -16,19 +18,14 @@ interface Props {
 }
 
 // Must match the server's allowed lead times (ALLOWED_REMINDER_MINUTES).
-const options: Array<[number, string, string]> = [
-  [5, '5m', '5 minutes'],
-  [10, '10m', '10 minutes'],
-  [15, '15m', '15 minutes'],
-  [30, '30m', '30 minutes'],
-  [60, '1h', '1 hour'],
-];
+const options = [5, 10, 15, 30, 60] as const;
 
 const baseButtonClass =
   'flex-1 py-2.5 min-h-[44px] rounded-full text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
+// Inline in a 12px sentence: -my-3 keeps the 44px target from opening a 44px line box.
 const problemLinkClass =
-  'min-h-[44px] px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua';
+  'inline-flex items-center min-h-[44px] -my-3 px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua';
 
 export default function DetailReminderPicker({
   myReminder,
@@ -40,7 +37,7 @@ export default function DetailReminderPicker({
   const titleId = useId();
   const [turningOn, setTurningOn] = useState(false);
   const [turnOnResult, setTurnOnResult] = useState('');
-  // An archived festival is read-only: the controls stay visible but disabled, and the banner says why.
+  // An archived festival is read-only: the controls stay visible but disabled, and the note at the top of the sheet says why.
   const readOnly = useFestivalReadOnly();
   const { toastError } = useToast();
   const { permissionState, unsupportedReason, requestPermission, registerToken, subscribed } = usePushNotifications();
@@ -93,7 +90,7 @@ export default function DetailReminderPicker({
         Remind me before it starts
       </div>
       <div role="group" aria-labelledby={titleId} className={cn('flex gap-2', problem || reminderIsDefault ? 'mb-2' : 'mb-6')}>
-        {options.map(([m, label, spoken]) => {
+        {options.map((m) => {
           const active = myReminder === m;
           const isThisBusy = reminderBusy === m;
           const anyBusy = reminderBusy !== null;
@@ -103,13 +100,7 @@ export default function DetailReminderPicker({
               className={cn(baseButtonClass, active && 'border-accent-aqua bg-[var(--color-aqua-a08)]')}
               type="button"
               aria-pressed={active ? 'true' : 'false'}
-              aria-label={
-                active
-                  ? reminderIsDefault
-                    ? `Default reminder ${spoken} before, click to keep it`
-                    : `Reminder ${spoken} before, click to clear`
-                  : `Remind me ${spoken} before`
-              }
+              aria-label={SET_SHEET_COPY.reminder.chipA11y(m)}
               aria-busy={isThisBusy ? 'true' : 'false'}
               disabled={anyBusy || readOnly}
               onClick={async (e) => {
@@ -119,7 +110,10 @@ export default function DetailReminderPicker({
                 await onReminderClick(active && !reminderIsDefault ? null : m);
               }}
             >
-              <div className="text-[length:var(--font-size-12)] font-bold uppercase tracking-[0.5px]">{label}</div>
+              <div className="flex items-center justify-center gap-1 text-[length:var(--font-size-12)] font-bold uppercase tracking-[0.5px]">
+                {active && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                {SET_SHEET_COPY.reminder.chipLabel(m)}
+              </div>
             </button>
           );
         })}

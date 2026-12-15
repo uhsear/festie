@@ -28,8 +28,8 @@ describe('design sweep: account, wrap, inbox, rate', () => {
     expect(src).toContain('>Push notifications<');
   });
 
-  it('app/inbox.tsx spinner is named', () => {
-    expect(read('app/inbox.tsx')).toMatch(/<ActivityIndicator[^>]*accessibilityRole="progressbar"/s);
+  it('app/inbox.tsx skeleton rows sit in a named progressbar', () => {
+    expect(read('app/inbox.tsx')).toMatch(/accessibilityRole="progressbar" accessibilityLabel="Loading notifications"/);
   });
 
   it('app/rate.tsx loading skeleton is named', () => {

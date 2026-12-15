@@ -98,7 +98,8 @@ export default function ArtistName({
 }
 
 /**
- * The open-the-row button for a row that also holds artist names. It fills a `relative` container behind the
+ * The open-the-row button for a row that also holds artist names. Its ring is drawn inside the box, because
+ * the cards that hold it (NowHero) clip overflow. It fills a `relative` container behind the
  * content, so the name buttons are siblings of it, never nested inside another button.
  */
 export function RowOpenButton({ label, onClick }: { label: string; onClick: () => void }) {
@@ -107,7 +108,7 @@ export function RowOpenButton({ label, onClick }: { label: string; onClick: () =
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="absolute inset-0 w-full cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+      className="absolute inset-0 w-full cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:-outline-offset-2"
     />
   );
 }

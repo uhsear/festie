@@ -39,7 +39,7 @@ const baseButtonClass =
 export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPriorityClick }: Props) {
   const { sync, retry } = usePickSync(setId);
   const titleId = useId();
-  // An archived festival is read-only: the controls stay visible but disabled, and the banner says why.
+  // An archived festival is read-only: the controls stay visible but disabled, and the note at the top of the sheet says why.
   const readOnly = useFestivalReadOnly();
   const pending = sync?.state === 'saving' || sync?.state === 'queued';
   const pendingSuffix = sync?.state === 'queued' ? ' (saved on this device, will sync)' : ' (saving)';
@@ -96,7 +96,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
         Pick not saved.{' '}
         <button
           type="button"
-          className="min-h-[44px] px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
+          className="inline-flex items-center min-h-[44px] -my-3 px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
           onClick={() => void retry()}
         >
           Retry

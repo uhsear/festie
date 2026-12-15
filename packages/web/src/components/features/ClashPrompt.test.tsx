@@ -47,6 +47,21 @@ describe('ClashPrompt', () => {
     expect(onClear).toHaveBeenCalledWith('current', 'Headliner');
   });
 
+  it('disables Keep X and Keep Y in a read-only festival but keeps Keep both live', async () => {
+    const user = userEvent.setup();
+    const onClear = vi.fn();
+    const conflict = makeSet({ id: 'c1', artist: 'DJ Snake', startTime: '20:30', endTime: '21:30' });
+    render(<ClashPrompt currentSet={current} conflicts={[conflict]} onClear={onClear} readOnly />);
+    const keepCurrent = screen.getByLabelText('Keep Headliner, clear DJ Snake');
+    const keepOther = screen.getByLabelText('Keep DJ Snake, clear Headliner');
+    expect(keepCurrent).toBeDisabled();
+    expect(keepOther).toBeDisabled();
+    await user.click(keepCurrent);
+    await user.click(keepOther);
+    expect(onClear).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Keep both acts')).toBeEnabled();
+  });
+
   it('dismisses the pair after a choice so it does not re-nag (one-shot)', async () => {
     const user = userEvent.setup();
     const conflict = makeSet({ id: 'c1', artist: 'DJ Snake', startTime: '20:30', endTime: '21:30' });

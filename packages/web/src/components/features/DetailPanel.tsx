@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
 import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, MAP_COPY } from '@festie/shared/utils';
-import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs } from '@festie/shared/hooks';
+import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { GUEST_PROMPT_COPY, MODERATION_COPY } from '@festie/shared/constants';
+import { GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY } from '@festie/shared/constants';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { Drawer } from 'vaul';
@@ -48,6 +48,8 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
   const isShort = useMediaQuery('(max-height: 500px)');
   const user = useAuthStore((s) => s.user);
   const canPick = useCanPick();
+  // An archived festival is read-only: the controls stay visible but disabled, and one line in the sheet says why.
+  const readOnly = useFestivalReadOnly();
   const navigate = useNavigate();
   const location = useLocation();
   const viewAs = useViewAs();
@@ -186,10 +188,11 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
   // Clash-prompt clear handler: clears one side of a clash, with an Undo toast.
   const handleClashClear = useCallback(
     (setId: string, label: string) => {
+      if (readOnly) return;
       selectHaptic();
       clearPick(setId, label);
     },
-    [clearPick, selectHaptic],
+    [clearPick, selectHaptic, readOnly],
   );
 
   const goToAuth = useCallback(
@@ -349,6 +352,11 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               )}
               {/* The action for this moment comes first, then any clash on a pick. */}
               <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
+                {readOnly && (
+                  <p role="status" className="m-0 text-[length:var(--font-size-14)] text-text-muted">
+                    {SET_SHEET_COPY.readOnlyNote}
+                  </p>
+                )}
                 {ended && ratingBlock}
                 {canPick && (
                   <DetailPriorityPicker
@@ -368,6 +376,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                     stages={stages}
                     getPriority={getMyPick}
                     onClear={handleClashClear}
+                    readOnly={readOnly}
                   />
                 )}
                 {!ended && ratingBlock}

@@ -1,10 +1,11 @@
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useAlsoPicked } from '@festie/shared/hooks';
 import { DISCOVER_COPY } from '@festie/shared/constants';
-import { artistDisplayName, formatTime } from '@festie/shared/utils';
+import { artistDisplayName, dayRowLabel, formatTime } from '@festie/shared/utils';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 import ArtistName, { artistOpenActions } from './ArtistName';
 
 /** "People who picked this also picked". Renders nothing until the API returns sets. */
@@ -25,7 +26,7 @@ export default function AlsoPickedSection({ setId }: { setId: string }) {
       {sets.map((set) => {
         const day = typeof set.dayIndex === 'number' ? days[set.dayIndex] : undefined;
         const detail = [
-          day?.label ?? day?.date,
+          day ? dayRowLabel(day) : undefined,
           set.startTime ? formatTime(set.startTime) : undefined,
           stages.find((st) => st.id === set.stageId)?.name,
         ]
@@ -33,22 +34,21 @@ export default function AlsoPickedSection({ setId }: { setId: string }) {
           .join(' · ');
         const name = artistDisplayName(set, festival?.b2bSeparator);
         return (
-          <TouchableOpacity
+          <AppPressable
             key={set.id}
             style={styles.row}
             onPress={() => router.push(`/set/${set.id}`)}
-            activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel={detail ? `${name}, ${detail}` : name}
             {...artistOpenActions(set, festival?.b2bSeparator)}
           >
-            <ArtistName set={set} separator={festival?.b2bSeparator} textStyle={styles.name} numberOfLines={1} />
+            <ArtistName set={set} separator={festival?.b2bSeparator} textStyle={styles.name} />
             {detail ? (
-              <Text style={styles.detail} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {detail}
               </Text>
             ) : null}
-          </TouchableOpacity>
+          </AppPressable>
         );
       })}
     </View>

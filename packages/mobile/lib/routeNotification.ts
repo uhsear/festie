@@ -4,6 +4,11 @@ import { resolvePushTarget } from '@festie/shared/utils';
 import { CREW_MEET_HREF, sosPushCrewId } from './dayOfRoutes';
 import { pushTargetHref } from './pushRoutes';
 
+/** False when a tap would go nowhere, so an inbox row must not look tappable. */
+export function hasNotificationTarget(data: Record<string, unknown> | undefined): boolean {
+  return !!sosPushCrewId(data) || resolvePushTarget(data) !== null;
+}
+
 // Route a tapped notification's data payload to its deep-link target. Shared by
 // the warm-tap listener and the cold-start useLastNotificationResponse handler
 // so both paths route identically.
