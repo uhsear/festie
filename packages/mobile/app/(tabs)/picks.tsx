@@ -6,7 +6,6 @@ import {
   FlatList,
   BackHandler,
   RefreshControl,
-  TouchableOpacity,
   Platform,
   Share,
   type NativeSyntheticEvent,
@@ -459,7 +458,7 @@ export default function PicksScreen() {
     ({ item }: { item: Row }) => {
       if (item.kind === 'group') {
         return (
-          <TouchableOpacity
+          <AppPressable
             style={styles.dayHeader}
             onPress={() => toggleCollapse(item.groupId)}
             activeOpacity={0.7}
@@ -481,7 +480,7 @@ export default function PicksScreen() {
               size={t.iconSize.sm}
               color={t.colors.text.muted}
             />
-          </TouchableOpacity>
+          </AppPressable>
         );
       }
       if (item.kind === 'subgroup') {
@@ -852,7 +851,7 @@ export default function PicksScreen() {
           style={[styles.fab, { bottom: insets.bottom + t.spacing[4] }]}
           pointerEvents="box-none"
         >
-          <TouchableOpacity
+          <AppPressable
             style={styles.fabButton}
             onPress={scrollToTop}
             activeOpacity={0.85}
@@ -860,7 +859,7 @@ export default function PicksScreen() {
             accessibilityLabel="Scroll to top"
           >
             <Ionicons name="arrow-up" size={t.iconSize.md} color={t.colors.text.onLightAccent} />
-          </TouchableOpacity>
+          </AppPressable>
         </Animated.View>
       ) : null}
     </View>

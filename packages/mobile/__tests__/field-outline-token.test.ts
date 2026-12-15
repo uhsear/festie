@@ -5,7 +5,7 @@ import { read } from './read-source';
 const FIELD_STYLES: Record<string, string[]> = {
   'components/TextField.tsx': ['input', 'row'],
   'app/(auth)/register.tsx': ['dobPressable'],
-  'app/(auth)/complete-signup.tsx': ['input', 'dobPressable'],
+  'app/(auth)/complete-signup.tsx': ['dobPressable'],
   'components/admin/AdminFields.tsx': ['input'],
   'components/CreateCrewForm.tsx': ['input'],
   'components/AccountDisplayNameSection.tsx': ['inputWrap'],

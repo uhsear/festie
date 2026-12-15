@@ -9,7 +9,6 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
   type HostInstance,
   type ScrollViewInstance,
@@ -26,6 +25,7 @@ import { AUTH_COPY, GUEST_LEGAL_COPY, PROVIDER_COPY } from '@festie/shared/const
 import type { ProviderSignupPayload } from '@festie/shared/types';
 import AppPressable from '../../components/AppPressable';
 import AuthField from '../../components/AuthField';
+import TextField from '../../components/TextField';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
@@ -46,17 +46,6 @@ const useStyles = makeStyles((t) => ({
   error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center', marginBottom: t.spacing[4] },
   label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
   fieldError: { ...typeStyle('caption'), color: t.colors.text.danger, marginTop: -t.spacing[2], marginBottom: t.spacing[2] },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    marginBottom: t.spacing[3],
-  },
   inputReadOnly: { backgroundColor: t.colors.bg.secondary, color: t.colors.text.muted },
   hint: { ...typeStyle('caption'), color: t.colors.text.muted, marginTop: -t.spacing[1], marginBottom: t.spacing[3] },
   dobPressable: {
@@ -283,8 +272,8 @@ export default function CompleteSignupScreen() {
         <Text style={styles.label} accessible={false} importantForAccessibility="no">
           {AUTH_COPY.emailLabel}
         </Text>
-        <TextInput
-          style={[styles.input, styles.inputReadOnly]}
+        <TextField
+          style={styles.inputReadOnly}
           value={payload.email ?? PROVIDER_COPY.privateRelay}
           editable={false}
           accessibilityLabel={AUTH_COPY.emailLabel}
