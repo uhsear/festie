@@ -39,7 +39,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 type Notice = { text: string; error?: boolean };
 
-const HEADER_TITLE = 'Artists';
+const HEADER_TITLE = 'Festival artists';
 /** Mobile has no Spotify picker: the candidates and "None of these" are on the web Artists screen. */
 const PICK_ON_WEB = 'Find Spotify links on the web.';
 
