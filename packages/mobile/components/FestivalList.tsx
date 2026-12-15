@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, BackHandler, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
+import { View, Text, FlatList, BackHandler, TextInput, ActivityIndicator, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
@@ -8,6 +8,7 @@ import type { Festival } from '@festie/shared/types';
 import { buildFestivalPageUrl, nativeSharePayload, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived, type FestivalStatus } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import LoadErrorState from './LoadErrorState';
 import { Skeleton } from './Skeleton';
@@ -279,7 +280,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
 
   return (
     <View>
-    <TouchableOpacity
+    <AppPressable
       testID={`festival-card-${festival.id}`}
       style={[styles.card, isPast && styles.cardPast, largeText && { padding: t.spacing[3] }, isSelecting && styles.cardSelecting]}
       onPress={() => onPress(festival.id)}
@@ -355,7 +356,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
           importantForAccessibility="no-hide-descendants"
         />
       )}
-    </TouchableOpacity>
+    </AppPressable>
     {followable || festival.slug ? (
       <View style={styles.actionRow}>
         {followable ? <FollowButton festivalId={festival.id} festivalName={festival.name} /> : null}
@@ -381,7 +382,7 @@ function PastFestivalsRow({ onPress }: { onPress: () => void }) {
   const styles = useStyles();
   const t = useTokens();
   return (
-    <TouchableOpacity
+    <AppPressable
       testID="festival-past-open"
       style={styles.pastRow}
       onPress={onPress}
@@ -395,7 +396,7 @@ function PastFestivalsRow({ onPress }: { onPress: () => void }) {
         <Text style={styles.pastRowHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSectionHint}</Text>
       </View>
       <Ionicons name="chevron-forward" size={t.iconSize.md} color={t.colors.text.muted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-    </TouchableOpacity>
+    </AppPressable>
   );
 }
 
@@ -568,7 +569,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
         testID="festival-search"
       />
       {query ? (
-        <TouchableOpacity
+        <AppPressable
           style={styles.searchClear}
           onPress={() => setQuery('')}
           accessibilityRole="button"
@@ -576,7 +577,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           testID="festival-search-clear"
         >
           <Ionicons name="close-circle" size={t.iconSize.md} color={t.colors.text.muted} />
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
     </View>
   ), [styles, t, query, searchLabel]);

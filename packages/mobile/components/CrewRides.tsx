@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { View, Text, TextInput, type TextInputInstance, AccessibilityInfo, Platform } from 'react-native';
+import { View, Text, type TextInputInstance, AccessibilityInfo, Platform } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,6 +27,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import AppPressable from './AppPressable';
+import TextField from './TextField';
 import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSyncMarker from './CrewSyncMarker';
@@ -114,7 +115,6 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   const [departAt, setDepartAt] = useState('');
   const [note, setNote] = useState('');
   const [createBusy, setCreateBusy] = useState(false);
-  const [focusedField, setFocusedField] = useState<'driver' | 'seats' | 'from' | 'at' | 'note' | null>(null);
 
   const seatsRef = useRef<TextInputInstance>(null);
   const atRef = useRef<TextInputInstance>(null);
@@ -264,15 +264,13 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             </AppPressable>
           </View>
           <Text style={styles.fieldLabel}>Driver</Text>
-          <TextInput
-            style={[styles.input, focusedField === 'driver' && styles.inputFocused]}
+          <TextField
+            style={styles.inputFlush}
             placeholder={crewFormCopy.ride.driverPlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
             value={driver}
             onChangeText={setDriver}
             maxLength={100}
-            onFocus={() => setFocusedField('driver')}
-            onBlur={() => setFocusedField((f) => (f === 'driver' ? null : f))}
             returnKeyType="next"
             blurOnSubmit={false}
             onSubmitEditing={() => seatsRef.current?.focus()}
@@ -295,29 +293,25 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             ))}
           </View>
           <Text style={styles.fieldLabel}>Open seats</Text>
-          <TextInput
-            ref={seatsRef}
-            style={[styles.input, focusedField === 'seats' && styles.inputFocused]}
+          <TextField
+            inputRef={seatsRef}
+            style={styles.inputFlush}
             placeholder={crewFormCopy.ride.seatsPlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
             value={seats}
             onChangeText={(text) => setSeats(text.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
             maxLength={2}
-            onFocus={() => setFocusedField('seats')}
-            onBlur={() => setFocusedField((f) => (f === 'seats' ? null : f))}
             accessibilityLabel="Open seats"
           />
           <Text style={styles.fieldLabel}>Leaving from</Text>
-          <TextInput
-            style={[styles.input, focusedField === 'from' && styles.inputFocused]}
+          <TextField
+            style={styles.inputFlush}
             placeholder={crewFormCopy.ride.departFromPlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
             value={departFrom}
             onChangeText={setDepartFrom}
             maxLength={200}
-            onFocus={() => setFocusedField('from')}
-            onBlur={() => setFocusedField((f) => (f === 'from' ? null : f))}
             returnKeyType="next"
             blurOnSubmit={false}
             onSubmitEditing={() => (atRef.current ?? noteRef.current)?.focus()}
@@ -375,16 +369,14 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
           ) : (
             <>
             <Text style={styles.fieldLabel}>When</Text>
-            <TextInput
-              ref={atRef}
-              style={[styles.input, focusedField === 'at' && styles.inputFocused]}
+            <TextField
+              inputRef={atRef}
+              style={styles.inputFlush}
               placeholder={crewFormCopy.ride.whenPlaceholder}
               placeholderTextColor={t.colors.text.placeholder}
               value={departAt}
               onChangeText={setDepartAt}
               maxLength={100}
-              onFocus={() => setFocusedField('at')}
-              onBlur={() => setFocusedField((f) => (f === 'at' ? null : f))}
               returnKeyType="next"
               blurOnSubmit={false}
               onSubmitEditing={() => noteRef.current?.focus()}
@@ -393,16 +385,14 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             </>
           )}
           <Text style={styles.fieldLabel}>Note</Text>
-          <TextInput
-            ref={noteRef}
-            style={[styles.input, focusedField === 'note' && styles.inputFocused]}
+          <TextField
+            inputRef={noteRef}
+            style={styles.inputFlush}
             placeholder={crewFormCopy.ride.notePlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
             value={note}
             onChangeText={setNote}
             maxLength={500}
-            onFocus={() => setFocusedField('note')}
-            onBlur={() => setFocusedField((f) => (f === 'note' ? null : f))}
             returnKeyType="done"
             onSubmitEditing={handleSubmit}
             accessibilityLabel="Note"
@@ -582,10 +572,7 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.primary,
   },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
+  inputFlush: { marginBottom: 0 },
   iconButton: {
     padding: t.spacing[1],
     // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (16-18px)

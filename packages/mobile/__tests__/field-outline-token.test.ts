@@ -19,8 +19,6 @@ const FIELD_STYLES: Record<string, string[]> = {
   'components/admin/ArtistMergePanel.tsx': ['input'],
   'components/CrewRides.tsx': ['input'],
   'components/CrewMeetingPoints.tsx': ['input'],
-  'components/CrewStatus.tsx': ['input', 'etaInput'],
-  'components/CrewSwitcherSheet.tsx': ['input'],
   'components/RatingButtons.tsx': ['memoryInput'],
   'components/SetReportSheet.tsx': ['input'],
   'components/crew/MemberSafetySheet.tsx': ['input'],
