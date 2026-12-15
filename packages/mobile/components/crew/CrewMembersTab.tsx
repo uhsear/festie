@@ -56,6 +56,8 @@ interface CrewMembersTabProps {
   handleTransfer: (crewId: string, member: CrewMember) => void;
   inviteExpiry: ReturnType<typeof formatInviteExpiry>;
   isOwner: boolean;
+  /** The crew's festival is archived: owner and leave actions hide, as on web. */
+  readOnly: boolean;
   managingMemberId: string | null;
   memberListStyle: StyleProp<ViewStyle>;
   members: CrewMember[];
@@ -103,6 +105,7 @@ export default function CrewMembersTab({
   handleTransfer,
   inviteExpiry,
   isOwner,
+  readOnly,
   managingMemberId,
   memberListStyle,
   members,
@@ -155,17 +158,19 @@ export default function CrewMembersTab({
         const isSelf = item.userId === user.id;
         // Owners may manage other members (kick + transfer). Force-add and
         // these controls hit admin-gated shared store actions.
-        const canManage = isOwner && !rowIsOwner && !isSelf;
+        const canManage = isOwner && !readOnly && !rowIsOwner && !isSelf;
         const managing = managingMemberId === item.userId;
         return (
           <View>
             <View style={[styles.memberRow, largeText && styles.memberRowWrap]}>
               <Avatar name={displayName} image={memberAvatarUrl(item, FESTIE_ORIGIN)} size="md" />
               <View style={styles.memberInfo}>
-                <Text style={styles.memberName} numberOfLines={2}>
-                  {displayName}
-                  {isSelf ? ' (you)' : ''}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[1] }}>
+                  <Text style={[styles.memberName, { flexShrink: 1 }]} numberOfLines={2}>
+                    {displayName}
+                  </Text>
+                  {isSelf ? <Text style={styles.memberName}>(you)</Text> : null}
+                </View>
                 {rowIsOwner ? <Text style={styles.memberRole}>Owner</Text> : null}
                 {blockedUserIds.includes(item.userId) ? <Text style={styles.memberRole}>{MODERATION_COPY.blockedBadge}</Text> : null}
                 {crewFestival ? <MemberDayChips userId={item.userId} name={displayName} days={festivalDays} /> : null}
@@ -244,7 +249,7 @@ export default function CrewMembersTab({
                   <Ionicons name="qr-code-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                   <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>QR code</Text>
                 </AppPressable>
-                {isOwner ? (
+                {isOwner && !readOnly ? (
                   <AppPressable
                     testID="crew-action-regenerate-invite"
                     onPress={() => handleRegenerate(crew.id)}
@@ -316,7 +321,7 @@ export default function CrewMembersTab({
           </AppPressable>
 
           {/* Owner-only crew totem editor (rally marker: emoji + name). */}
-          {isOwner ? (
+          {isOwner && !readOnly ? (
             totemEditOpen ? (
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Crew totem</Text>
@@ -376,10 +381,10 @@ export default function CrewMembersTab({
               </AppPressable>
             )
           ) : null}
-          {isOwner && !totemEditOpen ? <Text style={styles.formHint}>{crewCopy.totemExplainer}</Text> : null}
+          {isOwner && !readOnly && !totemEditOpen ? <Text style={styles.formHint}>{crewCopy.totemExplainer}</Text> : null}
 
           {/* Rename (owner). */}
-          {isOwner ? (
+          {isOwner && !readOnly ? (
             renameOpen ? (
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Crew name</Text>
@@ -428,7 +433,7 @@ export default function CrewMembersTab({
           ) : null}
 
           {/* Force-add by username (admin-gated server-side). Shown to admins only. */}
-          {user.isAdmin ? (
+          {user.isAdmin && !readOnly ? (
             forceAddOpen ? (
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Username</Text>
@@ -480,6 +485,7 @@ export default function CrewMembersTab({
             )
           ) : null}
 
+          {readOnly ? null : (
           <View style={styles.footerActions}>
             <AppPressable
               testID="crew-action-leave"
@@ -495,7 +501,8 @@ export default function CrewMembersTab({
               <Text style={styles.dangerButtonText}>Leave crew</Text>
             </AppPressable>
           </View>
-          {isOwner ? (
+          )}
+          {isOwner && !readOnly ? (
             <View style={styles.footerActions}>
               <AppPressable
                 testID="crew-action-delete"

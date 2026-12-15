@@ -27,6 +27,19 @@ describe('ConfirmDialog busy', () => {
   });
 });
 
+describe('ConfirmDialog error', () => {
+  it('shows the failure inline as an alert and keeps the dialog open', () => {
+    render(<ConfirmDialog open onOpenChange={vi.fn()} title="Delete" onConfirm={() => {}} error="Couldn't delete crew." />);
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't delete crew.");
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('renders no alert without an error', () => {
+    render(<ConfirmDialog open onOpenChange={vi.fn()} title="Delete" onConfirm={() => {}} />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
 describe('ConfirmDialog with a password prompt', () => {
   it('hides while the prompt is open so only one dialog shows', async () => {
     let ask: () => Promise<unknown>;

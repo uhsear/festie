@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalStore, useFestivalModeStore, useUIStore } from '@festie/shared/stores';
-import { useActiveCrew, useCrewSections } from '@festie/shared/hooks';
+import { useActiveCrew, useCrewSections, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import {
   buildJoinUrl,
@@ -209,7 +209,8 @@ export default function CrewScreen() {
   } = useLocalSearchParams<{ tab?: string; joined?: string; sheet?: string; start?: string }>();
 
   // Loads crews and selects the first one; status drives the loading/error/none branches.
-  const { status, retry } = useActiveCrew();
+  const { status, retry, error: activeCrewError, stale } = useActiveCrew();
+  const readOnly = useFestivalReadOnly();
 
   // Reset the transient sub-feature UI whenever the active crew changes. Done
   // with the render-time "previous value" pattern (keyed off the crew id) rather
@@ -258,6 +259,16 @@ export default function CrewScreen() {
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
     },
     [],
+  );
+
+  // A failed crew action says why in an alert beside the tap, not in the chrome the user may have scrolled away from.
+  const reportFailure = useCallback(
+    (title: string, err: unknown) => {
+      Sentry.captureException(err);
+      setError(null);
+      Alert.alert(title, mapErrorToUserMessage(err, 'Try again.'));
+    },
+    [setError],
   );
 
   // Join landing: /(tabs)/crew?joined=<crewId> says so once.
@@ -445,8 +456,7 @@ export default function CrewScreen() {
             await regenerateInvite(crewId);
             showNotice(crewCopy.inviteRegenerated);
           } catch (err) {
-            Sentry.captureException(err);
-            // Error is set in the store.
+            reportFailure("Couldn't regenerate the code", err);
           } finally {
             setRegenBusy(false);
           }
@@ -556,8 +566,7 @@ export default function CrewScreen() {
             await kickMember(crewId, member.userId);
             showNotice(crewCopy.removed(memberName(member, 'member')));
           } catch (err) {
-            Sentry.captureException(err);
-            // Error is set in the store.
+            reportFailure("Couldn't remove member", err);
           }
         },
       },
@@ -578,8 +587,7 @@ export default function CrewScreen() {
               await transferOwnership(crewId, member.userId);
               showNotice(crewCopy.transferred(memberName(member, 'Member')));
             } catch (err) {
-              Sentry.captureException(err);
-              // Error is set in the store.
+              reportFailure("Couldn't transfer ownership", err);
             }
           },
         },
@@ -599,8 +607,7 @@ export default function CrewScreen() {
       setForceAddOpen(false);
       showNotice(crewCopy.added(username));
     } catch (err) {
-      Sentry.captureException(err);
-      // Error is set in the store.
+      reportFailure("Couldn't add member", err);
     } finally {
       setForceAddBusy(false);
     }
@@ -617,7 +624,7 @@ export default function CrewScreen() {
         onPress: () => {
           leaveCrew(crewId)
             .then(() => showNotice(crewCopy.left(crewName)))
-            .catch((err) => Sentry.captureException(err));
+            .catch((err) => reportFailure("Couldn't leave crew", err));
         },
       },
     ], { cancelable: true });
@@ -633,7 +640,7 @@ export default function CrewScreen() {
         onPress: () => {
           deleteCrew(crewId)
             .then(() => showNotice(crewCopy.deleted(crewName)))
-            .catch((err) => Sentry.captureException(err));
+            .catch((err) => reportFailure("Couldn't delete crew", err));
         },
       },
     ], { cancelable: true });
@@ -660,8 +667,7 @@ export default function CrewScreen() {
       if (result === 'left') showNotice(crewCopy.handedOverAndLeft(crew.name, name));
       else setError(crewCopy.handOverPartial(crew.name, name));
     } catch (err) {
-      Sentry.captureException(err);
-      // Error is set in the store.
+      reportFailure("Couldn't hand over the crew", err);
       setHandOverOpen(false);
     } finally {
       setHandOverBusy(false);
@@ -693,7 +699,7 @@ export default function CrewScreen() {
 
   if (status === 'error') return (
       <View style={tabBodyStyle}>
-        <CrewLoadErrorState retry={retry} />
+        <CrewLoadErrorState error={activeCrewError} retry={retry} />
       </View>
     );
 
@@ -761,6 +767,7 @@ export default function CrewScreen() {
     />
   );
 
+  // Solo-crew setup shows on Find only; Members keeps its own invite bar.
   const inviteCard =
     members.length <= 1 && crew.inviteCode ? (
       <CrewInviteCard crew={crew} handleShareInvite={handleShareInvite} setInviteQrOpen={setInviteQrOpen} />
@@ -771,7 +778,7 @@ export default function CrewScreen() {
     // behavior='height' doesn't scroll the focused field into view when it's
     // deep in the list (totem editor / force-add / expense inputs).
     // automaticallyAdjustKeyboardInsets on each scroll body handles iOS only; on Android the
-    // Members and no-crew bodies add useKeyboardInset as bottom space and scroll the field into view.
+    // Members, no-crew and the Find, Plan and Money bodies add useKeyboardInset as bottom space and scroll the field into view.
     <View style={styles.screen} testID="crew-screen">
       <ScreenHeader
         title={crew.name}
@@ -857,6 +864,14 @@ export default function CrewScreen() {
             ) : null}
           </>
         ) : null}
+        {stale && !error ? (
+          <>
+            <Text style={styles.error} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              Couldn't refresh. Showing saved data.
+            </Text>
+            <Button label="Try again" variant="secondary" size="sm" onPress={retry} />
+          </>
+        ) : null}
         {sectionLoadError ? (
           <>
             <Text
@@ -935,6 +950,7 @@ export default function CrewScreen() {
           handleTransfer={handleTransfer}
           inviteExpiry={inviteExpiry}
           isOwner={isOwner}
+          readOnly={readOnly}
           managingMemberId={managingMemberId}
           memberListStyle={memberListStyle}
           members={members}
@@ -963,8 +979,8 @@ export default function CrewScreen() {
           crew={crew}
           crewRefreshControl={crewRefreshControl}
           handleToggleOverlap={handleToggleOverlap}
-          inviteCard={inviteCard}
           isOwner={isOwner}
+          readOnly={readOnly}
           openPollCount={openPolls}
           overlapBusy={overlapBusy}
           overlapEntries={overlapEntries}
@@ -986,6 +1002,7 @@ export default function CrewScreen() {
           festivalDays={festivalDays}
           inviteCard={inviteCard}
           isOwner={isOwner}
+          readOnly={readOnly}
           lowPowerMode={lowPowerMode}
           tabBodyStyle={tabBodyStyle}
           tabScrollStyle={tabScrollStyle}
@@ -996,7 +1013,6 @@ export default function CrewScreen() {
           crew={crew}
           crewRefreshControl={crewRefreshControl}
           hasUnsettledBalance={unsettled}
-          inviteCard={inviteCard}
           members={members}
           tabBodyStyle={tabBodyStyle}
           tabScrollStyle={tabScrollStyle}

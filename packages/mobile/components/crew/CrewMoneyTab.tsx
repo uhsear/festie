@@ -8,16 +8,16 @@ import {
 import type { Crew, CrewMember, User } from '@festie/shared/types';
 import { useTokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
 import SectionLabel from '../SectionLabel';
 import CrewExpenses from '../CrewExpenses';
-import { useRef, type ReactElement, type ReactNode } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { useStyles } from './styles';
 
 interface CrewMoneyTabProps {
   crew: Crew;
   crewRefreshControl: ReactElement;
   hasUnsettledBalance: boolean;
-  inviteCard: ReactNode;
   members: CrewMember[];
   tabBodyStyle: StyleProp<ViewStyle>;
   tabScrollStyle: StyleProp<ViewStyle>;
@@ -28,7 +28,6 @@ export default function CrewMoneyTab({
   crew,
   crewRefreshControl,
   hasUnsettledBalance,
-  inviteCard,
   members,
   tabBodyStyle,
   tabScrollStyle,
@@ -39,6 +38,7 @@ export default function CrewMoneyTab({
   const reduceMotion = useReduceMotion();
   const moneyScrollRef = useRef<ScrollViewInstance>(null);
   const expensesY = useRef(0);
+  const keyboardInset = useKeyboardScrollInset(moneyScrollRef);
   return (
     <ScrollView
       ref={moneyScrollRef}
@@ -50,7 +50,6 @@ export default function CrewMoneyTab({
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      {inviteCard}
       <View style={styles.sectionLabelRow}>
         <SectionLabel>Expenses</SectionLabel>
         {hasUnsettledBalance ? (
@@ -74,6 +73,7 @@ export default function CrewMoneyTab({
           }
         />
       </View>
+      {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
     </ScrollView>
   );
 }

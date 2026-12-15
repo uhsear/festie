@@ -14,6 +14,7 @@ import { LOW_POWER_COPY } from '@festie/shared/constants';
 import type { Crew, Festival, User } from '@festie/shared/types';
 import { useTokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
 import AppPressable from '../AppPressable';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
@@ -38,6 +39,7 @@ interface CrewFindTabProps {
   festivalDays: ReturnType<typeof useFestivalStore.getState>['days'];
   inviteCard: ReactNode;
   isOwner: boolean;
+  readOnly: boolean;
   lowPowerMode: boolean;
   tabBodyStyle: StyleProp<ViewStyle>;
   tabScrollStyle: StyleProp<ViewStyle>;
@@ -51,6 +53,7 @@ export default function CrewFindTab({
   festivalDays,
   inviteCard,
   isOwner,
+  readOnly,
   lowPowerMode,
   tabBodyStyle,
   tabScrollStyle,
@@ -62,6 +65,7 @@ export default function CrewFindTab({
   const reduceMotion = useReduceMotion();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const meetingPointsY = useRef(0);
+  const keyboardInset = useKeyboardScrollInset(scrollRef);
   return (
     <ScrollView
       ref={scrollRef}
@@ -94,7 +98,7 @@ export default function CrewFindTab({
       </AppPressable>
 
       <SectionLabel>Meeting points</SectionLabel>
-      <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner} />
+      <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner && !readOnly} />
       <View
         onLayout={(e) => {
           meetingPointsY.current = e.nativeEvent.layout.y;
@@ -104,7 +108,7 @@ export default function CrewFindTab({
         <CrewMeetingPoints
           crewId={crew.id}
           currentUserId={user.id}
-          isOwner={isOwner}
+          isOwner={isOwner && !readOnly}
           festival={crewFestival}
           days={crewFestival ? festivalDays : undefined}
           onFormShown={(y) =>
@@ -142,6 +146,7 @@ export default function CrewFindTab({
 
       <SectionLabel>Activity</SectionLabel>
       <CrewActivity crewId={crew.id} />
+      {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
     </ScrollView>
   );
 }

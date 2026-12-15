@@ -15,20 +15,21 @@ import { setLabel } from '@festie/shared/utils';
 import type { Crew, CrewOverlap, FestivalSet, User } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
 import AppPressable from '../AppPressable';
 import SectionLabel from '../SectionLabel';
 import CrewPolls from '../CrewPolls';
 import CrewPacking from '../CrewPacking';
 import CrewRides from '../CrewRides';
-import { useRef, type ReactElement, type ReactNode } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { useStyles } from './styles';
 
 interface CrewPlanTabProps {
   crew: Crew;
   crewRefreshControl: ReactElement;
   handleToggleOverlap: (crewId: string) => Promise<void>;
-  inviteCard: ReactNode;
   isOwner: boolean;
+  readOnly: boolean;
   openPollCount: number;
   overlapBusy: boolean;
   overlapEntries: CrewOverlap[];
@@ -47,8 +48,8 @@ export default function CrewPlanTab({
   crew,
   crewRefreshControl,
   handleToggleOverlap,
-  inviteCard,
   isOwner,
+  readOnly,
   openPollCount,
   overlapBusy,
   overlapEntries,
@@ -67,6 +68,7 @@ export default function CrewPlanTab({
   // Plan index: each chip scrolls its section label to the top of the Plan pane.
   const reduceMotion = useReduceMotion();
   const planScrollRef = useRef<ScrollViewInstance>(null);
+  const keyboardInset = useKeyboardScrollInset(planScrollRef);
   const planSectionY = useRef<{ polls?: number; packing?: number; rides?: number }>({});
   const planIndex = [
     { key: 'polls', testID: 'plan-index-polls', label: 'Polls', count: openPollCount },
@@ -101,7 +103,6 @@ export default function CrewPlanTab({
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      {inviteCard}
       <View style={styles.planIndexRow}>
         {planIndex.map(({ key, testID, label, count }) => (
           <AppPressable
@@ -259,7 +260,7 @@ export default function CrewPlanTab({
           </View>
         ) : null}
       </View>
-      <CrewPolls crewId={crew.id} currentUserId={user.id} isOwner={isOwner} onFormShown={(y) => scrollToForm('polls', y)} />
+      <CrewPolls crewId={crew.id} currentUserId={user.id} isOwner={isOwner && !readOnly} onFormShown={(y) => scrollToForm('polls', y)} />
 
       {/* DC4: Packing + Rides are pre-festival planning, so they live in
           Plan (moved out of the mid-festival "Find" cluster). The count
@@ -281,7 +282,7 @@ export default function CrewPlanTab({
           </View>
         ) : null}
       </View>
-      <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner} onFormShown={(y) => scrollToForm('packing', y)} />
+      <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner && !readOnly} onFormShown={(y) => scrollToForm('packing', y)} />
 
       <View style={styles.sectionLabelRow} onLayout={(e) => { planSectionY.current.rides = e.nativeEvent.layout.y; }}>
         <SectionLabel>Rides</SectionLabel>
@@ -295,7 +296,8 @@ export default function CrewPlanTab({
           </View>
         ) : null}
       </View>
-      <CrewRides crewId={crew.id} currentUserId={user.id} isOwner={isOwner} onFormShown={(y) => scrollToForm('rides', y)} />
+      <CrewRides crewId={crew.id} currentUserId={user.id} isOwner={isOwner && !readOnly} onFormShown={(y) => scrollToForm('rides', y)} />
+      {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
     </ScrollView>
   );
 }

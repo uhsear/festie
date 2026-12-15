@@ -144,6 +144,22 @@ describe('CrewSelector', () => {
     expect(beta).toHaveFocus();
   });
 
+  it('opens with focus on the selected crew, not the first option', async () => {
+    const user = userEvent.setup();
+    render(<CrewSelector {...defaultProps} selectedCrewId="crew-2" />);
+    await user.click(screen.getByRole('button', { name: /^Select crew/ }));
+    await waitFor(() => expect(screen.getByRole('option', { name: /Beta Squad/ })).toHaveFocus());
+  });
+
+  it('marks the trigger busy while a crew switch is pending', () => {
+    const { rerender } = render(<CrewSelector {...defaultProps} />);
+    const trigger = screen.getByRole('button', { name: /^Select crew/ });
+    expect(trigger).not.toHaveAttribute('aria-busy');
+    rerender(<CrewSelector {...defaultProps} switching />);
+    expect(screen.getByRole('button', { name: /^Select crew/ })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('Switching crew');
+  });
+
   it('closes on Escape key', async () => {
     const user = userEvent.setup();
     render(<CrewSelector {...defaultProps} />);
