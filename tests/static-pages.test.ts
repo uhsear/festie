@@ -11,7 +11,7 @@ import { contrastRatioRgb, parseHex } from '../packages/shared/src/utils/contras
 
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
 const read = (file: string) => fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8');
-const LEGAL_PAGES = ['terms.html', 'privacy.html', 'privacy-previous.html', 'support.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html'];
+const LEGAL_PAGES = ['terms.html', 'privacy.html', 'privacy-previous.html', 'privacy-2026-11-18.html', 'support.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html'];
 const STATIC_PAGES = [...LEGAL_PAGES, 'offline.html', 'export-template.html'];
 const RETIRED = [/a8d8ea/i, /00e5a0/i, /1a1a2e/i, /syncopate/i];
 const ratio = (a: string, b: string) => contrastRatioRgb(parseHex(a)!, parseHex(b)!);
@@ -70,7 +70,7 @@ describe('static page design', () => {
     assert.doesNotMatch(read('export-template.html'), /theme-color[^>]*prefers-color-scheme: light/);
   });
 
-  for (const file of LEGAL_PAGES.filter((f) => f !== 'privacy-previous.html')) {
+  for (const file of LEGAL_PAGES.filter((f) => !['privacy-previous.html', 'privacy-2026-11-18.html'].includes(f))) {
     it(`${file} names the site and describes the share image`, () => {
       const html = read(file);
       assert.match(html, /<meta property="og:site_name" content="Festie">/);
@@ -131,7 +131,7 @@ describe('legal page structure, targets and meta', () => {
     });
   }
 
-  for (const file of LEGAL_PAGES.filter((f) => f !== 'privacy-previous.html')) {
+  for (const file of LEGAL_PAGES.filter((f) => !['privacy-previous.html', 'privacy-2026-11-18.html'].includes(f))) {
     it(`${file} has a canonical link and Open Graph tags`, () => {
       const html = read(file);
       assert.match(html, /<link rel="canonical" href="https:\/\/festie\.us\/[^"]+">/);
@@ -144,6 +144,12 @@ describe('legal page structure, targets and meta', () => {
     const html = read('privacy-previous.html');
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.match(html, /<h1>Previous Privacy Policy<\/h1>/);
+  });
+
+  it('privacy-2026-11-18 is noindex with its own h1', () => {
+    const html = read('privacy-2026-11-18.html');
+    assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.match(html, /<h1>Privacy Policy of November 18, 2026<\/h1>/);
   });
 
   for (const file of ['privacy.html', 'terms.html']) {

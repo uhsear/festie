@@ -438,7 +438,7 @@ describe('pages: static routes', () => {
     assert.ok(res._sentFile.includes('privacy.html'));
   });
 
-  for (const [route, file] of [['/privacy-previous', 'privacy-previous.html'], ['/support', 'support.html']] as [string, string][]) {
+  for (const [route, file] of [['/privacy-previous', 'privacy-previous.html'], ['/privacy-2026-11-18', 'privacy-2026-11-18.html'], ['/support', 'support.html']] as [string, string][]) {
     it(`${route} serves ${file}`, () => {
       const handler = getHandler(createPageRoutes(buildDeps()), route);
       const res = mockRes();
