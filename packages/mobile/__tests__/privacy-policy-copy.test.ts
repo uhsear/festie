@@ -52,6 +52,22 @@ describe('T33 privacy policy copy (source-level guards)', () => {
     for (const s of strings) expect(webText, s).toContain(s);
   });
 
+  it('both copies carry the same Discord passages', () => {
+    const mobile = mobilePolicyStrings().join(' ');
+    const passages = [
+      "People you blocked in Festie can't, if their Discord account is linked to Festie.",
+      'members of the server can see a festie role on your Discord profile',
+      'We keep the email only if Discord says it is verified.',
+      'our bot also gives you the festie role in the party favors server',
+      'The Discord parts of this policy apply from the day Sign in with Discord becomes available',
+      'Share my picks in Discord',
+    ];
+    for (const p of passages) {
+      expect(webText, p).toContain(p);
+      expect(mobile, p).toContain(p);
+    }
+  });
+
   // Fails on purpose until the owner approves the text and fills in the placeholders.
   it.each([
     ['public/privacy.html', WEB],

@@ -94,7 +94,7 @@ Tracking stays `false`. The accessed-API list (UserDefaults `CA92.1` and `1C8F.1
 
 Sign in with Discord adds no new data type. The Discord account ID is a User ID, the verified email is an Email Address, and the avatar is a Photo. All three types are already declared, so `app.json` needs no new entry.
 
-The open question is Play "Shared" for Other user-generated content. Picks reach the party favors Discord server only when the user turns on Share my picks in Discord, and only when someone runs `/clash`. The recommended answer stays Shared: No, because the user starts the sharing and Festie's own bot posts it. Mark this "confirm in console". The owner or counsel makes the final call. If the owner answers Yes, set Shared to Yes for that row and name Discord as the recipient. Apple has no sharing column, so the Apple rows need only the text above.
+The open question is Play "Shared" for Other user-generated content. Picks reach the party favors Discord server only when the user turns on Share my picks in Discord, and only when someone runs `/clash`. Any server member runs `/clash`, not the person whose picks are posted, so "the user starts the sharing" is not the reason. The recommended answer stays Shared: No, based on Play's prominent disclosure and consent exemption: the consent modal (plan 6.6) names who can see the picks, and the user must tap Allow. Linking Discord also gives the user the visible `festie` role, and `/clash` errors show members whether a person linked. Mark this "confirm in console". The owner or counsel makes the final call. If the owner answers Yes, set Shared to Yes for that row and name Discord as the recipient. Apple has no sharing column, so the Apple rows need only the text above.
 
 ## Open rows
 

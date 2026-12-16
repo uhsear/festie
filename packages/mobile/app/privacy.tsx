@@ -240,7 +240,7 @@ const SECTIONS: PolicySection[] = [
         bullets: [
           'Your crews: Members of a crew see your name, photo, picks, status, payment handles and what you post to that crew. Live location and status location go only to the crew you share them with.',
           'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in More › Privacy and sharing. These pages tell search engines not to list them.',
-          "Members of the party favors Discord server: Only if you linked Discord and turned on Share my picks in Discord. Anyone in the party favors Discord server can post a comparison of your festival picks in the channel with /clash. People you blocked in Festie can't. A comparison shows which sets you picked. One that was already posted stays in Discord, and Festie does not remove it. Turning off the setting, or unlinking Discord, stops new comparisons at once.",
+          "Members of the party favors Discord server: Only if you linked Discord and turned on Share my picks in Discord. Anyone in the party favors Discord server can post a comparison of your festival picks in the channel with /clash. People you blocked in Festie can't, if their Discord account is linked to Festie. A comparison shows which sets you picked. One that was already posted stays in Discord, and Festie does not remove it. Turning off the setting, or unlinking Discord, stops new comparisons at once. Linking Discord alone shows less: members of the server can see a festie role on your Discord profile, and /clash tells them whether you linked Discord and whether you turned on sharing.",
           'Festival organizers: A verified organizer sees counts for its own festival, such as how many people picked a set or set a reminder. It never sees names or who picked what. We show counts only when at least 20 people joined the festival, and we hide any count below 5. Announcements from an organizer reach people who follow or joined its festival, under the "Schedule changes" notification switch.',
           'Our service providers: the companies in the next section, only to run Festie for us.',
           'Festie support: If you report a member, we read the report, the reason, what you wrote and both usernames. The member you report is not told who reported them.',
@@ -307,7 +307,7 @@ const SECTIONS: PolicySection[] = [
         heading: 'Discord',
         bullets: [
           "Purpose: Lets you sign in with your Discord account, if you choose to. Discord also hosts the party favors server, where Festie's bot posts a picks comparison when someone asks for one and you allow it.",
-          'Data processed: Discord confirms who you are and sends us your account ID, username, avatar and verified email address. When you sign in, we send Discord nothing else about you. If you turn on Share my picks in Discord, a comparison that includes your picks is posted in the party favors server, so Discord receives it.',
+          'Data processed: Discord confirms who you are and sends us your account ID, username, avatar and email address. We keep the email only if Discord says it is verified. When you sign in, we send Discord nothing else about you. If you turn on Share my picks in Discord, a comparison that includes your picks is posted in the party favors server, so Discord receives it. When you link Discord, our bot also gives you the festie role in the party favors server, so Discord receives the fact that you linked.',
           'Privacy policy: https://discord.com/privacy',
         ],
       },
@@ -575,7 +575,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Version history',
         paragraphs: [
-          'February 15, 2027: added Sign in with Discord and the Share my picks in Discord setting. The setting is off until you turn it on. It is a new use of your picks, and it needs your consent: people in the party favors Discord server can compare them.',
+          'February 15, 2027: added Sign in with Discord and the Share my picks in Discord setting. The setting is off until you turn it on. It is a new use of your picks, and it needs your consent: people in the party favors Discord server can compare them. The Discord parts of this policy apply from the day Sign in with Discord becomes available, if that is earlier than February 15, 2027.',
           'January 10, 2027: added festival organizers and what they can see; corrected how long we keep notification history and backups; Spotify cookies; how to confirm deletion if you use Apple or Google. No new use of the data we already had.',
           'November 18, 2026: clarified the examples of sign-up source tags. No change in how we collect, use or share data.',
           'November 3, 2026: full rewrite of this policy.',
