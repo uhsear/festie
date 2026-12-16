@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, Linking, Share, Platform, Alert } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { mapErrorToUserMessage } from '@festie/shared/services';
+import { deleteAdminFestival, fetchDeleteImpact, mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import {
   canEditOrgFestival,
   fetchManageFestivals,
@@ -16,11 +16,13 @@ import {
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { ORGANIZER_COPY as COPY } from '@festie/shared/constants/organizerCopy';
 import { useAuthStore } from '@festie/shared/stores';
-import { nativeSharePayload } from '@festie/shared/utils';
+import { describeDeleteImpact, nativeSharePayload } from '@festie/shared/utils';
 import AppPressable from '../../components/AppPressable';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
+import { ConfirmDialog, useReauthPrompt } from '../../components/admin';
+import FestivalLinkQRSheet from '../../components/manage/FestivalLinkQRSheet';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 /**
@@ -49,6 +51,11 @@ export default function ManageScreen() {
   const [festivalsError, setFestivalsError] = useState<unknown>(null);
   const [resending, setResending] = useState(false);
   const [resendNote, setResendNote] = useState<string | null>(null);
+  const [qr, setQr] = useState<{ name: string; link: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string; message: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteNote, setDeleteNote] = useState<string | null>(null);
+  const { askPassword: askReauthPassword, reauthDialog } = useReauthPrompt();
 
   const loadMe = useCallback(async () => {
     setMeError(null);
@@ -99,6 +106,36 @@ export default function ManageScreen() {
 
   const share = (festival: ManageFestival, link: string) => {
     Share.share(nativeSharePayload(COPY.shareText(festival.name), link, Platform.OS === 'ios')).catch(() => undefined);
+  };
+
+  const askDelete = async (festival: ManageFestival) => {
+    setDeleteNote(null);
+    let message: string;
+    try {
+      message = describeDeleteImpact(await fetchDeleteImpact(festival.id, 'manage'), 'manage');
+    } catch (error) {
+      setDeleteNote(mapErrorToUserMessage(error, COPY.deleteFailed));
+      return;
+    }
+    setPendingDelete({ id: festival.id, name: festival.name, message });
+  };
+
+  const doDelete = async () => {
+    if (!pendingDelete) return;
+    const { id } = pendingDelete;
+    setDeleting(true);
+    setPendingDelete(null);
+    try {
+      await withReauth(async () => {
+        await deleteAdminFestival(id, 'manage');
+        return true;
+      }, askReauthPassword);
+      await loadFestivals();
+    } catch (error) {
+      setDeleteNote(mapErrorToUserMessage(error, COPY.deleteFailed));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const shell = (children: React.ReactNode) => (
@@ -158,6 +195,10 @@ export default function ManageScreen() {
     body = mine.map((festival) => {
       const status = organizerFestivalStatus(festival);
       const link = status.state === 'live' ? organizerPublicLink(festival.slug) : null;
+      const owner = current.role === 'owner';
+      const announcementsOpen = owner && status.state === 'live' && current.status === 'active';
+      const interestOpen = owner && current.verified && status.state === 'live';
+      const canDelete = owner && current.status !== 'suspended' && !festival.published;
       return (
         <View key={festival.id} style={styles.card}>
           <Text style={styles.cardTitle}>{festival.name}</Text>
@@ -173,19 +214,44 @@ export default function ManageScreen() {
             >
               <Text style={styles.buttonText}>{COPY.edit}</Text>
             </AppPressable>
-            {canEditOrgFestival(current.role) ? (
+            {announcementsOpen ? (
               <AppPressable
                 style={styles.button}
                 accessibilityRole="button"
                 accessibilityLabel={COPY.announcementsA11y(festival.name)}
-                onPress={() => router.push({ pathname: '/admin/festival-announcements', params: { id: festival.id, scope: 'manage', name: festival.name } })}
+                onPress={() =>
+                  router.push({
+                    pathname: '/admin/festival-announcements',
+                    params: { id: festival.id, scope: 'manage', name: festival.name, pushAllowed: current.verified ? '1' : '0' },
+                  })
+                }
               >
                 <Text style={styles.buttonText}>{COPY.announcements}</Text>
+              </AppPressable>
+            ) : null}
+            {interestOpen ? (
+              <AppPressable
+                style={styles.button}
+                accessibilityRole="button"
+                accessibilityLabel={COPY.interestA11y(festival.name)}
+                onPress={() => router.push({ pathname: '/manage/interest', params: { id: festival.id, name: festival.name } })}
+              >
+                <Text style={styles.buttonText}>{COPY.interest}</Text>
               </AppPressable>
             ) : null}
             {link ? (
               <AppPressable style={styles.button} accessibilityRole="button" accessibilityLabel={COPY.shareA11y(festival.name)} onPress={() => share(festival, link)}>
                 <Text style={styles.buttonText}>{COPY.sharePublicLink}</Text>
+              </AppPressable>
+            ) : null}
+            {link ? (
+              <AppPressable style={styles.button} accessibilityRole="button" accessibilityLabel={COPY.qrA11y(festival.name)} onPress={() => setQr({ name: festival.name, link })}>
+                <Text style={styles.buttonText}>{COPY.qrCode}</Text>
+              </AppPressable>
+            ) : null}
+            {canDelete ? (
+              <AppPressable style={styles.button} disabled={deleting} accessibilityRole="button" accessibilityLabel={COPY.deleteDraftA11y(festival.name)} onPress={() => void askDelete(festival)}>
+                <Text style={styles.buttonText}>{COPY.deleteDraft}</Text>
               </AppPressable>
             ) : null}
           </View>
@@ -226,6 +292,11 @@ export default function ManageScreen() {
           <Text style={styles.buttonText}>{COPY.newFestival}</Text>
         </AppPressable>
       ) : null}
+      {deleteNote ? (
+        <Text style={styles.body} accessibilityRole="alert">
+          {deleteNote}
+        </Text>
+      ) : null}
       {body}
       <View style={styles.card}>
         <Text style={styles.meta}>{COPY.openOnWebHint}</Text>
@@ -233,6 +304,17 @@ export default function ManageScreen() {
           <Text style={styles.buttonText}>{COPY.openOnWeb}</Text>
         </AppPressable>
       </View>
+      <FestivalLinkQRSheet visible={qr !== null} name={qr?.name ?? ''} link={qr?.link ?? ''} onClose={() => setQr(null)} />
+      <ConfirmDialog
+        visible={pendingDelete !== null}
+        title={pendingDelete ? COPY.deleteTitle(pendingDelete.name) : ''}
+        message={pendingDelete?.message ?? ''}
+        confirmLabel={deleting ? COPY.deleting : COPY.deleteConfirm}
+        destructive
+        onConfirm={() => void doDelete()}
+        onCancel={() => setPendingDelete(null)}
+      />
+      {reauthDialog}
     </ScrollView>,
   );
 }

@@ -29,9 +29,10 @@ describe('organizer entry on mobile (R4-291)', () => {
     expect(manage).toContain('organizerFestivalDates(festival)');
     expect(manage).toContain('organizerFestivalStatus(festival)');
     expect(manage).toContain("pathname: '/admin/festival-edit', params: { id: festival.id, scope: 'manage', orgId: current.id }");
-    expect(manage).toContain("pathname: '/admin/festival-announcements', params: { id: festival.id, scope: 'manage', name: festival.name }");
+    expect(manage).toContain("pathname: '/admin/festival-announcements'");
+    expect(manage).toContain("scope: 'manage', name: festival.name, pushAllowed");
     expect(manage).toContain("pathname: '/admin/festival-edit', params: { scope: 'manage', orgId: current.id }");
-    expect(manage).toContain('canEditOrgFestival(current.role)');
+    expect(manage).toContain('canEditOrgFestival(current.role) && current.status');
   });
 
   it('shares the public link only for a live festival, and keeps an Open on the web link that catches failure', () => {
