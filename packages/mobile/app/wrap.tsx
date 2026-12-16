@@ -12,6 +12,7 @@ import type { WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
 import { makeStyles, typeStyle, typeScaleCap, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useKeyboardScrollInset } from '../hooks/useKeyboardScrollInset';
 import AppSwitch from '../components/AppSwitch';
 import AppPressable from '../components/AppPressable';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -654,6 +655,7 @@ function CrewWrapTab({
   const [showAllSets, setShowAllSets] = useState(false);
   const posterRef = useRef<HostInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const keyboardInset = useKeyboardScrollInset(scrollRef);
   const seenListY = useRef(0);
 
   // Refetch on every focus: rating sets or adding an expense changes the Crew Wrap, and Back returns to this mounted screen.
@@ -750,11 +752,12 @@ function CrewWrapTab({
       <ScrollView
         ref={scrollRef}
         // The album-link field sits low on a long page: let a tap on Save land, and lift the field above the keyboard.
+        // automaticallyAdjustKeyboardInsets handles iOS only; Android uses useKeyboardScrollInset (paddingBottom below, focused field scrolled into view).
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
+          { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) + keyboardInset },
         ]}
       >
         <View style={styles.headerBlock}>
