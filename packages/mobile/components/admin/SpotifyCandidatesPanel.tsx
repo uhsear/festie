@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Linking } from 'react-native';
+import { View, Text, Image, Linking } from 'react-native';
 import {
   artistTitle,
   changeEverywhereText,
@@ -247,12 +247,22 @@ export default function SpotifyCandidatesPanel({ festivalId, onApplied, onClose 
                       accessibilityState={{ checked: on, disabled: busy || blocked }}
                       accessibilityLabel={`Select ${candidate.name} for ${artistTitle(row.artist)}`}
                     >
-                      <Text style={styles.name}>
-                        {candidate.name}
-                        {candidate.exact ? '  ·  Exact name' : ''}
-                      </Text>
-                      {detail ? <Text style={styles.hint}>{detail}</Text> : null}
-                      {blocked ? <Text style={styles.error}>Already linked to {candidate.linkedTo}. Possible duplicate.</Text> : null}
+                      <View style={styles.candidateBody}>
+                        {/* The name carries the meaning, so the picture is decoration for the screen reader (as alt="" on web). */}
+                        <View accessible={false} style={styles.avatar}>
+                          {candidate.imageUrl && isSafeExternalUrl(candidate.imageUrl) ? (
+                            <Image source={{ uri: candidate.imageUrl }} style={styles.avatarImage} accessible={false} accessibilityIgnoresInvertColors />
+                          ) : null}
+                        </View>
+                        <View style={styles.candidateText}>
+                          <Text style={styles.name}>
+                            {candidate.name}
+                            {candidate.exact ? '  ·  Exact name' : ''}
+                          </Text>
+                          {detail ? <Text style={styles.hint}>{detail}</Text> : null}
+                          {blocked ? <Text style={styles.error}>Already linked to {candidate.linkedTo}. Possible duplicate.</Text> : null}
+                        </View>
+                      </View>
                     </AppPressable>
                     {isSafeExternalUrl(candidate.spotifyUrl) ? (
                       <AppPressable
@@ -337,6 +347,10 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
   },
+  candidateBody: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[2] },
+  candidateText: { flex: 1, gap: t.spacing[1] },
+  avatar: { width: 44, height: 44, borderRadius: 22, overflow: 'hidden', backgroundColor: t.colors.bg.card },
+  avatarImage: { width: 44, height: 44 },
   candidateOn: { borderColor: t.colors.accent.aqua },
   btn: {
     minHeight: 44,
