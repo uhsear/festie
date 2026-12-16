@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage } from '@festie/shared/services';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { findFestivalBySlug, scheduleViewForLink } from '@festie/shared/utils';
 import BrandMark from '../../components/BrandMark';
 import Button from '../../components/Button';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
@@ -16,8 +18,6 @@ import { useAnnounce } from '../../hooks/useAnnounce';
  * param: lineup -> cards, times -> timeline (timeline falls back to cards without timed sets).
  */
 
-const VIEW_TO_SCHEDULE: Record<string, 'cards' | 'timeline'> = { lineup: 'cards', times: 'timeline' };
-
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
   icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
@@ -27,7 +27,7 @@ const useStyles = makeStyles((t) => ({
 
 function findBySlug(slug: string) {
   const { festivals, archivedFestivals } = useFestivalDataStore.getState();
-  return [...festivals, ...archivedFestivals].find((f) => f.slug === slug);
+  return findFestivalBySlug([festivals, archivedFestivals], slug);
 }
 
 export default function FestivalLinkScreen() {
@@ -37,46 +37,63 @@ export default function FestivalLinkScreen() {
   const params = useLocalSearchParams<{ slug?: string | string[]; view?: string | string[] }>();
   const slug = (Array.isArray(params.slug) ? params.slug[0] : params.slug) ?? '';
   const view = Array.isArray(params.view) ? params.view[0] : params.view;
-  const [outcome, setOutcome] = useState<'busy' | 'missing'>('busy');
-  const started = useRef(false);
+  const [outcome, setOutcome] = useState<'busy' | 'missing' | 'failed'>('busy');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
     (async () => {
       let found = slug ? findBySlug(slug) : undefined;
-      // A failed load only means the slug is not found yet; the next list may still have it.
+      // A failed load is not "not found": the next list may still have it, and if none does the user can retry.
+      let loadFailed = false;
       if (!found && slug) {
-        await useFestivalDataStore.getState().loadFestivals().catch(() => undefined);
+        await useFestivalDataStore.getState().loadFestivals().catch(() => { loadFailed = true; });
         found = findBySlug(slug);
       }
       if (!found && slug) {
-        await useFestivalDataStore.getState().loadArchivedFestivals().catch(() => undefined);
+        await useFestivalDataStore.getState().loadArchivedFestivals().catch(() => { loadFailed = true; });
         found = findBySlug(slug);
       }
       if (!found) {
-        setOutcome('missing');
+        setOutcome(loadFailed ? 'failed' : 'missing');
         return;
       }
+      let switched = true;
       try {
         await useFestivalDataStore.getState().selectFestival(found.id);
       } catch (err) {
+        switched = false;
         useUIStore.getState().showToast(mapErrorToUserMessage(err, "Couldn't switch festivals. Try again."), { kind: 'error' });
       }
-      const scheduleView = view ? VIEW_TO_SCHEDULE[view] : undefined;
+      // After a failed switch the tabs show the previous festival, so its remembered view must not change.
+      const scheduleView = switched ? scheduleViewForLink(view) : undefined;
       router.replace(scheduleView ? { pathname: '/(tabs)', params: { scheduleView } } : '/(tabs)');
     })();
-  }, [slug, view, router]);
+  }, [slug, view, router, attempt]);
 
   const missing = outcome === 'missing';
-  useAnnounce(missing ? 'Festival not found. This festival is not available in the app.' : null);
+  const failed = outcome === 'failed';
+  useAnnounce(missing ? 'Festival not found. This festival is not available in the app.' : failed ? "Couldn't load festivals. Check your connection and retry." : null);
 
   return (
+    <>
+    <Stack.Screen options={{ title: 'Festival' }} />
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.icon}>
         <BrandMark />
       </View>
-      {missing ? (
+      {failed ? (
+        <>
+          <Text accessibilityRole="header" style={styles.title}>
+            Couldn&apos;t load festivals
+          </Text>
+          <Text style={styles.body}>Check your connection and try again.</Text>
+          <Button label={RETRY_LABEL} onPress={() => {
+              setOutcome('busy');
+              setAttempt((n) => n + 1);
+            }} />
+          <Button label="Go to schedule" variant="ghost" onPress={() => router.replace('/(tabs)')} />
+        </>
+      ) : missing ? (
         <>
           <Text accessibilityRole="header" style={styles.title}>
             Festival not found
@@ -88,10 +105,12 @@ export default function FestivalLinkScreen() {
               void WebBrowser.openBrowserAsync(`https://festie.us/f/${encodeURIComponent(slug)}`);
             }}
           />
+          <Button label="Go to schedule" variant="ghost" onPress={() => router.replace('/(tabs)')} />
         </>
       ) : (
         <ActivityIndicator accessibilityLabel="Opening festival" />
       )}
     </View>
+    </>
   );
 }

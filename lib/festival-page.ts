@@ -268,8 +268,8 @@ export function renderFestivalPage({
   const ogUrl = `${pageUrl}/og.png`;
   // In-page links stay relative so they keep the origin the visitor is on (and its session); the tags carry the public origin.
   const appUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref)}`;
-  // Keeps a share tag so the follow sign-up credits the share; untagged visitors count as festival-page-follow.
   const openInAppUrl = `festie://f/${encodeURIComponent(slug)}`;
+  // Keeps a share tag so the follow sign-up credits the share; untagged visitors count as festival-page-follow.
   const followUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref, 'festival-page-follow')}`;
   const hasSets = (festival.days || []).some((day: any) => (day?.sets || []).length > 0);
   const stageCount = ((festival.stages || []) as any[]).length;

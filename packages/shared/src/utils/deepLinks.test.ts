@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rewriteWebPathForApp } from './deepLinks';
+import { rewriteWebPathForApp, scheduleViewForLink, findFestivalBySlug } from './deepLinks';
 
 describe('rewriteWebPathForApp', () => {
   it.each([
@@ -35,5 +35,28 @@ describe('rewriteWebPathForApp', () => {
 
   it('rejects an oversized link', () => {
     expect(rewriteWebPathForApp(`https://festie.us/s/${'a'.repeat(3000)}`)).toBeNull();
+  });
+});
+
+describe('scheduleViewForLink', () => {
+  it('maps lineup to cards and times to timeline', () => {
+    expect(scheduleViewForLink('lineup')).toBe('cards');
+    expect(scheduleViewForLink('times')).toBe('timeline');
+  });
+  it.each([undefined, '', 'constructor', '__proto__', 'toString', 'LINEUP', 'cards'])('ignores %s', (view) => {
+    expect(scheduleViewForLink(view)).toBeUndefined();
+  });
+});
+
+describe('findFestivalBySlug', () => {
+  const live = [{ id: 'a', slug: 'one' }];
+  const past = [{ id: 'b', slug: 'two' }, { id: 'c', slug: 'one' }];
+  it('searches the lists in order', () => {
+    expect(findFestivalBySlug([live, past], 'one')?.id).toBe('a');
+    expect(findFestivalBySlug([live, past], 'two')?.id).toBe('b');
+  });
+  it('returns undefined for a missing or empty slug', () => {
+    expect(findFestivalBySlug([live, past], 'nope')).toBeUndefined();
+    expect(findFestivalBySlug([[{ id: 'x', slug: '' }]], '')).toBeUndefined();
   });
 });
