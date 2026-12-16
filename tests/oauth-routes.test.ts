@@ -190,7 +190,7 @@ describe('provider sign-in routes (database)', { skip, concurrency: 1 }, () => {
     const s = await server({ configured: false });
     const res = await s.api.get('/api/v1/auth/providers');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.data, { google: null, apple: null });
+    assert.deepEqual(res.body.data, { google: null, apple: null, discord: null });
 
     const nonceRes = await s.api.post('/api/v1/auth/oauth/nonce').set(TRUSTED_MUTATION_HEADER, '1');
     const nonce = 'unconfigured-nonce';
@@ -461,7 +461,11 @@ describe('provider sign-in routes (database)', { skip, concurrency: 1 }, () => {
         "INSERT INTO users (id, username, display_name, created_at, deleted_at) VALUES ($1, '[deleted user]', 'Deleted user', NOW(), NOW() - INTERVAL '1 day') ON CONFLICT (id) DO UPDATE SET deleted_at = NOW() - INTERVAL '1 day'",
         [DELETED_USER_ID],
       );
-      await pool.query("INSERT INTO user_identities (user_id, provider, subject) VALUES ($1, 'google', $2)", [DELETED_USER_ID, subject]);
+      // An earlier run leaves this row behind (UNIQUE(user_id, provider)), so re-point it instead of failing.
+      await pool.query(
+        "INSERT INTO user_identities (user_id, provider, subject) VALUES ($1, 'google', $2) ON CONFLICT (user_id, provider) DO UPDATE SET subject = EXCLUDED.subject",
+        [DELETED_USER_ID, subject],
+      );
     });
     const res = await signIn(s, 'google', { idToken: await googleToken({ sub: subject }) });
     assert.notEqual(res.status, 200, JSON.stringify(res.body));
