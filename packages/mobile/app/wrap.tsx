@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { View, Text, ScrollView, FlatList, TextInput, ActivityIndicator, Share, useWindowDimensions, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, FlatList, ActivityIndicator, Share, useWindowDimensions, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,7 +12,7 @@ import type { WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
 import { makeStyles, typeStyle, typeScaleCap, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
-import { useKeyboardInset } from '../hooks/useKeyboardInset';
+import { useKeyboardScrollInset } from '../hooks/useKeyboardScrollInset';
 import AppSwitch from '../components/AppSwitch';
 import AppPressable from '../components/AppPressable';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -655,9 +655,7 @@ function CrewWrapTab({
   const [showAllSets, setShowAllSets] = useState(false);
   const posterRef = useRef<HostInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const keyboardInset = useKeyboardInset(() => {
-    if (TextInput.State.currentlyFocusedInput()) scrollRef.current?.scrollToEnd();
-  });
+  const keyboardInset = useKeyboardScrollInset(scrollRef);
   const seenListY = useRef(0);
 
   // Refetch on every focus: rating sets or adding an expense changes the Crew Wrap, and Back returns to this mounted screen.
@@ -754,7 +752,7 @@ function CrewWrapTab({
       <ScrollView
         ref={scrollRef}
         // The album-link field sits low on a long page: let a tap on Save land, and lift the field above the keyboard.
-        // automaticallyAdjustKeyboardInsets handles iOS only; Android uses useKeyboardInset (paddingBottom below).
+        // automaticallyAdjustKeyboardInsets handles iOS only; Android uses useKeyboardScrollInset (paddingBottom below, focused field scrolled into view).
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
