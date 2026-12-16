@@ -80,14 +80,16 @@ export function useReauthPrompt({ hasPassword = true, linked }: ReauthPromptOpti
       <ProviderButtons
         mode="reauth"
         only={linked}
-        onCredential={(provider, { idToken, nonce, authorizationCode }) =>
+        onCredential={(provider, { idToken, nonce, authorizationCode }) => {
+          // Discord re-confirms through a popup, which the web Discord flow adds.
+          if (provider === 'discord') return;
           settle({
             provider,
             idToken,
             ...(nonce ? { nonce } : {}),
             ...(authorizationCode ? { authorizationCode } : {}),
-          })
-        }
+          });
+        }}
       />
     </Dialog>
   );

@@ -1,4 +1,5 @@
 import { api, ApiClientError } from './api';
+import { redeemDiscordCode } from './oauth';
 import { buildFestivalPreview, type FestivalPreviewInput } from '../utils/admin';
 import { auditEntriesToCsv } from '../utils/auditActions';
 import { normalizeAnalytics, type AnalyticsData } from '../utils/analyticsNormalize';
@@ -125,12 +126,14 @@ export const REAUTH_COPY = {
   button: 'Confirm',
 } as const;
 
-export interface ReauthBody {
-  provider: 'google' | 'apple';
-  idToken: string;
-  nonce?: string;
-  authorizationCode?: string;
-}
+/**
+ * A fresh credential for the re-auth prompt. Google and Apple send an ID token to /auth/reauth. Discord has no
+ * ID token: the popup or in-app session returns a one-time `code`, which `withReauth` redeems instead (the
+ * redeem call stamps the session). `appVerifier` is for the native app; the web flow uses its cookie.
+ */
+export type ReauthBody =
+  | { provider: 'google' | 'apple'; idToken: string; nonce?: string; authorizationCode?: string }
+  | { provider: 'discord'; code: string; appVerifier?: string };
 
 /**
  * Runs `run`. If the server asks for a recent check, prompts once,
@@ -154,7 +157,12 @@ export async function withReauth<T>(
     const answer = await ask(error);
     if (answer === null) return null;
     try {
-      await api.post('/auth/reauth', typeof answer === 'string' ? { password: answer } : answer);
+      if (typeof answer !== 'string' && answer.provider === 'discord') {
+        const result = await redeemDiscordCode(answer.code, answer.appVerifier);
+        if (result.status !== 'reauth-ok') throw new Error('Discord did not confirm this session.');
+      } else {
+        await api.post('/auth/reauth', typeof answer === 'string' ? { password: answer } : answer);
+      }
     } catch (err) {
       if (!opts.retryWrongPassword || !(err instanceof ApiClientError) || err.code !== 'PASSWORD_INCORRECT') throw err;
       error = err.message;

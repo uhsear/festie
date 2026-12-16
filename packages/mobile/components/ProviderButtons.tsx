@@ -103,6 +103,8 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
 
   const providers = availableProviders(cfg, platform).filter((p) => {
     if (only && !only.includes(p)) return false;
+    // The mobile Discord button arrives with its own flow (expo-web-browser session); until then it must not render as Google.
+    if (p === 'discord') return false;
     if (p === 'apple') return appleOk && apple != null;
     // App Store 4.8: Google on iOS only appears beside a working Apple button.
     return googleAvailable() && (platform !== 'ios' || appleOk);

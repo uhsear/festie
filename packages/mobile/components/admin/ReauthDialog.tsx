@@ -87,7 +87,9 @@ export function useReauthPrompt(): {
 
 /** Providers this device can use to re-confirm: Apple sign-in does not run in the Android app. */
 function reauthProvidersFor(linked: ProviderName[], platform: string): ProviderName[] {
-  return platform === 'android' ? linked.filter((p) => p !== 'apple') : linked;
+  // Discord re-confirms through a browser session, which the mobile Discord flow adds.
+  const usable = linked.filter((p) => p !== 'discord');
+  return platform === 'android' ? usable.filter((p) => p !== 'apple') : usable;
 }
 
 function ProviderReauthDialog({
@@ -112,6 +114,7 @@ function ProviderReauthDialog({
             mode="reauth"
             only={usable}
             onCredential={async (provider, body) => {
+              if (provider === 'discord') return;
               onResult({ provider, idToken: body.idToken, nonce: body.nonce, authorizationCode: body.authorizationCode });
             }}
           />

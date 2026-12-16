@@ -1,5 +1,6 @@
 import { create, StateCreator } from 'zustand';
 import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
+import { redeemDiscordCode } from '../services/oauth';
 import { api, ApiClientError, setAuthToken, clearAuthToken, getApiBase, getAuthToken } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
 import { TRUSTED_MUTATION_HEADER } from '../constants/config';
@@ -41,6 +42,11 @@ interface AuthActions {
   register: (request: RegisterRequest) => Promise<{ emailVerificationSent: boolean }>;
   /** Neither provider action writes `error`; the caller maps the thrown error. */
   signInWithProvider: (provider: ProviderName, body: ProviderCredentialBody) => Promise<ProviderSignInResult>;
+  /**
+   * Trades the one-time code of a finished Discord sign-in flow for a session or a sign-up. The app passes the
+   * verifier it holds; the web flow passes none (its flow cookie binds it). Tokens go through the secure adapter.
+   */
+  redeemDiscord: (code: string, verifier?: string) => Promise<ProviderSignInResult>;
   completeProviderSignup: (request: ProviderSignupCompleteRequest) => Promise<{ emailVerificationSent: boolean }>;
   logout: () => Promise<void>;
   refreshToken: () => Promise<void>;
@@ -301,6 +307,18 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
       | Extract<ProviderSignInResult, { status: 'needs-signup' }>
     >(`/auth/oauth/${provider}`, body);
     if (response.status === 'needs-signup') return response;
+    const { user, token, roles } = response;
+    if (token) setAuthToken(token);
+    const isAdmin = roles?.includes('admin') || user.isAdmin || false;
+    set({ user: { ...user, isAdmin }, userToken: token || null, isAdmin });
+    void useFestivalDataStore.getState().mergeGuestPicks().catch(() => {});
+    return { status: 'signed-in', reactivated: response.reactivated === true };
+  },
+
+  redeemDiscord: async (code, verifier) => {
+    const response = await redeemDiscordCode(code, verifier);
+    if (response.status === 'needs-signup') return response;
+    if (response.status !== 'signed-in') throw new Error('Unexpected Discord sign-in result');
     const { user, token, roles } = response;
     if (token) setAuthToken(token);
     const isAdmin = roles?.includes('admin') || user.isAdmin || false;

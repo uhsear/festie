@@ -273,6 +273,24 @@ describe('authStore', () => {
       expect(res).toEqual(payload);
       expect(useAuthStore.getState().user).toBeNull();
     });
+    it('redeemDiscord posts the code and verifier, then sets user and token like a provider sign-in', async () => {
+      vi.mocked(api.post).mockResolvedValueOnce({ status: 'signed-in', user: mockUser, token: 'tok3', roles: [] });
+      const res = await useAuthStore.getState().redeemDiscord('c'.repeat(43), 'v'.repeat(43));
+      expect(res).toEqual({ status: 'signed-in', reactivated: false });
+      expect(vi.mocked(api.post).mock.calls[0]![0]).toBe('/auth/oauth/discord/redeem');
+      expect(vi.mocked(api.post).mock.calls[0]![1]).toEqual({ code: 'c'.repeat(43), app_verifier: 'v'.repeat(43) });
+      expect(setAuthToken).toHaveBeenCalledWith('tok3');
+      expect(useAuthStore.getState().userToken).toBe('tok3');
+    });
+    it('redeemDiscord returns needs-signup without a user, and refuses a link or reauth result', async () => {
+      const payload = { status: 'needs-signup', signupToken: 's'.repeat(30), suggestedUsername: 'dee', email: null, name: 'Dee' };
+      vi.mocked(api.post).mockResolvedValueOnce(payload);
+      expect(await useAuthStore.getState().redeemDiscord('c'.repeat(43))).toEqual(payload);
+      expect(useAuthStore.getState().user).toBeNull();
+      vi.mocked(api.post).mockResolvedValueOnce({ status: 'reauth-ok', reauthUntil: 'x' });
+      await expect(useAuthStore.getState().redeemDiscord('c'.repeat(43))).rejects.toThrow('Unexpected Discord sign-in result');
+      expect(useAuthStore.getState().user).toBeNull();
+    });
     it('completeProviderSignup sets the user', async () => {
       vi.mocked(api.post).mockResolvedValueOnce({ user: mockUser, token: 'tok2' });
       await useAuthStore.getState().completeProviderSignup({
