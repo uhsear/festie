@@ -17,11 +17,16 @@ import {
   setSetArtistNames,
   artistsPayload,
   withoutIndex,
+  setLineup,
+  removeSetsById,
+  copyActToDay,
+  lineupForSave,
   type FormState,
   type SetRow,
   type DayRow,
   type StageRow,
 } from './festivalEditState';
+import type { LineupDraft } from '@festie/shared/utils';
 
 function stage(over: Partial<StageRow>): StageRow {
   return { id: 'st1', name: '', color: '#fff', latitude: null, longitude: null, ...over };
@@ -265,5 +270,58 @@ describe('shiftDaySets', () => {
     expect(next.days[0]!.sets[0]!).toMatchObject({ startTime: '22:30', endTime: '23:30' });
     expect(result).toEqual({ shifted: 1, skipped: 1, crossedDayStart: 0 });
     expect(next.days[1]).toBe(f.days[1]);
+  });
+});
+
+describe('announced lineup helpers', () => {
+  const draft = (over: Partial<LineupDraft> = {}): LineupDraft => ({
+    id: 'lu-1',
+    artists: [{ name: 'A' }],
+    displayName: null,
+    tier: null,
+    dayDate: null,
+    status: 'announced',
+    linkedSetIds: [],
+    ...over,
+  });
+
+  it('setLineup replaces the lineup and swaps days only when given', () => {
+    const f = form({ days: [day({ id: 'd1' })] });
+    expect(setLineup(f, [draft()]).days).toBe(f.days);
+    const days = [day({ id: 'd2' })];
+    expect(setLineup(f, [draft()], days).days).toBe(days);
+  });
+
+  it('removeSetsById drops sets from every day and keeps untouched days by reference', () => {
+    const d1 = day({ id: 'd1', sets: [set({ id: 'a' }), set({ id: 'b' })] });
+    const d2 = day({ id: 'd2', sets: [set({ id: 'c' })] });
+    const next = removeSetsById([d1, d2], new Set(['a']));
+    expect(next[0]!.sets.map((s) => s.id)).toEqual(['b']);
+    expect(next[1]).toBe(d2);
+  });
+
+  it('copyActToDay puts a timeless set with the act artists first in the chosen day only', () => {
+    const d1 = day({ id: 'd1', sets: [set({ id: 'a' })] });
+    const d2 = day({ id: 'd2' });
+    const entry = draft({ artists: [{ name: 'A' }, { name: 'B' }] });
+    const next = copyActToDay([d1, d2], 0, entry, 'st1', 'b2b', 'set-new');
+    expect(next[0]!.sets.map((s) => s.id)).toEqual(['set-new', 'a']);
+    expect(next[0]!.sets[0]).toMatchObject({ artist: 'A b2b B', stageId: 'st1', startTime: '', endTime: '' });
+    expect(next[0]!.sets[0]!.artists.map((a) => a.name)).toEqual(['A', 'B']);
+    expect(next[1]).toBe(d2);
+  });
+
+  it('lineupForSave sends nothing for a new or absent lineup and for an unchanged one', () => {
+    const lineup = [draft()];
+    const saved = form({ lineup });
+    expect(lineupForSave(form({}), saved)).toBeUndefined();
+    expect(lineupForSave(form({ lineup: [draft()] }), saved)).toBeUndefined();
+  });
+
+  it('lineupForSave sends the whole list once a line changed', () => {
+    const saved = form({ lineup: [draft()] });
+    const changed = [draft({ status: 'cancelled' })];
+    expect(lineupForSave(form({ lineup: changed }), saved)).toBe(changed);
+    expect(lineupForSave(form({ lineup: [] }), saved)).toEqual([]);
   });
 });
