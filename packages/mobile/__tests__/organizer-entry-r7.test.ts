@@ -35,9 +35,10 @@ describe('organizer entry on mobile (R4-291)', () => {
     expect(manage).toContain('canEditOrgFestival(current.role) && current.status');
   });
 
-  it('shares the public link only for a live festival, and keeps an Open on the web link that catches failure', () => {
+  it('shares the public link only for a live festival, and no longer has an Open on the web card', () => {
     expect(manage).toContain("status.state === 'live' ? organizerPublicLink(festival.slug) : null");
     expect(manage).toContain('Share.share(');
-    expect(manage).toContain('Linking.openURL(WEB_MANAGE_URL).catch(');
+    expect(manage).not.toContain('Linking');
+    expect(manage).not.toContain('WEB_MANAGE_URL');
   });
 });

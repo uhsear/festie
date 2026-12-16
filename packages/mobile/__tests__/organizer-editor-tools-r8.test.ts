@@ -33,6 +33,11 @@ describe('organizer tools on the status card', () => {
     expect(card).toContain('MANAGE_EDIT_COPY.announcementsLockedMember');
   });
 
+  it('shows Interest only to a verified owner of a live festival, like web interestOpen', () => {
+    expect(card).toContain("o.isOwner && o.verified && o.view.state === 'live'");
+    expect(card).toContain("label: ORGANIZER_COPY.interest, pathname: '/manage/interest', params: { id, name }");
+  });
+
   it('scopes the checklist buttons and the map editor', () => {
     expect(card).toContain("params: organizer ? { id: editingId, scope: 'manage', orgId: organizer.orgId }");
     expect(card).toContain("item.key === 'pins'");

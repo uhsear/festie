@@ -66,10 +66,30 @@ describe('organizer home R8: delete draft', () => {
     expect(home).toContain('{reauthDialog}');
     expect(home).toMatch(/deleteAdminFestival\(id, 'manage'\)[\s\S]*await loadFestivals\(\)/);
   });
-  it('keeps the Open on the web card', () => {
-    expect(home).toContain('COPY.openOnWeb');
+  it('no longer has the Open on the web card', () => {
+    expect(home).not.toMatch(/openOn[W]eb|open[W]eb/);
+    expect(ORGANIZER_COPY).not.toHaveProperty('openOn' + 'Web');
   });
   it('names the control for a screen reader', () => {
     expect(ORGANIZER_COPY.deleteDraftA11y('Foo')).toBe('Delete draft Foo');
+  });
+});
+
+describe('organizer home: section links and search', () => {
+  it('links Team, Artists and Organization profile with the current orgId', () => {
+    expect(home).toContain("router.push({ pathname: '/manage/team', params: { orgId: current.id } })");
+    expect(home).toContain("router.push({ pathname: '/manage/artists', params: { orgId: current.id } })");
+    expect(home).toContain("router.push({ pathname: '/manage/profile', params: { orgId: current.id } })");
+  });
+  it('shows Activity only to an owner, passing the role', () => {
+    expect(home).toMatch(/current\.role === 'owner' \? \(\s*<AppPressable[\s\S]*?\/manage\/activity', params: \{ orgId: current\.id, role: current\.role \}/);
+  });
+  it('shows a raw search field above 8 festivals like web, capped at 100 characters', () => {
+    expect(home).toContain('const SEARCH_FROM = 8');
+    expect(home).toContain('mine.length > SEARCH_FROM');
+    expect(home).toContain('filterFestivals(mine, query)');
+    expect(home).toContain('maxLength={100}');
+    expect(home).toContain('accessibilityLabel={COPY.searchFestivals}');
+    expect(ORGANIZER_COPY.searchFestivals).toBe('Search festivals');
   });
 });

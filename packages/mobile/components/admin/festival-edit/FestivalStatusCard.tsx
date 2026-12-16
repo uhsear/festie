@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTokens } from '../../../hooks/useTokens';
 import { type ChecklistItem } from '@festie/shared/utils';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
+import { ORGANIZER_COPY } from '@festie/shared/constants/organizerCopy';
 import type { Dispatch, SetStateAction } from 'react';
 import { useStyles } from './styles';
 
@@ -28,6 +29,7 @@ function organizerTools(id: string, name: string, o: OrganizerStatusProps) {
     ...(canAnnounce(o)
       ? [{ label: MANAGE_EDIT_COPY.announcements, pathname: '/admin/festival-announcements', params: { id, scope: 'manage', name, pushAllowed: o.verified ? '1' : '0' } }]
       : []),
+    ...(o.isOwner && o.verified && o.view.state === 'live' ? [{ label: ORGANIZER_COPY.interest, pathname: '/manage/interest', params: { id, name } }] : []),
   ] as const;
 }
 
