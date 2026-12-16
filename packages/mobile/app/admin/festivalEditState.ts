@@ -14,8 +14,10 @@
  * editable view-model, not domain types.
  */
 
+import { ANNOUNCED_NAMES_COPY } from '@festie/shared/constants/announcedNamesCopy';
 import type { Artist, FestivalMapConfig } from '@festie/shared/types';
-import { joinArtistNames, shiftSetTimes, sortLineup, withArtistNames } from '@festie/shared/utils';
+import { countFestivalChanges, joinArtistNames, shiftSetTimes, sortLineup, withArtistNames } from '@festie/shared/utils';
+import type { EditableFestival, LineupDraft } from '@festie/shared/utils';
 
 export interface StageRow {
   id: string;
@@ -65,6 +67,8 @@ export interface FormState {
    * shared `FestivalMapConfig` type so the reducer state matches the wire shape.
    */
   mapConfig: FestivalMapConfig | null;
+  /** The announced lineup as the server returned it. Absent for a new festival or an older server; then it is never sent. */
+  lineup?: LineupDraft[];
 }
 
 // ── Stage editing ───────────────────────────────────────────────────────────
@@ -237,4 +241,71 @@ export function setSetArtistNames(
       d.id === dayId ? { ...d, sets: d.sets.map((s) => (s.id === setId ? { ...s, artists, artist } : s)) } : d,
     ),
   };
+}
+
+// ── Announced lineup ──────────────────────────────────────────────────────--
+/** Replace the lineup. `days` comes with a change that also edits sets (web nextDays): Cancelled removes the act's sets, Copy to day adds one. */
+export function setLineup(f: FormState, lineup: LineupDraft[], days?: DayRow[]): FormState {
+  return { ...f, lineup, ...(days ? { days } : {}) };
+}
+
+/** Drop the listed sets from every day. Days that lose nothing keep their reference. */
+export function removeSetsById(days: DayRow[], setIds: ReadonlySet<string>): DayRow[] {
+  return days.map((d) => (d.sets.some((s) => setIds.has(s.id)) ? { ...d, sets: d.sets.filter((s) => !setIds.has(s.id)) } : d));
+}
+
+/** A set with the act's artists and poster name and no times, first in day `dayIndex`. The next Save writes it. */
+export function copyActToDay(days: DayRow[], dayIndex: number, entry: LineupDraft, stageId: string, separator: string, setId: string): DayRow[] {
+  const set: SetRow = {
+    id: setId,
+    artist: joinArtistNames(entry.artists.map((a) => a.name), separator),
+    stageId,
+    startTime: '',
+    endTime: '',
+    linkUrl: '',
+    artists: entry.artists.map((a) => ({ ...a })),
+  };
+  return days.map((d, i) => (i === dayIndex ? { ...d, sets: [set, ...d.sets] } : d));
+}
+
+/** The lineup to put in the save body, or undefined to keep the stored list (the body stays small, and a PUT without it keeps the list). */
+export function lineupForSave(form: FormState, original: FormState | null): LineupDraft[] | undefined {
+  if (form.lineup === undefined) return undefined;
+  const changed =
+    countFestivalChanges({ lineup: original?.lineup } as EditableFestival, { lineup: form.lineup } as EditableFestival).total > 0;
+  return changed ? form.lineup : undefined;
+}
+
+export type RowActionKey =
+  | 'rename'
+  | 'posterName'
+  | 'tier'
+  | 'day'
+  | 'cancel'
+  | 'restore'
+  | 'copyToDay'
+  | 'matchesSet'
+  | 'remove';
+
+export interface RowAction {
+  key: RowActionKey;
+  label: string;
+  destructive?: boolean;
+}
+
+/** The actions one row offers. Copy to day shows only for an act no set covers, and Matches set not for a cancelled act (web parity). */
+export function buildRowActions(opts: { cancelled: boolean; canCopy: boolean }): RowAction[] {
+  const { actions } = ANNOUNCED_NAMES_COPY;
+  return [
+    { key: 'rename', label: actions.rename },
+    { key: 'posterName', label: actions.posterName },
+    { key: 'tier', label: actions.tier },
+    { key: 'day', label: actions.day },
+    opts.cancelled
+      ? { key: 'restore', label: actions.restore }
+      : { key: 'cancel', label: actions.cancel, destructive: true },
+    ...(!opts.cancelled && opts.canCopy ? [{ key: 'copyToDay', label: actions.copyToDay } as RowAction] : []),
+    ...(!opts.cancelled ? [{ key: 'matchesSet', label: actions.matchesSet } as RowAction] : []),
+    { key: 'remove', label: actions.remove, destructive: true },
+  ];
 }

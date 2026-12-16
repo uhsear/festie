@@ -22,6 +22,8 @@ import {
   fetchManageFestivals,
   fetchManageMe,
   getSetEngagement,
+  getLineupInterest,
+  type LineupInterestCounts,
   isOrgOwner,
   issuesFromError,
   loadEditBackup,
@@ -73,6 +75,8 @@ import {
   removeSet as removeSetReducer,
   setSetField as setSetFieldReducer,
   setSetArtistNames as setSetArtistNamesReducer,
+  setLineup as setLineupReducer,
+  lineupForSave,
   artistsPayload,
   withoutIndex,
   type StageRow,
@@ -81,7 +85,6 @@ import {
   type FormState,
 } from './festivalEditState';
 import {
-  announcedActsLine,
   artistNamesOf,
   countFestivalChanges,
   describeScheduleNotice,
@@ -102,6 +105,7 @@ import type { Artist, FestivalMapConfig, LineupEntry } from '@festie/shared/type
 import FestivalStatusCard from '../../components/admin/festival-edit/FestivalStatusCard';
 import FestivalFieldsSection from '../../components/admin/festival-edit/FestivalFieldsSection';
 import FestivalStagesSection from '../../components/admin/festival-edit/FestivalStagesSection';
+import AnnouncedNamesSection from '../../components/admin/festival-edit/AnnouncedNamesSection';
 import FestivalDaysSection from '../../components/admin/festival-edit/FestivalDaysSection';
 import { useStyles } from '../../components/admin/festival-edit/styles';
 
@@ -156,7 +160,7 @@ interface FestivalDetail {
   b2bSeparator?: string;
   updatedAt?: string;
   mapConfig?: FestivalMapConfig | null;
-  /** The announced lineup. Web edits it; this editor only reads it and never sends it back. */
+  /** The announced lineup. It round-trips: the form edits it and a changed list goes back in the save body. */
   lineup?: LineupEntry[];
   stages?: { id?: string; name?: string; color?: string; latitude?: number | null; longitude?: number | null }[];
   days?: {
@@ -284,7 +288,8 @@ export default function FestivalEditScreen() {
     publishReviewNote: string | null;
   } | null>(null);
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
-  const [announcedLine, setAnnouncedLine] = useState<string | null>(null);
+  // Marks per announced act. Admin only, and only for a published festival with a lineup (web AdminFestivals).
+  const [interestCounts, setInterestCounts] = useState<LineupInterestCounts | undefined>(undefined);
   const [issues, setIssues] = useState<FestivalIssue[]>(NO_ISSUES);
   const [showRequired, setShowRequired] = useState(false);
   // A fresh object per notice, so saving twice in a row still scrolls and announces.
@@ -388,6 +393,7 @@ export default function FestivalEditScreen() {
         stages,
         days,
         mapConfig: full.mapConfig ?? null,
+        ...(Array.isArray(full.lineup) ? { lineup: full.lineup } : {}),
       });
       setForm(loaded);
       setOriginal(loaded);
@@ -399,7 +405,10 @@ export default function FestivalEditScreen() {
         publishReviewNote: full.publishReviewNote ?? null,
       });
       setChecklist(full.checklist ?? []);
-      setAnnouncedLine(announcedActsLine(full.lineup));
+      setInterestCounts(undefined);
+      if (!manage && full.publishedAt && Array.isArray(full.lineup) && full.lineup.length > 0) {
+        getLineupInterest(editingId).then((res) => setInterestCounts(res.counts), () => setInterestCounts(undefined));
+      }
       setIssues(NO_ISSUES);
       setUpdatedAt(full.updatedAt ?? null);
       setArtistDrafts({});
@@ -784,6 +793,7 @@ export default function FestivalEditScreen() {
       const x = v.trim();
       return x === '' || x.toLowerCase() === 'tba' ? '' : x;
     };
+    const lineupToSend = editingId ? lineupForSave(form, original) : undefined;
     const payload: Record<string, unknown> = {
       name: form.name.trim(),
       location: form.location.trim(),
@@ -803,6 +813,8 @@ export default function FestivalEditScreen() {
       // map editor). Sending the loaded value back keeps it on save; explicit
       // null clears it (Phase A: omit=keep, null=clear, object=replace).
       mapConfig: form.mapConfig,
+      // A PUT without lineup keeps the stored list, so the list goes back only when it changed (web festivalBody).
+      ...(lineupToSend ? { lineup: lineupToSend } : {}),
       days: form.days.map((d) => ({
         id: d.id,
         label: d.label.trim(),
@@ -1313,7 +1325,21 @@ export default function FestivalEditScreen() {
             stageKeys={stageKeys}
           />
 
-          {announcedLine ? <Text style={styles.emptyHint}>{announcedLine}</Text> : null}
+          {editingId && form.lineup !== undefined ? (
+            <AnnouncedNamesSection
+              lineup={form.lineup}
+              days={form.days}
+              savedDays={original?.days}
+              savedLineup={original?.lineup}
+              stages={form.stages}
+              separator={form.b2bSeparator}
+              savedAt={updatedAt}
+              interestCounts={interestCounts}
+              canMatch={!manage}
+              readOnly={readOnly}
+              onChange={(lineup, days) => updateForm((f) => setLineupReducer(f, lineup, days))}
+            />
+          ) : null}
 
           {/* Days & Artists */}
           <FestivalDaysSection
