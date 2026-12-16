@@ -5,6 +5,7 @@ import { pickClashRows, picksCsvFileName, picksPerSetCsv } from '@festie/shared/
 import { saveBlob } from '../../lib/downloadExport';
 import LoadingState from '../ui/LoadingState';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const EXPORT_HINT_ID = 'pick-insight-export-hint';
 
@@ -38,7 +39,7 @@ export default function FestivalPickInsight({ festivalId }: { festivalId: string
             onClick={() => void refetch()}
             className="px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-glass-border text-text-primary hover:bg-bg-card/80 transition-colors text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent-aqua"
           >
-            Retry
+            {RETRY_LABEL}
           </button>
         </div>
       )}

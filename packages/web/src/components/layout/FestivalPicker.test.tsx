@@ -207,7 +207,7 @@ describe('FestivalPicker dialog', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     expect(screen.queryByText('No festivals yet.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(state.loadFestivals).toHaveBeenCalled();
   });
 
@@ -218,7 +218,7 @@ describe('FestivalPicker dialog', () => {
     fireEvent.click(screen.getByTestId('festival-select'));
     expect(screen.getByRole('alert')).toHaveTextContent('Failed to load festivals');
     expect(screen.getByTestId('festival-option-a')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(state.loadFestivals).toHaveBeenCalled();
   });
 

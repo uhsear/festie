@@ -52,6 +52,7 @@ import LiveLocationControls from './LiveLocationControls';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
 import { sectionHeading } from '../../lib/styles';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 // Lazy: CrewMap pulls in maplibre-gl (~200 kB gzip) at runtime. Keeping it behind
 // lazy() puts it in its own chunk so it never lands in the main bundle (mirrors
@@ -492,7 +493,7 @@ export default function MeetingPointsTab({
           illustration="offline"
           title="You're offline"
           description="Meeting points load once you're back online."
-          cta={{ label: 'Retry', onClick: () => refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
       </div>
     );
@@ -507,7 +508,7 @@ export default function MeetingPointsTab({
           illustration="loadError"
           title="Couldn't load meeting points"
           description={loadErrorMessage(error, 'Something went wrong loading meeting points.')}
-          cta={{ label: 'Retry', onClick: () => refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
       </div>
     );
@@ -635,7 +636,7 @@ export default function MeetingPointsTab({
             <p className="text-xs text-text-muted">
               Couldn't load past points.{' '}
               <button type="button" onClick={() => void refetchPast()} className="min-h-11 text-accent-aqua underline">
-                Retry
+                {RETRY_LABEL}
               </button>
             </p>
           )}

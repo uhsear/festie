@@ -115,7 +115,7 @@ describe('CaughtNowCard', () => {
     apiGet.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(wrap(true));
     renderCard();
     await screen.findByText(/Couldn.t check your marks/);
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Caught it, Odesza' })).toHaveAttribute('aria-pressed', 'true'));
   });
 });

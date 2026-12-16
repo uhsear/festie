@@ -5,6 +5,7 @@ import { fetchFestivalPreview } from '@festie/shared/services/admin';
 import { resolveStageColor } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import LoadingState from '../ui/LoadingState';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 type Preview = Awaited<ReturnType<typeof fetchFestivalPreview>>;
 
@@ -52,7 +53,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
           {error}
         </div>
         <Button type="button" variant="secondary" onClick={() => setAttempt((n) => n + 1)} className="min-h-11">
-          Retry
+          {RETRY_LABEL}
         </Button>
       </div>
     );

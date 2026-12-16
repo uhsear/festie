@@ -40,7 +40,7 @@ describe('FestivalPickInsight', () => {
     mockFetch.mockRejectedValueOnce(new Error('boom'));
     renderInsight();
     expect(await screen.findByText("Couldn't load clashing picks.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Alpha and =Beta')).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });

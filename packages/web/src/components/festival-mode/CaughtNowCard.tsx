@@ -8,6 +8,7 @@ import { Check } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useToast } from '../../lib/toastContext';
 import ArtistName from '../features/ArtistName';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   festivalId: string;
@@ -101,7 +102,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
             onClick={() => void refetch()}
             className="min-h-11 font-semibold text-accent-aqua cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           >
-            Retry
+            {RETRY_LABEL}
           </button>
         </p>
       )}

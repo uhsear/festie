@@ -18,6 +18,7 @@ import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { downloadText } from '../admin/lineupImportShared';
 import FestivalLinkQRDialog from './FestivalLinkQRDialog';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   query: UseQueryResult<ManageFestival[]>;
@@ -155,7 +156,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
         illustration="loadError"
         title="Couldn't load festivals"
         description={mapErrorToUserMessage(query.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void query.refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void query.refetch() }}
       />
     );
   } else if (festivals.length === 0 && all.length > 0) {

@@ -17,6 +17,7 @@ import Select from '../components/ui/Select';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import LoadingState from '../components/ui/LoadingState';
 import { useToast } from '../lib/toastContext';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const SECTION_LABEL = { festivals: 'Festivals', team: 'Team', artists: 'Artists', activity: 'Activity' } as const;
 type Section = keyof typeof SECTION_LABEL;
@@ -99,7 +100,7 @@ function ManagePageInner() {
         illustration="loadError"
         title="Couldn't load your organizations"
         description={mapErrorToUserMessage(me.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void me.refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void me.refetch() }}
       />
     );
   } else if (me.data.organizations.length === 0) {

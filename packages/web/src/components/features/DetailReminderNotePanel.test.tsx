@@ -71,7 +71,7 @@ describe('DetailReminderNotePanel', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Add a note/ }));
     expect(screen.getByText(/Not saved\./)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetryPersonal).toHaveBeenCalledTimes(1);
   });
 });
