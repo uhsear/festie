@@ -12,6 +12,7 @@ import {
   meetingTimeDisplay,
   meetingPointEditLine,
   meetAtForFestivalDay,
+  meetAtForLocalDate,
   festivalDayTimeOf,
   resolveFestivalTimeZone,
   isPending,
@@ -24,6 +25,7 @@ import {
 } from '@festie/shared/utils';
 import { fetchPastMeetingPoints } from '@festie/shared/services';
 import type { CrewMeetingPoint, Festival, FestivalDay } from '@festie/shared/types';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { useHaptics } from '../hooks/useHaptics';
@@ -135,6 +137,9 @@ export default function CrewMeetingPoints({
   const [dayIndex, setDayIndex] = useState<number | null>(null);
   const [time, setTime] = useState<{ hours: number; minutes: number } | null>(null);
   const [showIosTimePicker, setShowIosTimePicker] = useState(false);
+  // A festival with no days has no chips: the date comes from a device-local date picker.
+  const [freeDate, setFreeDate] = useState<Date | null>(null);
+  const [showIosDatePicker, setShowIosDatePicker] = useState(false);
   // An edit sends meetAt/recursDaily only after the user touches the time controls,
   // so a label edit cannot clear a time the day chips cannot show (or with no days).
   const [timeTouched, setTimeTouched] = useState(false);
@@ -171,8 +176,10 @@ export default function CrewMeetingPoints({
     setType(MEETING_POINT_KINDS[0].type);
     setRecursDaily(false);
     setDayIndex(null);
+    setFreeDate(null);
     setTime(null);
     setShowIosTimePicker(false);
+    setShowIosDatePicker(false);
     setTimeTouched(false);
     setCoords(null);
     setLocating(false);
@@ -190,8 +197,10 @@ export default function CrewMeetingPoints({
     setRecursDaily(!!point.recurs_daily);
     const parsed = point.meet_at ? festivalDayTimeOf(point.meet_at, days, timeZone) : null;
     setDayIndex(parsed ? parsed.dayIndex : null);
+    setFreeDate(null);
     setTime(parsed ? { hours: parsed.hours, minutes: parsed.minutes } : null);
     setShowIosTimePicker(false);
+    setShowIosDatePicker(false);
     setTimeTouched(false);
     // F4: pre-fill captured coords on edit (null for legacy free-text points).
     setCoords(
@@ -220,8 +229,10 @@ export default function CrewMeetingPoints({
     setType(MEETING_POINT_KINDS[0].type);
     setRecursDaily(false);
     setDayIndex(null);
+    setFreeDate(null);
     setTime(null);
     setShowIosTimePicker(false);
+    setShowIosDatePicker(false);
     setTimeTouched(false);
     setCoords({ lat: prefillCoords.lat, lng: prefillCoords.lng });
     setShowForm(true);
@@ -283,15 +294,41 @@ export default function CrewMeetingPoints({
     }
   };
 
-  const meetAt =
-    dayIndex !== null && time && days[dayIndex]
-      ? meetAtForFestivalDay(days[dayIndex], time.hours, time.minutes, timeZone)
-      : null;
+  const pickDate = () => {
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: freeDate ?? new Date(),
+        mode: 'date',
+        onChange: (_evt, selected) => {
+          if (selected) {
+            setFreeDate(selected);
+            setTimeTouched(true);
+          }
+        },
+      });
+    } else {
+      setShowIosDatePicker((v) => !v);
+    }
+  };
+
+  const hasDays = days.length > 0;
+  const dateChosen = hasDays ? dayIndex !== null : freeDate !== null;
+  const dateLabel = freeDate ? freeDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : null;
+
+  const meetAt = !time
+    ? null
+    : hasDays
+      ? dayIndex !== null && days[dayIndex]
+        ? meetAtForFestivalDay(days[dayIndex], time.hours, time.minutes, timeZone)
+        : null
+      : freeDate
+        ? meetAtForLocalDate(freeDate, time.hours, time.minutes)
+        : null;
 
   // A picked day with no time would save an untimed point, so wait for the time.
   // An edit that leaves the time alone may keep a time that has since passed.
   const pastTime = (!editingId || timeTouched) && meetAtIsPast(meetAt, recursDaily, nowMs);
-  const canCreate = !!label.trim() && !!location.trim() && (dayIndex === null || !!time) && !pastTime;
+  const canCreate = !!label.trim() && !!location.trim() && (dayIndex === null || !!time) && (freeDate === null || !!time) && !pastTime;
 
   // The keyboard path and the Add button share the canCreate gate.
   const handleCreate = async () => {
@@ -445,15 +482,17 @@ export default function CrewMeetingPoints({
               <Ionicons name="compass-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
             </AppPressable>
           ) : null}
-          <AppPressable
-            onPress={() => openDirections(point)}
-            style={styles.iconButton}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={`Directions to ${point.label}`}
-          >
-            <Ionicons name="navigate-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-          </AppPressable>
+          {isPast && !point.recurs_daily ? null : (
+            <AppPressable
+              onPress={() => openDirections(point)}
+              style={styles.iconButton}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Directions to ${point.label}`}
+            >
+              <Ionicons name="navigate-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
+            </AppPressable>
+          )}
           {canRemove ? (
             <>
               <AppPressable
@@ -562,24 +601,26 @@ export default function CrewMeetingPoints({
             onSubmitEditing={handleCreate}
             accessibilityLabel="Meeting point stage reference"
           />
-          {days.length > 0 ? (
+          {(
             <View style={styles.meetAtBlock}>
               <Text style={styles.toggleTitle}>Meet at (optional)</Text>
               <View style={styles.typeGrid}>
                 <AppPressable
-                  style={[styles.typeChip, dayIndex === null && styles.typeChipActive]}
+                  style={[styles.typeChip, !dateChosen && styles.typeChipActive]}
                   onPress={() => {
                     setDayIndex(null);
+                    setFreeDate(null);
                     setTime(null);
                     setShowIosTimePicker(false);
+                    setShowIosDatePicker(false);
                     setTimeTouched(true);
                   }}
                   activeOpacity={0.8}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: dayIndex === null }}
+                  accessibilityState={{ selected: !dateChosen }}
                   accessibilityLabel="No time"
                 >
-                  <Text style={[styles.typeChipText, dayIndex === null && styles.typeChipTextActive]}>No time</Text>
+                  <Text style={[styles.typeChipText, !dateChosen && styles.typeChipTextActive]}>No time</Text>
                 </AppPressable>
                 {days.map((day, i) => {
                   const active = dayIndex === i;
@@ -602,7 +643,33 @@ export default function CrewMeetingPoints({
                   );
                 })}
               </View>
-              {dayIndex !== null ? (
+              {!hasDays ? (
+                <AppPressable
+                  style={styles.input}
+                  onPress={pickDate}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Meeting date, ${dateLabel ?? 'not set'}, change`}
+                >
+                  <Text style={styles.timeFieldText}>{dateLabel ?? 'Pick a date (or leave No time)'}</Text>
+                </AppPressable>
+              ) : null}
+              {!hasDays && Platform.OS === 'ios' && showIosDatePicker ? (
+                <DateTimePicker
+                  value={freeDate ?? new Date()}
+                  mode="date"
+                  display="inline"
+                  onChange={(_evt, selected) => {
+                    if (selected) {
+                      setFreeDate(selected);
+                      setTimeTouched(true);
+                    }
+                  }}
+                  themeVariant={pickerTheme}
+                  textColor={t.colors.text.primary}
+                />
+              ) : null}
+              {dateChosen ? (
                 <AppPressable
                   style={styles.input}
                   onPress={pickTime}
@@ -617,10 +684,10 @@ export default function CrewMeetingPoints({
                 <Text style={styles.pastError} accessibilityRole="alert">
                   {MEETING_POINT_PAST_ERROR}
                 </Text>
-              ) : dayIndex !== null && time && !recursDaily ? (
+              ) : dateChosen && time && !recursDaily ? (
                 <Text style={styles.pastHint}>{MEETING_POINT_PAST_HINT}</Text>
               ) : null}
-              {dayIndex !== null && Platform.OS === 'ios' && showIosTimePicker ? (
+              {dateChosen && Platform.OS === 'ios' && showIosTimePicker ? (
                 <DateTimePicker
                   value={timePickerValue()}
                   mode="time"
@@ -636,7 +703,7 @@ export default function CrewMeetingPoints({
                 />
               ) : null}
             </View>
-          ) : null}
+          )}
 
           {/* F4: optional GPS capture. Falls back to free-text on denial. */}
           <View style={styles.captureRow}>
@@ -744,7 +811,7 @@ export default function CrewMeetingPoints({
             accessibilityRole="button"
             accessibilityLabel="Retry loading past meeting points"
           >
-            <Text style={styles.toggleTitle}>Retry</Text>
+            <Text style={styles.toggleTitle}>{RETRY_LABEL}</Text>
           </AppPressable>
         </View>
       ) : null}
