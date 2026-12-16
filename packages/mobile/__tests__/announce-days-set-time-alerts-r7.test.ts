@@ -9,19 +9,21 @@ const alerts = read('components/admin/SetTimeAlertsPanel.tsx');
 describe('lineup import screen mounts both panels', () => {
   it('mounts Announce days and Set-time alerts with the reload key', () => {
     expect(screen).toContain('<AnnounceDaysPanel festivalId={festivalId} festivalName={festivalName} refreshKey={panelsKey} />');
-    expect(screen).toContain('<SetTimeAlertsPanel festivalId={festivalId} refreshKey={panelsKey} />');
+    expect(screen).toContain('<SetTimeAlertsPanel festivalId={festivalId} refreshKey={panelsKey} onLoaded={setReleases} />');
   });
 
   it('reloads the panels after an import and after an undo', () => {
     expect(screen.match(/setPanelsKey\(\(k\) => k \+ 1\)/g)).toHaveLength(2);
   });
 
-  it('renders Set-time alerts only for an admin', () => {
-    expect(screen).toContain('{isAdmin ? <SetTimeAlertsPanel');
+  it('renders Set-time alerts only outside the manage scope', () => {
+    expect(screen).toContain('{manage ? null : (');
+    expect(screen).toContain('<SetTimeAlertsPanel festivalId={festivalId} refreshKey={panelsKey} onLoaded={setReleases} />');
   });
 
-  it('keeps the existing Retry label on the history error', () => {
-    expect(screen).toContain('label="Retry"');
+  it('uses the shared Try again label on the history error', () => {
+    expect(screen).toContain('label={RETRY_LABEL}');
+    expect(screen).not.toContain('label="Retry"');
   });
 });
 
@@ -62,6 +64,16 @@ describe('SetTimeAlertsPanel', () => {
 
   it('maps the 409 reasons to plain copy', () => {
     expect(alerts).toContain('timeReleaseRefusalText(err.code)');
+  });
+
+  it('uses the shared Try again label and keeps it as the prefix of the accessibility label', () => {
+    for (const src of [days, alerts]) {
+      expect(src).toContain("from '@festie/shared/constants/retryCopy'");
+      expect(src).toContain('label={RETRY_LABEL}');
+      expect(src).not.toMatch(/label="Retry"|'Retry'/);
+    }
+    expect(alerts).toContain("accessibilityLabel={`${retry ? RETRY_LABEL : 'Send alert'} for ${row.date}`}");
+    expect(days).toContain('accessibilityLabel={`${RETRY_LABEL} loading the days announcement`}');
   });
 
   it('imports only its own deps and @festie/shared', () => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { timeReleaseApi, mapErrorToUserMessage } from '@festie/shared/services';
 import { isApiClientError } from '@festie/shared/services/api';
 import {
@@ -31,6 +32,8 @@ export interface SetTimeAlertsPanelProps {
   festivalId: string;
   /** Change this value to reload the panel, for example after an import. */
   refreshKey?: number;
+  /** Called with each loaded panel, or null when a load fails, so the screen can warn before an undo (web SetTimeReleasePanel). */
+  onLoaded?: (panel: TimeReleasePanelData | null) => void;
 }
 
 /**
@@ -38,7 +41,7 @@ export interface SetTimeAlertsPanelProps {
  * time-releases router is mounted under /admin. A save, an import and a publish never send it. The admin picks a
  * date, optionally writes a line, and confirms after the dialog shows who it reaches and the exact title.
  */
-export default function SetTimeAlertsPanel({ festivalId, refreshKey = 0 }: SetTimeAlertsPanelProps) {
+export default function SetTimeAlertsPanel({ festivalId, refreshKey = 0, onLoaded }: SetTimeAlertsPanelProps) {
   const styles = useStyles();
   const [panel, setPanel] = useState<TimeReleasePanelData | null>(null);
   // Read at load time: the stuck check needs a clock, and render must stay pure.
@@ -55,12 +58,15 @@ export default function SetTimeAlertsPanel({ festivalId, refreshKey = 0 }: SetTi
   const reload = useCallback(async () => {
     setLoadError(null);
     try {
-      setPanel(await timeReleaseApi.panel(festivalId));
+      const loaded = await timeReleaseApi.panel(festivalId);
+      setPanel(loaded);
       setNowMs(Date.now());
+      onLoaded?.(loaded);
     } catch (err: unknown) {
+      onLoaded?.(null);
       setLoadError(mapErrorToUserMessage(err, "Couldn't load set-time alerts. Check your connection, then try again."));
     }
-  }, [festivalId]);
+  }, [festivalId, onLoaded]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the panel on mount and after an import or undo
@@ -103,7 +109,13 @@ export default function SetTimeAlertsPanel({ festivalId, refreshKey = 0 }: SetTi
         {loadError ? (
           <>
             <Text style={styles.errorLine}>{loadError}</Text>
-            <Button label="Retry" size="sm" variant="secondary" onPress={() => void reload()} />
+            <Button
+              label={RETRY_LABEL}
+              accessibilityLabel={`${RETRY_LABEL} loading set-time alerts`}
+              size="sm"
+              variant="secondary"
+              onPress={() => void reload()}
+            />
           </>
         ) : (
           <Text style={styles.helpNote}>Loading set-time alerts…</Text>
@@ -142,11 +154,11 @@ export default function SetTimeAlertsPanel({ festivalId, refreshKey = 0 }: SetTi
             <Text style={styles.rowText}>{timeReleaseRowText(row, nowMs)}</Text>
             {timeReleaseCanPress(panel, row, nowMs) ? (
               <Button
-                label={retry ? 'Retry' : 'Send alert'}
+                label={retry ? RETRY_LABEL : 'Send alert'}
                 size="sm"
                 variant="secondary"
                 disabled={busy}
-                accessibilityLabel={`${retry ? 'Retry' : 'Send alert'} for ${row.date}`}
+                accessibilityLabel={`${retry ? RETRY_LABEL : 'Send alert'} for ${row.date}`}
                 onPress={() => open(row, retry)}
               />
             ) : null}

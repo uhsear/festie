@@ -3,6 +3,7 @@ import {
   LINEUP_STATUS_LABEL,
   parseLineupTable,
   daysAnnouncementSummary,
+  daysAnnounceQueuedText,
   announcementEmailNote,
   lineupAudienceSummary,
   looksLikeHeader,
@@ -439,5 +440,12 @@ describe('LINEUP_STATUS_LABEL', () => {
 describe('columnLetter', () => {
   it('runs A..Z then AA, AB so a wide sheet never repeats a letter', () => {
     expect([0, 25, 26, 27, 51, 52, 701, 702].map(columnLetter)).toEqual(['A', 'Z', 'AA', 'AB', 'AZ', 'BA', 'ZZ', 'AAA']);
+  });
+});
+
+describe('daysAnnounceQueuedText', () => {
+  it('names the recipient count', () => {
+    expect(daysAnnounceQueuedText(12)).toBe('Days announcement queued for 12 people.');
+    expect(daysAnnounceQueuedText(0)).toBe('Days announcement queued for 0 people.');
   });
 });
