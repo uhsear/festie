@@ -32,6 +32,10 @@ minimumReleaseAgeExclude:
   - "@expo/*"
   - babel-preset-expo
   - jest-expo
+  - ob1
+  - fetch-nodeshim
+  - "metro"
+  - "metro-*"
 # semver@5.7.2 (transitive via @lhci/cli>lighthouse) predates npm provenance;
 # a later semver version has attestation, so no-downgrade false-positives on
 # the old-but-locked pin. Trusted legacy dev-tool dep — excluded.
