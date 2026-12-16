@@ -290,10 +290,10 @@ describe('offlineQueue', () => {
       it('drops archived 409s without failedSync and shows one notice per festival', async () => {
         const t = Date.now();
         seed([
-          makeMutation({ clientId: 'a', createdAt: t + 1, url: '/festivals/f1/x' }),
-          makeMutation({ clientId: 'b', createdAt: t + 2, url: '/festivals/f2/x' }),
-          makeMutation({ clientId: 'c', createdAt: t + 3, url: '/festivals/f1/y' }),
-          makeMutation({ clientId: 'd', createdAt: t + 4, url: '/other', body: {} }),
+          makeMutation({ clientId: 'arch-a', createdAt: t + 1, url: '/festivals/f1/x' }),
+          makeMutation({ clientId: 'arch-b', createdAt: t + 2, url: '/festivals/f2/x' }),
+          makeMutation({ clientId: 'arch-c', createdAt: t + 3, url: '/festivals/f1/y' }),
+          makeMutation({ clientId: 'arch-d', createdAt: t + 4, url: '/other', body: {} }),
         ]);
         vi.mocked(api.put).mockRejectedValue(archived());
         vi.mocked(api.put).mockRejectedValueOnce(archived('f1'));
@@ -306,6 +306,24 @@ describe('offlineQueue', () => {
           ['Alpha Fest is archived. 2 changes made offline were not saved.', 'warning'],
           ['Beta Fest is archived. 1 change made offline was not saved.', 'warning'],
           ['This festival is archived. 1 change made offline was not saved.', 'warning'],
+        ]);
+      });
+
+      it('drops the children of an archived create in the same pass and counts them in one notice', async () => {
+        const t = Date.now();
+        seed([
+          makeMutation({ clientId: 'tmp1', method: 'POST', url: '/festivals/f1/polls', body: {}, createdAt: t + 1 }),
+          makeMutation({ clientId: 'kid', method: 'PUT', url: '/polls/tmp1/options', body: {}, createdAt: t + 2 }),
+        ]);
+        vi.mocked(api.post).mockRejectedValue(archived('f1'));
+
+        await drainQueue();
+
+        expect(api.put).not.toHaveBeenCalled();
+        expect(readPersisted()).toHaveLength(0);
+        expect(useUIStore.getState().failedSync).toHaveLength(0);
+        expect(useUIStore.getState().toasts.map((x) => [x.message, x.kind])).toEqual([
+          ['Alpha Fest is archived. 2 changes made offline were not saved.', 'warning'],
         ]);
       });
 
@@ -810,7 +828,7 @@ describe('queue core helpers', () => {
 
   describe('failedSyncReason', () => {
     it('gives a next step for conflicts and lost access', () => {
-      expect(failedSyncReason(new ApiClientError('Conflict', 409))).toBe('Someone changed this first. Dismiss it, or Retry to send it again.');
+      expect(failedSyncReason(new ApiClientError('Conflict', 409))).toBe('Someone changed this first. Dismiss it, or Try again to send it again.');
       expect(failedSyncReason(new ApiClientError('Forbidden', 403))).toBe('You no longer have access to this. Dismiss it.');
       expect(failedSyncReason(new ApiClientError('Not found', 404))).toBe('You no longer have access to this. Dismiss it.');
     });

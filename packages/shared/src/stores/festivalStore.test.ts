@@ -127,6 +127,12 @@ describe('festivalStore (facade)', () => {
       expect(useFestivalDataStore.getState().isLoading).toBe(true);
     });
 
+    it('routes refreshFailed to the data store', () => {
+      useFestivalDataStore.setState({ refreshFailed: false });
+      useFestivalStore.setState({ refreshFailed: true });
+      expect(useFestivalDataStore.getState().refreshFailed).toBe(true);
+    });
+
     it('routes UI fields to the UI store', () => {
       useFestivalStore.setState({ selectedDay: 3, searchQuery: 'rock' });
       expect(useFestivalUIStore.getState().selectedDay).toBe(3);

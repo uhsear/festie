@@ -7,6 +7,7 @@ import {
   classifyReplayFailure,
   rewriteChildUrl,
   referencesClientId,
+  archivedChildOf,
   remapTempId,
   hydrateFailedSync,
   surfaceFailedSync,
@@ -532,8 +533,18 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         // carry their temp id are held for the next drain: sent now they would 404 permanently.
         const unsent = new Set<string>();
         const archivedDrops: ArchivedDrop[] = [];
+        // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
+        const archivedParents = new Map<string, string | undefined>();
 
         for (const mutation of pending) {
+          const archivedChild = archivedChildOf(mutation, archivedParents);
+          if (archivedChild) {
+            if (mutation.id) await removeMutation(mutation.id);
+            else removeMutationByClientId(mutation.clientId);
+            archivedParents.set(mutation.clientId, archivedChild.festivalId);
+            archivedDrops.push({ clientId: mutation.clientId, festivalId: archivedChild.festivalId });
+            continue;
+          }
           for (const [fromId, toId] of realIds) {
             const next = remapChild(mutation, fromId, toId);
             mutation.url = next.url;
@@ -651,7 +662,9 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               } else {
                 removeMutationByClientId(mutation.clientId);
               }
-              archivedDrops.push({ clientId: mutation.clientId, festivalId: archivedFestivalId(mutation, err) });
+              const festivalId = archivedFestivalId(mutation, err);
+              archivedParents.set(mutation.clientId, festivalId);
+              archivedDrops.push({ clientId: mutation.clientId, festivalId });
             } else if (outcome === 'permanent') {
               // Permanent failure (conflict, other 4xx, or retries exhausted):
               // surface it to the user as a FailedSyncItem BEFORE removing it

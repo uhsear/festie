@@ -2,6 +2,7 @@ import { api, randomId } from './api';
 import { ApiClientError } from './apiError';
 import { classifyReplayFailure, mapErrorToUserMessage, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
 import { isFestivalArchivedError } from './festivalArchive';
+import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
@@ -47,7 +48,7 @@ export const EXPIRED_REASON = 'Expired before it could sync (offline more than 7
  */
 export function failedSyncReason(err: unknown): string {
   const status = (err as { status?: number } | null)?.status;
-  if (status === 409) return 'Someone changed this first. Dismiss it, or Retry to send it again.';
+  if (status === 409) return `Someone changed this first. Dismiss it, or ${RETRY_LABEL} to send it again.`;
   if (status === 403 || status === 404) return 'You no longer have access to this. Dismiss it.';
   const message = mapErrorToUserMessage(err, 'Sync failed.').trim();
   // Retry can fix network, 408, 429 and 5xx; any other 4xx will fail the same way again.
@@ -469,6 +470,21 @@ export function referencesClientId(m: { url?: string; body?: unknown }, ids: Rea
   return false;
 }
 
+/**
+ * Set when `m` references a create the drain just dropped as archived (its temp id never gets a real
+ * one, so the child would 404 into failedSync). Returns the festival to count it under, preferring the
+ * parent's so parent and child share one notice.
+ */
+export function archivedChildOf(
+  m: { url?: string; body?: unknown },
+  archivedParents: ReadonlyMap<string, string | undefined>,
+): { festivalId?: string } | null {
+  for (const [id, festivalId] of archivedParents) {
+    if (referencesClientId(m, new Set([id]))) return { festivalId: festivalId ?? archivedFestivalId(m) };
+  }
+  return null;
+}
+
 let _draining = false;
 
 /**
@@ -499,9 +515,22 @@ export async function drainQueue(): Promise<DrainResult> {
     // carry the temp id, so replaying them now would 404 permanently: hold them for the next drain.
     const unsent = new Set<string>();
     const archivedDrops: ArchivedDrop[] = [];
+    // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
+    const archivedParents = new Map<string, string | undefined>();
     for (const queued of snapshot) {
       // Re-read: an earlier entry's temp-id remap may have rewritten this one since the snapshot.
       const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId) ?? queued;
+      const archivedChild = archivedChildOf(m, archivedParents);
+      if (archivedChild) {
+        await withQueueLock(async () => {
+          const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
+          await writeQueue(queue);
+        });
+        await dropOptimisticRows(new Set([m.clientId]));
+        archivedParents.set(m.clientId, archivedChild.festivalId);
+        archivedDrops.push({ clientId: m.clientId, festivalId: archivedChild.festivalId });
+        continue;
+      }
       if ((m.notBefore ?? 0) > Date.now()) {
         defer(m.notBefore!);
         unsent.add(m.clientId);
@@ -578,7 +607,9 @@ export async function drainQueue(): Promise<DrainResult> {
             await writeQueue(queue);
           });
           await dropOptimisticRows(new Set([m.clientId]));
-          archivedDrops.push({ clientId: m.clientId, festivalId: archivedFestivalId(m, err) });
+          const festivalId = archivedFestivalId(m, err);
+          archivedParents.set(m.clientId, festivalId);
+          archivedDrops.push({ clientId: m.clientId, festivalId });
         } else if (outcome === 'permanent') {
           await withQueueLock(async () => {
             const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);

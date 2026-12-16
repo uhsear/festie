@@ -118,6 +118,7 @@ useFestivalStore.setState = (partial: Partial<FestivalStore>) => {
     'days',
     'isLoading',
     'error',
+    'refreshFailed',
     '_festivalCachedAt',
     '_profilesCachedAt',
     '_cachedFestivalId',
