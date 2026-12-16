@@ -130,7 +130,9 @@ export default function CrewCompareScreen() {
   // Built before the early returns so the alone state keeps a way to reach another day.
   const dayChips =
     days.length > 1 ? (
-      <View style={styles.daysWrap} accessibilityRole="radiogroup" accessibilityLabel="Day">
+      <View style={styles.daysWrap}>
+        <Text style={styles.groupHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>Day</Text>
+        <View accessibilityRole="radiogroup">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysContent}>
           {days.map((day) => {
             const active = day.index === selectedDay;
@@ -155,6 +157,7 @@ export default function CrewCompareScreen() {
             );
           })}
         </ScrollView>
+        </View>
       </View>
     ) : null;
   const refreshControl = (
@@ -557,6 +560,12 @@ function Wrapper({ children }: { children: React.ReactNode }) {
 }
 
 const useStyles = makeStyles((t) => ({
+  groupHeading: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.secondary,
+    paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[1],
+  },
   screen: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,

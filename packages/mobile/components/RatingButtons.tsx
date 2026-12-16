@@ -50,6 +50,8 @@ interface RatingButtonsProps {
   showCaption?: boolean;
   /** The artist, when a list shows many rows, so each group names its row. */
   name?: string;
+  /** Print "Rate this set" (or "Rate <name>") above the meter. Pass false when the row already names the set. Default true. */
+  showHeading?: boolean;
 }
 
 const MEMORY_MAX = 140;
@@ -64,7 +66,7 @@ const MEMORY_MAX = 140;
  * optimistic and rolls back on error. Pass `initial` to skip the GET and
  * `compact` to hide the crowd/crew summary when rendering many rows.
  */
-export default function RatingButtons({ setId, festivalId, onRated, onCleared, showMemory = true, initial, compact = false, showCaption = true, name }: RatingButtonsProps) {
+export default function RatingButtons({ setId, festivalId, onRated, onCleared, showMemory = true, initial, compact = false, showCaption = true, name, showHeading = true }: RatingButtonsProps) {
   const styles = useStyles();
   const t = useTokens();
   // Aqua is dark on Daylight, so the ink on the selected step flips to white there.
@@ -189,12 +191,18 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
   // group accessibility value so the chosen rating is spoken on focus.
   const currentLabel = useMemo(() => RATINGS.find((r) => r.n === current)?.label ?? null, [current]);
 
+  const groupLabel = name ? `Rate ${name}` : 'Rate this set';
+
   return (
     <View>
+      {showHeading ? (
+        <Text style={styles.heading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {groupLabel}
+        </Text>
+      ) : null}
       <View
         style={[styles.row, !loaded && styles.rowLoading]}
         accessibilityRole="radiogroup"
-        accessibilityLabel={name ? `Rate ${name}` : 'Rate this set'}
         // A list says this once in its caption, not on every row.
         accessibilityHint={showCaption ? 'Choose 1 to 5; tap the active rating again to remove it' : undefined}
         // Speak the chosen rating (or "Not rated") when the group gains focus, so
@@ -332,6 +340,12 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
 }
 
 const useStyles = makeStyles((t) => ({
+  heading: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.secondary,
+    marginBottom: t.spacing[2],
+    textAlign: 'center',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
