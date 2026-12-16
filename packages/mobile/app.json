@@ -2,7 +2,7 @@
   "expo": {
     "name": "Festie",
     "slug": "festie",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "scheme": "festie",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -217,6 +217,11 @@
               "scheme": "https",
               "host": "festie.us",
               "pathPrefix": "/friend-picks"
+            },
+            {
+              "scheme": "https",
+              "host": "festie.us",
+              "pathPrefix": "/verify-email"
             }
           ],
           "category": [

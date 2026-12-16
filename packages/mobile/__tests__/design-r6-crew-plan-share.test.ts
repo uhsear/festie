@@ -38,6 +38,7 @@ describe('design sweep r6: crew plan card and plan sharing', () => {
     const src = read('components/PlanLinkPanel.tsx');
     expect(src).toContain('<LoadingState');
     expect(src).toContain('label="Share link"');
+    expect(src).toContain('label="Copy link"');
     expect(src).toContain('label="Open link"');
   });
 

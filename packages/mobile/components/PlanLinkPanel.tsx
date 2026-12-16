@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { Text, ScrollView, Share, Linking, Platform } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useFestivalDataStore, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
@@ -11,6 +12,7 @@ import { COPY, GUEST_PROMPT_COPY, SHARE_FAILED_COPY } from '@festie/shared/const
 import { setReturnTo } from '../lib/returnTo';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
+import { useAnnounceIos } from '../hooks/useAnnounce';
 import Button from './Button';
 import LoadingState from './LoadingState';
 import EmptyState from './EmptyState';
@@ -37,6 +39,14 @@ export default function PlanLinkPanel() {
   const festivalId = festival?.id;
   const [state, setState] = useState<LinkState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [copied, setCopied] = useState(false);
+  // Android reads the live region below; VoiceOver needs the explicit announcement.
+  useAnnounceIos(copied ? 'Copied' : null);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(id);
+  }, [copied]);
 
   useEffect(() => {
     if (!festivalId || !signedIn) return;
@@ -135,6 +145,21 @@ export default function PlanLinkPanel() {
               )
             }
           />
+          <Button
+            label="Copy link"
+            icon="copy-outline"
+            variant="secondary"
+            onPress={() =>
+              void Clipboard.setStringAsync(view.url)
+                .then(() => setCopied(true))
+                .catch(() => useUIStore.getState().showToast("Couldn't copy the link. Try again.", { kind: 'error' }))
+            }
+          />
+          {copied ? (
+            <Text style={styles.muted} accessibilityLiveRegion="polite">
+              Copied
+            </Text>
+          ) : null}
           <Button label="Open link" icon="open-outline" variant="secondary" onPress={() => void Linking.openURL(view.url)} />
         </>
       ) : null}
