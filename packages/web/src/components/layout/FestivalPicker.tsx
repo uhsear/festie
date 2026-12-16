@@ -18,6 +18,7 @@ import Input from '../ui/Input';
 import Skeleton from '../ui/Skeleton';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 /**
  * Festival switcher: a pill trigger that opens a dialog grouped Live now /
@@ -195,7 +196,7 @@ export default function FestivalPicker() {
     <div role="alert" className="space-y-2 text-sm text-text-muted">
       <p>{loadError}</p>
       <Button variant="secondary" size="sm" isLoading={isLoading} loadingLabel="Retrying…" onClick={() => void loadFestivals().catch(() => {})}>
-        Retry
+        {RETRY_LABEL}
       </Button>
     </div>
   );
@@ -270,7 +271,7 @@ export default function FestivalPicker() {
               <div role="alert" className="space-y-2 px-3 text-sm text-text-muted">
                 <p>{archivedError}</p>
                 <Button variant="secondary" size="sm" isLoading={archivedLoading} loadingLabel="Retrying…" onClick={() => void loadArchivedFestivals().catch(() => {})}>
-                  Retry
+                  {RETRY_LABEL}
                 </Button>
               </div>
             )}

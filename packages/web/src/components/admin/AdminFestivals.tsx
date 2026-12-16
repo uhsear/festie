@@ -73,6 +73,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import { ArrowLeft, Plus, SearchX } from 'lucide-react';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
 import { ADMIN_QUERY_OPTIONS, adminKeys, useAdminFestivals, useManageFestivals, useReviewQueue } from './adminQueries';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 type ListView = 'live' | 'archived';
 
@@ -824,7 +825,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
                 illustration="loadError"
                 title="Couldn't load this festival"
                 description={mapErrorToUserMessage(detail.error, 'Check your connection, then try again.')}
-                cta={{ label: 'Retry', onClick: () => void detail.refetch() }}
+                cta={{ label: RETRY_LABEL, onClick: () => void detail.refetch() }}
               />
             )
           ) : openView === 'map' && festivalId ? (
@@ -944,7 +945,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
               illustration="loadError"
               title="Couldn't load archived festivals"
               description="Check your connection, then try again."
-              cta={{ label: 'Retry', onClick: () => void loadArchived() }}
+              cta={{ label: RETRY_LABEL, onClick: () => void loadArchived() }}
             />
           ) : filteredArchived.length === 0 ? (
             <EmptyState
@@ -966,7 +967,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
               illustration="loadError"
               title="Couldn't load festivals"
               description={mapErrorToUserMessage(festivalsQuery.error, 'Check your connection, then try again.')}
-              cta={{ label: 'Retry', onClick: () => void festivalsQuery.refetch() }}
+              cta={{ label: RETRY_LABEL, onClick: () => void festivalsQuery.refetch() }}
             />
           ) : filteredFestivals.length === 0 ? (
             <EmptyState

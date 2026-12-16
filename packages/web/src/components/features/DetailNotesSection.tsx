@@ -4,6 +4,7 @@ import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import Textarea from '../ui/Textarea';
 import SectionLabel from './SectionLabel';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 /** An archived festival's notes read as inert: the disabled token pair and no focus glow. */
 export const READ_ONLY_FIELD = 'bg-bg-disabled text-text-disabled focus-visible:outline-0';
@@ -30,7 +31,7 @@ export function NoteStatusLine({ status, onRetry }: { status: NoteSaveStatus; on
             className="inline-flex items-center min-h-[44px] -my-3 px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
             onClick={onRetry}
           >
-            Retry
+            {RETRY_LABEL}
           </button>
         </>
       )}

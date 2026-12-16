@@ -333,7 +333,7 @@ describe('AdminFestivals URL state', () => {
     render(<AdminFestivals />);
     expect(await screen.findByText("Couldn't load festivals")).toBeInTheDocument();
     expect(screen.queryByText('No festivals found')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: 'Edit Fest' })).toBeInTheDocument();
     expect(fetchAdminFestivals).toHaveBeenCalledTimes(2);
   });

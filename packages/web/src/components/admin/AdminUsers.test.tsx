@@ -73,7 +73,7 @@ describe('AdminUsers', () => {
     listState = { ...listState, error: "Couldn't load users. Try again." };
     render(<AdminUsers />);
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load users. Try again.");
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(loadMore).toHaveBeenCalledTimes(1);
   });
 
@@ -217,7 +217,7 @@ describe('AdminUsers', () => {
     render(<AdminUsers />);
     expect(screen.getByRole('alert')).toHaveTextContent('Network down');
     expect(screen.getByRole('heading', { name: 'Users' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

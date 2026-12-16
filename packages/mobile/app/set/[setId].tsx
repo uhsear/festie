@@ -100,6 +100,7 @@ import { compassHref, stageMapHref } from '../../lib/dayOfRoutes';
 import { useStyles } from '../../components/set-detail/styles';
 import NoteStatus from '../../components/set-detail/NoteStatus';
 import CloseButton from '../../components/set-detail/CloseButton';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const REMINDER_ASK_DISMISSED_KEY = 'festie-reminder-ask-dismissed';
 
@@ -752,7 +753,7 @@ export default function SetDetailScreen() {
                   onPress={handleRetryPick}
                   disabled={retryingPick}
                   accessibilityRole="button"
-                  accessibilityLabel="Retry saving pick"
+                  accessibilityLabel={`${RETRY_LABEL}: save your pick`}
                 >
                   <Text style={styles.statusActionText}>{SET_SHEET_COPY.status.retry}</Text>
                 </AppPressable>
@@ -918,7 +919,7 @@ export default function SetDetailScreen() {
                             style={styles.statusAction}
                             onPress={() => handleReminder(reminderFailed.minutes)}
                             accessibilityRole="button"
-                            accessibilityLabel="Retry saving reminder"
+                            accessibilityLabel={`${RETRY_LABEL}: save your reminder`}
                           >
                             <Text style={styles.statusActionText}>{SET_SHEET_COPY.status.retry}</Text>
                           </AppPressable>

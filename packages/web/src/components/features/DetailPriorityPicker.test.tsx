@@ -54,7 +54,7 @@ describe('DetailPriorityPicker', () => {
     mockUsePickSync.mockReturnValue({ sync: { state: 'failed', priority: 'must' }, retry });
     render(<DetailPriorityPicker {...defaultProps} />);
     expect(screen.getByText(/Pick not saved\./)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
   });
 

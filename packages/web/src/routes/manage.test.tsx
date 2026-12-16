@@ -53,7 +53,7 @@ describe('/manage', () => {
     mockGet.mockRejectedValue(new ApiClientError('Not found', 404));
     render();
     expect(await screen.findByText('Organizer tools are paused right now')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     useAuthStore.setState({ user: null } as never);
   });
 
@@ -142,7 +142,7 @@ describe('/manage', () => {
     mockGet.mockRejectedValueOnce(new ApiClientError('Server error', 500, 'INTERNAL_ERROR'));
     mockGet.mockResolvedValueOnce({ emailConfirmed: true, organizations: [] });
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('You are not part of an organization on Festie yet')).toBeInTheDocument();
   });
 });

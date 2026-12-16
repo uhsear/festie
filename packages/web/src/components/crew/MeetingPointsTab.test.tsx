@@ -248,7 +248,7 @@ describe('MeetingPointsTab', () => {
     setQuery({ isError: true });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     expect(screen.getByText("Couldn't load meeting points")).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 
@@ -434,7 +434,7 @@ describe('MeetingPointsTab', () => {
     setQuery({ data: [POINT] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     expect(screen.getByText(/Couldn't load past points/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mockRefetchPast).toHaveBeenCalledTimes(1);
   });
 

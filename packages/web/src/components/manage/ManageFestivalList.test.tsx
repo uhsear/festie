@@ -186,7 +186,7 @@ describe('ManageFestivalList', () => {
         onDelete={vi.fn()}
       />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refetch).toHaveBeenCalled();
   });
 });

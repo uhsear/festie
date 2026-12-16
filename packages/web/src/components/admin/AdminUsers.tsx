@@ -32,6 +32,7 @@ import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import SelectionBar from './SelectionBar';
 import AdminUserDetail from './AdminUserDetail';
 import { useAdminSearch } from './useAdminSearch';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface ConfirmState {
   title: string;
@@ -269,7 +270,7 @@ function AdminUsersList() {
         <div role="alert" className="text-center py-8 space-y-3">
           <p className="text-text-danger">{error}</p>
           <Button variant="secondary" size="md" onClick={refresh}>
-            Retry
+            {RETRY_LABEL}
           </Button>
         </div>
       ) : users.length === 0 && loading ? null : staleRows ? null : users.length === 0 ? (
@@ -429,7 +430,7 @@ function AdminUsersList() {
             <div role="alert" className="flex flex-wrap items-center justify-center gap-2 text-sm text-text-danger">
               <span>{error}</span>
               <Button type="button" variant="secondary" size="md" onClick={() => loadMore()}>
-                Retry
+                {RETRY_LABEL}
               </Button>
             </div>
           )}

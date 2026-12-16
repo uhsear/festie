@@ -205,7 +205,7 @@ describe('LockscreenPanel', () => {
     cleanup();
     crewHook.status = 'error';
     setup({ initialMode: 'crew', crew: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(crewHook.retry).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save without crew' }));
     expect(screen.getByRole('button', { name: 'My picks' })).toHaveAttribute('aria-pressed', 'true');
