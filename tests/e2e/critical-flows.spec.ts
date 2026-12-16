@@ -142,9 +142,8 @@ test.describe('critical flows', () => {
       // to the pill moves nothing. Its arrival does reflow the page: it takes
       // the banner slot, and a higher-priority banner such as "Confirm your email" yields.
       const mainFull = await watcherPage.locator('#main-content').boundingBox();
-      await expect
-        .poll(async () => (await alert.getByRole('button').boundingBox())?.width, { timeout: 15_000 })
-        .toBeLessThan(100);
+      // The pill drops the "Find" label (display: none), which is how the test sees compaction.
+      await expect(alert.getByText('Find', { exact: true })).toBeHidden({ timeout: 15_000 });
       expect(await watcherPage.locator('#main-content').boundingBox()).toEqual(mainFull);
 
       // The banner may cover the page only while it flashes: once it shrinks to a pill,
