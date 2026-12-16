@@ -1,0 +1,60 @@
+import { describe, it, expect } from 'vitest';
+import { read } from './read-source';
+
+// Source-level guards (mobile tests run without an RN renderer). R4-291: organizer team screen on mobile.
+describe('organizer team on mobile (R4-291)', () => {
+  const team = read('app/manage/team.tsx');
+  const web = read('../web/src/components/manage/ManageTeam.tsx');
+
+  it('loads the organization and shows load errors through LoadErrorState with RETRY_LABEL', () => {
+    expect(team).toContain('fetchManageOrganization(orgId)');
+    expect(team).toContain('<LoadErrorState');
+    expect(team).toContain('label: RETRY_LABEL');
+    expect(team).toContain('mapErrorToUserMessage(loadError, COPY.loadError.fallback)');
+  });
+
+  it('gates every control on owner role and never offers changes on an owner row', () => {
+    expect(team).toContain('isOrgOwner(detail.role)');
+    expect(team).toContain('const canManage = isOwner && detail.status === \'active\'');
+    expect(team).toContain('canChangeTeamMember(canManage, m.role)');
+    expect(team).toContain('canChangeTeamMember(canManage, p.role)');
+    expect(team).toContain('{canManage ? (');
+    expect(team).toContain('isOwner && detail.pending.length > 0');
+  });
+
+  it('asks before every removal and demotion path, through the admin ConfirmDialog', () => {
+    expect(team).toContain("from '../../components/admin/ConfirmDialog'");
+    expect(team).toContain('run: () => removeManageMember(orgId0, m.userId)');
+    expect(team).toContain('run: () => removeManageInvitation(orgId0, p.email)');
+    expect(team).toContain('destructive');
+    // Removals only run from the confirm handler, never straight from a button.
+    expect(team).not.toMatch(/onPress=\{\(\) =>\s*(void )?(removeManage|act\()/);
+    expect(team).toContain('changeManageMemberRole(orgId0, userId, next as OrgRole)');
+  });
+
+  it('runs member changes behind the password check and maps errors', () => {
+    expect(team).toContain('withReauth(run, ask, { retryWrongPassword: true })');
+    expect(team).toContain('mapErrorToUserMessage(error, fail)');
+  });
+
+  it('guards the add-member draft against leaving', () => {
+    expect(team).toContain("from '../../components/admin/useUnsavedGuard'");
+    expect(team).toContain("useUnsavedGuard(email.trim() !== '')");
+    expect(team).toContain('{leaveDialog}');
+  });
+
+  it('uses house components with 44pt targets and has no profile section', () => {
+    expect(team).toContain("from '../../components/TextField'");
+    expect(team).toContain('AppPressable');
+    expect(team).toContain('minHeight: 44');
+    expect(team).not.toContain('updateManageOrganization');
+  });
+
+  it('takes its words and rules from shared manageTeamCopy, and web uses the same file', () => {
+    expect(team).toContain("from '@festie/shared/constants/manageTeamCopy'");
+    expect(web).toContain("from '@festie/shared/constants/manageTeamCopy'");
+    expect(team).not.toMatch(/>\s*Remove\s*</);
+    expect(team).not.toContain("'Role changed.'");
+    expect(team).not.toContain("'@festie/shared/constants'");
+  });
+});
