@@ -2,6 +2,9 @@
 export const MANAGE_EDIT_COPY = {
   noAccessTitle: 'No access to this festival',
   noAccessMessage: 'Only members of the organization that owns this festival can open it.',
+  identityLockedHint: 'Ask Festie to change the name or location of a live festival.',
+  contactFestie: 'Contact Festie',
+  contactFestieNoMail: 'No mail app is set up. Write to support@festie.us.',
   viewerNote: 'You can look at this festival but not change it.',
   suspendedNote: "Your organization's access is paused. Your live festivals stay visible to attendees. Contact Festie.",
   pendingNote: 'Festie is checking your organization. Submit unlocks when we approve you.',
