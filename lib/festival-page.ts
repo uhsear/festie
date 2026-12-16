@@ -268,6 +268,8 @@ export function renderFestivalPage({
   const ogUrl = `${pageUrl}/og.png`;
   // In-page links stay relative so they keep the origin the visitor is on (and its session); the tags carry the public origin.
   const appUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref)}`;
+  // The Smart App Banner and this link send /f/ to the app. Ship them only with the AASA /f/* claim, once 1.7.0 and its OTA are live in both stores: 1.6.0 has no screen for /f/.
+  const openInAppUrl = `festie://f/${encodeURIComponent(slug)}`;
   // Keeps a share tag so the follow sign-up credits the share; untagged visitors count as festival-page-follow.
   const followUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref, 'festival-page-follow')}`;
   const hasSets = (festival.days || []).some((day: any) => (day?.sets || []).length > 0);
@@ -340,6 +342,7 @@ export function renderFestivalPage({
   <meta property="og:image:alt" content="${escapeHtml(ogAlt)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${escapeHtml(ogUrl)}">
+  <meta name="apple-itunes-app" content="app-id=6776245156, app-argument=${escapeHtml(pageUrl)}">
   <link rel="canonical" href="${escapeHtml(pageUrl)}">
   <script type="application/ld+json">${buildEventJsonLd(festival, { shareUrl: pageUrl, ogUrl, description })}</script>
   <style>${designCss}
@@ -356,10 +359,12 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
   archived
     ? `      <p class="fp-ended">This festival has ended. The lineup stays here as a record.</p>
       <a class="ds-cta" href="${escapeHtml(appUrl)}">See it in Festie</a>
+      <p class="fp-hint"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
 `
     : `      <a class="ds-cta" href="${escapeHtml(appUrl)}">Plan your days in Festie</a>
       <p class="fp-hint">Pick sets, see clashes and plan with your crew. You can start without an account.</p>
       <p class="fp-hint"><a class="fp-link" href="${escapeHtml(followUrl)}">Get alerts (free account)</a></p>
+      <p class="fp-hint"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
 `}      <p class="fp-hint">${escapeHtml(festivalTimeZoneLine(festival))}</p>
     </header>
     <main>
