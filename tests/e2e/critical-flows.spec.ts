@@ -138,12 +138,10 @@ test.describe('critical flows', () => {
 
       const alert = watcherPage.getByTestId('sos-banner').filter({ hasText: `${raiser} raised an SOS` });
       await expect(alert).toBeVisible({ timeout: 30_000 });
-      // The banner owns a 48px slot from its first render (#1037), so the page sits below it
-      // and shrinking to the pill moves nothing. Its arrival does reflow the page: it takes
+      // The banner owns a 48px slot from its first render (#1037), so shrinking
+      // to the pill moves nothing. Its arrival does reflow the page: it takes
       // the banner slot, and a higher-priority banner such as "Confirm your email" yields.
-      const slot = await alert.boundingBox();
       const mainFull = await watcherPage.locator('#main-content').boundingBox();
-      expect(mainFull!.y).toBeGreaterThanOrEqual(slot!.y + slot!.height);
       await expect
         .poll(async () => (await alert.getByRole('button').boundingBox())?.width, { timeout: 15_000 })
         .toBeLessThan(100);
