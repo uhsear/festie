@@ -22,6 +22,14 @@ import { INPUT_CLASS } from '../admin/adminStyles';
 import { adminKeys, useManageOrganization } from '../admin/adminQueries';
 import ManageOrgProfile from './ManageOrgProfile';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import {
+  MANAGE_TEAM_COPY as COPY,
+  TEAM_EMAIL_PATTERN as EMAIL_PATTERN,
+  TEAM_ROLES as ROLES,
+  TEAM_ROLE_LABEL as ROLE_LABEL,
+  TEAM_ROLE_TEXT as ROLE_TEXT,
+  canChangeTeamMember,
+} from '@festie/shared/constants/manageTeamCopy';
 
 interface Props {
   organization: ManageOrganization;
@@ -30,22 +38,6 @@ interface Props {
 }
 
 type Pending = { title: string; description: string; label: string; done: string; run: () => Promise<unknown> } | null;
-
-// An owner adds and changes editors and viewers only. Owners are Festie's to set (plan-v3 3.3).
-const ROLES: ReadonlyArray<{ value: OrgRole; label: string }> = [
-  { value: 'editor', label: 'Editor' },
-  { value: 'viewer', label: 'Viewer' },
-];
-
-const ROLE_LABEL: Record<OrgRole, string> = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' };
-
-const ROLE_TEXT: Record<OrgRole, string> = {
-  owner: 'Owner. Can do everything, including the team.',
-  editor: 'Editor. Can change festivals.',
-  viewer: 'Viewer. Can look but not change.',
-};
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** The team screen of /manage: profile, members, invitations and storage of one organization (plan-v3 5.7). */
 export default function ManageTeam({ organization, onDirtyChange }: Props) {
@@ -87,14 +79,14 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
     }
   };
 
-  if (detail.isPending) return <LoadingState label="Loading team…" />;
+  if (detail.isPending) return <LoadingState label={COPY.loading} />;
   if (detail.isError) {
     return (
       <EmptyState
         headingLevel={3}
         illustration="loadError"
-        title="Couldn't load your team"
-        description={mapErrorToUserMessage(detail.error, 'Check your connection, then try again.')}
+        title={COPY.loadError.title}
+        description={mapErrorToUserMessage(detail.error, COPY.loadError.fallback)}
         cta={{ label: RETRY_LABEL, onClick: () => void detail.refetch() }}
       />
     );
@@ -120,9 +112,9 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
       },
       (added) =>
         added?.emailed === false
-          ? 'Added, but the email could not be sent. Tell them to sign in with this address.'
-          : 'Added. They get one email, and join when they sign in with this address and confirm it.',
-      "Couldn't add them. Try again.",
+          ? COPY.addedNoEmail
+          : COPY.added,
+      COPY.addFailed,
       (added) => added?.emailed === false,
     );
   };
@@ -131,7 +123,7 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
     if (!pending) return;
     const { run, done } = pending;
     setPending(null);
-    await act(run, done, "Couldn't finish that. Try again.");
+    await act(run, done, COPY.actionFailed);
   };
 
   return (
@@ -139,18 +131,13 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
       <div className="space-y-1">
         <h3 className="type-heading min-w-0 break-words text-text-primary">{data.displayName || data.name}</h3>
         <p className="text-sm text-text-secondary">
-          {data.role === 'owner'
-            ? 'You are an owner.'
-            : data.role === 'admin'
-              ? 'You are a Festie admin.'
-              : `You are ${data.role === 'editor' ? 'an editor' : 'a viewer'}.`}{' '}
-          {!isOwner && `Only an owner of ${data.name} can change the team${owners.length > 0 ? `: ${owners.join(', ')}` : ''}.`}
+          {COPY.youAre(data.role)} {!isOwner && COPY.ownersOnly(data.name, owners)}
         </p>
         {suspended && (
           <p role="alert" className="text-sm text-accent-amber">
-            Your organization&apos;s access is paused. Your live festivals stay visible to attendees.{' '}
+            {COPY.suspended}{' '}
             <a href="mailto:support@festie.us" className="underline">
-              Contact Festie
+              {COPY.contactFestie}
             </a>
           </p>
         )}
@@ -163,7 +150,7 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
       </section>
 
       <section aria-label="Members" className="space-y-3">
-        <h3 className="type-label text-text-primary">Members ({data.members.length})</h3>
+        <h3 className="type-label text-text-primary">{COPY.members(data.members.length)}</h3>
         <ul id="member-roles" className="list-none space-y-0.5 p-0 text-xs text-text-muted">
           {(Object.keys(ROLE_TEXT) as OrgRole[]).map((r) => (
             <li key={r}>{ROLE_TEXT[r]}</li>
@@ -171,8 +158,8 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
         </ul>
         <ul className="list-none space-y-2 p-0">
           {data.members.map((m) => {
-            const label = m.name ?? m.email ?? 'A teammate';
-            const editable = canManage && m.role !== 'owner';
+            const label = m.name ?? m.email ?? COPY.teammate;
+            const editable = canChangeTeamMember(canManage, m.role);
             return (
               <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
@@ -182,18 +169,18 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
                     <span className="rounded-full border border-glass-border px-2 py-0.5 text-text-secondary">
                       {ROLE_LABEL[m.role]}
                     </span>{' '}
-                    Added by {m.addedBy}.{m.active ? '' : ' Not active yet.'}
+                    {COPY.addedBy(m.addedBy, m.active)}
                   </p>
                 </div>
                 {editable && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Select
-                      aria-label={`Role of ${label}`}
+                      aria-label={COPY.roleOf(label)}
                       value={m.role}
                       disabled={busy}
                       onChange={async (e) => {
                         const next = e.target.value as OrgRole;
-                        const ok = await act(() => reauth(() => changeManageMemberRole(organization.id, m.userId, next)), 'Role changed.', "Couldn't change the role. Try again.");
+                        const ok = await act(() => reauth(() => changeManageMemberRole(organization.id, m.userId, next)), COPY.roleChanged, COPY.roleChangeFailed);
                         setRoleFailedFor(ok === false ? m.userId : null);
                       }}
                       className="w-auto"
@@ -206,25 +193,25 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
                     </Select>
                     {roleFailedFor === m.userId && (
                       <span role="alert" className="text-xs text-text-danger">
-                        Role not changed. It is still {ROLE_LABEL[m.role]}.
+                        {COPY.roleNotChanged(ROLE_LABEL[m.role])}
                       </span>
                     )}
                     <Button
                       size="sm"
                       variant="secondary"
                       disabled={busy}
-                      aria-label={`Remove ${label}`}
+                      aria-label={COPY.removeA11y(label)}
                       onClick={() =>
                         setPending({
-                          title: `Remove ${label}?`,
-                          description: `They lose access to ${data.name} at once. You can add them again later.`,
-                          label: 'Remove',
-                          done: `Removed ${label}.`,
+                          title: COPY.removeTitle(label),
+                          description: COPY.removeMemberBody(data.name),
+                          label: COPY.remove,
+                          done: COPY.removedMember(label),
                           run: () => reauth(() => removeManageMember(organization.id, m.userId)),
                         })
                       }
                     >
-                      Remove
+                      {COPY.remove}
                     </Button>
                   </div>
                 )}
@@ -235,36 +222,34 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
 
         {isOwner && data.pending.length > 0 && (
           <>
-            <h4 className="text-sm font-semibold text-text-primary">Waiting to join ({data.pending.length})</h4>
+            <h4 className="text-sm font-semibold text-text-primary">{COPY.waiting(data.pending.length)}</h4>
             <ul className="list-none space-y-2 p-0">
               {data.pending.map((p) => (
                 <li key={p.email} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
                   <div className="min-w-0">
                     <p className="break-all text-sm text-text-primary">{p.email}</p>
                     <p className="text-xs text-text-muted">
-                      {p.role === 'viewer' ? 'Viewer' : p.role === 'editor' ? 'Editor' : 'Owner'}. Added by {p.addedBy}.{' '}
-                      {p.expired
-                        ? 'Expired: they can no longer join with this invitation. Add them again to send a new one.'
-                        : 'Joins when they sign in with this email and confirm it.'}
+                      {COPY.invitationRole(p.role)}. {COPY.invitationAddedBy(p.addedBy)}{' '}
+                      {p.expired ? COPY.invitationExpired : COPY.invitationLive}
                     </p>
                   </div>
-                  {canManage && p.role !== 'owner' && (
+                  {canChangeTeamMember(canManage, p.role) && (
                     <Button
                       size="sm"
                       variant="secondary"
                       disabled={busy}
-                      aria-label={`Remove ${p.email} from the waiting list`}
+                      aria-label={COPY.removeInvitationA11y(p.email)}
                       onClick={() =>
                         setPending({
-                          title: `Remove ${p.email}?`,
-                          description: 'They will not join unless you add them again.',
-                          label: 'Remove',
-                          done: `Removed ${p.email} from the waiting list.`,
+                          title: COPY.removeTitle(p.email),
+                          description: COPY.removeInvitationBody,
+                          label: COPY.remove,
+                          done: COPY.removedInvitation(p.email),
                           run: () => reauth(() => removeManageInvitation(organization.id, p.email)),
                         })
                       }
                     >
-                      Remove
+                      {COPY.remove}
                     </Button>
                   )}
                 </li>
@@ -274,20 +259,20 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
         )}
 
         {canManage && (
-          <form onSubmit={addMember} noValidate aria-label="Add a member" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
+          <form onSubmit={addMember} noValidate aria-label={COPY.addForm} className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               <span>
-                Email <span aria-hidden="true">(required)</span>
+                {COPY.emailLabel} <span aria-hidden="true">(required)</span>
               </span>
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@venue.example" aria-invalid={emailError || undefined} aria-describedby={emailError ? `${emailId}-error` : undefined} className={`${INPUT_CLASS} min-h-11`} />
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder={COPY.emailPlaceholder} aria-invalid={emailError || undefined} aria-describedby={emailError ? `${emailId}-error` : undefined} className={`${INPUT_CLASS} min-h-11`} />
               {emailError && (
                 <span id={`${emailId}-error`} role="alert" className="text-text-danger">
-                  Enter an email address like name@example.com.
+                  {COPY.emailInvalid}
                 </span>
               )}
             </label>
             <label className="flex flex-col gap-1 text-xs text-text-muted">
-              Role
+              {COPY.roleLabel}
               <Select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} aria-describedby="member-roles">
                 {ROLES.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -297,12 +282,12 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
               </Select>
             </label>
             <Button size="sm" type="submit" isLoading={busy} disabled={!email.trim()}>
-              Add member
+              {COPY.addMember}
             </Button>
           </form>
         )}
         {isOwner && data.status === 'pending' && (
-          <p className="text-sm text-text-muted">Adding people unlocks when Festie approves your organization.</p>
+          <p className="text-sm text-text-muted">{COPY.pendingApproval}</p>
         )}
       </section>
 
