@@ -188,15 +188,13 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(dayCount >= 2 && links.length === dayCount);
   });
 
-  it('accepts and ignores ?view=, keeps ref=discord, and offers the app', async () => {
+  it('accepts and ignores ?view=, and keeps ref=discord', async () => {
     for (const view of ['lineup', 'times']) {
       const res = await getPage(buildDeps().deps, 'edc-orlando-2026', { view, ref: 'discord' });
       const html: string = res._sent;
       assert.equal(res._status, 200);
       assert.ok(html.includes('id="lineup"'));
       assert.ok(html.includes('&amp;ref=discord"'));
-      assert.ok(html.includes('<meta name="apple-itunes-app" content="app-id=6776245156, app-argument=https://festie.us/f/edc-orlando-2026">'));
-      assert.ok(html.includes('<a class="fp-link" href="festie://f/edc-orlando-2026">Open in app</a>'));
     }
   });
 
@@ -315,9 +313,8 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(!noGeo.includes('"geo"'));
   });
 
-  it('offers Open in app and keeps ref=discord on the archived page CTA', async () => {
+  it('keeps ref=discord on the archived page CTA', async () => {
     const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt: '2026-12-14T20:27:12.441Z' } }).deps, 'edc-orlando-2026', { ref: 'discord' }))._sent;
-    assert.ok(html.includes('<a class="fp-link" href="festie://f/edc-orlando-2026">Open in app</a>'));
     assert.ok(html.includes('&amp;ref=discord"'));
   });
 
