@@ -3,16 +3,20 @@ import { AccessibilityInfo, findNodeHandle, View, Text, ScrollView, type HostIns
 import AppPressable from '../../components/AppPressable';
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ApiClientError,
   canEditOrgFestival,
   checklistFromError,
+  clearEditBackup,
   createAdminFestival,
   createManageFestival,
   deleteAdminFestival,
+  describeAlertConfirm,
   describeRemovals,
   describeStaleSave,
+  editBackupKey,
   fetchAdminFestival,
   fetchDeleteImpact,
   fetchManageFestivals,
@@ -20,10 +24,12 @@ import {
   getSetEngagement,
   isOrgOwner,
   issuesFromError,
+  loadEditBackup,
   mapErrorToUserMessage,
   organizerFestivalStatus,
   publishFestival,
   removalFromError,
+  saveEditBackup,
   submitForReview,
   updateAdminFestival,
   withdrawReview,
@@ -36,6 +42,7 @@ import {
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { useAuthStore } from '@festie/shared/stores';
+import { describeVersionDifferences, type EditableFestival } from '@festie/shared/utils/festivalAdmin';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import AppSwitch from '../../components/AppSwitch';
@@ -284,6 +291,26 @@ export default function FestivalEditScreen() {
   // Errors share the banner slot so a failed Publish or save is scrolled into view too.
   const [banner, setBanner] = useState<{ text: string; error?: boolean } | null>(null);
   const setFormError = useCallback((text: string | null) => setBanner(text ? { text, error: true } : null), []);
+  // Organizer 409: the banner offers Reload and Show their version; 'restore' offers the edits kept on this device (web AdminFestivals).
+  const [keptKind, setKeptKind] = useState<'stale' | 'restore' | null>(null);
+  const [theirVersion, setTheirVersion] = useState<string[] | null>(null);
+  // The shared backup helpers are synchronous: a Map hydrated from AsyncStorage on mount stands in for localStorage, and writes go through to both.
+  const backupCache = useRef(new Map<string, string>());
+  const backupStorage = useMemo(
+    () => ({
+      getItem: (k: string) => backupCache.current.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        backupCache.current.set(k, v);
+        AsyncStorage.setItem(k, v).catch((err: unknown) => console.warn('festival edit: could not keep the edits', err));
+      },
+      removeItem: (k: string) => {
+        backupCache.current.delete(k);
+        AsyncStorage.removeItem(k).catch((err: unknown) => console.warn('festival edit: could not clear the kept edits', err));
+      },
+    }),
+    [],
+  );
+  const [pendingAlert, setPendingAlert] = useState<{ payload: Record<string, unknown>; text: string } | null>(null);
   const scrollRef = useNoticeScroll<ScrollViewInstance>(banner);
   const [filter, setFilter] = useState('');
   const [shiftDayId, setShiftDayId] = useState<string | null>(null);
@@ -473,6 +500,72 @@ export default function FestivalEditScreen() {
     }, [allowed, editingId, load]),
   );
 
+  // Offers the edits a 409 kept on this device (web restoreEdits). Reads the cache that the mount effect hydrates.
+  const offerKeptEdits = useCallback(() => {
+    if (!editingId) return;
+    const kept = loadEditBackup(backupStorage, editingId);
+    if (!kept) return;
+    const at = new Date(kept.savedAt);
+    const when = Number.isNaN(at.getTime()) ? undefined : at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    setBanner({ text: MANAGE_EDIT_COPY.keptEdits(when) });
+    setKeptKind('restore');
+  }, [editingId, backupStorage]);
+
+  useEffect(() => {
+    if (!manage || !editingId) return;
+    const key = editBackupKey(editingId);
+    let cancelled = false;
+    AsyncStorage.getItem(key)
+      .then((raw) => {
+        if (cancelled || !raw || backupCache.current.has(key)) return;
+        backupCache.current.set(key, raw);
+        offerKeptEdits();
+      })
+      .catch((err: unknown) => console.warn('festival edit: could not read the kept edits', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [manage, editingId, offerKeptEdits]);
+
+  const reloadAfterStale = async () => {
+    setKeptKind(null);
+    setTheirVersion(null);
+    setBanner(null);
+    setTouched(false);
+    resetExpandedDays.current = true;
+    const ok = await load();
+    if (!ok) setFormError("Couldn't refresh. What you see may be out of date.");
+    else offerKeptEdits();
+  };
+
+  // What differs between the festival as saved now and this copy. It changes nothing.
+  const showTheirVersion = async () => {
+    if (!editingId) return;
+    try {
+      const latest = (await fetchAdminFestival(editingId, scope)) as unknown as EditableFestival;
+      const lines = describeVersionDifferences(latest, form as unknown as EditableFestival);
+      setTheirVersion(lines.length > 0 ? lines : [MANAGE_EDIT_COPY.theirVersionSame]);
+    } catch (err: unknown) {
+      setFormError(mapErrorToUserMessage(err, MANAGE_EDIT_COPY.theirVersionFailed));
+    }
+  };
+
+  // Puts the kept edits back into the form, on top of the version that is saved now.
+  const restoreEdits = () => {
+    if (!editingId) return;
+    const kept = loadEditBackup(backupStorage, editingId);
+    if (kept) updateForm(() => kept.form as FormState);
+    clearEditBackup(backupStorage, editingId);
+    setKeptKind(null);
+    setBanner(null);
+  };
+
+  const dropKeptEdits = () => {
+    if (editingId) clearEditBackup(backupStorage, editingId);
+    setKeptKind(null);
+    setBanner(null);
+  };
+
   // ── Navigation ────────────────────────────────────────────────────────────
   const goBack = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -480,12 +573,13 @@ export default function FestivalEditScreen() {
   }, [router]);
 
   const discardAndLeave = useCallback(() => {
+    if (editingId) clearEditBackup(backupStorage, editingId);
     allowLeave.current = true;
     const action = blockedAction.current;
     blockedAction.current = null;
     if (action) navigation.dispatch(action as never);
     else goBack();
-  }, [navigation, goBack]);
+  }, [navigation, goBack, editingId, backupStorage]);
 
   // Open the dedicated map editor for this festival. The map screen loads the
   // festival by id and persists stage pins + amenities itself, so geo authoring
@@ -497,9 +591,12 @@ export default function FestivalEditScreen() {
         setFormError('Save your changes before you edit the map.');
         return;
       }
-      router.push({ pathname: '/admin/festival-map', params: { id: editingId, ...(stageId ? { stageId } : {}) } });
+      router.push({
+        pathname: '/admin/festival-map',
+        params: { id: editingId, ...(manage ? { scope: 'manage' } : {}), ...(stageId ? { stageId } : {}) },
+      });
     },
-    [router, editingId, touched, setFormError],
+    [router, editingId, touched, setFormError, manage],
   );
 
   // ── Stage editing ─────────────────────────────────────────────────────────
@@ -647,6 +744,8 @@ export default function FestivalEditScreen() {
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     setFormError(null);
+    setKeptKind(null);
+    setTheirVersion(null);
     setShowRequired(true);
     if (!form.name.trim()) {
       setFormError('Festival name is required.');
@@ -731,19 +830,29 @@ export default function FestivalEditScreen() {
 
   // Posts the built payload. `confirmRemovals` is set only after the admin accepted
   // the removal summary, and that path needs a recent password check.
-  const send = async (payload: Record<string, unknown>, confirmRemovals: boolean) => {
+  const send = async (payload: Record<string, unknown>, confirmRemovals: boolean, alertConfirmed = false) => {
     const savedChanges = changes.total;
     let scheduleText = '';
     setSaving(true);
     setIssues(NO_ISSUES);
     try {
       if (editingId) {
+        // A verified organization's save alerts at once: ask first, with the head count of the people it would tell (web AdminFestivals).
+        if (manage && org?.verified && notifyPickers && !confirmRemovals && !alertConfirmed) {
+          const dry = await updateAdminFestival(editingId, { ...payload, notify: true, dryRun: true }, scope);
+          const notice = dry?.scheduleNotice;
+          if (notice?.notified) {
+            setPendingAlert({ payload, text: describeAlertConfirm(notice.people, dry?.runsLeft) });
+            return;
+          }
+        }
         const body = { ...payload, notify: notifyPickers, ...(confirmRemovals ? { confirmRemovals: true } : {}) };
         const run = () => updateAdminFestival(editingId, body, scope);
         const res = confirmRemovals ? await withReauth(run, askReauthPassword) : await run();
         if (confirmRemovals && res === null) return; // password prompt cancelled
         // Saved changes confirm in the banner (scrolled into view and announced); a schedule notice joins that text.
         if (res?.scheduleNotice) scheduleText = describeScheduleNotice(res.scheduleNotice);
+        clearEditBackup(backupStorage, editingId);
       } else {
         const createdFestival = manage
           ? await createManageFestival({ ...payload, organizationId: org?.id })
@@ -773,8 +882,11 @@ export default function FestivalEditScreen() {
     } catch (err: unknown) {
       const summary = removalFromError(err);
       if (manage && editingId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
-        // The form keeps its values; the member reloads when ready (plan-v3 5.9).
+        // The form keeps its values; the edits go to the device first so a reload cannot lose them (plan-v3 5.9).
+        saveEditBackup(backupStorage, editingId, form);
+        setTheirVersion(null);
         setFormError(describeStaleSave(err.details));
+        setKeptKind('stale');
       } else if (summary && manage && orgRole !== 'owner' && orgRole !== 'admin') {
         setFormError(MANAGE_EDIT_COPY.ownerMustConfirm(org?.name ?? 'your organization'));
       } else if (summary) {
@@ -1099,6 +1211,44 @@ export default function FestivalEditScreen() {
               {bannerText}
             </Text>
           ) : null}
+          {keptKind ? (
+            <View style={styles.statusRow}>
+              <AppPressable
+                onPress={() => void (keptKind === 'stale' ? reloadAfterStale() : restoreEdits())}
+                style={styles.locationBtn}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={keptKind === 'stale' ? MANAGE_EDIT_COPY.reload : MANAGE_EDIT_COPY.restoreEdits}
+              >
+                <Text style={styles.locationBtnText}>
+                  {keptKind === 'stale' ? MANAGE_EDIT_COPY.reload : MANAGE_EDIT_COPY.restoreEdits}
+                </Text>
+              </AppPressable>
+              <AppPressable
+                onPress={() => (keptKind === 'stale' ? void showTheirVersion() : dropKeptEdits())}
+                style={styles.locationBtn}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={keptKind === 'stale' ? MANAGE_EDIT_COPY.showTheirVersion : MANAGE_EDIT_COPY.discardKeptEdits}
+              >
+                <Text style={styles.locationBtnText}>
+                  {keptKind === 'stale' ? MANAGE_EDIT_COPY.showTheirVersion : MANAGE_EDIT_COPY.discardKeptEdits}
+                </Text>
+              </AppPressable>
+            </View>
+          ) : null}
+          {keptKind === 'stale' && theirVersion ? (
+            <View style={styles.card}>
+              <Text style={styles.checklistTitle} accessibilityRole="header">
+                {MANAGE_EDIT_COPY.theirVersionTitle}
+              </Text>
+              {theirVersion.map((line) => (
+                <Text key={line} style={styles.emptyHint}>
+                  {line}
+                </Text>
+              ))}
+            </View>
+          ) : null}
 
           {manage && org ? (
             <Text style={styles.emptyHint}>
@@ -1114,6 +1264,7 @@ export default function FestivalEditScreen() {
               canPublish={canPublish}
               checklist={checklist}
               editingId={editingId}
+              festivalName={original?.name.trim() || form.name.trim()}
               goToMapEditor={goToMapEditor}
               publishHint={publishHint}
               setConfirmPublish={setConfirmPublish}
@@ -1125,6 +1276,10 @@ export default function FestivalEditScreen() {
                       isOwner: isOrgOwner(orgRole),
                       submitsForReview,
                       busy,
+                      canWrite: !readOnly,
+                      orgId: org?.id ?? orgId,
+                      verified: org?.verified === true,
+                      orgActive,
                       onWithdraw: () => void doWithdraw(),
                     }
                   : undefined
@@ -1300,6 +1455,18 @@ export default function FestivalEditScreen() {
           if (pending) void send(pending.payload, true);
         }}
         onCancel={() => setPendingRemoval(null)}
+      />
+      <ConfirmDialog
+        visible={pendingAlert !== null}
+        title={MANAGE_EDIT_COPY.alertConfirmTitle}
+        message={pendingAlert?.text ?? ''}
+        confirmLabel={MANAGE_EDIT_COPY.alertConfirmLabel}
+        onConfirm={() => {
+          const pending = pendingAlert;
+          setPendingAlert(null);
+          if (pending) void send(pending.payload, false, true);
+        }}
+        onCancel={() => setPendingAlert(null)}
       />
       <ConfirmDialog
         visible={pendingRemove !== null}

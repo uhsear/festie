@@ -17,12 +17,31 @@ const TOOLS = [
   { label: 'All artists', pathname: '/admin/artists', withId: false },
 ] as const;
 
+/** The organizer's tools: write tools need a member who can write, Announcements an owner of a live festival in an active organization (web AdminFestivals). */
+const canAnnounce = (o: OrganizerStatusProps) => o.isOwner && o.view.state === 'live' && o.orgActive;
+
+function organizerTools(id: string, name: string, o: OrganizerStatusProps) {
+  return [
+    ...(o.canWrite ? [{ label: 'Import lineup', pathname: '/admin/lineup-import', params: { id, scope: 'manage', orgId: o.orgId } }] : []),
+    ...(o.canWrite ? [{ label: 'Edit map', pathname: '/admin/festival-map', params: { id, scope: 'manage' } }] : []),
+    { label: 'Preview', pathname: '/admin/festival-preview', params: { id, scope: 'manage' } },
+    ...(canAnnounce(o)
+      ? [{ label: MANAGE_EDIT_COPY.announcements, pathname: '/admin/festival-announcements', params: { id, scope: 'manage', name, pushAllowed: o.verified ? '1' : '0' } }]
+      : []),
+  ] as const;
+}
+
 /** Organizer mode: the status text of organizerFestivalStatus replaces the admin chip, and Submit for review replaces Publish. */
 interface OrganizerStatusProps {
   view: { state: 'draft' | 'review' | 'changes' | 'live'; chip: string; text: string };
   isOwner: boolean;
   submitsForReview: boolean;
   busy: boolean;
+  /** Not a viewer and the organization is not suspended. */
+  canWrite: boolean;
+  orgId: string | undefined;
+  verified: boolean;
+  orgActive: boolean;
   onWithdraw: () => void;
 }
 
@@ -30,6 +49,8 @@ interface FestivalStatusCardProps {
   canPublish: boolean;
   checklist: ChecklistItem[];
   editingId: string | null;
+  /** The saved festival name, for the Announcements screen. */
+  festivalName: string;
   goToMapEditor: (stageId?: string) => void;
   publishHint: string | null;
   organizer?: OrganizerStatusProps;
@@ -41,6 +62,7 @@ export default function FestivalStatusCard({
   canPublish,
   checklist,
   editingId,
+  festivalName,
   goToMapEditor,
   publishHint,
   organizer,
@@ -106,9 +128,14 @@ export default function FestivalStatusCard({
               <Text style={styles.checkText} accessibilityLabel={`${CHECK_PREFIX[item.status]}: ${item.label}`}>
                 {item.label}
               </Text>
-              {!organizer && item.key === 'sets' && item.status !== 'done' ? (
+              {(!organizer || organizer.canWrite) && item.key === 'sets' && item.status !== 'done' ? (
                 <AppPressable
-                  onPress={() => router.push({ pathname: '/admin/lineup-import', params: { id: editingId } })}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/admin/lineup-import',
+                      params: organizer ? { id: editingId, scope: 'manage', orgId: organizer.orgId } : { id: editingId },
+                    })
+                  }
                   style={styles.locationBtn}
                   activeOpacity={0.7}
                   accessibilityRole="button"
@@ -117,7 +144,7 @@ export default function FestivalStatusCard({
                   <Text style={styles.locationBtnText}>Import lineup</Text>
                 </AppPressable>
               ) : null}
-              {!organizer && item.key === 'pins' && item.status === 'warn' ? (
+              {(!organizer || organizer.canWrite) && item.key === 'pins' && item.status === 'warn' ? (
                 <AppPressable
                   onPress={() => goToMapEditor()}
                   style={styles.locationBtn}
@@ -155,10 +182,20 @@ export default function FestivalStatusCard({
             Tools
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] }}>
-            {TOOLS.map((tool) => (
+            {[...TOOLS, { label: MANAGE_EDIT_COPY.announcements, pathname: '/admin/festival-announcements', withId: true }].map((tool) => (
               <AppPressable
                 key={tool.label}
-                onPress={() => router.push({ pathname: tool.pathname, params: tool.withId ? { id: editingId } : {} })}
+                onPress={() =>
+                  router.push({
+                    pathname: tool.pathname,
+                    params:
+                      tool.pathname === '/admin/festival-announcements'
+                        ? { id: editingId, scope: 'admin', name: festivalName }
+                        : tool.withId
+                          ? { id: editingId }
+                          : {},
+                  })
+                }
                 style={styles.locationBtn}
                 activeOpacity={0.7}
                 accessibilityRole="button"
@@ -168,6 +205,32 @@ export default function FestivalStatusCard({
               </AppPressable>
             ))}
           </View>
+        </View>
+      ) : null}
+      {editingId && organizer ? (
+        <View style={{ gap: t.spacing[2] }}>
+          <Text style={styles.checklistTitle} accessibilityRole="header">
+            {MANAGE_EDIT_COPY.toolsTitle}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] }}>
+            {organizerTools(editingId, festivalName, organizer).map((tool) => (
+              <AppPressable
+                key={tool.label}
+                onPress={() => router.push({ pathname: tool.pathname, params: tool.params })}
+                style={styles.locationBtn}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={tool.label}
+              >
+                <Text style={styles.locationBtnText}>{tool.label}</Text>
+              </AppPressable>
+            ))}
+          </View>
+          {canAnnounce(organizer) ? null : (
+            <Text style={styles.emptyHint}>
+              {organizer.isOwner ? MANAGE_EDIT_COPY.announcementsLockedOwner : MANAGE_EDIT_COPY.announcementsLockedMember}
+            </Text>
+          )}
         </View>
       ) : null}
     </View>

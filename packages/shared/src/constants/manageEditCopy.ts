@@ -22,4 +22,18 @@ export const MANAGE_EDIT_COPY = {
   chooseOrg: 'Choose the organization this festival belongs to.',
   ownerMustConfirm: (orgName: string) =>
     `Attendees already picked these sets. An owner of ${orgName} must confirm the removal.`,
+  toolsTitle: 'Tools',
+  announcements: 'Announcements',
+  announcementsLockedOwner: 'Announcements unlock once the festival is live and your organization is active.',
+  announcementsLockedMember: 'Only an owner of your organization can send announcements.',
+  alertConfirmTitle: 'Tell people about this change?',
+  alertConfirmLabel: 'Save and tell them',
+  reload: 'Reload',
+  showTheirVersion: 'Show their version',
+  theirVersionTitle: 'Their version compared with yours',
+  theirVersionSame: 'Their version matches your copy.',
+  theirVersionFailed: "Couldn't load their version. Try again.",
+  restoreEdits: 'Restore my edits',
+  discardKeptEdits: 'Discard them',
+  keptEdits: (at?: string) => `Your edits${at ? ` from ${at}` : ''} were kept on this device when someone else saved first.`,
 } as const;
