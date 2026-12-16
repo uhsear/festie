@@ -3,6 +3,7 @@ import { Check, Download } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import {
   festivalPhase,
   offlineActionLabel,
@@ -56,7 +57,7 @@ function Chip({
 
   const label =
     summary.overall === 'partial' && summary.hasError
-      ? 'Offline download incomplete · Retry'
+      ? `Offline download incomplete · ${RETRY_LABEL}`
       : summary.overall === 'partial'
         ? offlineStatusLabel(summary, undefined, hasMap)
         : isDownloading || summary.overall === 'syncing'

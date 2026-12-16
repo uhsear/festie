@@ -2,6 +2,7 @@ import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { offlineActionLabel, offlineStatusLabel } from '@festie/shared/utils';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import { useOfflinePackReminder } from '../hooks/useOfflinePackReminder';
@@ -41,7 +42,7 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
   const label = offlineBlocked
     ? offlineActionLabel(summary, true)
     : failed
-      ? 'Offline download incomplete · Retry'
+      ? `Offline download incomplete · ${RETRY_LABEL}`
       : offlineStatusLabel(summary, undefined, hasMap);
   const a11yLabel =
     overall === 'partial' && summary.pending.length && !offlineBlocked ? `${label}. Not saved yet: ${summary.pending.join(', ')}` : label;

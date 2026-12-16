@@ -809,7 +809,7 @@ export default function CrewMeetingPoints({
             style={styles.iconButton}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="Retry loading past meeting points"
+            accessibilityLabel={`${RETRY_LABEL}: load past meeting points`}
           >
             <Text style={styles.toggleTitle}>{RETRY_LABEL}</Text>
           </AppPressable>

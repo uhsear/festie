@@ -135,7 +135,7 @@ describe('OfflineStatusChip', () => {
   it('shows a retry button when a step failed', () => {
     setHook('partial', { hasError: true });
     render(<OfflineStatusChip />);
-    fireEvent.click(screen.getByRole('button', { name: 'Offline download incomplete · Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Offline download incomplete · Try again' }));
     expect(h.download).toHaveBeenCalledTimes(1);
   });
 
