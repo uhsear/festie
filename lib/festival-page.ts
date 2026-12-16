@@ -241,7 +241,7 @@ function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: 
 
 // Share sources a visitor may carry through the CTA into sign-up counts. Any other value
 // falls back to 'festival-page', so a forged link cannot mint new tags in signup_ref_counts.
-const FESTIVAL_PAGE_REFS = new Set(['share-festival', 'share-wrap', 'share-picks', 'crew-invite']);
+const FESTIVAL_PAGE_REFS = new Set(['share-festival', 'share-wrap', 'share-picks', 'crew-invite', 'discord']);
 
 /** The incoming ?ref= when it is allow-listed, else `fallback`. */
 function festivalPageRef(ref: unknown, fallback = 'festival-page'): string {
@@ -269,6 +269,7 @@ export function renderFestivalPage({
   // In-page links stay relative so they keep the origin the visitor is on (and its session); the tags carry the public origin.
   const appUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref)}`;
   // Keeps a share tag so the follow sign-up credits the share; untagged visitors count as festival-page-follow.
+  const openInAppUrl = `festie://f/${encodeURIComponent(slug)}`;
   const followUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref, 'festival-page-follow')}`;
   const hasSets = (festival.days || []).some((day: any) => (day?.sets || []).length > 0);
   const stageCount = ((festival.stages || []) as any[]).length;
@@ -314,7 +315,7 @@ export function renderFestivalPage({
       : '';
   // Always open: the lineup is the page's content, and closed details hide it from phones and crawlers.
   const daysHtml = dayCards.length
-    ? `<details class="fp-full" open><summary>Full lineup</summary><div class="fp-days">
+    ? `<details class="fp-full" id="lineup" open><summary>Full lineup</summary><div class="fp-days">
     ${dayCards.join('\n    ')}
     </div></details>`
     : `<section class="fp-section"><p class="fp-empty">${archived ? 'No lineup was recorded for this festival.' : "The lineup isn't out yet."}</p></section>`;
@@ -340,6 +341,7 @@ export function renderFestivalPage({
   <meta property="og:image:alt" content="${escapeHtml(ogAlt)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${escapeHtml(ogUrl)}">
+  <meta name="apple-itunes-app" content="app-id=6776245156, app-argument=${escapeHtml(pageUrl)}">
   <link rel="canonical" href="${escapeHtml(pageUrl)}">
   <script type="application/ld+json">${buildEventJsonLd(festival, { shareUrl: pageUrl, ogUrl, description })}</script>
   <style>${designCss}
@@ -356,10 +358,12 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
   archived
     ? `      <p class="fp-ended">This festival has ended. The lineup stays here as a record.</p>
       <a class="ds-cta" href="${escapeHtml(appUrl)}">See it in Festie</a>
+      <p class="fp-hint"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
 `
     : `      <a class="ds-cta" href="${escapeHtml(appUrl)}">Plan your days in Festie</a>
       <p class="fp-hint">Pick sets, see clashes and plan with your crew. You can start without an account.</p>
       <p class="fp-hint"><a class="fp-link" href="${escapeHtml(followUrl)}">Get alerts (free account)</a></p>
+      <p class="fp-hint"><a class="fp-link" href="${escapeHtml(openInAppUrl)}">Open in app</a></p>
 `}      <p class="fp-hint">${escapeHtml(festivalTimeZoneLine(festival))}</p>
     </header>
     <main>
