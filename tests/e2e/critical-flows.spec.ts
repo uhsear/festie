@@ -130,7 +130,6 @@ test.describe('critical flows', () => {
       await watcherPage.getByRole('button', { name: 'Join crew', exact: true }).click();
       await expect(watcherPage).toHaveURL(/\/crew\?tab=members/);
       await watcherPage.goto(`${app.baseUrl}/crew?tab=find`);
-      const mainBefore = await watcherPage.locator('#main-content').boundingBox();
 
       await page.goto(`${app.baseUrl}/crew?tab=find`);
       await page.getByRole('button', { name: 'Send SOS', exact: true }).press('Enter');
@@ -139,8 +138,16 @@ test.describe('critical flows', () => {
 
       const alert = watcherPage.getByTestId('sos-banner').filter({ hasText: `${raiser} raised an SOS` });
       await expect(alert).toBeVisible({ timeout: 30_000 });
-      // The banner floats over the page, so its arrival moves nothing below it.
-      expect(await watcherPage.locator('#main-content').boundingBox()).toEqual(mainBefore);
+      // The banner owns a 48px slot from its first render (#1037), so the page sits below it
+      // and shrinking to the pill moves nothing. Its arrival does reflow the page: it takes
+      // the banner slot, and a higher-priority banner such as "Confirm your email" yields.
+      const slot = await alert.boundingBox();
+      const mainFull = await watcherPage.locator('#main-content').boundingBox();
+      expect(mainFull!.y).toBeGreaterThanOrEqual(slot!.y + slot!.height);
+      await expect
+        .poll(async () => (await alert.getByRole('button').boundingBox())?.width, { timeout: 15_000 })
+        .toBeLessThan(100);
+      expect(await watcherPage.locator('#main-content').boundingBox()).toEqual(mainFull);
 
       // The banner may cover the page only while it flashes: once it shrinks to a pill,
       // the festival picker under it must take a click for as long as the SOS lasts.
@@ -171,7 +178,7 @@ test.describe('critical flows', () => {
     await page.getByLabel('Amount').fill('42.50');
 
     await page.context().setOffline(true);
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Add expense', exact: true }).click();
 
     await expect(page.getByText(description)).toBeVisible();
     await expect(page.getByText('Not sent yet')).toBeVisible();
@@ -202,7 +209,7 @@ test.describe('critical flows', () => {
       await page.getByLabel('Amount').fill('10');
 
       await page.context().setOffline(true);
-      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await page.getByRole('button', { name: 'Add expense', exact: true }).click();
       await expect(page.getByText(description)).toBeVisible();
       await expect(page.getByText('Not sent yet')).toBeVisible();
 
