@@ -7,7 +7,9 @@ const h = vi.hoisted(() => ({
   setRaising: vi.fn(),
   raiseSos: vi.fn(),
   sosErrorMessage: vi.fn(),
+  resolveSeedPosition: vi.fn(),
   resolveSosPosition: vi.fn(),
+  updateSosLocation: vi.fn(),
 }));
 
 // No React renderer in this node harness: the hooks collapse to plain values so
@@ -24,14 +26,18 @@ vi.mock('expo-location', () => ({
   getLastKnownPositionAsync: vi.fn(),
   getCurrentPositionAsync: vi.fn(),
 }));
-vi.mock('@festie/shared/services', () => ({ raiseSos: h.raiseSos, sosErrorMessage: h.sosErrorMessage }));
+vi.mock('@festie/shared/services', () => ({
+  raiseSos: h.raiseSos,
+  updateSosLocation: h.updateSosLocation,
+  sosErrorMessage: h.sosErrorMessage,
+}));
 vi.mock('@festie/shared/stores', () => ({ useUIStore: { getState: () => ({ showToast: h.showToast }) } }));
-vi.mock('./sosPosition', () => ({ resolveSosPosition: h.resolveSosPosition }));
+vi.mock('./sosPosition', () => ({ resolveSeedPosition: h.resolveSeedPosition, resolveSosPosition: h.resolveSosPosition }));
 vi.mock('./useHaptics', () => ({ useHaptics: () => ({ heavy: h.heavy }) }));
 
 const { useSosRaise } = await import('./useSosRaise');
 
-const fix = { latitude: 1, longitude: 2, accuracy: 5 };
+const fix = { lat: 1, lng: 2, accuracy: 5, capturedAt: '2026-06-06T12:00:00.000Z' };
 type Button = { text: string; style?: string; onPress?: () => void };
 const sendButton = (call = 0): Button => (h.alert.mock.calls[call]![2] as Button[]).find((b) => b.text === 'Send SOS')!;
 const settled = () => vi.waitFor(() => expect(h.setRaising).toHaveBeenLastCalledWith(false));
@@ -40,6 +46,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.raiseSos.mockResolvedValue(undefined);
   h.sosErrorMessage.mockReturnValue('send failed');
+  h.updateSosLocation.mockResolvedValue(undefined);
+  h.resolveSeedPosition.mockResolvedValue(fix);
   h.resolveSosPosition.mockResolvedValue(fix);
 });
 
@@ -59,28 +67,28 @@ describe('useSosRaise', () => {
     expect(h.raiseSos).not.toHaveBeenCalled();
   });
 
-  it('raises with the resolved position, buzzes, and toasts success', async () => {
+  it('raises with the cached seed, buzzes, and toasts that the location is being added', async () => {
     useSosRaise('c1').confirmRaise();
     sendButton().onPress!();
     await settled();
     expect(h.heavy).toHaveBeenCalledTimes(1);
     expect(h.raiseSos).toHaveBeenCalledWith('c1', { position: fix });
-    expect(h.showToast).toHaveBeenCalledWith('SOS sent to your crew', { kind: 'success' });
+    expect(h.showToast).toHaveBeenCalledWith('SOS sent. Adding your location…', { kind: 'success' });
     expect(h.setRaising.mock.calls).toEqual([[true], [false]]);
   });
 
-  it('still raises, without a position, and says so when no fix is available', async () => {
+  it('still raises at once, without a position, when there is no cached fix', async () => {
+    h.resolveSeedPosition.mockResolvedValue(undefined);
     h.resolveSosPosition.mockResolvedValue(undefined);
     useSosRaise('c1').confirmRaise();
     sendButton().onPress!();
     await settled();
     expect(h.raiseSos).toHaveBeenCalledWith('c1', {});
-    expect(h.alert).toHaveBeenLastCalledWith('SOS sent without your location', expect.any(String));
-    expect(h.showToast).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(h.alert).toHaveBeenLastCalledWith('SOS sent without your location', expect.any(String)));
   });
 
-  it('still raises when location resolution throws', async () => {
-    h.resolveSosPosition.mockRejectedValue(new Error('gps'));
+  it('still raises when the seed lookup throws', async () => {
+    h.resolveSeedPosition.mockRejectedValue(new Error('gps'));
     useSosRaise('c1').confirmRaise();
     sendButton().onPress!();
     await settled();

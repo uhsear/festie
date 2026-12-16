@@ -236,6 +236,13 @@ export interface SosRaisedPayload extends VersionedPayload {
   raisedAt: string;
 }
 
+/** server→client: emitted by POST /crews/:crewId/sos/location when the raiser's fix arrives after the SOS. */
+export interface SosLocationPayload extends VersionedPayload {
+  crewId: string;
+  userId: string;
+  position: NonNullable<SosRaisedPayload['position']>;
+}
+
 /** Server to crew room: the full list of members who have seen one raiser's SOS. */
 export interface SosSeenPayload extends VersionedPayload {
   crewId: string;
@@ -315,6 +322,7 @@ export interface ServerToClientEvents {
   'sos:raised': (data: SosRaisedPayload) => void;
   'sos:cleared': (data: SosClearedPayload) => void;
   'sos:seen': (data: SosSeenPayload) => void;
+  'sos:location': (data: SosLocationPayload) => void;
 
   // Identity
   'profile:identity': (data: { festivalId: string; profileId: string; username: string; name?: string | null; avatarUrl?: string }) => void;

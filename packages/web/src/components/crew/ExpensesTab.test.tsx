@@ -110,7 +110,7 @@ describe('ExpensesTab', () => {
     vi.spyOn(api, 'get').mockRejectedValue(new Error('boom'));
     setup();
     expect(await screen.findByText("Couldn't load expenses")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('does not guess a currency when the settlement plan fails to load', async () => {
@@ -121,7 +121,7 @@ describe('ExpensesTab', () => {
     setup();
     expect(await screen.findByText("Couldn't load the crew currency")).toBeInTheDocument();
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('says the device is offline when the load fails on a network error', async () => {

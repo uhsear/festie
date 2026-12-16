@@ -1,16 +1,23 @@
 import { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import * as Location from 'expo-location';
-import { raiseSos, sosErrorMessage, type SosPosition } from '@festie/shared/services';
+import { raiseSos, sosErrorMessage, updateSosLocation, type SosPosition } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores';
-import { resolveSosPosition } from './sosPosition';
+import { resolveSeedPosition, resolveSosPosition } from './sosPosition';
 import { useHaptics } from './useHaptics';
 
+const locationApi = {
+  requestPermission: async () => (await Location.requestForegroundPermissionsAsync()).granted,
+  getLastKnown: () => Location.getLastKnownPositionAsync(),
+  getCurrent: () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+};
+
 /**
- * Confirm-gated SOS raise, shared by the Crew tab, the map and Find. The
- * location fix is bounded: each step (permission, cached last-known seed, fresh
- * reading) has its own timeout and the seed is the fallback, so a slow or denied
- * GPS never delays the alert. SOS is online-only; a failed send is surfaced, never queued.
+ * Confirm-gated SOS raise, shared by the Crew tab, the map and Find. The alert goes
+ * out at once (owner decision R4-124): only a cached last-known fix that resolves
+ * within ~1 s rides along. The permission prompt and the fresh reading then run in
+ * the background and follow as a location update, so a slow or denied GPS never
+ * delays the alert. SOS is online-only; a failed send is surfaced, never queued.
  */
 export function useSosRaise(crewId: string | null) {
   const haptics = useHaptics();
@@ -18,42 +25,57 @@ export function useSosRaise(crewId: string | null) {
   // The state is a stale closure for two confirms back to back; the ref is not.
   const inFlight = useRef(false);
 
+  // Runs after the SOS is sent. The permission prompt gets a long budget (a first-time
+  // user may take a while); a fresh fix that never arrives falls back to the seed.
+  const addLocation = useCallback(async (id: string, sent?: SosPosition) => {
+    const { showToast } = useUIStore.getState();
+    let fix: SosPosition | undefined;
+    try {
+      fix = await resolveSosPosition(locationApi, { permissionMs: 30000, seedMs: 1000, freshMs: 4000 });
+    } catch {
+      fix = undefined;
+    }
+    if (!fix) {
+      // A cached fix already went with the alert; only a missing location needs words.
+      if (!sent) {
+        Alert.alert('SOS sent without your location', 'We could not get a location fix. Your crew was alerted; tell them where you are.');
+      }
+      return;
+    }
+    if (fix.capturedAt === sent?.capturedAt) return;
+    try {
+      await updateSosLocation(id, fix);
+      showToast('Location added to your SOS', { kind: 'success' });
+    } catch {
+      if (!sent) {
+        Alert.alert('SOS sent without your location', 'We could not add your location. Your crew was alerted; tell them where you are.');
+      }
+    }
+  }, []);
+
   const doRaise = useCallback(async () => {
     if (!crewId || inFlight.current) return;
     inFlight.current = true;
     setRaising(true);
     haptics.heavy();
-    let position: SosPosition | undefined;
+    let seed: SosPosition | undefined;
     try {
-      // The permission prompt gets a long budget (a first-time user may take a
-      // while); the cached seed and the fresh read are short and independent,
-      // so a hung fresh read still falls back to the seed.
-      position = await resolveSosPosition(
-        {
-          requestPermission: async () => (await Location.requestForegroundPermissionsAsync()).granted,
-          getLastKnown: () => Location.getLastKnownPositionAsync(),
-          getCurrent: () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-        },
-        { permissionMs: 30000, seedMs: 1000, freshMs: 4000 },
-      );
+      seed = await resolveSeedPosition(locationApi, 1000);
     } catch {
-      // No location — still raise the SOS (the alert + push are the priority).
+      // No cached fix: the alert still goes out at once.
     }
     try {
-      await raiseSos(crewId, position ? { position } : {});
+      await raiseSos(crewId, seed ? { position: seed } : {});
       // The sos:raised broadcast populates the banner for the whole crew (incl. us).
-      if (position) {
-        useUIStore.getState().showToast('SOS sent to your crew', { kind: 'success' });
-      } else {
-        Alert.alert('SOS sent without your location', 'We could not get a location fix. Your crew was alerted; tell them where you are.');
-      }
+      useUIStore.getState().showToast('SOS sent. Adding your location…', { kind: 'success' });
+      void addLocation(crewId, seed);
     } catch (err) {
       Alert.alert('SOS not sent', sosErrorMessage(err, 'send'));
     } finally {
       inFlight.current = false;
       setRaising(false);
     }
-  }, [crewId, haptics]);
+  }, [crewId, haptics, addLocation]);
 
   // A native system alert on purpose, not a token-styled dialog: the OS owns its focus and screen-reader
   // announcement, scales with system text and contrast settings, and cannot be covered by an app overlay.

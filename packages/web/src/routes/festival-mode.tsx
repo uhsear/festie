@@ -270,7 +270,7 @@ function FestivalModeViewInner() {
         {crewSlot || (crew && !after) ? (
           <div className="flex flex-col gap-6 lg:col-start-2 lg:row-start-1 lg:row-span-4">
             {crewSlot}
-            {crew && !after && <MeetNowCard meet={meet} nowMs={nowMs} timeZone={timeZone} onOpenMeet={goCrew} />}
+            {crew && !after && <MeetNowCard meet={meet} nowMs={nowMs} timeZone={timeZone} onOpenMeet={() => navigate({ to: '/crew', search: { tab: 'find', ...(meet?.id ? { mp: meet.id } : {}) } })} />}
           </div>
         ) : null}
         {liveNow ? null : upNextEl}

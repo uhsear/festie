@@ -1,5 +1,6 @@
 import { api } from './api';
 import { buildFestivalPageUrl } from '../utils/links';
+import { formatFestivalDateRange } from '../utils/format';
 import type { ChecklistItem } from '../utils/festivalAdmin';
 import type { AdminArtist, AdminArtistRow, ArtistChanges, ArtistMatchResult } from './adminArtists';
 import type { ArtistSuggestionChanges } from './adminArtistSuggestions';
@@ -33,6 +34,9 @@ export interface ManageFestival {
   publishRequestedAt: string | null;
   publishReviewNote: string | null;
   updatedAt: string;
+  /** The first and last dated day, as YYYY-MM-DD, or null while no day has a date. Absent on an older server. */
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 const festivalPath = (id: string) => `/manage/festivals/${encodeURIComponent(id)}`;
@@ -86,6 +90,10 @@ export function organizerFestivalStatus(f: StatusInput, origin?: string): Organi
   }
   return { state: 'draft', chip: 'Draft', text: 'Only your team and Festie can see it.' };
 }
+
+/** The date line of a festival row: "May 1 – May 2, 2026", or "Dates not set" while no day has a date. */
+export const organizerFestivalDates = (f: { startDate?: string | null; endDate?: string | null }) =>
+  formatFestivalDateRange(f.startDate, f.endDate) ?? 'Dates not set';
 
 /** The public link of a live festival, or null for a festival without a slug. */
 export const organizerPublicLink = (slug: string | null | undefined, origin?: string) =>

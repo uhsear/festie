@@ -20,7 +20,7 @@ describe('admin screens', () => {
 
   it('the root layout blocks non-admins from the admin segment', () => {
     const layout = readFileSync(join(here, '..', '_layout.tsx'), 'utf8');
-    expect(layout).toContain("seg[0] === 'admin' && !!user && !isAdmin");
+    expect(layout).toContain('isAdminRouteBlocked(seg, scope, isAdmin, !!user)');
   });
 
   it('crews names each button per crew and falls back to the user id', () => {

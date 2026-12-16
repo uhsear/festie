@@ -98,7 +98,7 @@ describe('PendingSyncSheet', () => {
   it('names each row in its Retry and Dismiss buttons', () => {
     setStoreState([item({ clientId: 'a', label: 'Add meeting point: Doomed one' }), item({ clientId: 'b', label: 'Update picks' })]);
     render(<PendingSyncSheet onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Retry Add meeting point: Doomed one' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again Add meeting point: Doomed one' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dismiss Update picks' })).toBeInTheDocument();
   });
 
@@ -128,7 +128,7 @@ describe('PendingSyncSheet', () => {
     const processQueue = vi.fn().mockResolvedValue(undefined);
     setStoreState([item({ clientId: 'abc', url: '/crews/x/polls', method: 'POST' })]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue });
-    await user.click(screen.getByText('Retry'));
+    await user.click(screen.getByText('Try again'));
     expect(queueMutation).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'api', clientId: 'abc', url: '/crews/x/polls', method: 'POST' }),
     );
@@ -143,7 +143,7 @@ describe('PendingSyncSheet', () => {
     const queueMutation = vi.fn().mockRejectedValue(new Error('quota'));
     setStoreState([item({ clientId: 'abc' })]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn() });
-    await user.click(screen.getByText('Retry'));
+    await user.click(screen.getByText('Try again'));
     expect(forgetFailed).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(expect.stringMatching(/stays in the list/), 'error', 5000);
   });
@@ -155,7 +155,7 @@ describe('PendingSyncSheet', () => {
       queueMutation: vi.fn().mockResolvedValue('abc'),
       processQueue: vi.fn().mockResolvedValue(undefined),
     });
-    await user.click(screen.getByText('Retry'));
+    await user.click(screen.getByText('Try again'));
     expect(toast).toHaveBeenCalledWith("Queued. It will send when you're back online.", 'info');
   });
 
@@ -164,7 +164,7 @@ describe('PendingSyncSheet', () => {
     const queueMutation = vi.fn().mockResolvedValue('abc');
     setStoreState([{ ...item({ clientId: 'abc' }), idempotencyKey: 'old-key', maybeSent: true } as FailedSyncItem]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn().mockResolvedValue(undefined) });
-    await user.click(screen.getByText('Retry'));
+    await user.click(screen.getByText('Try again'));
     expect(queueMutation.mock.calls[0]![0]).toMatchObject({ idempotencyKey: 'old-key', maybeSent: true });
   });
 
@@ -173,7 +173,7 @@ describe('PendingSyncSheet', () => {
     const queueMutation = vi.fn().mockResolvedValue('abc');
     setStoreState([item({ clientId: 'abc' })]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn().mockResolvedValue(undefined) });
-    await user.click(screen.getByText('Retry'));
+    await user.click(screen.getByText('Try again'));
     const key = queueMutation.mock.calls[0]![0].idempotencyKey as string;
     expect(key).toBeTruthy();
   });
@@ -199,7 +199,7 @@ describe('PendingSyncSheet', () => {
     expect(dismissAllFailed).toHaveBeenCalled();
   });
 
-  it('keeps the sheet open while Retry all is in flight, even once the list empties', async () => {
+  it('keeps the sheet open while Try again for all is in flight, even once the list empties', async () => {
     const user = userEvent.setup();
     const finishers: Array<() => void> = [];
     const processQueue = vi.fn(() => new Promise<void>((resolve) => finishers.push(resolve)));
@@ -207,7 +207,7 @@ describe('PendingSyncSheet', () => {
     const onClose = vi.fn();
     setStoreState([item({ clientId: 'a' }), item({ clientId: 'b' })]);
     const { rerender } = renderWithQueue(<PendingSyncSheet onClose={onClose} />, queue);
-    await user.click(screen.getByText('Retry all'));
+    await user.click(screen.getByText('Try again for all'));
     setStoreState([]);
     rerender(<OfflineQueueContext.Provider value={queue}><PendingSyncSheet onClose={onClose} /></OfflineQueueContext.Provider>);
     expect(onClose).not.toHaveBeenCalled();
@@ -220,7 +220,7 @@ describe('PendingSyncSheet', () => {
     const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
     setStoreState([item({ clientId: 'a' })]);
     const { rerender } = renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
-    await user.click(screen.getByText('Retry all'));
+    await user.click(screen.getByText('Try again for all'));
     setStoreState([]);
     rerender(<OfflineQueueContext.Provider value={queue}><PendingSyncSheet onClose={vi.fn()} /></OfflineQueueContext.Provider>);
     expect(screen.getByText('Retrying your changes')).toBeTruthy();
@@ -234,15 +234,15 @@ describe('PendingSyncSheet', () => {
     const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
     setStoreState([item({ clientId: 'a', label: 'Add poll' }), item({ clientId: 'b', label: 'Add note' })]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
-    await user.click(screen.getByRole('button', { name: 'Retry Add poll' }));
+    await user.click(screen.getByRole('button', { name: 'Try again Add poll' }));
     const busy = screen.getByRole('button', { name: 'Retrying Add poll' });
     expect(busy).toHaveTextContent('Retrying…');
     expect(busy).toHaveAttribute('aria-busy', 'true');
     // One of two rows: the footer must not claim every change is retrying.
-    expect(screen.getByRole('button', { name: 'Retry all' })).toHaveTextContent('Retry all');
+    expect(screen.getByRole('button', { name: 'Try again for all' })).toHaveTextContent('Try again for all');
     expect(screen.getByRole('button', { name: 'Dismiss all' })).toHaveAttribute('aria-disabled', 'true');
-    const other = screen.getByRole('button', { name: 'Retry Add note' });
-    expect(other).toHaveTextContent('Retry');
+    const other = screen.getByRole('button', { name: 'Try again Add note' });
+    expect(other).toHaveTextContent('Try again');
     expect(other).not.toHaveTextContent('Retrying');
     expect(other).toHaveAttribute('aria-disabled', 'true');
   });
@@ -252,7 +252,7 @@ describe('PendingSyncSheet', () => {
     const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
     setStoreState([item({ clientId: 'a', label: 'Add poll' }), item({ clientId: 'b', label: 'Add note' })]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
-    await user.click(screen.getByRole('button', { name: 'Retry Add poll' }));
+    await user.click(screen.getByRole('button', { name: 'Try again Add poll' }));
     const busy = screen.getByRole('button', { name: 'Dismiss Add poll' });
     expect(busy).toHaveAttribute('aria-disabled', 'true');
     await user.click(busy);

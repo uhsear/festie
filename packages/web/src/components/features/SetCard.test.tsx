@@ -743,7 +743,7 @@ describe('SetCard', () => {
       render(<SetCard {...defaultProps} />);
       expect(screen.getByText('Pick not saved.')).toBeInTheDocument();
       expect(screen.getAllByRole('status').some((el) => /^Pick not saved for .+\.$/.test(el.textContent ?? ''))).toBe(true);
-      await userEvent.click(screen.getByRole('button', { name: /^Retry saving your pick for / }));
+      await userEvent.click(screen.getByRole('button', { name: /^Try again: save your pick for / }));
       expect(pickSyncMock.retry).toHaveBeenCalledTimes(1);
       expect(screen.getAllByRole('status').some((el) => /^Still not saved for /.test(el.textContent ?? ''))).toBe(true);
     });

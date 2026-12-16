@@ -5,17 +5,30 @@
  * Link-preview images (og:image) for the public share and festival pages: 1200x630
  * SVGs that routes/share.ts and routes/pages.ts convert to PNG with sharp.
  *
- * The lockup is drawn from the shared brand paths (packages/shared/src/brand), so the brand needs no
- * server font. Festival names, dates and artist names are live text in the server's sans font:
- * outlining arbitrary text needs a bundled font file, and a font change on the production host is
- * an owner decision.
+ * The lockup is drawn from the shared brand paths (packages/shared/src/brand). Festival names, dates
+ * and artist names are live text in the fonts bundled under assets/og-fonts (Noto Sans, Noto Sans SC,
+ * Noto Emoji), so Latin, CJK and emoji draw the same on every host. Lines are measured with sharp
+ * and shrunk to fit the margins.
  */
 
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import { escapeHtml } from './sanitize.js';
 import { festieLockupHorizontalLayers } from '../../packages/shared/src/brand/festieLockup';
 import { colors } from '../../packages/shared/src/tokens/colors';
 import { posterBand } from '../../packages/shared/src/utils/festivalTint';
 import { festivalStartMinutes } from '../time-zone.js';
+
+// Point fontconfig at the bundled fonts before sharp renders its first text. The helper sits two
+// folders below the repo root under tsx and one below it in the dist/server.js bundle.
+const fontsConf = ['../../assets/og-fonts/fonts.conf', '../assets/og-fonts/fonts.conf']
+  .map((rel) => fileURLToPath(new URL(rel, import.meta.url)))
+  .find((candidate) => existsSync(candidate));
+if (fontsConf) process.env.FONTCONFIG_FILE = fontsConf;
+
+/** Latin first, then CJK, then emoji: the fallback order for every glyph. */
+const FONT_FAMILY = 'Noto Sans, Noto Sans SC, Noto Emoji';
 
 const OG_WIDTH = 1200;
 const OG_HEIGHT = 630;
@@ -43,20 +56,34 @@ function truncate(value: string, max: number) {
   return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
 }
 
-const text = (x: number, y: number, size: number, fill: string, value: string, weight = 400, anchor = 'start', squeezeTo?: number) =>
-  `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="sans-serif" font-size="${size}" font-weight="${weight}" fill="${fill}"${squeezeTo ? ` textLength="${squeezeTo}" lengthAdjust="spacingAndGlyphs"` : ''}>${escapeHtml(value)}</text>`;
-
 /** Room for text between the margins. */
 const USABLE_WIDTH = OG_WIDTH - 2 * MARGIN;
 
-/**
- * The width to squeeze `value` into when a rough bold-sans estimate says it would run past the
- * margins, else undefined. Capitals and wide glyphs count heavier than lower case.
- * shortcut: an estimate, not a measurement (no font file on the server); bundle a font to measure.
- */
-function fitWidth(value: string, size: number, indent = 0): number | undefined {
-  const em = [...value].reduce((sum, ch) => sum + (/[A-Z0-9WM@%&]|[^\u0020-\u024f]/.test(ch) ? 0.76 : ch === ' ' ? 0.3 : 0.58), 0);
-  return em * size > USABLE_WIDTH - indent ? USABLE_WIDTH - indent : undefined;
+const MEASURE_CACHE_MAX = 500;
+const measureCache = new Map<string, number>();
+
+/** Ink width in px of `value` drawn alone at `size`, read from the trimmed render. */
+async function measureWidth(value: string, size: number, weight: number): Promise<number> {
+  if (value.trim() === '') return 0;
+  const key = `${size}|${weight}|${value}`;
+  const hit = measureCache.get(key);
+  if (hit !== undefined) return hit;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH * 4}" height="${size * 2}">` +
+    `<rect width="100%" height="100%" fill="#fff"/>` +
+    `<text x="${size}" y="${size * 1.4}" font-family="${FONT_FAMILY}" font-size="${size}" font-weight="${weight}" fill="#000">${escapeHtml(value)}</text></svg>`;
+  const { info } = await sharp(Buffer.from(svg)).trim().toBuffer({ resolveWithObject: true });
+  if (measureCache.size >= MEASURE_CACHE_MAX) measureCache.delete(measureCache.keys().next().value!);
+  measureCache.set(key, info.width);
+  return info.width;
+}
+
+/** One text line. The font size drops from `size` only when the measured width passes `maxWidth`. */
+async function text(x: number, y: number, size: number, fill: string, value: string, weight = 400, anchor = 'start', maxWidth = USABLE_WIDTH) {
+  const width = await measureWidth(value, size, weight);
+  // 1% headroom covers hinting differences between sizes.
+  const fitted = width > maxWidth ? Math.max(8, Math.floor((size * maxWidth * 0.99) / width)) : size;
+  return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${FONT_FAMILY}" font-size="${fitted}" font-weight="${weight}" fill="${fill}">${escapeHtml(value)}</text>`;
 }
 
 /** Horizontal lockup (the Trail F mark, then "ESTIE") from the shared path data, drawn `height` px tall. */
@@ -84,33 +111,32 @@ const headlineSize = (name: string) => ([...name].length <= 16 ? 84 : [...name].
  * Aqua only: the plan card never carries the festival hue. Every text value is escaped;
  * escapeHtml's entities are valid XML.
  */
-export function buildShareOgSvg(input: ShareOgInput): string {
+export async function buildShareOgSvg(input: ShareOgInput): Promise<string> {
   const festivalName = truncate(input.festivalName, 32);
   const userLine = `${truncate(input.username, 24)}'s picks`;
   const lines = [
     lockup(MARGIN, 52, 56),
     `<rect x="0" y="0" width="8" height="${OG_HEIGHT}" fill="${colors.accent.aqua}"/>`,
-    text(MARGIN, 172, 54, colors.text.primary, festivalName, 700, 'start', fitWidth(festivalName, 54)),
-    text(MARGIN, 220, 30, colors.text.secondary, userLine, 400, 'start', fitWidth(userLine, 30)),
+    await text(MARGIN, 172, 54, colors.text.primary, festivalName, 700),
+    await text(MARGIN, 220, 30, colors.text.secondary, userLine, 400),
   ];
   // pickOgArtists lists Must See first, so the first `must` rows are the Must picks.
   let y = 296;
-  input.artists.slice(0, 5).forEach((artist, i) => {
+  for (const [i, artist] of input.artists.slice(0, 5).entries()) {
     const isMust = i < input.must;
     const size = isMust ? 46 : 32;
     const dot = isMust ? colors.priority.must : colors.priority.want;
     lines.push(`<circle cx="${MARGIN + 10}" cy="${y - size * 0.32}" r="${isMust ? 9 : 6}" fill="${dot}"/>`);
     const row = truncate(artist, 28);
-    lines.push(
-      text(MARGIN + 36, y, size, isMust ? colors.text.primary : colors.text.secondary, row, isMust ? 700 : 500, 'start', fitWidth(row, size, 36)),
-    );
+    lines.push(await text(MARGIN + 36, y, size, isMust ? colors.text.primary : colors.text.secondary, row, isMust ? 700 : 500, 'start', USABLE_WIDTH - 36));
     y += isMust ? 58 : 46;
-  });
-  if (input.total === 0) lines.push(text(MARGIN, 296, 40, colors.text.secondary, 'No picks yet', 500));
-  if (input.total > 0) {
-    lines.push(text(MARGIN, 592, 26, colors.text.secondary, `${plural(input.total, 'set')}${input.must > 0 ? ` · ${input.must} Must See` : ''}`));
   }
-  if (input.location) lines.push(text(OG_WIDTH - MARGIN, 592, 26, colors.text.secondary, truncate(input.location, 40), 400, 'end'));
+  if (input.total === 0) lines.push(await text(MARGIN, 296, 40, colors.text.secondary, 'No picks yet', 500));
+  if (input.total > 0) {
+    lines.push(await text(MARGIN, 592, 26, colors.text.secondary, `${plural(input.total, 'set')}${input.must > 0 ? ` · ${input.must} Must See` : ''}`));
+  }
+  // The location ends at the right margin, so it gets less room than the count line on the left.
+  if (input.location) lines.push(await text(OG_WIDTH - MARGIN, 592, 26, colors.text.secondary, truncate(input.location, 40), 400, 'end', 600));
 
   return svgDocument(lines);
 }
@@ -132,17 +158,17 @@ interface FestivalOgInput {
  * line and a count line. The one band along the top edge carries the festival hue (OD-4 C);
  * `posterBand` swaps in the neutral stage colour when the hue is near coral or aqua or too dark.
  */
-export function buildFestivalOgSvg(input: FestivalOgInput): string {
+export async function buildFestivalOgSvg(input: FestivalOgInput): Promise<string> {
   const festivalName = truncate(input.festivalName, 32);
   const lines = [
     `<rect x="0" y="0" width="${OG_WIDTH}" height="${BAND_HEIGHT}" fill="${posterBand(input.festivalName).colour}"/>`,
     lockup(MARGIN, 76, 56),
-    text(MARGIN, 280, headlineSize(festivalName), colors.text.primary, festivalName, 700, 'start', fitWidth(festivalName, headlineSize(festivalName))),
+    await text(MARGIN, 280, headlineSize(festivalName), colors.text.primary, festivalName, 700),
   ];
   // Aqua marks a live festival; an ended one reads in the secondary colour and says so below.
   if (input.dateRange) {
     const dateLine = truncate(input.dateRange, 30);
-    lines.push(text(MARGIN, 366, 52, input.ended ? colors.text.secondary : colors.accent.aqua, dateLine, 700, 'start', fitWidth(dateLine, 52)));
+    lines.push(await text(MARGIN, 366, 52, input.ended ? colors.text.secondary : colors.accent.aqua, dateLine, 700));
   }
   const stages = plural(input.stageCount, 'stage');
   const stagesPart = input.stageCount > 0 ? ` · ${stages}` : '';
@@ -154,8 +180,8 @@ export function buildFestivalOgSvg(input: FestivalOgInput): string {
         ? `${input.ended ? 'No lineup recorded' : 'Lineup to come'}${stagesPart}`
         : `${plural(input.setCount, 'set')}${stagesPart}`;
   const summary = input.ended ? `Ended · ${counts}` : counts;
-  lines.push(text(MARGIN, 440, 38, colors.text.primary, summary, 500));
-  if (input.location) lines.push(text(MARGIN, 592, 28, colors.text.secondary, truncate(input.location, 48)));
+  lines.push(await text(MARGIN, 440, 38, colors.text.primary, summary, 500));
+  if (input.location) lines.push(await text(MARGIN, 592, 28, colors.text.secondary, truncate(input.location, 48)));
   return svgDocument(lines);
 }
 

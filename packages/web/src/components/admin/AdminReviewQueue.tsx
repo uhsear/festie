@@ -20,6 +20,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import { adminKeys } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   section: 'review' | 'held';
@@ -114,7 +115,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
         illustration="loadError"
         title="Couldn't load the queue"
         description={mapErrorToUserMessage(queue.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void queue.refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void queue.refetch() }}
       />
     );
   }
@@ -127,7 +128,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-text-danger">
           <span>Couldn't refresh the queue. What you see may be out of date.</span>
           <Button size="sm" variant="secondary" onClick={() => void queue.refetch()}>
-            Retry
+            {RETRY_LABEL}
           </Button>
         </div>
       ) : null}

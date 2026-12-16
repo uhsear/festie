@@ -16,6 +16,7 @@ import ArtistName from './ArtistName';
 import CrewOverlapAvatars from './CrewOverlapAvatars';
 import ClashHatch from '../ui/ClashHatch';
 import Skeleton from '../ui/Skeleton';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface SetCardProps {
   set: FestivalSet;
@@ -455,7 +456,7 @@ function SetCard({
           <button
             type="button"
             disabled={retrying}
-            aria-label={`Retry saving your pick for ${artistName}`}
+            aria-label={`${RETRY_LABEL}: save your pick for ${artistName}`}
             className="min-h-[44px] min-w-[44px] px-2 underline cursor-pointer disabled:opacity-60 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
             onClick={(e) => {
               e.preventDefault();
@@ -471,7 +472,7 @@ function SetCard({
                 });
             }}
           >
-            Retry
+            {RETRY_LABEL}
           </button>
         </div>
       )}

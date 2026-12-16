@@ -4,6 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { CalendarPlus, Plus } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
+  organizerFestivalDates,
   organizerFestivalStatus,
   organizerPublicLink,
   type ManageFestival,
@@ -17,6 +18,7 @@ import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { downloadText } from '../admin/lineupImportShared';
 import FestivalLinkQRDialog from './FestivalLinkQRDialog';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   query: UseQueryResult<ManageFestival[]>;
@@ -92,6 +94,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
           </button>
           <span className={cn('px-2 py-0.5 rounded-full text-xs font-semibold', CHIP_CLASS[status.state])}>{status.chip}</span>
         </div>
+        <p className="text-sm text-text-muted">{organizerFestivalDates(festival)}</p>
         {(festival.location || editedOn(festival.updatedAt)) && (
           <p className="text-sm text-text-muted">
             {[festival.location, editedOn(festival.updatedAt) && `Edited ${editedOn(festival.updatedAt)}`].filter(Boolean).join(' · ')}
@@ -153,7 +156,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
         illustration="loadError"
         title="Couldn't load festivals"
         description={mapErrorToUserMessage(query.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void query.refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void query.refetch() }}
       />
     );
   } else if (festivals.length === 0 && all.length > 0) {

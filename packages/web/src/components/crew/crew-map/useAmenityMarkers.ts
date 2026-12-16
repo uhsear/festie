@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useEffect, useRef, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { amenitiesVisibleAt, amenityGlyph, humanizeAmenityType, type MapPin as Pin } from '@festie/shared/utils';
 import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
 
@@ -24,7 +24,9 @@ export function useAmenityMarkers(
   amenitiesKey: string,
   markersRef: MutableRefObject<GlMarker[]>,
   onSelectPlace?: (pin: Pin) => void,
-): void {
+): boolean {
+  // True while the zoom gate hides the markers, so the map can say why.
+  const [zoomHidden, setZoomHidden] = useState(false);
   const pinsRef = useRef(visibleAmenityPins);
   pinsRef.current = visibleAmenityPins;
   const selectRef = useRef(onSelectPlace);
@@ -69,6 +71,7 @@ export function useAmenityMarkers(
     const applyZoomGate = () => {
       const hidden = gated && !amenitiesVisibleAt(map.getZoom());
       for (const el of els) el.classList.toggle('festie-amenity-hidden', hidden);
+      setZoomHidden(hidden);
     };
     applyZoomGate();
     map.on('zoom', applyZoomGate);
@@ -76,4 +79,5 @@ export function useAmenityMarkers(
       map.off('zoom', applyZoomGate);
     };
   }, [status, amenitiesKey, mapRef, glRef, markersRef]);
+  return zoomHidden;
 }

@@ -39,6 +39,7 @@ import type {
 } from '@festie/shared/services';
 import type { UserReport } from '@festie/shared/types';
 import { useAuthStore } from '@festie/shared/stores';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import {
   sortFestivalsForPicker,
   timeAgoFromIso,
@@ -148,6 +149,8 @@ export default function AdminScreen() {
   // The ref stays unattached: the notice is a fixed banner above the list, so there is nothing to scroll to.
   useNoticeScroll<ScrollViewInstance>(restoreStatus);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  // Restoring asks first; the festival waiting on that answer.
+  const [pendingRestore, setPendingRestore] = useState<ArchivedFestival | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
@@ -221,6 +224,7 @@ export default function AdminScreen() {
         setRestoreStatus({ text: `Couldn't restore ${f.name}. Try again.`, error: true });
       } finally {
         setRestoringId(null);
+        setPendingRestore(null);
       }
     },
     [load, loadArchived],
@@ -730,9 +734,9 @@ export default function AdminScreen() {
                     activeOpacity={0.7}
                     onPress={() => void loadArchived()}
                     accessibilityRole="button"
-                    accessibilityLabel="Retry loading archived festivals"
+                    accessibilityLabel={`${RETRY_LABEL} loading archived festivals`}
                   >
-                    <Text style={styles.restoreText}>Retry</Text>
+                    <Text style={styles.restoreText}>{RETRY_LABEL}</Text>
                   </AppPressable>
                 </View>
               ) : archived.length > 0 ? (
@@ -751,7 +755,7 @@ export default function AdminScreen() {
                       style={styles.restoreBtn}
                       activeOpacity={0.7}
                       disabled={restoringId === f.id}
-                      onPress={() => void onRestore(f)}
+                      onPress={() => setPendingRestore(f)}
                       accessibilityRole="button"
                       accessibilityLabel={`Restore ${f.name}`}
                     >
@@ -949,6 +953,15 @@ export default function AdminScreen() {
         destructive
         onConfirm={() => void runArchive()}
         onCancel={() => setConfirmArchive(false)}
+      />
+      <ConfirmDialog
+        visible={pendingRestore !== null}
+        busy={restoringId !== null}
+        title="Are you sure?"
+        message={`${pendingRestore?.name ?? ''} comes back as a draft or published, as it was before it was deleted.`}
+        confirmLabel="Restore"
+        onConfirm={() => pendingRestore && void onRestore(pendingRestore)}
+        onCancel={() => setPendingRestore(null)}
       />
       {reauthDialog}
 

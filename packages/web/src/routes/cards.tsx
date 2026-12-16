@@ -32,6 +32,7 @@ import SetTimesBanner from '../components/features/SetTimesBanner';
 import DiscoverRow from '../components/features/DiscoverRow';
 import EmptyState from '../components/ui/EmptyState';
 import FestivalLoadError from '../components/features/FestivalLoadError';
+import StaleNote from '../components/crew/StaleNote';
 import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import CardsSkeleton from '../components/ui/skeletons/CardsSkeleton';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -74,6 +75,7 @@ function CardsViewInner() {
   const stages = useFestivalStore((state) => state.stages);
   const lineupLoading = useFestivalStore((state) => state.isLoading);
   const lineupError = useFestivalStore((state) => state.error);
+  const refreshFailed = useFestivalStore((state) => state.refreshFailed);
   const selectFestival = useFestivalStore((state) => state.selectFestival);
   const setSelectedDay = useFestivalStore((state) => state.setSelectedDay);
   const searchQuery = useFestivalStore((state) => state.searchQuery);
@@ -186,6 +188,7 @@ function CardsViewInner() {
 
   return (
     <>
+      <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
       {/* Before the festival the Festival ready checklist takes the band's place until it is done or hidden. */}
       {/* Next useful steps for this phase; empty (hidden) when there is nothing to do or dismissed. */}
       {ready.visible ? (

@@ -1,16 +1,18 @@
 // Source-level guards for design-sweep r3 shell fixes (mobile vitest runs in plain node, no RN renderer).
 import { read } from './read-source';
 
-describe('top banner overlay', () => {
+describe('top banner stack', () => {
   const layout = read('app/_layout.tsx');
-  it('pushes the stack below the banners on native-header routes', () => {
-    expect(layout).toContain('isNativeHeaderRoute(segments[0])');
-    expect(layout).not.toContain("segments[0] === 'privacy'");
-    expect(layout).toContain('paddingTop: nativeHeaderOffset');
-    expect(layout).toContain('Math.max(0, topBannerHeight - insets.top)');
+  it('sits in flow above the navigator and hands it a zero top inset while a bar shows', () => {
+    expect(layout).toContain('style={styles.topBanners}');
+    expect(layout.indexOf('style={styles.topBanners}')).toBeLessThan(layout.indexOf('<SafeAreaInsetsContext.Provider value={navigatorInsets}>'));
+    expect(layout).toContain('topBannerHeight > 0 ? { ...insets, top: 0 } : insets');
+    expect(layout).not.toContain('nativeHeaderOffset');
+    expect(layout).not.toContain('topOverlay');
   });
   it('caps the overlay and shows one non-urgent bar at a time', () => {
     expect(layout).toContain("maxHeight: '40%'");
+    expect(layout).toContain('flexGrow: 0');
     expect(layout).toContain('{!announcementActive && !sosActive && (');
   });
   it('scales banner text no further than MAX_FONT_SCALE', () => {
@@ -41,7 +43,7 @@ describe('boot overlay and error boundary', () => {
     const src = read('components/ErrorBoundary.tsx');
     expect(src).toContain('<ScrollView');
     expect(src).toContain('flexGrow: 1');
-    expect(src).toContain("onEscape ? 'Back to the schedule' : 'Retry'");
+    expect(src).toContain("onEscape ? 'Back to the schedule' : RETRY_LABEL");
     expect(src).toContain('announceForAccessibility(`${heading}. ${action}`)');
     expect(src).toContain('accessibilityViewIsModal');
   });
@@ -131,7 +133,7 @@ describe('round 5 shell fixes', () => {
   });
   it('labels only the rows in flight as Retrying (R5-286)', () => {
     const src = read('components/OfflineBanner.tsx');
-    expect(src).toContain("retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'");
+    expect(src).toContain("retryingIds.has(item.clientId) ? 'Retrying…' : RETRY_LABEL");
   });
   it('disables only the tapped festival card and keeps the past row under skeletons (R5-291, R5-293)', () => {
     const src = read('components/FestivalList.tsx');

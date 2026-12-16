@@ -828,6 +828,24 @@ async function markSosActive(redis: any, crewId: any, entry: any) {
 }
 
 /**
+ * Merge a late position into one raiser's active SOS (send first, locate later).
+ * Returns `{ active: false }` when that raiser has no active SOS, `{ unknown: true }`
+ * when Redis is unavailable, else `{ active: true }`. Never revives a cleared SOS.
+ */
+async function updateSosPosition(redis: any, crewId: any, raiserId: any, position: any) {
+  if (!redis || !crewId || !raiserId) return { unknown: true };
+  try {
+    const key = sosRaisersKey(crewId);
+    const raw = await redis.hget(key, raiserId);
+    if (!raw) return { active: false };
+    await redis.hset(key, raiserId, JSON.stringify({ ...JSON.parse(raw), position }));
+    return { active: true };
+  } catch {
+    return { unknown: true };
+  }
+}
+
+/**
  * Atomically clear one raiser's SOS. Returns:
  *   - `{ wasActive: true }`  → that raiser's SOS was active and is now cleared
  *   - `{ wasActive: false }` → nothing was active for them (caller should 409 / no-op)
@@ -956,6 +974,7 @@ export {
   registerSharingSocket,
   unregisterSharingSocket,
   markSosActive,
+  updateSosPosition,
   clearSosActive,
   listActiveSos,
   isSosActive,

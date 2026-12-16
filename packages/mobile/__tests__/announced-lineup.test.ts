@@ -155,10 +155,10 @@ describe('announced lineup wiring (source guards)', () => {
     expect(home.match(/days\.length === 0 \? \(\s*noDaysState/g)).toHaveLength(2);
   });
 
-  it('the admin editor shows the read-only line and never sends the lineup', () => {
+  it('the admin editor edits the announced names and sends the lineup back', () => {
     const edit = read('app/admin/festival-edit.tsx');
-    expect(edit).toContain('announcedActsLine(full.lineup)');
-    expect(edit).toContain('{announcedLine ? <Text style={styles.emptyHint}>{announcedLine}</Text> : null}');
-    expect(edit).not.toMatch(/lineup:\s*form/);
+    expect(edit).toContain('<AnnouncedNamesSection');
+    expect(edit).not.toContain('announcedActsLine');
+    expect(edit).toMatch(/\.\.\.\(lineupToSend \? \{ lineup: lineupToSend \} : \{\}\)/);
   });
 });

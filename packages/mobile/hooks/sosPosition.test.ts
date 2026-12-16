@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSosPosition, type SosLocationApi } from './sosPosition';
+import { resolveSeedPosition, resolveSosPosition, type SosLocationApi } from './sosPosition';
 
 const fix = (lat: number) => ({ coords: { latitude: lat, longitude: 2, accuracy: 5 }, timestamp: 1000 });
 const never = () => new Promise<never>(() => {});
@@ -27,5 +27,16 @@ describe('resolveSosPosition', () => {
   it('returns undefined when every read fails', async () => {
     const reject = () => Promise.reject(new Error('x'));
     expect(await resolveSosPosition(api({ getLastKnown: reject, getCurrent: reject }), budgets)).toBeUndefined();
+  });
+});
+
+describe('resolveSeedPosition', () => {
+  it('returns the cached fix', async () => {
+    expect((await resolveSeedPosition({ getLastKnown: async () => fix(1) }, 20))?.lat).toBe(1);
+  });
+  it('returns undefined when the cache is empty, fails or hangs past the budget', async () => {
+    expect(await resolveSeedPosition({ getLastKnown: async () => null }, 20)).toBeUndefined();
+    expect(await resolveSeedPosition({ getLastKnown: () => Promise.reject(new Error('x')) }, 20)).toBeUndefined();
+    expect(await resolveSeedPosition({ getLastKnown: never }, 20)).toBeUndefined();
   });
 });

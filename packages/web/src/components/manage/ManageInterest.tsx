@@ -5,6 +5,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { formatFestivalDate, formatTime } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface SetLike {
   id: string;
@@ -66,7 +67,7 @@ export default function ManageInterest({ festivalId, days }: Props) {
           illustration="loadError"
           title="Couldn't load interest"
           description={mapErrorToUserMessage(interest.error, 'Check your connection, then try again.')}
-          cta={{ label: 'Retry', onClick: () => void interest.refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => void interest.refetch() }}
         />
       ) : !available ? (
         <p className="text-sm text-text-muted">

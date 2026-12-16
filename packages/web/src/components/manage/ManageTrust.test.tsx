@@ -37,7 +37,7 @@ describe('ManageActivity', () => {
     mockGet.mockRejectedValueOnce(new Error('boom'));
     render(<ManageActivity organizationId="org-a" />);
     expect(await screen.findByText("Couldn't load the activity")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('uses the shared audit labels, so a generic fallback row reads as words', () => {

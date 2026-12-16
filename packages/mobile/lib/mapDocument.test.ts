@@ -172,6 +172,14 @@ describe('map document place taps and camera padding', () => {
     expect(body('applyAmenityZoom')).toContain("classList.contains('festie-amenity')");
   });
 
+  it('posts amenity-zoom to RN only when the hidden state changes', () => {
+    const fn = body('applyAmenityZoom');
+    expect(fn).toContain('if (hidden !== AMENITY_ZOOM_POSTED)');
+    expect(fn).toContain('AMENITY_ZOOM_POSTED = hidden;');
+    expect(fn).toContain("post({ type: 'amenity-zoom', hidden: hidden });");
+    expect(html).toContain('var AMENITY_ZOOM_POSTED = null;');
+  });
+
   it('keeps amenities visible at every zoom while authoring is armed', () => {
     expect(html).toContain('var AUTHORING_ON = false;');
     expect(body('applyAmenityZoom')).toContain('!AUTHORING_ON && isFinite(zoom) && zoom < AMENITY_MIN_ZOOM');
@@ -181,9 +189,10 @@ describe('map document place taps and camera padding', () => {
     expect(setterBody).toContain('applyAmenityZoom(map);');
   });
 
-  it('keeps pursue-select and the popup on live markers', () => {
+  it('keeps pursue-select on live markers and opens no popup', () => {
     expect(body('renderLive')).toContain("type: 'pursue-select'");
-    expect(body('renderLive')).toContain('setPopup');
+    expect(body('renderLive')).not.toContain('setPopup');
+    expect(html).not.toContain('maplibregl.Popup');
   });
 
   it('keeps PLACE_TAPS in step with placement and authoring', () => {

@@ -18,6 +18,7 @@ import Select from '../ui/Select';
 import LockscreenPoster from './LockscreenPoster';
 import { captureAndShareImages } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const PREVIEW_WIDTH = 220;
 const HAS_TIME = /^\d{1,2}:\d{2}$/;
@@ -346,7 +347,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
           <p>{`Couldn't load your crew's picks. ${crewError ?? 'Check your connection.'}`}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" type="button" onClick={crew.retry}>
-              Retry
+              {RETRY_LABEL}
             </Button>
             <Button variant="secondary" size="sm" type="button" onClick={() => setMode('picks')}>
               Save without crew

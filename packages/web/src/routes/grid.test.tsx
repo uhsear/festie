@@ -614,4 +614,22 @@ describe('GridView', () => {
       expect(mockNavigate).toHaveBeenCalledWith({ to: '/picks', hash: 'clashes' });
     });
   });
+
+  describe('stale row', () => {
+    it('shows the quiet stale row with a retry that reloads the festival', () => {
+      storeState.refreshFailed = true;
+      setFilters({ ...timedDay });
+      render(<GridView />);
+      expect(screen.getByText("Couldn't refresh. Showing saved data.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(storeState.selectFestival).toHaveBeenCalledWith('f1');
+    });
+
+    it('stays quiet when the refresh worked', () => {
+      storeState.refreshFailed = false;
+      setFilters({ ...timedDay });
+      render(<GridView />);
+      expect(screen.queryByText("Couldn't refresh. Showing saved data.")).toBeNull();
+    });
+  });
 });

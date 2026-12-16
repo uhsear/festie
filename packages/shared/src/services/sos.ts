@@ -23,6 +23,11 @@ export function raiseSos(crewId: string, body: { message?: string; position?: So
   return api.post(`/crews/${crewId}/sos`, body);
 }
 
+/** Add the late fix to the caller's own active SOS. Online-only; a 409 means the SOS was already cleared. */
+export function updateSosLocation(crewId: string, position: SosPosition): Promise<unknown> {
+  return api.post(`/crews/${crewId}/sos/location`, { position });
+}
+
 /** Clear one raiser's SOS for everyone. A 409 means it is already cleared, which is the goal. */
 export async function clearCrewSos(crewId: string, raiserId: string): Promise<void> {
   try {

@@ -21,7 +21,7 @@ import {
   type HomeAction,
 } from '@festie/shared/utils';
 import type { FestivalSet, Profile, Stage, User } from '@festie/shared/types';
-import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useTokens, typeStyle, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import { useHaptics } from '../../hooks/useHaptics';
 import NowNextStrip from '../NowNextStrip';
@@ -230,6 +230,7 @@ export default function ScheduleControls({
   {searchOpen ? (
     <View style={[styles.searchRow, { marginHorizontal: hPad }]}>
       <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} style={styles.searchIcon} />
+      {/* Raw TextInput on purpose: the searchRow owns the border, icon and clear button, so TextField's own row would double them. */}
       <TextInput
         style={styles.searchInput}
         value={searchQuery}
@@ -358,7 +359,14 @@ export default function ScheduleControls({
             </>
           ) : null}
           {genreChips.length > 0 ? (
-            <View style={styles.genreGroup} accessibilityRole="toolbar" accessibilityLabel={DISCOVER_COPY.genres.groupA11y}>
+            <View style={styles.genreGroup} accessibilityRole="toolbar">
+              <Text
+                style={{ ...typeStyle('caption', 600), color: t.colors.text.secondary }}
+                accessibilityRole="header"
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+              >
+                {DISCOVER_COPY.genres.groupA11y}
+              </Text>
               <AppPressable
                 style={[styles.filterChip, !genreFilterActive && styles.filterChipActiveTinted]}
                 onPress={() => {
@@ -455,6 +463,7 @@ export default function ScheduleControls({
               value={groupBy}
               onChange={setScheduleGroupBy}
               accessibilityLabel={COPY.schedule.groupBySets}
+              showHeading={false}
             />
           </View>
         </View>

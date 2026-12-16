@@ -10,6 +10,8 @@ import {
   pickerDateFromValue,
   valueFromPickerDate,
 } from '../../lib/adminValidators';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // Mobile-LOCAL validators for the OTA-able admin write surface (no native
 // datetimepicker / color-picker). These are the pure branches behind
@@ -163,5 +165,22 @@ describe('HEX_RE (#RRGGBB)', () => {
     expect(HEX_RE.test('#1a2b3')).toBe(false); // 5 digits
     expect(HEX_RE.test('#1a2b3cc')).toBe(false); // 7 digits
     expect(HEX_RE.test('')).toBe(false);
+  });
+});
+
+describe('ModalSelect disabled (source scan, no RN renderer)', () => {
+  const src = readFileSync(join(__dirname, 'AdminFields.tsx'), 'utf8');
+  const select = src.slice(src.indexOf('export function ModalSelect'), src.indexOf('// HexColorField'));
+
+  it('defaults disabled to false and folds it into editable', () => {
+    expect(select).toContain('disabled = false');
+    expect(select).toContain('editableProp && !disabled');
+  });
+
+  it('does not open and is announced as disabled', () => {
+    expect(select).toContain('if (!editable) return;');
+    expect(select).toContain('disabled={!editable}');
+    expect(select).toContain('accessibilityState={{ expanded: open, disabled: !editable }}');
+    expect(select).toContain('!editable && styles.inputDisabled');
   });
 });

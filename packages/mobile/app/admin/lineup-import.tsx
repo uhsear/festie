@@ -4,7 +4,17 @@ import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { lineupImportApi, mapErrorToUserMessage } from '@festie/shared/services';
+import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import {
+  ApiClientError,
+  fetchManageFestivals,
+  fetchManageMe,
+  lineupImportApi,
+  mapErrorToUserMessage,
+  type FestivalScope,
+  type ManageOrganization,
+} from '@festie/shared/services';
 import {
   LINEUP_IMPORT_FIELDS,
   LINEUP_IMPORT_LIMITS,
@@ -37,6 +47,8 @@ import {
   type LineupImportPlanRow,
   type LineupImportRow,
   type LineupImportUndoResult,
+  type TimeReleasePanelData,
+  undoReleaseWarning,
 } from '@festie/shared/utils';
 import { useAuthStore } from '@festie/shared/stores';
 import AppSwitch from '../../components/AppSwitch';
@@ -44,6 +56,8 @@ import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import Button from '../../components/Button';
 import { ConfirmDialog, LabeledTextInput, ModalSelect, useNoticeScroll, type SelectOption } from '../../components/admin';
+import AnnounceDaysPanel from '../../components/admin/AnnounceDaysPanel';
+import SetTimeAlertsPanel from '../../components/admin/SetTimeAlertsPanel';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -63,7 +77,10 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  * No business logic lives here: parsing, mapping and copy are in
  * @festie/shared/utils, planning and writes are server-side.
  *
- * Route: /admin/lineup-import?id=<festivalId>. Lives under app/admin/ so the
+ * Route: /admin/lineup-import?id=<festivalId>[&scope=manage&orgId=<organizationId>]. With scope=manage an
+ * organizer runs the same import over /manage/festivals (web LineupImport scope 'manage'): no days announcement
+ * and no set-time alerts (both are admin-only), and the lineup announcement only for a verified, active owner
+ * organization. Lives under app/admin/ so the
  * root AuthGate (seg[0] === 'admin') guards it. The commit is gated behind
  * ConfirmDialog before the api call fires. Back-navigates to '/admin'.
  */
@@ -118,7 +135,18 @@ export default function LineupImportScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const isAdmin = useAuthStore((s) => s.isAdmin);
-  const { id: festivalId } = useLocalSearchParams<{ id?: string }>();
+  const { id: festivalId, scope: scopeParam, orgId } = useLocalSearchParams<{ id?: string; scope?: string; orgId?: string }>();
+  const scope: FestivalScope = scopeParam === 'manage' ? 'manage' : 'admin';
+  const manage = scope === 'manage';
+  // The organizer's organization, from GET /manage/me. The server enforces access whatever the screen shows.
+  const [org, setOrg] = useState<ManageOrganization | null>(null);
+  const [orgLoaded, setOrgLoaded] = useState(!manage);
+  // The server refused the festival (403 or 404): shown as "No access", not as a load failure.
+  const [forbidden, setForbidden] = useState(false);
+  const allowed = isAdmin || manage;
+  // Web AdminFestivals canAnnounce: only a verified, active owner organization sends the lineup announcement.
+  const canAnnounce = !manage || (!!org && org.verified && org.role === 'owner' && org.status === 'active');
+  const [releases, setReleases] = useState<TimeReleasePanelData | null>(null);
 
   const [step, setStep] = useState<Step>('source');
   const [importText, setImportText] = useState('');
@@ -159,6 +187,8 @@ export default function LineupImportScreen() {
   const [discardVisible, setDiscardVisible] = useState(false);
   const [undoTarget, setUndoTarget] = useState<LineupImportHistoryItem | null>(null);
   const [announceVisible, setAnnounceVisible] = useState(false);
+  // Bumped after an import or an undo so the two panels reload their counts.
+  const [panelsKey, setPanelsKey] = useState(0);
   const [undoKept, setUndoKept] = useState<LineupImportUndoResult['kept']>([]);
 
   const say = useCallback((text: string | null, isError = false) => {
@@ -175,24 +205,54 @@ export default function LineupImportScreen() {
     }
   }, [router]);
 
+  const noteForbidden = useCallback(
+    (err: unknown) => {
+      if (manage && err instanceof ApiClientError && (err.status === 403 || err.status === 404)) setForbidden(true);
+    },
+    [manage],
+  );
+
+  const loadOrg = useCallback(async () => {
+    try {
+      const me = await fetchManageMe();
+      const wanted =
+        (typeof orgId === 'string' && orgId ? orgId : undefined) ??
+        (festivalId ? (await fetchManageFestivals()).find((f) => f.id === festivalId)?.organizationId : undefined) ??
+        (me.organizations.length === 1 ? me.organizations[0]!.id : undefined);
+      setOrg(me.organizations.find((o) => o.id === wanted) ?? null);
+    } catch (err: unknown) {
+      noteForbidden(err);
+    }
+    setOrgLoaded(true);
+  }, [orgId, festivalId, noteForbidden]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch lifecycle: the organizer's role loads once per festival before the announce action shows.
+    if (manage) void loadOrg();
+  }, [manage, loadOrg]);
+
   const loadSide = useCallback(async () => {
     if (!festivalId) return;
     setHistoryState('loading');
     try {
-      const [h, a] = await Promise.all([lineupImportApi.history(festivalId), lineupImportApi.announcement(festivalId)]);
+      const [h, a] = await Promise.all([
+        lineupImportApi.history(festivalId, scope),
+        manage && !canAnnounce ? Promise.resolve(null) : lineupImportApi.announcement(festivalId, scope),
+      ]);
       setHistory(h.imports);
-      setFestivalName(h.festivalName || a.festivalName);
+      setFestivalName(h.festivalName || a?.festivalName || '');
       setAnnounceCount(a);
       setHistoryState('ready');
-    } catch {
+    } catch (err: unknown) {
+      noteForbidden(err);
       setHistoryState('error');
     }
-  }, [festivalId]);
+  }, [festivalId, scope, manage, canAnnounce, noteForbidden]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads history once the admin check passes
-    if (isAdmin) void loadSide();
-  }, [isAdmin, loadSide]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads history once the access check passes and the organizer's role is known
+    if (allowed && orgLoaded) void loadSide();
+  }, [allowed, orgLoaded, loadSide]);
 
   // Leaving mid-import drops the pasted text, the mapping and the preview, so ask first. Android Back steps
   // back through the screen's own steps before it leaves; the header back and the iOS swipe reach beforeRemove.
@@ -260,7 +320,7 @@ export default function LineupImportScreen() {
       setWorking(true);
       say(null);
       try {
-        const checked = await lineupImportApi.preview(festivalId, request(rows, update, create, move));
+        const checked = await lineupImportApi.preview(festivalId, request(rows, update, create, move), scope);
         // First arrival at the preview opens on the rows that need work, so Approve is not buried under unchanged rows.
         if (stepRef.current !== 'preview') {
           const open = groupPlanRows(checked).find((g) => (g.key === 'errors' || g.key === 'needsChoice') && g.rows.length > 0);
@@ -269,12 +329,13 @@ export default function LineupImportScreen() {
         setPlan(checked);
         setStep('preview');
       } catch (err: unknown) {
+        noteForbidden(err);
         say(errMessage(err, 'Preview failed. Try again.'), true);
       } finally {
         setWorking(false);
       }
     },
-    [festivalId, request, say],
+    [festivalId, scope, request, noteForbidden, say],
   );
 
   const handleNext = useCallback(() => {
@@ -403,21 +464,23 @@ export default function LineupImportScreen() {
     setWorking(true);
     say(null);
     try {
-      const res = await lineupImportApi.commit(festivalId, request(importRows, updateExisting, createMissing, moveDays));
+      const res = await lineupImportApi.commit(festivalId, request(importRows, updateExisting, createMissing, moveDays), scope);
       setPlan(res.plan);
       if (res.committed) {
         setResult(res.result);
         setStep('result');
+        setPanelsKey((k) => k + 1);
         void loadSide();
       } else {
         say('The lineup changed since your preview. Check the rows again.', true);
       }
     } catch (err: unknown) {
+      noteForbidden(err);
       say(errMessage(err, "Couldn't import the lineup. Try again."), true);
     } finally {
       setWorking(false);
     }
-  }, [festivalId, importRows, updateExisting, createMissing, moveDays, request, loadSide, say]);
+  }, [festivalId, scope, importRows, updateExisting, createMissing, moveDays, request, loadSide, noteForbidden, say]);
 
   const shareCsv = useCallback(
     async (suffix: string, makeCsv: () => string | Promise<string>, failure: string) => {
@@ -446,8 +509,8 @@ export default function LineupImportScreen() {
 
   const handleExport = useCallback(async () => {
     if (!festivalId) return;
-    await shareCsv('lineup', () => lineupImportApi.exportCsv(festivalId), "Couldn't export the lineup. Try again.");
-  }, [festivalId, shareCsv]);
+    await shareCsv('lineup', () => lineupImportApi.exportCsv(festivalId, scope), "Couldn't export the lineup. Try again.");
+  }, [festivalId, scope, shareCsv]);
 
   const handleAgain = useCallback(() => {
     setImportText('');
@@ -468,7 +531,7 @@ export default function LineupImportScreen() {
     if (!festivalId || !target) return;
     setWorking(true);
     try {
-      const res = await lineupImportApi.undo(festivalId, target.id);
+      const res = await lineupImportApi.undo(festivalId, target.id, scope);
       setUndoKept(res.kept);
       say(
         `Import undone. Removed ${res.removed} sets and restored ${res.restored}.` +
@@ -477,28 +540,31 @@ export default function LineupImportScreen() {
             : '') +
           (res.kept.length ? ` ${res.kept.length} sets stayed.` : ''),
       );
+      setPanelsKey((k) => k + 1);
       void loadSide();
     } catch (err: unknown) {
+      noteForbidden(err);
       say(errMessage(err, "Couldn't undo the import. Try again."), true);
     } finally {
       setWorking(false);
     }
-  }, [festivalId, undoTarget, loadSide, say]);
+  }, [festivalId, scope, undoTarget, loadSide, noteForbidden, say]);
 
   const handleAnnounce = useCallback(async () => {
     setAnnounceVisible(false);
     if (!festivalId) return;
     setWorking(true);
     try {
-      const res = await lineupImportApi.announce(festivalId);
+      const res = await lineupImportApi.announce(festivalId, scope);
       say(`Announcement queued for ${res.recipients} people.`);
       void loadSide();
     } catch (err: unknown) {
+      noteForbidden(err);
       say(errMessage(err, "Couldn't send the announcement. Try again."), true);
     } finally {
       setWorking(false);
     }
-  }, [festivalId, loadSide, say]);
+  }, [festivalId, scope, loadSide, noteForbidden, say]);
 
   const groups = useMemo(() => (plan ? groupPlanRows(plan) : []), [plan]);
   const items = useMemo<ReviewItem[]>(
@@ -526,9 +592,23 @@ export default function LineupImportScreen() {
     ];
   }, [table, hasHeader]);
 
+  // The server refused the festival, or the member has no organization: plain "No access", as festival-edit shows it.
+  if (manage && (forbidden || (orgLoaded && !org && !isAdmin))) {
+    return (
+      <View style={styles.screen}>
+        <EmptyState
+          icon="lock-closed-outline"
+          title={MANAGE_EDIT_COPY.noAccessTitle}
+          message={MANAGE_EDIT_COPY.noAccessMessage}
+        />
+        <Stack.Screen options={{ headerShown: true, title: 'Import lineup' }} />
+      </View>
+    );
+  }
+
   // Non-admins never reach the data; AuthGate already guards the segment, but
   // mirror the index screen's defensive empty state in case of a direct render.
-  if (!isAdmin) {
+  if (!allowed) {
     return (
       <View style={styles.screen}>
         <EmptyState
@@ -568,7 +648,7 @@ export default function LineupImportScreen() {
         <>
           <SectionLabel>{festivalName ? `Import lineup into ${festivalName}` : 'Import lineup'}</SectionLabel>
           <LabeledTextInput
-            label="Paste cells from a spreadsheet or CSV"
+            label={manage ? 'Paste your spreadsheet, or a list of names, one per line' : 'Paste cells from a spreadsheet or CSV'}
             value={importText}
             onChangeText={setImportText}
             placeholder="Paste cells or CSV here…"
@@ -867,7 +947,13 @@ export default function LineupImportScreen() {
       {historyState === 'error' ? (
         <View style={styles.card}>
           <Text style={styles.errorLine}>Couldn't load the import history. Try again.</Text>
-          <Button label="Retry" size="sm" variant="secondary" onPress={() => void loadSide()} />
+          <Button
+            label={RETRY_LABEL}
+            accessibilityLabel={`${RETRY_LABEL} loading the import history`}
+            size="sm"
+            variant="secondary"
+            onPress={() => void loadSide()}
+          />
         </View>
       ) : null}
       {historyState === 'ready' && history.length === 0 ? <Text style={styles.helpNote}>No imports yet.</Text> : null}
@@ -909,6 +995,8 @@ export default function LineupImportScreen() {
         </View>
       ) : null}
 
+      {canAnnounce ? (
+        <>
       <SectionLabel>Announce lineup</SectionLabel>
       <Text style={styles.helpNote}>
         Send a push and an inbox alert to people who follow {festivalName || 'this festival'} or went to an earlier
@@ -926,6 +1014,16 @@ export default function LineupImportScreen() {
         onPress={() => setAnnounceVisible(true)}
       />
       {historyState === 'ready' && recipients === 0 ? <Text style={styles.helpNote}>No one to notify right now.</Text> : null}
+        </>
+      ) : null}
+
+      {/* Days announcement and set-time alerts are admin-only routes (not in MANAGE_WHITELIST). */}
+      {manage ? null : (
+        <>
+          <AnnounceDaysPanel festivalId={festivalId} festivalName={festivalName} refreshKey={panelsKey} />
+          <SetTimeAlertsPanel festivalId={festivalId} refreshKey={panelsKey} onLoaded={setReleases} />
+        </>
+      )}
     </View>
   );
 
@@ -1094,7 +1192,12 @@ export default function LineupImportScreen() {
       <ConfirmDialog
         visible={!!undoTarget}
         title="Undo this import?"
-        message="This removes the sets it added and puts back the sets it changed. Sets that people picked, or that someone edited after the import, stay."
+        message={[
+          'This removes the sets it added and puts back the sets it changed. Sets that people picked, or that someone edited after the import, stay.',
+          releases && undoReleaseWarning(undoTarget?.touchedDates, releases.dates, releases.orphanDates),
+        ]
+          .filter(Boolean)
+          .join(' ')}
         confirmLabel="Undo import"
         destructive
         onConfirm={() => void handleUndo()}

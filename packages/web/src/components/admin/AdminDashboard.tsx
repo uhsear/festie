@@ -16,6 +16,7 @@ import LoadingState from '../ui/LoadingState';
 import { cn } from '../../lib/utils';
 import { ADMIN_QUERY_OPTIONS, adminKeys, useOpenReportCount, usePendingArtistReviewCount, useReviewQueue } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const STAT_ICONS = {
   users: <Users />,
@@ -55,7 +56,7 @@ export default function AdminDashboard() {
       <EmptyState
         title="Couldn't load the dashboard"
         description={mapErrorToUserMessage(error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void refetch() }}
       />
     );
   }

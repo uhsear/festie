@@ -241,13 +241,36 @@ describe('GET /s/u/:username/json', () => {
   });
 });
 
+const LONG_LATIN = 'W'.repeat(32);
+const CJK_A = '音乐节音乐节音乐节音乐节音乐节音乐节音乐节音乐节';
+const CJK_B = '你好我们你好我们你好我们你好我们你好我们你好我们你好我们你好我们';
+const EMOJI_NAME = '🎉🎶🎪🎧🎉🎶🎪🎧🎉🎶🎪🎧🎉🎶🎪🎧🎉🎶🎪🎧';
+
+/** Renders a card and checks that nothing draws in the side margins between the header and the footer. */
+async function expectCardInsideMargins(svg: string) {
+  const png = await sharp(Buffer.from(svg)).png().toBuffer();
+  const meta = await sharp(png).metadata();
+  assert.equal(meta.width, 1200);
+  assert.equal(meta.height, 630);
+  for (const left of [1140, 12]) {
+    const { channels } = await sharp(await sharp(png).extract({ left, top: 100, width: left === 12 ? 48 : 60, height: 460 }).toBuffer()).stats();
+    for (const c of channels) assert.equal(c.min, c.max, `ink in the margin strip at x=${left}`);
+  }
+  return png;
+}
+
+/** The name row of a card, as raw pixels, so two names can be compared. */
+async function nameRow(png: Buffer, top: number, height: number) {
+  return sharp(png).extract({ left: 64, top, width: 1072, height }).raw().toBuffer();
+}
+
 describe('buildShareOgSvg', () => {
   const base = { username: 'sam', festivalName: 'Fest', location: '', artists: [], total: 3, must: 1 };
 
-  test('escapes every text value', () => {
-    const svg = buildShareOgSvg({
+  test('escapes every text value', async () => {
+    const svg = (await buildShareOgSvg({
       ...base, username: '<u>&', festivalName: '</text><script>', location: 'A "B"', artists: ['<x>'],
-    });
+    }));
     assert.ok(!svg.includes('<script>'));
     assert.ok(!svg.includes('<u>'));
     assert.ok(!svg.includes('<x>'));
@@ -258,34 +281,36 @@ describe('buildShareOgSvg', () => {
     assert.ok(!svg.includes('>FESTIE<'), 'the wordmark is outlined, not live text');
   });
 
-  test('pluralises the count line, truncates the username and draws a zero-pick card', () => {
-    assert.ok(buildShareOgSvg({ ...base, total: 1, must: 1 }).includes('1 set · 1 Must See'));
-    assert.ok(buildShareOgSvg({ ...base, username: 'u'.repeat(30) }).includes(`>${'u'.repeat(24)}…&#39;s picks<`));
-    const empty = buildShareOgSvg({ ...base, artists: [], total: 0, must: 0 });
+  test('pluralises the count line, truncates the username and draws a zero-pick card', async () => {
+    assert.ok((await buildShareOgSvg({ ...base, total: 1, must: 1 })).includes('1 set · 1 Must See'));
+    assert.ok((await buildShareOgSvg({ ...base, username: 'u'.repeat(30) })).includes(`>${'u'.repeat(24)}…&#39;s picks<`));
+    const empty = await buildShareOgSvg({ ...base, artists: [], total: 0, must: 0 });
     assert.ok(empty.includes('>No picks yet<'));
     assert.ok(!empty.includes('0 sets') && !empty.includes('Picks to come'));
   });
 
-  test('squeezes long all-caps text into the margins, leaves short text alone', () => {
-    const long = buildShareOgSvg({ ...base, festivalName: 'A'.repeat(32) });
-    assert.equal((long.match(/textLength="1072"/g) ?? []).length, 1, 'festival name');
-    assert.ok(!buildShareOgSvg({ ...base, artists: ['Short'] }).includes('textLength'));
+  test('shrinks long all-caps text to fit the margins, leaves short text at full size', async () => {
+    const sizeOf = (svg: string, label: string) => Number(new RegExp(`font-size="(\\d+)"[^>]*>${label}<`).exec(svg)![1]);
+    const long = await buildShareOgSvg({ ...base, festivalName: LONG_LATIN });
+    assert.ok(sizeOf(long, LONG_LATIN) < 54, 'festival name shrinks');
+    assert.ok(!long.includes('textLength'));
+    assert.equal(sizeOf(await buildShareOgSvg({ ...base, festivalName: 'Fest' }), 'Fest'), 54);
   });
 
-  test('truncates the festival name at 32 and artists at 28 characters, and shows at most 5 artists', () => {
-    const svg = buildShareOgSvg({
+  test('truncates the festival name at 32 and artists at 28 characters, and shows at most 5 artists', async () => {
+    const svg = (await buildShareOgSvg({
       ...base,
       festivalName: 'F'.repeat(40),
       artists: ['A'.repeat(30), 'b', 'c', 'd', 'e', 'sixth'],
-    });
+    }));
     assert.ok(svg.includes(`>${'F'.repeat(32)}…<`));
     assert.ok(svg.includes(`>${'A'.repeat(28)}…<`));
     assert.ok(!svg.includes('sixth'));
     assert.ok(svg.includes('width="1200" height="630"'));
   });
 
-  test('leaves short values whole', () => {
-    const svg = buildShareOgSvg({ ...base, festivalName: 'F'.repeat(32) });
+  test('leaves short values whole', async () => {
+    const svg = await buildShareOgSvg({ ...base, festivalName: 'F'.repeat(32) });
     assert.ok(svg.includes(`>${'F'.repeat(32)}<`));
   });
 });
@@ -295,9 +320,9 @@ describe('OG card brand and layout', () => {
   const fest = { festivalName: 'EDC Orlando 2026', dateRange: 'Nov 6 – 8, 2026', location: 'Here', setCount: 3, stageCount: 2 };
   const fontSizeOf = (svg: string, label: string) => Number(new RegExp(`font-size="(\\d+)"[^>]*>${label}<`).exec(svg)![1]);
 
-  test('both cards draw the Trail F lockup from the shared paths, flat on the stage ground, with no brand font', () => {
+  test('both cards draw the Trail F lockup from the shared paths, flat on the stage ground, with no brand font', async () => {
     const lockupAt = { plan: 'translate(64 52) scale(0.4)', festival: 'translate(64 76) scale(0.4)' };
-    const cards = { plan: buildShareOgSvg(plan), festival: buildFestivalOgSvg(fest) } as const;
+    const cards = { plan: (await buildShareOgSvg(plan)), festival: (await buildFestivalOgSvg(fest)) } as const;
     for (const [card, svg] of Object.entries(cards)) {
       assert.ok(svg.includes(`<g transform="${lockupAt[card as keyof typeof lockupAt]}">`), `${card} lockup position`);
       for (const [step, d] of Object.entries(FESTIE_MARK_PATHS)) {
@@ -311,34 +336,61 @@ describe('OG card brand and layout', () => {
     }
   });
 
-  test('plan card draws Must picks larger than Want picks and carries no festival hue', () => {
-    const svg = buildShareOgSvg({ ...plan, festivalName: 'EDC Orlando 2026' });
+  test('plan card draws Must picks larger than Want picks and carries no festival hue', async () => {
+    const svg = await buildShareOgSvg({ ...plan, festivalName: 'EDC Orlando 2026' });
     assert.ok(fontSizeOf(svg, 'M1') > fontSizeOf(svg, 'W1'));
     assert.equal(fontSizeOf(svg, 'M1'), fontSizeOf(svg, 'M2'));
     assert.equal(svg.match(new RegExp(`<circle [^>]*fill="${colors.priority.must}"`, 'g'))!.length, 2);
     assert.ok(!svg.includes(posterBand('EDC Orlando 2026').colour));
   });
 
-  test('festival card carries one band in the festival hue (OD-4 C)', () => {
-    const svg = buildFestivalOgSvg(fest);
+  test('festival card carries one band in the festival hue (OD-4 C)', async () => {
+    const svg = await buildFestivalOgSvg(fest);
     const band = posterBand(fest.festivalName);
     assert.equal(band.fallback, false);
     assert.ok(svg.includes(`<rect x="0" y="0" width="1200" height="24" fill="${band.colour}"/>`));
     assert.ok(svg.includes(`fill="${colors.accent.aqua}"`));
   });
 
-  test('festival card swaps a hue near aqua for the neutral stage colour', () => {
+  test('festival card swaps a hue near aqua for the neutral stage colour', async () => {
     const near = 'Beta';
     assert.equal(posterBand(near).fallback, true);
-    assert.ok(buildFestivalOgSvg({ ...fest, festivalName: near }).includes(`height="24" fill="${colors.stage.fallback}"`));
+    assert.ok((await buildFestivalOgSvg({ ...fest, festivalName: near })).includes(`height="24" fill="${colors.stage.fallback}"`));
   });
 
   test('both cards render to a 1200x630 PNG', async () => {
-    for (const svg of [buildShareOgSvg(plan), buildFestivalOgSvg(fest)]) {
+    for (const svg of [(await buildShareOgSvg(plan)), (await buildFestivalOgSvg(fest))]) {
       const meta = await sharp(Buffer.from(svg)).png().metadata();
       assert.equal(meta.width, 1200);
       assert.equal(meta.height, 630);
     }
+  });
+});
+
+describe('OG card fonts', () => {
+  const plan = { username: 'sam', festivalName: 'Fest', location: 'Here', artists: ['M1', 'W1'], total: 2, must: 1 };
+  const fest = { festivalName: 'Fest', dateRange: 'Nov 6 – 8, 2026', location: 'Here', setCount: 3, stageCount: 2 };
+
+  test('a long Latin, a CJK and an emoji name stay inside the margins on both cards', async () => {
+    for (const festivalName of [LONG_LATIN, CJK_A, EMOJI_NAME]) {
+      await expectCardInsideMargins(await buildShareOgSvg({ ...plan, festivalName, artists: [festivalName, festivalName.slice(0, 20)] }));
+      await expectCardInsideMargins(await buildFestivalOgSvg({ ...fest, festivalName, location: festivalName }));
+    }
+  });
+
+  test('CJK names draw real glyphs: different strings give different pixels, not identical tofu boxes', async () => {
+    const a = await expectCardInsideMargins(await buildFestivalOgSvg({ ...fest, festivalName: CJK_A }));
+    const b = await expectCardInsideMargins(await buildFestivalOgSvg({ ...fest, festivalName: CJK_B }));
+    const blank = await expectCardInsideMargins(await buildFestivalOgSvg({ ...fest, festivalName: 'Fest' }));
+    const rowA = await nameRow(a, 200, 90);
+    assert.notDeepEqual(rowA, await nameRow(b, 200, 90));
+    assert.notDeepEqual(rowA, await nameRow(blank, 200, 90));
+  });
+
+  test('an emoji name draws glyphs, not blank space', async () => {
+    const png = await expectCardInsideMargins(await buildFestivalOgSvg({ ...fest, festivalName: EMOJI_NAME }));
+    const spaces = await expectCardInsideMargins(await buildFestivalOgSvg({ ...fest, festivalName: ' '.repeat(20) + 'x' }));
+    assert.notDeepEqual(await nameRow(png, 200, 90), await nameRow(spaces, 200, 90));
   });
 });
 
@@ -409,8 +461,8 @@ describe('share page: round 4 sparse data and errors', () => {
     assert.ok(!res.text.startsWith('{'));
   });
 
-  test('OG card drops the Must clause when nothing is a Must pick', () => {
-    const svg = buildShareOgSvg({ username: 'sam', festivalName: 'Fest', location: '', artists: [], total: 3, must: 0 });
+  test('OG card drops the Must clause when nothing is a Must pick', async () => {
+    const svg = await buildShareOgSvg({ username: 'sam', festivalName: 'Fest', location: '', artists: [], total: 3, must: 0 });
     assert.ok(svg.includes('>3 sets<'));
     assert.ok(!svg.includes('Must See'));
   });

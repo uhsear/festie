@@ -39,6 +39,7 @@ import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
 import Avatar from './Avatar';
 import LiveBadge from './LiveBadge';
 import ArtistName from './ArtistName';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -492,10 +493,10 @@ function SetCardMobileImpl({
             android_ripple={{ color: t.colors.overlay[4] }}
             hitSlop={{ top: 8, bottom: 8 }}
             accessibilityRole="button"
-            accessibilityLabel={`Retry saving your pick for ${artistName}`}
+            accessibilityLabel={`${RETRY_LABEL}: save your pick for ${artistName}`}
           >
             <Text style={styles.retryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              Retry
+              {RETRY_LABEL}
             </Text>
           </Pressable>
         </View>

@@ -38,7 +38,7 @@ describe('guest legal footer (source-level guards)', () => {
 
   it('opens Terms through the footer opener from register, complete-signup, Account and the privacy screen', () => {
     expect(src).toMatch(/export async function openPage/);
-    for (const file of ['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx', 'app/(tabs)/account.tsx', 'app/privacy.tsx']) {
+    for (const file of ['components/DobTermsFields.tsx', 'app/(tabs)/account.tsx', 'app/privacy.tsx']) {
       const text = read(file);
       expect(text).toContain('openPage(GUEST_LEGAL_COPY.termsPath)');
       expect(text).not.toMatch(/Linking\.openURL\((TERMS_URL|SUPPORT_URL_TERMS)\)/);
@@ -51,8 +51,11 @@ describe('guest legal footer (source-level guards)', () => {
 
   it('writes the register Terms and Privacy links inline so the sentence wraps as prose', () => {
     const text = read('app/(auth)/register.tsx');
-    expect(text.match(/accessibilityRole="link"/g)).toHaveLength(3);
+    const fields = read('components/DobTermsFields.tsx');
+    expect(fields.match(/accessibilityRole="link"/g)).toHaveLength(2);
+    expect(text.match(/accessibilityRole="link"/g)).toHaveLength(1);
     expect(text).not.toContain('tosTextWrap');
+    expect(fields).not.toContain('tosTextWrap');
   });
 
   it('shows the aqua focus state on every auth input, as login does', () => {

@@ -137,6 +137,8 @@ export interface ModalSelectProps {
   placeholder?: string;
   hint?: string;
   editable?: boolean;
+  /** Read-only: the select does not open, is dimmed and is announced as disabled. */
+  disabled?: boolean;
   /** Spoken name of the button when several selects share one visible label. */
   accessibilityLabel?: string;
   /** Show a search box above the list that filters options by label. */
@@ -152,11 +154,13 @@ export function ModalSelect({
   onSelect,
   placeholder = 'Select…',
   hint,
-  editable = true,
+  editable: editableProp = true,
+  disabled = false,
   accessibilityLabel,
   searchable = false,
   fieldRef,
 }: ModalSelectProps) {
+  const editable = editableProp && !disabled;
   const t = useTokens();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
@@ -179,7 +183,7 @@ export function ModalSelect({
         disabled={!editable}
         accessibilityRole="button"
         accessibilityLabel={`${accessibilityLabel ?? label}: ${selected?.label ?? placeholder}`}
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open, disabled: !editable }}
       >
         <Text style={selected ? styles.selectValue : styles.selectPlaceholder} numberOfLines={1}>
           {selected?.label ?? placeholder}
@@ -331,7 +335,7 @@ export function HexColorField({ label, accessibilityLabel, value, onChangeText, 
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel={`Use ${STAGE_COLOR_NAMES[i] ?? 'color'} ${hex}`}
-              accessibilityState={{ selected: isActive }}
+              accessibilityState={{ selected: isActive, disabled: !editable }}
             >
               {isActive ? (
                 <Ionicons name="checkmark" size={t.iconSize.sm} color={inkOnFill(hex, t.colors.text.onLightAccent, t.colors.text.onDark)} />
@@ -412,6 +416,7 @@ function AndroidPickerField({
           accessibilityRole="button"
           accessibilityLabel={`${spoken}, ${isBlank ? 'not set' : value}`}
           accessibilityHint={`Opens the ${noun} picker`}
+          accessibilityState={{ disabled: !editable }}
         >
           <Text style={isBlank ? styles.selectPlaceholder : styles.selectValue} numberOfLines={1}>
             {isBlank ? `Tap to pick a ${noun}` : value}

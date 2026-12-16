@@ -1,3 +1,4 @@
+import { RETRY_LABEL } from '../constants/retryCopy';
 import type { FestivalReadiness, SectionReadiness } from '../stores/offlineReadinessStore';
 import type { FestivalPhase } from './festivalTime';
 import { timeAgo } from './timeAgo';
@@ -94,7 +95,7 @@ export function offlineActionLabel(summary: OfflineSummary, offline = false): st
   switch (summary.overall) {
     case 'syncing': return 'Downloading…';
     case 'ready': return 'Update';
-    case 'partial': return summary.hasError ? 'Retry' : 'Download';
+    case 'partial': return summary.hasError ? RETRY_LABEL : 'Download';
     default: return 'Download';
   }
 }

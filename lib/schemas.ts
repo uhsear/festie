@@ -35,7 +35,7 @@ import { festivalAnnouncementSchema, festivalCreateSchema, festivalMapConfigSche
 import { organizationCreateSchema, organizationFestivalParams, organizationIdParams, organizationListQuery, organizationMemberAddSchema, organizationMemberParams, organizationMemberRoleSchema, organizationPendingParams, organizationProfileSchema, organizationStatusSchema, organizationTransferSchema, organizationVerifiedSchema, organizerAuditQuery, organizerFestivalCreateSchema, heldAlertParams, publishDeclineSchema } from './schemas/organization';
 import { crewAddMemberSchema, crewCreateSchema, crewDaysSchema, crewInviteCodeParams, crewJoinSchema, crewReformSchema, crewTransferSchema, crewUpdateSchema, meetingPointComingSchema, meetingPointCreateSchema, meetingPointUpdateSchema } from './schemas/crew';
 import { artistBackfillSchema, artistReviewApproveSchema, artistReviewImportSchema, artistReviewListQuerySchema, artistReviewRejectSchema, artistCreateSchema, artistListQuerySchema, artistMatchSchema, artistMergeSchema, artistSpotifyCandidatesSchema, artistSpotifyPicksSchema, artistSpotifyRefreshSchema, artistSpotifyRefreshStaleSchema, artistSuggestionDecisionSchema, artistSuggestionListQuerySchema, artistUpdateSchema, organizerArtistCreateSchema, organizerArtistListQuerySchema, organizerArtistUpdateSchema, policyNoticeSchema, spotifyBackfillSchema } from './schemas/artist';
-import { caughtUpdateSchema, checkinStartSchema, crewHomeBaseSchema, crewPhotoAlbumSchema, crewStatusSchema, liveLocationFixSchema, locationShareSchema, locationStopSchema, locationSyncSchema, locationUpdateSchema, packingBatchSchema, packingCreateSchema, packingUpdateSchema, pollCreateSchema, pollVoteSchema, ratingCreateSchema, refreshTokenSchema, rideCreateSchema, rideUpdateSchema, sosClearSchema, sosRaiseSchema, sosSeenSchema, wrapQuery } from './schemas/crew-activity';
+import { caughtUpdateSchema, checkinStartSchema, crewHomeBaseSchema, crewPhotoAlbumSchema, crewStatusSchema, liveLocationFixSchema, locationShareSchema, locationStopSchema, locationSyncSchema, locationUpdateSchema, packingBatchSchema, packingCreateSchema, packingUpdateSchema, pollCreateSchema, pollVoteSchema, ratingCreateSchema, refreshTokenSchema, rideCreateSchema, rideUpdateSchema, sosClearSchema, sosLocationSchema, sosRaiseSchema, sosSeenSchema, wrapQuery } from './schemas/crew-activity';
 import { adminReportListQuery, adminReportResolveSchema, blockCreateSchema, blockUserParams, reportCreateSchema, reportIdParams, setReportCreateSchema } from './schemas/moderation';
 import { expenseConfirmSchema, expenseCreateSchema, expenseCurrencySchema, expenseRemindSchema } from './schemas/expenses';
 import { adminAddRoleSchema, adminAnalyticsQuery, adminAuditQuery, adminBulkArchiveSchema, adminBulkDeactivateSchema, adminRefCountsQuery, adminUserSearchQuery, crewListQuery, crewUserSearchQuery, expenseSettleFullSchema, festivalDeleteQuery, festivalDepthQuery, paginationQuery } from './schemas/query';
@@ -51,7 +51,7 @@ export { artistBackfillSchema, policyNoticeSchema, spotifyBackfillSchema } from 
 export { installEventSchema, webVitalsBeaconSchema } from './schemas/beacons';
 export { validate, validateQuery, validateParams } from './schemas/middleware';
 export { artistDisplayName, normalizeSetArtists, resolveSetArtists, normalizePickPayload, normalizeNotePayload, normalizeReminderPayload, sanitizeFestivalPayload } from './schemas/payload-normalizers';
-export { crewHomeBaseSchema, crewPhotoAlbumSchema, liveLocationFixSchema, sosRaiseSchema, sosClearSchema, sosSeenSchema, checkinStartSchema, refreshTokenSchema, caughtUpdateSchema, wrapQuery } from './schemas/crew-activity';
+export { crewHomeBaseSchema, crewPhotoAlbumSchema, liveLocationFixSchema, sosRaiseSchema, sosLocationSchema, sosClearSchema, sosSeenSchema, checkinStartSchema, refreshTokenSchema, caughtUpdateSchema, wrapQuery } from './schemas/crew-activity';
 export { CREW_CURRENCIES } from './schemas/expenses';
 export { adminBulkDeactivateSchema, paginationQuery, adminAuditQuery, adminAnalyticsQuery, adminRefCountsQuery, festivalDepthQuery } from './schemas/query';
 export { crewIdParams, crewIdMpIdParams, crewIdUserIdParams, festivalIdParams } from './schemas/params';
@@ -159,6 +159,7 @@ export const schemas = {
   liveLocationFix: liveLocationFixSchema,
   locationSync: locationSyncSchema,
   sosRaise: sosRaiseSchema,
+  sosLocation: sosLocationSchema,
   sosClear: sosClearSchema,
   sosSeen: sosSeenSchema,
   checkinStart: checkinStartSchema,

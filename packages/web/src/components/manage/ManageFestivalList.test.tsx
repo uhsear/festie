@@ -42,6 +42,18 @@ const renderList = (data: ManageFestival[], organizations: ManageOrganization[],
 };
 
 describe('ManageFestivalList', () => {
+  it('shows the date range on each row, and "Dates not set" without dated days', () => {
+    renderList(
+      [
+        festival({ id: 'a', name: 'Dated Fest', startDate: '2026-05-01', endDate: '2026-05-02' }),
+        festival({ id: 'b', name: 'Undated Fest', startDate: null, endDate: null }),
+      ],
+      [org()],
+    );
+    expect(screen.getByText('May 1 – May 2, 2026')).toBeInTheDocument();
+    expect(screen.getByText('Dates not set')).toBeInTheDocument();
+  });
+
   it('lists live first, then review, then drafts, and states each status once', () => {
     renderList(
       [
@@ -174,7 +186,7 @@ describe('ManageFestivalList', () => {
         onDelete={vi.fn()}
       />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refetch).toHaveBeenCalled();
   });
 });

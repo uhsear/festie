@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { describeError as describeErrorShared } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import ErrorState from './ErrorState';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 /**
  * Classify `error` and return the copy to show for it, using the browser's online state.
@@ -45,7 +46,7 @@ export default function RouteErrorBoundary({ error, reset, contextMessage }: Rou
       ? { label: 'Reload', onClick: () => window.location.reload() }
       : kind === 'not-found'
         ? { label: COPY.notFound.cta, onClick: () => void navigate({ to: '/' }) }
-        : { label: 'Retry', onClick: reset };
+        : { label: RETRY_LABEL, onClick: reset };
 
   return (
     <ErrorState

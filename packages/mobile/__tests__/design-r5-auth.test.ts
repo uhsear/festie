@@ -21,10 +21,12 @@ describe('r5 auth', () => {
   it('complete-signup renders the legal footer', () => {
     expect(norm('app/(auth)/complete-signup.tsx')).toContain('<GuestLegalFooter />');
   });
-  it.each(['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx'])('%s reads consent and failure copy from AUTH_COPY', (name) => {
-    const src = norm(name);
+  it('the shared Terms row reads consent copy from AUTH_COPY', () => {
+    const src = norm('components/DobTermsFields.tsx');
     expect(src).toContain('AUTH_COPY.tosAgreePrefix');
-    expect(src).toContain('AUTH_COPY.createFailed');
     expect(src).not.toMatch(/Terms of Service\n\s*<\/Text>/);
+  });
+  it.each(['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx'])('%s reads failure copy from AUTH_COPY', (name) => {
+    expect(norm(name)).toContain('AUTH_COPY.createFailed');
   });
 });

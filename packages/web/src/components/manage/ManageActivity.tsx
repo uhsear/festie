@@ -6,6 +6,7 @@ import { auditActionLabel } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   organizationId: string;
@@ -55,7 +56,7 @@ export default function ManageActivity({ organizationId }: Props) {
         illustration="loadError"
         title="Couldn't load the activity"
         description={mapErrorToUserMessage(activity.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void activity.refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void activity.refetch() }}
       />
     );
   }

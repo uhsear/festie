@@ -3,6 +3,7 @@ import { AccessibilityInfo, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { fetchWrap, markCaught } from '@festie/shared/services';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { selectMyPicks, useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import type { FestivalSet, WrapResponse } from '@festie/shared/types';
 import { applyCaughtMark, artistDisplayName, catchableMeta, caughtFor, selectCatchable } from '@festie/shared/utils';
@@ -141,13 +142,13 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
           </Text>
           <PressableScale
             accessibilityRole="button"
-            accessibilityLabel="Retry checking your marks"
+            accessibilityLabel={`${RETRY_LABEL} checking your marks`}
             hitSlop={8}
             onPress={() => loadMarks()}
             style={styles.retry}
           >
             <Text style={styles.retryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              Retry
+              {RETRY_LABEL}
             </Text>
           </PressableScale>
         </View>

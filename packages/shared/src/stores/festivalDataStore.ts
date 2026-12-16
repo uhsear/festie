@@ -114,6 +114,8 @@ export interface FestivalDataState {
   days: FestivalDay[];
   isLoading: boolean;
   error: string | null;
+  /** True when a festival or profiles refresh failed while schedule data was already loaded; cleared by the next success. Not persisted. */
+  refreshFailed: boolean;
   // ── Offline read-cache bookkeeping (persisted) ──────────────────
   // `_festivalCachedAt` is the epoch-ms when the selected festival last loaded
   // successfully — a "synced N ago" freshness chip reads it. `_profilesCachedAt`
@@ -530,6 +532,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   days: [],
   isLoading: false,
   error: null,
+  refreshFailed: false,
   _festivalCachedAt: null,
   _profilesCachedAt: null,
   _cachedFestivalId: null,
@@ -679,6 +682,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         pickCounts: pickCounts ?? (prevState._cachedFestivalId === festivalId ? prevState.pickCounts : {}),
         currentProfile,
         isLoading: false,
+        refreshFailed: false,
         _festivalCachedAt: festivalCachedAt,
         _cachedFestivalId: festivalId,
         _profilesCachedAt: profilesAreFresh ? Date.now() : prevState._profilesCachedAt,
@@ -704,7 +708,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       // the newer selection's id alone.
       const currentFestivalId =
         _lastSelectFestivalId === festivalId ? (get().currentFestival?.id ?? festivalId) : get().currentFestivalId;
-      set({ error: message, isLoading: false, currentFestivalId });
+      set({ error: message, isLoading: false, currentFestivalId, refreshFailed: get().sets.length > 0 });
       throw err;
     }
   },
@@ -743,12 +747,13 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         pickCounts,
         currentProfile,
         isLoading: false,
+        refreshFailed: false,
         _profilesCachedAt: Date.now(),
         _cachedFestivalId: festivalId,
       });
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load profiles');
-      set({ error: message, isLoading: false });
+      set({ error: message, isLoading: false, refreshFailed: get().sets.length > 0 });
       throw err;
     }
   },

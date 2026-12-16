@@ -34,11 +34,14 @@ export default function PastMeetingPointCard({
         <div className="text-sm text-text-secondary mt-0.5 break-words">{p.location}</div>
         {time && <div className="text-xs text-text-secondary mt-0.5">{p.recurs_daily ? time : `Was ${time}`}</div>}
       </div>
-      <IconButton
-        label={`Directions to ${p.label} (opens in a new tab)`}
-        icon={<Navigation className="w-4 h-4" />}
-        onClick={() => onDirections(p)}
-      />
+      {/* A finished one-off point is over; a daily one still recurs, so it keeps Directions. */}
+      {p.recurs_daily && (
+        <IconButton
+          label={`Directions to ${p.label} (opens in a new tab)`}
+          icon={<Navigation className="w-4 h-4" />}
+          onClick={() => onDirections(p)}
+        />
+      )}
     </div>
   </div>
   );

@@ -1,7 +1,17 @@
+import { RETRY_LABEL } from './retryCopy';
+
 /** Set detail sheet copy shared by web and mobile: deep-link failures, archived note, reminder chips, crew notes. */
 export const SET_SHEET_COPY = {
   /** One muted line at the top of the actions block when the festival is archived. */
   readOnlyNote: 'This festival has ended. Picks and notes are read-only.',
+  /** Loading label while a deep-linked set resolves; the set name is not known yet. */
+  opening: 'Opening set…',
+  /** One-tap join for a signed-in user who is not in this festival yet. */
+  join: {
+    cta: 'Join this festival',
+    busy: 'Joining…',
+    failure: "Couldn't join this festival. Try again.",
+  },
   /** Section heading for other members' notes; the editable block is "Crew note". */
   crewNotes: 'Crew notes',
   setLink: {
@@ -24,7 +34,7 @@ export const SET_SHEET_COPY = {
   status: {
     pickNotSaved: 'Pick not saved.',
     reminderNotSaved: 'Reminder not saved.',
-    retry: 'Retry',
+    retry: RETRY_LABEL,
   },
   reminder: {
     /** Visible chip text; the accessible name starts with it (WCAG 2.5.3). */

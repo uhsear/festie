@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { api, mapErrorToUserMessage, uploadSiteplanImage } from '@festie/shared/services';
+import { api, isApiClientError, mapErrorToUserMessage, uploadSiteplanImage } from '@festie/shared/services';
+import type { FestivalScope } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import {
   buildAmenityFeature,
@@ -73,6 +74,8 @@ import { useStyles } from '../../components/admin/festival-map/styles';
  *
  *   ?id=<festivalId>  (required — there's nothing to map without a festival)
  *   ?stageId=<stageId> (optional — arms that stage for placement once loaded)
+ *   ?scope=admin|manage (default admin) — manage is the organizer map editor (web FestivalMapEditor scope 'manage'):
+ *   the festival loads and saves through /manage/festivals, and the site-plan upload is left out because it is an admin route.
  *
  * Save: PUT /admin/festivals/:id with name, location, timeZone, the edited stage
  * coords and mapConfig. The map save never sends lineup data: it leaves out `days`,
@@ -127,7 +130,11 @@ export default function FestivalMapEditorScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const isAdmin = useAuthStore((s) => s.isAdmin);
-  const { id, stageId: routeStageId } = useLocalSearchParams<{ id?: string; stageId?: string }>();
+  const { id, stageId: routeStageId, scope: scopeParam } = useLocalSearchParams<{ id?: string; stageId?: string; scope?: string }>();
+  const scope: FestivalScope = scopeParam === 'manage' ? 'manage' : 'admin';
+  const manage = scope === 'manage';
+  // The server enforces access whatever the screen shows; an organizer without access gets a 403 below.
+  const allowed = isAdmin || manage;
   const editingId = typeof id === 'string' && id.length > 0 ? id : null;
 
   const [name, setName] = useState('');
@@ -138,6 +145,7 @@ export default function FestivalMapEditorScreen() {
 
   const [loading, setLoading] = useState(!!editingId);
   const [loadError, setLoadError] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
   const [saving, setSaving] = useState(false);
   // A fresh object per error, so the same message twice still scrolls to the top and is announced.
   const [formNotice, setFormNotice] = useState<{ text: string; ok?: boolean } | null>(null);
@@ -204,8 +212,9 @@ export default function FestivalMapEditorScreen() {
   const load = useCallback(async () => {
     if (!editingId) return;
     setLoadError(false);
+    setForbidden(false);
     try {
-      const full = await api.get<FestivalDetail>(`/admin/festivals/${editingId}`);
+      const full = await api.get<FestivalDetail>(`/${scope}/festivals/${editingId}`);
       setDetail(full);
       setName(full.name || '');
       setStages(
@@ -234,14 +243,15 @@ export default function FestivalMapEditorScreen() {
       setSiteplanUrl(existingSp?.imageUrl ?? '');
       setSiteplanOpacity(existingSp?.opacity ?? SITEPLAN_DEFAULT_OPACITY);
       return true;
-    } catch {
-      setLoadError(true);
+    } catch (err: unknown) {
+      if (isApiClientError(err) && err.status === 403) setForbidden(true);
+      else setLoadError(true);
       return false;
     }
-  }, [editingId, routeStageId]);
+  }, [editingId, routeStageId, scope]);
 
   useEffect(() => {
-    if (!isAdmin || !editingId) {
+    if (!allowed || !editingId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- load-once guard: nothing to fetch for non-admins / missing id; clear the initial loading flag. Tied to the fetch lifecycle, not derivable from render inputs.
       setLoading(false);
       return;
@@ -254,12 +264,12 @@ export default function FestivalMapEditorScreen() {
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, editingId, load]);
+  }, [allowed, editingId, load]);
 
   const goBack = useCallback(() => {
     if (router.canGoBack()) router.back();
-    else router.replace('/admin');
-  }, [router]);
+    else router.replace(manage ? '/manage' : '/admin');
+  }, [router, manage]);
 
   // Header back, the iOS swipe and Android hardware back all reach beforeRemove: hold them while the map
   // has unsaved edits (or a zone or site plan is half drawn) and ask first.
@@ -585,7 +595,7 @@ export default function FestivalMapEditorScreen() {
 
     setSaving(true);
     try {
-      await api.put<void>(`/admin/festivals/${editingId}`, payload);
+      await api.put<void>(`/${scope}/festivals/${editingId}`, payload);
       // Stay on the map: reload so the next save carries the new updatedAt, and let Done be the exit.
       const reloaded = await load();
       setTouched(false);
@@ -602,13 +612,13 @@ export default function FestivalMapEditorScreen() {
   const goToFestivalEditor = () => {
     if (!editingId) return;
     allowLeave.current = true;
-    router.dismissTo({ pathname: '/admin/festival-edit', params: { id: editingId } });
+    router.dismissTo({ pathname: '/admin/festival-edit', params: { id: editingId, ...(manage ? { scope } : {}) } });
   };
 
   const headerTitle = name ? `Map: ${name}` : 'Edit festival map';
 
   // Non-admins never reach the editor (AuthGate also blocks the route).
-  if (!isAdmin) {
+  if (!allowed) {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
@@ -639,6 +649,15 @@ export default function FestivalMapEditorScreen() {
       <View style={styles.screen}>
         <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
         <LoadingState label="Loading festival map" />
+      </View>
+    );
+  }
+
+  if (forbidden) {
+    return (
+      <View style={styles.screen}>
+        <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
+        <EmptyState icon="lock-closed-outline" title="No access" message="You can't edit the map for this festival." />
       </View>
     );
   }
@@ -725,6 +744,7 @@ export default function FestivalMapEditorScreen() {
             armed={armed}
             clearStagePin={clearStagePin}
             goToFestivalEditor={goToFestivalEditor}
+            organizer={manage}
             setShowLeaveConfirm={setShowLeaveConfirm}
             setStageText={setStageText}
             stageErrors={stageErrors}
@@ -755,6 +775,7 @@ export default function FestivalMapEditorScreen() {
           />
 
           {/* Site plan overlay */}
+          {manage ? null : (
           <SitePlanSection
             applyCoordinate={handleMapPress}
             applySiteplanCorners={applySiteplanCorners}
@@ -773,6 +794,7 @@ export default function FestivalMapEditorScreen() {
             uploadNote={uploadNote}
             uploading={uploading}
           />
+          )}
 
           {/* Amenities */}
           <AmenitiesSection

@@ -48,8 +48,8 @@ describe('double submit', () => {
 });
 
 describe('date of birth', () => {
-  it.each(['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx'])('%s never commits a default date on close', (name) => {
-    const src = norm(name);
+  it('the shared DOB fields never commit a default date on close', () => {
+    const src = norm('components/DobTermsFields.tsx');
     expect(src).toContain('const closeIosPicker = () => setShowIosPicker(false);');
     expect(src).not.toContain('defaultDob');
     expect(src).toContain("evt.type === 'set'");
@@ -58,8 +58,9 @@ describe('date of birth', () => {
   });
   it('complete-signup shows the 18+ hint and lets the sentence toggle the box', () => {
     const src = norm('app/(auth)/complete-signup.tsx');
-    expect(src).toContain('{AUTH_COPY.dobHint}');
-    expect(src).toContain('<Text style={styles.tosText} onPress={toggleTos}>');
+    const fields = norm('components/DobTermsFields.tsx');
+    expect(fields).toContain('{AUTH_COPY.dobHint}');
+    expect(fields).toContain('<Text style={styles.tosText} onPress={onToggleTos}>');
     expect(src).toContain('maxLength={30}');
   });
 });

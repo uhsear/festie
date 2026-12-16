@@ -256,6 +256,7 @@ function CaughtBody() {
                 compact
                 showMemory={false}
                 showCaption={false}
+                showHeading={false}
                 onRated={() => {
                   if (item.caught !== true) mark(item.setId, true, `Marked ${artist} as seen`);
                 }}

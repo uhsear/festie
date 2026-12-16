@@ -5,6 +5,7 @@ import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMo
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY } from '@festie/shared/constants';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { Drawer } from 'vaul';
 import { useNavigate, useLocation } from '@tanstack/react-router';
@@ -89,6 +90,19 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
 
   const { select: selectHaptic, success: successHaptic, warning: warningHaptic } = useHaptics();
   const { toast } = useToast();
+  const joinFestival = useFestivalDataStore((s) => s.joinFestival);
+  const [joining, setJoining] = useState(false);
+  const handleJoin = useCallback(async () => {
+    if (!currentFestival || joining) return;
+    setJoining(true);
+    try {
+      await joinFestival(currentFestival.id);
+    } catch (err) {
+      toast(mapErrorToUserMessage(err, SET_SHEET_COPY.join.failure), 'error');
+    } finally {
+      setJoining(false);
+    }
+  }, [currentFestival, joining, joinFestival, toast]);
   const clearPick = usePickClear(useUndoNotifier());
   const move = useSetMove(set);
 
@@ -253,8 +267,8 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
       {...(isLg ? {} : { snapPoints: [0.5, 1], activeSnapPoint: snap, setActiveSnapPoint: setSnap })}
     >
       <Drawer.Portal>
-        {/* R4: scrim is black at 60% (was bg-black/50 = 50%) */}
-        <Drawer.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-black/60" />
+        {/* R4: scrim is the shared 60% black token (was bg-black/50) */}
+        <Drawer.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)]" />
         {/* R4: opaque glass-edged surface: dark fill, blur(20px),
             1px light border and an inset top highlight.
             Radii: 24px top-corners on mobile sheet, 16px left-only on the lg side panel.
@@ -422,9 +436,22 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 onExpand={() => setSnap(1)}
               />
             ) : user ? (
-              <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal">
-                {GUEST_PROMPT_COPY.joinForNotes}
-              </p>
+              <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
+                <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
+                  {GUEST_PROMPT_COPY.joinForNotes}
+                </p>
+                {!readOnly && (
+                  <Button
+                    variant="primary"
+                    type="button"
+                    isLoading={joining}
+                    loadingLabel={SET_SHEET_COPY.join.busy}
+                    onClick={handleJoin}
+                  >
+                    {SET_SHEET_COPY.join.cta}
+                  </Button>
+                )}
+              </div>
             ) : (
               <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
                 <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">

@@ -47,6 +47,7 @@ export const ANNOUNCEMENT_COPY = {
   cancelledToast: 'Announcement cancelled',
   takenDownToast: 'Banner taken down',
   listEmpty: 'No announcements yet.',
+  noAccess: { title: 'No access', text: "You can't post announcements for this festival." },
   urgentTag: 'Urgent',
   statusLine: (status: AnnouncementStatus, when: string, n: number | null): string => {
     switch (status) {

@@ -110,6 +110,8 @@ interface LiveLocationActions {
   clearShareEnded: () => void;
   /** Merge viewers into one raiser's SOS (union by userId). Ignores an unknown raiser. */
   applySosSeen: (raiserId: string, seenBy: SosViewer[]) => void;
+  /** Late fix for an SOS already shown; ignored when that SOS is gone (cleared). */
+  applySosLocation: (raiserId: string, position: NonNullable<SosEntry['position']>) => void;
   /** Record a just-published fix (used by the throttle in useLiveLocationPublisher). */
   recordSent: (coord: { lat: number; lng: number }, at: number) => void;
   /** Apply a peer's position. Ignored if it targets a different crew than active. */
@@ -206,6 +208,14 @@ const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
       const merged = new Map((entry.seenBy ?? []).map((v) => [v.userId, v]));
       for (const v of seenBy) merged.set(v.userId, v);
       return deriveSos({ ...state.sosByUser, [raiserId]: { ...entry, seenBy: [...merged.values()] } });
+    });
+  },
+
+  applySosLocation: (raiserId, position) => {
+    set((state) => {
+      const entry = state.sosByUser[raiserId];
+      if (!entry) return state;
+      return deriveSos({ ...state.sosByUser, [raiserId]: { ...entry, position } });
     });
   },
 

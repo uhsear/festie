@@ -1,7 +1,10 @@
 import { api, randomId } from './api';
 import { ApiClientError } from './apiError';
 import { classifyReplayFailure, mapErrorToUserMessage, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
+import { isFestivalArchivedError } from './festivalArchive';
+import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
+import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
 /**
@@ -15,7 +18,9 @@ import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
  * "No silent drops" contract: on drain, every queued write either (a) succeeds
  * and is removed, (b) stays queued because we're still offline / hit a transient
  * 5xx, or (c) is removed AND surfaced via uiStore.failedSync on a permanent 4xx
- * (incl. 409) so the user can retry or dismiss it.
+ * (incl. 409) so the user can retry or dismiss it, except (d) a write the server refused
+ * as FESTIVAL_ARCHIVED: it is removed with its optimistic row, and one notice per festival
+ * says how many changes were not saved (noticeArchivedDrops).
  */
 
 export const OFFLINE_QUEUE_KEY = 'festie-offline-queue';
@@ -43,7 +48,7 @@ export const EXPIRED_REASON = 'Expired before it could sync (offline more than 7
  */
 export function failedSyncReason(err: unknown): string {
   const status = (err as { status?: number } | null)?.status;
-  if (status === 409) return 'Someone changed this first. Dismiss it, or Retry to send it again.';
+  if (status === 409) return `Someone changed this first. Dismiss it, or ${RETRY_LABEL} to send it again.`;
   if (status === 403 || status === 404) return 'You no longer have access to this. Dismiss it.';
   const message = mapErrorToUserMessage(err, 'Sync failed.').trim();
   // Retry can fix network, 408, 429 and 5xx; any other 4xx will fail the same way again.
@@ -242,6 +247,27 @@ export async function dismissAllFailed(): Promise<void> {
   }
   await clearPersistedFailed();
   await dropOptimisticRows(new Set(ids));
+}
+
+/**
+ * Tell the user, once per festival, that queued edits were dropped because the festival is archived.
+ * Festival names come from the loaded lists. Imported lazily because the data store imports this
+ * module's neighbours. Shared by the mobile and web drains. Never throws. Mobile renders uiStore
+ * toasts, so it uses the default `show`; web does not, so it passes its own toast.
+ */
+export async function noticeArchivedDrops(
+  drops: readonly ArchivedDrop[],
+  show: (message: string) => void = (message) => useUIStore.getState().showToast(message, { kind: 'warning' }),
+): Promise<void> {
+  if (drops.length === 0) return;
+  try {
+    const { useFestivalDataStore } = await import('../stores/festivalDataStore');
+    const { festivals, archivedFestivals } = useFestivalDataStore.getState();
+    const nameOf = (id: string) => [...festivals, ...archivedFestivals].find((f) => f.id === id)?.name;
+    for (const message of buildArchivedSyncNotices(drops, nameOf)) show(message);
+  } catch {
+    /* store not ready */
+  }
 }
 
 function persistFailedSync(item: FailedSyncItem): Promise<void> {
@@ -444,6 +470,21 @@ export function referencesClientId(m: { url?: string; body?: unknown }, ids: Rea
   return false;
 }
 
+/**
+ * Set when `m` references a create the drain just dropped as archived (its temp id never gets a real
+ * one, so the child would 404 into failedSync). Returns the festival to count it under, preferring the
+ * parent's so parent and child share one notice.
+ */
+export function archivedChildOf(
+  m: { url?: string; body?: unknown },
+  archivedParents: ReadonlyMap<string, string | undefined>,
+): { festivalId?: string } | null {
+  for (const [id, festivalId] of archivedParents) {
+    if (referencesClientId(m, new Set([id]))) return { festivalId: festivalId ?? archivedFestivalId(m) };
+  }
+  return null;
+}
+
 let _draining = false;
 
 /**
@@ -454,6 +495,7 @@ let _draining = false;
  *
  *  - success            -> remove from queue
  *  - offline again      -> stop; keep the rest for the next reconnect
+ *  - archived festival  -> remove, drop its optimistic row, and show one notice per festival
  *  - permanent 4xx/409  -> remove AND push to uiStore.failedSync (no silent drop)
  *  - edge 5xx / network -> stop; the origin is unreachable, keep the rest, no retry used.
  *                          An edge 5xx counts toward MAX_EDGE_RETRIES, then is surfaced like a failure.
@@ -472,9 +514,23 @@ export async function drainQueue(): Promise<DrainResult> {
     // Entries that stay queued after a transient or rate-limited failure. Their children still
     // carry the temp id, so replaying them now would 404 permanently: hold them for the next drain.
     const unsent = new Set<string>();
+    const archivedDrops: ArchivedDrop[] = [];
+    // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
+    const archivedParents = new Map<string, string | undefined>();
     for (const queued of snapshot) {
       // Re-read: an earlier entry's temp-id remap may have rewritten this one since the snapshot.
       const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId) ?? queued;
+      const archivedChild = archivedChildOf(m, archivedParents);
+      if (archivedChild) {
+        await withQueueLock(async () => {
+          const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
+          await writeQueue(queue);
+        });
+        await dropOptimisticRows(new Set([m.clientId]));
+        archivedParents.set(m.clientId, archivedChild.festivalId);
+        archivedDrops.push({ clientId: m.clientId, festivalId: archivedChild.festivalId });
+        continue;
+      }
       if ((m.notBefore ?? 0) > Date.now()) {
         defer(m.notBefore!);
         unsent.add(m.clientId);
@@ -544,6 +600,16 @@ export async function drainQueue(): Promise<DrainResult> {
             /* store not ready */
           }
           break;
+        } else if (outcome === 'permanent' && isFestivalArchivedError(err)) {
+          // The festival is read-only now, so Retry could never work: drop the write, not failedSync.
+          await withQueueLock(async () => {
+            const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
+            await writeQueue(queue);
+          });
+          await dropOptimisticRows(new Set([m.clientId]));
+          const festivalId = archivedFestivalId(m, err);
+          archivedParents.set(m.clientId, festivalId);
+          archivedDrops.push({ clientId: m.clientId, festivalId });
         } else if (outcome === 'permanent') {
           await withQueueLock(async () => {
             const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
@@ -562,6 +628,7 @@ export async function drainQueue(): Promise<DrainResult> {
         }
       }
     }
+    await noticeArchivedDrops(archivedDrops);
   } finally {
     _draining = false; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
   }

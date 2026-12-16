@@ -24,7 +24,10 @@ interface SegmentedControlProps<T extends string> {
   options: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** Names the group. Printed as a small heading above the track unless `showHeading` is false. */
   accessibilityLabel?: string;
+  /** Set false when the caller already prints visible text that names the group. Default true. */
+  showHeading?: boolean;
 }
 
 interface SegmentProps<T extends string> {
@@ -82,6 +85,7 @@ export default function SegmentedControl<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  showHeading = true,
 }: SegmentedControlProps<T>) {
   const s = useStyles();
   const reduceMotion = useReduceMotion();
@@ -137,8 +141,9 @@ export default function SegmentedControl<T extends string>({
     width: thumbW.value,
   }));
 
-  return (
-    <View style={s.track} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
+  // A label on a non-accessible View is never read on iOS, so the group is named by a visible heading instead.
+  const track = (
+    <View style={s.track} accessibilityRole="tablist">
       <Animated.View pointerEvents="none" style={[s.thumb, thumbStyle]} />
       {options.map((opt, i) => (
         <View key={opt.value} style={s.segmentSlot} onLayout={handleSegmentLayout(i)}>
@@ -147,9 +152,23 @@ export default function SegmentedControl<T extends string>({
       ))}
     </View>
   );
+  if (!showHeading || !accessibilityLabel) return track;
+  return (
+    <View>
+      <Text style={s.heading} accessibilityRole="header" maxFontSizeMultiplier={SEGMENT_FONT_SCALE}>
+        {accessibilityLabel}
+      </Text>
+      {track}
+    </View>
+  );
 }
 
 const useStyles = makeStyles((t) => ({
+  heading: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.secondary,
+    marginBottom: t.spacing[1],
+  },
   track: {
     flexDirection: 'row',
     backgroundColor: t.colors.bg.secondary,

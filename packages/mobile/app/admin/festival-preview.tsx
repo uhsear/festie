@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchFestivalPreview } from '@festie/shared/services';
+import type { FestivalScope } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { resolveStageColor, type FestivalPreview } from '@festie/shared/utils';
 import AppPressable from '../../components/AppPressable';
@@ -17,19 +18,21 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  * Admin festival preview — a read-only view of what attendees see for one
  * festival: day-by-day sets, data warnings, the announced lineup, and the stage list.
  *
- * Reached from the Festivals card on /admin (?id=). Reads GET /festivals/:id
- * through fetchFestivalPreview and never touches the festival store, so the
- * admin's own active festival does not change.
+ * Reached from the Festivals card on /admin or the organizer list (?id=, ?scope=admin|manage,
+ * default admin). Reads GET /:scope/festivals/:id through fetchFestivalPreview and never touches
+ * the festival store, so the user's own active festival does not change.
  *
- * Gated on useAuthStore isAdmin; a non-admin sees an "Admins only" EmptyState.
+ * Gated on isAdmin or scope=manage (the server enforces organizer access); anyone else sees an
+ * "Admins only" EmptyState.
  */
 
 export default function AdminFestivalPreviewScreen() {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const isAdmin = useAuthStore((s) => s.isAdmin);
+  const { id, scope: scopeParam } = useLocalSearchParams<{ id?: string; scope?: string }>();
+  const scope: FestivalScope = scopeParam === 'manage' ? 'manage' : 'admin';
+  const allowed = useAuthStore((s) => s.isAdmin) || scope === 'manage';
 
   const [preview, setPreview] = useState<FestivalPreview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,16 +44,16 @@ export default function AdminFestivalPreviewScreen() {
     if (!id) return;
     setError(false);
     try {
-      const next = await fetchFestivalPreview(id);
+      const next = await fetchFestivalPreview(id, scope);
       setPreview(next);
       setDayKey((prev) => (prev && next.days.some((d) => d.key === prev) ? prev : (next.days[0]?.key ?? null)));
     } catch {
       setError(true);
     }
-  }, [id]);
+  }, [id, scope]);
 
   useEffect(() => {
-    if (!isAdmin || !id) {
+    if (!allowed || !id) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- load-once guard: nothing to fetch, so clear the initial loading flag. Tied to the fetch lifecycle, not derivable from render inputs.
       setLoading(false);
       return;
@@ -63,7 +66,7 @@ export default function AdminFestivalPreviewScreen() {
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, id, load]);
+  }, [allowed, id, load]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -71,7 +74,7 @@ export default function AdminFestivalPreviewScreen() {
     setRefreshing(false);
   };
 
-  if (!isAdmin) {
+  if (!allowed) {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ headerShown: true, title: 'Preview' }} />

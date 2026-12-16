@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ApiClientError } from '@festie/shared/services/api';
 import SetTimeReleasePanel from './SetTimeReleasePanel';
 
 const api = vi.hoisted(() => ({ panel: vi.fn(), send: vi.fn() }));
@@ -87,13 +88,13 @@ describe('SetTimeReleasePanel', () => {
     api.panel.mockResolvedValue(data({ dates: [day({ claimedAt: new Date(Date.now() - 20 * 60_000).toISOString() })] }));
     render(<SetTimeReleasePanel festivalId="f1" />);
     expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not finished')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Retry for / })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Try again for / })).toBeInTheDocument();
   });
 
   it('a retry offers no custom line, says it resends the original alert, and sends no note', async () => {
     api.panel.mockResolvedValue(data({ dates: [day({ claimedAt: new Date(Date.now() - 20 * 60_000).toISOString() })] }));
     render(<SetTimeReleasePanel festivalId="f1" />);
-    await userEvent.click(await screen.findByRole('button', { name: /^Retry for / }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Try again for / }));
     expect(screen.queryByLabelText(/Custom line/)).not.toBeInTheDocument();
     expect(screen.getByText(/Resends the original alert to up to 812 people/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -118,7 +119,7 @@ describe('SetTimeReleasePanel', () => {
     render(<SetTimeReleasePanel festivalId="f1" onLoaded={onLoaded} />);
     await screen.findByText("Couldn't load set-time alerts");
     expect(onLoaded).toHaveBeenLastCalledWith(null);
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent');
     expect(onLoaded).toHaveBeenLastCalledWith(expect.objectContaining({ recipientsNow: 812 }));
   });
@@ -150,11 +151,20 @@ describe('SetTimeReleasePanel', () => {
     expect(api.panel).toHaveBeenCalledTimes(2);
   });
 
+  it('a refused send shows the plain copy for its 409 reason', async () => {
+    api.send.mockRejectedValue(new ApiClientError('refused', 409, 'DRAFT'));
+    render(<SetTimeReleasePanel festivalId="f1" />);
+    await userEvent.click(await screen.findByRole('button', { name: /^Send alert for / }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(toast.toast).toHaveBeenCalledWith('Publish the festival before you send its set times.', 'error', 5000);
+    expect(toast.toastError).not.toHaveBeenCalled();
+  });
+
   it('a load error shows Retry, which loads again', async () => {
     api.panel.mockRejectedValueOnce(new Error('down'));
     render(<SetTimeReleasePanel festivalId="f1" />);
     expect(await screen.findByText("Couldn't load set-time alerts")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent')).toBeInTheDocument();
   });
 });

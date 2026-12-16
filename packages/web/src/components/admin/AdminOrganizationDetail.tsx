@@ -23,6 +23,7 @@ import PromptDialog from '../ui/PromptDialog';
 import { INPUT_CLASS } from './adminStyles';
 import { adminKeys, useAdminFestivals, useOrganization } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   organizationId: string;
@@ -160,7 +161,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
           icon={<SearchX className="h-9 w-9" aria-hidden="true" />}
           title="Couldn't load this organization"
           description={mapErrorToUserMessage(org.error, 'Check your connection, then try again.')}
-          cta={{ label: 'Retry', onClick: () => void org.refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => void org.refetch() }}
         />
       </div>
     );

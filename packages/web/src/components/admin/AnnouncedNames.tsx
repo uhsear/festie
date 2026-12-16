@@ -2,6 +2,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useCanMatchArtists } from './festivalModeContext';
 import type { ArtistCandidate } from '@festie/shared/services';
 import {
@@ -27,6 +28,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import Dialog from '../ui/Dialog';
 import Radio from '../ui/Radio';
 import Select from '../ui/Select';
+import Sheet from '../ui/Sheet';
 import Textarea from '../ui/Textarea';
 import ArtistSlotMatch from './ArtistSlotMatch';
 import type { SlotMatch } from './ArtistSlotMatch';
@@ -141,6 +143,9 @@ export default function AnnouncedNames<D extends FormDay>({
 }: Props<D>) {
   const sep = separator || 'b2b';
   const [filter, setFilter] = useState<Filter>('all');
+  // Phones (below the md grid breakpoint) fold a row's actions into one "..." sheet; desktop keeps them inline.
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const [actionsFor, setActionsFor] = useState<number | null>(null);
   const [unsaved, setUnsaved] = useState(false);
   const [dialog, setDialog] = useState<null | 'paste' | 'edit'>(null);
   const [text, setText] = useState('');
@@ -569,25 +574,38 @@ export default function AnnouncedNames<D extends FormDay>({
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-text-muted whitespace-nowrap">{stateChip(entry, index)}</span>
                     {markedLabel(entry) && <span className="text-xs text-accent-aqua whitespace-nowrap">{markedLabel(entry)}</span>}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${label}`}
-                      onClick={() => requestRemoval([index])}
-                      className={`px-2 py-1 min-h-11 rounded-xl bg-accent-coral/20 text-[var(--color-coral-tint-text)] text-xs ${FOCUS}`}
-                    >
-                      Remove
-                    </button>
+                    {isPhone ? (
+                      <button
+                        type="button"
+                        aria-label={`Actions for ${label}`}
+                        onClick={() => setActionsFor(index)}
+                        className={`min-h-11 min-w-11 rounded-xl border border-glass-border text-text-primary ${FOCUS}`}
+                      >
+                        <span aria-hidden="true">…</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${label}`}
+                        onClick={() => requestRemoval([index])}
+                        className={`px-2 py-1 min-h-11 rounded-xl bg-accent-coral/20 text-[var(--color-coral-tint-text)] text-xs ${FOCUS}`}
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
                   {entry.status !== 'cancelled' && (
                     <div className="md:col-span-6 flex flex-wrap items-center gap-2">
-                      {cover[rowKey(entry, index)]?.state === 'announced' && (
+                      {!isPhone && cover[rowKey(entry, index)]?.state === 'announced' && (
                         <button type="button" aria-label={`Copy ${label} to a day`} onClick={() => openCopy(index)} className={SMALL_BUTTON}>
                           Copy to day…
                         </button>
                       )}
-                      <button type="button" aria-label={`Matches set for ${label}`} onClick={() => openMatch(index)} className={SMALL_BUTTON}>
-                        Matches set…
-                      </button>
+                      {!isPhone && (
+                        <button type="button" aria-label={`Matches set for ${label}`} onClick={() => openMatch(index)} className={SMALL_BUTTON}>
+                          Matches set…
+                        </button>
+                      )}
                       {(entry.linkedSetIds ?? []).length > 0 && (
                         <span className="text-xs text-text-muted">
                           Linked to {entry.linkedSetIds.length} {plural(entry.linkedSetIds.length, 'set', 'sets')} by hand
@@ -791,6 +809,35 @@ export default function AnnouncedNames<D extends FormDay>({
           </div>
         </div>
       </Dialog>
+      {(() => {
+        const entry = actionsFor === null ? undefined : lineup[actionsFor];
+        if (actionsFor === null || !entry) return null;
+        const label = joinNames(entry, sep);
+        // Close the sheet first so the dialog an action opens does not stack on it.
+        const run = (act: (i: number) => void) => () => {
+          setActionsFor(null);
+          act(actionsFor);
+        };
+        return (
+          <Sheet open onOpenChange={(o) => !o && setActionsFor(null)} title={label} description="Actions for this act">
+            <div className="flex flex-col gap-2 pb-4">
+              {entry.status !== 'cancelled' && cover[rowKey(entry, actionsFor)]?.state === 'announced' && (
+                <button type="button" onClick={run(openCopy)} className={SMALL_BUTTON}>Copy to day…</button>
+              )}
+              {entry.status !== 'cancelled' && (
+                <button type="button" onClick={run(openMatch)} className={SMALL_BUTTON}>Matches set…</button>
+              )}
+              <button
+                type="button"
+                onClick={run((i) => requestRemoval([i]))}
+                className={`px-3 py-1.5 min-h-11 rounded-xl bg-accent-coral/20 text-[var(--color-coral-tint-text)] text-sm font-medium ${FOCUS}`}
+              >
+                Remove
+              </button>
+            </div>
+          </Sheet>
+        );
+      })()}
     </div>
   );
 }

@@ -64,7 +64,7 @@ describe('DetailNotesSection', () => {
   it('calls the retry callback', async () => {
     const onRetryCrew = vi.fn();
     render(<DetailNotesSection {...defaultProps} crewStatus="failed" onRetryCrew={onRetryCrew} />);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetryCrew).toHaveBeenCalledOnce();
   });
 

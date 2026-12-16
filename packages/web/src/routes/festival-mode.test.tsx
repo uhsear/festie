@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import type { CrewDayOf } from '@festie/shared/hooks';
 
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
@@ -234,6 +234,23 @@ describe('FestivalModeView (Now surface)', () => {
     expect(screen.getByTestId('fm-meet')).toHaveTextContent('Left of Main');
     fireEvent.click(screen.getByTestId('fm-find-crew'));
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/map' });
+    mockNavigate.mockClear();
+    fireEvent.click(within(screen.getByTestId('fm-meet')).getByRole('button'));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find', mp: 'mp1' } });
+  });
+
+  it('opens plain Find from Where we meet when the crew has only Home Base', () => {
+    setup({ user: true, picks: { s1: 'must' } });
+    crewDayOf = {
+      crew: { id: 'c1', name: 'Night Owls', owner: 'me', members: [], createdAt: '', updatedAt: '' },
+      whereabouts: [],
+      meet: { kind: 'home-base', id: null, label: 'Home Base', location: 'Camp', atMs: null, timeText: null },
+      crewStatus: 'ready',
+      retryCrews: vi.fn(),
+    };
+    render(<FestivalModeView />);
+    fireEvent.click(within(screen.getByTestId('fm-meet')).getByRole('button'));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find' } });
   });
 
   it('after the festival: swaps the crew list for a wrap-up with the balance and Settle up', async () => {

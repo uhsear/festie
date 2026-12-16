@@ -1,13 +1,13 @@
 // MUST be first: configures AsyncStorage before any store module is imported
 // (and thus before zustand-persist hydrates). See bootstrap.ts.
 import '../bootstrap';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View, ScrollView, StyleSheet, Appearance, Platform, useColorScheme } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter, useSegments, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
+import { Stack, useRouter, useSegments, useGlobalSearchParams, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@festie/shared/services';
 import { decideFlap } from '../lib/connectivityHysteresis';
 import { API_ORIGIN } from '../lib/apiOrigin';
@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UIProvider } from '../contexts/UIContext';
-import { TopBannerProvider, isNativeHeaderRoute, useSetTopBannerHeight, useTopBannerHeight } from '../contexts/TopBannerContext';
+import { TopBannerProvider, useSetTopBannerHeight, useTopBannerHeight } from '../contexts/TopBannerContext';
 import OfflineBanner from '../components/OfflineBanner';
 import Toaster from '../components/Toaster';
 import SosBanner from '../components/SosBanner';
@@ -49,7 +49,7 @@ import { useOtaUpdatePrompt } from '../hooks/useOtaUpdatePrompt';
 import { ensureAndroidChannels, unregisterPushOnSignOut, usePushTokenRotation } from '../hooks/useMobilePush';
 import { headerTitleType, useTokens } from '../hooks/useTokens';
 import { onHydrated } from '../lib/hydrationGate';
-import { isGuestBlocked } from '../lib/authRoutes';
+import { isAdminRouteBlocked, isGuestBlocked } from '../lib/authRoutes';
 import { setReturnTo, takeReturnTo } from '../lib/returnTo';
 import { routeNotification } from '../lib/routeNotification';
 import ArtistSheetHost from '../components/ArtistSheetHost';
@@ -296,6 +296,7 @@ function AuthGate() {
   const sessionChecked = useAuthStore((s) => s.sessionChecked);
   const checkSession = useAuthStore((s) => s.checkSession);
   const segments = useSegments();
+  const { scope } = useGlobalSearchParams<{ scope?: string }>();
   const pathname = usePathname();
   const router = useRouter();
   const navState = useRootNavigationState();
@@ -349,24 +350,24 @@ function AuthGate() {
     return () => clearTimeout(id);
   }, []);
 
-  // The top banners float over the screen (see the root overlay below), so none of them moves
-  // content. Each one tracks whether it paints behind the status bar, so only the first
-  // visible bar in the stack takes the top safe-area inset.
+  // The top banners stack in normal flow above the navigator (see below), so they push it down.
+  // Each one tracks whether it paints behind the status bar, so only the first visible bar in
+  // the stack takes the top safe-area inset.
   const [bannerActive, setBannerActive] = useState(false);
   // The app-wide SOS banner sits under the OfflineBanner and takes the inset
   // only when the OfflineBanner is not showing.
   const [sosActive, setSosActive] = useState(false);
   const [announcementActive, setAnnouncementActive] = useState(false);
   const [verifyActive, setVerifyActive] = useState(false);
-  // Screen headers pad by the overlay's height, so no strip covers a header.
   const setTopBannerHeight = useSetTopBannerHeight();
   const topBannerHeight = useTopBannerHeight();
   const insets = useSafeAreaInsets();
-  // Pushed screens that use the native stack header (admin, grid, compass, wrap, ...) start it at
-  // the status-bar inset, under the floating banners. Push the stack down by the overlay height
-  // minus the inset the header adds itself, so the header starts exactly below the banners.
-  const nativeHeaderRoute = isNativeHeaderRoute(segments[0]);
-  const nativeHeaderOffset = nativeHeaderRoute ? Math.max(0, topBannerHeight - insets.top) : 0;
+  // While a banner shows, it already holds the status-bar inset, so the navigator below it sees
+  // a zero top inset. Native stack headers and ScreenHeader read this context, so neither pads twice.
+  const navigatorInsets = useMemo(
+    () => (topBannerHeight > 0 ? { ...insets, top: 0 } : insets),
+    [insets, topBannerHeight],
+  );
 
   // Ensure Android notification channels exist BEFORE any notification is
   // scheduled. useLocalReminders targets channelId 'updates' which must exist
@@ -510,7 +511,7 @@ function AuthGate() {
       // Which routes a guest may open is documented on isGuestBlocked.
       const seg = segments as string[];
       const guestBlocked = isGuestBlocked(seg);
-      const adminBlocked = seg[0] === 'admin' && !!user && !isAdmin;
+      const adminBlocked = isAdminRouteBlocked(seg, scope, isAdmin, !!user);
       if (!user && guestBlocked && !inAuthGroup) {
         // The account tab is the sign-in entry itself, so there is no page to return to.
         if (seg[1] !== 'account') setReturnTo(pathname);
@@ -522,7 +523,7 @@ function AuthGate() {
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [user, isAdmin, hydrated, segments, pathname, router, navState?.key]);
+  }, [user, isAdmin, hydrated, segments, scope, pathname, router, navState?.key]);
 
   // The navigator (Stack) MUST be mounted on the very first render so the
   // redirect effect above can navigate safely. So rather than swapping the
@@ -579,8 +580,29 @@ function AuthGate() {
           (bg.primary on an accent fill), so the icons flip while it shows. */}
       <StatusBar style={(theme === 'daylight') !== bannerActive ? 'dark' : 'light'} />
       {!loading && <LiveSharePublisher />}
-      <View
-          style={[styles.appShell, { paddingTop: nativeHeaderOffset }]}
+      {!loading && (
+        // In flow above the navigator, so the bars push it down. Scrolls instead of clipping, so a
+        // bar's action row stays reachable when several bars or large text push the stack past the cap.
+        <ScrollView
+          style={styles.topBanners}
+          bounces={false}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          onLayout={(e) => setTopBannerHeight(Math.ceil(e.nativeEvent.layout.height))}
+        >
+          <OfflineBanner onActiveChange={setBannerActive} />
+          <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />
+          <AnnouncementBanner padTop={!bannerActive && !sosActive} onActiveChange={setAnnouncementActive} />
+          {/* One non-urgent bar at a time: the announcement wins, and an active SOS hides the nudge as on web. */}
+          {!announcementActive && !sosActive && (
+            <VerifyEmailBanner padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
+          )}
+          <ArchivedBanner padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive} />
+        </ScrollView>
+      )}
+      <SafeAreaInsetsContext.Provider value={navigatorInsets}>
+        <View
+          style={styles.appShell}
           // Keep TalkBack inside the overlay (splash or intro) that visually covers the app.
           importantForAccessibility={loading || introShowing ? 'no-hide-descendants' : 'auto'}
           accessibilityElementsHidden={loading || introShowing}
@@ -677,27 +699,7 @@ function AuthGate() {
           </Stack>
           </ErrorBoundary>
         </View>
-      {!loading && (
-        // Scrolls instead of clipping, so a bar's action row stays reachable when several bars or
-        // large text push the stack past the cap.
-        <ScrollView
-          style={styles.topOverlay}
-          pointerEvents="box-none"
-          bounces={false}
-          nestedScrollEnabled
-          keyboardShouldPersistTaps="handled"
-          onLayout={(e) => setTopBannerHeight(Math.ceil(e.nativeEvent.layout.height))}
-        >
-          <OfflineBanner onActiveChange={setBannerActive} />
-          <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />
-          <AnnouncementBanner padTop={!bannerActive && !sosActive} onActiveChange={setAnnouncementActive} />
-          {/* One non-urgent bar at a time: the announcement wins, and an active SOS hides the nudge as on web. */}
-          {!announcementActive && !sosActive && (
-            <VerifyEmailBanner padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
-          )}
-          <ArchivedBanner padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive} />
-        </ScrollView>
-      )}
+      </SafeAreaInsetsContext.Provider>
       {!loading && <Toaster />}
       <ArtistSheetHost />
       {loading && <BootOverlay hydrated={hydrated && uiHydrated} />}
@@ -710,16 +712,12 @@ const styles = StyleSheet.create({
   appShell: {
     flex: 1,
   },
-  // Out of flow, painted after the navigator: banners cover the top of the screen
-  // instead of pushing it down. pointerEvents box-none lets touches through the gaps.
-  topOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    elevation: 10,
-    // Stacked bars never cover more than this share of the screen.
+  // In flow above the navigator, so the banners push it down instead of covering its headers.
+  // flexGrow 0 overrides ScrollView's default grow, so it is only as tall as the bars.
+  topBanners: {
+    flexGrow: 0,
+    flexShrink: 0,
+    // Stacked bars never take more than this share of the screen.
     maxHeight: '40%',
   },
 });

@@ -16,6 +16,7 @@ import PromptDialog from '../ui/PromptDialog';
 import Button from '../ui/Button';
 import { adminKeys, useArtistSuggestions } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 type Action = { kind: 'accept' | 'reject'; suggestion: ArtistSuggestion } | null;
 
@@ -82,7 +83,7 @@ export default function AdminArtistSuggestions() {
         illustration="loadError"
         title="Couldn't load the suggestions"
         description={mapErrorToUserMessage(suggestions.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void suggestions.refetch() }}
       />
     );
   }
@@ -97,7 +98,7 @@ export default function AdminArtistSuggestions() {
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-text-danger">
             <span>Couldn't refresh the list. What you see may be out of date.</span>
             <Button size="sm" variant="secondary" onClick={() => void suggestions.refetch()}>
-              Retry
+              {RETRY_LABEL}
             </Button>
           </div>
         ) : null}

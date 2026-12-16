@@ -183,7 +183,7 @@ describe('FestivalAnnouncements', () => {
     expect(screen.queryByText(/No announcements/i)).not.toBeInTheDocument();
     await fill(user);
     expect(screen.getByRole('button', { name: /^Send to/ })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText("Couldn't load announcements")).not.toBeInTheDocument());
     expect(api.adminList).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('button', { name: 'Send to 3 people' })).toBeEnabled();

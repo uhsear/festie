@@ -73,7 +73,7 @@ describe('AdminAnalytics', () => {
     mockFetch.mockRejectedValue(new Error('boom'));
     renderAnalytics();
     expect(await screen.findByText("Couldn't load analytics")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByText(/0\.0/)).not.toBeInTheDocument();
   });
 

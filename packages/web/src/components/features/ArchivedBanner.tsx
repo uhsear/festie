@@ -1,21 +1,32 @@
-import { Archive } from 'lucide-react';
+import { useState } from 'react';
+import { Archive, ChevronDown } from 'lucide-react';
 import { ARCHIVE_COPY } from '@festie/shared/constants';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { cn } from '../../lib/utils';
 
-/** Shown under the header while the festival on screen is archived: kept for good, read-only. */
+/** Shown under the header while the festival on screen is archived: kept for good, read-only. The title alone shows; a tap opens the detail. */
 export default function ArchivedBanner() {
   const readOnly = useFestivalReadOnly();
+  const [open, setOpen] = useState(false);
   // The status region is always mounted and filled later, so screen readers announce the switch to archived.
   return (
     <div role="status">
       {readOnly && (
         <div
           data-testid="archived-banner"
-          className="mx-3 my-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border border-border bg-bg-card px-4 py-2 text-sm text-text-primary"
+          className="mx-3 my-1 rounded-lg border border-border bg-bg-card text-sm text-text-primary"
         >
-          <Archive className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
-          <span className="font-semibold">{ARCHIVE_COPY.banner}</span>
-          <span className="min-w-0 text-text-muted">{ARCHIVE_COPY.bannerDetail}</span>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="flex min-h-11 w-full items-center gap-x-2 px-4 py-2 text-left"
+          >
+            <Archive className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
+            <span className="min-w-0 flex-1 font-semibold">{ARCHIVE_COPY.banner}</span>
+            <ChevronDown className={cn('h-4 w-4 shrink-0 text-text-secondary transition-transform', open && 'rotate-180')} aria-hidden="true" />
+          </button>
+          {open && <p className="px-4 pb-2 text-text-muted">{ARCHIVE_COPY.bannerDetail}</p>}
         </div>
       )}
     </div>

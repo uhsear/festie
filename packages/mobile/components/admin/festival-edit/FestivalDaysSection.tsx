@@ -32,6 +32,7 @@ interface FestivalDaysSectionProps {
   form: FormState;
   issuesByKey: Map<string, string[]>;
   removeDay: (dayId: string) => void;
+  readOnly?: boolean;
   removeSet: (dayId: string, setId: string) => void;
   setDayField: (dayId: string, field: "label" | "date", value: string) => void;
   setFilter: Dispatch<SetStateAction<string>>;
@@ -55,6 +56,7 @@ export default function FestivalDaysSection({
   filter,
   form,
   issuesByKey,
+  readOnly = false,
   removeDay,
   removeSet,
   setDayField,
@@ -113,15 +115,17 @@ export default function FestivalDaysSection({
                     </Text>
                     {dayChanged > 0 ? <Text style={styles.changeCaption}>{dayChanged} changed</Text> : null}
                   </AppPressable>
-                  <AppPressable
-                    onPress={() => removeDay(day.id)}
-                    style={styles.removeBtn}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove ${day.label || 'day'}`}
-                  >
-                    <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                  </AppPressable>
+                  {readOnly ? null : (
+                    <AppPressable
+                      onPress={() => removeDay(day.id)}
+                      style={styles.removeBtn}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${day.label || 'day'}`}
+                    >
+                      <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
+                    </AppPressable>
+                  )}
                 </View>
 
                 {isExpanded ? (
@@ -134,6 +138,7 @@ export default function FestivalDaysSection({
                       onChangeText={(v) => setDayField(day.id, 'label', v)}
                       placeholder="Day 1 / Friday"
                       autoCapitalize="words"
+                      editable={!readOnly}
                     />
                     <DateField
                       fieldRef={blockRef(`day:${day.id}:date`)}
@@ -141,6 +146,7 @@ export default function FestivalDaysSection({
                       accessibilityLabel={`Date for ${dayName}`}
                       value={day.date}
                       onChangeText={(v) => setDayField(day.id, 'date', v)}
+                      editable={!readOnly}
                     />
 
                     {day.sets.length === 0 ? (
@@ -173,15 +179,17 @@ export default function FestivalDaysSection({
                                 <Text style={styles.changeCaption}>{isNew ? '  New' : '  Changed'}</Text>
                               ) : null}
                             </Text>
-                            <AppPressable
-                              onPress={() => removeSet(day.id, s.id)}
-                              style={styles.removeBtn}
-                              activeOpacity={0.7}
-                              accessibilityRole="button"
-                              accessibilityLabel={s.artist ? `Remove ${s.artist}` : `Remove artist set ${day.sets.indexOf(s) + 1}`}
-                            >
-                              <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                            </AppPressable>
+                            {readOnly ? null : (
+                              <AppPressable
+                                onPress={() => removeSet(day.id, s.id)}
+                                style={styles.removeBtn}
+                                activeOpacity={0.7}
+                                accessibilityRole="button"
+                                accessibilityLabel={s.artist ? `Remove ${s.artist}` : `Remove artist set ${day.sets.indexOf(s) + 1}`}
+                              >
+                                <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
+                              </AppPressable>
+                            )}
                           </View>
                           {engagement ? (
                             <Text style={styles.emptyHint}>
@@ -197,6 +205,7 @@ export default function FestivalDaysSection({
                             options={stageOptions}
                             onSelect={(v) => setSetField(day.id, s.id, 'stageId', v)}
                             placeholder="Choose a stage"
+                            disabled={readOnly}
                           />
                           {stageError ? <FieldError message={stageError} /> : null}
                           <View style={styles.datePair}>
@@ -207,6 +216,7 @@ export default function FestivalDaysSection({
                                 accessibilityLabel={`Start time for ${setName}`}
                                 value={s.startTime}
                                 onChangeText={(v) => setSetField(day.id, s.id, 'startTime', v)}
+                                editable={!readOnly}
                                 hint={
                                   startsAfterMidnight(s.startTime)
                                     ? `After midnight. Shows as part of ${day.label.trim() || "this day's"} night.`
@@ -221,6 +231,7 @@ export default function FestivalDaysSection({
                                 accessibilityLabel={`End time for ${setName}`}
                                 value={s.endTime}
                                 onChangeText={(v) => setSetField(day.id, s.id, 'endTime', v)}
+                                editable={!readOnly}
                               />
                             </View>
                           </View>
@@ -229,42 +240,48 @@ export default function FestivalDaysSection({
                         );
                       })
                     )}
-                    <AppPressable
-                      onPress={() => setShiftDayId(day.id)}
-                      style={styles.toolBtn}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Shift times for ${day.label || 'this day'}`}
-                    >
-                      <Ionicons name="time-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
-                      <Text style={styles.toolBtnText}>Shift times</Text>
-                    </AppPressable>
-                    <AppPressable
-                      onPress={() => addSet(day.id)}
-                      style={styles.addBtn}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add artist to ${dayName}`}
-                    >
-                      <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
-                      <Text style={styles.addBtnText}>Add artist</Text>
-                    </AppPressable>
+                    {readOnly ? null : (
+                      <>
+                        <AppPressable
+                          onPress={() => setShiftDayId(day.id)}
+                          style={styles.toolBtn}
+                          activeOpacity={0.7}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Shift times for ${day.label || 'this day'}`}
+                        >
+                          <Ionicons name="time-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
+                          <Text style={styles.toolBtnText}>Shift times</Text>
+                        </AppPressable>
+                        <AppPressable
+                          onPress={() => addSet(day.id)}
+                          style={styles.addBtn}
+                          activeOpacity={0.7}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Add artist to ${dayName}`}
+                        >
+                          <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
+                          <Text style={styles.addBtnText}>Add artist</Text>
+                        </AppPressable>
+                      </>
+                    )}
                   </View>
                 ) : null}
               </View>
             );
           })
         )}
-        <AppPressable
-          onPress={addDay}
-          style={styles.addBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Add day"
-        >
-          <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
-          <Text style={styles.addBtnText}>Add day</Text>
-        </AppPressable>
+        {readOnly ? null : (
+          <AppPressable
+            onPress={addDay}
+            style={styles.addBtn}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Add day"
+          >
+            <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
+            <Text style={styles.addBtnText}>Add day</Text>
+          </AppPressable>
+        )}
       </View>
     </>
   );

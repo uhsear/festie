@@ -48,23 +48,15 @@ const scanned = [...sourceFiles('app'), ...sourceFiles('components')].map((rel) 
 }));
 
 const UNREACHABLE_VIEW_ALLOWLIST: Record<string, number> = {
-  'app/(tabs)/account.tsx': 1,
   'app/admin/analytics.tsx': 8,
   'app/admin/audit.tsx': 1,
   'app/admin/festival-links.tsx': 1,
   'app/admin/index.tsx': 5,
   'app/admin/organization-detail.tsx': 1,
   'app/admin/organizations.tsx': 1,
-  'app/crew-compare.tsx': 1,
   'components/admin/AdminFields.tsx': 1,
   'components/admin/ArtistMergePanel.tsx': 3,
   'components/admin/SelectionBar.tsx': 1,
-  'components/picks/PicksControlsRow.tsx': 1,
-  'components/picks/PicksOrderRow.tsx': 1,
-  'components/RatingButtons.tsx': 1,
-  'components/schedule/ScheduleControls.tsx': 1,
-  'components/SegmentedControl.tsx': 1,
-  'components/TimelineView.tsx': 1,
 };
 
 const MICRO_BASELINE = 25;

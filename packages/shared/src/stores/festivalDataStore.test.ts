@@ -1157,6 +1157,31 @@ describe('festivalDataStore', () => {
     });
   });
 
+  describe('refreshFailed (quiet stale row)', () => {
+    const detail = {
+      ...mockFestival,
+      stages: [],
+      days: [{ id: 'd1', festivalId: 'fest-1', date: '2026-06-01', createdAt: '', updatedAt: '', sets: [{ id: 'set-1', festivalId: 'fest-1', stageId: 's1', startTime: '14:00', endTime: '15:00', createdAt: '', updatedAt: '' }] }],
+    };
+
+    it('stays false when the first load fails with nothing cached', async () => {
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('offline'));
+      await expect(useFestivalDataStore.getState().selectFestival('fest-1')).rejects.toThrow();
+      expect(useFestivalDataStore.getState().refreshFailed).toBe(false);
+    });
+
+    it('turns true when a refresh fails over loaded sets and clears on the next success', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce(detail);
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('offline'));
+      await expect(useFestivalDataStore.getState().selectFestival('fest-1')).rejects.toThrow();
+      expect(useFestivalDataStore.getState().refreshFailed).toBe(true);
+      vi.mocked(api.get).mockResolvedValueOnce(detail);
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+      expect(useFestivalDataStore.getState().refreshFailed).toBe(false);
+    });
+  });
+
   describe('restorePicks (plan-import undo)', () => {
     it('sends one delta PUT, with a null for each key whose previous value is undefined', async () => {
       useFestivalDataStore.setState({

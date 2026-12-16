@@ -22,6 +22,7 @@ import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
 import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 /**
  * Admin — Publish requests. The native mirror of the review queue in the web
@@ -289,7 +290,7 @@ export default function AdminPublishRequestsScreen() {
             {error ? (
               <View style={[styles.banner, styles.bannerError]} accessibilityRole="alert" accessibilityLiveRegion="polite">
                 <Text style={[styles.bannerText, styles.bannerTextError]}>{"Couldn't refresh the queue. What you see may be out of date."}</Text>
-                <Button label="Retry" size="sm" variant="secondary" onPress={() => void onRefresh()} loading={refreshing} />
+                <Button label={RETRY_LABEL} size="sm" variant="secondary" onPress={() => void onRefresh()} loading={refreshing} />
               </View>
             ) : null}
             {held.length > 0 ? heldSection : null}

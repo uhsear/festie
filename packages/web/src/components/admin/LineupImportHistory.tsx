@@ -18,6 +18,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   festivalId: string;
@@ -142,7 +143,7 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
           <p role="alert" className="mb-3 text-sm text-accent-amber">
             Some of this did not load.{' '}
             <button type="button" className="underline focus-visible:outline-2 focus-visible:outline-accent-aqua" onClick={() => void reload()}>
-              Retry
+              {RETRY_LABEL}
             </button>
           </p>
         )}
@@ -152,7 +153,7 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
           <EmptyState
             title="Couldn't load import history"
             description={mapErrorToUserMessage(loadError, 'Check your connection, then try again.')}
-            cta={{ label: 'Retry', onClick: () => void reload() }}
+            cta={{ label: RETRY_LABEL, onClick: () => void reload() }}
           />
         ) : imports.length === 0 ? (
           <p className="text-sm text-text-muted">No imports yet.</p>

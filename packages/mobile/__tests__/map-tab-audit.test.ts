@@ -8,7 +8,8 @@ describe('OfflineMap audit source guards', () => {
   it('offers a retry after a load failure instead of latching the fallback', () => {
     expect(src).toContain('const retryMap = useCallback');
     expect(src).toContain("applyRecovery({ type: 'retry' })");
-    expect(src).toContain('label="Retry map"');
+    expect(src).toContain('label={RETRY_LABEL}');
+    expect(src).toContain('accessibilityLabel="Try again to load the map"');
     expect(src).toContain("The map didn't load.");
   });
 

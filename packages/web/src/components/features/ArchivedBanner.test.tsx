@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ArchivedBanner from './ArchivedBanner';
 
@@ -22,5 +22,19 @@ describe('ArchivedBanner', () => {
     readOnly.value = true;
     render(<ArchivedBanner />);
     expect(screen.getByRole('status').textContent).toContain('Archived \u00b7 read-only');
+  });
+
+  it('shows the title only, then opens the detail on tap', () => {
+    readOnly.value = true;
+    render(<ArchivedBanner />);
+    const toggle = screen.getByRole('button', { name: /Archived/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle.className).toContain('min-h-11');
+    expect(screen.queryByText(/look back at the lineup/)).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/look back at the lineup/)).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByText(/look back at the lineup/)).toBeNull();
   });
 });

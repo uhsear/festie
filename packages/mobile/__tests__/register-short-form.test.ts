@@ -10,8 +10,8 @@ describe('sign-up has no confirm-password field', () => {
   });
 
   it('the password Next key opens the date-of-birth picker', () => {
-    expect(src).toContain('onSubmitEditing={openDobPicker}');
-    expect(src).toContain('onPress={openDobPicker}');
+    expect(src).toContain('onSubmitEditing={() => dobTermsRef.current?.openDobPicker()}');
+    expect(read('components/DobTermsFields.tsx')).toContain('onPress={openDobPicker}');
   });
 
   it('still sends confirmPassword so a server rollback keeps sign-up working', () => {
@@ -19,6 +19,6 @@ describe('sign-up has no confirm-password field', () => {
   });
 
   it('shows the shared DOB hint as visible text', () => {
-    expect(src).toContain('<Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>');
+    expect(read('components/DobTermsFields.tsx')).toContain('<Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>');
   });
 });

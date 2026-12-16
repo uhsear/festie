@@ -41,7 +41,7 @@ describe('crew stale-data note (design r6 R6gaps-69)', () => {
   it('shows one polite Retry row for stale data', () => {
     const src = read('app/(tabs)/crew.tsx');
     expect(src).toContain("Couldn't refresh. Showing saved data.");
-    expect(src).toContain('label="Retry"');
+    expect(src).toContain('label={RETRY_LABEL}');
     expect(src).toContain('accessibilityLiveRegion="polite"');
     expect(src).not.toContain('Showing saved data. $');
   });

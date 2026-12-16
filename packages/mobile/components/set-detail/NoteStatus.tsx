@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, Platform, View, Text } from 'react-native';
 import { QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
 import type { NoteSaveStatus } from '@festie/shared/hooks';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import AppPressable from '../AppPressable';
 import { useStyles } from './styles';
 
@@ -33,9 +34,9 @@ export default function NoteStatus({
             style={styles.statusAction}
             onPress={onRetry}
             accessibilityRole="button"
-            accessibilityLabel={`Retry saving ${noteLabel} note`}
+            accessibilityLabel={`${RETRY_LABEL} saving ${noteLabel} note`}
           >
-            <Text style={styles.statusActionText}>Retry</Text>
+            <Text style={styles.statusActionText}>{RETRY_LABEL}</Text>
           </AppPressable>
         ) : null}
       </View>

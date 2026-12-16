@@ -688,7 +688,11 @@ export default function TimelineView({
           that would itself need to scroll. */}
       {visibleStages.length > 1 ? (
         visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[4] * 2 ? (
-          <View style={styles.dotsRow} accessibilityRole="tablist" accessibilityLabel={COPY.grid.stagesLabel}>
+          <>
+          <Text style={styles.dotsHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {COPY.grid.stagesLabel}
+          </Text>
+          <View style={styles.dotsRow} accessibilityRole="tablist">
             {visibleStages.map((st, i) => {
               const active = i === activePage;
               const live = liveStageIds.has(st.id);
@@ -712,6 +716,7 @@ export default function TimelineView({
               );
             })}
           </View>
+          </>
         ) : (
           <View style={styles.dotsRow} accessible accessibilityRole="text" accessibilityLabel={COPY.scheduleLabels.stagePosition(activePage + 1, visibleStages.length)}>
             <Text style={styles.pageLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -778,6 +783,12 @@ const useStyles = makeStyles((t) => ({
   },
   carouselList: {
     flex: 1,
+  },
+  dotsHeading: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.secondary,
+    textAlign: 'center',
+    paddingTop: t.spacing[1],
   },
   dotsRow: {
     flexDirection: 'row',

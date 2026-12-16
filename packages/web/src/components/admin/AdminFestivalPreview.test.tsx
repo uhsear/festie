@@ -94,7 +94,7 @@ describe('AdminFestivalPreview', () => {
   it('retries a failed load', async () => {
     mockPreview.mockRejectedValueOnce(new Error('boom'));
     render(<AdminFestivalPreview festivalId="f1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Preview: EDC')).toBeInTheDocument();
     expect(mockPreview).toHaveBeenCalledTimes(2);
   });
