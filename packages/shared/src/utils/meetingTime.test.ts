@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   festivalDayTimeOf,
   meetAtForFestivalDay,
+  meetAtForLocalDate,
   meetAtFromWallInput,
   meetAtTimeOfDay,
   meetAtToWallInput,
@@ -169,5 +170,18 @@ describe('meetAtForFestivalDay / festivalDayTimeOf', () => {
 
   it('returns null outside every festival day', () => {
     expect(festivalDayTimeOf('2026-01-01T00:00:00Z', [day], NY)).toBeNull();
+  });
+});
+
+describe('meetAtForLocalDate', () => {
+  it('builds the instant from the device-local date and time, ignoring the date time-of-day', () => {
+    const iso = meetAtForLocalDate(new Date(2026, 6, 11, 23, 59), 15, 30);
+    const d = new Date(iso);
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]).toEqual([2026, 6, 11, 15, 30]);
+  });
+
+  it('does not roll a small hour onto the next day', () => {
+    const d = new Date(meetAtForLocalDate(new Date(2026, 6, 11), 1, 0));
+    expect([d.getDate(), d.getHours()]).toEqual([11, 1]);
   });
 });

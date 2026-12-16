@@ -177,6 +177,15 @@ export function meetAtForFestivalDay(day: DayLike, hours: number, minutes: numbe
 }
 
 /**
+ * ISO instant for a device-local calendar date plus wall-clock time. For a
+ * festival with no days, where no festival-day frame exists. Only the date part
+ * of `date` is used.
+ */
+export function meetAtForLocalDate(date: Date, hours: number, minutes: number): string {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes).toISOString();
+}
+
+/**
  * Inverse of `meetAtForFestivalDay`: the logical festival day and wall-clock
  * time of `meetAt`, for pre-filling an edit form. Null when `meetAt` is
  * unparseable or falls outside every festival day.
