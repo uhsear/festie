@@ -55,7 +55,7 @@ describe('T33 privacy policy copy (source-level guards)', () => {
   it('both copies carry the same Discord passages', () => {
     const mobile = mobilePolicyStrings().join(' ');
     const passages = [
-      "People you blocked in Festie can't, if their Discord account is linked to Festie.",
+      "Only people who linked Discord in Festie can run /clash, and people you blocked in Festie can't.",
       'members of the server can see a festie role on your Discord profile',
       'We keep the email only if Discord says it is verified.',
       'our bot also gives you the festie role in the party favors server',
