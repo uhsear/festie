@@ -32,7 +32,7 @@ describe('R2 auth and invite (source-level guards)', () => {
   it('complete-signup shows the invite, the email and a cancel link, and gives targets 44pt', () => {
     const src = read('app/(auth)/complete-signup.tsx');
     expect(src).toContain('<InviteCard');
-    expect(src).toContain('iosPickerDoneButton');
+    expect(read('components/DobTermsFields.tsx')).toContain('iosPickerDoneButton');
     expect(src).toContain('accessibilityLabel={AUTH_COPY.cancel}');
   });
 
