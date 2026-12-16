@@ -316,6 +316,12 @@ describe('request-helpers: auth detection helpers', () => {
     assert.equal(helpers.hasSessionCookie(req), true);
   });
 
+  it('hasSessionCookie counts the discord flow cookie', () => {
+    const helpers = makeHelpers();
+    const req = mockReq({ headers: { cookie: 'festie_discord_flow=abc' } });
+    assert.equal(helpers.hasSessionCookie(req), true);
+  });
+
   it('hasSessionCookie returns false when no session cookie', () => {
     const helpers = makeHelpers();
     const req = mockReq({ headers: { cookie: 'other=val' } });

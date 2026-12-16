@@ -772,6 +772,26 @@ describe('Discord sign-in: redeem', { skip, concurrency: 1 }, () => {
     assert.equal(res.status, 403, JSON.stringify(res.body));
   });
 
+  test('a signed-in result is refused when the identity was unlinked before redeem', async () => {
+    const s = await server();
+    const u = await passwordUser(s);
+    assert.equal((await linkDiscord(s, u.token, newProfile())).status, 201);
+    const started = await startWeb(s, { intent: 'login' });
+    const code = resultCodeOf(await callback(s, started));
+    await withPool((pool) => pool.query("DELETE FROM user_identities WHERE user_id = $1 AND provider = 'discord'", [u.userId]));
+    const res = await redeem(s, code, { cookie: started.flowCookie });
+    assert.equal(res.status, 401, JSON.stringify(res.body));
+    assert.equal(res.body.error.code, 'PROVIDER_TOKEN_INVALID');
+  });
+
+  test('a POST carrying only the flow cookie, with no Origin and no X-Festie-Request, is 403', async () => {
+    const s = await server();
+    const started = await startWeb(s, { intent: 'login' });
+    const code = resultCodeOf(await callback(s, started));
+    const res = await s.api.post(`${BASE}/redeem`).set('Cookie', `${FLOW_COOKIE}=${started.flowCookie}`).send({ code });
+    assert.equal(res.status, 403, JSON.stringify(res.body));
+  });
+
   test('a session-cookie POST with no Origin and no X-Festie-Request is 403, and does not spend the code', async () => {
     const s = await server();
     const u = await passwordUser(s);

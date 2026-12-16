@@ -67,7 +67,7 @@ interface DiscordTicket {
 }
 
 type Outcome =
-  | { outcome: 'signed-in'; userId: string; identityId: string }
+  | { outcome: 'signed-in'; userId: string; identityId: string; subject: string }
   | {
       outcome: 'needs-signup';
       pending: Omit<PendingSignup, 'provider' | 'isPrivateEmail' | 'appleRefreshTokenEnc'>;
@@ -246,7 +246,7 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
     if (identity) {
       const user = await loadIdentityUser(identity);
       if (!user) return { outcome: 'error', code: 'PROVIDER_TOKEN_INVALID' };
-      return { outcome: 'signed-in', userId: user.id, identityId: identity.id };
+      return { outcome: 'signed-in', userId: user.id, identityId: identity.id, subject: profile.id };
     }
     // Never auto-link by email, whatever Discord says about it.
     if (profile.email && (await stores.users.emailInUse(profile.email))) {
@@ -379,6 +379,11 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
             return sendError(res, known.status, known.message, known.code);
           }
           case 'signed-in': {
+            // The identity may have been unlinked between callback and redeem.
+            const current = await stores.identities.findBySubject('discord', result.subject);
+            if (!current || current.userId !== result.userId) {
+              return sendError(res, 401, OAUTH_MESSAGES.PROVIDER_TOKEN_INVALID, ErrorCodes.PROVIDER_TOKEN_INVALID);
+            }
             const user = await loadIdentityUser({ userId: result.userId });
             if (!user) return sendError(res, 401, OAUTH_MESSAGES.PROVIDER_TOKEN_INVALID, ErrorCodes.PROVIDER_TOKEN_INVALID);
             await stores.identities.touch(result.identityId);
