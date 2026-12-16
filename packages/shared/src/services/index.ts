@@ -29,3 +29,4 @@ export * from './sessionLost';
 export * from './festivalArchive';
 export * from './moderation';
 export * from './adminReports';
+export * from './discordSharing';
