@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { lineupImportApi, mapErrorToUserMessage } from '@festie/shared/services';
 import { daysAnnounceQueuedText, daysAnnouncementSummary, type DaysAnnouncementCount } from '@festie/shared/utils';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
@@ -75,7 +76,13 @@ export default function AnnounceDaysPanel({ festivalId, festivalName, refreshKey
       {loadError ? (
         <View style={styles.section}>
           <Text style={styles.errorLine}>{loadError}</Text>
-          <Button label="Retry" size="sm" variant="secondary" onPress={() => void reload()} />
+          <Button
+            label={RETRY_LABEL}
+            accessibilityLabel={`${RETRY_LABEL} loading the days announcement`}
+            size="sm"
+            variant="secondary"
+            onPress={() => void reload()}
+          />
         </View>
       ) : null}
       {notice ? (
