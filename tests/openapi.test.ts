@@ -23,6 +23,7 @@ import createHealthRoutes from '../routes/health';
 import createIdentityRoutes from '../routes/identities';
 import createNotificationRoutes from '../routes/notifications';
 import createOAuthRoutes from '../routes/oauth';
+import createDiscordOAuthRoutes from '../routes/oauth-discord';
 import createOrganizationsRoutes from '../routes/organizations';
 import createProfileRoutes from '../routes/profiles';
 import { createRatingsRoutes } from '../routes/ratings';
@@ -221,6 +222,7 @@ function collectRoutes(): string[] {
     ['/api/v1/auth', createAuthRoutes(deps)],
     ['/api/v1/auth', createEmailAuthRoutes(deps)],
     ['/api/v1/auth', createOAuthRoutes(deps)],
+    ['/api/v1/auth', createDiscordOAuthRoutes(deps)],
     ['/api/v1/auth', createIdentityRoutes(deps)],
     ['/api/v1/account', createAccountRoutes(deps)],
     ['/api/v1/admin', createAdminRoutes(deps)],

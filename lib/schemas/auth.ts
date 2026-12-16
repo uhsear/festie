@@ -21,7 +21,7 @@ function isAtLeastYearsOld(iso: string, years: number): boolean {
 // Anonymous sign-up source from a ?ref= link. Lower-cased; anything that does
 // not match the pattern is dropped rather than failing the sign-up.
 const SIGNUP_REF_PATTERN = /^[a-z0-9_-]{1,40}$/;
-const signupRef = z.string().trim().toLowerCase().regex(SIGNUP_REF_PATTERN).optional().catch(undefined);
+export const signupRef = z.string().trim().toLowerCase().regex(SIGNUP_REF_PATTERN).optional().catch(undefined);
 
 const dateOfBirth = z
   .string()
@@ -61,6 +61,8 @@ export const oauthNonce = z.string().min(16).max(128).optional();
 export const authorizationCode = z.string().max(512).optional(); // Apple only
 
 export const oauthProviderParams = z.object({ provider: providerName });
+// Unlink also accepts Discord. POST /identities/:provider keeps oauthProviderParams: Discord links through /oauth/discord.
+export const identityProviderParams = z.object({ provider: z.enum(['google', 'apple', 'discord']) });
 
 export const oauthSignInSchema = z.object({
   idToken,

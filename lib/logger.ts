@@ -70,6 +70,7 @@ try {
     'email', 'newPassword', 'currentPassword', 'confirmPassword',
     'passwordHash', 'password_hash', 'sessionToken', 'userToken',
     'adminToken', 'tokenHash', 'resetToken', 'verifyToken',
+    'ticket', 'code', 'state', 'codeVerifier', 'appVerifier', 'app_verifier', 'resultCode',
     '*.password', '*.secret', '*.token', '*.apiKey', '*.email',
     '*.passwordHash', '*.refreshToken', '*.sessionToken',
     'req.headers.authorization', 'req.headers.cookie', 'req.headers["set-cookie"]',

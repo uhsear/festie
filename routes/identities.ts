@@ -4,8 +4,8 @@
  */
 /**
  * Sign-in methods of the signed-in account (T45), mounted at /api/v1/auth.
- * GET    /identities            - password set? and the linked Google and Apple accounts
- * POST   /identities/:provider  - link a provider account (recent re-auth)
+ * GET    /identities            - password set? and the linked Google, Apple and Discord accounts
+ * POST   /identities/:provider  - link a Google or Apple account by ID token (recent re-auth); Discord links through /oauth/discord
  * DELETE /identities/:provider  - unlink one, never the last sign-in method (recent re-auth)
  * POST   /set-password          - add a password to a provider-only account (recent re-auth)
  */
@@ -25,7 +25,7 @@ const MESSAGES = {
 } as const;
 
 /** The public shape of a linked identity: no subject, no token. */
-const publicIdentity = (i: Identity) => ({
+export const publicIdentity = (i: Identity) => ({
   provider: i.provider,
   email: i.email,
   isPrivateEmail: i.isPrivateEmail,
@@ -136,7 +136,7 @@ export default function createIdentityRoutes(deps: RouteDeps): Router {
     userAuth,
     requireRecentAuth,
     rateLimit(10, 'identity-unlink'),
-    validateParams(schemas.oauthProviderParams),
+    validateParams(schemas.identityProviderParams),
     async (req: Request, res: Response) => {
       const { provider } = req.validatedParams as { provider: IdentityProvider };
       const userId = req.user.userId;
@@ -147,6 +147,10 @@ export default function createIdentityRoutes(deps: RouteDeps): Router {
           const methods = await stores.identities.countSignInMethods(client, userId);
           const row = await stores.identities.deleteForUser(userId, provider, client);
           if (row && methods <= 1) throw new LastSignInMethod();
+          // Sharing needs a linked Discord account, so the bot API stops listing this user at once.
+          if (row && provider === 'discord') {
+            await client.query('UPDATE users SET share_picks_discord = FALSE WHERE id = $1', [userId]);
+          }
           return row;
         });
         if (!removed) return sendError(res, 404, 'That account is not linked.', ErrorCodes.NOT_FOUND);

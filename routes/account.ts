@@ -16,6 +16,7 @@ import type {
   updateEmailSchema,
 } from '../lib/schemas';
 import { sendEmailChangeConfirmEmail, sendEmailChangeNoticeEmail, verifyEmailUrl } from '../lib/email';
+import { commitAvatar } from '../lib/auth/avatar-commit';
 import { revokeAppleForUser } from '../lib/oauth/revoke-user';
 import type { Identity } from '../lib/db/stores/identities';
 import { collectAuthoredRecords } from '../lib/account-export-records';
@@ -236,9 +237,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
     runUserTask,
     getUserById,
     getUsers: _getUsers,
-    writeAvatarFile,
     removeAvatarFile,
-    createVersionToken,
     emitProfileIdentity,
     setNoStore,
     serializePublicUser,
@@ -366,24 +365,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
       try {
         if (!req.file?.buffer) return sendError(res, 400, 'Avatar image is required', ErrorCodes.MISSING_FIELD);
         const processed = await processAvatarUpload(req.file.buffer);
-        const updatedUser = await runUserTask(req.user.userId, async () => {
-          const currentUser = await getUserById(req.user.userId);
-          if (!currentUser) return null;
-          const avatarKey = currentUser.avatarKey || crypto.randomBytes(12).toString('hex');
-          try {
-            await writeAvatarFile(avatarKey, processed);
-            const committedUser = await stores.users.update(req.user.userId, {
-              avatarKey,
-              avatarVersion: createVersionToken(),
-              avatarUpdatedAt: new Date().toISOString(),
-            });
-            if (!committedUser) await removeAvatarFile(avatarKey).catch(() => {});
-            return committedUser;
-          } catch (err) {
-            await removeAvatarFile(avatarKey).catch(() => {});
-            throw new Error('Avatar write failed during upload', { cause: err });
-          }
-        });
+        const updatedUser = await commitAvatar(req.user.userId, processed, deps);
 
         if (!updatedUser) return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
         deps.invalidateUserCache();

@@ -37,6 +37,7 @@ import {
   crewDaysSchema,
   meetingPointComingSchema,
 } from './schemas';
+import { discordCallbackQuerySchema, discordLinkTicketSchema, discordRedeemSchema, discordStartQuerySchema } from './schemas/oauth-discord';
 import { blockCreateSchema, reportCreateSchema, setReportCreateSchema } from './schemas/moderation';
 import { responseSchemas } from './responseSchemas';
 
@@ -288,6 +289,39 @@ export function generateOpenAPISpec(config: any) {
       },
       '/api/v1/auth/refresh': {
         post: { tags: ['Auth'], summary: 'Refresh session token (requires valid session)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'New session token' } } },
+      },
+      '/api/v1/auth/oauth/discord/start': {
+        get: {
+          tags: ['Auth'],
+          summary: 'Start Sign in with Discord (authorization code + PKCE). Web link and reauth need the session cookie; a web link also needs a recent re-auth. App link and reauth need a ticket.',
+          parameters: queryParams(discordStartQuerySchema),
+          responses: { 302: { description: 'Redirect to discord.com/oauth2/authorize' }, 400: { description: 'Invalid query or ticket' }, 401: { description: 'No session for a web link or reauth' }, 403: { description: 'Recent re-auth required (REAUTH_REQUIRED)' }, 404: { description: 'Discord sign-in is not configured' } },
+        },
+      },
+      '/api/v1/auth/oauth/discord/callback': {
+        get: {
+          tags: ['Auth'],
+          summary: 'Discord redirect target. Stores a one-time outcome and sends the client its code: web to /login/discord?code=, app to festie://oauth/discord?code=. Writes no identity and no session.',
+          parameters: queryParams(discordCallbackQuerySchema),
+          responses: { 302: { description: 'Redirect to the client with a one-time result code' }, 400: { description: 'State missing, expired, replayed or not bound to this browser (DISCORD_STATE_INVALID)' }, 404: { description: 'Discord sign-in is not configured' } },
+        },
+      },
+      '/api/v1/auth/oauth/discord/redeem': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Trade the one-time result code for a sign-in, a signup token, a linked identity or a reauth stamp. The web flow cookie or the app verifier must match the flow that started it.',
+          requestBody: jsonBody(discordRedeemSchema),
+          responses: { 200: { description: 'signed-in (user, and tokens for the native client), needs-signup (signupToken, suggestedUsername, email, name) or reauth-ok (reauthUntil)' }, 201: { description: 'linked (identity)' }, 400: { description: 'Code or binding invalid (DISCORD_STATE_INVALID), or Discord was cancelled' }, 401: { description: 'No session for a link or reauth' }, 403: { description: 'Another session started this flow, or the Discord account is not linked to you' }, 409: { description: 'Email in use, or the Discord account is already linked' }, 502: { description: 'Discord did not answer' } },
+        },
+      },
+      '/api/v1/auth/oauth/discord/link-ticket': {
+        post: {
+          tags: ['Auth'],
+          summary: 'App only: a one-time ticket (5 minutes) to start a Discord link or reauth in the system browser. A link needs a recent re-auth.',
+          security: [{ bearerAuth: [] }],
+          requestBody: jsonBody(discordLinkTicketSchema),
+          responses: { 200: { description: '{ ticket }' }, 401: { description: 'Not signed in' }, 403: { description: 'Recent re-auth required (REAUTH_REQUIRED)' } },
+        },
       },
       '/api/v1/festivals': {
         get: { tags: ['Festivals'], summary: 'List all festivals', responses: { 200: { description: 'Festival list (ETag-cached)', ...jsonResponseArrayRef('FestivalListItem') } } },

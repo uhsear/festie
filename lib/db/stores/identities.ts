@@ -1,8 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
 import { isoOrNull } from '../connection';
 
-export type IdentityProvider = 'google' | 'apple';
-type OAuthStateKind = 'nonce' | 'signup' | 'token';
+export type IdentityProvider = 'google' | 'apple' | 'discord';
+type OAuthStateKind =
+  | 'nonce'
+  | 'signup'
+  | 'token'
+  | 'discord_state'
+  | 'discord_result'
+  | 'discord_link_ticket';
 
 /** The public shape of an identity. The encrypted Apple token is never part of it. */
 export interface Identity {
