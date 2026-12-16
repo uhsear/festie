@@ -2,9 +2,15 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ACCOUNT_REACTIVATED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { AUTH_COPY, COPY, DISCORD_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
-import type { ProviderCredentialBody, ProviderName, ProviderSignupPayload, ProvidersConfig } from '@festie/shared/types';
+import type {
+  ProviderCredentialBody,
+  ProviderName,
+  ProviderSignInResult,
+  ProviderSignupPayload,
+  ProvidersConfig,
+} from '@festie/shared/types';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import { Skeleton } from './Skeleton';
@@ -15,6 +21,7 @@ import {
   googleCredential,
   loadAppleAuthentication,
 } from '../lib/nativeProviders';
+import { discordLogin } from '../lib/discordAuth';
 import { getPendingInvite } from '../lib/pendingInvite';
 import { setReturnTo } from '../lib/returnTo';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -22,6 +29,19 @@ import { useAnnounceIos } from '../hooks/useAnnounce';
 
 // The sign-up token stays out of the URL: the screen gets only this key.
 const pendingSignups = new Map<string, ProviderSignupPayload>();
+
+// Sign-ups that came from Discord, so the consent prompt follows the account being created.
+const discordSignups = new WeakSet<ProviderSignupPayload>();
+
+export const isDiscordSignup = (payload: ProviderSignupPayload) => discordSignups.has(payload);
+
+/** Holds a needs-signup payload in memory and returns the key the complete-signup screen reads it with. */
+export function stashPendingSignup(payload: ProviderSignupPayload, viaDiscord = false): string {
+  const k = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  pendingSignups.set(k, payload);
+  if (viaDiscord) discordSignups.add(payload);
+  return k;
+}
 
 export function takePendingSignup(key: string | undefined): ProviderSignupPayload | undefined {
   if (!key) return undefined;
@@ -103,8 +123,8 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
 
   const providers = availableProviders(cfg, platform).filter((p) => {
     if (only && !only.includes(p)) return false;
-    // The mobile Discord button arrives with its own flow (expo-web-browser session); until then it must not render as Google.
-    if (p === 'discord') return false;
+    // Discord signs in through an in-app browser session and needs no native module. Link and reauth have their own rows.
+    if (p === 'discord') return mode === 'signin';
     if (p === 'apple') return appleOk && apple != null;
     // App Store 4.8: Google on iOS only appears beside a working Apple button.
     return googleAvailable() && (platform !== 'ios' || appleOk);
@@ -141,6 +161,34 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
   if (providers.length === 0) return null;
   const googleLabel = mode === 'link' ? PROVIDER_COPY.linkGoogle : PROVIDER_COPY.continueGoogle;
 
+  // A guest who arrived through an invite link finishes that join first.
+  const afterSignIn = (result: ProviderSignInResult, viaDiscord: boolean) => {
+    if (result.status === 'needs-signup') {
+      router.push({ pathname: '/(auth)/complete-signup', params: { k: stashPendingSignup(result, viaDiscord) } });
+      return;
+    }
+    if (result.reactivated) useUIStore.getState().showToast(ACCOUNT_REACTIVATED_MESSAGE, { kind: 'success' });
+    const invite = getPendingInvite();
+    if (invite) {
+      setReturnTo(null);
+      router.replace(`/join/${invite}`);
+    }
+  };
+
+  const runDiscord = async () => {
+    if (busy) return;
+    setBusyProvider('discord');
+    setError(null);
+    try {
+      const outcome = await discordLogin();
+      if (outcome.kind === 'error') setError(outcome.message);
+      else if (outcome.kind === 'needs-signup') afterSignIn(outcome.payload, true);
+      else if (outcome.kind === 'signed-in') afterSignIn({ status: 'signed-in', reactivated: outcome.reactivated }, true);
+    } finally {
+      setBusyProvider(null);
+    }
+  };
+
   const run = async (provider: ProviderName) => {
     if (busy || !cfg) return;
     setBusyProvider(provider);
@@ -157,20 +205,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
         await onCredential(provider, body);
         return;
       }
-      const result = await signInWithProvider(provider, body);
-      if (result.status === 'needs-signup') {
-        const k = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        pendingSignups.set(k, result);
-        router.push({ pathname: '/(auth)/complete-signup', params: { k } });
-        return;
-      }
-      if (result.reactivated) useUIStore.getState().showToast(ACCOUNT_REACTIVATED_MESSAGE, { kind: 'success' });
-      // A guest who arrived through an invite link finishes that join first.
-      const invite = getPendingInvite();
-      if (invite) {
-        setReturnTo(null);
-        router.replace(`/join/${invite}`);
-      }
+      afterSignIn(await signInWithProvider(provider, body), false);
     } catch (err) {
       setError(mapErrorToUserMessage(err, AUTH_COPY.signInFailed));
     } finally {
@@ -206,6 +241,17 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
             />
           ) : null}
           </View>
+        ) : p === 'discord' ? (
+          <Button
+            key={p}
+            label={DISCORD_COPY.continue}
+            variant="utility"
+            icon="logo-discord"
+            loading={busyProvider === 'discord'}
+            disabled={busy}
+            onPress={() => void runDiscord()}
+            accessibilityLabel={DISCORD_COPY.continue}
+          />
         ) : (
           <Button
             key={p}

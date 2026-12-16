@@ -26,7 +26,8 @@ import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
 import InviteCard from '../../components/InviteCard';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
-import { takePendingSignup } from '../../components/ProviderButtons';
+import { isDiscordSignup, takePendingSignup } from '../../components/ProviderButtons';
+import { requestDiscordConsent } from '../../lib/discordConsent';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -147,6 +148,8 @@ export default function CompleteSignupScreen() {
         sent ? `${AUTH_COPY.accountCreated}. ${AUTH_COPY.checkEmailToConfirm(payload.email!)}` : AUTH_COPY.accountCreated,
         { kind: 'success', durationMs: sent ? 6000 : undefined },
       );
+      // A Discord signup asks right away whether people in party favors may compare this user's picks.
+      if (isDiscordSignup(payload)) requestDiscordConsent();
       // A guest who arrived through an invite link finishes that join first.
       const invite = getPendingInvite();
       if (invite) {

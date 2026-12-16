@@ -53,6 +53,7 @@ import { isAdminRouteBlocked, isGuestBlocked } from '../lib/authRoutes';
 import { setReturnTo, takeReturnTo } from '../lib/returnTo';
 import { routeNotification } from '../lib/routeNotification';
 import ArtistSheetHost from '../components/ArtistSheetHost';
+import DiscordConsentHost from '../components/DiscordConsentHost';
 
 // Hold the native splash until fonts + hydration complete (NOT the session
 // check — that reconciles behind an interactive UI; see `loading` below).
@@ -702,6 +703,7 @@ function AuthGate() {
       </SafeAreaInsetsContext.Provider>
       {!loading && <Toaster />}
       <ArtistSheetHost />
+      <DiscordConsentHost />
       {loading && <BootOverlay hydrated={hydrated && uiHydrated} />}
       {introShowing && <FirstRunIntro onDone={dismissIntro} />}
     </View>

@@ -1,0 +1,73 @@
+import { useAuthStore } from '@festie/shared/stores';
+import { DISCORD_COPY } from '@festie/shared/constants';
+import {
+  createDiscordLinkTicket,
+  isApiClientError,
+  mapErrorToUserMessage,
+  redeemDiscordCode,
+  type ReauthBody,
+} from '@festie/shared/services';
+import type { ProviderSignInResult, ProviderSignupPayload } from '@festie/shared/types';
+import { discordSignIn } from './nativeProviders';
+
+/** Words for a Discord flow error code (from the redirect or from /redeem). */
+export function discordErrorMessage(code: string | undefined): string {
+  return (code && DISCORD_COPY.errors[code]) || DISCORD_COPY.failed;
+}
+
+const failureMessage = (err: unknown) =>
+  (isApiClientError(err) && err.code && DISCORD_COPY.errors[err.code]) || mapErrorToUserMessage(err, DISCORD_COPY.failed);
+
+export type DiscordLoginOutcome =
+  | { kind: 'cancelled' }
+  | { kind: 'error'; message: string }
+  | { kind: 'signed-in'; reactivated: boolean }
+  | { kind: 'needs-signup'; payload: ProviderSignupPayload };
+
+/** Trades a finished login code for a session. Shared by the button, the festie:// route and /discord/signin. */
+export async function redeemDiscordLogin(code: string, appVerifier: string): Promise<DiscordLoginOutcome> {
+  try {
+    const result: ProviderSignInResult = await useAuthStore.getState().redeemDiscord(code, appVerifier);
+    return result.status === 'needs-signup'
+      ? { kind: 'needs-signup', payload: result }
+      : { kind: 'signed-in', reactivated: result.reactivated };
+  } catch (err) {
+    return { kind: 'error', message: failureMessage(err) };
+  }
+}
+
+export async function discordLogin(): Promise<DiscordLoginOutcome> {
+  try {
+    const r = await discordSignIn('login');
+    if (r.kind === 'cancelled') return r;
+    if (r.kind === 'error') return { kind: 'error', message: discordErrorMessage(r.error) };
+    return redeemDiscordLogin(r.code, r.appVerifier);
+  } catch (err) {
+    return { kind: 'error', message: failureMessage(err) };
+  }
+}
+
+/** Link Discord to the signed-in account. The ticket call throws REAUTH_REQUIRED when the last check is old, so run it through withReauth. Null means cancelled. */
+export async function discordLink(): Promise<{ linked: true } | { error: string } | null> {
+  const r = await discordSignIn('link', await createDiscordLinkTicket('link'));
+  if (r.kind === 'cancelled') return null;
+  if (r.kind === 'error') return { error: discordErrorMessage(r.error) };
+  try {
+    const res = await redeemDiscordCode(r.code, r.appVerifier);
+    return res.status === 'linked' ? { linked: true } : { error: DISCORD_COPY.failed };
+  } catch (err) {
+    return { error: failureMessage(err) };
+  }
+}
+
+/** A fresh Discord credential for the reauth dialog. withReauth redeems the code, which stamps the session. */
+export async function discordReauth(): Promise<ReauthBody | { error: string } | null> {
+  try {
+    const r = await discordSignIn('reauth', await createDiscordLinkTicket('reauth'));
+    if (r.kind === 'cancelled') return null;
+    if (r.kind === 'error') return { error: discordErrorMessage(r.error) };
+    return { provider: 'discord', code: r.code, appVerifier: r.appVerifier };
+  } catch (err) {
+    return { error: failureMessage(err) };
+  }
+}

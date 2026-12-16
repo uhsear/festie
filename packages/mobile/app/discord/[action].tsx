@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { DISCORD_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { useAuthStore } from '@festie/shared/stores';
+import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
+import Button from '../../components/Button';
+import { stashPendingSignup } from '../../components/ProviderButtons';
+import { useReauthPrompt } from '../../components/admin';
+import { discordLink, discordLogin } from '../../lib/discordAuth';
+import { requestDiscordConsent } from '../../lib/discordConsent';
+import { setReturnTo } from '../../lib/returnTo';
+import { makeStyles, typeStyle } from '../../hooks/useTokens';
+
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.bg.primary, alignItems: 'center', justifyContent: 'center', padding: t.spacing[6], gap: t.spacing[3] },
+  title: { ...typeStyle('title'), color: t.colors.text.primary, textAlign: 'center' },
+  error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center' },
+}));
+
+/**
+ * Target of festie.us/discord/signin and /discord/link, the buttons in the Discord server. The OS sends these
+ * links here only after the deep-link switch (plan 6.12). Signin starts the Discord login when signed out.
+ * Link needs a session first, so a signed-out user goes to sign in and comes back here.
+ */
+export default function DiscordActionScreen() {
+  const styles = useStyles();
+  const router = useRouter();
+  const { action } = useLocalSearchParams<{ action?: string }>();
+  const user = useAuthStore((s) => s.user);
+  const { ask, reauthDialog } = useReauthPrompt();
+  const [error, setError] = useState<string | null>(null);
+  const signedIn = user != null;
+  const [busy, setBusy] = useState(action === 'link' || (action === 'signin' && !signedIn));
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    if (action === 'link' && !signedIn) {
+      started.current = true;
+      setReturnTo('/discord/link');
+      router.replace('/(auth)/login');
+      return;
+    }
+    if (action !== 'signin' && action !== 'link') {
+      started.current = true;
+      router.replace('/');
+      return;
+    }
+    if (signedIn && action === 'signin') return;
+    started.current = true;
+    void (async () => {
+      try {
+        if (action === 'signin') {
+          const outcome = await discordLogin();
+          if (outcome.kind === 'needs-signup') {
+            router.replace({ pathname: '/(auth)/complete-signup', params: { k: stashPendingSignup(outcome.payload, true) } });
+            return;
+          }
+          if (outcome.kind === 'error') setError(outcome.message);
+          else if (outcome.kind === 'cancelled') router.replace('/');
+          return;
+        }
+        const done = await withReauth(discordLink, ask);
+        if (done && 'error' in done) {
+          setError(done.error);
+          return;
+        }
+        if (done) requestDiscordConsent();
+        router.replace('/');
+      } catch (err) {
+        setError(mapErrorToUserMessage(err, DISCORD_COPY.failed));
+      } finally {
+        setBusy(false);
+      }
+    })();
+  }, [action, signedIn, router, ask]);
+
+  return (
+    <View style={styles.container}>
+      {action === 'signin' && signedIn && !busy ? (
+        <>
+          <Text style={styles.title} accessibilityRole="header">
+            {DISCORD_COPY.signedIn}
+          </Text>
+          <Button label={DISCORD_COPY.goHome} onPress={() => router.replace('/')} />
+        </>
+      ) : busy ? (
+        <ActivityIndicator accessibilityLabel={PROVIDER_COPY.providerLabel.discord} />
+      ) : null}
+      {error ? (
+        <>
+          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            {error}
+          </Text>
+          <Button label={PROVIDER_COPY.tryAgain} variant="secondary" onPress={() => router.replace('/')} />
+        </>
+      ) : null}
+      {reauthDialog}
+    </View>
+  );
+}
