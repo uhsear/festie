@@ -27,13 +27,13 @@ import ScreenHeader from '../components/ScreenHeader';
  * on November 3, 2026. No attorney has reviewed it.
  *
  * The web policy remains the single source of truth; this screen reproduces
- * its text word for word (effective January 10, 2027) as a typed data array so it
+ * its text word for word (effective February 15, 2027) as a typed data array so it
  * renders like the rest of the app and works offline. Emails open the mail
  * client and the Terms reference opens the web Terms of Service in an in-app
  * browser sheet.
  */
 
-const EFFECTIVE_DATE = 'January 10, 2027';
+const EFFECTIVE_DATE = 'February 15, 2027';
 const PREVIOUS_POLICY_PATH = '/privacy-previous.html';
 const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
@@ -112,6 +112,7 @@ const SUMMARY: string[] = [
   'Festie stores what you give it: your account, your picks and notes, your crews, and what you post to a crew.',
   'Your crews see your name, photo, picks, status and payment handles. People outside your crews see nothing, unless you turn on your public schedule page or send a picks link.',
   'Live location is off until you turn it on for one crew. We do not save it.',
+  'If you turn on Share my picks in Discord, your picks can be compared in the party favors Discord server. It is off until you turn it on, and you can turn it off at any time.',
   'We do not use tracking or advertising cookies.',
   'You can download your data or delete your account in More at any time. More › Privacy and sharing shows who can see what.',
 ];
@@ -135,6 +136,7 @@ const SECTIONS: PolicySection[] = [
         bullets: [
           'Username: You choose it when you sign up. It is how you sign in, and other people in Festie see it.',
           'Sign in with Apple or Google (optional): If you use it, we store the account ID that Apple or Google gives us, the email address it shares with us (with Apple, this can be a private relay address) and whether that address is verified. For Apple we also keep an encrypted Apple sign-in token.',
+          'Sign in with Discord (optional): If you use it, we store the account ID that Discord gives us and the email address it shares with us, but only when Discord says that address is verified. We use your Discord username to suggest a Festie username when you sign up, and we copy your Discord avatar once to be your Festie photo. You can edit the suggested username before you finish signing up, and you can change the photo later. We do not store any Discord sign-in token.',
           'Password: We store only a scrypt hash of it, never the password itself.',
           'Date of birth: You give it when you sign up so we can check that you are 18 or older. We keep it with your account.',
           'Email address (required): You give it when you sign up. With Sign in with Apple, you can give a private relay address instead of your own. We use it to verify your address, reset your password, warn you when someone asks to change it, and send the notification emails you leave on.',
@@ -153,7 +155,7 @@ const SECTIONS: PolicySection[] = [
           'Crew plans: which days you are coming, the meeting points you say you will be at, and the rides you join.',
           'What you post to a crew: statuses, expenses and payment reminders, polls and votes, packing items, rides and meeting points. Your crew sees them, and the crew activity feed records them.',
           'Blocks and reports: the members you block, and each report you send about a member: the member, the crew, the reason and what you wrote.',
-          'Sharing settings: whether your public schedule page is on, and the picks links you create.',
+          'Sharing settings: whether your public schedule page is on, the picks links you create, and, if you linked Discord, whether Share my picks in Discord is on.',
           'Calendar links: if you add a festival to your calendar, the private feed link for it.',
         ],
       },
@@ -212,7 +214,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'With your permission (consent)',
         paragraphs: [
-          'We send push notifications, use your location and turn on your public schedule page only after you choose to. You can take back your consent at any time in More or in your device settings. This does not affect what we did before.',
+          'We send push notifications, use your location, turn on your public schedule page and share your picks in Discord only after you choose to. You can take back your consent at any time in More or in your device settings. This does not affect what we did before.',
         ],
       },
       {
@@ -238,6 +240,7 @@ const SECTIONS: PolicySection[] = [
         bullets: [
           'Your crews: Members of a crew see your name, photo, picks, status, payment handles and what you post to that crew. Live location and status location go only to the crew you share them with.',
           'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in More › Privacy and sharing. These pages tell search engines not to list them.',
+          "Members of the party favors Discord server: Only if you linked Discord and turned on Share my picks in Discord. Anyone in the party favors Discord server can post a comparison of your festival picks in the channel with /clash. People you blocked in Festie can't. A comparison shows which sets you picked. One that was already posted stays in Discord, and Festie does not remove it. Turning off the setting, or unlinking Discord, stops new comparisons at once.",
           'Festival organizers: A verified organizer sees counts for its own festival, such as how many people picked a set or set a reminder. It never sees names or who picked what. We show counts only when at least 20 people joined the festival, and we hide any count below 5. Announcements from an organizer reach people who follow or joined its festival, under the "Schedule changes" notification switch.',
           'Our service providers: the companies in the next section, only to run Festie for us.',
           'Festie support: If you report a member, we read the report, the reason, what you wrote and both usernames. The member you report is not told who reported them.',
@@ -298,6 +301,14 @@ const SECTIONS: PolicySection[] = [
           'Purpose: Lets you sign in with your Apple or Google account, if you choose to.',
           'Data processed: Apple or Google confirms who you are and sends us your account ID and email address. We send them nothing else about you.',
           'Privacy policy: https://www.apple.com/legal/privacy/ and https://policies.google.com/privacy',
+        ],
+      },
+      {
+        heading: 'Discord',
+        bullets: [
+          "Purpose: Lets you sign in with your Discord account, if you choose to. Discord also hosts the party favors server, where Festie's bot posts a picks comparison when someone asks for one and you allow it.",
+          'Data processed: Discord confirms who you are and sends us your account ID, username, avatar and verified email address. When you sign in, we send Discord nothing else about you. If you turn on Share my picks in Discord, a comparison that includes your picks is posted in the party favors server, so Discord receives it.',
+          'Privacy policy: https://discord.com/privacy',
         ],
       },
       {
@@ -397,6 +408,7 @@ const SECTIONS: PolicySection[] = [
       'Your account and what you post: until you delete your account, plus the 30-day grace period below.',
       'Live location: about two minutes on the server, and never in our database.',
       'SOS position: with the crew activity, until the crew or your account is deleted.',
+      'Discord link and sharing setting: until you unlink Discord or delete your account. Turning off Share my picks in Discord, or unlinking Discord, stops the sharing at once.',
       'Reports: 12 months after you send them, even if either account is deleted.',
       'Blocks: until you unblock the member or delete your account.',
       'Security log: up to 90 days.',
@@ -409,7 +421,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'When you delete your account',
         paragraphs: [
-          'In More, choose Delete account and confirm with your password, or by signing in again if you use Apple or Google. You are signed out everywhere, your devices stop getting notifications and your festival plans are hidden from others at once.',
+          'In More, choose Delete account and confirm with your password, or by signing in again if you use Apple, Google or Discord. You are signed out everywhere, your devices stop getting notifications and your festival plans are hidden from others at once. Your picks stop being shared in Discord at once.',
           "If you sign in again within 30 days, your account comes back. After 30 days we delete your account and its data for good. A crew you created passes to its longest-standing member, or is deleted if you were the only member. An expense another member paid and split with you stays in that crew's records.",
         ],
       },
@@ -424,7 +436,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Right of access',
         paragraphs: [
-          'In More › Offline and data, choose Download my data. You get a JSON file with your account, linked sign-ins, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
+          'In More › Offline and data, choose Download my data. You get a JSON file with your account, linked sign-ins, your Discord sharing setting, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
         ],
       },
       {
@@ -448,7 +460,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Control what you share',
         paragraphs: [
-          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, or use Stop all sharing in More › Privacy and sharing. You can also turn off location, notifications and photo access for Festie in your device settings.',
+          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, turn off Share my picks in Discord, or use Stop all sharing in More › Privacy and sharing. Stop all sharing also turns off Share my picks in Discord. You can unlink Discord if you have another way to sign in. Festie keeps no Discord token, so to remove Festie from your Discord account, open Authorized Apps in your Discord settings. You can also turn off location, notifications and photo access for Festie in your device settings.',
         ],
       },
       {
@@ -490,7 +502,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Categories we collect',
         bullets: [
-          'Identifiers: username, email address, Apple or Google account ID, IP address and device tokens.',
+          'Identifiers: username, email address, Apple, Google or Discord account ID, IP address and device tokens.',
           'Customer records: display name, photo and payment handles.',
           'Age: date of birth.',
           'Internet activity: the security log, error reports and sign-in sessions.',
@@ -508,7 +520,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Disclosures',
         paragraphs: [
-          'We disclose personal information for business purposes only to the service providers listed above, under terms that limit their use of it.',
+          'We disclose personal information for business purposes only to the service providers listed above, under terms that limit their use of it. If you turn on Share my picks in Discord, your picks are shown in the party favors Discord server as described under Who can see your data.',
         ],
       },
       {
@@ -563,6 +575,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Version history',
         paragraphs: [
+          'February 15, 2027: added Sign in with Discord and the Share my picks in Discord setting. The setting is off until you turn it on. It is a new use of your picks, and it needs your consent: people in the party favors Discord server can compare them.',
           'January 10, 2027: added festival organizers and what they can see; corrected how long we keep notification history and backups; Spotify cookies; how to confirm deletion if you use Apple or Google. No new use of the data we already had.',
           'November 18, 2026: clarified the examples of sign-up source tags. No change in how we collect, use or share data.',
           'November 3, 2026: full rewrite of this policy.',
