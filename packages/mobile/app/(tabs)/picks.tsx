@@ -610,7 +610,7 @@ export default function PicksScreen() {
       ),
     [sets, myPicks, storeDays, currentFestival?.b2bSeparator],
   );
-  // Mobile has no clipboard module; the share sheet offers Copy.
+  // The share sheet offers Copy for this text list; Copy link lives in PlanLinkPanel.
   const handleShareListenList = useCallback(() => {
     if (!currentFestival) return;
     haptics.tap();
