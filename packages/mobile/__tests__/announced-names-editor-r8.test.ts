@@ -31,7 +31,6 @@ describe('announced names editor (R4-291, R6-244)', () => {
 
   it('a viewer cannot edit: readOnly reaches the section and hides the row actions', () => {
     expect(edit).toContain('readOnly={readOnly}');
-    expect(edit).toContain("<View pointerEvents={readOnly ? 'none' : 'auto'}>");
     expect(section).toContain('const editable = !readOnly;');
     expect(section).toContain('editable={editable}');
     expect(section).toMatch(/\{editable \? \(\s*<AnnouncedNameRowActions/);

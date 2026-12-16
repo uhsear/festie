@@ -52,3 +52,33 @@ describe('festival editor fields section, identity lock', () => {
     expect(MANAGE_EDIT_COPY.contactFestie).toBe('Contact Festie');
   });
 });
+
+describe('festival editor screen, read-only wiring', () => {
+  const screen = read('app/admin/festival-edit.tsx');
+
+  it('drops the pointerEvents wrapper so screen readers hear disabled state', () => {
+    expect(screen).not.toContain('pointerEvents');
+  });
+
+  it('passes readOnly to every section', () => {
+    for (const tag of ['FestivalFieldsSection', 'FestivalStagesSection', 'FestivalDaysSection']) {
+      const open = screen.indexOf(`<${tag}`);
+      expect(open).toBeGreaterThan(-1);
+      expect(screen.slice(open, screen.indexOf('/>', open))).toContain('readOnly={readOnly}');
+    }
+    const names = screen.indexOf('<AnnouncedNamesSection');
+    expect(screen.slice(names, screen.indexOf('/>', names))).toContain('readOnly={readOnly}');
+  });
+
+  it('locks the identity fields of a published festival for an unverified organization', () => {
+    expect(screen).toContain('identityLocked={manage && !!meta?.publishedAt && org?.verified !== true}');
+  });
+
+  it('locks the artist inputs and hides their add and remove buttons for a viewer', () => {
+    const start = screen.indexOf('const artistInputs');
+    const body = screen.slice(start, screen.indexOf('// Stage options', start));
+    expect(body).toContain('editable={!readOnly}');
+    expect(body).toContain('i > 0 && !readOnly');
+    expect(body).toContain('names.length < MAX_ARTISTS_PER_SET && !readOnly');
+  });
+});

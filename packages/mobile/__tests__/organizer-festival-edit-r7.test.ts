@@ -33,7 +33,7 @@ describe('festival editor, organizer scope', () => {
   it('gates on the org role, with viewers and suspended organizations read-only', () => {
     expect(screen).toContain('canEditOrgFestival(orgRole)');
     expect(screen).toContain("org?.status !== 'suspended'");
-    expect(screen).toContain("pointerEvents={readOnly ? 'none' : 'auto'}");
+    expect(screen).not.toContain('pointerEvents');
     expect(screen).toContain('{readOnly ? null : <View');
   });
 

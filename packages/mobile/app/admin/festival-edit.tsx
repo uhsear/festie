@@ -689,12 +689,13 @@ export default function FestivalEditScreen() {
               onChangeText={(v) => editArtistNames(dayId, s, names.map((n, j) => (j === i ? v : n)))}
               placeholder="Artist name"
               autoCapitalize="words"
+              editable={!readOnly}
               error={i === 0 ? artistError : null}
             />
             {unresolvedNames.has(`${s.id}:${name.trim()}`) && !s.artists.some((a) => a.id && a.name === name.trim()) ? (
               <Text style={styles.pickOnWeb}>Pick the artist on the web.</Text>
             ) : null}
-            {i > 0 ? (
+            {i > 0 && !readOnly ? (
               <AppPressable
                 onPress={() =>
                   editArtistNames(
@@ -715,7 +716,7 @@ export default function FestivalEditScreen() {
             ) : null}
           </View>
         ))}
-        {names.length < MAX_ARTISTS_PER_SET ? (
+        {names.length < MAX_ARTISTS_PER_SET && !readOnly ? (
           <AppPressable
             onPress={() => editArtistNames(dayId, s, [...names, ''])}
             style={styles.addBtn}
@@ -1299,13 +1300,14 @@ export default function FestivalEditScreen() {
             />
           ) : null}
 
-          {/* A viewer reads: the fields stay on screen but take no touch. */}
-          <View pointerEvents={readOnly ? 'none' : 'auto'}>
+          {/* A viewer reads: each section locks its own inputs and announces them as disabled. */}
           {/* Festival fields */}
           <FestivalFieldsSection
             blockRef={blockRef}
             fieldIssues={fieldIssues}
             form={form}
+            identityLocked={manage && !!meta?.publishedAt && org?.verified !== true}
+            readOnly={readOnly}
             requiredErrors={requiredErrors}
             timeZoneOptions={timeZoneOptions}
             updateForm={updateForm}
@@ -1320,6 +1322,7 @@ export default function FestivalEditScreen() {
             form={form}
             goToMapEditor={goToMapEditor}
             issuesByKey={issuesByKey}
+            readOnly={readOnly}
             removeStage={removeStage}
             setStageField={setStageField}
             stageKeys={stageKeys}
@@ -1355,6 +1358,7 @@ export default function FestivalEditScreen() {
             filter={filter}
             form={form}
             issuesByKey={issuesByKey}
+            readOnly={readOnly}
             removeDay={removeDay}
             removeSet={removeSet}
             setDayField={setDayField}
@@ -1365,7 +1369,6 @@ export default function FestivalEditScreen() {
             stageOptions={stageOptions}
             toggleDay={toggleDay}
           />
-          </View>
 
           {issues.length > 0 ? (
             <View style={[styles.card, styles.blockError]}>
