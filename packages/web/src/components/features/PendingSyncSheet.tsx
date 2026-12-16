@@ -6,7 +6,7 @@ import { dismissAllFailed, dismissFailed, forgetFailed, retryIdempotencyKey } fr
 import type { FailedSyncRecord, OfflineQueueBridge } from '@festie/shared/services';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import { useToast } from '../../lib/toastContext';
-import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { RETRY_ALL_LABEL, RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Sheet from '../ui/Sheet';
 
@@ -57,8 +57,8 @@ interface PendingSyncSheetProps {
 
 /**
  * A bottom sheet (shared ui/Sheet) listing offline writes that couldn't sync (uiStore
- * failedSync). Each row offers Retry (re-enqueue + drain) and Dismiss; the
- * footer offers Retry all / Dismiss all. Opened from OfflineBanner's failed
+ * failedSync). Each row offers Try again (re-enqueue + drain) and Dismiss; the
+ * footer offers Try again for all / Dismiss all. Opened from OfflineBanner's failed
  * state — this is the user-facing half of the "no silent drops" contract.
  */
 export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
@@ -180,7 +180,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
           aria-busy={retryingAll || undefined}
           className="text-xs font-bold px-3 min-h-11 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
         >
-          {retryingAll ? 'Retrying…' : 'Retry all'}
+          {retryingAll ? 'Retrying…' : RETRY_ALL_LABEL}
         </button>
       </div>
       )}

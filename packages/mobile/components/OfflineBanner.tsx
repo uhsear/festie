@@ -7,6 +7,7 @@ import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import type { FailedSyncItem } from '@festie/shared/stores';
 import * as offlineQueue from '@festie/shared/services/offlineQueue';
+import { RETRY_ALL_LABEL, RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { failedBarText, offlineBarText, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -323,9 +324,9 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
                   style={[styles.retryBtn, retrying && styles.disabledBtn]}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: retrying, busy: retryingIds.has(item.clientId) }}
-                  accessibilityLabel={`${retryingIds.has(item.clientId) ? 'Retrying' : 'Retry'} ${item.label}`}
+                  accessibilityLabel={`${retryingIds.has(item.clientId) ? 'Retrying' : RETRY_LABEL} ${item.label}`}
                 >
-                  <Text style={styles.retryText}>{retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'}</Text>
+                  <Text style={styles.retryText}>{retryingIds.has(item.clientId) ? 'Retrying…' : RETRY_LABEL}</Text>
                 </AppPressable>
                 <AppPressable
                   onPress={() => confirmDismissOne(item)}
@@ -359,9 +360,9 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
             style={[styles.retryBtn, retrying && styles.disabledBtn]}
             accessibilityRole="button"
             accessibilityState={{ disabled: retrying, busy: retryingAll }}
-            accessibilityLabel={retryingAll ? 'Retrying all' : 'Retry all'}
+            accessibilityLabel={retryingAll ? 'Retrying all' : RETRY_ALL_LABEL}
           >
-            <Text style={styles.retryText}>{retryingAll ? 'Retrying…' : 'Retry all'}</Text>
+            <Text style={styles.retryText}>{retryingAll ? 'Retrying…' : RETRY_ALL_LABEL}</Text>
           </AppPressable>
         </View>
       </SheetShell>

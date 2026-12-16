@@ -199,7 +199,7 @@ describe('PendingSyncSheet', () => {
     expect(dismissAllFailed).toHaveBeenCalled();
   });
 
-  it('keeps the sheet open while Retry all is in flight, even once the list empties', async () => {
+  it('keeps the sheet open while Try again for all is in flight, even once the list empties', async () => {
     const user = userEvent.setup();
     const finishers: Array<() => void> = [];
     const processQueue = vi.fn(() => new Promise<void>((resolve) => finishers.push(resolve)));
@@ -207,7 +207,7 @@ describe('PendingSyncSheet', () => {
     const onClose = vi.fn();
     setStoreState([item({ clientId: 'a' }), item({ clientId: 'b' })]);
     const { rerender } = renderWithQueue(<PendingSyncSheet onClose={onClose} />, queue);
-    await user.click(screen.getByText('Retry all'));
+    await user.click(screen.getByText('Try again for all'));
     setStoreState([]);
     rerender(<OfflineQueueContext.Provider value={queue}><PendingSyncSheet onClose={onClose} /></OfflineQueueContext.Provider>);
     expect(onClose).not.toHaveBeenCalled();
@@ -220,7 +220,7 @@ describe('PendingSyncSheet', () => {
     const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
     setStoreState([item({ clientId: 'a' })]);
     const { rerender } = renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
-    await user.click(screen.getByText('Retry all'));
+    await user.click(screen.getByText('Try again for all'));
     setStoreState([]);
     rerender(<OfflineQueueContext.Provider value={queue}><PendingSyncSheet onClose={vi.fn()} /></OfflineQueueContext.Provider>);
     expect(screen.getByText('Retrying your changes')).toBeTruthy();
@@ -239,7 +239,7 @@ describe('PendingSyncSheet', () => {
     expect(busy).toHaveTextContent('Retrying…');
     expect(busy).toHaveAttribute('aria-busy', 'true');
     // One of two rows: the footer must not claim every change is retrying.
-    expect(screen.getByRole('button', { name: 'Retry all' })).toHaveTextContent('Retry all');
+    expect(screen.getByRole('button', { name: 'Try again for all' })).toHaveTextContent('Try again for all');
     expect(screen.getByRole('button', { name: 'Dismiss all' })).toHaveAttribute('aria-disabled', 'true');
     const other = screen.getByRole('button', { name: 'Try again Add note' });
     expect(other).toHaveTextContent('Try again');

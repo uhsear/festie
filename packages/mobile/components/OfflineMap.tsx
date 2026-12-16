@@ -59,6 +59,7 @@ import {
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_SHARE_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useNudge } from '@festie/shared/hooks';
 import { colors, elevation } from '@festie/shared/tokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
@@ -1685,7 +1686,7 @@ export default function OfflineMap({
               <Ionicons name="cloud-offline-outline" size={iconSize.action} color={t.colors.accent.amber} />
               <Text style={styles.bannerText}>{fallbackBanner}</Text>
               {loadFailed ? (
-                <Button label="Retry map" size="sm" variant="secondary" onPress={retryMap} maxFontSizeMultiplier={MAX_FONT_SCALE} />
+                <Button label={RETRY_LABEL} accessibilityLabel="Try again to load the map" size="sm" variant="secondary" onPress={retryMap} maxFontSizeMultiplier={MAX_FONT_SCALE} />
               ) : null}
             </View>
           ) : null}

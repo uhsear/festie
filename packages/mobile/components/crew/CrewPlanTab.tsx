@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCrew } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { setLabel } from '@festie/shared/utils';
 import type { Crew, CrewOverlap, FestivalSet, User } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -173,11 +174,11 @@ export default function CrewPlanTab({
           onPress={() => handleToggleOverlap(crew.id)}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Retry loading schedule overlap"
+          accessibilityLabel={`${RETRY_LABEL} loading schedule overlap`}
         >
           <Ionicons name="cloud-offline-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
           <Text style={styles.overlapErrorText}>{overlapError}</Text>
-          <Text style={styles.overlapRetryText}>Retry</Text>
+          <Text style={styles.overlapRetryText}>{RETRY_LABEL}</Text>
         </AppPressable>
       ) : null}
 

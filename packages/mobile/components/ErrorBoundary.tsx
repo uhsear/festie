@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
 import { useUIStore } from '@festie/shared/stores';
 import { describeError } from '@festie/shared/utils';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { typeStyle, useTokens, makeStyles, MAX_FONT_SCALE } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
 import Button from './Button';
@@ -51,7 +52,7 @@ function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: ()
   // generic and not-found copy points home. A root escape navigates home before it resets.
   const leave = onEscape ?? onReset;
   const retryable = kind === 'network' || kind === 'server' || kind === 'rate-limited';
-  const action = kind === 'update' ? 'Reload' : retryable ? 'Try again' : onEscape ? 'Back to the schedule' : 'Retry';
+  const action = kind === 'update' ? 'Reload' : retryable ? 'Try again' : onEscape ? 'Back to the schedule' : RETRY_LABEL;
   // A fresh bundle needs a real reload; if it fails (dev client, no update), fall back to leaving.
   const onPress = kind === 'update' ? () => Updates.reloadAsync().catch(leave) : leave;
   // VoiceOver ignores the alert role, and the crash leaves its focus on nothing.
@@ -82,7 +83,7 @@ function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: ()
           ? description
           : onEscape
             ? 'Go back to the schedule to keep using Festie.'
-            : 'Tap Retry to try again.'}
+            : `Tap ${RETRY_LABEL} to give it another go.`}
       </Text>
       <Button label={action} onPress={onPress} style={{ marginTop: t.spacing[5] }} />
     </ScrollView>
