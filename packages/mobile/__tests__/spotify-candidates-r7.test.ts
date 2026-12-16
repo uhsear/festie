@@ -37,4 +37,13 @@ describe('mobile Spotify link picker (R5-229, R6-226)', () => {
     expect(panel).toContain("result.status === 'shared'");
     expect(panel).toContain('changeEverywhereText');
   });
+
+  it('shows a round candidate photo from imageUrl, only for a safe URL, with a placeholder and hidden from the screen reader', () => {
+    expect(panel).toContain('candidate.imageUrl && isSafeExternalUrl(candidate.imageUrl)');
+    expect(panel).toContain('source={{ uri: candidate.imageUrl }}');
+    expect(panel).toContain('<View accessible={false} style={styles.avatar}>');
+    expect(panel).toContain('accessible={false} accessibilityIgnoresInvertColors');
+    expect(panel).toMatch(/avatar: \{[^}]*borderRadius: 22/);
+    expect(panel).toMatch(/avatar: \{[^}]*backgroundColor/);
+  });
 });
