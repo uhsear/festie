@@ -1,4 +1,6 @@
-import { Text, View, type HostInstance } from 'react-native';
+import { Alert, Linking, Text, View, type HostInstance } from 'react-native';
+import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
+import AppPressable from '../../AppPressable';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput, ModalSelect, type SelectOption } from '..';
 import { type FormState } from '../../../app/admin/festivalEditState';
@@ -9,6 +11,10 @@ interface FestivalFieldsSectionProps {
   blockRef: (key: string) => (el: HostInstance | null) => void;
   fieldIssues: (key: string, fields: string[]) => string | null;
   form: FormState;
+  /** Name and location of a live festival of an unverified organization: only Festie changes them. */
+  identityLocked?: boolean;
+  /** Viewer: every input is locked. */
+  readOnly?: boolean;
   /** Required-field messages, shown under the field after a failed save. */
   requiredErrors: { name: string | null; location: string | null; timeZone: string | null };
   timeZoneOptions: SelectOption[];
@@ -19,6 +25,8 @@ export default function FestivalFieldsSection({
   blockRef,
   fieldIssues,
   form,
+  identityLocked = false,
+  readOnly = false,
   requiredErrors,
   timeZoneOptions,
   updateForm,
@@ -35,6 +43,7 @@ export default function FestivalFieldsSection({
           onChangeText={(v) => updateForm((f) => ({ ...f, name: v }))}
           placeholder="Festival name"
           autoCapitalize="words"
+          editable={!readOnly && !identityLocked}
           error={fieldIssues('festival:name', ['name']) ?? requiredErrors.name}
         />
         <LabeledTextInput
@@ -44,8 +53,27 @@ export default function FestivalFieldsSection({
           onChangeText={(v) => updateForm((f) => ({ ...f, location: v }))}
           placeholder="City, venue"
           autoCapitalize="words"
+          editable={!readOnly && !identityLocked}
           error={requiredErrors.location}
         />
+        {identityLocked ? (
+          <>
+            <Text style={styles.emptyHint}>{MANAGE_EDIT_COPY.identityLockedHint}</Text>
+            <AppPressable
+              onPress={() => {
+                Linking.openURL('mailto:support@festie.us').catch(() =>
+                  Alert.alert(MANAGE_EDIT_COPY.contactFestie, MANAGE_EDIT_COPY.contactFestieNoMail),
+                );
+              }}
+              style={styles.locationBtn}
+              activeOpacity={0.7}
+              accessibilityRole="link"
+              accessibilityLabel={`${MANAGE_EDIT_COPY.contactFestie}, email support@festie.us`}
+            >
+              <Text style={styles.locationBtnText}>{MANAGE_EDIT_COPY.contactFestie}</Text>
+            </AppPressable>
+          </>
+        ) : null}
         <ModalSelect
           fieldRef={blockRef('festival:timeZone')}
           label="Time zone"
@@ -54,6 +82,7 @@ export default function FestivalFieldsSection({
           onSelect={(v) => updateForm((f) => ({ ...f, timeZone: v }))}
           placeholder="Choose a time zone"
           searchable
+          disabled={readOnly}
           hint="Set times, countdowns and reminders use this zone."
         />
         {requiredErrors.timeZone ? (
@@ -68,6 +97,7 @@ export default function FestivalFieldsSection({
           placeholder="b2b"
           autoCapitalize="none"
           maxLength={10}
+          editable={!readOnly}
           hint="Joins B2B artist names, for example b2b, vs or &. Up to 10 characters."
         />
       </View>

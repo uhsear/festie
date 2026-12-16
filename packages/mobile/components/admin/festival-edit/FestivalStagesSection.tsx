@@ -22,6 +22,7 @@ interface FestivalStagesSectionProps {
   form: FormState;
   goToMapEditor: (stageId?: string) => void;
   issuesByKey: Map<string, string[]>;
+  readOnly?: boolean;
   removeStage: (stageId: string) => void;
   setStageField: (stageId: string, field: "name" | "color", value: string) => void;
   stageKeys: (stage: StageRow, index: number) => string[];
@@ -35,6 +36,7 @@ export default function FestivalStagesSection({
   form,
   goToMapEditor,
   issuesByKey,
+  readOnly = false,
   removeStage,
   setStageField,
   stageKeys,
@@ -57,16 +59,18 @@ export default function FestivalStagesSection({
             >
               <View style={styles.stageHeader}>
                 <Text style={styles.stageHeaderText}>Stage</Text>
-                <AppPressable
-                  onPress={() => removeStage(stage.id)}
-                  style={styles.removeBtn}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${stage.name || 'stage'}`}
-                >
-                  <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                  <Text style={styles.removeBtnText}>Remove</Text>
-                </AppPressable>
+                {readOnly ? null : (
+                  <AppPressable
+                    onPress={() => removeStage(stage.id)}
+                    style={styles.removeBtn}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${stage.name || 'stage'}`}
+                  >
+                    <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
+                    <Text style={styles.removeBtnText}>Remove</Text>
+                  </AppPressable>
+                )}
               </View>
               <LabeledTextInput
                 fieldRef={blockRef(`stage:${stage.id}:name`)}
@@ -76,6 +80,7 @@ export default function FestivalStagesSection({
                 onChangeText={(v) => setStageField(stage.id, 'name', v)}
                 placeholder="Main Stage"
                 autoCapitalize="words"
+                editable={!readOnly}
                 error={fieldIssuesOf(stageKeys(stage, stageIndex), ['name'])}
               />
               <HexColorField
@@ -83,6 +88,7 @@ export default function FestivalStagesSection({
                 accessibilityLabel={`Color for ${stage.name.trim() || `stage ${stageIndex + 1}`}`}
                 value={stage.color}
                 onChangeText={(v) => setStageField(stage.id, 'color', v)}
+                editable={!readOnly}
               />
               {/* Pin status. Locations are AUTHORED on the map editor (it has
                   the actual map); here we only surface whether this stage is
@@ -98,7 +104,7 @@ export default function FestivalStagesSection({
                     ? `Pinned · ${stage.latitude!.toFixed(5)}, ${stage.longitude!.toFixed(5)}`
                     : 'No location pinned'}
                 </Text>
-                {editingId ? (
+                {editingId && !readOnly ? (
                   <AppPressable
                     onPress={() => goToMapEditor(stage.id)}
                     style={styles.locationBtn}
@@ -113,16 +119,18 @@ export default function FestivalStagesSection({
             </View>
           ))
         )}
-        <AppPressable
-          onPress={addStage}
-          style={styles.addBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Add stage"
-        >
-          <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
-          <Text style={styles.addBtnText}>Add stage</Text>
-        </AppPressable>
+        {readOnly ? null : (
+          <AppPressable
+            onPress={addStage}
+            style={styles.addBtn}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Add stage"
+          >
+            <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
+            <Text style={styles.addBtnText}>Add stage</Text>
+          </AppPressable>
+        )}
         {/* Map editor link (edit only — the map screen loads the festival by
             id and persists stage pins + amenities itself). */}
         {editingId ? (
