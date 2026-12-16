@@ -368,6 +368,26 @@ describe('useOfflineQueue — localStorage fallback', () => {
     ]);
   });
 
+  it('drops the children of an archived create in the same pass and counts them in one notice', async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'tmp-poll', type: 'api', url: '/festivals/f1/polls', method: 'POST', body: {} });
+      await result.current.queueMutation({ clientId: 'kid-1', type: 'api', url: '/polls/tmp-poll/options', method: 'PUT', body: {} });
+    });
+    const apiFn = vi.fn().mockRejectedValue(new ApiClientError('Archived', 409, 'FESTIVAL_ARCHIVED'));
+
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+
+    expect(apiFn).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toHaveLength(0);
+    expect(ui.failedSync).toHaveLength(0);
+    expect(toastSpy.mock.calls.map((c) => c[0])).toEqual([
+      'This festival is archived. 2 changes made offline were not saved.',
+    ]);
+  });
+
   it('keeps a non-archived 409 in failedSync with no archived notice', async () => {
     const { result } = renderHook(() => useOfflineQueue());
     await act(async () => {
