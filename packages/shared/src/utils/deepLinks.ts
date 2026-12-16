@@ -7,7 +7,8 @@ const OWN_LINK = /^(?:https:\/\/festie\.us|festie:\/\/)\/*/i;
  * `/s/<token>` and `/s/u/<name>` are the server-rendered shared-picks pages, so they
  * open friend-picks; `/compare` is the web crew compare, which mobile calls
  * `/crew-compare`. Returns null for any other link, so the caller keeps it as is.
- * `/f/<slug>` has no mobile screen and stays out of the Android intent filter on purpose.
+ * `/f/<slug>` and `/discord/<action>` pass through unchanged (null): expo-router opens `app/f/[slug]`
+ * and `app/discord/[action]` directly.
  */
 export function rewriteWebPathForApp(raw: string): string | null {
   if (raw.length > 2048) return null;
