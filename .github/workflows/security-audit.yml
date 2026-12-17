@@ -21,6 +21,10 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Job-level grant: only this job may open issues. contents stays read for checkout.
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/pnpm-setup
@@ -33,3 +37,83 @@ jobs:
         run: cd packages && pnpm install --frozen-lockfile
       - name: pnpm audit workspace (high+ — failing check)
         run: cd packages && pnpm audit --audit-level=high
+
+      # Alert management (same pattern as e2e-web.yml).
+      # On SUCCESS: close any open "Security audit failing" issue. Housekeeping
+      # only, so a GitHub API blip here must not turn a green run red.
+      - name: Close any open failing issue (audit is green)
+        # Only the scheduled run owns the alert; a dispatch on a branch must not close or open it.
+        if: success() && github.event_name == 'schedule'
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const title = 'Security audit failing';
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'security-audit',
+              per_page: 10,
+            });
+            for (const issue of issues.filter(i => i.title === title)) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: `Security audit passed again at ${new Date().toUTCString()}.`,
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                state: 'closed',
+              });
+              core.info(`Closed issue #${issue.number}`);
+            }
+
+      # On FAILURE: open an issue, or comment on the one already open.
+      - name: Open or update failing issue (audit is red)
+        if: failure() && github.event_name == 'schedule'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const title = 'Security audit failing';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const now = new Date().toUTCString();
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'security-audit',
+              per_page: 10,
+            });
+            const existing = issues.find(i => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: `Still failing at ${now}.\n\n[Run details](${runUrl})`,
+              });
+              core.info(`Updated existing issue #${existing.number}`);
+            } else {
+              const { data: newIssue } = await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                labels: ['security-audit'],
+                body: [
+                  '## The daily security audit is failing',
+                  '',
+                  `The Security Audit run failed at **${now}**. A high or critical advisory is the usual cause.`,
+                  '',
+                  `[View failing run](${runUrl})`,
+                  '',
+                  '_This issue closes automatically when the next scheduled run passes._',
+                ].join('\n'),
+              });
+              core.info(`Opened new issue #${newIssue.number}`);
+            }
