@@ -29,7 +29,7 @@ export interface DiscordProfile {
   email: string | null;
 }
 
-export class DiscordExchangeError extends Error {}
+class DiscordExchangeError extends Error {}
 
 export const sha256base64url = (value: string): string => crypto.createHash('sha256').update(value).digest('base64url');
 
