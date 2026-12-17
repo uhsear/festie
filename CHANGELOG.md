@@ -7,7 +7,10 @@ Since November 2026, each section is named for the production deploy tag that sh
 
 ## [Unreleased]
 
-Nothing yet.
+Merged to `main` and not yet deployed.
+
+- **Boot-failure status link**: the boot-failure page links to the public Upptime status repository (#1160).
+- **Socket.IO adapter key per Redis db**: the Redis adapter key now includes the Redis db number, so environments that share a Redis server stay isolated (#1162).
 
 ## [2026-12-17] deploy-20261217-165448
 
@@ -24,6 +27,7 @@ Everything below is live in production. Some items first shipped in earlier depl
 - **Privacy and support text for Discord**: `privacy.html` takes effect on January 16, 2027, and its Discord parts apply from the day Sign in with Discord becomes available, if that is earlier. It covers Sign in with Discord, the Share my picks in Discord setting and Discord as a service we use. `privacy-previous.html` now keeps the January 10, 2027 policy until January 16, 2027. The November 18, 2026 policy moves to `privacy-2026-11-18.html`. `delete-account.html` lists the Discord link and sharing setting among the data deleted, and says a comparison already posted in Discord stays there. `support.html` explains the sharing setting and confirming with Discord. The mobile privacy screen carries the same text.
 - **Discord sharing consent record and symmetric /clash**: migration 132 adds `users.share_picks_discord_at` and `share_picks_discord_copy_version`. Turning Share my picks in Discord on stores when you agreed and the consent text version the app or page sent (`copyVersion`, `DISCORD_CONSENT_VERSION` in `@festie/shared`; NULL when none is sent); turning it off, unlinking, linking again, Stop all sharing and deleting the account clear both, and deleting the account now turns sharing off so a restore inside 30 days does not resume it. The data export lists both under `user.sharing` (`exportVersion` stays 1.2), and the audit row for the choice carries the copy version. `GET /api/v1/bot/picks` now answers a caller who linked Discord but does not share with `callerStatus: "not_sharing"` and `not_sharing` for every target, so a member who has not opted in cannot compare others. The consent text now says who can see a comparison, how to withdraw, that posted comparisons stay in Discord and what the block rule covers. Allow and Don't allow are the same button on web and mobile. Link Discord and the consent modal say that linking gives the festie role, and finish-signup tells a user that Festie emails the address shown. `privacy.html` and the mobile privacy screen state the same block and `/clash` rules; the effective date does not change.
 - **Report a problem with a set**: a signed-in member can report a wrong time, wrong stage or cancelled set from the set detail on web and mobile (`POST /api/v1/moderation/set-reports`, online only, 10 per window). It lands in the same admin Reports queue, with a link to the set. Migration 129 adds `festival_id`, `set_id` and `set_label` to `user_reports`.
+- **Dependencies**: Vite 8.3.8 for the dev-server advisory GHSA-p4f5-76q4-ffq7 (#1152), helmet 9 (#1150), and routine bumps of firebase-admin (#1149), tsx (#1151) and the dev-tools group (#1148).
 
 ## [2026-11-29] deploy-20261129-222614
 
