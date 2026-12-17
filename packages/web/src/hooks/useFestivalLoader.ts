@@ -63,7 +63,7 @@ export function readSignupRef(): string | undefined {
  * - Re-fetch profiles on login
  *
  * `deferFestivals` holds the festival fetches back while a sign-in or sign-up page is shown, which has no use
- * for them; they run as soon as the visitor leaves it.
+ * for them; they run once, as soon as the visitor first leaves it.
  */
 export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?: boolean } = {}) {
   const navigate = useNavigate();
@@ -78,6 +78,10 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
   // A deep link on a page that defers the fetches (/login?festival=...) is still honoured once the visitor leaves it.
   const landingLinkRef = useRef<string | null | undefined>(undefined);
   if (landingLinkRef.current === undefined) landingLinkRef.current = readLinkedId();
+  // Latched: the hold ends once, so a later trip through a sign-in page does not refetch.
+  const releasedRef = useRef(false);
+  if (!deferFestivals) releasedRef.current = true;
+  const holdFestivals = !releasedRef.current;
 
   useEffect(captureRef, []);
 
@@ -116,7 +120,7 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
 
   // Auto-load festivals + select first one on boot (mirrors legacy init())
   useEffect(() => {
-    if (deferFestivals) return;
+    if (holdFestivals) return;
     // ?festival=<id> from a public festival page, an email or a push; this hook is its only reader.
     const linkedId = landingLinkRef.current ?? readLinkedId();
     landingLinkRef.current = null;
@@ -162,7 +166,7 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
         pickFallback();
       })
       .catch((err) => console.warn('Festival list load failed', err));
-  }, [loadFestivals, selectFestival, userId, deferFestivals]); // userId: refetch after sign-in/out, logout resets the stores
+  }, [loadFestivals, selectFestival, userId, holdFestivals]); // userId: refetch after sign-in/out, logout resets the stores
 
   // Tab back to the app on a later day: move the day tab to today (no fetch).
   useEffect(() => {
@@ -231,10 +235,10 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
 
   // Re-fetch festival profiles on login once a festival is selected
   useEffect(() => {
-    if (userId && currentFestivalId && !deferFestivals) {
+    if (userId && currentFestivalId && !holdFestivals) {
       selectFestival(currentFestivalId).catch((err) => console.warn('Festival select failed', err));
     }
-  }, [userId, currentFestivalId, selectFestival, deferFestivals]);
+  }, [userId, currentFestivalId, selectFestival, holdFestivals]);
 
   return { pendingJoinCode, clearPendingJoin };
 }

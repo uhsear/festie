@@ -247,6 +247,16 @@ describe('useFestivalLoader boot order', () => {
     expect(h.selectFestival).toHaveBeenCalledWith('f1');
   });
 
+  it('does not refetch festivals when the visitor returns to a deferring page', async () => {
+    const { rerender } = renderHook(({ defer }) => useFestivalLoader({ deferFestivals: defer }), { initialProps: { defer: false } });
+    await act(async () => {});
+    rerender({ defer: true });
+    rerender({ defer: false });
+    await act(async () => {});
+    expect(h.loadFestivals).toHaveBeenCalledTimes(1);
+    expect(h.selectFestival).toHaveBeenCalledTimes(1);
+  });
+
   it('does not refetch a signed-in festival while deferred', async () => {
     h.state.user = { id: 'u1' };
     renderHook(() => useFestivalLoader({ deferFestivals: true }));

@@ -11,7 +11,7 @@ Merged to `main` and not yet deployed.
 
 - **Boot-failure status link**: the boot-failure page links to the public Upptime status repository (#1160).
 - **Socket.IO adapter key per Redis db**: the Redis adapter key now includes the Redis db number, so environments that share a Redis server stay isolated (#1162).
-- **Lighter guest web load**: a signed-out visitor no longer downloads the signed-in tab chunks in the background (about 210 KB less on the lineup), and signed-in visitors prefetch them only once the page and network are quiet. The sign-in and sign-up pages skip the festival fetches they never use, share one session check instead of two, and show the legal footer together with the page, which removes a layout jump on `/register`. A returning guest's saved festival refreshes in parallel with the festival list.
+- **Lighter guest web load**: a signed-out visitor no longer fetches the signed-in tab chunks while the page loads (the service worker caches them after load), and signed-in visitors prefetch them only once the page and network are quiet. The sign-in and sign-up pages skip the festival fetches they never use, share one session check instead of two, and show the legal footer together with the page, which removes a layout jump on `/register`. A returning guest's saved festival refreshes in parallel with the festival list.
 - **Discord entry link redirects on the server**: `/discord/signin` sends a signed-out visitor straight to the Discord start route, so the web app no longer downloads first. A visitor with a session cookie, or a server with Discord off, still gets the web page.
 
 ## [2026-12-17] deploy-20261217-165448
