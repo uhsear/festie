@@ -8,7 +8,7 @@
 
 Festival crew coordination. Live at [festie.us](https://festie.us). The iOS and Android apps are in testing.
 
-[![CI](https://github.com/uhsear/festie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/uhsear/festie/actions/workflows/ci.yml) [![Uptime](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fuhsear%2Fupptime%2Fmain%2Fapi%2Ffestival-planner%2Fuptime-week.json)](https://github.com/uhsear/upptime)
+[![CI](https://github.com/uhsear/festie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/uhsear/festie/actions/workflows/ci.yml) [![Uptime](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fuhsear%2Fupptime%2Fmain%2Fapi%2Ffestie%2Fuptime-week.json)](https://github.com/uhsear/upptime)
 
 Privacy: [festie.us/privacy](https://festie.us/privacy). Support: [support@festie.us](mailto:support@festie.us).
 

@@ -23,7 +23,7 @@ server.ts ─── orchestrator
   lib/socket-setup.ts  Socket.IO server + Redis adapter
   lib/shutdown.ts ──── graceful shutdown
   lib/background-tasks.ts ─ leader-only background jobs (timers)
-  routes/*.ts ──────── 59 API route modules (factory pattern)
+  routes/*.ts ──────── 60 API route modules (factory pattern)
 ```
 
 `server.ts` calls `createAppContext()` to build the dependency injection container, applies middleware, mounts routes, starts Socket.IO, and registers shutdown handlers. It validates startup configuration (PUBLIC_ORIGIN, SESSION_SECRET, webhook keys) before any initialization runs.
@@ -39,13 +39,15 @@ server.ts ─── orchestrator
 | `avatar.ts` | Avatar upload validation, resizing (Sharp worker pool), storage |
 | `request-helpers.ts` | IP extraction, origin checks, CSRF enforcement |
 | `cookies.ts` | Session cookie management (set, clear, parse) |
+| `cache.ts` | User and festival in-memory caches and the cache invalidation bus |
+| `session.ts` | Session create, validate and invalidate, plus the `userAuth` and `adminAuth` middleware |
 
 ### Core Library Modules: `lib/`
 
 | Module | Purpose |
 |--------|---------|
 | `config.ts` | Centralized env vars with typed readers (`readInt`, `readBool`, `readList`) and defaults |
-| `schemas.ts` | Zod validation schemas for all API inputs + normalization helpers |
+| `schemas.ts` | Shared Zod schemas and normalization helpers. Newer domains keep their schemas in `lib/schemas/` (account, auth, bot, crew, festival, oauth-discord and more) |
 | `rate-limiting.ts` | Multi-tier rate limiting: in-memory (single process) or Redis-backed (shared across processes) |
 | `planner-db-pg.ts` | PostgreSQL connection pool, migration runner, store factory |
 | `redis.ts` | Redis client, rate limiter, presence store, cache invalidation bus, circuit breaker |
@@ -74,7 +76,7 @@ server.ts ─── orchestrator
 
 Smaller modules: `pagination.ts`, `tracing.ts`, `response.ts` (also defines `ErrorCodes`), `swagger-ui-setup.ts`, `avatar-worker.ts`, `export-worker.ts`, `constants.ts`. The two worker files are separate esbuild entry points, so `dist/` holds `avatar-worker.js` and `export-worker.js` next to `server.js`.
 
-Feature modules sit beside them, one file per feature. Examples: `checkin.ts`, `schedule-diff.ts`, `set-moves.ts`, `time-zone.ts`, `geocode.ts`, `announcements.ts`, `live-location-cache.ts`, `siteplan-upload.ts`. Google and Apple sign-in live in `lib/oauth/` and `lib/auth/sign-in.ts`.
+Feature modules sit beside them, one file per feature. Examples: `checkin.ts`, `schedule-diff.ts`, `set-moves.ts`, `time-zone.ts`, `geocode.ts`, `announcements.ts`, `live-location-cache.ts`, `siteplan-upload.ts`. Google, Apple and Discord sign-in live in `lib/oauth/` and `lib/auth/sign-in.ts`.
 
 ### Helpers: `lib/helpers/`
 
@@ -103,7 +105,7 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 
 ### Data Access: `lib/db/stores/`
 
-36 store modules, each exporting CRUD functions that accept a `pool` (pg Pool) parameter. All queries use parameterized SQL (`$1, $2`).
+37 store modules, each exporting CRUD functions that accept a `pool` (pg Pool) parameter. All queries use parameterized SQL (`$1, $2`).
 
 | Store | Tables |
 |-------|--------|
@@ -111,7 +113,7 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 | `crews.ts` | `crews`, `crew_members`, `crew_activity` |
 | `festivals.ts` | `festivals`, `festival_stages`, `festival_days`, `festival_sets` |
 | `users.ts` | `users` -- accounts, avatars, display names |
-| `sessions.ts` | `user_sessions`, `admin_sessions`, `refresh_tokens` |
+| `sessions.ts` | `user_sessions`, `refresh_tokens`, `login_failures`, `login_failure_ips` |
 | `notifications.ts` | `device_tokens`, `notification_preferences` |
 | `roles.ts` | `roles`, `user_roles` |
 | `audit.ts` | `audit_log` -- user actions, admin operations |
@@ -123,7 +125,7 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 | `activity.ts` | `crew_activity` -- crew event feed |
 | `announcements.ts` | `festival_announcements` -- admin notices to a festival's attendees |
 | `follows.ts` | `festival_follows` -- festivals a user follows |
-| `identities.ts` | `user_identities`, `auth_oauth_states` -- Google and Apple sign-in |
+| `identities.ts` | `user_identities`, `auth_oauth_states` -- Google, Apple and Discord sign-in |
 | `lineup-imports.ts` | `lineup_imports` -- import history and undo |
 | `share-links.ts` | Revocable picks share tokens (`/s/<token>`) |
 | `artists.ts` | `artists`, `artist_suggestions` -- the artist repository, the copies that sets and announced lineups hold, and organizer suggestions |
@@ -143,12 +145,13 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 | `crews-rides.ts` | `crew_ride_offers`, `crew_ride_passengers` |
 | `crews-status.ts` | `crew_member_status` -- last-synced "on my way" status |
 | `crews-topic-subs.ts` | `notification_topic_subs` -- per-festival topic subscriptions |
+| `policy-notices.ts` | `policy_notice_sends` -- who got which policy-notice email, so each user is mailed once |
 
 `artists-helpers.ts` and `profiles-helpers.ts` hold shared helpers for their stores and export no store.
 
 ### Routes: `routes/`
 
-59 route modules, each a factory function receiving the `deps` object and returning an Express Router. The types live in `lib/types/`.
+60 route modules, each a factory function receiving the `deps` object and returning an Express Router. The types live in `lib/types/`.
 
 ```ts
 import { Router } from 'express';
@@ -212,6 +215,8 @@ export function createFeatureRoutes({ stores, log, sendSuccess, sendError }: Rou
 | `identities.ts` | Linked sign-in identities |
 | `lineup-announce.ts` | Admin lineup announcement |
 | `oauth.ts` | Google and Apple sign-in |
+| `oauth-discord.ts` | Sign in with Discord at `/api/v1/auth/oauth/discord`: start, callback, redeem and link-ticket. See [Discord sign-in and the bot API](#discord-sign-in-and-the-bot-api) |
+| `bot.ts` | Service-to-service API for the Discord bot at `/api/v1/bot`. Loopback only, keyed by `X-Festie-Bot-Key` |
 | `artists.ts` | Admin artist repository: match, create, edit, merge, verify, and the organizer suggestions an admin decides |
 | `manage-artists.ts` | Organizer artist routes under `/api/v1/manage/artists`: visible artists only, create, direct edit or suggestion |
 | `lineup-interest.ts` | Admin demand view of lineup interest counts |
@@ -248,7 +253,9 @@ React 19 SPA with file-based routing via TanStack Router. Built with Vite 8 and 
 | `admin.tsx` | Admin panel |
 | `caught.tsx` | Checklist for marking sets as caught |
 | `crew-plan.tsx` | Crew plan |
-| `finish-signup.tsx` | Finish sign-in with Google or Apple (`/signup/finish`) |
+| `finish-signup.tsx` | Finish sign-in with Google, Apple or Discord (`/signup/finish`) |
+| `login-discord.tsx` | Discord sign-in hand-off (`/login/discord`) |
+| `discord-entry.tsx` | Landing pages for the buttons in the Discord server (`/discord/signin`, `/discord/link`) |
 | `friend-picks.tsx` | A friend's picks |
 | `inbox.tsx` | Inbox |
 | `manage.tsx` | Festivals of the signed-in user's organizations (`/manage`) |
@@ -268,7 +275,7 @@ Workbox service worker for offline support. localStorage snapshots of festival a
 
 ## Mobile: `packages/mobile/`
 
-Expo SDK 58 app (React Native 0.88) with expo-router file-based routes in `packages/mobile/app/`. The app version is 1.6.0, and `runtimeVersion` uses the `appVersion` policy in `app.json`, so an OTA update only reaches builds with the same app version. Business logic lives in `@festie/shared`. The mobile package imports only its own dependencies or `@festie/shared`.
+Expo SDK 58 app (React Native 0.88) with expo-router file-based routes in `packages/mobile/app/`. The app version is set in `app.json`, and `runtimeVersion` uses the `appVersion` policy in `app.json`, so an OTA update only reaches builds with the same app version. Business logic lives in `@festie/shared`. The mobile package imports only its own dependencies or `@festie/shared`.
 
 ---
 
@@ -307,7 +314,7 @@ About 50 React hooks in `packages/shared/src/hooks/` bridge Zustand stores and s
 
 ## Database
 
-PostgreSQL 16 with connection pooling (pg, min 2 / max 20). 108 SQL files in `migrations/`, numbered from `004_postgresql_baseline.sql` through `126_install_events_retention.sql` with gaps. The app applies them at boot and they follow an additive, idempotent convention.
+PostgreSQL 16 with connection pooling (pg, min 2 / max 20). 114 SQL files in `migrations/`, numbered from `004_postgresql_baseline.sql` through `132_discord_sharing_consent_record.sql` with gaps. The app applies them at boot and they follow an additive, idempotent convention.
 
 Key tables: `users`, `user_sessions`, `festivals`, `festival_stages`, `festival_days`, `festival_sets`, `festival_profiles`, `crews`, `crew_members`, `crew_activity`, `crew_polls`, `crew_expenses`, `device_tokens`, `audit_log`, `user_roles`, `organizations`, `organization_members`, `organization_pending_members`, `artists`, `artist_suggestions`, `artist_match_reviews`, `refresh_tokens`, `login_failure_ips`, `user_blocks`, `user_reports`.
 
@@ -339,12 +346,19 @@ Where to start reading when one of these features misbehaves.
 A festival has two independent ways to leave the main list. They differ in what happens to its data.
 
 - **Archived** (`festivals.archived_at`, migration 130) means past and kept for good. The festival stays readable and read-only: detail, sets, lineup, `/f/<slug>`, crews, picks, ratings and Wrap all keep working. Nothing purges it.
-- **Deleted** (`festivals.deleted_at`) is the soft delete. `retention_cleanup()` (migrations 060 and 119) hard-deletes the festival and its crews, picks and ratings 90 days later. It keys on `deleted_at` only, and `tests/festival-archive.test.ts` proves an archived festival that is not deleted survives it. The admin "Archived" view of deleted festivals (`GET /festivals/archived`) lists deleted ones, so its name is older than the archive feature.
+- **Deleted** (`festivals.deleted_at`) is the soft delete. `retention_cleanup()` hard-deletes the festival and its crews, picks and ratings 90 days later. The function is re-issued by later migrations (the newest is 126, which adds a clause for install events), so read the newest definition. It keys on `deleted_at` only, and `tests/festival-archive.test.ts` proves an archived festival that is not deleted survives it. The admin "Archived" view of deleted festivals (`GET /festivals/archived`) lists deleted ones, so its name is older than the archive feature.
 - The auto-archive job (`lib/festival-archive.ts`, registered in `lib/background-tasks.ts`, hourly, leader only) sets `archived_at` on every published, active festival whose last day ended more than `FESTIVAL_ARCHIVE_GRACE_DAYS` ago (default 30, minimum 4; longer than the 3-day `wrap_ready` window). It computes the end in the festival's own time zone (06:00 after the last day, see `festivalEndMs`) and writes a `festival.auto_archived` audit row with actor type `system`. Drafts, deleted festivals and `archive_exempt` festivals are skipped.
 - An admin archives now or unarchives with `POST /admin/festivals/:id/archive` and `/unarchive`. An unarchive sets `archive_exempt`, so the job never archives that festival again; an archive clears it.
 - Reads: `GET /festivals` leaves archived festivals out, so older apps never show them. `GET /festivals/past` lists them (items carry `archivedAt`). The admin list holds every festival with `archivedAt`. Detail carries `archivedAt`.
 - Read-only: `lib/archived-guard.ts` runs once on `/api/v1`, before every router. A write (not GET, HEAD or OPTIONS) whose path or body names an archived festival, directly or through a crew, profile or set id, gets 409 `FESTIVAL_ARCHIVED`. A platform admin passes. To cover a new festival-scoped write route, make sure `lookupFor` matches its path or body. Live location over Socket.IO is not stored and is not covered.
 - Clients: `@festie/shared` holds `archivedFestivals`, `loadArchivedFestivals`, `useFestivalReadOnly` and the 409 handling (`packages/shared/src/services/festivalArchive.ts`). The web and mobile pickers end with a "Past festivals" row, and an "Archived · read-only" banner shows while an archived festival is open.
+
+### Discord sign-in and the bot API
+
+- `routes/oauth-discord.ts` runs Authorization Code with PKCE. The callback stores a one-time outcome and writes no identity and no session. `POST /oauth/discord/redeem` commits it. The web flow binds to a cookie and the app flow to a challenge and verifier pair.
+- Sign-in stays off until `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_REDIRECT_URI` are all set (`OAUTH_DISCORD_ENABLED` in `lib/config.ts`). Migrations 131 and 132 add the identity and the sharing-consent record.
+- `routes/bot.ts` serves the Discord bot at `/api/v1/bot`: `GET /discord-links` and `GET /picks`. It answers only from loopback with no proxy headers and a valid `X-Festie-Bot-Key`. Only the SHA-256 of the key is configured (`DISCORD_BOT_API_KEY_SHA256`). With no valid hash the whole router answers 404. Responses carry no email, username or Festie user id.
+- Schemas: `lib/schemas/oauth-discord.ts` and `lib/schemas/bot.ts`. Web: `login-discord.tsx`, `discord-entry.tsx` and the Discord branch of `finish-signup.tsx`. Mobile: `packages/mobile/app/discord/[action].tsx`.
 
 ### Announcement delivery
 
@@ -355,9 +369,9 @@ A festival has two independent ways to leave the main list. They differ in what 
 
 ### Offline queue replay
 
-- Web queues writes in `window.__festieQueue`. Mobile and any host without it use `packages/shared/src/services/offlineQueue.ts`, which persists to the storage adapter that `packages/mobile/bootstrap.ts` configures (AsyncStorage).
+- Web persists the queue in IndexedDB. `useOfflineQueueBridge` (`packages/web/src/hooks/`) hands it to `registerOfflineQueue` in `@festie/shared`. Mobile uses `packages/shared/src/services/offlineQueue.ts`, which persists to the storage adapter that `packages/mobile/bootstrap.ts` configures (AsyncStorage).
 - Replay is oldest-first. `drainQueue` runs from `packages/mobile/components/OfflineBanner.tsx` on a NetInfo change, on app foreground, and on a backoff timer while writes stay pending. `markOnlineAndDrain` in `packages/shared/src/services/api.ts` also drains it when a successful request shows the app is back online.
-- Entries older than 24 hours are dropped. A transient failure retries up to 5 times. A permanent 4xx moves the entry to `uiStore.failedSync` for the user to retry or dismiss.
+- Entries older than 7 days (`MAX_QUEUE_AGE_MS`) are dropped and surface as a failed sync. A transient failure retries up to 5 times. A permanent 4xx moves the entry to `uiStore.failedSync` for the user to retry or dismiss.
 - SOS routes are never queued. They are online-only (see the comment in `api.ts`).
 
 ### Set status
@@ -385,7 +399,7 @@ The central architectural pattern. Every route module exports a factory that rec
 
 ### Session Security
 
-- Scrypt password hashing (64-byte derived key, random 16-byte salt). Google and Apple sign-in are also supported
+- Scrypt password hashing (64-byte derived key, random 16-byte salt). Google, Apple and Discord sign-in are also supported
 - SHA-256 hashed session tokens (32 bytes random, never stored in plaintext)
 - Session rows live in Postgres (`user_sessions`), with a 24-hour TTL (`SESSION_TTL`)
 - HTTP-only cookies. `COOKIE_SAME_SITE` defaults to `lax`, and `COOKIE_SECURE` is configurable
@@ -402,14 +416,16 @@ The central architectural pattern. Every route module exports a factory that rec
 ### API Response Format
 
 ```ts
-// Success
-{ ok: true, ...data }
+// Success (meta only when a route sends it)
+{ data, error: null, meta? }
 
 // Error
-{ ok: false, code: 'ERROR_CODE', message: '...' }
+{ data: null, error: { message, status, code?, retryable } }
 ```
 
-API docs available at `/api/docs` (Swagger UI), generated by `lib/openapi.ts`.
+`lib/response.ts` builds both shapes. There is no `ok` field. A few routes send their own content type (platform files, Prometheus text, iCalendar, HTML pages).
+
+`lib/openapi.ts` generates the API spec. Swagger UI at `/api/docs` and `/api/docs/openapi.json` are mounted only when `NODE_ENV` is not `production`, so the live site answers 404 there.
 
 ---
 
@@ -429,7 +445,7 @@ In production the server refuses to start without `PUBLIC_ORIGIN`, `DATABASE_URL
 
 ## Testing
 
-Tests use Node's built-in test runner (`node:test` + `node:assert`). 319 backend test files in `tests/*.test.ts` covering:
+Tests use Node's built-in test runner (`node:test` + `node:assert`). 345 backend test files in `tests/*.test.ts` covering:
 
 - Unit tests (`tests/unit.test.ts`)
 - Integration tests (`tests/integration-*.test.ts`) -- auth, festivals, picks, crews, notifications, admin, export, sockets
@@ -437,7 +453,7 @@ Tests use Node's built-in test runner (`node:test` + `node:assert`). 319 backend
 - Hardening tests (`tests/hardening.test.ts`) -- security, rate limits, session edge cases
 - Feature tests -- email-auth, crew-features, lineup-import, share, profiles, ratings, notifications
 - E2E tests (`tests/e2e/*.spec.ts`, 18 specs) -- Playwright browser automation
-- Web, shared and mobile packages use vitest (`pnpm --filter <package> test`)
+- Web, shared and mobile packages use vitest (`pnpm --dir packages --filter <package> test`)
 
 ```bash
 npm test              # All backend tests (sequential)

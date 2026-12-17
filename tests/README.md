@@ -3,8 +3,8 @@
 ## Backend tests
 
 `npm test` runs every `tests/*.test.ts` file. Most files are integration tests that need Postgres.
-When `TEST_DATABASE_URL` is unset, `tests/_integration-helpers.ts` prints an error and exits with code 1.
-The suites are not skipped. The database name must contain `_test`.
+When `TEST_DATABASE_URL` is unset, suites that use `tests/_integration-helpers.ts` (or `requireTestDatabaseUrl`) print an error and exit with code 1.
+Suites that import `skip` from `tests/_test-schema.ts` skip themselves instead. The database name must end in `_test`.
 
 1. Start the test database: `npm run test:db:up`. It runs `postgres:16-alpine` on host port 5433.
    The script calls Node, so it also works from Windows `cmd.exe` and PowerShell.

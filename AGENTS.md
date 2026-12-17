@@ -27,9 +27,9 @@ Festie — a real-time festival crew-coordination app. Live at [festie.us](https
 |-------|---------|
 | Backend dev / start | `npm run dev` / `npm start` |
 | Backend tests / lint / typecheck | `npm test` / `npm run lint` / `npm run typecheck` |
-| Web | `pnpm --filter @festie/web {dev,build,test,lint,typecheck}` |
-| Shared | `pnpm --filter @festie/shared {test,lint,typecheck}` |
-| Mobile | `pnpm --filter @festie/mobile {typecheck,lint,test}` |
+| Web | `pnpm --dir packages --filter @festie/web {dev,build,test,lint,typecheck}` |
+| Shared | `pnpm --dir packages --filter @festie/shared {test,lint,typecheck}` |
+| Mobile | `pnpm --dir packages --filter @festie/mobile {typecheck,lint,test}` |
 | Repo checks | `npm run check:design`, `check:docs`, `check:legal`, `check:migrations`, `check:ground`, `check:brand-rasters`, `gen:api-types:check` |
 
 ## Conventions & guardrails
@@ -45,7 +45,8 @@ Festie — a real-time festival crew-coordination app. Live at [festie.us](https
   shared over duplicating per-app.
 - **Never commit secrets.** `tests/e2e/.auth/` holds a live session cookie and is gitignored —
   keep it that way.
-- Validate all API inputs with the Zod schemas in `lib/schemas.ts`.
+- Validate all API inputs with the Zod schemas in `lib/schemas.ts` and `lib/schemas/`. Add a schema beside the
+  others of its domain (for example `lib/schemas/crew.ts`).
 - CI must stay green: backend tests + web/shared vitest + mobile typecheck + lint + quality.
 
 ## Branches
