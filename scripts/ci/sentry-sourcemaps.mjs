@@ -19,14 +19,19 @@
 // by debug id and the web release name does not need to equal the backend one.
 // Call it BEFORE restarting PM2: inject rewrites dist/*.js, and the running process must load
 // the injected files.
+//
+// Inject also changes the web .js files that scripts/precompress-dist.mjs already packed, so the
+// web .br files are rebuilt afterwards. A stale .br would serve the pre-inject body (no debug id)
+// to every br client under the same immutable URL.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, unlinkSync } from 'node:fs';
+import { existsSync, readdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Pinned: npx would otherwise fetch whatever is latest on every deploy.
 const SENTRY_CLI = '@sentry/cli@2.58.6';
+const PRECOMPRESS = fileURLToPath(new URL('../precompress-dist.mjs', import.meta.url));
 
 function runCli(args, env) {
   execFileSync('npx', ['--yes', SENTRY_CLI, ...args], {
@@ -46,6 +51,22 @@ function findMaps(dir) {
   }
 }
 
+/** Rewrites the web .br files from the current .js files. Returns false if that failed. */
+function refreshBrotli(webDist, log) {
+  if (!existsSync(path.join(webDist, 'assets'))) return true;
+  try {
+    execFileSync(process.execPath, [PRECOMPRESS, webDist], { stdio: 'ignore' });
+    return true;
+  } catch (err) {
+    // Without fresh .br files the server falls back to dynamic compression; a stale one must not stay.
+    for (const f of readdirSync(webDist, { recursive: true })) {
+      if (String(f).endsWith('.br')) unlinkSync(path.join(webDist, String(f)));
+    }
+    log(`[sourcemaps] web: brotli refresh failed, .br files removed (${err.message.split('\n')[0]})`);
+    return false;
+  }
+}
+
 function gitSha(root) {
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] })
     .toString()
@@ -59,12 +80,16 @@ export function uploadSourceMaps({ env = process.env, root = '.', run = runCli, 
     return 0;
   }
   const webDist = path.join(root, 'packages', 'web', 'dist');
+  let code;
   try {
-    return upload({ env, root, run, log, webDist });
+    code = upload({ env, root, run, log, webDist });
   } finally {
     // Every exit path, including a missing org or a git failure: a map left in the web dist is public.
     for (const f of findMaps(webDist)) unlinkSync(f);
+    // Also after a failed upload: inject may already have rewritten the web .js files.
+    if (!refreshBrotli(webDist, log)) code = 1;
   }
+  return code;
 }
 
 function upload({ env, root, run, log, webDist }) {

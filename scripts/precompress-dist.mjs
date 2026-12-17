@@ -7,12 +7,14 @@
  * Runs after `vite build` (see the @festie/web `build` script). It writes `<file>.br` next to every
  * hashed `assets/**\/*.{js,css}` file at quality 11, so the origin static handler in lib/middleware.ts
  * can serve it without compressing per request. Only hashed files qualify: their names change with
- * their content, so a `.br` can never go stale. Files that do not shrink, and files under the
- * compression threshold, get no `.br` and fall back to the dynamic compression middleware.
+ * their content. Anything that rewrites a hashed file after this step (Sentry debug-id inject in
+ * scripts/ci/sentry-sourcemaps.mjs) must run this again, or the `.br` goes stale. A rerun replaces
+ * every `.br`, and removes one whose file no longer shrinks. Files that do not shrink, and files
+ * under the compression threshold, get no `.br` and fall back to the dynamic compression middleware.
  *
  * Usage: node scripts/precompress-dist.mjs [distDir]   (default: packages/web/dist next to this script)
  */
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -42,7 +44,7 @@ export async function precompressDist(distDir) {
     await Promise.all(
       files.slice(i, i + 8).map(async (file) => {
         const source = await readFile(file);
-        if (source.length < MIN_BYTES) return;
+        if (source.length < MIN_BYTES) return rm(`${file}.br`, { force: true });
         const packed = await brotli(source, {
           params: {
             [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
@@ -50,7 +52,7 @@ export async function precompressDist(distDir) {
             [constants.BROTLI_PARAM_SIZE_HINT]: source.length,
           },
         });
-        if (packed.length >= source.length) return;
+        if (packed.length >= source.length) return rm(`${file}.br`, { force: true });
         await writeFile(`${file}.br`, packed);
         written.push(file);
       }),
