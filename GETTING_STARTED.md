@@ -278,7 +278,7 @@ npm run lint        # eslint lib/ routes/ server.ts tests/types/ scripts/ tests/
 npm run lint:fix    # the same files with eslint --fix — rewrites files in place
 ```
 
-`lint` and `lint:fix` cover the same files. `lint` fails on one warning in `lib/`, `routes/`, `server.ts`, `tests/types/` and the `scripts/` TypeScript files. The `tests/*.ts` and script JavaScript files have a higher warning cap. Commit or stash your work first so you can review what it changed.
+`lint` and `lint:fix` cover the same files. `lint` allows at most one warning in `lib/`, `routes/`, `server.ts`, `tests/types/` and the `scripts/` TypeScript files. The `tests/*.ts` and script JavaScript files have a higher warning cap. Commit or stash your work first so you can review what it changed.
 
 ### E2E tests (Playwright)
 

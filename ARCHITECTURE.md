@@ -445,7 +445,7 @@ In production the server refuses to start without `PUBLIC_ORIGIN`, `DATABASE_URL
 
 ## Testing
 
-Tests use Node's built-in test runner (`node:test` + `node:assert`). 344 backend test files in `tests/*.test.ts` covering:
+Tests use Node's built-in test runner (`node:test` + `node:assert`). 345 backend test files in `tests/*.test.ts` covering:
 
 - Unit tests (`tests/unit.test.ts`)
 - Integration tests (`tests/integration-*.test.ts`) -- auth, festivals, picks, crews, notifications, admin, export, sockets
