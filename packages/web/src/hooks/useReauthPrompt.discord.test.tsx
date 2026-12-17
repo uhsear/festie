@@ -1,20 +1,30 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReauthBody } from '@festie/shared/services/admin';
 import type { ProviderName } from '@festie/shared/types';
 
 const mockPopup = vi.fn();
 vi.mock('../lib/discord', () => ({ discordReauthPopup: (signal?: AbortSignal) => mockPopup(signal) }));
+let discordReturned = false;
 vi.mock('../components/auth/ProviderButtons', () => ({
-  default: ({ only, onDiscord }: { only?: string[]; onDiscord?: () => void }) => (
-    <button data-only={only?.join(',')} onClick={onDiscord}>
+  default: ({ only, onDiscord }: { only?: string[]; onDiscord?: () => Promise<void> }) => (
+    <button
+      data-only={only?.join(',')}
+      onClick={() => {
+        void onDiscord?.().then(() => (discordReturned = true));
+      }}
+    >
       confirm-discord
     </button>
   ),
 }));
 
 import { useReauthPrompt } from './useReauthPrompt';
+
+beforeEach(() => {
+  discordReturned = false;
+});
 
 let ask: () => Promise<string | ReauthBody | null>;
 function Harness({ hasPassword, linked }: { hasPassword: boolean; linked: ProviderName[] }) {
@@ -85,6 +95,36 @@ describe('useReauthPrompt with Discord', () => {
     expect(signal?.aborted).toBe(false);
     await userEvent.keyboard('{Escape}');
     await expect(result!).resolves.toBeNull();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('frees the Discord button while the popup is still open, and still resolves on the code', async () => {
+    let finish!: (body: ReauthBody) => void;
+    mockPopup.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<Harness hasPassword={false} linked={['discord']} />);
+    let result: Promise<string | ReauthBody | null>;
+    act(() => {
+      result = ask();
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'confirm-discord' }));
+    await waitFor(() => expect(discordReturned).toBe(true));
+    await act(async () => finish({ provider: 'discord', code: 'e'.repeat(43) }));
+    await expect(result!).resolves.toEqual({ provider: 'discord', code: 'e'.repeat(43) });
+  });
+
+  it('aborts the waiting Discord popup when the prompt unmounts', async () => {
+    let signal: AbortSignal | undefined;
+    mockPopup.mockImplementation((s?: AbortSignal) => {
+      signal = s;
+      return new Promise(() => {});
+    });
+    const { unmount } = render(<Harness hasPassword={false} linked={['discord']} />);
+    act(() => {
+      void ask();
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'confirm-discord' }));
+    expect(signal?.aborted).toBe(false);
+    unmount();
     expect(signal?.aborted).toBe(true);
   });
 });

@@ -264,9 +264,10 @@ const loginDiscordRoute = new Route({
   getParentRoute: () => rootRoute,
   path: '/login/discord',
   component: LoginDiscordPage,
-  validateSearch: (s: Record<string, unknown>): { code?: string; next?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { code?: string; next?: string; popup?: true } => ({
     code: typeof s.code === 'string' ? s.code : undefined,
     next: safeReturnPath(s.next) ?? undefined,
+    ...(s.popup === 1 || s.popup === '1' ? { popup: true as const } : {}),
   }),
 });
 

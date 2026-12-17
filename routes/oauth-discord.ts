@@ -325,7 +325,9 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
         }
         // Path-relative on purpose: never built from PUBLIC_ORIGIN, so staging cannot bounce to production.
         const next = state.next ? `&next=${encodeURIComponent(state.next)}` : '';
-        return res.redirect(302, `/login/discord?code=${encodeURIComponent(resultCode)}${next}`);
+        // Only a reauth popup may hand its code to a waiting page. A link or login landing must redeem it itself.
+        const popup = state.intent === 'reauth' ? '&popup=1' : '';
+        return res.redirect(302, `/login/discord?code=${encodeURIComponent(resultCode)}${next}${popup}`);
       } catch (err) {
         log.error('discord callback failed', { error: (err as Error).message });
         return sendError(res, 500, 'Discord sign-in failed', ErrorCodes.INTERNAL_ERROR);

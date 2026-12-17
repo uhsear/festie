@@ -111,8 +111,9 @@ function configureMiddleware(app: Application, ctx: AppContext) {
       crossOriginEmbedderPolicy: false,
       // Cross-origin isolation (safe defaults; avatars/Spotify/FCM are either same-origin or loaded as images/iframes, not fetched credentialed)
       // Google, Apple and Discord sign-in popups need window.opener back to Festie, so allow popups only when one is
-      // enabled at boot. Discord's reauth popup crosses discord.com and lands back on Festie; a stricter COOP could
-      // switch its browsing-context group and sever the opener. Embedding stays blocked by frame-ancestors 'none'.
+      // enabled at boot. This keeps window.opener only where the browser lets it survive. Discord's reauth popup
+      // can still switch browsing-context group on the way back, so web/src/lib/discord.ts hands its code over on a
+      // BroadcastChannel. Embedding stays blocked by frame-ancestors 'none'.
       crossOriginOpenerPolicy: {
         policy:
           config.OAUTH_GOOGLE_ENABLED || config.OAUTH_APPLE_WEB_ENABLED || config.OAUTH_DISCORD_ENABLED
