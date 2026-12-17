@@ -23,6 +23,9 @@ import Input from '../ui/Input';
 import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
 
+// Local, not in DISCORD_COPY: the web festie-shared chunk has no byte budget left.
+const SHARING_LOAD_FAILED = "Couldn't load this setting.";
+
 /** Lists Password, Google, Apple and Discord with Link or Unlink, and lets a provider-only user set a password. */
 export default function SignInMethodsSection() {
   const { toast } = useToast();
@@ -184,13 +187,22 @@ export default function SignInMethodsSection() {
             <p id="discord-share-label" className="text-sm text-text-primary">{DISCORD_COPY.shareRowLabel}</p>
             <p id="discord-share-help" className="text-xs text-text-muted">{DISCORD_COPY.shareRowHelp}</p>
           </div>
-          <Switch
-            checked={sharing.query.data?.enabled === true}
-            onChange={(next) => void toggleSharing(next)}
-            labelledBy="discord-share-label"
-            describedBy="discord-share-help"
-            disabled={offlineMode || busy || sharing.saving || sharing.query.data === undefined}
-          />
+          {sharing.query.isError && sharing.query.data === undefined ? (
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <p role="alert" className="text-xs text-text-danger">{SHARING_LOAD_FAILED}</p>
+              <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void sharing.query.refetch()}>
+                {ACCOUNT_COPY.tryAgain}
+              </Button>
+            </div>
+          ) : (
+            <Switch
+              checked={sharing.query.data?.enabled === true}
+              onChange={(next) => void toggleSharing(next)}
+              labelledBy="discord-share-label"
+              describedBy="discord-share-help"
+              disabled={offlineMode || busy || sharing.saving || sharing.query.data === undefined}
+            />
+          )}
         </div>
       )}
 

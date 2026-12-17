@@ -95,4 +95,16 @@ describe('SignInMethodsSection with Discord', () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.any(String), 'error'));
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   });
+
+  it('explains a failed sharing load and retries it, instead of leaving a dead switch', async () => {
+    mockList.mockResolvedValue({ hasPassword: true, identities: [discord] });
+    apiGet.mockRejectedValueOnce(new Error('503'));
+    renderWithQueryClient(<SignInMethodsSection />);
+    expect(await screen.findByText("Couldn't load this setting.")).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    apiGet.mockResolvedValue({ enabled: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true'));
+    expect(screen.queryByText("Couldn't load this setting.")).not.toBeInTheDocument();
+  });
 });

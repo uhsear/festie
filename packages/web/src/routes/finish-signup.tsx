@@ -28,6 +28,9 @@ const FIELD_ORDER: FieldName[] = ['username', 'dateOfBirth', 'tosAccepted'];
 
 const todayIso = () => localIsoDate();
 
+// Discord sends no email when it is unverified or absent; "Hidden by Apple" would be wrong there.
+const NO_DISCORD_EMAIL = 'No verified email on your Discord account. Add one in Account settings.';
+
 const linkClass =
   'text-accent-aqua underline underline-offset-2 hover:text-[var(--color-accent-aqua-hover)] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
@@ -171,7 +174,7 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
           <Input
             id="finish-email"
             label={AUTH_COPY.emailLabel}
-            value={payload.email ?? PROVIDER_COPY.privateRelay}
+            value={payload.email ?? (discord ? NO_DISCORD_EMAIL : PROVIDER_COPY.privateRelay)}
             readOnly
             className="bg-bg-secondary text-text-muted"
           />
