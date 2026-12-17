@@ -104,7 +104,7 @@ describe('emitter: profileUpdated', () => {
       user: { avatarKey: 'abc' },
     });
 
-    // Cross the batch debounce (200ms)
+    // Cross the batch window (200ms)
     await advance(t, 300);
 
     assert.equal(io._rooms['fest-1'], undefined, 'never broadcast picks to the whole festival room');
@@ -186,7 +186,7 @@ describe('emitter: profileUpdated', () => {
     emitter.flushAll();
   });
 
-  it('coalesces multiple rapid updates into one broadcast', async (t) => {
+  it('coalesces rapid updates into a leading emit and one trailing flush', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const io = makeIo();
     const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({ c1: ['user-1'] }) }));
@@ -201,9 +201,90 @@ describe('emitter: profileUpdated', () => {
     await advance(t, 300);
 
     const emitted = io._rooms['user:user-1,crew:c1'] || [];
-    assert.equal(emitted.length, 1, 'should batch into one emission');
+    assert.equal(emitted.length, 2, 'one leading emit and one trailing flush');
     // Last update wins
-    assert.equal(emitted[0][1].name, 'Alice-4');
+    assert.equal(emitted[0][1].name, 'Alice-0');
+    assert.equal(emitted[1][1].name, 'Alice-4');
+    emitter.flushAll();
+  });
+
+  it('emits the first update at once and flushes a rapid follow-up once, with the latest state', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({ c1: ['user-1'] }) }));
+    const update = (name: string, picks: Record<string, string>, changedFields = {}) => emitter.profileUpdated({
+      profile: { festivalId: 'fest-1', id: 'prof-1', userId: 'user-1', name, picks, updatedAt: new Date().toISOString() },
+      user: {},
+      changedFields,
+    });
+    const emitted = () => io._rooms['user:user-1,crew:c1'] || [];
+
+    update('Alice-0', { s1: 'must' });
+    await advance(t, 0);
+    assert.equal(emitted().length, 1, 'leading emit needs no timer tick');
+    assert.equal(emitted()[0][1].name, 'Alice-0');
+
+    for (let i = 1; i <= 4; i++) update(`Alice-${i}`, { s1: 'must', [`s${i + 1}`]: 'want' });
+    await advance(t, 0);
+    assert.equal(emitted().length, 1, 'follow-ups inside the window wait for the trailing flush');
+    await advance(t, 199);
+    assert.equal(emitted().length, 1);
+    await advance(t, 1);
+    assert.equal(emitted().length, 2, 'one trailing flush for all four follow-ups');
+    assert.equal(emitted()[1][1].name, 'Alice-4', 'trailing flush carries the latest state');
+    assert.deepEqual(Object.keys(emitted()[1][1].picks).sort(), ['s1', 's5']);
+
+    await advance(t, 1000);
+    assert.equal(emitted().length, 2, 'no further emit once the window is quiet');
+    update('Alice-5', {});
+    await advance(t, 0);
+    assert.equal(emitted().length, 3, 'a quiet profile leads again');
+    emitter.flushAll();
+  });
+
+  it('emits at most once per window under continuous updates and ends on the latest state', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({}) }));
+    for (let i = 0; i < 20; i++) {
+      emitter.profileUpdated({ profile: { festivalId: 'fest-1', id: 'prof-1', userId: 'user-1', name: `Alice-${i}`, picks: {} }, user: {} });
+      await advance(t, 50);
+    }
+    await advance(t, 300);
+    const got = io._rooms['user:user-1'];
+    assert.ok(got.length <= 6, `one second of updates sent ${got.length} events, expected at most 6`);
+    assert.equal(got.at(-1)[1].name, 'Alice-19');
+    emitter.flushAll();
+  });
+
+  it('keeps an interest flag in the trailing flush and does not repeat one already sent', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({}) }));
+    const profile = { festivalId: 'fest-1', id: 'prof-1', userId: 'user-1', name: 'Alice', picks: {} };
+    emitter.profileUpdated({ profile, user: {}, changedFields: { interests: true } });
+    emitter.profileUpdated({ profile, user: {}, changedFields: { interests: true } });
+    emitter.profileUpdated({ profile, user: {}, changedFields: { picks: true } });
+    for (let i = 0; i < 5; i++) await advance(t, 200); // the window closes after a quiet period
+    const got = io._rooms['user:user-1'];
+    assert.deepEqual(got.map((e: any) => e[1].interestsChanged), [true, true], 'leading and trailing each keep their own flag');
+    emitter.profileUpdated({ profile, user: {}, changedFields: { picks: true } });
+    emitter.profileUpdated({ profile, user: {}, changedFields: { picks: true } });
+    await advance(t, 300);
+    assert.deepEqual(got.slice(2).map((e: any) => e[1].interestsChanged), [false, false]);
+    emitter.flushAll();
+  });
+
+  it('cancels a pending trailing flush when the profile is deleted', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({}) }));
+    const profile = { festivalId: 'fest-1', id: 'prof-1', userId: 'user-1', name: 'Alice', picks: {} };
+    emitter.profileUpdated({ profile, user: {} });
+    emitter.profileUpdated({ profile, user: {} });
+    emitter.profileDeleted({ festivalId: 'fest-1', profileId: 'prof-1' });
+    await advance(t, 500);
+    assert.equal(io._rooms['user:user-1'].length, 1, 'only the leading emit went out');
     emitter.flushAll();
   });
 
@@ -486,7 +567,7 @@ describe('emitter: profileDeleted', () => {
     assert.ok(deleteEvent, 'should emit profile:deleted');
     assert.equal(deleteEvent[1].profileId, 'prof-1');
 
-    // Cross the debounce — batched update should NOT fire
+    // Cross the window — the cancelled trailing flush should NOT fire
     await advance(t, 300);
     const updateEvents = (io._rooms['fest-1'] || []).filter((e: any) => e[0] === 'profile:updated');
     assert.equal(updateEvents.length, 0, 'batched update should have been cancelled');
@@ -666,7 +747,7 @@ describe('emitter: flushAll', () => {
       user: {},
     });
 
-    // Flush immediately (before debounce); the crew lookup resolves on the next ticks.
+    // Flush immediately (before the window closes); the crew lookup resolves on the next ticks.
     await emitter.flushAll();
 
     const fest1 = io._rooms['user:u1,crew:c-fest-1'] || [];
