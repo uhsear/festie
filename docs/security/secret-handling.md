@@ -43,9 +43,9 @@ Database URIs are not flagged when the password is a template form (`${VAR}`, `<
 `example.`, or when the password is an obvious dummy (`p`, `pass`, `password`, `test_password`,
 `postgres`, `festie`, `x`).
 
-Run `node scripts/ci/scan-staged-secrets.mjs --all` to scan every tracked file. The tracked file
-`packages/mobile/google-services.json` is the one name exception: it holds a public Firebase client
-key by design.
+Run `node scripts/ci/scan-staged-secrets.mjs --all` to scan every tracked file. The Firebase
+config `packages/mobile/google-services.json` is not tracked: `.gitignore` ignores it, and the
+Android workflows write it from the `GOOGLE_SERVICES_JSON` repository secret. Never commit it.
 
 ## Allowing a false positive
 
