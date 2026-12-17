@@ -155,7 +155,7 @@ const SECTIONS: PolicySection[] = [
           'Crew plans: which days you are coming, the meeting points you say you will be at, and the rides you join.',
           'What you post to a crew: statuses, expenses and payment reminders, polls and votes, packing items, rides and meeting points. Your crew sees them, and the crew activity feed records them.',
           'Blocks and reports: the members you block, and each report you send about a member: the member, the crew, the reason and what you wrote.',
-          'Sharing settings: whether your public schedule page is on, the picks links you create, and, if you linked Discord, whether Share my picks in Discord is on.',
+          'Sharing settings: whether your public schedule page is on, the picks links you create, and, if you linked Discord, whether Share my picks in Discord is on. While it is on, we also store when you turned it on and the version of the consent text you saw.',
           'Calendar links: if you add a festival to your calendar, the private feed link for it.',
         ],
       },
@@ -240,7 +240,7 @@ const SECTIONS: PolicySection[] = [
         bullets: [
           'Your crews: Members of a crew see your name, photo, picks, status, payment handles and what you post to that crew. Live location and status location go only to the crew you share them with.',
           'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in More › Privacy and sharing. These pages tell search engines not to list them.',
-          "Members of the party favors Discord server: Only if you linked Discord and turned on Share my picks in Discord. Anyone in the party favors Discord server who linked Discord in Festie and turned on Share my picks in Discord can post a comparison of your festival picks in the channel with /clash. Everyone in the server can see a comparison. People you blocked in Festie can't run /clash with you, but they can still read comparisons others post. A comparison shows which sets you picked. One that was already posted stays in Discord, and Festie does not remove it. Turning off the setting, or unlinking Discord, stops new comparisons at once. Linking Discord alone shows less: members of the server can see a festie role on your Discord profile, and /clash can only say that you can't be compared right now.",
+          "Members of the party favors Discord server: Only if you linked Discord and turned on Share my picks in Discord. Anyone in the party favors Discord server who linked Discord in Festie and turned on Share my picks in Discord can post a comparison of your festival picks in the channel with /clash. Everyone in the server can see a comparison. People you blocked in Festie can't run /clash with you, but they can still read comparisons others post. A comparison shows which sets you picked. One that was already posted stays visible until our bot deletes it, 30 days after the festival ends. If the bot cannot reach it, for example because it lost access to the channel or the thread was archived, we remove it by hand. Turning off the setting, or unlinking Discord, stops new comparisons at once. Linking Discord alone shows less: members of the server can see a festie role on your Discord profile, and /clash can only say that you can't be compared right now.",
           'Festival organizers: A verified organizer sees counts for its own festival, such as how many people picked a set or set a reminder. It never sees names or who picked what. We show counts only when at least 20 people joined the festival, and we hide any count below 5. Announcements from an organizer reach people who follow or joined its festival, under the "Schedule changes" notification switch.',
           'Our service providers: the companies in the next section, only to run Festie for us.',
           'Festie support: If you report a member, we read the report, the reason, what you wrote and both usernames. The member you report is not told who reported them.',
@@ -351,6 +351,8 @@ const SECTIONS: PolicySection[] = [
         bullets: [
           'OpenFreeMap: the map tiles on festival and crew maps.',
           'Expo: the app downloads its updates from Expo, and Expo receives a random install ID.',
+          "Google and Apple: when the website shows its sign-in buttons, your browser loads Google's and Apple's sign-in scripts. Their own privacy policies apply.",
+          "Discord: Sign in with Discord sends you to Discord's own page to approve the sign-in. Discord's own privacy policy applies there.",
           "Spotify: artist photos, and the Spotify player when you open it on a set. The player is Spotify's own page and may set Spotify cookies. Spotify's own privacy policy applies to the player.",
         ],
       },
@@ -365,11 +367,13 @@ const SECTIONS: PolicySection[] = [
   {
     title: 'Email',
     body: [
-      'We send two kinds of email, to the address on your account.',
+      'We send these kinds of email, to the address on your account.',
     ],
     bullets: [
       'Account email: verifying your address, resetting your password, and security alerts when someone asks to change your email and when it changes. These are needed to run your account.',
-      'Notification email: your festival wrap-up is ready, a festival lineup or its set times are out, or a crew you were in formed again. Each one names the setting that controls it and links to where you turn it off.',
+      'Notification email: your festival wrap-up is ready, a festival lineup, its days or its set times are out, or a crew you were in formed again. Each one names the setting that controls it and links to where you turn it off.',
+      'Policy notice: when we change this policy or the Terms, we email every account. It is a legal notice, so the notification settings do not turn it off.',
+      'Organizer email: if you work with a festival organizer account, we email you when an organization adds you, when we publish a festival you asked us to review or ask for changes to it, and when we pause an organization or make it active again.',
       'No advertising: We do not send advertising email, and we never give your address to anyone to market to you.',
     ],
   },
@@ -379,7 +383,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'What we store',
         paragraphs: [
-          "The website uses one HTTP-only cookie to keep you signed in. The app keeps its sign-in token in your phone's secure storage. Both keep your settings and a copy of your festival data on your device, so Festie works offline.",
+          "The website uses one HTTP-only cookie to keep you signed in. While you sign in with or link Discord on the website, it also sets a second HTTP-only cookie. It lasts up to 10 minutes, it is sent only to the Discord sign-in address, and it ties the sign-in you started to your browser. We remove it when the sign-in ends. The app keeps its sign-in token in your phone's secure storage. Both keep your settings and a copy of your festival data on your device, so Festie works offline.",
         ],
       },
       {
@@ -397,7 +401,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'No cookie banner',
         paragraphs: [
-          'The sign-in cookie is strictly necessary to run the service, so the website does not need a cookie banner.',
+          'The sign-in cookies are strictly necessary to run the service, so the website does not need a cookie banner.',
         ],
       },
     ],
@@ -408,7 +412,8 @@ const SECTIONS: PolicySection[] = [
       'Your account and what you post: until you delete your account, plus the 30-day grace period below.',
       'Live location: about two minutes on the server, and never in our database.',
       'SOS position: with the crew activity, until the crew or your account is deleted.',
-      'Discord link and sharing setting: until you unlink Discord or delete your account. Turning off Share my picks in Discord, or unlinking Discord, stops the sharing at once.',
+      'Discord link and sharing setting: until you unlink Discord or delete your account. Turning off Share my picks in Discord, or unlinking Discord, stops the sharing at once. The time you turned sharing on and the consent text version are kept only while sharing is on. We delete them when you turn sharing off, unlink Discord or delete your account.',
+      'Picks comparisons in Discord: our bot deletes each public comparison 30 days after the festival ends. If the bot cannot reach one, we remove it by hand.',
       'Reports: 12 months after you send them, even if either account is deleted.',
       'Blocks: until you unblock the member or delete your account.',
       'Security log: up to 90 days.',
@@ -436,7 +441,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Right of access',
         paragraphs: [
-          'In More › Offline and data, choose Download my data. You get a JSON file with your account, linked sign-ins, your Discord sharing setting, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
+          'In More › Offline and data, choose Download my data. You get a JSON file with your account, linked sign-ins, your Discord sharing setting (with the time you turned it on and the consent text version), picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
         ],
       },
       {

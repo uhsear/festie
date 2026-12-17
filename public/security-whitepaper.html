@@ -587,20 +587,17 @@
                 <strong>Email:</strong> <a href="mailto:security@festie.us">security@festie.us</a>
             </div>
             <div class="security-feature">
-                <strong>Response Commitment:</strong> 48-hour acknowledgment of vulnerability reports
-            </div>
-            <div class="security-feature">
-                <strong>Disclosure Timeline:</strong> 90-day coordinated disclosure window for remediation before public disclosure
+                <strong>Response Commitment:</strong> We acknowledge reports within 48 hours and fix accepted issues by severity. We tell you when the fix ships.
             </div>
 
             <h3>Response Process</h3>
             <ol>
-                <li><strong>Triage:</strong> Severity assessment and impact analysis within 24 hours</li>
+                <li><strong>Triage:</strong> We triage the report and tell you whether we accept it as a vulnerability</li>
                 <li><strong>Investigation:</strong> Technical investigation to understand vulnerability scope and root cause</li>
                 <li><strong>Remediation:</strong> Development of fix with priority based on severity and exploitability</li>
                 <li><strong>Testing:</strong> Comprehensive testing of fix in production-like environment</li>
                 <li><strong>Deployment:</strong> Rapid deployment of fix to production; emergency updates if necessary</li>
-                <li><strong>Disclosure:</strong> Coordinated disclosure with researcher and public notice after fix is deployed</li>
+                <li><strong>Notice:</strong> We tell you when the fix ships, and credit you in the release notes if you want credit</li>
             </ol>
 
             <h3>Severity Classification</h3>
@@ -610,29 +607,24 @@
                     <tr>
                         <th>Severity</th>
                         <th>Description</th>
-                        <th>Fix Timeline</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
                         <td><span class="highlight">Critical</span></td>
                         <td>Remote code execution, data exfiltration, complete system compromise</td>
-                        <td>&lt; 24 hours</td>
                     </tr>
                     <tr>
                         <td><span class="highlight">High</span></td>
                         <td>Authentication bypass, privilege escalation, significant data exposure</td>
-                        <td>&lt; 72 hours</td>
                     </tr>
                     <tr>
                         <td>Medium</td>
                         <td>Information disclosure, limited impact vulnerabilities</td>
-                        <td>&lt; 2 weeks</td>
                     </tr>
                     <tr>
                         <td>Low</td>
                         <td>Minor security issues with minimal impact</td>
-                        <td>Next release cycle</td>
                     </tr>
                 </tbody>
             </table>
