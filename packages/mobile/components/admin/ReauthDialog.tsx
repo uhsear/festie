@@ -2,9 +2,13 @@ import { useCallback, useRef, useState, type ReactElement } from 'react';
 import { Linking, Platform, View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
 import { PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { REAUTH_COPY, listIdentities, type ReauthBody } from '@festie/shared/services';
 import type { ProviderName } from '@festie/shared/types';
+import { discordReauth } from '../../lib/discordAuth';
+import { useDiscordAvailable } from '../../hooks/useDiscordAvailable';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
+import Button from '../Button';
 import DialogShell from '../DialogShell';
 import ProviderButtons from '../ProviderButtons';
 import { LabeledTextInput } from './AdminFields';
@@ -101,6 +105,24 @@ function ProviderReauthDialog({
   // Discord re-confirms through a browser session, which the mobile Discord flow adds.
   const usable = reauthProvidersFor((linked ?? []).filter((p) => p !== 'discord'), Platform.OS);
   const label = usable.map((p) => PROVIDER_COPY.providerLabel[p]).join(' or ');
+  // Discord re-confirms in an in-app browser session and returns a one-time code, not an ID token.
+  const social = usable.filter((p) => p !== 'discord');
+  const [discordBusy, setDiscordBusy] = useState(false);
+  const discordOk = useDiscordAvailable();
+  const [discordError, setDiscordError] = useState<string | null>(null);
+
+  const confirmWithDiscord = async () => {
+    setDiscordBusy(true);
+    setDiscordError(null);
+    try {
+      const result = await discordReauth();
+      if (result === null) return;
+      if ('error' in result) setDiscordError(result.error);
+      else onResult(result);
+    } finally {
+      setDiscordBusy(false);
+    }
+  };
   return (
     <DialogShell visible={linked !== null} onClose={() => onResult(null)} cardStyle={styles.card} contentStyle={styles.content} scroll>
       <Text style={styles.title} accessibilityRole="header">
@@ -109,14 +131,32 @@ function ProviderReauthDialog({
       {usable.length > 0 ? (
         <>
           <Text style={styles.message}>{PROVIDER_COPY.reauthProviderBody(label)}</Text>
-          <ProviderButtons
-            mode="reauth"
-            only={usable}
-            onCredential={async (provider, body) => {
-              if (provider === 'discord') return;
-              onResult({ provider, idToken: body.idToken, nonce: body.nonce, authorizationCode: body.authorizationCode });
-            }}
-          />
+          {social.length > 0 ? (
+            <ProviderButtons
+              mode="reauth"
+              only={social}
+              onCredential={async (provider, body) => {
+                if (provider === 'discord') return;
+                onResult({ provider, idToken: body.idToken, nonce: body.nonce, authorizationCode: body.authorizationCode });
+              }}
+            />
+          ) : null}
+          {usable.includes('discord') && discordOk ? (
+            <Button
+              label={DISCORD_MOBILE_COPY.continue}
+              variant="utility"
+              icon="logo-discord"
+              loading={discordBusy}
+              disabled={discordBusy}
+              onPress={() => void confirmWithDiscord()}
+              accessibilityLabel={DISCORD_MOBILE_COPY.continue}
+            />
+          ) : null}
+          {discordError ? (
+            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+              {discordError}
+            </Text>
+          ) : null}
         </>
       ) : (
         <>
@@ -217,6 +257,11 @@ const useStyles = makeStyles((t) => ({
   message: {
     ...typeStyle('body'),
     color: t.colors.text.secondary,
+  },
+  error: {
+    ...typeStyle('label'),
+    color: t.colors.text.danger,
+    textAlign: 'center',
   },
   actions: {
     gap: t.spacing[3],

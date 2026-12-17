@@ -2,6 +2,16 @@ import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import type { ProviderCredentialBody, ProvidersConfig } from '@festie/shared/types';
+import {
+  DISCORD_REDIRECT,
+  buildDiscordStartUrl,
+  createAppVerifier,
+  createDiscordFlowTracker,
+  parseDiscordRedirect,
+  type DiscordIntent,
+  type RandomBytes,
+} from '@festie/shared/utils/discordFlow';
+import { API_ORIGIN } from './apiOrigin';
 
 // The only file that touches the two native sign-in modules. Both load lazily and only after a
 // presence check, so a binary built without them (runtime 1.4.0) hides the buttons instead of crashing.
@@ -72,4 +82,58 @@ export async function googleCredential(cfg: GoogleConfig): Promise<ProviderCrede
   await GoogleSignin.signOut();
   if (!idToken) throw new Error('Google did not return an ID token.');
   return { idToken };
+}
+
+// Hermes may not define globalThis.crypto, so fall back to expo-crypto, which ships in the binary as a dependency of another Expo module.
+// Null when neither exists: the Discord buttons then hide instead of throwing on tap.
+async function loadRandomBytes(): Promise<RandomBytes | null> {
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c?.getRandomValues) return (n) => c.getRandomValues!(new Uint8Array(n));
+  if (requireOptionalNativeModule('ExpoCrypto') == null) return null;
+  const { getRandomValues } = await import('expo-crypto');
+  return (n) => getRandomValues(new Uint8Array(n));
+}
+
+export async function discordAvailable(): Promise<boolean> {
+  return (await loadRandomBytes()) != null;
+}
+
+/** The one Discord flow this app started. app/oauth/discord.tsx may finish only a flow held here. */
+export const discordFlow = createDiscordFlowTracker();
+
+export type DiscordSignInResult =
+  | { kind: 'code'; code: string; appVerifier: string }
+  | { kind: 'error'; error: string }
+  | { kind: 'cancelled' };
+
+/**
+ * Runs Discord in an in-app browser session and returns the one-time code with the verifier that redeems it.
+ * Needs no native module, only expo-web-browser. The verifier lives in memory and never leaves the device
+ * until /redeem. `ticket` is required for the link and reauth intents.
+ */
+export async function discordSignIn(intent: DiscordIntent, ticket?: string): Promise<DiscordSignInResult> {
+  const random = await loadRandomBytes();
+  if (!random) throw new Error('Discord sign-in is not available on this device.');
+  const verifier = createAppVerifier(random);
+  const url = buildDiscordStartUrl({ origin: API_ORIGIN, intent, verifier, ticket });
+  const WebBrowser = await import('expo-web-browser');
+  discordFlow.begin(intent, verifier);
+  let result: Awaited<ReturnType<typeof WebBrowser.openAuthSessionAsync>>;
+  try {
+    result = await WebBrowser.openAuthSessionAsync(url, DISCORD_REDIRECT);
+  } catch (err) {
+    discordFlow.take();
+    throw err;
+  }
+  if (result.type !== 'success') {
+    discordFlow.sessionEnded();
+    return { kind: 'cancelled' };
+  }
+  const redirect = parseDiscordRedirect(result.url);
+  const flow = discordFlow.take();
+  if (!flow || redirect.kind === 'ignore') return { kind: 'cancelled' };
+  if (redirect.kind === 'error') {
+    return redirect.error === 'cancelled' ? { kind: 'cancelled' } : { kind: 'error', error: redirect.error };
+  }
+  return { kind: 'code', code: redirect.code, appVerifier: flow.verifier };
 }

@@ -3,6 +3,7 @@ import { Alert, Platform, Text, View } from 'react-native';
 import { useUIStore } from '@festie/shared/stores';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import {
   availableProviders,
   getProviders,
@@ -15,15 +16,19 @@ import type { IdentitySummary, ProviderCredentialBody, ProviderName, ProvidersCo
 import AppPressable from './AppPressable';
 import Button from './Button';
 import LiveText from './LiveText';
+import DiscordSharingRow from './DiscordSharingRow';
 import ProviderButtons from './ProviderButtons';
 import { useReauthPrompt } from './admin';
+import { discordLink } from '../lib/discordAuth';
+import { requestDiscordConsent } from '../lib/discordConsent';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
 
-const ROW_PROVIDERS: ProviderName[] = ['google', 'apple'];
+const ROW_PROVIDERS: ProviderName[] = ['google', 'apple', 'discord'];
 
 /**
- * Sign-in methods for the Account screen: Password, Google and Apple, each with Link or Unlink.
+ * Sign-in methods for the Account screen: Password, Google, Apple and Discord, each with Link or Unlink.
  * Mirrors the web SignInMethodsSection. Link and unlink need a recent auth, so both run through
  * withReauth. The server refuses to remove the last method; the button is disabled to match.
  * Set password lives in AccountPasswordSection.
@@ -48,6 +53,8 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   const [cfg, setCfg] = useState<ProvidersConfig | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [discordBusy, setDiscordBusy] = useState(false);
+  const discordOk = useDiscordAvailable();
 
   useEffect(() => {
     getProviders()
@@ -86,6 +93,31 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
     } catch (err) {
       haptics.warning();
       setError(mapErrorToUserMessage(err, "Couldn't link this account. Try again."));
+    }
+  };
+
+  // The server wants a recent auth before it hands out a link ticket, so the ticket call runs under withReauth.
+  const linkDiscord = async () => {
+    setError(null);
+    setMessage(null);
+    setDiscordBusy(true);
+    try {
+      const done = await withReauth(discordLink, ask);
+      if (done === null) return;
+      if ('error' in done) {
+        haptics.warning();
+        setError(done.error);
+        return;
+      }
+      haptics.success();
+      setMessage(PROVIDER_COPY.linked(PROVIDER_COPY.providerLabel.discord));
+      await onChanged();
+      requestDiscordConsent();
+    } catch (err) {
+      haptics.warning();
+      setError(mapErrorToUserMessage(err, "Couldn't link this account. Try again."));
+    } finally {
+      setDiscordBusy(false);
     }
   };
 
@@ -130,7 +162,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
         const label = PROVIDER_COPY.providerLabel[p];
         // Unconfigured providers show nothing, and Apple is never offered for linking on Android.
         // A linked Apple row stays, with Unlink only.
-        if (!identity && !offered.includes(p)) return null;
+        if (!identity && (!offered.includes(p) || (p === 'discord' && !discordOk))) return null;
         if (identity) {
           const onlyMethod = methodCount <= 1;
           const unlinkBlocked = onlyMethod || offlineMode;
@@ -163,12 +195,23 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
             <Text style={styles.rowTitle}>{label}</Text>
             {offlineMode ? (
               <Text style={styles.rowHint}>{ACCOUNT_COPY.offlineHint}</Text>
+            ) : p === 'discord' ? (
+              <Button
+                label={DISCORD_MOBILE_COPY.link}
+                variant="utility"
+                icon="logo-discord"
+                loading={discordBusy}
+                disabled={discordBusy}
+                onPress={() => void linkDiscord()}
+                accessibilityLabel={DISCORD_MOBILE_COPY.link}
+              />
             ) : (
               <ProviderButtons mode="link" only={[p]} onCredential={link} />
             )}
           </View>
         );
       })}
+      {state.identities.some((i) => i.provider === 'discord') ? <DiscordSharingRow disabled={offlineMode} /> : null}
       {message ? (
         <LiveText kind="status" style={styles.ok}>
           {message}
