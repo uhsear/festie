@@ -52,6 +52,38 @@ describe('metricsMiddleware route label', () => {
   });
 });
 
+describe('metricsMiddleware route label on the error path', () => {
+  it('keeps the mount path when an error reaches the global error handler', async (t) => {
+    if (!metrics.available) return t.skip('prom-client not installed');
+    const festivals = express.Router();
+    festivals.get('/', () => {
+      throw new Error('boom');
+    });
+    const crews = express.Router();
+    crews.get('/', () => {
+      throw new Error('boom');
+    });
+
+    const app = express();
+    app.use(metricsMiddleware(metrics));
+    app.use('/api/v1/festivals', festivals);
+    app.use('/api/v1/crews', crews);
+    app.use((_err: any, _req: any, res: any, _next: any) => void res.status(500).json({}));
+
+    await request(app).get('/api/v1/festivals');
+    await request(app).get('/api/v1/crews');
+
+    const text = await metrics.registry.metrics();
+    const count = (route: string) =>
+      sample(text, 'festie_http_requests_total', `method="GET",route="${route}",status="500"`);
+    assert.equal(count('/api/v1/festivals'), 1);
+    assert.equal(count('/api/v1/crews'), 1);
+    assert.equal(sample(text, 'festie_http_requests_total', 'route="/",'), undefined, 'no merged "/" label');
+    const row = (await httpRouteStats(metrics)).find((r: any) => r.route === '/api/v1/festivals' && r.method === 'GET');
+    assert.equal(row?.errors, 1);
+  });
+});
+
 describe('httpRouteStats', () => {
   it('returns [] without prom-client metrics', async () => {
     assert.deepEqual(await httpRouteStats(null), []);

@@ -213,10 +213,10 @@ function recordJobRun(job: string, ok: boolean) {
  * on /api/v1/crews stay apart. No router mounts a path parameter, so the label is bounded by the code.
  * An unmatched request keeps its mount path, or "unknown".
  */
-function httpRouteLabel(req: any): string {
+function httpRouteLabel(req: any, matchedBase: string): string {
   const routePath = req.route?.path;
   if (routePath === undefined || routePath === null) return String(req.baseUrl || 'unknown').slice(0, 120);
-  const base = req.baseUrl || '';
+  const base = matchedBase;
   return (routePath === '/' && base ? base : base + String(routePath)).slice(0, 120);
 }
 
@@ -225,10 +225,23 @@ function metricsMiddleware(metrics: any) {
   if (!metrics || !metrics.available) return (req: any, res: any, next: any) => next();
   return function metricsMw(req: any, res: any, next: any) {
     const end = metrics.httpHistogram.startTimer();
+    // Express 5 resets req.baseUrl to '' once a request leaves a sub-router (e.g. at the error handler)
+    // but keeps req.route, so capture the mount path at the moment the route is matched.
+    let route: any;
+    let matchedBase = '';
+    Object.defineProperty(req, 'route', {
+      configurable: true,
+      enumerable: true,
+      get: () => route,
+      set(value) {
+        route = value;
+        matchedBase = req.baseUrl || '';
+      },
+    });
     res.on('finish', () => {
       const labels = {
         method: req.method,
-        route: httpRouteLabel(req),
+        route: httpRouteLabel(req, matchedBase),
         status: String(res.statusCode),
       };
       end(labels);
