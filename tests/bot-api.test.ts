@@ -199,6 +199,72 @@ describe('bot API picks and Discord share toggle (database)', { concurrency: 1, 
     assert.ok(!/@example\.com|dl-on|dl-off/.test(text), 'no email or username');
   });
 
+  // The lifecycle tests below drive the real account routes, not SQL, so a change to a route that forgets the bot API shows up here.
+  const PASSWORD = helpers ? helpers.DEFAULT_PASSWORD : '';
+  const linkIds = async (s: TestServer) => ((await bot(s, '/discord-links')).body.data.links as Array<{ discordId: string; sharePicks: boolean }>);
+  const pickStatus = async (s: TestServer, id: string, caller: string) =>
+    (await bot(s, `/picks?festivalId=fest-1&discordIds=${id},${caller}&callerDiscordId=${caller}`)).body.data.users[0].status;
+
+  test('DELETE /account drops the user from discord-links at once; the grace-window sign-in restores the link', async () => {
+    const s = await boot();
+    const [s1] = await setIds();
+    const gone = await user(s, 'lc-del', A, { share: true, profile: true, picks: { [s1!]: 'must' } });
+    await user(s, 'lc-stay', B, { share: true, profile: true, picks: { [s1!]: 'must' } });
+    assert.deepEqual((await linkIds(s)).map((l) => l.discordId).sort(), [A, B]);
+    assert.equal(await pickStatus(s, A, B), 'ok');
+
+    const res = await mutate(s.request.delete('/api/v1/account/').set('x-user-token', gone.token)).send({ password: PASSWORD });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(await linkIds(s), [{ discordId: B, sharePicks: true }]);
+    assert.equal(await pickStatus(s, A, B), 'not_linked', 'a soft-deleted user is not_linked for /clash');
+    assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM user_identities WHERE user_id = $1 AND provider = 'discord'", [gone.id])).rows[0].n, 1, 'the identity row waits for the grace window');
+
+    const back = await helpers!.loginUser(s, gone.username, PASSWORD);
+    assert.equal(back.reactivated, true);
+    assert.deepEqual((await linkIds(s)).map((l) => l.discordId).sort(), [A, B]);
+  });
+
+  test('retention purge of a user soft-deleted over 30 days ago removes the Discord link for good', async () => {
+    const s = await boot();
+    const old = await user(s, 'lc-old', A, { share: true });
+    const fresh = await user(s, 'lc-fresh', B, { share: true });
+    await pool.query("UPDATE users SET deleted_at = NOW() - INTERVAL '31 days' WHERE id = $1", [old.id]);
+    await pool.query("UPDATE users SET deleted_at = NOW() - INTERVAL '29 days' WHERE id = $1", [fresh.id]);
+    assert.deepEqual(await linkIds(s), [], 'both are already absent while soft-deleted');
+
+    await pool.query('SELECT retention_cleanup()');
+    const rows = (await pool.query("SELECT user_id FROM user_identities WHERE provider = 'discord' AND subject = ANY($1)", [[A, B]])).rows;
+    assert.deepEqual(rows.map((r) => r.user_id), [fresh.id], 'the 31-day user and its identity are gone, the 29-day user waits');
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM users WHERE id = $1', [old.id])).rows[0].n, 0);
+    assert.equal(await pickStatus(s, A, B), 'not_linked');
+  });
+
+  test('DELETE /auth/identities/discord drops the link and the consent at once', async () => {
+    const s = await boot();
+    const [s1] = await setIds();
+    const un = await user(s, 'lc-unlink', A, { share: true, profile: true, picks: { [s1!]: 'must' } });
+    await user(s, 'lc-other', B, { share: true, profile: true, picks: { [s1!]: 'must' } });
+    assert.equal(await pickStatus(s, A, B), 'ok');
+
+    await mutate(s.request.post('/api/v1/auth/reauth').set('x-user-token', un.token)).send({ password: PASSWORD }).expect(200);
+    const res = await mutate(s.request.delete('/api/v1/auth/identities/discord').set('x-user-token', un.token));
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(await linkIds(s), [{ discordId: B, sharePicks: true }]);
+    assert.equal(await pickStatus(s, A, B), 'not_linked');
+    assert.equal((await pool.query('SELECT share_picks_discord AS f FROM users WHERE id = $1', [un.id])).rows[0].f, false, 'consent does not outlive the link');
+  });
+
+  test('turning sharing off keeps the link (role stays) but flips sharePicks to false and picks to not_sharing', async () => {
+    const s = await boot();
+    const [s1] = await setIds();
+    const off = await user(s, 'lc-off', A, { share: true, profile: true, picks: { [s1!]: 'must' } });
+    await user(s, 'lc-peer', B, { share: true, profile: true, picks: { [s1!]: 'must' } });
+    const put = await mutate(s.request.put('/api/v1/account/discord-sharing').set('x-user-token', off.token)).send({ enabled: false });
+    assert.equal(put.status, 200, JSON.stringify(put.body));
+    assert.deepEqual((await linkIds(s)).sort((x, y) => x.discordId.localeCompare(y.discordId)), [{ discordId: A, sharePicks: false }, { discordId: B, sharePicks: true }]);
+    assert.equal(await pickStatus(s, A, B), 'not_sharing');
+  });
+
   test('the bot API is 404 when no key hash is configured, 401 without a key', async () => {
     const off = await boot({});
     assert.equal((await bot(off, '/discord-links')).status, 404);
