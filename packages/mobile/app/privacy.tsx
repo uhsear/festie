@@ -27,13 +27,13 @@ import ScreenHeader from '../components/ScreenHeader';
  * on November 3, 2026. No attorney has reviewed it.
  *
  * The web policy remains the single source of truth; this screen reproduces
- * its text word for word (effective February 15, 2027) as a typed data array so it
+ * its text word for word (effective January 16, 2027) as a typed data array so it
  * renders like the rest of the app and works offline. Emails open the mail
  * client and the Terms reference opens the web Terms of Service in an in-app
  * browser sheet.
  */
 
-const EFFECTIVE_DATE = 'February 15, 2027';
+const EFFECTIVE_DATE = 'January 16, 2027';
 const PREVIOUS_POLICY_PATH = '/privacy-previous.html';
 const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
@@ -575,7 +575,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Version history',
         paragraphs: [
-          'February 15, 2027: added Sign in with Discord and the Share my picks in Discord setting. The setting is off until you turn it on. It is a new use of your picks, and it needs your consent: people in the party favors Discord server can compare them. The Discord parts of this policy apply from the day Sign in with Discord becomes available, if that is earlier than February 15, 2027.',
+          'January 16, 2027: added Sign in with Discord and the Share my picks in Discord setting. The setting is off until you turn it on. It is a new use of your picks, and it needs your consent: people in the party favors Discord server can compare them. The Discord parts of this policy apply from the day Sign in with Discord becomes available, if that is earlier than January 16, 2027.',
           'January 10, 2027: added festival organizers and what they can see; corrected how long we keep notification history and backups; Spotify cookies; how to confirm deletion if you use Apple or Google. No new use of the data we already had.',
           'November 18, 2026: clarified the examples of sign-up source tags. No change in how we collect, use or share data.',
           'November 3, 2026: full rewrite of this policy.',
