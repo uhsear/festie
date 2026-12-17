@@ -310,6 +310,14 @@ function createRedisPresenceStore(redis: Redis | null) {
 // ─── Cache Invalidation (Redis Pub/Sub) ─────────────────────────────────────
 
 /**
+ * Pub/sub ignores the Redis db index, so environments sharing one server need
+ * distinct channel names. Db 0 (production) keeps the legacy name; others get a `-db<N>` suffix.
+ */
+function pubsubName(base: string, db?: number): string {
+  return db ? `${base}-db${db}` : base;
+}
+
+/**
  * Create a Redis-backed cache invalidation bus for cross-worker cache sync.
  * When a worker mutates users or festivals, it publishes an invalidation event.
  * All workers (including the publisher) subscribe and bump their local version.
@@ -317,8 +325,9 @@ function createRedisPresenceStore(redis: Redis | null) {
 function createCacheInvalidationBus(redis: Redis | null, { log, onInvalidateUsers, onInvalidateFestivals }: any) {
   if (!redis) return null;
 
-  const CHANNEL_USERS = 'cache:invalidate:users';
-  const CHANNEL_FESTIVALS = 'cache:invalidate:festivals';
+  const db = redis.options?.db;
+  const CHANNEL_USERS = pubsubName('cache:invalidate:users', db);
+  const CHANNEL_FESTIVALS = pubsubName('cache:invalidate:festivals', db);
 
   // Need a dedicated subscriber connection (ioredis in subscribe mode can't do commands).
   // PUBSUB_CLIENT_OPTIONS — same policy as every other pub/sub duplicate; see the
@@ -493,6 +502,7 @@ export {
   createRedisRateLimiter,
   createRedisPresenceStore,
   createCacheInvalidationBus,
+  pubsubName,
   createRedisCircuitBreaker,
   redisRateCheck,
   // Exported for tests — pure connection-tuning helpers, no Redis required.

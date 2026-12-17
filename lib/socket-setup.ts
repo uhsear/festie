@@ -15,11 +15,10 @@ import { createNotificationService } from './notifications/index.js';
 import { createSocketEmitter } from './emitter.js';
 import type { EmitterStores } from './emitter.js';
 import { createAdapter } from '@socket.io/redis-adapter';
-import { duplicateClient } from './redis.js';
+import { duplicateClient, pubsubName } from './redis.js';
 
-// Pub/sub ignores the Redis db index, so environments sharing a server need distinct keys. Db 0 keeps the legacy key.
 function socketAdapterKey(db?: number): string {
-  return db ? `fp-sio-db${db}` : 'fp-sio';
+  return pubsubName('fp-sio', db);
 }
 
 /** The slice of the app context that Socket.IO setup reads. */
