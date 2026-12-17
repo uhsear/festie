@@ -3358,6 +3358,17 @@
               "minLength": 1,
               "maxLength": 100
             }
+          },
+          {
+            "name": "iss",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "https://discord.com"
+              ]
+            }
           }
         ],
         "responses": {

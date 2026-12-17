@@ -318,7 +318,7 @@ describe('request-helpers: auth detection helpers', () => {
 
   it('hasSessionCookie counts the discord flow cookie', () => {
     const helpers = makeHelpers();
-    const req = mockReq({ headers: { cookie: 'festie_discord_flow=abc' } });
+    const req = mockReq({ headers: { cookie: '__Secure-festie_discord_flow=abc' } });
     assert.equal(helpers.hasSessionCookie(req), true);
   });
 

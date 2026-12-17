@@ -61,6 +61,8 @@ export const discordCallbackQuerySchema = z
     state: z.string().regex(/^[A-Za-z0-9_-]{20,128}$/),
     code: z.string().min(1).max(512).optional(),
     error: z.string().min(1).max(100).optional(),
+    // RFC 9207 issuer. Optional, because Discord does not send it today; wrong when present means a mix-up.
+    iss: z.literal('https://discord.com').optional(),
   })
   .refine((q) => q.code !== undefined || q.error !== undefined, 'code or error is required');
 

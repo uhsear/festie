@@ -25,6 +25,7 @@ import { parseCookies } from '../lib/helpers/sanitize';
 import {
   createPkcePair,
   DISCORD_AUTHORIZE_URL,
+  DISCORD_FLOW_COOKIE,
   discordAvatarUrl,
   type DiscordProfile,
   fetchDiscordProfile,
@@ -34,7 +35,7 @@ import { OAUTH_MESSAGES, isProviderEnabled } from '../lib/oauth/accept';
 import { sha256hex } from '../lib/oauth/verify';
 import type { RouteDeps } from '../lib/types';
 
-const FLOW_COOKIE = 'festie_discord_flow';
+const FLOW_COOKIE = DISCORD_FLOW_COOKIE;
 const FLOW_COOKIE_PATH = '/api/v1/auth/oauth/discord';
 const STATE_TTL_SECONDS = 600;
 const RESULT_TTL_SECONDS = 120;
@@ -214,12 +215,14 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
           response_type: 'code',
           client_id: config.DISCORD_CLIENT_ID,
           redirect_uri: config.DISCORD_REDIRECT_URI,
-          scope: 'identify email',
+          // Reauth only checks who is signed in to Discord; it never reads the email.
+          scope: q.intent === 'reauth' ? 'identify' : 'identify email',
           state: stateToken,
           code_challenge: pkce.challenge,
           code_challenge_method: 'S256',
         });
-        if (q.intent === 'link') params.set('prompt', 'consent');
+        // Link and reauth force the consent screen: a live Discord browser session alone is too weak a proof.
+        if (q.intent !== 'login') params.set('prompt', 'consent');
         setNoStore(res);
         return res.redirect(302, `${DISCORD_AUTHORIZE_URL}?${params.toString()}`);
       } catch (err) {
@@ -298,6 +301,7 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
               config,
               code: q.code,
               codeVerifier: state.codeVerifier,
+              log,
             });
             outcome = await decideOutcome(state, profile);
           } catch (err) {

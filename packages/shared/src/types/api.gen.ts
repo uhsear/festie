@@ -1338,6 +1338,7 @@ export type paths = {
                 query: {
                     code?: string;
                     error?: string;
+                    iss?: "https://discord.com";
                     state: string;
                 };
                 header?: never;
