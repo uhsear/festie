@@ -8,7 +8,6 @@ export * from './accountSettings';
 export * from './accountCopy';
 export * from './announcementCopy';
 export * from './providerCopy';
-export * from './discordCopy';
 export * from './inboxCopy';
 export * from './privacyCopy';
 export * from './offlineMapCopy';

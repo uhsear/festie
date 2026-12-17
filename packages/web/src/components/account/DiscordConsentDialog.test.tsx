@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DISCORD_COPY } from '@festie/shared/constants';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 
 const setEnabled = vi.fn();
 vi.mock('../../hooks/useDiscordSharing', () => ({ useDiscordSharing: () => ({ setEnabled, saving: false, query: {} }) }));

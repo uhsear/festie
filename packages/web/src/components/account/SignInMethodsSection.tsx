@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
-import { ACCOUNT_COPY, DISCORD_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { PASSWORD_RULES } from '@festie/shared/utils';
 import { validateNewPassword } from '@festie/shared/utils/authValidation';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';

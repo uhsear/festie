@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { DISCORD_COPY } from '@festie/shared/constants';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { goToDiscord, startDiscordLink } from '../lib/discord';
 import { useIdentities } from '../hooks/useIdentities';

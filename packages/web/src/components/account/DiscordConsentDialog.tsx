@@ -1,4 +1,4 @@
-import { DISCORD_COPY } from '@festie/shared/constants';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useToast } from '../../lib/toastContext';
 import { useDiscordSharing } from '../../hooks/useDiscordSharing';
