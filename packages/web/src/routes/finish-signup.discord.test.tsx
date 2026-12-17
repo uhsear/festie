@@ -46,6 +46,18 @@ describe('finish sign-up after Discord', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/crew' }));
   });
 
+  it('explains a missing Discord email instead of saying Hidden by Apple', () => {
+    mockState = { ...payload, email: null, provider: 'discord' };
+    render(<FinishSignupPage />);
+    expect(screen.getByLabelText('Email')).toHaveValue('No verified email on your Discord account. Add one in Account settings.');
+  });
+
+  it('keeps Hidden by Apple for an Apple sign-up with no email', () => {
+    mockState = { ...payload, email: null, provider: 'apple' };
+    render(<FinishSignupPage />);
+    expect(screen.getByLabelText('Email')).toHaveValue('Hidden by Apple');
+  });
+
   it('does not ask after a Google or Apple sign-up', async () => {
     mockState = payload;
     render(<FinishSignupPage />);
