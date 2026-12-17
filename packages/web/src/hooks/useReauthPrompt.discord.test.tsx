@@ -5,7 +5,7 @@ import type { ReauthBody } from '@festie/shared/services/admin';
 import type { ProviderName } from '@festie/shared/types';
 
 const mockPopup = vi.fn();
-vi.mock('../lib/discord', () => ({ discordReauthPopup: () => mockPopup() }));
+vi.mock('../lib/discord', () => ({ discordReauthPopup: (signal?: AbortSignal) => mockPopup(signal) }));
 vi.mock('../components/auth/ProviderButtons', () => ({
   default: ({ only, onDiscord }: { only?: string[]; onDiscord?: () => void }) => (
     <button data-only={only?.join(',')} onClick={onDiscord}>
@@ -68,5 +68,23 @@ describe('useReauthPrompt with Discord', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'confirm-discord' }));
     await expect(result!).resolves.toEqual({ provider: 'discord', code: 'd'.repeat(43) });
+  });
+
+  it('aborts the waiting Discord popup when the user cancels the prompt', async () => {
+    let signal: AbortSignal | undefined;
+    mockPopup.mockImplementation((s?: AbortSignal) => {
+      signal = s;
+      return new Promise(() => {});
+    });
+    render(<Harness hasPassword={false} linked={['discord']} />);
+    let result: Promise<string | ReauthBody | null>;
+    act(() => {
+      result = ask();
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'confirm-discord' }));
+    expect(signal?.aborted).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    await expect(result!).resolves.toBeNull();
+    expect(signal?.aborted).toBe(true);
   });
 });

@@ -34,7 +34,12 @@ export function useReauthPrompt({ hasPassword = true, linked }: ReauthPromptOpti
     return () => trackReauthPrompt(-1);
   }, [open]);
 
+  // Aborts the open Discord popup wait when the prompt settles or is cancelled.
+  const discordAbort = useRef<AbortController | null>(null);
+
   const settle = useCallback((value: Answer) => {
+    discordAbort.current?.abort();
+    discordAbort.current = null;
     resolver.current?.(value);
     resolver.current = null;
     setOpen(false);
@@ -61,7 +66,10 @@ export function useReauthPrompt({ hasPassword = true, linked }: ReauthPromptOpti
 
   // Discord confirms in a popup that returns a one-time code; `withReauth` redeems it.
   const confirmWithDiscord = async () => {
-    const body = await discordReauthPopup();
+    discordAbort.current?.abort();
+    const controller = new AbortController();
+    discordAbort.current = controller;
+    const body = await discordReauthPopup(controller.signal);
     if (body) settle(body);
   };
   const discordLinked = linked?.includes('discord') === true;
