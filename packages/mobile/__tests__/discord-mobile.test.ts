@@ -15,7 +15,7 @@ describe('Discord on mobile', () => {
 
   it('ProviderButtons renders Discord after Apple and Google, on sign-in screens only, with no native module', () => {
     const src = read('components/ProviderButtons.tsx');
-    expect(src).toContain("if (p === 'discord') return mode === 'signin' && discordOk;");
+    expect(src).toContain("if (p === 'discord') return discordSignInVisible(mode, platform, discordOk, appleOk);");
     expect(src.indexOf("p === 'apple' && apple")).toBeLessThan(src.indexOf("p === 'discord' ?"));
     expect(src).toContain('DISCORD_MOBILE_COPY.continue');
     expect(src).toContain('availableProviders(cfg, platform)');
@@ -81,6 +81,36 @@ describe('Discord on mobile', () => {
     expect(src).not.toContain("p !== 'discord');\n  return platform");
     expect(src).toContain("usable.includes('discord')");
     expect(src).toContain('discordReauth()');
+  });
+
+  it('the reauth dialog never filters Discord out of the linked providers', () => {
+    expect(read('components/admin/ReauthDialog.tsx')).not.toMatch(/filter\(\(p\) => p !== 'discord'\)\s*,\s*Platform/);
+  });
+
+  it('Stop all sharing refreshes the Discord sharing row', () => {
+    const src = read('components/AccountPrivacySection.tsx');
+    expect(src.indexOf('notifyDiscordSharingChanged()')).toBeGreaterThan(src.indexOf('await stopAllSharing()'));
+  });
+
+  it('the festie:// route and /discord/signin finish a sign-in like the button does', () => {
+    expect(read('app/oauth/discord.tsx')).toContain('afterSignedIn(outcome.reactivated');
+    expect(read('app/discord/[action].tsx')).toContain('afterSignedIn(outcome.reactivated');
+    expect(read('components/ProviderButtons.tsx')).toContain('afterSignedIn(result.reactivated');
+  });
+
+  it('/discord/[action] checks that Discord is offered before it opens the browser, and its error button goes home', () => {
+    const src = read('app/discord/[action].tsx');
+    expect(src.indexOf('await discordOffered()')).toBeLessThan(src.indexOf('await discordLogin()'));
+    expect(src).toContain('DISCORD_MOBILE_COPY.unavailable');
+    expect(src).not.toContain('PROVIDER_COPY.tryAgain');
+  });
+
+  it('the sharing row reads nothing while disabled, reads again when enabled, and offers a retry', () => {
+    const src = read('components/DiscordSharingRow.tsx');
+    expect(src).toContain('if (disabled) return;');
+    expect(src).toContain('[version, disabled, attempt]');
+    expect(src).toContain('DISCORD_MOBILE_COPY.sharingLoadFailed');
+    expect(src).toContain('PROVIDER_COPY.tryAgain');
   });
 
   it('complete-signup fills the suggested username', () => {

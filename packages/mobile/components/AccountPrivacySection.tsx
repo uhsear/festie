@@ -13,6 +13,7 @@ import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { notifyDiscordSharingChanged } from '../lib/discordConsent';
 
 const formatClock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -105,6 +106,8 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
     setBusy(true);
     try {
       await stopAllSharing();
+      // The server also switched off Share my picks in Discord, so the row in Sign-in methods must refetch.
+      notifyDiscordSharingChanged();
       setStatusLocations([]);
       setStatusFailed(false);
       haptics.success();

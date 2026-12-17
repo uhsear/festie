@@ -8,7 +8,8 @@ import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import Button from '../../components/Button';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { useReauthPrompt } from '../../components/admin';
-import { discordLink, discordLogin } from '../../lib/discordAuth';
+import { discordLink, discordLogin, discordOffered } from '../../lib/discordAuth';
+import { afterSignedIn } from '../../lib/discordSignedIn';
 import { onHydrated } from '../../lib/hydrationGate';
 import { requestDiscordConsent } from '../../lib/discordConsent';
 import { setReturnTo } from '../../lib/returnTo';
@@ -55,6 +56,11 @@ export default function DiscordActionScreen() {
     started.current = true;
     void (async () => {
       try {
+        // Discord is hidden elsewhere when the server does not offer it; starting anyway would open a raw 404 in the browser session.
+        if (!(await discordOffered())) {
+          setError(DISCORD_MOBILE_COPY.unavailable);
+          return;
+        }
         if (action === 'signin') {
           const outcome = await discordLogin();
           if (outcome.kind === 'needs-signup') {
@@ -62,6 +68,7 @@ export default function DiscordActionScreen() {
             return;
           }
           if (outcome.kind === 'error') setError(outcome.message);
+          else if (outcome.kind === 'signed-in') afterSignedIn(outcome.reactivated, (href) => router.replace(href));
           else if (outcome.kind === 'cancelled') router.replace('/');
           return;
         }
@@ -95,7 +102,7 @@ export default function DiscordActionScreen() {
           <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {error}
           </Text>
-          <Button label={PROVIDER_COPY.tryAgain} variant="secondary" onPress={() => router.replace('/')} />
+          <Button label={DISCORD_MOBILE_COPY.goHome} variant="secondary" onPress={() => router.replace('/')} />
         </>
       ) : null}
       {reauthDialog}

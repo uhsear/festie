@@ -7,7 +7,12 @@ const read = (...parts: string[]) => readFileSync(join(__dirname, '..', ...parts
 describe('mobile account sign-in methods', () => {
   it('re-auth dialog hides Apple on Android and links festie.us when nothing is usable', () => {
     const source = read('admin', 'ReauthDialog.tsx');
-    expect(source).toContain("platform === 'android' ? linked.filter((p) => p !== 'apple')");
+    expect(readFileSync(join(__dirname, '..', '..', 'lib', 'reauthProviders.ts'), 'utf8')).toContain(
+      "platform === 'android' ? linked.filter((p) => p !== 'apple')",
+    );
+    // Discord stays in the list, so a Discord-only account can re-confirm in the app.
+    expect(source).toContain('reauthProvidersFor(linked ?? [], Platform.OS, discordOk)');
+    expect(source).not.toMatch(/linked \?\? \[\]\)\.filter/);
     expect(source).toContain('Confirm on festie.us, or set a password first.');
     expect(source).toContain('https://festie.us/account');
   });

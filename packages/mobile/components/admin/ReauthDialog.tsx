@@ -6,6 +6,7 @@ import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy'
 import { REAUTH_COPY, listIdentities, type ReauthBody } from '@festie/shared/services';
 import type { ProviderName } from '@festie/shared/types';
 import { discordReauth } from '../../lib/discordAuth';
+import { reauthProvidersFor } from '../../lib/reauthProviders';
 import { useDiscordAvailable } from '../../hooks/useDiscordAvailable';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 import Button from '../Button';
@@ -89,11 +90,6 @@ export function useReauthPrompt(): {
   return { askPassword, ask, reauthDialog };
 }
 
-/** Providers this device can use to re-confirm: Apple sign-in does not run in the Android app. */
-function reauthProvidersFor(linked: ProviderName[], platform: string): ProviderName[] {
-  return platform === 'android' ? linked.filter((p) => p !== 'apple') : linked;
-}
-
 function ProviderReauthDialog({
   linked,
   onResult,
@@ -102,13 +98,12 @@ function ProviderReauthDialog({
   onResult: (value: ReauthBody | null) => void;
 }) {
   const styles = useStyles();
-  // Discord re-confirms through a browser session, which the mobile Discord flow adds.
-  const usable = reauthProvidersFor((linked ?? []).filter((p) => p !== 'discord'), Platform.OS);
+  const discordOk = useDiscordAvailable();
+  const usable = reauthProvidersFor(linked ?? [], Platform.OS, discordOk);
   const label = usable.map((p) => PROVIDER_COPY.providerLabel[p]).join(' or ');
   // Discord re-confirms in an in-app browser session and returns a one-time code, not an ID token.
   const social = usable.filter((p) => p !== 'discord');
   const [discordBusy, setDiscordBusy] = useState(false);
-  const discordOk = useDiscordAvailable();
   const [discordError, setDiscordError] = useState<string | null>(null);
 
   const confirmWithDiscord = async () => {
@@ -141,7 +136,7 @@ function ProviderReauthDialog({
               }}
             />
           ) : null}
-          {usable.includes('discord') && discordOk ? (
+          {usable.includes('discord') ? (
             <Button
               label={DISCORD_MOBILE_COPY.continue}
               variant="utility"

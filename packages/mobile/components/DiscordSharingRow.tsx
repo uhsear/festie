@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { getDiscordSharing, setDiscordSharing } from '@festie/shared/services/discordSharing';
+import AppPressable from './AppPressable';
 import AppSwitch from './AppSwitch';
 import LiveText from './LiveText';
 import { useDiscordSharingVersion } from '../lib/discordConsent';
@@ -16,19 +18,28 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const version = useDiscordSharingVersion();
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Bumping this re-runs the read after a failure.
+  const [attempt, setAttempt] = useState(0);
 
+  // Offline mode disables the row, so it reads nothing then and reads again once it is enabled.
   useEffect(() => {
+    if (disabled) return;
     let live = true;
     getDiscordSharing()
-      .then((v) => live && setEnabled(v))
+      .then((v) => {
+        if (!live) return;
+        setEnabled(v);
+        setLoadFailed(false);
+      })
       .catch((err) => {
         console.warn('discord sharing: could not load', err);
-        if (live) setError(mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.sharingFailed));
+        if (live) setLoadFailed(true);
       });
     return () => {
       live = false;
     };
-  }, [version]);
+  }, [version, disabled, attempt]);
 
   const change = async (next: boolean) => {
     setSaving(true);
@@ -48,6 +59,19 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
         <Text style={styles.title}>{DISCORD_MOBILE_COPY.sharingTitle}</Text>
         <Text style={styles.help}>{DISCORD_MOBILE_COPY.sharingHelp}</Text>
         {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
+        {loadFailed && !disabled ? (
+          <>
+            <LiveText style={styles.error}>{DISCORD_MOBILE_COPY.sharingLoadFailed}</LiveText>
+            <AppPressable
+              style={styles.retry}
+              onPress={() => setAttempt((n) => n + 1)}
+              accessibilityRole="button"
+              accessibilityLabel={PROVIDER_COPY.tryAgain}
+            >
+              <Text style={styles.retryText}>{PROVIDER_COPY.tryAgain}</Text>
+            </AppPressable>
+          </>
+        ) : null}
       </View>
       <AppSwitch
         value={enabled === true}
@@ -71,4 +95,6 @@ const useStyles = makeStyles((t) => ({
   title: { ...typeStyle('body'), color: t.colors.text.primary },
   help: { ...typeStyle('caption'), color: t.colors.text.secondary },
   error: { ...typeStyle('caption'), color: t.colors.text.danger },
+  retry: { minHeight: 44, justifyContent: 'center' },
+  retryText: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
 }));

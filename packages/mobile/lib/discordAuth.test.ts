@@ -1,13 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@festie/shared/services';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
-import { discordLink, discordLogin, discordReauth, redeemDiscordLogin } from './discordAuth';
+import {
+  discordErrorMessage,
+  discordLink,
+  discordLogin,
+  discordOffered,
+  discordReauth,
+  discordSignInVisible,
+  redeemDiscordLogin,
+} from './discordAuth';
 
 const m = vi.hoisted(() => ({
   discordSignIn: vi.fn(),
   redeemDiscord: vi.fn(),
   redeemDiscordCode: vi.fn(),
   createDiscordLinkTicket: vi.fn(),
+  getProviders: vi.fn(),
 }));
 
 vi.mock('./nativeProviders', () => ({ discordSignIn: m.discordSignIn }));
@@ -15,6 +24,7 @@ vi.mock('@festie/shared/stores', () => ({ useAuthStore: { getState: () => ({ red
 vi.mock('@festie/shared/services', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services')>()),
   redeemDiscordCode: m.redeemDiscordCode,
+  getProviders: m.getProviders,
 }));
 
 vi.mock('@festie/shared/services/discordSharing', () => ({ createDiscordLinkTicket: m.createDiscordLinkTicket }));
@@ -94,5 +104,53 @@ describe('discordReauth', () => {
     expect(m.discordSignIn).toHaveBeenCalledWith('reauth', 'tk');
     m.discordSignIn.mockResolvedValueOnce({ kind: 'cancelled' });
     expect(await discordReauth()).toBeNull();
+  });
+});
+
+describe('discordErrorMessage', () => {
+  it('words known codes and falls back for anything else', () => {
+    expect(discordErrorMessage('DISCORD_STATE_INVALID')).toBe(DISCORD_MOBILE_COPY.errors.DISCORD_STATE_INVALID);
+    expect(discordErrorMessage(undefined)).toBe(DISCORD_MOBILE_COPY.failed);
+    expect(discordErrorMessage('nope')).toBe(DISCORD_MOBILE_COPY.failed);
+  });
+
+  it('never returns an inherited Object property for a crafted code', () => {
+    for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(discordErrorMessage(code)).toBe(DISCORD_MOBILE_COPY.failed);
+    }
+  });
+
+  it('applies the same lookup to a server error code', async () => {
+    m.redeemDiscord.mockRejectedValueOnce(new ApiClientError('x', 400, 'constructor'));
+    const out = await redeemDiscordLogin('c', 'v');
+    expect(out.kind === 'error' && typeof out.message).toBe('string');
+  });
+});
+
+describe('discordOffered', () => {
+  it('is true only when the server lists Discord', async () => {
+    m.getProviders.mockResolvedValueOnce({ discord: {} });
+    expect(await discordOffered()).toBe(true);
+    m.getProviders.mockResolvedValueOnce({ discord: null });
+    expect(await discordOffered()).toBe(false);
+    m.getProviders.mockResolvedValueOnce({});
+    expect(await discordOffered()).toBe(false);
+  });
+
+  it('treats a failed read as not offered', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    m.getProviders.mockRejectedValueOnce(new Error('offline'));
+    expect(await discordOffered()).toBe(false);
+  });
+});
+
+describe('discordSignInVisible', () => {
+  it('shows on sign-in screens only, and on iOS only beside a working Apple button', () => {
+    expect(discordSignInVisible('signin', 'android', true, false)).toBe(true);
+    expect(discordSignInVisible('signin', 'ios', true, true)).toBe(true);
+    expect(discordSignInVisible('signin', 'ios', true, false)).toBe(false);
+    expect(discordSignInVisible('signin', 'android', false, true)).toBe(false);
+    expect(discordSignInVisible('link', 'android', true, true)).toBe(false);
+    expect(discordSignInVisible('reauth', 'ios', true, true)).toBe(false);
   });
 });

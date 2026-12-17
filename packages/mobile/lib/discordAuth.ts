@@ -1,6 +1,7 @@
 import { useAuthStore } from '@festie/shared/stores';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import {
+  getProviders,
   isApiClientError,
   mapErrorToUserMessage,
   redeemDiscordCode,
@@ -10,13 +11,32 @@ import { createDiscordLinkTicket } from '@festie/shared/services/discordSharing'
 import type { ProviderSignInResult, ProviderSignupPayload } from '@festie/shared/types';
 import { discordSignIn } from './nativeProviders';
 
+// Own keys only: a festie:// link can carry any string as the error, and 'constructor' must not read as copy.
+const knownErrorCopy = (code: string | undefined): string | undefined =>
+  code !== undefined && Object.hasOwn(DISCORD_MOBILE_COPY.errors, code) ? DISCORD_MOBILE_COPY.errors[code] : undefined;
+
 /** Words for a Discord flow error code (from the redirect or from /redeem). */
 export function discordErrorMessage(code: string | undefined): string {
-  return (code && DISCORD_MOBILE_COPY.errors[code]) || DISCORD_MOBILE_COPY.failed;
+  return knownErrorCopy(code) ?? DISCORD_MOBILE_COPY.failed;
 }
 
 const failureMessage = (err: unknown) =>
-  (isApiClientError(err) && err.code && DISCORD_MOBILE_COPY.errors[err.code]) || mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.failed);
+  (isApiClientError(err) ? knownErrorCopy(err.code) : undefined) ?? mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.failed);
+
+/** The server offers Discord only when its OAuth is configured. A failed read counts as not offered. */
+export async function discordOffered(): Promise<boolean> {
+  try {
+    return (await getProviders()).discord != null;
+  } catch (err) {
+    console.warn('discord: could not read providers', err);
+    return false;
+  }
+}
+
+/** App Store 4.8: on iOS a third-party sign-in only appears beside a working Sign in with Apple button. */
+export function discordSignInVisible(mode: 'signin' | 'link' | 'reauth', platform: string, discordOk: boolean, appleOk: boolean): boolean {
+  return mode === 'signin' && discordOk && (platform !== 'ios' || appleOk);
+}
 
 export type DiscordLoginOutcome =
   | { kind: 'cancelled' }
