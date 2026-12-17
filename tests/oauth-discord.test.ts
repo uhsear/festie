@@ -29,7 +29,7 @@ const PASSWORD = 'discord-test-password-pass';
 const RUN = `dc${Date.now().toString(36)}`;
 const BASE = '/api/v1/auth/oauth/discord';
 const REDIRECT_URI = 'https://staging.example.test/api/v1/auth/oauth/discord/callback';
-const FLOW_COOKIE = 'festie_discord_flow';
+const FLOW_COOKIE = '__Secure-festie_discord_flow';
 
 let counter = 0;
 const uniqueName = (tag: string) => `${RUN}${tag}${++counter}`.slice(0, 30);
@@ -60,6 +60,7 @@ type AvatarMode = 'ok' | 'wrong-type' | 'oversize' | 'redirect' | 'timeout' | 'f
 interface DiscordStub {
   profile: DiscordProfileStub;
   tokenStatus: number;
+  revokeStatus: number;
   avatarMode: AvatarMode;
   calls: Array<{ url: string; body?: URLSearchParams; auth?: string }>;
 }
@@ -91,6 +92,7 @@ function makeFetch(stub: DiscordStub): typeof fetch {
         : new Response('{}', { status: stub.tokenStatus });
     }
     if (url === 'https://discord.com/api/users/@me') return Response.json(stub.profile);
+    if (url === 'https://discord.com/api/oauth2/token/revoke') return new Response('{}', { status: stub.revokeStatus });
     if (url.startsWith('https://cdn.discordapp.com/avatars/')) {
       switch (stub.avatarMode) {
         case 'redirect':
@@ -145,7 +147,7 @@ after(async () => {
 // ── The server ────────────────────────────────────────────────────────────────
 
 async function startServer({ configured = true, only = 'discord' }: { configured?: boolean; only?: 'discord' | 'apple' } = {}) {
-  const stub: DiscordStub = { profile: newProfile(), tokenStatus: 200, avatarMode: 'ok', calls: [] };
+  const stub: DiscordStub = { profile: newProfile(), tokenStatus: 200, revokeStatus: 200, avatarMode: 'ok', calls: [] };
   const appleKeyPath = path.join(tmpDir, 'AuthKey_TEST.p8');
   if (only === 'apple') fs.writeFileSync(appleKeyPath, 'not a real key\n');
   const apple =
@@ -326,6 +328,7 @@ describe('Discord sign-in: start', { skip, concurrency: 1 }, () => {
     assert.equal(p.get('scope'), 'identify email');
     assert.equal(p.get('code_challenge_method'), 'S256');
     assert.equal(p.get('prompt'), null, 'login omits prompt');
+    assert.ok(started.flowCookie, 'the flow cookie carries the __Secure- prefix');
     assert.match(p.get('state')!, /^[A-Za-z0-9_-]{43}$/);
 
     const cookie = ([] as string[]).concat(started.res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith(FLOW_COOKIE))!;
@@ -360,12 +363,14 @@ describe('Discord sign-in: start', { skip, concurrency: 1 }, () => {
     const reauthRow = await stateRow('discord_state', reauthed.state);
     assert.equal(reauthRow.payload.userId, u.userId);
     assert.equal(reauthRow.payload.sessionHash.length, 64);
-    assert.equal(reauthed.location.searchParams.get('prompt'), null);
+    assert.equal(reauthed.location.searchParams.get('prompt'), 'consent', 'reauth forces the consent screen');
+    assert.equal(reauthed.location.searchParams.get('scope'), 'identify', 'reauth never asks for the email');
 
     assert.equal((await reauthWithPassword(s, u.token)).status, 200);
     const link = await startWeb(s, { intent: 'link' }, u.token);
     assert.equal(link.res.status, 302);
     assert.equal(link.location.searchParams.get('prompt'), 'consent');
+    assert.equal(link.location.searchParams.get('scope'), 'identify email', 'link keeps the email scope');
     assert.equal((await stateRow('discord_state', link.state)).payload.userId, u.userId);
   });
 
@@ -517,6 +522,38 @@ describe('Discord sign-in: callback', { skip, concurrency: 1 }, () => {
     assert.ok(new Date(row.expires_at).getTime() - Date.now() <= 120_000);
   });
 
+  test('the callback revokes the access token once, after the profile read, and sign-in survives a failed revoke', async () => {
+    const s = await server();
+    const started = await startWeb(s, { intent: 'login' });
+    assert.equal((await callback(s, started)).status, 302);
+    const urls = s.stub.calls.map((c) => c.url);
+    assert.deepEqual(urls, ['https://discord.com/api/oauth2/token', 'https://discord.com/api/users/@me', 'https://discord.com/api/oauth2/token/revoke']);
+    const revoke = s.stub.calls[2]!;
+    assert.equal(revoke.body?.get('token'), 'discord-access-token-secret');
+    assert.equal(revoke.auth, `Basic ${Buffer.from('discord-client-id:discord-client-secret').toString('base64')}`);
+
+    s.stub.calls.length = 0;
+    s.stub.revokeStatus = 500;
+    const second = await startWeb(s, { intent: 'login' });
+    const code = resultCodeOf(await callback(s, second));
+    assert.equal(s.stub.calls.filter((c) => c.url.endsWith('/token/revoke')).length, 1);
+    assert.equal((await redeem(s, code, { cookie: second.flowCookie })).status, 200, 'a failed revoke never fails sign-in');
+  });
+
+  test('a callback with a wrong iss is refused; an absent or correct iss passes', async () => {
+    const s = await server();
+    const wrong = await startWeb(s, { intent: 'login' });
+    const wrongRes = await s.api.get(`${BASE}/callback`).query({ state: wrong.state, code: 'c', iss: 'https://evil.example' }).set('Cookie', `${FLOW_COOKIE}=${wrong.flowCookie}`);
+    assert.equal(wrongRes.status, 400);
+    assert.equal(s.stub.calls.length, 0, 'Discord is never called for a wrong issuer');
+
+    const right = await startWeb(s, { intent: 'login' });
+    const rightRes = await s.api.get(`${BASE}/callback`).query({ state: right.state, code: 'c', iss: 'https://discord.com' }).set('Cookie', `${FLOW_COOKIE}=${right.flowCookie}`);
+    assert.equal(rightRes.status, 302);
+    assert.ok(resultCodeOf(rightRes));
+    assert.ok(resultCodeOf(await callback(s, await startWeb(s, { intent: 'login' }))), 'no iss at all still works');
+  });
+
   test('a Discord error is cancelled; a failed exchange is exchange_failed; the app gets error redirects', async () => {
     const s = await server();
     const cancelled = await startWeb(s, { intent: 'login' });
@@ -565,7 +602,7 @@ describe('Discord sign-in: outcomes (accept helpers)', { skip, concurrency: 1 },
     assert.equal(res.body.data.suggestedUsername, 'DeeJay_99', 'dots are stripped');
     assert.equal(res.body.data.name, 'Dee Jay');
     assert.equal(res.body.data.email, s.stub.profile.email);
-    assert.ok(([] as string[]).concat(res.headers['set-cookie'] as unknown as string[]).some((c) => c.startsWith(`${FLOW_COOKIE}=;`)), 'the flow cookie is cleared');
+    assert.ok(([] as string[]).concat(res.headers['set-cookie'] as unknown as string[]).some((c) => c.startsWith('__Secure-festie_discord_flow=;') && c.includes('Secure')), 'the prefixed flow cookie is cleared with Secure');
 
     const username = uniqueName('n');
     const done = await completeSignup(s, res.body.data.signupToken, username);

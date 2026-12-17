@@ -5,7 +5,7 @@
 /**
  * Discord REST pieces of Sign in with Discord (routes/oauth-discord.ts): the PKCE pair, the
  * code exchange, the profile read and the avatar download. Festie keeps no Discord token:
- * the access token lives for one request and is dropped.
+ * the access token lives for one request, then Discord is told to revoke it.
  */
 
 import crypto from 'node:crypto';
@@ -13,8 +13,10 @@ import { ALLOWED_AVATAR_MIME_TYPES } from '../constants';
 
 export const DISCORD_AUTHORIZE_URL = 'https://discord.com/oauth2/authorize';
 const DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token';
+const DISCORD_REVOKE_URL = 'https://discord.com/api/oauth2/token/revoke';
 const DISCORD_ME_URL = 'https://discord.com/api/users/@me';
 const DISCORD_TIMEOUT_MS = 10_000;
+const REVOKE_TIMEOUT_MS = 3_000;
 const AVATAR_TIMEOUT_MS = 5_000;
 const USER_AGENT = 'Festie (https://festie.us)';
 
@@ -31,6 +33,15 @@ export interface DiscordProfile {
 
 class DiscordExchangeError extends Error {}
 
+// Distinct reasons for the statuses that say what is wrong on our side. Discord bans an IP after
+// 10,000 invalid responses (401, 403, 429) in 10 minutes, so these must be easy to count in the logs.
+const TOKEN_ENDPOINT_REASONS: Record<number, string> = {
+  400: 'token endpoint rejected the code (400)',
+  401: 'token endpoint rejected the client credentials (401)',
+  403: 'token endpoint forbade the request (403)',
+  429: 'token endpoint rate limited us (429)',
+};
+
 export const sha256base64url = (value: string): string => crypto.createHash('sha256').update(value).digest('base64url');
 
 /** A PKCE verifier (43 characters) and its S256 challenge. */
@@ -44,10 +55,34 @@ interface ExchangeArgs {
   config: { DISCORD_CLIENT_ID: string; DISCORD_CLIENT_SECRET: string; DISCORD_REDIRECT_URI: string };
   code: string;
   codeVerifier: string;
+  log?: { warn: (message: string, meta?: Record<string, unknown>) => void };
+}
+
+/** Tell Discord to revoke the access token (RFC 7009). Never throws: a failure only costs a warning. */
+async function revokeAccessToken({ fetchFn, config, log }: ExchangeArgs, accessToken: string): Promise<void> {
+  try {
+    const basic = Buffer.from(`${config.DISCORD_CLIENT_ID}:${config.DISCORD_CLIENT_SECRET}`).toString('base64');
+    const res = await fetchFn(DISCORD_REVOKE_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+        Authorization: `Basic ${basic}`,
+        'User-Agent': USER_AGENT,
+      },
+      body: new URLSearchParams({ token: accessToken, token_type_hint: 'access_token' }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+    });
+    if (!res.ok) log?.warn('oauth:discord-revoke-failed', { reason: `revoke endpoint answered ${res.status}` });
+  } catch (err) {
+    log?.warn('oauth:discord-revoke-failed', { reason: (err as Error)?.name ?? 'request failed' });
+  }
 }
 
 /** Trade the authorization code for the Discord profile. Throws DiscordExchangeError. */
-export async function fetchDiscordProfile({ fetchFn, config, code, codeVerifier }: ExchangeArgs): Promise<DiscordProfile> {
+export async function fetchDiscordProfile(args: ExchangeArgs): Promise<DiscordProfile> {
+  const { fetchFn, config, code, codeVerifier } = args;
   try {
     const tokenRes = await fetchFn(DISCORD_TOKEN_URL, {
       method: 'POST',
@@ -63,28 +98,32 @@ export async function fetchDiscordProfile({ fetchFn, config, code, codeVerifier 
       redirect: 'error',
       signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
     });
-    if (!tokenRes.ok) throw new DiscordExchangeError(`token endpoint answered ${tokenRes.status}`);
+    if (!tokenRes.ok) throw new DiscordExchangeError(TOKEN_ENDPOINT_REASONS[tokenRes.status] ?? `token endpoint answered ${tokenRes.status}`);
     const accessToken = ((await tokenRes.json()) as { access_token?: unknown }).access_token;
     if (typeof accessToken !== 'string' || !accessToken) throw new DiscordExchangeError('no access token');
 
-    const meRes = await fetchFn(DISCORD_ME_URL, {
-      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'User-Agent': USER_AGENT },
-      redirect: 'error',
-      signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
-    });
-    if (!meRes.ok) throw new DiscordExchangeError(`profile endpoint answered ${meRes.status}`);
-    const me = (await meRes.json()) as Record<string, unknown>;
-    if (typeof me.id !== 'string' || !/^\d{17,20}$/.test(me.id)) throw new DiscordExchangeError('profile has no valid id');
-    const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v ? v.slice(0, max) : null);
-    // An unverified address is no address: it stops someone squatting an email they do not own.
-    const email = me.verified === true ? str(me.email, 254) : null;
-    return {
-      id: me.id,
-      username: str(me.username, 100) ?? 'discord-user',
-      globalName: str(me.global_name, 100),
-      avatar: str(me.avatar, 64),
-      email: email ? email.toLowerCase() : null,
-    };
+    try {
+      const meRes = await fetchFn(DISCORD_ME_URL, {
+        headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'User-Agent': USER_AGENT },
+        redirect: 'error',
+        signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
+      });
+      if (!meRes.ok) throw new DiscordExchangeError(`profile endpoint answered ${meRes.status}`);
+      const me = (await meRes.json()) as Record<string, unknown>;
+      if (typeof me.id !== 'string' || !/^\d{17,20}$/.test(me.id)) throw new DiscordExchangeError('profile has no valid id');
+      const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v ? v.slice(0, max) : null);
+      // An unverified address is no address: it stops someone squatting an email they do not own.
+      const email = me.verified === true ? str(me.email, 254) : null;
+      return {
+        id: me.id,
+        username: str(me.username, 100) ?? 'discord-user',
+        globalName: str(me.global_name, 100),
+        avatar: str(me.avatar, 64),
+        email: email ? email.toLowerCase() : null,
+      };
+    } finally {
+      await revokeAccessToken(args, accessToken);
+    }
   } catch (err) {
     if (err instanceof DiscordExchangeError) throw err;
     // Network, timeout and JSON failures: the message names no secret.
