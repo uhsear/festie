@@ -71,7 +71,7 @@ Backups: up to 13 weeks, encrypted. They are not an app-collected type, so the P
 
 ### Service providers
 
-Sentry, Firebase Cloud Messaging, Apple Push, Resend, Cloudflare, GitHub (encrypted backups only) and Discord (sign-in) process data for Festie under policy section 5.
+Sentry, Firebase Cloud Messaging, Apple Push, Resend, Cloudflare, GitHub (encrypted backups only) and Discord (sign-in, and the party favors server described under Discord sharing below) process data for Festie under policy section 5.
 Recommended answer: Play treats a provider that acts only for the developer as not "sharing", so answer Shared: No.
 Mark this "confirm in console". The owner or counsel makes the final call.
 
@@ -86,7 +86,7 @@ This table compares the `app.json` manifest with the code. `app.json` now declar
 | Performance Data (not linked, App Functionality) | Yes | missing |
 | Product Interaction (linked, App Functionality) | Yes | wrong: unlinked, Analytics |
 
-Build 37 (1.6.0) shipped the older manifest. Apple does not reject a build because the manifest differs from the App Privacy answers, so answer the console from the Apple table above. The next native build ships the corrected manifest and the `1C8F.1` reason on the UserDefaults entry, because the widget extension reads and writes an app-group `UserDefaults` suite.
+Build 37 (1.6.0) shipped the older manifest. Apple does not reject a build because the manifest differs from the App Privacy answers, so answer the console from the Apple table above. Native builds from 1.7.0 on ship the corrected manifest and the `1C8F.1` reason on the UserDefaults entry, because the widget extension reads and writes an app-group `UserDefaults` suite.
 
 Tracking stays `false`. The accessed-API list (UserDefaults `CA92.1` and `1C8F.1`, FileTimestamp `C617.1`, DiskSpace `E174.1`) is out of scope here.
 

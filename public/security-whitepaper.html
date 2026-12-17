@@ -36,8 +36,8 @@
     <header>
         <h1>Security Whitepaper</h1>
         <p class="document-meta">
-            <span><strong>Version:</strong> 1.2</span>
-            <span><strong>Last Updated:</strong> November 2026</span>
+            <span><strong>Version:</strong> 1.3</span>
+            <span><strong>Last Updated:</strong> December 2026</span>
         </p>
     </header>
 
@@ -71,26 +71,26 @@
                 <strong>Application Servers:</strong> A single Node.js process supervised by PM2, which restarts it automatically after a crash. Deployments restart the process, so connected clients reconnect within seconds
             </div>
             <div class="security-feature">
-                <strong>Database:</strong> PostgreSQL 16 with replication support, transaction logging, and ACID compliance for data integrity
+                <strong>Database:</strong> PostgreSQL 16 with transaction logging and ACID compliance for data integrity
             </div>
             <div class="security-feature">
                 <strong>Caching Layer:</strong> Redis 7 (optional) for session storage, rate limit counters, and real-time data
             </div>
             <div class="security-feature">
-                <strong>Reverse Proxy:</strong> nginx with SSL/TLS termination, request routing, and DDoS mitigation
+                <strong>Edge Network:</strong> Cloudflare carries all traffic to and from Festie. It ends TLS at its edge, filters attack traffic, and passes requests to the application through a tunnel that the server opens outward
             </div>
 
             <h3>Transport Layer Security</h3>
             <ul>
                 <li><strong>Minimum TLS Version:</strong> TLS 1.2 with support for TLS 1.3 where supported</li>
                 <li><strong>Cipher Suites:</strong> Modern, authenticated encryption algorithms (AEAD) excluding weak or deprecated ciphers</li>
-                <li><strong>Certificate Management:</strong> Automated SSL/TLS certificate provisioning with renewal mechanisms</li>
+                <li><strong>Certificate Management:</strong> Cloudflare issues and renews the certificate for festie.us at its edge</li>
                 <li><strong>HSTS Headers:</strong> Strict-Transport-Security enforced to prevent downgrade attacks</li>
                 <li><strong>Service Worker Integrity:</strong> Offline-capable PWA with cache-first strategy and version-controlled updates</li>
             </ul>
 
             <h3>Network Segmentation</h3>
-            <p>The application infrastructure is segmented to isolate components and limit the attack surface. Database servers operate in restricted network zones with firewall rules limiting access to application servers only. Redis instances (if used) are accessible exclusively from the application layer.</p>
+            <p>The application infrastructure is segmented to isolate components and limit the attack surface. The database and Redis run on the same host as the application and listen only on that host's loopback interface, so they cannot be reached from the network. Traffic from the internet reaches the application only through Cloudflare.</p>
         </section>
 
         <section class="section">
@@ -114,7 +114,7 @@
                 <li><strong>Token Format:</strong> Cryptographically random tokens (minimum 256 bits entropy)</li>
                 <li><strong>Storage:</strong> Tokens are hashed using SHA-256 before database storage; raw tokens never stored on disk</li>
                 <li><strong>Cookie Configuration:</strong> HTTP-only flag prevents JavaScript access, Secure flag enforced on HTTPS connections, SameSite=Lax. Cross-site request forgery is also blocked by an Origin check on state-changing requests from browsers, and by a required custom request header when a cookie-authenticated request has no Origin</li>
-                <li><strong>Session Duration:</strong> 24-hour absolute timeout, sliding window renewal on activity</li>
+                <li><strong>Session Duration:</strong> A session lasts 24 hours. A signed-in client can trade its session for a fresh one before it expires, and the old one stops working</li>
             </ul>
 
             <h3>Refresh Token Rotation</h3>
@@ -173,6 +173,13 @@
             </div>
             <p>The application enforces these limits itself, with per-IP and per-account tracking. Redis shares the counters between processes when it is enabled.</p>
 
+            <h3>Sign in with Google, Apple and Discord</h3>
+            <ul>
+                <li><strong>Google and Apple:</strong> Festie checks each ID token against the provider's published signing keys before it accepts the sign-in</li>
+                <li><strong>Discord:</strong> Sign-in uses the authorization code flow with PKCE, tied to the browser or app that started it. Festie asks Discord to revoke the access token as soon as it has read your profile, and keeps no Discord token</li>
+                <li><strong>Discord bot:</strong> The Festie bot reads picks through an API that accepts calls only from the server itself and needs a secret key. Festie stores only a hash of that key. The API returns picks only for members who linked Discord and turned on Share my picks in Discord. The role-sync list carries no picks</li>
+            </ul>
+
             <h3>Multi-Device Session Management</h3>
             <p>Users can maintain multiple concurrent sessions across devices. Session invalidation can be triggered by:</p>
             <ul>
@@ -202,8 +209,8 @@
             <h3>SQL Injection Prevention</h3>
             <ul>
                 <li><strong>Parameterized Queries:</strong> All database queries use parameterized queries (prepared statements) exclusively</li>
-                <li><strong>ORM Usage:</strong> Database access through query builders and ORMs that enforce parameterization</li>
-                <li><strong>Dynamic Query Prevention:</strong> Raw SQL queries prohibited; code reviews and linting detect violations</li>
+                <li><strong>Database Driver:</strong> Queries go through the node-postgres driver with bound parameters. Festie uses no ORM</li>
+                <li><strong>Dynamic Query Prevention:</strong> User input is never joined into SQL text. It travels only as bound parameters, and code review checks for violations</li>
                 <li><strong>Zero Surface:</strong> No SQL injection surface despite handling user-controlled data in filters, sorting, and pagination</li>
             </ul>
 
@@ -211,17 +218,17 @@
             <ul>
                 <li><strong>Output Encoding:</strong> All user-generated content is HTML-escaped before rendering in templates</li>
                 <li><strong>Content Security Policy:</strong> CSP headers enforce strict policies against inline scripts and unauthorized resource loading</li>
-                <li><strong>Per-Request Nonces:</strong> Script execution nonces generated per-request and validated, preventing execution of injected scripts</li>
+                <li><strong>Inline Script Hashes:</strong> The few inline scripts are allowed by SHA-256 hash, not by nonce. Any other inline script is blocked, and inline event handler attributes are blocked</li>
                 <li><strong>React/JSX:</strong> Client-side rendering with React automatically escapes content, providing XSS protection by default</li>
             </ul>
 
             <h3>Content Security Policy (CSP)</h3>
             <p>The application implements a restrictive CSP policy limiting script execution, style loading, and resource origins:</p>
             <ul>
-                <li><strong>Script-Src:</strong> <code>'self'</code> with per-request nonce for inline scripts</li>
-                <li><strong>Style-Src:</strong> <code>'self'</code> and Google Fonts for web fonts</li>
-                <li><strong>Img-Src:</strong> <code>data:</code>, <code>blob:</code>, <code>'self'</code>, and whitelisted CDNs</li>
-                <li><strong>Connect-Src:</strong> Limited to same origin for API calls</li>
+                <li><strong>Script-Src:</strong> <code>'self'</code>, SHA-256 hashes for the inline scripts, and the hosts of Cloudflare analytics, Google and Apple sign-in, and Firebase push</li>
+                <li><strong>Style-Src:</strong> <code>'self'</code>, inline styles (the animation library sets styles that a hash cannot cover), and Google sign-in styles. Fonts load from Festie only</li>
+                <li><strong>Img-Src:</strong> <code>data:</code>, <code>blob:</code>, <code>'self'</code>, Festie's art host, Spotify image hosts and the OpenFreeMap map host</li>
+                <li><strong>Connect-Src:</strong> The same origin and Festie's own WebSocket, plus Firebase push, OpenFreeMap map tiles, Sentry error reports, and Google and Apple sign-in</li>
                 <li><strong>Frame-Ancestors:</strong> <code>'none'</code> prevents clickjacking via frame embedding</li>
             </ul>
 
@@ -230,7 +237,7 @@
                 <strong>Origin Enforcement:</strong> State-changing requests (POST, PUT, DELETE) from browsers are checked against the application's Origin. A cookie-authenticated request with no Origin must carry a required custom request header
             </div>
             <div class="security-feature">
-                <strong>Token-Based Protection:</strong> Optional CSRF tokens for additional protection on sensitive operations
+                <strong>Sensitive Actions:</strong> Changing a password or deleting an account asks you to confirm with your password, or to sign in again with your provider
             </div>
             <div class="security-feature">
                 <strong>SameSite Cookies:</strong> Session cookies use SameSite=Lax, limiting cross-site cookie transmission
@@ -279,15 +286,15 @@
                         <td>Per IP</td>
                     </tr>
                     <tr>
-                        <td>WebSocket Connections</td>
-                        <td>30 messages</td>
+                        <td>WebSocket connections</td>
+                        <td>300 new connections</td>
                         <td>1 minute</td>
-                        <td>Per User</td>
+                        <td>Per IP</td>
                     </tr>
                     <tr>
                         <td>File Uploads</td>
                         <td>10 uploads</td>
-                        <td>1 hour</td>
+                        <td>1 minute</td>
                         <td>Per User</td>
                     </tr>
                 </tbody>
@@ -299,7 +306,7 @@
                 <strong>Storage Backend:</strong> Redis-backed rate limiting for distributed deployments with in-memory fallback for single-instance deployments
             </div>
             <div class="security-feature">
-                <strong>Sliding Window:</strong> Sliding window rate limiting prevents burst attacks at window boundaries
+                <strong>Fixed Window:</strong> Each counter starts at the first request and resets when its window ends
             </div>
             <div class="security-feature">
                 <strong>Distributed Coordination:</strong> Rate limit state is stored in Redis when enabled, so limits survive a process restart
@@ -307,19 +314,17 @@
 
             <h3>DDoS Mitigation</h3>
             <ul>
-                <li><strong>nginx Rate Limiting:</strong> Reverse proxy enforces upstream rate limits before requests reach the application</li>
-                <li><strong>Connection Limits:</strong> Maximum concurrent connections per IP to prevent resource exhaustion</li>
-                <li><strong>Slowloris Mitigation:</strong> Request timeout enforcement and connection draining to prevent slow-read attacks</li>
-                <li><strong>Adaptive Thresholds:</strong> Rate limits adjusted based on traffic patterns to identify and isolate attack sources</li>
-                <li><strong>Cloudflare DDoS Protection:</strong> Optional integration with Cloudflare for Layer 3-7 DDoS mitigation</li>
+                <li><strong>Cloudflare DDoS Protection:</strong> All traffic passes through Cloudflare, which filters attack traffic before it reaches the server</li>
+                <li><strong>Application Rate Limits:</strong> The limits in the table above apply to every request that gets through</li>
+                <li><strong>Connection Limits:</strong> New WebSocket connections are limited per IP address</li>
             </ul>
 
             <h3>Response Headers</h3>
             <p>Rate-limited responses include headers informing clients of their current limits:</p>
             <ul>
-                <li><code>RateLimit-Limit</code>: Maximum requests allowed in the window</li>
-                <li><code>RateLimit-Remaining</code>: Number of requests remaining before limit</li>
-                <li><code>RateLimit-Reset</code>: Unix timestamp when limit resets</li>
+                <li><code>X-RateLimit-Limit</code>: Maximum requests allowed in the window</li>
+                <li><code>X-RateLimit-Remaining</code>: Number of requests remaining before limit</li>
+                <li><code>X-RateLimit-Reset</code>: Unix timestamp, in seconds, when limit resets</li>
                 <li><code>Retry-After</code>: Seconds to wait before retrying (when limit exceeded)</li>
             </ul>
         </section>
@@ -336,7 +341,7 @@
                 <strong>Coverage:</strong> All API endpoints, WebSocket connections, and file transfers require HTTPS
             </div>
             <div class="security-feature">
-                <strong>Enforcement:</strong> HSTS headers enforce TLS for minimum 1 year; preload list inclusion prevents initial insecure connections
+                <strong>Enforcement:</strong> HSTS headers tell browsers to use HTTPS only for two years, including subdomains, with the preload directive
             </div>
 
             <h3>Encryption at Rest</h3>
@@ -370,12 +375,12 @@
                     </tr>
                     <tr>
                         <td>Audit Logs</td>
-                        <td>Up to one year</td>
+                        <td>Up to 90 days</td>
                         <td>Automatic deletion</td>
                     </tr>
                     <tr>
                         <td>Session Data</td>
-                        <td>24 hours</td>
+                        <td>24 hours per session; refresh tokens up to 90 days</td>
                         <td>Automatic expiration and invalidation</td>
                     </tr>
                 </tbody>
@@ -392,7 +397,7 @@
             <div class="security-feature">
                 <strong>Article 20 (Data Portability):</strong> Exported data in standard, machine-readable format enables transfer to other services
             </div>
-            <p>Data subject requests are processed within 30 days (up to 60 days for complex requests). Identity verification required before processing.</p>
+            <p>Data subject requests are answered within 30 days. Identity verification required before processing.</p>
 
             <h3>Soft-Delete & Account Reactivation</h3>
             <p>User deletion requests are not immediately permanent to prevent accidental data loss:</p>
@@ -419,10 +424,10 @@
             <p>The following events are logged for audit purposes:</p>
             <ul>
                 <li><strong>Authentication:</strong> Login attempts (successful and failed), password changes, token generation</li>
-                <li><strong>Data Mutations:</strong> All create, update, delete operations on user data with before/after states</li>
+                <li><strong>Data Mutations:</strong> Every create, update and delete request (POST, PUT, PATCH and DELETE), with the actor, the target and whether it succeeded. Entries do not hold before and after copies of the data</li>
                 <li><strong>Permission Changes:</strong> Role assignments, crew membership changes, permission grants</li>
                 <li><strong>Administrative Actions:</strong> Admin operations, configuration changes, user account modifications</li>
-                <li><strong>Security Events:</strong> Rate limit violations, failed validations, suspicious patterns</li>
+                <li><strong>Failed Requests:</strong> A create, update or delete request that fails is recorded with a failure status</li>
             </ul>
 
             <h3>Log Contents</h3>
@@ -445,16 +450,15 @@
                 <strong>Request ID:</strong> Correlation ID for tracing related requests
             </div>
             <div class="security-feature">
-                <strong>Result:</strong> Success/failure status and error messages if applicable
+                <strong>Result:</strong> Success or failure status
             </div>
 
             <h3>Log Storage & Access</h3>
             <ul>
                 <li><strong>Storage:</strong> PostgreSQL</li>
-                <li><strong>Retention:</strong> Kept up to one year, then deleted automatically</li>
-                <li><strong>Access Control:</strong> Restricted to administrators; all log access logged</li>
-                <li><strong>Query Interface:</strong> Admin panel with filtering by user, action, date range, result status</li>
-                <li><strong>Export:</strong> Bulk export capabilities for security investigations and audits</li>
+                <li><strong>Retention:</strong> Kept up to 90 days, then deleted automatically</li>
+                <li><strong>Access Control:</strong> Restricted to administrators</li>
+                <li><strong>Query Interface:</strong> Admin panel with filtering by actor, action, resource type, organization, user and date range</li>
             </ul>
 
             <h3>Request Tracing</h3>
@@ -533,13 +537,13 @@
 
             <h3>Vulnerability Scanning</h3>
             <div class="security-feature">
-                <strong>npm audit:</strong> Automated dependency vulnerability scanning in CI/CD pipeline on every commit
+                <strong>npm audit:</strong> Dependency vulnerability scanning runs in the CI pipeline on every commit, as a warning, and in a scheduled workflow every day, as a failing check
             </div>
             <div class="security-feature">
                 <strong>GitHub Security:</strong> Automated Dependabot alerts for vulnerable dependencies with auto-remediation PRs
             </div>
             <div class="security-feature">
-                <strong>CI Pipeline:</strong> Builds fail if high or critical vulnerabilities detected; manual override permitted only for false positives
+                <strong>Scheduled Audit:</strong> The daily workflow fails when it finds a high or critical vulnerability in a dependency
             </div>
 
             <h3>Dependency Updates</h3>
@@ -686,7 +690,7 @@
         <section class="section">
             <h2 id="conclusion">Conclusion</h2>
             <p>Festie implements a comprehensive, defense-in-depth security architecture addressing authentication, data protection, injection prevention, rate limiting, audit logging, and incident response. The application is designed to be resilient against common web application attacks while maintaining usability and performance.</p>
-            <p>This whitepaper documents existing security practices as of November 2026. Security is an ongoing process requiring continuous improvement, monitoring, and adaptation to emerging threats. For vendor security assessments or specific security questions, contact <a href="mailto:security@festie.us">security@festie.us</a>.</p>
+            <p>This whitepaper documents existing security practices as of December 2026. Security is an ongoing process requiring continuous improvement, monitoring, and adaptation to emerging threats. For vendor security assessments or specific security questions, contact <a href="mailto:security@festie.us">security@festie.us</a>.</p>
         </section>
 
         <section class="section">
@@ -702,7 +706,7 @@
     </main>
 
     <footer>
-        <p>Festie Security Whitepaper | Version 1.2 | Last Updated November 2026</p>
+        <p>Festie Security Whitepaper | Version 1.3 | Last Updated December 2026</p>
         <a href="/privacy.html">Privacy Policy</a>
         <a href="/terms.html">Terms of Service</a>
         <a href="/support">Support</a>
