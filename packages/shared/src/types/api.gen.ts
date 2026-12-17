@@ -1346,14 +1346,14 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Redirect to the client with a one-time result code */
+                /** @description Redirect to the client with a one-time result code. When the state is unknown, expired, replayed or not bound to this browser, it redirects to /login/discord?error=DISCORD_STATE_INVALID instead */
                 302: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description State missing, expired, replayed or not bound to this browser (DISCORD_STATE_INVALID) */
+                /** @description Invalid query: state absent or malformed, or neither code nor error */
                 400: {
                     headers: {
                         [name: string]: unknown;

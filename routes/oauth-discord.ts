@@ -135,6 +135,13 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
   }
 
   const stateInvalid = (res: Response) => sendError(res, 400, STATE_INVALID_MESSAGE, ErrorCodes.DISCORD_STATE_INVALID);
+  // The callback is a top-level navigation, so a bad state lands on the web page, not a JSON body. The platform is
+  // unknown before the state lookup, so the redirect is path-relative and never a festie:// link.
+  const stateInvalidRedirect = (res: Response) => {
+    setNoStore(res);
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, `/login/discord?error=${ErrorCodes.DISCORD_STATE_INVALID}`);
+  };
 
   const flowCookieValue = (req: Request): string | undefined => parseCookies(req.headers.cookie)[FLOW_COOKIE];
 
@@ -275,10 +282,10 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
       try {
         const q = req.validatedQuery as { state: string; code?: string; error?: string };
         const state = await stores.identities.takeState<DiscordState>('discord_state', sha256hex(q.state));
-        if (!state) return stateInvalid(res);
+        if (!state) return stateInvalidRedirect(res);
         if (state.platform === 'web') {
           const cookie = flowCookieValue(req);
-          if (!cookie || !state.flowHash || !sameHex(sha256hex(cookie), state.flowHash)) return stateInvalid(res);
+          if (!cookie || !state.flowHash || !sameHex(sha256hex(cookie), state.flowHash)) return stateInvalidRedirect(res);
         }
 
         let outcome: Outcome;

@@ -306,7 +306,7 @@ export function generateOpenAPISpec(config: any) {
           tags: ['Auth'],
           summary: 'Discord redirect target. Stores a one-time outcome and sends the client its code: web to /login/discord?code=, app to festie://oauth/discord?code=. Writes no identity and no session.',
           parameters: queryParams(discordCallbackQuerySchema),
-          responses: { 302: { description: 'Redirect to the client with a one-time result code' }, 400: { description: 'State missing, expired, replayed or not bound to this browser (DISCORD_STATE_INVALID)' }, 404: { description: 'Discord sign-in is not configured' } },
+          responses: { 302: { description: 'Redirect to the client with a one-time result code. When the state is unknown, expired, replayed or not bound to this browser, it redirects to /login/discord?error=DISCORD_STATE_INVALID instead' }, 400: { description: 'Invalid query: state absent or malformed, or neither code nor error' }, 404: { description: 'Discord sign-in is not configured' } },
         },
       },
       '/api/v1/auth/oauth/discord/redeem': {

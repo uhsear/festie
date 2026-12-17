@@ -431,39 +431,57 @@ describe('Discord sign-in: start', { skip, concurrency: 1 }, () => {
   });
 });
 
+const STATE_INVALID_LOCATION = '/login/discord?error=DISCORD_STATE_INVALID';
+const assertStateInvalidRedirect = (res: { status: number; headers: Record<string, unknown> }, label: string) => {
+  assert.equal(res.status, 302, label);
+  assert.equal(res.headers.location, STATE_INVALID_LOCATION, label);
+  assert.match(String(res.headers['cache-control']), /no-store/, label);
+  assert.equal(res.headers['referrer-policy'], 'no-referrer', label);
+};
+
 describe('Discord sign-in: callback', { skip, concurrency: 1 }, () => {
   test('a bad, replayed or expired state is refused', async () => {
     const s = await server();
     const bad = await s.api.get(`${BASE}/callback`).query({ state: 'a'.repeat(43), code: 'c' });
-    assert.equal(bad.status, 400);
-    assert.equal(bad.body.error.code, 'DISCORD_STATE_INVALID');
+    assertStateInvalidRedirect(bad, 'an unknown state');
+    assert.equal(s.stub.calls.length, 0, 'Discord is never called for an unbound callback');
 
     const started = await startWeb(s, { intent: 'login' });
     assert.equal((await callback(s, started)).status, 302);
     const replay = await callback(s, started);
-    assert.equal(replay.status, 400, 'a replayed state');
-    assert.equal(replay.body.error.code, 'DISCORD_STATE_INVALID');
+    assertStateInvalidRedirect(replay, 'a replayed state');
 
     const expired = await startWeb(s, { intent: 'login' });
     await withPool((pool) =>
       pool.query("UPDATE auth_oauth_states SET expires_at = NOW() - INTERVAL '1 second' WHERE kind = 'discord_state' AND key_hash = $1", [sha256hex(expired.state)]),
     );
-    assert.equal((await callback(s, expired)).status, 400, 'an expired state');
+    assertStateInvalidRedirect(await callback(s, expired), 'an expired state');
+  });
+
+  test('a malformed or absent state, or no code and no error, is a JSON 400, not a redirect', async () => {
+    const s = await server();
+    for (const query of [{ code: 'c' }, { state: 'short', code: 'c' }, { state: 'a'.repeat(43) }]) {
+      const res = await s.api.get(`${BASE}/callback`).query(query);
+      assert.equal(res.status, 400, JSON.stringify(query));
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    }
+    assert.equal(s.stub.calls.length, 0);
   });
 
   test('a web callback without the flow cookie, or with a wrong one, is refused', async () => {
     const s = await server();
     const started = await startWeb(s, { intent: 'login' });
     const none = await callback(s, started, { cookie: null });
-    assert.equal(none.status, 400);
-    assert.equal(none.body.error.code, 'DISCORD_STATE_INVALID');
+    assertStateInvalidRedirect(none, 'no flow cookie');
     assert.equal(s.stub.calls.length, 0, 'Discord is never called for an unbound callback');
 
     const other = await startWeb(s, { intent: 'login' });
     const wrong = await callback(s, started, { cookie: other.flowCookie });
-    assert.equal(wrong.status, 400, 'the state is single use, so even the right cookie now fails');
+    assertStateInvalidRedirect(wrong, 'a wrong flow cookie');
+    assert.equal(s.stub.calls.length, 0, 'Discord is never called for a mismatched cookie');
+    assertStateInvalidRedirect(await callback(s, started), 'the state is single use, so even the right cookie now fails');
     const fresh = await startWeb(s, { intent: 'login' });
-    assert.equal((await callback(s, fresh, { cookie: other.flowCookie })).status, 400, 'another browser cookie');
+    assertStateInvalidRedirect(await callback(s, fresh, { cookie: other.flowCookie }), 'another browser cookie');
     assert.equal(s.stub.calls.length, 0);
   });
 
