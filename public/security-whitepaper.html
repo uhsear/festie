@@ -177,7 +177,7 @@
             <ul>
                 <li><strong>Google and Apple:</strong> Festie checks each ID token against the provider's published signing keys before it accepts the sign-in</li>
                 <li><strong>Discord:</strong> Sign-in uses the authorization code flow with PKCE, tied to the browser or app that started it. Festie asks Discord to revoke the access token as soon as it has read your profile, and keeps no Discord token</li>
-                <li><strong>Discord bot:</strong> The Festie bot reads picks through an API that accepts calls only from the server itself and needs a secret key. Festie stores only a hash of that key. The API answers only for members who linked Discord and turned on Share my picks in Discord</li>
+                <li><strong>Discord bot:</strong> The Festie bot reads picks through an API that accepts calls only from the server itself and needs a secret key. Festie stores only a hash of that key. The API returns picks only for members who linked Discord and turned on Share my picks in Discord. The role-sync list carries no picks</li>
             </ul>
 
             <h3>Multi-Device Session Management</h3>
@@ -341,7 +341,7 @@
                 <strong>Coverage:</strong> All API endpoints, WebSocket connections, and file transfers require HTTPS
             </div>
             <div class="security-feature">
-                <strong>Enforcement:</strong> HSTS headers tell browsers to use HTTPS only for one year, including subdomains
+                <strong>Enforcement:</strong> HSTS headers tell browsers to use HTTPS only for two years, including subdomains, with the preload directive
             </div>
 
             <h3>Encryption at Rest</h3>
@@ -397,7 +397,7 @@
             <div class="security-feature">
                 <strong>Article 20 (Data Portability):</strong> Exported data in standard, machine-readable format enables transfer to other services
             </div>
-            <p>Data subject requests are processed within 30 days. Identity verification required before processing.</p>
+            <p>Data subject requests are answered within 30 days. Identity verification required before processing.</p>
 
             <h3>Soft-Delete & Account Reactivation</h3>
             <p>User deletion requests are not immediately permanent to prevent accidental data loss:</p>
