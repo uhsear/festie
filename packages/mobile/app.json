@@ -222,6 +222,16 @@
               "scheme": "https",
               "host": "festie.us",
               "pathPrefix": "/verify-email"
+            },
+            {
+              "scheme": "https",
+              "host": "festie.us",
+              "pathPrefix": "/f/"
+            },
+            {
+              "scheme": "https",
+              "host": "festie.us",
+              "pathPrefix": "/discord/"
             }
           ],
           "category": [

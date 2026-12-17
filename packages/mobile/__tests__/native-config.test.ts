@@ -15,6 +15,12 @@ describe('t41 native config source guards', () => {
     const prefixes = expo.android.intentFilters[0].data.map((d: { pathPrefix: string }) => d.pathPrefix);
     expect(prefixes).toEqual(expect.arrayContaining(['/set', '/reset-password', '/join', '/crew']));
   });
+  it('claims /f/ and /discord/ with a trailing slash, so /f never matches /friend-picks', () => {
+    const prefixes = expo.android.intentFilters[0].data.map((d: { pathPrefix: string }) => d.pathPrefix);
+    expect(prefixes).toEqual(expect.arrayContaining(['/f/', '/discord/']));
+    expect(prefixes).not.toContain('/f');
+    expect(prefixes).not.toContain('/discord');
+  });
   it('ships iPhone only: ios.supportsTablet is false', () => {
     expect(expo.ios.supportsTablet).toBe(false);
   });

@@ -241,7 +241,7 @@ function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: 
 
 // Share sources a visitor may carry through the CTA into sign-up counts. Any other value
 // falls back to 'festival-page', so a forged link cannot mint new tags in signup_ref_counts.
-const FESTIVAL_PAGE_REFS = new Set(['share-festival', 'share-wrap', 'share-picks', 'crew-invite']);
+const FESTIVAL_PAGE_REFS = new Set(['share-festival', 'share-wrap', 'share-picks', 'crew-invite', 'discord']);
 
 /** The incoming ?ref= when it is allow-listed, else `fallback`. */
 function festivalPageRef(ref: unknown, fallback = 'festival-page'): string {
@@ -314,7 +314,7 @@ export function renderFestivalPage({
       : '';
   // Always open: the lineup is the page's content, and closed details hide it from phones and crawlers.
   const daysHtml = dayCards.length
-    ? `<details class="fp-full" open><summary>Full lineup</summary><div class="fp-days">
+    ? `<details class="fp-full" id="lineup" open><summary>Full lineup</summary><div class="fp-days">
     ${dayCards.join('\n    ')}
     </div></details>`
     : `<section class="fp-section"><p class="fp-empty">${archived ? 'No lineup was recorded for this festival.' : "The lineup isn't out yet."}</p></section>`;

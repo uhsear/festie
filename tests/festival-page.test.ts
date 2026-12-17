@@ -170,10 +170,10 @@ describe('festival page: GET /f/:slug', () => {
     const html = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent as string;
     assert.ok(html.includes('class="ds-cta"') && html.includes('class="ds-lockup"'));
     assert.ok(html.includes('ds-brand-horizontal') && html.includes(`d="${FESTIE_MARK_PATHS.head}"`), 'inline horizontal lockup from the shared path');
-    assert.ok(html.includes('<details class="fp-full" open><summary>Full lineup</summary>'), 'short lineups start open');
+    assert.ok(html.includes('<details class="fp-full" id="lineup" open><summary>Full lineup</summary>'), 'short lineups start open');
     const longDays = Array.from({ length: 4 }, (_, i) => ({ label: `D${i}`, date: `2026-11-0${i + 1}`, sets: [] }));
     const long = (await getPage(buildDeps({ festival: { ...FESTIVAL, days: longDays } }).deps, 'edc-orlando-2026'))._sent as string;
-    assert.ok(long.includes('<details class="fp-full" open><summary>Full lineup</summary>'), 'long lineups stay open too');
+    assert.ok(long.includes('<details class="fp-full" id="lineup" open><summary>Full lineup</summary>'), 'long lineups stay open too');
     assert.ok(html.includes('rel="apple-touch-icon"'));
     assert.ok(!/d6154f|ff5c85|border-top: 4px/i.test(html), 'no legacy colours');
     assert.ok(!html.includes('fp-eyebrow'));
@@ -188,12 +188,22 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(dayCount >= 2 && links.length === dayCount);
   });
 
+  it('accepts and ignores ?view=, and keeps ref=discord', async () => {
+    for (const view of ['lineup', 'times']) {
+      const res = await getPage(buildDeps().deps, 'edc-orlando-2026', { view, ref: 'discord' });
+      const html: string = res._sent;
+      assert.equal(res._status, 200);
+      assert.ok(html.includes('id="lineup"'));
+      assert.ok(html.includes('&amp;ref=discord"'));
+    }
+  });
+
   it('passes an allow-listed ref through the CTA and falls back to festival-page for anything else', async () => {
     const cta = async (query: Record<string, unknown>) => {
       const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026', query))._sent;
       return /href="[^"]*\?festival=[^"]*&amp;ref=([^"]*)"/.exec(html)?.[1];
     };
-    for (const ref of ['share-festival', 'share-wrap', 'share-picks', 'crew-invite']) assert.equal(await cta({ ref }), ref);
+    for (const ref of ['share-festival', 'share-wrap', 'share-picks', 'crew-invite', 'discord']) assert.equal(await cta({ ref }), ref);
     for (const ref of ['evil', 'festival-page-follow', 'SHARE-FESTIVAL', '"><script>', ['share-wrap'], { a: 1 }, undefined]) {
       assert.equal(await cta({ ref }), 'festival-page', JSON.stringify(ref));
     }
@@ -301,6 +311,16 @@ describe('festival page: GET /f/:slug', () => {
     const noGeo: string = (await getPage(buildDeps({ festival }).deps, 'a'))._sent;
     assert.ok(noGeo.includes('"@type":"Place"'));
     assert.ok(!noGeo.includes('"geo"'));
+  });
+
+  it('keeps ref=discord on the archived page CTA', async () => {
+    const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt: '2026-12-14T20:27:12.441Z' } }).deps, 'edc-orlando-2026', { ref: 'discord' }))._sent;
+    assert.ok(html.includes('&amp;ref=discord"'));
+  });
+
+  it('puts ref=discord on the follow link of a live page', async () => {
+    const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026', { ref: 'discord' }))._sent;
+    assert.match(html, /href="[^"]*&amp;ref=discord"[^>]*>Get alerts/);
   });
 
   it('keeps an archived festival public as a read-only record with an ended notice and no planning prompts', async () => {
