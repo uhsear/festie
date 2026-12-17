@@ -27,7 +27,7 @@ export function registerFestivalReadRoutes(
     config,
     log,
     adminAuth,
-    getFestivals,
+    getFestivalMap,
     getFestivalById,
     getUserById,
     publishChecklist,
@@ -46,11 +46,14 @@ export function registerFestivalReadRoutes(
   // client never shows one; `past` is the archived published festivals, newest first (GET /past).
   type ListEntry = { items: any[]; etag: string };
   let _festivalListCache: { admin: ListEntry; public: ListEntry; past: ListEntry } | null = null;
-  let _festivalListVersion: any = null;
+  // The festival map the list was built from. getFestivalMap hands out the same Map until a write, the 60 s TTL
+  // or a peer worker drops it, so one Map object means the festival data (updatedAt, publishedAt, archivedAt,
+  // days, sets, lineup) has not changed since the build.
+  let _festivalListSource: Map<any, any> | null = null;
 
   function invalidateFestivalListCache() {
     _festivalListCache = null;
-    _festivalListVersion = null;
+    _festivalListSource = null;
   }
   // Writers outside this router (lineup import and undo) change the sets, which the list's lineupCount reads.
   deps.invalidateFestivalListCache = invalidateFestivalListCache;
@@ -59,13 +62,9 @@ export function registerFestivalReadRoutes(
     `"${crypto.createHash('md5').update(JSON.stringify(items)).digest('hex').slice(0, 16)}"`;
 
   async function ensureListCache() {
-    const festivals = await getFestivals();
-    // Lightweight cache: recompute only when festival data changes
-    const version = festivals
-      .map((f: any) => `${f.updatedAt || f.createdAt || ''}|${f.publishedAt ?? ''}|${f.archivedAt ?? ''}`)
-      .join(',');
-    if (!_festivalListCache || version !== _festivalListVersion) {
-      const all = festivals.map((festival: any) => {
+    const festivalMap = await getFestivalMap();
+    if (!_festivalListCache || festivalMap !== _festivalListSource) {
+      const all = [...festivalMap.values()].map((festival: any) => {
         // Derive the date range from the already-loaded day dates (the
         // festivals table has no start/end columns). Lets the picker show the
         // date + an upcoming/past status without a detail fetch.
@@ -109,7 +108,7 @@ export function registerFestivalReadRoutes(
         public: { items: published, etag: listETag(published) },
         past: { items: past, etag: listETag(past) },
       };
-      _festivalListVersion = version;
+      _festivalListSource = festivalMap;
     }
     return _festivalListCache!;
   }
