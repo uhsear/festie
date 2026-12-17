@@ -28,7 +28,8 @@
  */
 
 import { sanitizeLinkRecord } from './helpers';
-import { changePasswordSchema, loginSchema, oauthCompleteSchema, oauthProviderParams, oauthSignInSchema, registerSchema, setPasswordSchema } from './schemas/auth';
+import { changePasswordSchema, loginSchema, oauthCompleteSchema, identityProviderParams, oauthProviderParams, oauthSignInSchema, registerSchema, setPasswordSchema } from './schemas/auth';
+import { discordCallbackQuerySchema, discordLinkTicketSchema, discordRedeemSchema, discordStartQuerySchema } from './schemas/oauth-discord';
 import { joinFestivalSchema, profileUpdateSchema } from './schemas/profile';
 import { accountDeleteSchema, deleteTokenSchema, displayNameChangeSchema, forgotPasswordSchema, markReadSchema, notificationPrefsSchema, paymentHandlesSchema, publicScheduleSchema, pushTokenSchema, reauthSchema, resetPasswordPublicSchema, resetPasswordSchema, topicSubscriptionSchema, updateEmailSchema, usernameChangeSchema, verifyEmailSchema } from './schemas/account';
 import { festivalAnnouncementSchema, festivalCreateSchema, festivalMapConfigSchema, festivalUpdateSchema, timeReleaseSendSchema } from './schemas/festival';
@@ -83,6 +84,11 @@ export const schemas = {
   oauthSignIn: oauthSignInSchema,
   oauthComplete: oauthCompleteSchema,
   oauthProviderParams,
+  identityProviderParams,
+  discordStartQuery: discordStartQuerySchema,
+  discordCallbackQuery: discordCallbackQuerySchema,
+  discordRedeem: discordRedeemSchema,
+  discordLinkTicket: discordLinkTicketSchema,
   setPassword: setPasswordSchema,
   topicSubscription: topicSubscriptionSchema,
   festivalCreate: festivalCreateSchema,

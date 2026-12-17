@@ -132,6 +132,7 @@ import createAuthRoutes from './routes/auth';
 import createEmailAuthRoutes from './routes/email-auth';
 import createOAuthRoutes from './routes/oauth';
 import createIdentityRoutes from './routes/identities';
+import createDiscordOAuthRoutes from './routes/oauth-discord';
 import createAccountRoutes from './routes/account';
 import createAdminRoutes from './routes/admin';
 import createArtistsRoutes from './routes/artists';
@@ -254,6 +255,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   const emailAuthRoutes = createEmailAuthRoutes(deps);
   const oauthRoutes = createOAuthRoutes(deps);
   const identityRoutes = createIdentityRoutes(deps);
+  const discordOAuthRoutes = createDiscordOAuthRoutes(deps);
   const accountRoutes = createAccountRoutes(deps);
   const adminRoutes = createAdminRoutes(deps);
   const artistRoutes = createArtistsRoutes(deps);
@@ -281,6 +283,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/auth', emailAuthRoutes);
   app.use('/api/v1/auth', oauthRoutes);
+  app.use('/api/v1/auth', discordOAuthRoutes);
   app.use('/api/v1/auth', identityRoutes);
   app.use('/api/v1/account', accountRoutes);
   app.use('/api/v1/admin', adminRoutes);

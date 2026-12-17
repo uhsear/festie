@@ -131,6 +131,26 @@ describe('withReauth', () => {
     expect(init.body).toBe(JSON.stringify(body));
   });
 
+  it('redeems a Discord code instead of posting to /auth/reauth', async () => {
+    const fetchSpy = vi.fn(async () => jsonResponse(200, { data: { status: 'reauth-ok', reauthUntil: 'x' }, error: null }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const run = vi.fn().mockRejectedValueOnce(reauthErr()).mockResolvedValueOnce('done');
+    const body = { provider: 'discord' as const, code: 'c'.repeat(43), appVerifier: 'v'.repeat(43) };
+    expect(await withReauth(run, async () => body)).toBe('done');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain('/auth/oauth/discord/redeem');
+    expect(url).not.toContain('/auth/reauth');
+    expect(init.body).toBe(JSON.stringify({ code: body.code, app_verifier: body.appVerifier }));
+  });
+
+  it('does not retry the action when Discord does not confirm the session', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { data: { status: 'linked', identity: {} }, error: null })));
+    const run = vi.fn().mockRejectedValue(reauthErr());
+    await expect(withReauth(run, async () => ({ provider: 'discord' as const, code: 'c'.repeat(43) }))).rejects.toThrow();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('returns null on cancel', async () => {
     const run = vi.fn().mockRejectedValue(reauthErr());
     expect(await withReauth(run, async () => null)).toBeNull();

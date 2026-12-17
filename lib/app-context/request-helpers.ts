@@ -142,7 +142,7 @@ export function createRequestHelpers({
 
   function hasSessionCookie(req: any) {
     const cookies = parseCookies(req.headers.cookie);
-    return Boolean(cookies[config.USER_SESSION_COOKIE] || cookies[config.ADMIN_SESSION_COOKIE]);
+    return Boolean(cookies[config.USER_SESSION_COOKIE] || cookies[config.ADMIN_SESSION_COOKIE] || cookies.festie_discord_flow);
   }
 
   // Paths that are explicitly exempt from CSRF origin enforcement.

@@ -98,7 +98,8 @@ function ProviderReauthDialog({
   onResult: (value: ReauthBody | null) => void;
 }) {
   const styles = useStyles();
-  const usable = reauthProvidersFor(linked ?? [], Platform.OS);
+  // Discord re-confirms through a browser session, which the mobile Discord flow adds.
+  const usable = reauthProvidersFor((linked ?? []).filter((p) => p !== 'discord'), Platform.OS);
   const label = usable.map((p) => PROVIDER_COPY.providerLabel[p]).join(' or ');
   return (
     <DialogShell visible={linked !== null} onClose={() => onResult(null)} cardStyle={styles.card} contentStyle={styles.content} scroll>
@@ -112,6 +113,7 @@ function ProviderReauthDialog({
             mode="reauth"
             only={usable}
             onCredential={async (provider, body) => {
+              if (provider === 'discord') return;
               onResult({ provider, idToken: body.idToken, nonce: body.nonce, authorizationCode: body.authorizationCode });
             }}
           />

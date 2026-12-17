@@ -3229,6 +3229,242 @@
         }
       }
     },
+    "/api/v1/auth/oauth/discord/start": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Start Sign in with Discord (authorization code + PKCE). Web link and reauth need the session cookie; a web link also needs a recent re-auth. App link and reauth need a ticket.",
+        "parameters": [
+          {
+            "name": "intent",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "login",
+                "link",
+                "reauth"
+              ]
+            }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "app"
+              ]
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "app_challenge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "next",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,40}$"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to discord.com/oauth2/authorize"
+          },
+          "400": {
+            "description": "Invalid query or ticket"
+          },
+          "401": {
+            "description": "No session for a web link or reauth"
+          },
+          "403": {
+            "description": "Recent re-auth required (REAUTH_REQUIRED)"
+          },
+          "404": {
+            "description": "Discord sign-in is not configured"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oauth/discord/callback": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Discord redirect target. Stores a one-time outcome and sends the client its code: web to /login/discord?code=, app to festie://oauth/discord?code=. Writes no identity and no session.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{20,128}$"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the client with a one-time result code"
+          },
+          "400": {
+            "description": "State missing, expired, replayed or not bound to this browser (DISCORD_STATE_INVALID)"
+          },
+          "404": {
+            "description": "Discord sign-in is not configured"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oauth/discord/redeem": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Trade the one-time result code for a sign-in, a signup token, a linked identity or a reauth stamp. The web flow cookie or the app verifier must match the flow that started it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{20,128}$"
+                  },
+                  "app_verifier": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9\\-._~]{43,128}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "signed-in (user, and tokens for the native client), needs-signup (signupToken, suggestedUsername, email, name) or reauth-ok (reauthUntil)"
+          },
+          "201": {
+            "description": "linked (identity)"
+          },
+          "400": {
+            "description": "Code or binding invalid (DISCORD_STATE_INVALID), or Discord was cancelled"
+          },
+          "401": {
+            "description": "No session for a link or reauth"
+          },
+          "403": {
+            "description": "Another session started this flow, or the Discord account is not linked to you"
+          },
+          "409": {
+            "description": "Email in use, or the Discord account is already linked"
+          },
+          "502": {
+            "description": "Discord did not answer"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oauth/discord/link-ticket": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "App only: a one-time ticket (5 minutes) to start a Discord link or reauth in the system browser. A link needs a recent re-auth.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "intent": {
+                    "type": "string",
+                    "enum": [
+                      "link",
+                      "reauth"
+                    ]
+                  }
+                },
+                "required": [
+                  "intent"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ ticket }"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Recent re-auth required (REAUTH_REQUIRED)"
+          }
+        }
+      }
+    },
     "/api/v1/festivals": {
       "get": {
         "tags": [

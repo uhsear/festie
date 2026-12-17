@@ -45,7 +45,12 @@ interface OAuthBody {
 
 /** Whether the server settings enable this provider (see lib/config.ts). */
 export function isProviderEnabled(provider: IdentityProvider, config: any): boolean {
-  return provider === 'google' ? Boolean(config.OAUTH_GOOGLE_ENABLED) : Boolean(config.OAUTH_APPLE_ENABLED);
+  const flags: Record<IdentityProvider, unknown> = {
+    google: config.OAUTH_GOOGLE_ENABLED,
+    apple: config.OAUTH_APPLE_ENABLED,
+    discord: config.OAUTH_DISCORD_ENABLED,
+  };
+  return Object.hasOwn(flags, provider) && Boolean(flags[provider]);
 }
 
 function audiencesFor(provider: IdentityProvider, config: any): string[] {
@@ -67,6 +72,8 @@ export async function acceptProviderToken(
   deps: any,
 ): Promise<AcceptedProviderToken> {
   const { config, stores, log, oauth } = deps;
+  // Discord issues no ID token; it signs in through routes/oauth-discord.ts.
+  if (provider === 'discord') throw new ProviderRejection(404, 'PROVIDER_NOT_CONFIGURED');
   if (!isProviderEnabled(provider, config)) throw new ProviderRejection(404, 'PROVIDER_NOT_CONFIGURED');
   const invalid = () => new ProviderRejection(401, 'PROVIDER_TOKEN_INVALID');
 

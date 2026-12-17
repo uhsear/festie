@@ -253,6 +253,9 @@ interface OAuthSettings {
   APPLE_SIGNIN_KEY_PATH: string;
   APPLE_WEB_REDIRECT_URI: string;
   OAUTH_TOKEN_KEY: string;
+  DISCORD_CLIENT_ID: string;
+  DISCORD_CLIENT_SECRET: string;
+  DISCORD_REDIRECT_URI: string;
 }
 
 function isReadableFile(filePath: string): boolean {
@@ -287,11 +290,21 @@ function oauthProviderStatus(s: OAuthSettings) {
   if (s.APPLE_SERVICES_ID && !s.APPLE_WEB_REDIRECT_URI) apple.push('APPLE_WEB_REDIRECT_URI');
   const appleTouched = Boolean(s.APPLE_SIGNIN_KEY_ID || s.APPLE_SIGNIN_KEY_PATH || s.OAUTH_TOKEN_KEY || s.APPLE_SERVICES_ID);
 
+  // Discord needs all three; any one alone reports the other two by name.
+  const discordNames = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_REDIRECT_URI'] as const;
+  const discordMissing = discordNames.filter((name) => !s[name]) as string[];
+  const discordTouched = discordMissing.length < discordNames.length;
+
   return {
     OAUTH_GOOGLE_ENABLED: Boolean(s.GOOGLE_WEB_CLIENT_ID),
     OAUTH_APPLE_ENABLED: appleEnabled,
     OAUTH_APPLE_WEB_ENABLED: appleEnabled && Boolean(s.APPLE_SERVICES_ID && s.APPLE_WEB_REDIRECT_URI),
-    OAUTH_CONFIG_MISSING: { google, apple: appleTouched ? apple : [] },
+    OAUTH_DISCORD_ENABLED: discordMissing.length === 0,
+    OAUTH_CONFIG_MISSING: {
+      google,
+      apple: appleTouched ? apple : [],
+      discord: discordTouched ? discordMissing : [],
+    },
   };
 }
 
@@ -403,7 +416,12 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   OAUTH_GOOGLE_ENABLED: boolean;
   OAUTH_APPLE_ENABLED: boolean;
   OAUTH_APPLE_WEB_ENABLED: boolean;
-  OAUTH_CONFIG_MISSING: { google: string[]; apple: string[] };
+  OAUTH_DISCORD_ENABLED: boolean;
+  DISCORD_CLIENT_ID: string;
+  DISCORD_CLIENT_SECRET: string;
+  DISCORD_REDIRECT_URI: string;
+  DISCORD_BOT_API_KEY_SHA256: string;
+  OAUTH_CONFIG_MISSING: { google: string[]; apple: string[]; discord: string[] };
   RESEND_API_KEY: string;
   EMAIL_FROM: string;
   EMAIL_POSTAL_ADDRESS: string;
@@ -522,7 +540,12 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     APPLE_WEB_REDIRECT_URI:
       overrides.APPLE_WEB_REDIRECT_URI ?? process.env.APPLE_WEB_REDIRECT_URI ?? (publicOrigin ? `${publicOrigin}/login` : ''),
     OAUTH_TOKEN_KEY: overrides.OAUTH_TOKEN_KEY ?? process.env.OAUTH_TOKEN_KEY ?? '',
+    DISCORD_CLIENT_ID: overrides.DISCORD_CLIENT_ID ?? process.env.DISCORD_CLIENT_ID ?? '',
+    DISCORD_CLIENT_SECRET: overrides.DISCORD_CLIENT_SECRET ?? process.env.DISCORD_CLIENT_SECRET ?? '',
+    DISCORD_REDIRECT_URI: overrides.DISCORD_REDIRECT_URI ?? process.env.DISCORD_REDIRECT_URI ?? '',
   };
+  // The hex SHA-256 of the bot key. A malformed value reads as unset, so /api/v1/bot/* answers 404.
+  const botKeyHash = String(overrides.DISCORD_BOT_API_KEY_SHA256 ?? process.env.DISCORD_BOT_API_KEY_SHA256 ?? '').trim();
 
   const result = {
     NODE_ENV: nodeEnv,
@@ -788,6 +811,7 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     ...oauth,
     APPLE_BUNDLE_ID: overrides.APPLE_BUNDLE_ID || process.env.APPLE_BUNDLE_ID || 'us.festie.app',
     ...oauthProviderStatus(oauth),
+    DISCORD_BOT_API_KEY_SHA256: /^[0-9a-f]{64}$/.test(botKeyHash) ? botKeyHash : '',
 
     // Resend transactional email (optional — email features disabled when unset)
     // `??`, not `||`: an explicit '' override means "outbound email is off".

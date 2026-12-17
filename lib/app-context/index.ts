@@ -214,6 +214,8 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
   const oauth = {
     jwks: overrides.oauthJwks ?? null,
     apple: overrides.oauthApple ?? createAppleClient(config, log.child({ module: 'oauth' })),
+    // Tests inject a Discord fetch stub (`oauthDiscordFetch`); nothing else may reach discord.com or its CDN.
+    discordFetch: (overrides.oauthDiscordFetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args))) as typeof fetch,
   };
 
   // ── State ─────────────────────────────────────────────────────────────

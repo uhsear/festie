@@ -28,5 +28,5 @@ export const PROVIDER_COPY = {
   privateRelay: 'Hidden by Apple',
   confirmWithProvider: (p: string) => `Confirm with ${p}`,
   reauthProviderBody: (p: string) => `Sign in with ${p} again to continue. You won't be asked again for 15 minutes.`,
-  providerLabel: { google: 'Google', apple: 'Apple' },
+  providerLabel: { google: 'Google', apple: 'Apple', discord: 'Discord' },
 } as const;

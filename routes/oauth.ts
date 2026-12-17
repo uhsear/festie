@@ -17,15 +17,16 @@
 
 import crypto from 'crypto';
 import type { Request, Response, Router } from 'express';
-import type { Identity, IdentityProvider } from '../lib/db/stores/identities';
+import type { IdentityProvider } from '../lib/db/stores/identities';
 import {
   checkRegistrationConflicts,
   countSignupRef,
   createUserWithProfile,
   finishSignIn,
   USERNAME_RULE_MESSAGE,
-  usernameTaken,
 } from '../lib/auth/sign-in';
+import { importDiscordAvatar } from '../lib/auth/avatar-commit';
+import { createIdentityHelpers, type PendingSignup } from '../lib/auth/identity-helpers';
 import { acceptProviderToken, isProviderEnabled, OAUTH_MESSAGES, ProviderRejection } from '../lib/oauth/accept';
 import { sha256hex } from '../lib/oauth/verify';
 import { isAllowedName } from '../lib/helpers/name-filter';
@@ -34,16 +35,6 @@ import type { RouteDeps } from '../lib/types';
 
 const NONCE_TTL_SECONDS = 600;
 const SIGNUP_TTL_SECONDS = 900;
-
-interface PendingSignup {
-  provider: IdentityProvider;
-  subject: string;
-  email: string | null;
-  emailVerified: boolean;
-  isPrivateEmail: boolean;
-  appleRefreshTokenEnc: string | null;
-  name: string | null;
-}
 
 /** The public client settings of each configured provider; never a key or secret. */
 function publicProviders(config: any) {
@@ -56,14 +47,8 @@ function publicProviders(config: any) {
         ? { servicesId: config.APPLE_SERVICES_ID, redirectUri: config.APPLE_WEB_REDIRECT_URI }
         : { servicesId: null, redirectUri: null }
       : null,
+    discord: config.OAUTH_DISCORD_ENABLED ? {} : null,
   };
-}
-
-/** A username suggestion only: the given name, else the email local part. */
-function usernameBase(name: string | null, email: string | null): string {
-  const source = name || (email ? email.split('@')[0] : '') || '';
-  const base = source.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30);
-  return base.length >= 2 ? base : 'festie-fan';
 }
 
 export default function createOAuthRoutes(deps: RouteDeps): Router {
@@ -82,7 +67,6 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
     sanitizeString,
     validateUsername,
     createOpaqueId,
-    getUserById,
     invalidateUserCache,
   } = deps;
 
@@ -98,26 +82,7 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
     return stores.users.emailInUse(email);
   }
 
-  // The identity's user, or the soft-deleted user inside its 30-day window (login reactivates it).
-  async function loadIdentityUser(identity: Identity) {
-    const active = await getUserById(identity.userId);
-    if (active) return active;
-    const username = await stores.users.findRecentlyDeletedUsername(identity.userId);
-    if (!username) return null;
-    const deleted = await stores.users.findDeletedByUsername(username);
-    return deleted?.id === identity.userId ? deleted : null;
-  }
-
-  async function suggestUsername(name: string | null, email: string | null): Promise<string> {
-    const base = usernameBase(name, email);
-    let candidate = base;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (!(await usernameTaken(candidate, stores))) return candidate;
-      const digits = String(crypto.randomInt(10, 10_000));
-      candidate = `${base.slice(0, 30 - digits.length)}${digits}`;
-    }
-    return candidate;
-  }
+  const { loadIdentityUser, suggestUsername } = createIdentityHelpers(deps);
 
   // Undo a user created by a sign-up that lost the identity race. Orphan profiles
   // it claimed go back to unclaimed, because festival_profiles.user_id is RESTRICT.
@@ -128,7 +93,8 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
 
   // Inert until configured: with no provider set, the nonce and sign-up steps answer as /oauth/:provider does.
   function requireAnyProvider(_req: Request, res: Response, next: () => void) {
-    if (isProviderEnabled('google', config) || isProviderEnabled('apple', config)) return next();
+    if (isProviderEnabled('google', config) || isProviderEnabled('apple', config) || isProviderEnabled('discord', config))
+      return next();
     return sendError(res, 404, OAUTH_MESSAGES.PROVIDER_NOT_CONFIGURED, ErrorCodes.PROVIDER_NOT_CONFIGURED);
   }
 
@@ -169,7 +135,7 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
 
         const pending = await stores.identities.takeState<PendingSignup>('signup', sha256hex(signupToken));
         if (!pending) return sendError(res, 400, OAUTH_MESSAGES.SIGNUP_EXPIRED, ErrorCodes.SIGNUP_EXPIRED);
-        const { provider, subject, email, emailVerified, isPrivateEmail, appleRefreshTokenEnc, name } =
+        const { provider, subject, email, emailVerified, isPrivateEmail, appleRefreshTokenEnc, name, avatarUrl } =
           pending;
         if (!isProviderEnabled(provider, config))
           return sendError(res, 404, OAUTH_MESSAGES.PROVIDER_NOT_CONFIGURED, ErrorCodes.PROVIDER_NOT_CONFIGURED);
@@ -214,7 +180,8 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
           return sendError(res, 409, OAUTH_MESSAGES.IDENTITY_LINKED_ELSEWHERE, ErrorCodes.IDENTITY_LINKED_ELSEWHERE);
         }
 
-        await countSignupRef(ref, deps);
+        if (avatarUrl) user = (await importDiscordAvatar(user.id, avatarUrl, deps)) ?? user;
+        await countSignupRef(ref ?? pending.ref, deps);
         res.locals.auditDetail = { provider, outcome: 'created' };
         return await finishSignIn(req, res, user, deps, { status: 201, extra: { emailVerificationSent: Boolean(email) && !emailVerified } });
       } catch (err) {
