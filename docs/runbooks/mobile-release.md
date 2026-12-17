@@ -8,6 +8,7 @@ How to ship the Expo app in `packages/mobile`: when an over-the-air (OTA) update
 - `runtimeVersion.policy` is `appVersion`. An OTA reaches only builds that carry the same app version.
 - A native change or an Expo SDK upgrade needs a new `version` and a new build. Do not publish an OTA for it.
 - Check the current value in `app.json` before you plan a release. Do not copy a version from a note.
+- `expo.install.exclude` in `packages/mobile/package.json` lists native packages pinned below the latest SDK 58 patch. They match the shipped binaries, and an upgrade changes the native fingerprint, so `expo-doctor` and `expo install --check` skip them. Remove an entry when you bump that package for the next store build.
 
 ## 2. Decide: OTA or build
 
