@@ -40,7 +40,7 @@ EAS builds cost credits. The owner approves each build and each submit.
 
 - Profiles in `packages/mobile/eas.json`: `development`, `preview`, `staging`, `production`, `qa-sim`, `e2e-test`. `appVersionSource` is `remote`. The `staging` and `production` profiles increment the build number themselves.
 - `submit.production` targets the Android `internal` track as a draft. It also holds the iOS App Store Connect app id.
-- For one build, put `FESTIE_APPLE_SIGNIN` and `GOOGLE_IOS_URL_SCHEME` in the `env` block of that build profile in `packages/mobile/eas.json`, then revert the edit. Never create them as EAS environment variables: `ota.sh` and `mobile-ota.yml` publish with an `--environment` taken from the branch (`production` to `production`; `staging` and `preview` to `preview`), so they would reach OTAs for binaries that lack the URL scheme. Do not commit a secret value.
+- For one build, put `FESTIE_APPLE_SIGNIN` and `GOOGLE_IOS_URL_SCHEME` in the `env` block of that build profile in `packages/mobile/eas.json`, then revert the edit. Set `FESTIE_LIVE_ACTIVITY=1` in the same block to build the widget extension. Without it the build has no widget or Live Activity, and every later OTA must pass the same value. Never create the sign-in variables as EAS environment variables: `ota.sh` and `mobile-ota.yml` publish with an `--environment` taken from the branch (`production` to `production`; `staging` and `preview` to `preview`), so they would reach OTAs for binaries that lack the URL scheme. Do not commit a secret value.
 - iOS without a Mac: see `docs/runbooks/ios-testing.md`.
 
 ## 6. Listing and privacy sources

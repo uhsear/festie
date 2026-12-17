@@ -56,7 +56,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `stores.crews.getMember + 403 'Not a crew member'` | `routes/crew-polls.ts:48` | Current hand-rolled membership gate; follow this shape. | `routes/crew-polls.ts:48` |
+| `crewMembership(deps)` | `lib/app-context/session.ts:83` | Route middleware for one crew. Calls `stores.crews.getMember`, sends 403 'Not a crew member' and sets `req.membership`. Mount after userAuth and validateParams(crewIdParams). Build it once per route file, as `crewMember`. | `routes/crew-polls.ts:38` |
 | `resolveCrewOwnership` | `routes/crews.ts:94` | Loads a crew, sends 404 if it is missing and 403 unless the caller owns it. Local to routes/crews.ts. | `routes/crew-invites.ts:26` |
 
 ## Add an admin or festival-scoped admin route
@@ -115,7 +115,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `createSocketEmitter (crewExpenseAdded and siblings)` | `lib/emitter.ts:84` | Central broadcast layer that stamps _v and batches profile events; crew helpers at :377-390. Add new crew/festival events here, not inline in a route. | `routes/expenses.ts:135` |
 | `ServerToClientEvents typed event map` | `packages/shared/src/types/socket-events.ts:275` | Names every server-to-client event and its payload type; add the event and payload interface here first. | `packages/shared/src/hooks/useCrewRealtime.ts` |
 | `route* pure routers (crewEventRouter)` | `packages/shared/src/realtime/crewEventRouter.ts:289` | Turns a raw payload into an intent after the active-crew guard; add a routeX plus an intent type per event. | `packages/shared/src/hooks/useCrewRealtime.ts:31` |
-| `CrewRealtimeSink and createStoreSink` | `packages/shared/src/realtime/crewRealtimeSink.ts:62` | Destination seam; implement the new method in the store sink (mobile, createStoreSink at :115) and the query sink (web). | `packages/mobile/hooks/useRealtimeSync.ts:71` |
+| `CrewRealtimeSink and createStoreSink` | `packages/shared/src/realtime/crewRealtimeSink.ts:63` | Destination seam; implement the new method in the store sink (mobile, createStoreSink at :115) and the query sink (web). | `packages/mobile/hooks/useRealtimeSync.ts:71` |
 | `useCrewRealtime` | `packages/shared/src/hooks/useCrewRealtime.ts:84` | Registers all crew:*, location:* and sos:* listeners, owns join:crew/leave:crew and the reconnect resync. | `packages/mobile/hooks/useRealtimeSync.ts:72` |
 
 ## Connect a socket, resync on reconnect or revoke access
@@ -129,7 +129,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `RECONNECT_FESTIVAL_RELOAD_GAP_MS pattern` | `packages/shared/src/hooks/useRealtimeSync.ts:19` | Profiles and crews reload on every reconnect; the full festival reloads only after a 60 s gap. Web and mobile both get it through useRealtimeStoreSync. | `packages/shared/src/hooks/useRealtimeSync.ts:214` |
 | `removeProfileSockets / removeFestivalSockets / disconnectUserSockets` | `lib/presence.ts:337` | Server-side socket revocation helpers for festival presence and sessions. | `routes/profiles.ts:19` |
 | `useRevocationRealtime and applyCrewAccessRevoked` | `packages/shared/src/hooks/useRevocationRealtime.ts:46` | Handles session:revoked, crew:access-revoked, crew:member-kicked; the caller supplies only navigation or toast. | `packages/web/src/hooks/useRealtimeSync.ts:65` |
-| `useLiveLocationPublisher` | `packages/shared/src/hooks/useLiveLocationPublisher.ts:99` | Emits location:share/update/stop on the shared socket with ack handling. | `packages/shared/src/hooks/useLiveShareSession.ts:37` |
+| `useLiveLocationPublisher` | `packages/shared/src/hooks/useLiveLocationPublisher.ts:98` | Emits location:share/update/stop on the shared socket with ack handling. | `packages/shared/src/hooks/useLiveShareSession.ts:37` |
 
 ## Queue an offline write
 
@@ -140,7 +140,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `canQueueOnEdgeError` | `packages/shared/src/services/errors.ts:109` | Decides whether a mutation that got a Cloudflare edge 5xx may be queued (POST only if the origin certainly did not run it). | `packages/shared/src/services/api.ts:4` |
 | `Idempotency-Key header and createIdempotencyMiddleware` | `lib/idempotency-middleware.ts:43` | Mounted on /api/v1. The server caches the JSON response per principal and key within IDEMPOTENCY_TTL and replays it; 5xx is never cached. | `packages/shared/src/services/offlineQueue.ts:60` |
 | `drainQueue (native)` | `packages/shared/src/services/offlineQueue.ts:504` | Oldest-first, re-entrancy-guarded replay with no-silent-drops handling. | `packages/mobile/components/OfflineBanner.tsx:57` |
-| `useOfflineQueueBridge (web) / window.__festieQueue` | `packages/web/src/hooks/useOfflineQueueBridge.ts:31` | Installs the web IndexedDB queue bridge and drains on mount and on the online event. | `packages/shared/src/services/api.ts` |
+| `useOfflineQueueBridge (web) / window.__festieQueue` | `packages/web/src/hooks/useOfflineQueueBridge.ts:31` | Installs the web IndexedDB queue bridge and drains on mount and on the online event. | `packages/shared/src/services/api.ts:228` |
 | `registerCreateReconciler and extractRealId` | `packages/shared/src/services/offlineQueue.ts:395` | Swaps the optimistic placeholder for the server entity after a replayed POST; extractRealId reads the id from envelopes. | `packages/shared/src/stores/crewStore.ts:2164` |
 | `surfaceFailedSync, hydrateFailedSync, retryFailed` | `packages/shared/src/services/offlineQueue.ts:186` | Persists failed items so they survive a restart and supports retry or dismiss; retryFailed (:467) re-enqueues and drains. | `packages/mobile/components/OfflineBanner.tsx:41` |
 | `parseRetryAfterMs, isEdgeUnavailable` | `packages/shared/src/services/errors.ts:25` | Shared retry vocabulary; isEdgeUnavailable at :99. MAX_RETRIES is exported from errors.ts:117 and re-exported by offlineQueue.ts:40. MAX_QUEUE_AGE_MS is exported from offlineQueue.ts:38. | `packages/shared/src/hooks/useCrewSections.ts:3` |
@@ -164,7 +164,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `zonedWallTimeToMs (backend)` | `lib/time-zone.ts:25` | Backend mirror taking year, month, day, hour, minute, zone; returns NaN on bad input. No parity test yet. | `lib/reminder-scheduler.ts:125` |
 | `festivalStartMinutes / setMinuteRange` | `packages/shared/src/utils/setStatus.ts:13` | Minutes from the logical day midnight; starts before 06:00 count as after midnight and ends roll forward. | `packages/web/src/components/features/TimelineGrid.tsx:4` |
 | `FESTIVAL_DAY_START_HOUR / startsAfterMidnight` | `packages/shared/src/utils/setStatus.ts:6` | The 06:00 day boundary constant and an after-midnight test for a start time. | `packages/web/src/components/admin/SetEditor.tsx:19` |
-| `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts:73` | Backend mirror, parity-tested against shared in tests/time-zone.test.ts. | `lib/festival-page.ts:76` |
+| `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts:59` | Backend mirror, parity-tested against shared in tests/time-zone.test.ts. | `lib/festival-page.ts:76` |
 | `getSetTimeBounds / isSetScheduled / isAfterMidnight` | `packages/shared/src/utils/setStatus.ts:184` | Epoch bounds for a set from its day and zone; checks the set dayIndex is a real day. | `packages/web/src/components/crew/SchedulePollComposer.tsx:8` |
 | `logicalDayIndexAt` | `packages/shared/src/utils/dayOf.ts:75` | Index of the logical festival day that holds a given instant in the festival zone. | `packages/web/src/components/layout/SubHeader.tsx:18` |
 | `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts:63` | Set start epoch in the festival zone with the 06:00 next-day rule. | `lib/reminder-scheduler.ts:115` |
@@ -293,7 +293,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `cn` | `packages/web/src/lib/utils.ts` | tailwind-merge class helper used by all ui/ components. | `packages/web/src/components/ui/Switch.tsx` |
+| `cn` | `packages/web/src/lib/utils.ts:3` | tailwind-merge class helper used by all ui/ components. | `packages/web/src/components/ui/Switch.tsx:1` |
 | `downloadExport` | `packages/web/src/lib/downloadExport.ts` | Saves the account export JSON. | `packages/web/src/components/account/DataExportSection.tsx:6` |
 | `ScrollRow / useScrollFade` | `packages/web/src/components/ui/ScrollRow.tsx` | Horizontal chip row that scrolls when it overflows. It shows an edge fade and a chevron on each side with hidden chips, and scrolls the pressed chip into view. | `packages/web/src/components/layout/SubHeader.tsx` |
 
@@ -318,7 +318,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `iconSize / MAX_FONT_SCALE / useLargeText` | `packages/mobile/hooks/useTokens.ts` | The icon-size scale, the font-scale cap, and a large-text flag. Use these instead of literals. | `packages/mobile/components/AnnouncementBanner.tsx:9` |
 | `inkOnFill` | `packages/mobile/lib/inkOnFill.ts` | Picks the higher-contrast ink between two colours for a solid fill. | `packages/mobile/components/Button.tsx:138` |
 | `ensureStageTextContrast` | `packages/mobile/lib/stageTextContrast.ts` | Shifts a server-supplied stage colour to at least 4.6:1 on the sheet background, for use as text. | `packages/mobile/app/set/[setId].tsx:289` |
-| `shared colour maths` | `packages/shared/src/utils/contrast.ts` | parseHex, toHex, relativeLuminance, srgbToLinear, linearToSrgb and ensureWhiteContrast. The home for WCAG colour maths; contrastRatio still has copies in packages/mobile/lib/inkOnFill.ts and packages/shared/src/utils/lockscreenModel.ts. | `packages/mobile/lib/inkOnFill.ts` |
+| `shared colour maths` | `packages/shared/src/utils/contrast.ts` | parseHex, toHex, relativeLuminance, srgbToLinear, linearToSrgb and ensureWhiteContrast. The home for WCAG colour maths; contrastRatio still has copies in packages/mobile/lib/inkOnFill.ts and packages/shared/src/utils/lockscreenModel.ts. | `packages/mobile/lib/inkOnFill.ts:1` |
 | `@festie/shared/tokens` | `packages/shared/src/tokens/index.ts` | colors, colorsDaylight, spacing, radii, typography, motion and buttons tokens, shared by web and mobile. | `packages/mobile/hooks/useTokens.ts:14` |
 | `CONCEPT_IONICON` | `packages/mobile/lib/conceptIcons.ts` | Ionicons for each shared ConceptIconKey. The web twin uses Lucide. | `packages/mobile/components/CrewMeetingPoints.tsx:555` |
 | `EXPENSE_IONICON / RATING_IONICON / priorityIconName` | `packages/mobile/lib/expenseIcon.ts, ratingIcon.ts, prioritySymbol.ts` | Mobile Ionicons mapping for expense categories, ratings and priorities. | `packages/mobile/components/CrewExpenses.tsx:737` |
@@ -351,7 +351,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `createFestivalPlanner boot helpers: startServer, ensureTestSchema, truncateAllTables, seedTestData, createFestivalFixture` | `tests/_integration-helpers.ts:74` | Boots the app on port 0 against TEST_DATABASE_URL with a seeded two-set fixture and returns { baseUrl, planner, request, close }; exits the process unless the database URL contains _test. Use the local test database, never production. | `tests/integration-festivals.test.ts:8` |
-| `ensureTestSchema(databaseUrl)` | `tests/_test-schema.ts:20` | Runs the migrations once per URL and throws unless the database name ends in _test. | `tests/account-lifecycle.test.ts` |
+| `ensureTestSchema(databaseUrl)` | `tests/_test-schema.ts:43` | Runs the migrations once per URL and throws unless the database name ends in _test. | `tests/account-lifecycle.test.ts:79` |
 | `markTrustedMutation(requestBuilder) and TRUSTED_MUTATION_HEADER` | `tests/_integration-helpers.ts:240` | Adds the x-festie-request header that mutating routes require. | `tests/integration-auth.test.ts:17` |
 | `connectSocket, waitForEvent` | `tests/_integration-helpers.ts:226` | Opens a socket.io client against a started server and awaits one matching event with a timeout. | `tests/draft-leak.test.ts:153` |
 | `startArtistServer, seedFestival, createArtist, setRow, festivalRow, formBody, dropFestivalCache, withPool, skip` | `tests/_artist-helpers.ts:93` | Seeds a typed festival with days and sets, boots the artist API server and reads rows back; exports the DB skip flag and a short-lived pool. | `tests/artists-routes.test.ts:8` |
@@ -368,7 +368,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `makeFakeRedis()` | `tests/_fake-redis.ts:9` | In-memory ioredis stand-in for strings, sorted sets, hashes (no hdel) and multi().exec(); TTLs are recorded, not enforced. | `tests/battery-low.test.ts:12` |
-| `per-file makeDeps(overrides) pattern with node:test mock.fn stores, makeIo(), noopLog` | `tests/crew-members.test.ts:53` | Builds the deps object a route module factory takes; copy the structure, not the file. | `tests/crew-members.test.ts:53` |
+| `per-file makeDeps(overrides) pattern with node:test mock.fn stores, makeIo(), noopLog` | `tests/crew-members.test.ts:49` | Builds the deps object a route module factory takes; copy the structure, not the file. | `tests/crew-members.test.ts:53` |
 | `makeTempDir, writeStub, stubEnv, runScript, startScript, hasCommand` | `tests/_backup-stubs.ts:20` | Creates a temp bin directory with stub commands and runs the script with PATH pointing to it. | `tests/backup-pg-lock.test.ts:5` |
 
 ## Add a web, shared or mobile unit test
@@ -378,7 +378,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `pickInsightFixture, lockscreen fixture` | `packages/shared/src/utils/pickInsight.fixture.ts:4` | Typed fixture objects imported by shared and web tests as @festie/shared/utils/pickInsight.fixture. | `packages/web/src/components/admin/FestivalPickInsight.test.tsx:7` |
 | `web test-setup.ts global stubs and the toBeAccessible matcher` | `packages/web/src/test-setup.ts:1` | Loads jest-dom, registers sa11y toBeAccessible and stubs browser APIs jsdom lacks. | `packages/web/src/components/ui/Button.a11y.test.tsx:21` |
 | `QueryClientProvider wrapper with retry:false (per-file renderX helper)` | `packages/web/src/components/crew/PollsTab.test.tsx:94` | Renders the component inside a fresh QueryClient with retries off. Copy this form until a shared helper exists. | `packages/web/src/components/crew/PollsTab.test.tsx:94` |
-| `makeSet(overrides) FestivalSet factory (per-file)` | `packages/shared/src/utils/conflicts.test.ts:5` | Returns a valid FestivalSet with default 14:00-15:00 times and fixed timestamps. Copy it until a shared factory exists. | `packages/shared/src/utils/conflicts.test.ts:19` |
+| `makeSet(overrides) FestivalSet factory (per-file)` | `packages/shared/src/utils/conflicts.test.ts:6` | Returns a valid FestivalSet with default 14:00-15:00 times and fixed timestamps. Copy it until a shared factory exists. | `packages/shared/src/utils/conflicts.test.ts:19` |
 | `raw-colour-guard with raw-colour-allowlist.json` | `packages/mobile/__tests__/raw-colour-guard.test.ts:32` | Scans mobile source files for raw colour literals against an allowlist; the model for a repo-scanning guard test. | `packages/mobile/__tests__/raw-colour-guard.test.ts:33` |
 | `Existing socket and queue test suites to copy fixtures from` | `packages/shared/src/hooks/useCrewRealtime.test.ts:1` | Fake-socket patterns for hooks; see also services/__tests__/socket.test.ts, offlineQueue.test.ts, apiOffline.test.ts, web hooks/useRealtimeSync.test.ts and tests/middleware.test.ts. | `packages/web/src/hooks/useRealtimeSync.test.ts:1` |
 
@@ -386,7 +386,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `Playwright fixtures: resolveTestDatabaseUrl, seeded fest-1/fest-2, app fixture` | `tests/e2e/fixtures.ts:36` | Seeds a deterministic two-festival database and provides the app fixture for specs. | `tests/e2e/festival-planner.spec.ts:1` |
+| `Playwright fixtures: resolveTestDatabaseUrl, seeded fest-1/fest-2, app fixture` | `tests/e2e/fixtures.ts:91` | Seeds a deterministic two-festival database and provides the app fixture for specs. | `tests/e2e/festival-planner.spec.ts:1` |
 
 ## Guard route security in tests
 
