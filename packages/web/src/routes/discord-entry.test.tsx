@@ -114,6 +114,14 @@ describe('/discord/link', () => {
     expect(mockStartLink).not.toHaveBeenCalled();
   });
 
+  it('discloses the festie role next to the Link Discord button', async () => {
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    renderWithQueryClient(<DiscordLinkPage />);
+    const button = await screen.findByRole('button', { name: 'Link Discord' });
+    const notice = screen.getByText('Linking gives you the festie role in party favors.');
+    expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('sends a persisted user with a dead session to sign in instead of failing with 401s', async () => {
     useAuthStore.setState({ sessionChecked: false });
     mockCheckSession.mockImplementation(async () => {

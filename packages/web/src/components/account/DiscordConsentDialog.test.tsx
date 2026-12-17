@@ -19,7 +19,28 @@ describe('DiscordConsentDialog', () => {
     expect(screen.getByText(DISCORD_COPY.consentBody)).toBeInTheDocument();
     expect(DISCORD_COPY.consentBody).toBe(DISCORD_COPY.shareRowHelp);
     expect(screen.getByRole('button', { name: 'Allow' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "Don't allow" })).toBeInTheDocument();
+  });
+
+  it('tells the user how to withdraw, that posted comparisons stay, and who can see them', () => {
+    render(<DiscordConsentDialog open onDone={vi.fn()} />);
+    expect(DISCORD_COPY.consentBody).toContain('Everyone in the server can see a comparison.');
+    expect(DISCORD_COPY.consentBody).toContain('You can turn this off any time in More › Privacy and sharing.');
+    expect(DISCORD_COPY.consentBody).toContain('Comparisons already posted stay in Discord.');
+    expect(DISCORD_COPY.consentBody).toContain("People you blocked in Festie can't run /clash with you, but they can still read comparisons others post.");
+  });
+
+  it('discloses the festie role', () => {
+    render(<DiscordConsentDialog open onDone={vi.fn()} />);
+    expect(screen.getByText('Linking gives you the festie role in party favors.')).toBeInTheDocument();
+  });
+
+  it('offers Allow and Don\'t allow as the same button, with the same size and look', () => {
+    render(<DiscordConsentDialog open onDone={vi.fn()} />);
+    const allow = screen.getByRole('button', { name: 'Allow' });
+    const deny = screen.getByRole('button', { name: "Don't allow" });
+    expect(allow.className).toBe(deny.className);
+    expect(allow.tagName).toBe(deny.tagName);
   });
 
   it('Allow saves enabled=true, then finishes', async () => {
@@ -31,10 +52,10 @@ describe('DiscordConsentDialog', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   });
 
-  it('Not now saves nothing', async () => {
+  it("Don't allow saves nothing", async () => {
     const onDone = vi.fn();
     render(<DiscordConsentDialog open onDone={onDone} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await userEvent.click(screen.getByRole('button', { name: "Don't allow" }));
     expect(setEnabled).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledTimes(1);
   });

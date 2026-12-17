@@ -199,9 +199,9 @@ describe('/login/discord', () => {
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/account' }));
     });
 
-    it('Not now leaves sharing off and goes on', async () => {
+    it("Don't allow leaves sharing off and goes on", async () => {
       visit({ code: CODE });
-      await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+      await userEvent.click(await screen.findByRole('button', { name: "Don't allow" }));
       expect(setEnabled).not.toHaveBeenCalled();
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/account' }));
     });

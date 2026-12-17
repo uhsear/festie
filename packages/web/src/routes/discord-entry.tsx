@@ -161,6 +161,7 @@ export function DiscordLinkPage() {
           ) : (
             <>
               {error && <p role="alert" className="mb-3 text-[var(--color-text-danger)] text-[length:var(--font-size-14)]">{error}</p>}
+              <p className="mb-3 text-sm text-text-secondary">{DISCORD_COPY.roleNotice}</p>
               <Button variant="primary" fullWidth isLoading={busy} disabled={!verified || discord.state !== 'on'} onClick={() => void link()}>
                 {DISCORD_COPY.link}
               </Button>

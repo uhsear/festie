@@ -3,7 +3,6 @@ import { Text } from 'react-native';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { setDiscordSharing } from '@festie/shared/services/discordSharing';
 import { useUIStore } from '@festie/shared/stores';
-import AppPressable from './AppPressable';
 import Button from './Button';
 import DialogShell from './DialogShell';
 import { closeDiscordConsent, notifyDiscordSharingChanged, useDiscordConsentOpen } from '../lib/discordConsent';
@@ -35,16 +34,10 @@ export default function DiscordConsentHost() {
         {DISCORD_MOBILE_COPY.consentTitle}
       </Text>
       <Text style={styles.body}>{DISCORD_MOBILE_COPY.consentBody}</Text>
-      <Button label={DISCORD_MOBILE_COPY.consentAllow} loading={busy} onPress={() => void allow()} />
-      <AppPressable
-        style={styles.notNow}
-        onPress={closeDiscordConsent}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel={DISCORD_MOBILE_COPY.consentNotNow}
-      >
-        <Text style={styles.notNowText}>{DISCORD_MOBILE_COPY.consentNotNow}</Text>
-      </AppPressable>
+      <Text style={styles.body}>{DISCORD_MOBILE_COPY.roleNotice}</Text>
+      {/* Both choices are the same Button at the same size and variant, so neither one is pushed. */}
+      <Button variant="secondary" label={DISCORD_MOBILE_COPY.consentAllow} loading={busy} onPress={() => void allow()} />
+      <Button variant="secondary" label={DISCORD_MOBILE_COPY.consentDeny} disabled={busy} onPress={closeDiscordConsent} />
     </DialogShell>
   );
 }
@@ -62,6 +55,4 @@ const useStyles = makeStyles((t) => ({
   content: { gap: t.spacing[3] },
   title: { ...typeStyle('title'), color: t.colors.text.primary },
   body: { ...typeStyle('body'), color: t.colors.text.secondary },
-  notNow: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  notNowText: { ...typeStyle('label', 600), color: t.colors.text.primary },
 }));

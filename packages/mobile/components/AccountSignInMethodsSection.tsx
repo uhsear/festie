@@ -196,15 +196,18 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
             {offlineMode ? (
               <Text style={styles.rowHint}>{ACCOUNT_COPY.offlineHint}</Text>
             ) : p === 'discord' ? (
-              <Button
-                label={DISCORD_MOBILE_COPY.link}
-                variant="utility"
-                icon="logo-discord"
-                loading={discordBusy}
-                disabled={discordBusy}
-                onPress={() => void linkDiscord()}
-                accessibilityLabel={DISCORD_MOBILE_COPY.link}
-              />
+              <>
+                <Text style={styles.rowHint}>{DISCORD_MOBILE_COPY.roleNotice}</Text>
+                <Button
+                  label={DISCORD_MOBILE_COPY.link}
+                  variant="utility"
+                  icon="logo-discord"
+                  loading={discordBusy}
+                  disabled={discordBusy}
+                  onPress={() => void linkDiscord()}
+                  accessibilityLabel={DISCORD_MOBILE_COPY.link}
+                />
+              </>
             ) : (
               <ProviderButtons mode="link" only={[p]} onCredential={link} />
             )}

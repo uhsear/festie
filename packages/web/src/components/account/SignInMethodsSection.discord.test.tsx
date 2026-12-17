@@ -54,6 +54,7 @@ describe('SignInMethodsSection with Discord', () => {
     mockList.mockResolvedValue({ hasPassword: true, identities: [google] });
     renderWithQueryClient(<SignInMethodsSection />);
     expect(await screen.findByText('buttons-link-discord')).toBeInTheDocument();
+    expect(screen.getByText('Linking gives you the festie role in party favors.')).toBeInTheDocument();
     expect(screen.queryByText('Share my picks in Discord')).not.toBeInTheDocument();
     expect(apiGet).not.toHaveBeenCalled();
   });
@@ -73,6 +74,7 @@ describe('SignInMethodsSection with Discord', () => {
     expect(screen.getByText(/Anyone in the party favors Discord server who linked Discord in Festie/)).toBeInTheDocument();
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/account/discord-sharing'));
     expect(screen.getByRole('switch', { name: 'Share my picks in Discord' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByText('Linking gives you the festie role in party favors.')).not.toBeInTheDocument();
   });
 
   it('turning the switch on PUTs enabled=true', async () => {

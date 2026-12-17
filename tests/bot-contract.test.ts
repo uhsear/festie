@@ -183,7 +183,7 @@ describe('bot contract: public festival endpoints and bot API (database)', { con
     assert.equal(res.headers['cache-control'], 'no-store');
     const data = res.body.data;
     assert.deepEqual(Object.keys(data).sort(), ['callerStatus', 'festivalId', 'users']);
-    assert.ok(['ok', 'not_linked'].includes(data.callerStatus));
+    assert.equal(data.callerStatus, 'ok');
     assert.equal(data.users.length, 3);
     assert.deepEqual(data.users.map((u: any) => u.discordId), [A, B, C], 'same order as requested');
     for (const user of data.users) {
@@ -193,6 +193,17 @@ describe('bot contract: public festival endpoints and bot API (database)', { con
     }
     assert.deepEqual(data.users[1].picks, { [sets[0]!]: 'want-to-see', [sets[1]!]: 'maybe', [sets[2]!]: 'must' });
     assert.equal(data.users[2].status, 'not_linked');
+
+    // callerStatus has three values. A linked caller who does not share gets not_sharing, and no target carries picks.
+    // The bot must handle this value: it is new with the symmetric /clash rule.
+    await pool.query("UPDATE users SET share_picks_discord = false WHERE id = (SELECT user_id FROM user_identities WHERE provider = 'discord' AND subject = $1)", [A]);
+    const closed = await bot(s, `/picks?${query.toString()}`);
+    assert.equal(closed.status, 200);
+    assert.deepEqual(Object.keys(closed.body.data).sort(), ['callerStatus', 'festivalId', 'users']);
+    assert.equal(closed.body.data.callerStatus, 'not_sharing');
+    assert.deepEqual(closed.body.data.users.map((u: any) => [u.discordId, u.status, 'picks' in u]), [[A, 'not_sharing', false], [B, 'not_sharing', false], [C, 'not_linked', false]]);
+    const unlinked = await bot(s, `/picks?${new URLSearchParams({ festivalId: 'fest-1', discordIds: `${A},${B}`, callerDiscordId: C }).toString()}`);
+    assert.equal(unlinked.body.data.callerStatus, 'not_linked');
   });
 
   test('bot routes: failures keep the envelope (data null, error.message) with 400, 401, 404 and 403', async () => {

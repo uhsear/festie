@@ -5,7 +5,7 @@
 /**
  * Bot API for the Festie Discord bot, mounted at /api/v1/bot. Service-to-service only.
  * GET /discord-links  - every active Discord link and its picks-sharing consent (role sync)
- * GET /picks          - picks of 2 to 5 Discord ids at one festival (/clash)
+ * GET /picks          - picks of 2 to 5 Discord ids at one festival (/clash); answered only for a caller who shares
  *
  * Every request must come from loopback with no proxy headers (as GET /internal/metrics-json does) and carry
  * X-Festie-Bot-Key. Only the SHA-256 of the key is configured (DISCORD_BOT_API_KEY_SHA256). With no valid
@@ -17,6 +17,7 @@ import type { NextFunction, Request, Response, Router } from 'express';
 import type { RouteDeps } from '../lib/types';
 
 type PickStatus = 'ok' | 'not_linked' | 'not_sharing' | 'no_profile';
+type CallerStatus = 'ok' | 'not_linked' | 'not_sharing';
 
 export default function createBotRoutes(deps: RouteDeps): Router {
   const { express, log, stores, config, rateLimit, validateQuery, schemas, sendSuccess, sendError, ErrorCodes, setNoStore } = deps;
@@ -76,14 +77,16 @@ export default function createBotRoutes(deps: RouteDeps): Router {
       const byId = new Map(rows.map((r) => [r.discordId, r]));
       const caller = byId.get(callerDiscordId);
       const callerLinked = Boolean(caller?.active);
-      // Only a linked caller gets picks. Festie blocks are applied for that caller's Festie user.
-      const blockers = new Set<string>(callerLinked ? await stores.moderation.blockerIds(caller!.userId) : []);
+      // Consent is reciprocal: only a caller who linked Discord and shares their own picks sees anyone's.
+      // Festie blocks are applied for that caller's Festie user.
+      const callerSharing = callerLinked && caller!.sharePicks;
+      const blockers = new Set<string>(callerSharing ? await stores.moderation.blockerIds(caller!.userId) : []);
 
       const status = (discordId: string): PickStatus => {
         const row = byId.get(discordId);
         if (!row || !row.active) return 'not_linked';
-        // An unlinked caller sees nobody's picks, so no target is ok: ok always comes with picks.
-        if (!callerLinked || !row.sharePicks || blockers.has(row.userId)) return 'not_sharing';
+        // A caller who is not linked or not sharing sees nobody's picks, so no target is ok: ok always comes with picks.
+        if (!callerSharing || !row.sharePicks || blockers.has(row.userId)) return 'not_sharing';
         return row.profileId ? 'ok' : 'no_profile';
       };
       const statuses = discordIds.map((discordId) => ({ discordId, status: status(discordId) }));
@@ -95,8 +98,9 @@ export default function createBotRoutes(deps: RouteDeps): Router {
           ? { discordId, status: s, picks: picks[byId.get(discordId)!.profileId as string] ?? {} }
           : { discordId, status: s },
       );
-      log.info('bot:picks', { requested: discordIds.length, ok: okProfiles.length, callerLinked });
-      return sendSuccess(res, { festivalId, callerStatus: callerLinked ? 'ok' : 'not_linked', users });
+      const callerStatus: CallerStatus = !callerLinked ? 'not_linked' : callerSharing ? 'ok' : 'not_sharing';
+      log.info('bot:picks', { requested: discordIds.length, ok: okProfiles.length, callerStatus });
+      return sendSuccess(res, { festivalId, callerStatus, users });
     } catch (error) {
       log.error('bot picks failed', { error: (error as Error).message });
       return sendError(res, 500, 'Failed to load picks', ErrorCodes.INTERNAL_ERROR);
