@@ -19,8 +19,8 @@ How to ship the Expo app in `packages/mobile`: when an over-the-air (OTA) update
 
 ## 3. Ship an OTA
 
-1. Run the `mobile-ota.yml` workflow with inputs `branch=staging` and a `message`. The workflow also accepts `platform` (default `all`) and `crash_threshold`. It takes `FESTIE_APPLE_SIGNIN` and `GOOGLE_IOS_URL_SCHEME` from the repository secrets and runs `bash ota.sh --check`. That check blocks an update that would hide Apple or Google sign-in.
-2. To publish from your own shell instead, set both variables in that shell, then run `bash packages/mobile/ota.sh --check` and `bash packages/mobile/ota.sh <branch> "<message>"`. Never set them in the EAS environment: `ota.sh` explains why.
+1. Run the `mobile-ota.yml` workflow with inputs `branch=staging` and a `message`. The workflow also accepts `platform` (default `all`) and `crash_threshold`. It sets `FESTIE_APPLE_SIGNIN` to `1` itself, takes `GOOGLE_IOS_URL_SCHEME` and `EXPO_PUBLIC_SENTRY_DSN` from the repository secrets, takes `FESTIE_LIVE_ACTIVITY` from the repository variable of the same name, and runs `bash ota.sh --check`. That check blocks an update that would hide Apple or Google sign-in. It also fails unless `FESTIE_LIVE_ACTIVITY` is exactly `0` or `1`, because `app.config.js` bakes `extra.liveActivity` into the update. Set the variable to `1` when the installed native build has the widget extension, and to `0` otherwise. The workflow inlines the Sentry DSN into the bundle, so an update that is published without it ships with Sentry off.
+2. To publish from your own shell instead, set `FESTIE_APPLE_SIGNIN=1`, `GOOGLE_IOS_URL_SCHEME`, `FESTIE_LIVE_ACTIVITY` (`0` or `1`, to match the native build) and `EXPO_PUBLIC_SENTRY_DSN` in that shell, then run `bash packages/mobile/ota.sh --check` and `bash packages/mobile/ota.sh <branch> "<message>"`. Never set them in the EAS environment: `ota.sh` explains why.
 3. Check the update on a staging-channel build (the `staging` profile in `packages/mobile/eas.json`).
 4. Promote with `eas update:republish --source-branch staging --destination-branch production`. This republishes the same bundle. The header of `mobile-ota.yml` has the full commands.
 
