@@ -21,6 +21,8 @@ import { schemas as realSchemas } from '../lib/schemas.js';
 
 // ── Shared mock helpers ────────────────────────────────────────────────
 
+const festivalMapOf = (festivals: any[]) => new Map(festivals.map((festival) => [festival.id, festival]));
+
 function makeMockDeps(overrides: any = {}) {
   const deps = {
     express,
@@ -210,6 +212,7 @@ function makeMockDeps(overrides: any = {}) {
 
     // festivals.js deps
     getFestivals: mock.fn(async () => []),
+    getFestivalMap: mock.fn(async () => new Map()),
     getFestivalById: mock.fn(async () => null),
     validateFestivalIssues: mock.fn(() => []),
     publishChecklist: mock.fn(() => []),
@@ -1492,10 +1495,10 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
   describe('GET /', () => {
     test('returns list of festivals', async () => {
       const deps = makeMockDeps({
-        getFestivals: mock.fn(async () => [
+        getFestivalMap: mock.fn(async () => festivalMapOf([
           { id: 'f-1', name: 'Fest One', location: 'Here', stages: [1, 2], days: [1], createdAt: '2026-01-01', publishedAt: '2026-01-01T00:00:00.000Z' },
           { id: 'f-2', name: 'Fest Two', location: 'There', stages: [], days: [1, 2, 3], createdAt: '2026-01-02', publishedAt: '2026-01-01T00:00:00.000Z' },
-        ]),
+        ])),
       });
       const router = createFestivalsRoutes(deps);
       const app = createApp(router);
@@ -1511,8 +1514,9 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
 
     test('returns 304 for matching ETag', async () => {
       const festivals = [{ id: 'f-1', name: 'Fest', location: 'Here', stages: [], days: [], createdAt: '2026-01-01', publishedAt: '2026-01-01T00:00:00.000Z' }];
+      const festivalMap = festivalMapOf(festivals);
       const deps = makeMockDeps({
-        getFestivals: mock.fn(async () => festivals),
+        getFestivalMap: mock.fn(async () => festivalMap),
       });
       const router = createFestivalsRoutes(deps);
       const app = createApp(router);
@@ -1529,10 +1533,10 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
 
     test('lists drafts for admins only, and keeps the public item shape', async () => {
       const deps = makeMockDeps({
-        getFestivals: mock.fn(async () => [
+        getFestivalMap: mock.fn(async () => festivalMapOf([
           { id: 'f-pub', name: 'Live', location: '', stages: [], days: [], updatedAt: '2026-01-02', publishedAt: '2026-01-01' },
           { id: 'f-draft', name: 'Draft', location: '', stages: [], days: [], updatedAt: '2026-01-03', publishedAt: null },
-        ]),
+        ])),
       });
       const router = createFestivalsRoutes(deps);
 
@@ -1551,7 +1555,7 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
 
     test('returns 500 on internal error', async () => {
       const deps = makeMockDeps({
-        getFestivals: mock.fn(async () => {
+        getFestivalMap: mock.fn(async () => {
           throw new Error('db down');
         }),
       });
@@ -2327,14 +2331,13 @@ describe('routes/festivals.js — read routes (characterisation)', () => {
   });
 
   test('the list item shape, and the list cache that writers clear through deps', async () => {
-    let name = 'Before';
+    const festival = {
+      id: 'f-1', name: 'Before', location: 'Here', stages: [{}], days: [{ date: '2026-03-02', sets: [] }, { date: '2026-03-01', sets: [] }],
+      timeZone: 'America/New_York', slug: 'fest', seriesId: 's-1', updatedAt: '2026-01-02', publishedAt: '2026-01-01',
+    };
+    const festivalMap = festivalMapOf([festival]);
     const deps = makeMockDeps({
-      getFestivals: mock.fn(async () => [
-        {
-          id: 'f-1', name, location: 'Here', stages: [{}], days: [{ date: '2026-03-02', sets: [] }, { date: '2026-03-01', sets: [] }],
-          timeZone: 'America/New_York', slug: 'fest', seriesId: 's-1', updatedAt: '2026-01-02', publishedAt: '2026-01-01',
-        },
-      ]),
+      getFestivalMap: mock.fn(async () => festivalMap),
     });
     const app = createApp(createFestivalsRoutes(deps));
 
@@ -2346,8 +2349,8 @@ describe('routes/festivals.js — read routes (characterisation)', () => {
         startDate: '2026-03-01', endDate: '2026-03-02', timeZone: 'America/New_York', slug: 'fest',
       },
     ]);
-    // Same version string, new content: the cache serves the old list until a writer clears it.
-    name = 'After';
+    // Same festival map, new content: the cache serves the old list until a writer clears it.
+    festival.name = 'After';
     assert.equal((await request(app).get('/')).body.data[0].name, 'Before');
     assert.equal(typeof deps.invalidateFestivalListCache, 'function');
     deps.invalidateFestivalListCache();
@@ -2355,13 +2358,14 @@ describe('routes/festivals.js — read routes (characterisation)', () => {
   });
 
   test('a festival create clears the list cache', async () => {
-    let name = 'Before';
+    const festival = { id: 'f-1', name: 'Before', location: '', stages: [], days: [], updatedAt: '2026-01-02', publishedAt: '2026-01-01' };
+    const festivalMap = festivalMapOf([festival]);
     const deps = makeMockDeps({
-      getFestivals: mock.fn(async () => [{ id: 'f-1', name, location: '', stages: [], days: [], updatedAt: '2026-01-02', publishedAt: '2026-01-01' }]),
+      getFestivalMap: mock.fn(async () => festivalMap),
     });
     const app = createAdminApp(createFestivalsRoutes(deps));
     await request(app).get('/');
-    name = 'After';
+    festival.name = 'After';
     const created = await request(app).post('/').send({ id: 'f-new', name: 'New', location: 'Somewhere', latitude: 1 });
     assert.equal(created.status, 201);
     assert.equal((await request(app).get('/')).body.data[0].name, 'After');
