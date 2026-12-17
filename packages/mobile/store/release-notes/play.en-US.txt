@@ -1,4 +1,5 @@
-A fresh look for Festie 1.6.0.
-- Redesigned SOS, schedule, set card, crew, account and map screens.
-- Offline maps open from a downloaded archive where a festival provides one. Other festivals show a pin list.
+Festie 1.7.0 adds Sign in with Discord.
+- Continue with Discord on the sign-in screen, or link Discord in More.
+- Share my picks in Discord is off until you turn it on.
+- Festival links and verify-email links open in the app.
 - Fixes and polish across the app.

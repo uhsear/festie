@@ -31,7 +31,7 @@ iPhone
 iOS
 TestFlight
 
-# Not in 1.6.0 (FESTIE_LIVE_ACTIVITY is 0).
+# Keep out of shared captions: the Live Activity is iOS-only, so Android listings must not claim it.
 Live Activity
 widget
 
