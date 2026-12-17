@@ -4,7 +4,7 @@
 // scripts and inline handlers (script-src-attr 'none').
 (function () {
   var TIMEOUT_MS = 20000;
-  var STATUS_URL = 'https://github.com/uhsear/upptime';
+  var STATUS_URL = 'https://uhsear.github.io/upptime/';
   var shown = false;
 
   function show(slow) {
