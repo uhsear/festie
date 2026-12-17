@@ -57,6 +57,7 @@ export type paths = {
             requestBody?: {
                 content: {
                     "application/json": {
+                        copyVersion?: string;
                         enabled: boolean;
                     };
                 };

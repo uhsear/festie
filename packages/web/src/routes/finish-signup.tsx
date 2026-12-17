@@ -177,9 +177,9 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
             label={AUTH_COPY.emailLabel}
             value={payload.email ?? (discord ? NO_DISCORD_EMAIL : PROVIDER_COPY.privateRelay)}
             readOnly
+            helperText={payload.email ? DISCORD_COPY.finishEmailNotice : undefined}
             className="bg-bg-secondary text-text-muted"
           />
-          {payload.email && <p className="mt-1 text-xs text-text-muted">{DISCORD_COPY.finishEmailNotice}</p>}
         </div>
 
         <div className="mb-3">

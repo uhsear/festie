@@ -1,3 +1,4 @@
+import { DISCORD_CONSENT_VERSION } from '../constants/discordCopy';
 import { api } from './api';
 
 /** POST /auth/oauth/discord/link-ticket: a single-use ticket (5 minutes) that lets the app start a link or reauth flow. Link needs a recent auth. */
@@ -13,6 +14,6 @@ export async function getDiscordSharing(): Promise<boolean> {
 }
 
 export async function setDiscordSharing(enabled: boolean): Promise<boolean> {
-  const res = await api.put<{ enabled: boolean }>('/account/discord-sharing', { enabled });
+  const res = await api.put<{ enabled: boolean }>('/account/discord-sharing', enabled ? { enabled, copyVersion: DISCORD_CONSENT_VERSION } : { enabled });
   return res.enabled === true;
 }

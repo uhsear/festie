@@ -105,7 +105,7 @@ export default function createUsersStore(pool: Pool, utils: any) {
     // unlink's committed delete. A single UPDATE with EXISTS would check a stale snapshot after waiting on that lock.
     // Returns false when enabling without a linked Discord identity, or when the user is gone.
     // Enabling records when and under which consent text (copyVersion) the grant was made; disabling clears both.
-    async setDiscordSharing(userId: string, enabled: boolean, copyVersion: string): Promise<boolean> {
+    async setDiscordSharing(userId: string, enabled: boolean, copyVersion: string | null): Promise<boolean> {
       if (!enabled) {
         const result = await pool.query(
           `UPDATE users SET ${CLEAR_DISCORD_SHARING}, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
@@ -217,6 +217,8 @@ export default function createUsersStore(pool: Pool, utils: any) {
     },
 
     async update(userId: string, fields: Record<string, any>) {
+      // Enabling needs the linked-identity check and the consent record, which only setDiscordSharing writes.
+      if (fields.sharePicksDiscord === true) throw new Error('users.update cannot turn on Discord sharing: use setDiscordSharing');
       // Turning sharing off (Stop all sharing) or soft-deleting the account (DELETE /account) ends the Discord grant, so
       // it clears the consent record like setDiscordSharing(false). Otherwise a restore inside 30 days would resume sharing.
       const endsDiscordGrant = fields.sharePicksDiscord === false || Boolean(fields.deletedAt);

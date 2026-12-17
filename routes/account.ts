@@ -22,7 +22,6 @@ import { revokeAppleForUser } from '../lib/oauth/revoke-user';
 import type { Identity } from '../lib/db/stores/identities';
 import { collectAuthoredRecords } from '../lib/account-export-records';
 import { isoOrNull } from '../lib/db/connection';
-import { DISCORD_CONSENT_VERSION } from '../packages/shared/src/constants/discordCopy';
 
 /**
  * Collect all user data for GDPR export (exportVersion 1.2). Gathers the
@@ -577,8 +576,10 @@ export default function createAccountRoutes(deps: RouteDeps) {
   router.put('/discord-sharing', userAuth, rateLimit(20, 'discord-sharing'), validate(schemas.discordSharing), async (req: Request, res: Response) => {
     try {
       setNoStore(res);
-      const { enabled } = req.validatedBody as z.infer<typeof discordSharingSchema>;
-      if (!(await stores.users.setDiscordSharing(req.user.userId, enabled, DISCORD_CONSENT_VERSION))) {
+      const { enabled, copyVersion } = req.validatedBody as z.infer<typeof discordSharingSchema>;
+      // The record holds the text the client showed. A client that sends none leaves it NULL, never the server's current version.
+      const shownVersion = copyVersion ?? null;
+      if (!(await stores.users.setDiscordSharing(req.user.userId, enabled, shownVersion))) {
         // Turning it off never conflicts, so a miss there is a missing user.
         const exists = enabled ? await stores.users.getById(req.user.userId) : null;
         if (enabled && exists) return sendError(res, 409, 'Link your Discord account first.', ErrorCodes.CONFLICT);
@@ -586,7 +587,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
       }
       invalidateUserCache();
       // eslint-disable-next-line require-atomic-updates -- res is request-scoped
-      res.locals.auditDetail = enabled ? { enabled, copyVersion: DISCORD_CONSENT_VERSION } : { enabled };
+      res.locals.auditDetail = enabled ? { enabled, copyVersion: shownVersion } : { enabled };
       log.info('account:discord-sharing', { userId: req.user.userId, enabled });
       return sendSuccess(res, { enabled });
     } catch (error) {

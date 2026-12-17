@@ -143,8 +143,10 @@ export const paymentHandlesSchema = z
   });
 
 // Opt-in switch for showing picks to the Discord bot (/clash).
+// copyVersion names the consent text the client showed (DISCORD_CONSENT_VERSION); the server records it as sent.
 export const discordSharingSchema = z.object({
   enabled: z.boolean(),
+  copyVersion: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 // Opt-in switch for the public /u/:username share page.

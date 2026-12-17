@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DISCORD_CONSENT_VERSION, DISCORD_COPY } from './discordCopy';
 
 // Fails when the consent wording changes without a new DISCORD_CONSENT_VERSION. Update the version and the hash together.
-const CONSENT_TEXT_HASH = '0d54ae3c';
+const CONSENT_TEXT_HASH = '210a5180';
 
 /** 32-bit FNV-1a: enough to notice an edit, and it needs no Node module. */
 function fnv1a(text: string): string {
@@ -15,7 +15,7 @@ describe('DISCORD_CONSENT_VERSION', () => {
   it('names the consent text: change the version with the wording', () => {
     const text = [DISCORD_COPY.consentTitle, DISCORD_COPY.consentBody, DISCORD_COPY.roleNotice, DISCORD_COPY.allow, DISCORD_COPY.deny].join('\n');
     expect({ version: DISCORD_CONSENT_VERSION, hash: fnv1a(text) }).toEqual({
-      version: '2026-12-16',
+      version: '2026-12-17',
       hash: CONSENT_TEXT_HASH,
     });
   });

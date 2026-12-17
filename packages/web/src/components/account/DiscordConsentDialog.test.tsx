@@ -25,7 +25,7 @@ describe('DiscordConsentDialog', () => {
   it('tells the user how to withdraw, that posted comparisons stay, and who can see them', () => {
     render(<DiscordConsentDialog open onDone={vi.fn()} />);
     expect(DISCORD_COPY.consentBody).toContain('Everyone in the server can see a comparison.');
-    expect(DISCORD_COPY.consentBody).toContain('You can turn this off any time in More › Privacy and sharing.');
+    expect(DISCORD_COPY.consentBody).toContain('You can turn this off any time in More, under Sign-in methods.');
     expect(DISCORD_COPY.consentBody).toContain('Comparisons already posted stay in Discord.');
     expect(DISCORD_COPY.consentBody).toContain("People you blocked in Festie can't run /clash with you, but they can still read comparisons others post.");
   });

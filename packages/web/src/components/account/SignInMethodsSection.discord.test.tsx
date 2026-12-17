@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithQueryClient } from '../../test-utils';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { DISCORD_CONSENT_VERSION } from '@festie/shared/constants/discordCopy';
 
 const mockList = vi.fn();
 vi.mock('@festie/shared/services/oauth', () => ({
@@ -83,7 +84,7 @@ describe('SignInMethodsSection with Discord', () => {
     const toggle = await screen.findByRole('switch');
     await waitFor(() => expect(toggle).toBeEnabled());
     await userEvent.click(toggle);
-    expect(apiPut).toHaveBeenCalledWith('/account/discord-sharing', { enabled: true });
+    expect(apiPut).toHaveBeenCalledWith('/account/discord-sharing', { enabled: true, copyVersion: DISCORD_CONSENT_VERSION });
     await waitFor(() => expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true'));
   });
 

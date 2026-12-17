@@ -239,6 +239,13 @@ describe('identities store (database)', { skip }, () => {
       assert.equal(await users().setDiscordSharing('idt-test-share-missing', false, 'v-test'), false);
     });
 
+    test('users.update refuses to turn Discord sharing on, so setDiscordSharing stays the only way', async () => {
+      await mkUser('idt-test-share-g', null);
+      await identities.create({ userId: 'idt-test-share-g', provider: 'discord', subject: 'idt-test-dc-5' });
+      await assert.rejects(() => users().update('idt-test-share-g', { sharePicksDiscord: true }), /setDiscordSharing/);
+      assert.equal(await shareFlag('idt-test-share-g'), false);
+    });
+
     test('an enable that waits on a concurrent unlink writes nothing once the unlink commits', async () => {
       await mkUser('idt-test-share-f', null);
       await identities.create({ userId: 'idt-test-share-f', provider: 'discord', subject: 'idt-test-dc-4' });
