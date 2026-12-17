@@ -11,6 +11,7 @@ import type {
   FestivalCreatedPayload,
   FestivalIdPayload,
   PresenceUpdatePayload,
+  PresenceDeltaPayload,
   CrewUpdatedPayload,
   CrewMemberEventPayload,
   CrewStatusUpdatedPayload,
@@ -109,7 +110,7 @@ function createReloaders() {
  *   - crew:updated / crew:member-* -> crewStore reload; crew:status-updated patches it
  *   - festival:created -> festival picker list reload
  *   - festival:updated (current festival only) / festival:set-* -> full festival reload
- *   - presence:update -> uiStore (no refetch)
+ *   - presence:update / presence:delta -> uiStore (no refetch)
  * Crew sub-feature, live-location and revocation events live in their own hooks.
  */
 export function useRealtimeStoreSync({
@@ -137,7 +138,7 @@ export function useRealtimeStoreSync({
   useEffect(() => {
     if (!socket) return;
     const { reloadProfiles, reloadFestival, reloadFestivals, reloadCrews, cancelAll } = reloaders;
-    const { setConnected, setOnlineUsers } = useUIStore.getState();
+    const { setConnected, setOnlineUsers, addOnlineUser, removeOnlineUser } = useUIStore.getState();
 
     // Patch a single profile's picks in place from the socket payload (which
     // carries the full picks map); fall back to a full /profiles refetch only
@@ -186,18 +187,23 @@ export function useRealtimeStoreSync({
     const handleSetAdded = (_data: FestivalIdPayload) => reloadFestival();
     const handleSetUpdated = (_data: FestivalIdPayload) => reloadFestival();
 
+    const toOnlineUser = (u: PresenceDeltaPayload['online'][number]) => ({ id: u.userId, name: u.username, avatar: u.avatarUrl, status: 'online' as const });
+
     const handlePresenceUpdate = (data: PresenceUpdatePayload) => {
       if (data.festivalId && data.festivalId !== useFestivalDataStore.getState().currentFestivalId) return;
-      if (data.online) {
-        setOnlineUsers(
-          data.online.map((u) => ({ id: u.userId, name: u.username, avatar: u.avatarUrl, status: 'online' as const })),
-        );
-      }
+      if (data.online) setOnlineUsers(data.online.map(toOnlineUser));
+    };
+
+    // Sent instead of the full list to clients that join with presenceDelta: true.
+    const handlePresenceDelta = (data: PresenceDeltaPayload) => {
+      if (data.festivalId !== useFestivalDataStore.getState().currentFestivalId) return;
+      data.offline.forEach(removeOnlineUser);
+      data.online.map(toOnlineUser).forEach(addOnlineUser);
     };
 
     const emitJoinFestival = () => {
       const festivalId = useFestivalDataStore.getState().currentFestivalId;
-      if (joinFestival && festivalId) socket.emit('join:festival', festivalId, { _v: 1 }, () => {});
+      if (joinFestival && festivalId) socket.emit('join:festival', festivalId, { _v: 1, presenceDelta: true }, () => {});
     };
 
     // Events sent while the socket was down are lost (the server keeps no
@@ -240,6 +246,7 @@ export function useRealtimeStoreSync({
     socket.on('festival:set-added', handleSetAdded);
     socket.on('festival:set-updated', handleSetUpdated);
     socket.on('presence:update', handlePresenceUpdate);
+    socket.on('presence:delta', handlePresenceDelta);
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     // The socket may already be connected, in which case 'connect' will not fire again.
@@ -262,6 +269,7 @@ export function useRealtimeStoreSync({
       socket.off('festival:set-added', handleSetAdded);
       socket.off('festival:set-updated', handleSetUpdated);
       socket.off('presence:update', handlePresenceUpdate);
+      socket.off('presence:delta', handlePresenceDelta);
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
       // Cancel pending debounced reloads so none fire after teardown.
