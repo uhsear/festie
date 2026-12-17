@@ -19,7 +19,7 @@
  *
  * Run: `npm run gen:api-types`. CI re-runs this and `git diff --exit-code`s the
  * two generated files so the spec, the Zod schemas, and the shared types can
- * never silently drift apart (the CI wiring itself is Phase C).
+ * never silently drift apart (ci.yml blocks on this; locally, run `npm run gen:api-types:check`).
  */
 
 import { writeFileSync } from 'node:fs';

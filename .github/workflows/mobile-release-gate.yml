@@ -3,8 +3,7 @@ name: Mobile release gate (build vs OTA)
 # Fingerprint-aware build-vs-OTA decision gate.
 #
 # Goal: cut EAS BUILD spend. NOTE: app.json's runtimeVersion.policy is
-# `appVersion` (the fingerprint policy was tried and reverted — see
-# memory/reference_eas_alternatives). This gate is an ADVISORY fingerprint DIFF:
+# `appVersion` (the fingerprint policy was tried and reverted). This gate is an ADVISORY fingerprint DIFF:
 # it computes the native fingerprint to detect when a change actually needs a new
 # native *build* vs. when pure JS/asset changes can ship for free via
 # `eas update`. It does NOT drive runtimeVersion. This job computes the current

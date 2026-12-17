@@ -3,7 +3,7 @@ name: iOS E2E
 # Free (public-repo macOS minutes), EAS-credit-free iOS end-to-end smoke.
 #
 # Mirrors android-e2e.yml: builds a *local Release .app* for the iOS Simulator on
-# the runner (no EAS build) and drives it with Maestro 2.6.0 — the same harness
+# the runner (no EAS build) and drives it with Maestro 2.12.1 (Android uses 2.6.1) — the same harness
 # used for Android. A Release simulator build embeds the Hermes JS bundle so it's
 # self-contained (a Debug build would need a Metro dev server CI doesn't have) and
 # installs without code signing.

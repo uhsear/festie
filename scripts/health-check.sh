@@ -7,6 +7,8 @@ set -euo pipefail
 # Role: liveness plus auto-restart. This is the only monitor that polls
 # /api/health. uptime.yml checks reachability from outside the host;
 # error-rate-alert.cjs covers error rate, memory, disk and /api/ready.
+# Status: not on the live crontab yet (see scripts/backup-cron.example). Until it is
+# installed, nothing on the host restarts PM2 and only uptime.yml notices a dead process.
 #
 # Curls /api/health, validates a 200 with valid JSON, tracks consecutive
 # failures, sends a webhook notification (or logs) on threshold breach,

@@ -6,8 +6,8 @@
 # temporary file that is deleted at exit. Needs BACKUP_GPG_PASSPHRASE (environment or .env).
 # Appends PASS/FAIL with timestamp to VERIFY_LOG.
 #
-# Cron (weekly, Sunday 04:00):
-#   0 4 * * 0 <app dir>/scripts/backup-verify.sh
+# Not scheduled: the weekly restore drill (backup-restore-drill.sh) replaced it at Sunday 04:00.
+# To run it on its own, call <app dir>/scripts/backup-verify.sh from cron.
 #
 # Healthcheck heartbeat (optional):
 #   Set HEALTHCHECK_URL=https://hc-ping.com/<uuid> in .env or environment

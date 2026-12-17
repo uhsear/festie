@@ -3,7 +3,8 @@
 
 /**
  * Re-reads stored Spotify photos and genres that are older than the refresh limit (30 days).
- * Run by cron once a day; see lib/spotify-refresh.ts for the crontab line and scripts/backup-cron.example.
+ * Meant to run from cron once a day; the cron line is documented, not installed (see lib/spotify-refresh.ts and
+ * scripts/backup-cron.example). Until it is, only the admin route below refreshes.
  *
  *   node --import tsx/esm scripts/spotify-refresh-stale.ts [--max-age-days 30] [--limit 1000]
  *
