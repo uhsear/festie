@@ -89,7 +89,15 @@
     "install": {
       "exclude": [
         "@expo/config-plugins",
-        "@react-native-async-storage/async-storage"
+        "@expo/ui",
+        "@react-native-async-storage/async-storage",
+        "expo",
+        "expo-notifications",
+        "expo-router",
+        "expo-task-manager",
+        "expo-updates",
+        "expo-widgets",
+        "react-native-worklets"
       ]
     }
   }
