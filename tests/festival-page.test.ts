@@ -323,6 +323,14 @@ describe('festival page: GET /f/:slug', () => {
     assert.match(html, /href="[^"]*&amp;ref=discord"[^>]*>Get alerts/);
   });
 
+  it('offers the Smart App Banner and a user-tapped Open in app link on live and archived pages', async () => {
+    for (const archivedAt of [undefined, '2026-12-14T20:27:12.441Z']) {
+      const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt } }).deps, 'edc-orlando-2026'))._sent;
+      assert.ok(html.includes('<meta name="apple-itunes-app" content="app-id=6776245156, app-argument=https://festie.us/f/edc-orlando-2026">'));
+      assert.ok(html.includes('<a class="fp-link" href="festie://f/edc-orlando-2026">Open in app</a>'));
+    }
+  });
+
   it('keeps an archived festival public as a read-only record with an ended notice and no planning prompts', async () => {
     const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt: '2026-12-14T20:27:12.441Z' } }).deps, 'edc-orlando-2026'))._sent;
     assert.ok(html.includes('This festival has ended. The lineup stays here as a record.'));
