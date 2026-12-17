@@ -73,7 +73,7 @@ describe('bot API gate (stub deps, no database)', () => {
   });
 
   test('refuses a non-loopback peer, even with the right key', async () => {
-    for (const peer of ['10.0.0.5', '192.168.0.150', '::ffff:10.0.0.5', '2001:db8::1']) {
+    for (const peer of ['203.0.113.5', '198.51.100.7', '::ffff:203.0.113.5', '2001:db8::1']) {
       const res = await request(stubApp(HASH, { peer })).get('/discord-links').set('x-festie-bot-key', KEY);
       assert.equal(res.status, 403, peer);
     }
