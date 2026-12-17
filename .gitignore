@@ -157,3 +157,5 @@ packages/mobile/store/play/README.md
 packages/mobile/.fingerprint/README.md
 migrations/README.md
 tests/README.md
+.lighthouseci/
+lhci-reports-mobile/
