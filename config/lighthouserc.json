@@ -9,7 +9,8 @@
       "numberOfRuns": 3,
       "settings": {
         "preset": "desktop",
-        "throttlingMethod": "simulate"
+        "throttlingMethod": "simulate",
+        "chromeFlags": "--no-sandbox --headless=new"
       }
     },
     "assert": {
