@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   festivals: [] as { id: string; name?: string }[],
   state: {
     user: null as unknown,
+    sessionChecked: false,
     hydrated: true,
     cb: null as null | (() => void),
     currentFestival: null as unknown,
@@ -24,7 +25,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 vi.mock('@festie/shared', () => {
-  const authState = () => ({ user: h.state.user, checkSession: h.checkSession });
+  const authState = () => ({ user: h.state.user, sessionChecked: h.state.sessionChecked, checkSession: h.checkSession });
   // useAuthStore is both a selector-hook and carries getState()/persist statics.
   const useAuthStore = Object.assign((sel: (s: ReturnType<typeof authState>) => unknown) => sel(authState()), {
     getState: authState,
@@ -75,6 +76,7 @@ describe('useFestivalLoader session probe', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.state.user = null;
+    h.state.sessionChecked = false;
     h.state.hydrated = true;
     h.state.cb = null;
     h.state.currentFestival = null;
@@ -93,6 +95,19 @@ describe('useFestivalLoader session probe', () => {
 
   it('calls checkSession when a user is persisted', () => {
     h.state.user = { id: 'u1' };
+    renderHook(() => useFestivalLoader());
+    expect(h.checkSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the probe for a guest whose session the route guard already checked', () => {
+    h.state.sessionChecked = true;
+    renderHook(() => useFestivalLoader());
+    expect(h.checkSession).not.toHaveBeenCalled();
+  });
+
+  it('still re-verifies a persisted user after the guard checked', () => {
+    h.state.user = { id: 'u1' };
+    h.state.sessionChecked = true;
     renderHook(() => useFestivalLoader());
     expect(h.checkSession).toHaveBeenCalledTimes(1);
   });
@@ -156,6 +171,98 @@ describe('useFestivalLoader default pick', () => {
     await act(async () => {});
     expect(h.selectFestival).toHaveBeenCalledTimes(1);
     expect(h.selectFestival).not.toHaveBeenCalledWith('gone');
+  });
+});
+
+describe('useFestivalLoader boot order', () => {
+  const never = () => new Promise<void>(() => {});
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.state.user = null;
+    h.state.hydrated = true;
+    h.state.cachedFestival = { id: 'f1' };
+    h.state.currentFestivalId = 'f1';
+    h.state.isLoading = false;
+    h.festivals = [{ id: 'f1', name: 'One' }, { id: 'f2', name: 'Two' }];
+    window.history.pushState({}, '', '/');
+  });
+
+  afterEach(() => {
+    h.state.cachedFestival = null;
+    h.state.currentFestivalId = null;
+    h.festivals = [];
+    vi.restoreAllMocks();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('refreshes a guest cached festival while the list is still loading', () => {
+    h.loadFestivals.mockImplementationOnce(never);
+    renderHook(() => useFestivalLoader());
+    expect(h.selectFestival).toHaveBeenCalledWith('f1');
+  });
+
+  it('does not refresh the cached festival a second time once the list arrives', async () => {
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a signed-in user to the revalidate effect, not the early refresh', () => {
+    h.state.user = { id: 'u1' };
+    h.loadFestivals.mockImplementationOnce(never);
+    renderHook(() => useFestivalLoader());
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('does not refresh early before the auth store has hydrated', () => {
+    h.state.hydrated = false;
+    h.loadFestivals.mockImplementationOnce(never);
+    renderHook(() => useFestivalLoader());
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('does not refresh early while offline', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    h.loadFestivals.mockImplementationOnce(never);
+    renderHook(() => useFestivalLoader());
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('lets a deep link choose the festival instead of the cached one', async () => {
+    window.history.pushState({}, '', '/?festival=f2');
+    h.loadFestivals.mockImplementationOnce(never);
+    renderHook(() => useFestivalLoader());
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('fetches nothing while festivals are deferred, then loads them when the visitor leaves', async () => {
+    const { rerender } = renderHook(({ defer }) => useFestivalLoader({ deferFestivals: defer }), { initialProps: { defer: true } });
+    await act(async () => {});
+    expect(h.loadFestivals).not.toHaveBeenCalled();
+    expect(h.selectFestival).not.toHaveBeenCalled();
+    rerender({ defer: false });
+    await act(async () => {});
+    expect(h.loadFestivals).toHaveBeenCalledTimes(1);
+    expect(h.selectFestival).toHaveBeenCalledWith('f1');
+  });
+
+  it('does not refetch a signed-in festival while deferred', async () => {
+    h.state.user = { id: 'u1' };
+    renderHook(() => useFestivalLoader({ deferFestivals: true }));
+    await act(async () => {});
+    expect(h.loadFestivals).not.toHaveBeenCalled();
+  });
+
+  it('honours a ?festival= link landed on a deferring page after the visitor leaves it', async () => {
+    window.history.pushState({}, '', '/login?festival=f2');
+    h.state.cachedFestival = null;
+    const { rerender } = renderHook(({ defer }) => useFestivalLoader({ deferFestivals: defer }), { initialProps: { defer: true } });
+    await act(async () => {});
+    window.history.pushState({}, '', '/cards');
+    rerender({ defer: false });
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledWith('f2');
   });
 });
 

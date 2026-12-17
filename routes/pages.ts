@@ -12,7 +12,10 @@ import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
 import { renderInviteJoinPage, renderInviteErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
 import { actsDayCoverage } from '../lib/lineup.js';
+import { parseCookies } from '../lib/helpers/sanitize';
 import { resolveSpaIndex } from '../lib/malformed-url';
+import { isProviderEnabled } from '../lib/oauth/accept';
+import { signupRef } from '../lib/schemas/auth';
 import type { RouteDeps } from '../lib/types';
 
 // Public festival page slug (migration 094). Checked before any query; upper case fails too.
@@ -198,6 +201,22 @@ export default function createPageRoutes(deps: RouteDeps) {
   // Account deletion instructions for the App Store and Google Play. Public: readable without signing in.
   router.get('/delete-account', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'delete-account.html')));
   router.get('/security-whitepaper', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'security-whitepaper.html')));
+
+  // Target of the "Sign up / sign in with Discord" button in the Discord server. A signed-out visitor goes straight
+  // to the start route, which keeps all the state and PKCE handling, so the SPA bundle is never downloaded just to
+  // redirect. Anyone else falls through to the SPA page: a visitor with a session cookie sees "already signed in",
+  // and while Discord is off the page explains it. The ?ref= source is forwarded as the SPA page did.
+  router.get('/discord/signin', rateLimit(30, 'discord-signin'), (req: any, res: any, next: any) => {
+    const cookies = parseCookies(req.headers.cookie);
+    if (!isProviderEnabled('discord', config) || cookies[config.USER_SESSION_COOKIE] || cookies.festival_user_session) {
+      return next();
+    }
+    const params = new URLSearchParams({ intent: 'login', platform: 'web' });
+    const ref = signupRef.parse(req.query.ref);
+    if (ref) params.set('ref', ref);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.redirect(302, `/api/v1/auth/oauth/discord/start?${params}`);
+  });
 
   // SPA fallback - serve index.html for non-API, non-static routes.
   // Prefer React dist/index.html when the Vite build exists; fall back

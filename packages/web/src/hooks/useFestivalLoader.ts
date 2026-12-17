@@ -5,6 +5,7 @@ import { useFestivalStore, followTodayOnResume } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { pickDefaultFestival } from '@festie/shared/utils';
 import { PENDING_JOIN_KEY } from '../components/auth/invite';
+import { probeSession } from '../lib/sessionProbe';
 import { useToast } from '../lib/toastContext';
 
 const REF_KEY = 'festie-ref';
@@ -17,6 +18,11 @@ function stripJoinCrewParam() {
   const url = new URL(window.location.href);
   url.searchParams.delete('joinCrew');
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+}
+
+/** The ?festival= deep-link id, which this hook is the only reader of. On /admin and /manage the param is the festival being edited, not a link. */
+function readLinkedId(): string | null {
+  return EDITOR_PATH.test(window.location.pathname) ? null : new URLSearchParams(window.location.search).get('festival');
 }
 
 /** Drops only ?festival= so ?ref= and the rest survive. */
@@ -55,10 +61,12 @@ export function readSignupRef(): string | undefined {
  *   explicit user consent -- including the code a guest carried through sign-up
  * - ?ref=<source> capture for anonymous sign-up counts
  * - Re-fetch profiles on login
+ *
+ * `deferFestivals` holds the festival fetches back while a sign-in or sign-up page is shown, which has no use
+ * for them; they run as soon as the visitor leaves it.
  */
-export function useFestivalLoader() {
+export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?: boolean } = {}) {
   const navigate = useNavigate();
-  const checkSession = useAuthStore((s) => s.checkSession);
   const userId = useAuthStore((s) => s.user?.id);
   const loadFestivals = useFestivalStore((s) => s.loadFestivals);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
@@ -67,6 +75,9 @@ export function useFestivalLoader() {
   const { toast } = useToast();
   const joinAttemptedRef = useRef<string | null>(null);
   const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(null);
+  // A deep link on a page that defers the fetches (/login?festival=...) is still honoured once the visitor leaves it.
+  const landingLinkRef = useRef<string | null | undefined>(undefined);
+  if (landingLinkRef.current === undefined) landingLinkRef.current = readLinkedId();
 
   useEffect(captureRef, []);
 
@@ -81,7 +92,11 @@ export function useFestivalLoader() {
       }
     ).persist;
     const probe = () => {
-      if (!cancelled) checkSession().catch((err) => console.warn('Session check failed', err));
+      if (cancelled) return;
+      // A guest page's route guard may have settled it already.
+      const { user, sessionChecked } = useAuthStore.getState();
+      if (!user && sessionChecked) return;
+      probeSession().catch((err) => console.warn('Session check failed', err));
     };
     if (!persist || persist.hasHydrated()) {
       probe();
@@ -97,15 +112,23 @@ export function useFestivalLoader() {
       cancelled = true;
       unsub();
     };
-  }, [checkSession]);
+  }, []);
 
   // Auto-load festivals + select first one on boot (mirrors legacy init())
   useEffect(() => {
+    if (deferFestivals) return;
     // ?festival=<id> from a public festival page, an email or a push; this hook is its only reader.
-    // On /admin and /manage the param is the festival being edited, not a deep link.
-    const linkedId = EDITOR_PATH.test(window.location.pathname)
-      ? null
-      : new URLSearchParams(window.location.search).get('festival');
+    const linkedId = landingLinkRef.current ?? readLinkedId();
+    landingLinkRef.current = null;
+    // A guest's cached festival is selected after the list anyway, and the cache already fills the screen, so
+    // start its refresh beside the list. Offline it would only fail twice. A signed-in user's is refreshed by
+    // the effect below, and a deep link keeps its own order.
+    const authHydrated = (useAuthStore as unknown as { persist?: { hasHydrated: () => boolean } }).persist?.hasHydrated() ?? true;
+    const earlyId =
+      !linkedId && authHydrated && !useAuthStore.getState().user && navigator.onLine !== false
+        ? useFestivalStore.getState().currentFestival?.id
+        : undefined;
+    if (earlyId) selectFestival(earlyId).catch((err) => console.warn('Festival select failed', err));
     loadFestivals()
       .then(() => {
         const fests = useFestivalStore.getState().festivals;
@@ -113,7 +136,9 @@ export function useFestivalLoader() {
         const pickFallback = () => {
           const cached = useFestivalStore.getState().currentFestival;
           // Signed-in users revalidate in the effect below; guests would otherwise keep the cache forever.
-          if (cached && !useAuthStore.getState().user) selectFestival(cached.id).catch((err) => console.warn('Festival select failed', err));
+          if (cached && !useAuthStore.getState().user && cached.id !== earlyId) {
+            selectFestival(cached.id).catch((err) => console.warn('Festival select failed', err));
+          }
           // A festival chosen while the list loaded (crew festival, push landing) keeps its place while its
           // select is in flight. An id whose select failed has no data: retry it, or pick a default if it is gone.
           const { currentFestivalId: chosenId, isLoading } = useFestivalStore.getState();
@@ -137,7 +162,7 @@ export function useFestivalLoader() {
         pickFallback();
       })
       .catch((err) => console.warn('Festival list load failed', err));
-  }, [loadFestivals, selectFestival, userId]); // userId: refetch after sign-in/out, logout resets the stores
+  }, [loadFestivals, selectFestival, userId, deferFestivals]); // userId: refetch after sign-in/out, logout resets the stores
 
   // Tab back to the app on a later day: move the day tab to today (no fetch).
   useEffect(() => {
@@ -206,10 +231,10 @@ export function useFestivalLoader() {
 
   // Re-fetch festival profiles on login once a festival is selected
   useEffect(() => {
-    if (userId && currentFestivalId) {
+    if (userId && currentFestivalId && !deferFestivals) {
       selectFestival(currentFestivalId).catch((err) => console.warn('Festival select failed', err));
     }
-  }, [userId, currentFestivalId, selectFestival]);
+  }, [userId, currentFestivalId, selectFestival, deferFestivals]);
 
   return { pendingJoinCode, clearPendingJoin };
 }

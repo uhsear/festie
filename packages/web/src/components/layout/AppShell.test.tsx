@@ -96,6 +96,8 @@ const mockUseThemeSync = vi.fn();
 vi.mock('../../lib/theme', () => ({ useThemeSync: () => mockUseThemeSync() }));
 
 import AppShell from './AppShell';
+import { prefetchMainRoutes } from '../../router';
+import { useFestivalLoader } from '../../hooks/useFestivalLoader';
 
 describe('AppShell', () => {
   beforeEach(() => {
@@ -245,10 +247,39 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('now-strip')).not.toBeInTheDocument();
   });
 
-  it('shows the legal footer on sign-in pages', () => {
+  it('prefetches the main tabs for a signed-in user only', () => {
+    mockUser = null;
+    const guest = render(<AppShell />);
+    expect(prefetchMainRoutes).not.toHaveBeenCalled();
+    guest.unmount();
+    mockUser = { id: 'u1', username: 'asir' };
+    render(<AppShell />);
+    expect(prefetchMainRoutes).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels a pending prefetch when the shell unmounts', () => {
+    const cancel = vi.fn();
+    vi.mocked(prefetchMainRoutes).mockReturnValueOnce(cancel);
+    mockUser = { id: 'u1', username: 'asir' };
+    render(<AppShell />).unmount();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('defers the festival fetches on sign-in pages only', () => {
+    mockPathname = '/login';
+    const login = render(<AppShell />);
+    expect(useFestivalLoader).toHaveBeenLastCalledWith({ deferFestivals: true });
+    login.unmount();
+    mockPathname = '/cards';
+    render(<AppShell />);
+    expect(useFestivalLoader).toHaveBeenLastCalledWith({ deferFestivals: false });
+  });
+
+  // The sign-in pages render their own footer inside their route boundary (see router.test.ts).
+  it('leaves the sign-in page footer to the page, so it never sits beside the fallback', () => {
     mockPathname = '/login';
     render(<AppShell />);
-    expect(screen.getByRole('link', { name: /^Terms/ })).toHaveAttribute('href', '/terms.html');
+    expect(screen.queryByRole('contentinfo', { name: 'Legal and help' })).not.toBeInTheDocument();
   });
 
   it('renders auth screen layout for /login route', () => {

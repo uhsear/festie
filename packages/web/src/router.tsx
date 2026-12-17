@@ -1,8 +1,10 @@
 import { safeReturnPath } from '@festie/shared/utils';
 import { RootRoute, Route, Router, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { Suspense, type ComponentType, type ReactElement } from 'react';
+import { useAuthStore } from '@festie/shared';
 import { Loader } from 'lucide-react';
 import AppShell from './components/layout/AppShell';
+import GuestFooter from './components/layout/GuestFooter';
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
 import { authReady, isAuthenticated, isAdmin, redirectIfSignedIn } from './routes/auth-guard';
 import NotFoundPage from './routes/not-found';
@@ -27,11 +29,19 @@ import {
 // Wrap a lazy component so React.Suspense shows a layout-matched skeleton
 // while the chunk downloads — this replaces the previous single "Loading..."
 // text fallback and eliminates the visible layout jolt when content arrives.
-function withSkeleton(LazyCmp: ComponentType, Skeleton: ComponentType): () => ReactElement {
+// `guestFooter` adds the legal footer to a sign-in page, inside the same boundary: it appears with the page
+// and never beside the fallback, where it sat at the bottom of the screen and jumped when the page replaced it.
+function GuestFooterForGuests() {
+  const isGuest = useAuthStore((s) => !s.user);
+  return isGuest ? <GuestFooter /> : null;
+}
+
+function withSkeleton(LazyCmp: ComponentType, Skeleton: ComponentType, { guestFooter = false } = {}): () => ReactElement {
   return function SuspendedRoute() {
     return (
       <Suspense fallback={<Skeleton />}>
         <LazyCmp />
+        {guestFooter && <GuestFooterForGuests />}
       </Suspense>
     );
   };
@@ -131,30 +141,57 @@ const PlanSnapshotView = withSkeleton(lazyRouteComponent(loadPlanSnapshot), Sing
 const MapView = withSkeleton(lazyRouteComponent(loadMap), MapFallback);
 const AdminPanel = withSkeleton(lazyRouteComponent(loadAdmin), MinimalFallback);
 const ManagePage = withSkeleton(lazyRouteComponent(loadManage), MinimalFallback);
-const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback);
-const RegisterPage = withSkeleton(lazyRouteComponent(loadRegister), MinimalFallback);
-const FinishSignupPage = withSkeleton(lazyRouteComponent(loadFinishSignup), MinimalFallback);
-const LoginDiscordPage = withSkeleton(lazyRouteComponent(loadLoginDiscord), MinimalFallback);
-const DiscordSigninPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordSigninPage'), MinimalFallback);
-const DiscordLinkPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordLinkPage'), MinimalFallback);
-const ForgotPasswordPage = withSkeleton(lazyRouteComponent(loadForgot), MinimalFallback);
-const ResetPasswordPage = withSkeleton(lazyRouteComponent(loadReset), MinimalFallback);
-const VerifyEmailPage = withSkeleton(lazyRouteComponent(loadVerifyEmail), MinimalFallback);
+const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback, { guestFooter: true });
+const RegisterPage = withSkeleton(lazyRouteComponent(loadRegister), MinimalFallback, { guestFooter: true });
+const FinishSignupPage = withSkeleton(lazyRouteComponent(loadFinishSignup), MinimalFallback, { guestFooter: true });
+const LoginDiscordPage = withSkeleton(lazyRouteComponent(loadLoginDiscord), MinimalFallback, { guestFooter: true });
+const DiscordSigninPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordSigninPage'), MinimalFallback, { guestFooter: true });
+const DiscordLinkPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordLinkPage'), MinimalFallback, { guestFooter: true });
+const ForgotPasswordPage = withSkeleton(lazyRouteComponent(loadForgot), MinimalFallback, { guestFooter: true });
+const ResetPasswordPage = withSkeleton(lazyRouteComponent(loadReset), MinimalFallback, { guestFooter: true });
+const VerifyEmailPage = withSkeleton(lazyRouteComponent(loadVerifyEmail), MinimalFallback, { guestFooter: true });
+
+const PREFETCH_QUIET_MS = 1000;
+const PREFETCH_MAX_WAIT_MS = 10_000;
 
 /**
- * Prefetch all authenticated main-tab chunks. Called from AppShell on idle
- * after first paint. Each import() is cached by the bundler — calling it
- * again later is a no-op. Keeps the initial bundle small while eliminating
- * the chunk-load pause on tab switch.
+ * Prefetch all authenticated main-tab chunks. AppShell calls it for a signed-in user only, so the
+ * chunks never compete with the first paint: it waits for the window load event, then for a quiet
+ * network (no new resource finished for a second), then for an idle callback. Each import() is cached
+ * by the bundler, so calling it again later is a no-op. Returns a function that cancels a pending run.
  */
 export function prefetchMainRoutes() {
   const routes = [cardsLazy, gridLazy, festivalModeLazy, picksLazy, crewLazy, accountLazy, wrapLazy];
   const run = () => routes.forEach((r) => r.preload?.()?.catch(() => {}));
-  if ('requestIdleCallback' in window) {
-    window.requestIdleCallback(run, { timeout: 2000 });
-  } else {
-    setTimeout(run, 500);
-  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let idle: number | undefined;
+  let cancelled = false;
+  const resourceCount = () => performance.getEntriesByType('resource').length;
+  const start = () => {
+    const startedAt = Date.now();
+    let seen = resourceCount();
+    const poll = () => {
+      if (cancelled) return;
+      const now = resourceCount();
+      // The cap keeps a page that never goes quiet (a long poll, a stream) from waiting forever.
+      if (now !== seen && Date.now() - startedAt < PREFETCH_MAX_WAIT_MS) {
+        seen = now;
+        timer = setTimeout(poll, PREFETCH_QUIET_MS);
+        return;
+      }
+      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(run, { timeout: 2000 });
+      else run();
+    };
+    timer = setTimeout(poll, PREFETCH_QUIET_MS);
+  };
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
+  return () => {
+    cancelled = true;
+    window.removeEventListener('load', start);
+    clearTimeout(timer);
+    if (idle !== undefined) window.cancelIdleCallback(idle);
+  };
 }
 
 // Root route with AppShell layout
