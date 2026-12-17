@@ -9,6 +9,8 @@ export interface SharingStatus {
   publicSchedule: boolean;
   publicFestival: { id: string; name: string } | null;
   linksResetAt: string | null;
+  /** Share my picks in Discord. Absent on an old server. */
+  sharePicksDiscord?: boolean;
   /** Crews that can see where I was. Absent on an old server. */
   statusLocations?: Array<{ crewId: string; crewName: string; capturedAt: string | null }>;
 }

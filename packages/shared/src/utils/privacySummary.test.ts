@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildPrivacySummary } from './privacySummary';
 import { PRIVACY_COPY as C } from '../constants/privacyCopy';
+import { DISCORD_COPY } from '../constants/discordCopy';
 
 type Input = Parameters<typeof buildPrivacySummary>[0];
 const input = (over: Partial<Input> = {}): Input => ({
@@ -33,6 +34,17 @@ describe('buildPrivacySummary', () => {
     expect(row(r, 'liveLocation').value).toBe(C.liveLocation.off);
     expect(row(r, 'statusLocation').value).toBe(C.statusLocation.off);
     expect(row(r, 'statusLocation').active).toBe(false);
+  });
+
+  it('Discord sharing alone is listed and can be stopped', () => {
+    const r = buildPrivacySummary(input({ discordSharing: true }));
+    expect(row(r, 'discordPicks').label).toBe(DISCORD_COPY.shareRowLabel);
+    expect(row(r, 'discordPicks').value).toBe(C.discordPicks.on);
+    expect(row(r, 'discordPicks').active).toBe(true);
+    expect(r.canStop).toBe(true);
+    const off = buildPrivacySummary(input({ discordSharing: false }));
+    expect(row(off, 'discordPicks').value).toBe(C.discordPicks.off);
+    expect(off.canStop).toBe(false);
   });
 
   it('public page and two handles', () => {

@@ -33,6 +33,7 @@ export default function PrivacySection() {
   const crewStatuses = useCrewStore((s) => s.crewStatuses);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const [statusLocations, setStatusLocations] = useState<StatusLocations | null>(null);
+  const [discordSharing, setDiscordSharing] = useState<boolean | undefined>(undefined);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusFailed, setStatusFailed] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -44,10 +45,14 @@ export default function PrivacySection() {
 
   const loadStatus = useCallback(() => {
     fetchSharingStatus()
-      .then((s) => setStatusLocations(s.statusLocations ?? null))
+      .then((s) => {
+        setStatusLocations(s.statusLocations ?? null);
+        setDiscordSharing(s.sharePicksDiscord);
+      })
       .catch((err) => {
         console.error('Could not load sharing status', err);
         setStatusLocations(null);
+        setDiscordSharing(undefined);
         setStatusFailed(true);
       })
       .finally(() => setStatusLoading(false));
@@ -88,6 +93,7 @@ export default function PrivacySection() {
     formatClock,
     statusLoading,
     statusFailed,
+    discordSharing,
   });
 
   const stopDescribedBy =
@@ -104,6 +110,7 @@ export default function PrivacySection() {
     try {
       await stopAllSharing();
       setStatusLocations([]);
+      setDiscordSharing(false);
       setStatusFailed(false);
       toast(PRIVACY_COPY.done, 'success');
     } catch {

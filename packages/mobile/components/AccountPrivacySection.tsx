@@ -35,6 +35,7 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
   const crewStatuses = useCrewStore((s) => s.crewStatuses);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const [statusLocations, setStatusLocations] = useState<SharingStatus['statusLocations'] | null>(null);
+  const [discordSharing, setDiscordSharing] = useState<boolean | undefined>(undefined);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusFailed, setStatusFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,10 +46,14 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
 
   const load = useCallback(() => {
     fetchSharingStatus()
-      .then((s) => setStatusLocations(s.statusLocations ?? null))
+      .then((s) => {
+        setStatusLocations(s.statusLocations ?? null);
+        setDiscordSharing(s.sharePicksDiscord);
+      })
       .catch((err) => {
         console.error('Could not load sharing status', err);
         setStatusLocations(null);
+        setDiscordSharing(undefined);
         setStatusFailed(true);
       })
       .finally(() => setStatusLoading(false));
@@ -96,8 +101,9 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
         formatClock,
         statusLoading,
         statusFailed,
+        discordSharing,
       }),
-    [user, shareIntent, statusLocations, crewStatuses, crews, activeCrew, statusLoading, statusFailed],
+    [user, shareIntent, statusLocations, crewStatuses, crews, activeCrew, statusLoading, statusFailed, discordSharing],
   );
 
   if (!user) return null;
@@ -109,6 +115,7 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
       // The server also switched off Share my picks in Discord, so the row in Sign-in methods must refetch.
       notifyDiscordSharingChanged();
       setStatusLocations([]);
+      setDiscordSharing(false);
       setStatusFailed(false);
       haptics.success();
       useUIStore.getState().showToast(PRIVACY_COPY.done);
