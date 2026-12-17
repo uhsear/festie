@@ -47,6 +47,10 @@ export const PRIVACY_COPY = {
     checking: 'Checking…',
     unknown: "Couldn't check. Another crew may still see where you were.",
   },
+  discordPicks: {
+    on: 'On. People in the party favors Discord server can post a comparison of your picks.',
+    off: 'Off.',
+  },
   profile: {
     label: 'Name and photo',
     value: 'Your crews see them. Your public page shows them when it is on.',

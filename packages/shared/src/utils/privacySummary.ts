@@ -1,4 +1,5 @@
 import { PRIVACY_COPY } from '../constants/privacyCopy';
+import { DISCORD_COPY } from '../constants/discordCopy';
 
 type PrivacyRowKey =
   | 'publicPage'
@@ -6,6 +7,7 @@ type PrivacyRowKey =
   | 'paymentHandles'
   | 'liveLocation'
   | 'statusLocation'
+  | 'discordPicks'
   | 'profile';
 
 interface PrivacyRow {
@@ -34,12 +36,15 @@ export function buildPrivacySummary(input: {
   statusLoading?: boolean;
   /** GET /account/sharing failed. Another crew may still see the user's location. */
   statusFailed?: boolean;
+  /** Share my picks in Discord, from GET /account/sharing. Leave undefined until known: the row is then left out. */
+  discordSharing?: boolean;
 }): { rows: PrivacyRow[]; canStop: boolean; statusKnown: boolean } {
   const { user, shareIntent, statusLocations, myStatus, crewNameById, activeCrewName, formatClock } = input;
   const statusKnown = !input.statusLoading && !input.statusFailed;
   const C = PRIVACY_COPY;
 
   const publicOn = user?.publicSchedule === true;
+  const discordOn = input.discordSharing === true;
   const handles = [
     user?.venmoHandle ? 'Venmo' : null,
     user?.cashappCashtag ? 'Cash App' : null,
@@ -94,7 +99,17 @@ export function buildPrivacySummary(input: {
     },
     { key: 'liveLocation', label: C.liveLocation.label, value: liveValue, active: liveOn },
     { key: 'statusLocation', label: C.statusLocation.label, value: statusValue, active: statusOn },
+    ...(input.discordSharing === undefined
+      ? []
+      : [
+          {
+            key: 'discordPicks' as const,
+            label: DISCORD_COPY.shareRowLabel,
+            value: discordOn ? C.discordPicks.on : C.discordPicks.off,
+            active: discordOn,
+          },
+        ]),
     { key: 'profile', label: C.profile.label, value: C.profile.value, active: false },
   ];
-  return { rows, canStop: publicOn || liveOn || statusOn, statusKnown };
+  return { rows, canStop: publicOn || liveOn || statusOn || discordOn, statusKnown };
 }
