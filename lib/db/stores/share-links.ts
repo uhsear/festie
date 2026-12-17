@@ -72,14 +72,18 @@ export function createShareLinksStore(pool: Pool) {
       return row ? { profileId: row.profile_id, festivalId: row.festival_id, festivalName: row.festival_name } : null;
     },
 
-    async getStatus(userId: string): Promise<{ publicSchedule: boolean; linksResetAt: string | null } | null> {
-      const { rows } = await pool.query('SELECT public_schedule, share_links_reset_at FROM users WHERE id = $1', [
-        userId,
-      ]);
+    async getStatus(
+      userId: string,
+    ): Promise<{ publicSchedule: boolean; sharePicksDiscord: boolean; linksResetAt: string | null } | null> {
+      const { rows } = await pool.query(
+        'SELECT public_schedule, share_picks_discord, share_links_reset_at FROM users WHERE id = $1',
+        [userId],
+      );
       const row = rows[0];
       if (!row) return null;
       return {
         publicSchedule: row.public_schedule === true,
+        sharePicksDiscord: row.share_picks_discord === true,
         linksResetAt: row.share_links_reset_at ? new Date(row.share_links_reset_at).toISOString() : null,
       };
     },

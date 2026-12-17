@@ -13,6 +13,7 @@ import createAdminRoutes from '../routes/admin';
 import createAnalyticsInstallRoutes from '../routes/analytics-install';
 import createArtistsRoutes from '../routes/artists';
 import createAuthRoutes from '../routes/auth';
+import createBotRoutes from '../routes/bot';
 import createCalendarSyncRoutes from '../routes/calendar-sync';
 import createClientMetricsRoutes from '../routes/client-metrics';
 import createCrewRoutes from '../routes/crews';
@@ -225,6 +226,7 @@ function collectRoutes(): string[] {
     ['/api/v1/auth', createDiscordOAuthRoutes(deps)],
     ['/api/v1/auth', createIdentityRoutes(deps)],
     ['/api/v1/account', createAccountRoutes(deps)],
+    ['/api/v1/bot', createBotRoutes(deps)],
     ['/api/v1/admin', createAdminRoutes(deps)],
     ['/api/v1/admin/artists', createArtistsRoutes(deps)],
     ...buildFestivalMounts(deps).map(({ prefix, router }): [string, any] => [prefix, router]),

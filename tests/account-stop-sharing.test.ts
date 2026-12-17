@@ -68,7 +68,7 @@ describe('account stop-sharing (stub deps, no database)', () => {
 
     const res = await request(app).post('/stop-sharing');
     assert.equal(res.status, 200);
-    assert.deepEqual(patches, [{ publicSchedule: false }]);
+    assert.deepEqual(patches, [{ publicSchedule: false, sharePicksDiscord: false }]);
     assert.deepEqual(res.body.data, { user: { id: 'u1', publicSchedule: false }, clearedStatusLocations: 3 });
     assert.deepEqual(
       emits.map((e) => [
@@ -143,7 +143,7 @@ describe('account stop-sharing (stub deps, no database)', () => {
     });
     const res = await request(app).get('/sharing');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.data, { publicSchedule: false, publicFestival: null, linksResetAt: null });
+    assert.deepEqual(res.body.data, { publicSchedule: false, sharePicksDiscord: false, publicFestival: null, linksResetAt: null });
     assert.equal(warnings.length, 1);
   });
 });

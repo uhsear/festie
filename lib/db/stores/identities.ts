@@ -59,6 +59,80 @@ export function createIdentitiesStore(pool: Pool) {
       return rows.map(toIdentity);
     },
 
+    /** Every Discord link whose user is active, for the bot API. Never returns the user id, email or username. */
+    async listDiscordLinks(): Promise<Array<{ discordId: string; sharePicks: boolean }>> {
+      const { rows } = await pool.query(
+        `
+  SELECT
+    i.subject,
+    u.share_picks_discord
+  FROM
+    user_identities i
+    JOIN users u ON u.id = i.user_id
+  WHERE
+    i.provider = 'discord'
+    AND u.deleted_at IS NULL
+  ORDER BY
+    i.created_at,
+    i.id
+`,
+      );
+      return rows.map((r) => ({ discordId: r.subject, sharePicks: r.share_picks_discord === true }));
+    },
+
+    /**
+     * Link, consent and profile state for Discord ids at one festival, for the bot API. Soft-deleted users come
+     * back with active = false. profileId is the live profile at that festival, or null.
+     */
+    async discordPickState(
+      festivalId: string,
+      discordIds: string[],
+    ): Promise<Array<{ discordId: string; userId: string; active: boolean; sharePicks: boolean; profileId: string | null }>> {
+      const { rows } = await pool.query(
+        `
+  SELECT DISTINCT
+    ON (i.subject) i.subject,
+    i.user_id,
+    u.deleted_at IS NULL AS active,
+    u.share_picks_discord,
+    fp.id AS profile_id
+  FROM
+    user_identities i
+    JOIN users u ON u.id = i.user_id
+    LEFT JOIN festival_profiles fp ON fp.user_id = i.user_id
+    AND fp.festival_id = $1
+    AND fp.deleted_at IS NULL
+  WHERE
+    i.provider = 'discord'
+    AND i.subject = ANY ($2::text[])
+  ORDER BY
+    i.subject,
+    fp.created_at DESC NULLS LAST,
+    fp.id
+`,
+        [festivalId, discordIds],
+      );
+      return rows.map((r) => ({
+        discordId: r.subject,
+        userId: r.user_id,
+        active: r.active === true,
+        sharePicks: r.share_picks_discord === true,
+        profileId: r.profile_id ?? null,
+      }));
+    },
+
+    /** Picks for the given profiles, keyed by profile id. A missing priority reads as "maybe". */
+    async picksByProfile(profileIds: string[]): Promise<Record<string, Record<string, string>>> {
+      const out: Record<string, Record<string, string>> = {};
+      if (profileIds.length === 0) return out;
+      const { rows } = await pool.query(
+        'SELECT profile_id, set_id, priority FROM festival_profile_picks WHERE profile_id = ANY($1::text[])',
+        [profileIds],
+      );
+      for (const r of rows) (out[r.profile_id] ??= {})[r.set_id] = r.priority ?? 'maybe';
+      return out;
+    },
+
     /** A duplicate (provider, subject) or (user_id, provider) raises 23505 to the caller. */
     async create({
       userId,

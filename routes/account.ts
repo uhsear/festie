@@ -11,6 +11,7 @@ import type { RouteDeps } from '../lib/types';
 import type {
   displayNameChangeSchema,
   publicScheduleSchema,
+  discordSharingSchema,
   accountDeleteSchema,
   paymentHandlesSchema,
   updateEmailSchema,
@@ -82,10 +83,14 @@ async function collectGdprData(
   try {
     const sharing = await stores.shareLinks.getStatus(userId);
     if (!sharing) throw new Error('user not found');
-    exportData.user.sharing = { publicSchedule: sharing.publicSchedule, linksResetAt: sharing.linksResetAt };
+    exportData.user.sharing = {
+      publicSchedule: sharing.publicSchedule,
+      sharePicksDiscord: sharing.sharePicksDiscord === true,
+      linksResetAt: sharing.linksResetAt,
+    };
   } catch (error) {
     log.warn('gdpr-export:partial-failure', { section: 'sharing', userId, error: (error as Error).message });
-    exportData.user.sharing = { publicSchedule: false, linksResetAt: null };
+    exportData.user.sharing = { publicSchedule: false, sharePicksDiscord: false, linksResetAt: null };
   }
 
   // Get profiles for this user — use targeted query when available
@@ -549,6 +554,38 @@ export default function createAccountRoutes(deps: RouteDeps) {
   router.put('/public-schedule', userAuth, rateLimit(20, 'public-schedule'), validate(schemas.publicSchedule), updatePublicSchedule);
   router.patch('/public-schedule', userAuth, rateLimit(20, 'public-schedule'), validate(schemas.publicSchedule), updatePublicSchedule);
 
+  // ── GET|PUT /discord-sharing — consent to show picks to the Discord bot (/clash)
+  router.get('/discord-sharing', userAuth, rateLimit(60, 'discord-sharing-read'), async (req: Request, res: Response) => {
+    try {
+      setNoStore(res);
+      const status = await stores.shareLinks.getStatus(req.user.userId);
+      if (!status) return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
+      return sendSuccess(res, { enabled: status.sharePicksDiscord === true });
+    } catch (error) {
+      log.error('discord sharing read failed', { error: (error as Error).message, userId: req.user.userId });
+      return sendError(res, 500, 'Failed to load Discord sharing', ErrorCodes.INTERNAL_ERROR);
+    }
+  });
+
+  router.put('/discord-sharing', userAuth, rateLimit(20, 'discord-sharing'), validate(schemas.discordSharing), async (req: Request, res: Response) => {
+    try {
+      setNoStore(res);
+      const { enabled } = req.validatedBody as z.infer<typeof discordSharingSchema>;
+      if (!(await stores.users.setDiscordSharing(req.user.userId, enabled))) {
+        // Turning it off never conflicts, so a miss there is a missing user.
+        const exists = enabled ? await stores.users.getById(req.user.userId) : null;
+        if (enabled && exists) return sendError(res, 409, 'Link your Discord account first.', ErrorCodes.CONFLICT);
+        return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
+      }
+      invalidateUserCache();
+      log.info('account:discord-sharing', { userId: req.user.userId, enabled });
+      return sendSuccess(res, { enabled });
+    } catch (error) {
+      log.error('discord sharing update failed', { error: (error as Error).message, userId: req.user.userId });
+      return sendError(res, 500, 'Failed to update Discord sharing', ErrorCodes.INTERNAL_ERROR);
+    }
+  });
+
   // ── POST /stop-sharing — turn off the public page and clear status locations
   // Payment handles and picks links are left alone; the client stops live
   // location itself. Each cleared status row is re-broadcast with the same
@@ -557,7 +594,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
     const userId = req.user.userId;
     try {
       setNoStore(res);
-      const user = await stores.users.update(userId, { publicSchedule: false });
+      const user = await stores.users.update(userId, { publicSchedule: false, sharePicksDiscord: false });
       if (!user) return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
       invalidateUserCache();
 
@@ -620,6 +657,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
       }
       return sendSuccess(res, {
         publicSchedule: status.publicSchedule,
+        sharePicksDiscord: status.sharePicksDiscord === true,
         publicFestival: newest ? { id: newest.festivalId, name: newest.festivalName } : null,
         linksResetAt: status.linksResetAt,
         ...(statusLocations ? { statusLocations } : {}),
