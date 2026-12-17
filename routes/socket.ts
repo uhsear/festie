@@ -112,6 +112,7 @@ const joinFestivalEventSchema = z
     _v: z.number().int().min(1).default(1),
     festivalId: z.string().min(1).max(100),
     userToken: z.string().optional().nullable(),
+    presenceDelta: z.boolean().optional().default(false),
   })
   .strip();
 
@@ -336,7 +337,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
       const respond = withAckTimeout(typeof ack === 'function' ? ack : null, log, connectionId);
       try {
         // Schema validation for join:festival event
-        const eventData = { _v: data?._v || 1, festivalId, userToken: data?.userToken || null };
+        const eventData = { _v: data?._v || 1, festivalId, userToken: data?.userToken || null, presenceDelta: data?.presenceDelta === true };
         const validation = joinFestivalEventSchema.safeParse(eventData);
         if (!validation.success) {
           log.debug('join:festival schema validation failed', { connectionId, errors: validation.error.issues });
@@ -346,7 +347,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         const { festivalId: validatedFestivalId } = validation.data;
         const result = await authenticateAndJoinRoom(socket, validatedFestivalId, validation.data.userToken, {
           rateLimitScope: 'join',
-          presenceDelta: data?.presenceDelta === true,
+          presenceDelta: validation.data.presenceDelta,
         });
         if (!result.ok) {
           respond({ ok: false, error: result.error, code: result.code });

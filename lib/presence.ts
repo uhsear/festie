@@ -182,7 +182,8 @@ export function createPresenceManager({ state, redisPresence, redis, log, stores
   }
 
   // What each viewer was last told, per festival: viewer -> the users they saw. It lets a flush send
-  // only what changed. Per process, like onlineUsers; a missing entry just means "send a snapshot".
+  // only what changed.
+  // shortcut: per-process baseline; with more than one instance behind the Redis adapter a stale baseline can suppress a change (lost update) — key the baseline in Redis or send snapshots if the app scales out.
   const _lastSent = new Map<string, Map<string, Map<string, PresenceUser>>>();
   // Viewers who just joined a socket: they need a full snapshot even when their own list is unchanged.
   const _needsSnapshot = new Map<string, Set<string>>();

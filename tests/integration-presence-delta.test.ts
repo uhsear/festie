@@ -70,4 +70,36 @@ describe('Integration — presence deltas', { concurrency: 1 }, () => {
     aliceDelta.close();
     aliceLegacy.close();
   });
+
+  test('a socket that rejoins without presenceDelta leaves the delta room', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const alice = await registerUser(server, 'alice');
+    const bob = await registerUser(server, 'bob');
+    await joinFestivalProfile(server, alice.token);
+    await joinFestivalProfile(server, bob.token);
+    const crew = (
+      await server.request.post('/api/v1/crews').set('x-user-token', alice.token).send({ name: 'Pair', festivalId: 'fest-1' }).expect(201)
+    ).body.data;
+    await server.request.post('/api/v1/crews/join').set('x-user-token', bob.token).send({ inviteCode: crew.inviteCode }).expect(200);
+
+    const aliceSocket = connectSocket(server.baseUrl);
+    const bobSocket = connectSocket(server.baseUrl);
+    await Promise.all([aliceSocket, bobSocket].map((s) => waitForEvent(s, 'connect')));
+    const deltas: any[] = [];
+    aliceSocket.on('presence:delta', (p: any) => deltas.push(p));
+
+    aliceSocket.emit('join:festival', 'fest-1', { userToken: alice.token, presenceDelta: true });
+    await waitForEvent(aliceSocket, 'presence:update', () => true);
+    aliceSocket.emit('join:festival', 'fest-1', { userToken: alice.token });
+    await waitForEvent(aliceSocket, 'presence:update', () => true);
+
+    const snapshot = waitForEvent(aliceSocket, 'presence:update', (p) => p.online.length === 2);
+    bobSocket.emit('join:festival', 'fest-1', { userToken: bob.token });
+    await snapshot;
+    assert.equal(deltas.length, 0);
+    aliceSocket.close();
+    bobSocket.close();
+  });
 });
