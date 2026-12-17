@@ -1,5 +1,5 @@
 {
-  "note": "PLAN.md section 4.1 (revision 2). Captions that quote a name, a number or a time are placeholders until they are read from the real clips and the renamed seed (D1).",
+  "note": "PLAN.md and PLAN references in this folder mean the private store-release plan. It is not in this repo, so lib.mjs and storyboard.test.mjs hold the rules that bind. The captions \"30 minutes, two stages.\" and \"Leave at 10:28 PM.\" are placeholders. Read the real number and time from the final clips before you render for a store. shots.json uses {clashMinutes} and {leaveAt} facts for the screenshots.",
   "duration": 23.5,
   "fps": 30,
   "targets": {
@@ -68,7 +68,7 @@
     }
   ],
   "audio": {
-    "note": "PLAN.md section 1.6. Two generated stage loops. Times in seconds.",
+    "note": "Two generated stage loops. Times in seconds.",
     "loopA": { "bpm": 100, "lowpassHz": 900, "openFrom": 12.5, "openTo": 17.0, "openHz": 8000 },
     "loopB": { "bpm": 140, "lowpassHz": 900, "in": 4.6, "fadeFrom": 8.0, "fadeDuration": 1.0 },
     "fadeOutFrom": 21.5,

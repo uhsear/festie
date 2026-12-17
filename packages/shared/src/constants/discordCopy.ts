@@ -1,5 +1,5 @@
 /**
- * Copy for Sign in with Discord and the share-my-picks toggle. The consent text is pending owner approval (plan 6.6, with the legal text in 6.13).
+ * Copy for Sign in with Discord and the share-my-picks toggle.
  * The server imports this file by relative path (routes/account.ts), so it must stay free of imports.
  */
 

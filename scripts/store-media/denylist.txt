@@ -31,7 +31,7 @@ iPhone
 iOS
 TestFlight
 
-# Not in 1.6.0 (FESTIE_LIVE_ACTIVITY is 0).
+# Not in 1.7.0 (FESTIE_LIVE_ACTIVITY is 0).
 Live Activity
 widget
 
