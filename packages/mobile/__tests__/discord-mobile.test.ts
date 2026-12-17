@@ -1,6 +1,7 @@
 // Source-level guards for Sign in with Discord on mobile (mobile tests run without an RN renderer).
 import { availableProviders } from '@festie/shared/services';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { read } from './read-source';
 
 describe('Discord on mobile', () => {
@@ -66,6 +67,7 @@ describe('Discord on mobile', () => {
       "Anyone in the party favors Discord server who linked Discord in Festie can post a comparison of your festival picks in the channel with /clash. People you blocked in Festie can't.",
     );
     expect(DISCORD_MOBILE_COPY.sharingHelp).toBe(DISCORD_MOBILE_COPY.consentBody);
+    expect(DISCORD_MOBILE_COPY.consentBody).toBe(DISCORD_COPY.consentBody);
     expect([DISCORD_MOBILE_COPY.consentAllow, DISCORD_MOBILE_COPY.consentNotNow]).toEqual(['Allow', 'Not now']);
     const src = read('components/DiscordConsentHost.tsx');
     expect(src.match(/setDiscordSharing\(/g)).toHaveLength(1);
