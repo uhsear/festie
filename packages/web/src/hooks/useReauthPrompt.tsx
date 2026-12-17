@@ -5,6 +5,7 @@ import type { ProviderName } from '@festie/shared/types';
 import PromptDialog from '../components/ui/PromptDialog';
 import Dialog from '../components/ui/Dialog';
 import ProviderButtons from '../components/auth/ProviderButtons';
+import { discordReauthPopup } from '../lib/discord';
 import { trackReauthPrompt } from './reauthPromptOpen';
 
 type Answer = string | ReauthBody | null;
@@ -58,6 +59,13 @@ export function useReauthPrompt({ hasPassword = true, linked }: ReauthPromptOpti
     .map((p) => PROVIDER_COPY.providerLabel[p])
     .join(' or ');
 
+  // Discord confirms in a popup that returns a one-time code; `withReauth` redeems it.
+  const confirmWithDiscord = async () => {
+    const body = await discordReauthPopup();
+    if (body) settle(body);
+  };
+  const discordLinked = linked?.includes('discord') === true;
+
   const reauthDialog = hasPassword ? (
     <PromptDialog
       open={open}
@@ -69,6 +77,7 @@ export function useReauthPrompt({ hasPassword = true, linked }: ReauthPromptOpti
       inputType="password"
       error={error}
       onConfirm={(value) => settle(value)}
+      footer={discordLinked ? <ProviderButtons mode="reauth" only={['discord']} onDiscord={confirmWithDiscord} /> : undefined}
     />
   ) : (
     <Dialog
@@ -80,8 +89,9 @@ export function useReauthPrompt({ hasPassword = true, linked }: ReauthPromptOpti
       <ProviderButtons
         mode="reauth"
         only={linked}
+        onDiscord={confirmWithDiscord}
         onCredential={(provider, { idToken, nonce, authorizationCode }) => {
-          // Discord re-confirms through a popup, which the web Discord flow adds.
+          // Discord has no ID token: its button calls onDiscord instead.
           if (provider === 'discord') return;
           settle({
             provider,

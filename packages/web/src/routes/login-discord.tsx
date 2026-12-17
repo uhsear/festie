@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '@festie/shared';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { redeemDiscordCode } from '@festie/shared/services/oauth';
+import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
+import { PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
+import { safeReturnPath } from '@festie/shared/utils';
+import { useToast } from '../lib/toastContext';
+import { DISCORD_POPUP_MESSAGE } from '../lib/discord';
+import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
+import AuthLayout from '../components/auth/AuthLayout';
+import DiscordConsentDialog from '../components/account/DiscordConsentDialog';
+import { authReady, isAuthenticated } from './auth-guard';
+
+type View =
+  | { kind: 'working' }
+  | { kind: 'popup' }
+  | { kind: 'error'; message: string }
+  | { kind: 'consent'; to: string };
+
+export default function LoginDiscordPage() {
+  return (
+    <RenderErrorBoundary name="login-discord">
+      <LoginDiscordInner />
+    </RenderErrorBoundary>
+  );
+}
+
+// window.opener survives navigation, so a tab another site opened has one too. Only our own origin is the reauth popup's opener.
+function isSameOriginOpener(): boolean {
+  try {
+    return !!window.opener && window.opener !== window && window.opener.location.origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function LoginDiscordInner() {
+  const { code, next: rawNext } = useSearch({ from: '/login/discord' });
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [view, setView] = useState<View>({ kind: 'working' });
+  const started = useRef(false);
+
+  useEffect(() => {
+    // The one-time code must be redeemed once, even when React runs this effect twice.
+    if (started.current) return;
+    started.current = true;
+    const next = safeReturnPath(rawNext) ?? undefined;
+
+    // Keep the code out of history, the address bar and referrers.
+    const url = new URL(window.location.href);
+    url.searchParams.delete('code');
+    window.history.replaceState(window.history.state, '', url);
+
+    if (!code) {
+      setView({ kind: 'error', message: DISCORD_COPY.missingCode });
+      return;
+    }
+
+    // Re-auth popup: hand the code to the window that opened us. Only our own origin may receive it.
+    if (isSameOriginOpener()) {
+      window.opener.postMessage({ type: DISCORD_POPUP_MESSAGE, code }, window.location.origin);
+      setView({ kind: 'popup' });
+      window.close();
+      return;
+    }
+
+    void (async () => {
+      try {
+        await authReady();
+        // A signed-in user is linking or re-confirming. The store action only understands a sign-in, and a code is single use.
+        if (isAuthenticated()) {
+          const result = await redeemDiscordCode(code);
+          if (result.status === 'linked') {
+            void queryClient.invalidateQueries({ queryKey: ['auth', 'identities'] });
+            toast(PROVIDER_COPY.linked(PROVIDER_COPY.providerLabel.discord), 'success');
+            setView({ kind: 'consent', to: next ?? '/account' });
+          } else if (result.status === 'needs-signup') {
+            await navigate({ to: '/signup/finish', state: { ...result, next, provider: 'discord' } as never, replace: true });
+          } else {
+            // A sign-in answered while a session already exists: reload so the app picks up the new cookie.
+            window.location.assign(result.status === 'signed-in' ? (next ?? '/cards') : (next ?? '/account'));
+          }
+          return;
+        }
+        const result = await useAuthStore.getState().redeemDiscord(code);
+        if (result.status === 'needs-signup') {
+          // State, not the URL: the signup token must stay out of history and logs.
+          await navigate({ to: '/signup/finish', state: { ...result, next, provider: 'discord' } as never, replace: true });
+          return;
+        }
+        if (result.reactivated) toast(ACCOUNT_REACTIVATED_MESSAGE, 'success');
+        await (next ? navigate({ href: next }) : navigate({ to: '/cards' }));
+      } catch (err) {
+        setView({ kind: 'error', message: mapErrorToUserMessage(err, DISCORD_COPY.signInFailed) });
+      }
+    })();
+  }, [code, rawNext, navigate, queryClient, toast]);
+
+  return (
+    <AuthLayout subtitle="Discord">
+      <div className="relative z-[1] w-full max-w-[360px] text-left" aria-live="polite">
+        {view.kind === 'working' && <p role="status" className="text-text-secondary">{DISCORD_COPY.signingIn}</p>}
+        {view.kind === 'popup' && <p role="status" className="text-text-secondary">{DISCORD_COPY.popupDone}</p>}
+        {view.kind === 'error' && (
+          <>
+            <p role="alert" className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)]">{view.message}</p>
+            <Link to="/login" className="mt-3 inline-flex min-h-11 items-center text-accent-aqua underline underline-offset-2">
+              {DISCORD_COPY.backToSignIn}
+            </Link>
+          </>
+        )}
+      </div>
+      {view.kind === 'consent' && <DiscordConsentDialog open onDone={() => void navigate({ href: view.to })} />}
+    </AuthLayout>
+  );
+}

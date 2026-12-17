@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { PASSWORD_RULES } from '@festie/shared/utils';
 import { validateNewPassword } from '@festie/shared/utils/authValidation';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -13,13 +14,16 @@ import type { ProviderCredentialBody, ProviderName } from '@festie/shared/types'
 import { useToast } from '../../lib/toastContext';
 import { useIdentities } from '../../hooks/useIdentities';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
+import { useDiscordSharing } from '../../hooks/useDiscordSharing';
+import { startDiscordLink } from '../../lib/discord';
 import ProviderButtons from '../auth/ProviderButtons';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Input from '../ui/Input';
+import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
 
-/** Lists Password, Google and Apple with Link or Unlink, and lets a provider-only user set a password. */
+/** Lists Password, Google, Apple and Discord with Link or Unlink, and lets a provider-only user set a password. */
 export default function SignInMethodsSection() {
   const { toast } = useToast();
   const user = useAuthStore((s) => s.user);
@@ -30,6 +34,8 @@ export default function SignInMethodsSection() {
   const hasPassword = data?.hasPassword !== false;
   const { ask, reauthDialog } = useReauthPrompt({ hasPassword, linked: identities.map((i) => i.provider) });
   const [busy, setBusy] = useState(false);
+  const discordLinked = identities.some((i) => i.provider === 'discord');
+  const sharing = useDiscordSharing(discordLinked);
   const [confirmUnlink, setConfirmUnlink] = useState<ProviderName | null>(null);
   const [showSetPassword, setShowSetPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -54,7 +60,7 @@ export default function SignInMethodsSection() {
   }
 
   // A provider the server does not offer stays hidden unless the user already linked it.
-  const providers = (['google', 'apple'] as const).filter((p) => cfg?.[p] != null || identities.some((i) => i.provider === p));
+  const providers = (['google', 'apple', 'discord'] as const).filter((p) => cfg?.[p] != null || identities.some((i) => i.provider === p));
   const methodCount = (hasPassword ? 1 : 0) + identities.length;
   const allLinked = providers.every((p) => identities.some((i) => i.provider === p));
   const errors = newPassword
@@ -79,6 +85,24 @@ export default function SignInMethodsSection() {
 
   const link = async (provider: ProviderName, body: ProviderCredentialBody) => {
     await run(() => linkIdentity(provider, body), PROVIDER_COPY.linked(PROVIDER_COPY.providerLabel[provider]));
+  };
+
+  // Discord links through a redirect, not an ID token, so there is nothing to await here: the page leaves for Discord.
+  const linkDiscord = async () => {
+    setBusy(true);
+    try {
+      await startDiscordLink(ask);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleSharing = async (next: boolean) => {
+    try {
+      await sharing.setEnabled(next);
+    } catch (err) {
+      toast(mapErrorToUserMessage(err, DISCORD_COPY.shareSaveFailed), 'error');
+    }
   };
 
   const unlink = (provider: ProviderName) =>
@@ -154,6 +178,22 @@ export default function SignInMethodsSection() {
         })}
       </ul>
 
+      {discordLinked && (
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p id="discord-share-label" className="text-sm text-text-primary">{DISCORD_COPY.shareRowLabel}</p>
+            <p id="discord-share-help" className="text-xs text-text-muted">{DISCORD_COPY.shareRowHelp}</p>
+          </div>
+          <Switch
+            checked={sharing.query.data?.enabled === true}
+            onChange={(next) => void toggleSharing(next)}
+            labelledBy="discord-share-label"
+            describedBy="discord-share-help"
+            disabled={offlineMode || busy || sharing.saving || sharing.query.data === undefined}
+          />
+        </div>
+      )}
+
       {showSetPassword && !hasPassword && (
         <form onSubmit={submitPassword} className="space-y-3">
           <Input
@@ -193,6 +233,7 @@ export default function SignInMethodsSection() {
           mode="link"
           only={providers.filter((p) => !identities.some((i) => i.provider === p))}
           onCredential={link}
+          onDiscord={linkDiscord}
         />
       )}
       <ConfirmDialog

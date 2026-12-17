@@ -25,6 +25,8 @@ interface Props {
   onInputChange?: () => void;
   /** Shows a Paste button when the clipboard API exists. Maps the clipboard text to the field value; null leaves the field alone. */
   parsePaste?: (text: string) => string | null;
+  /** Extra content under the buttons, such as an alternative way to confirm. */
+  footer?: React.ReactNode;
 }
 
 /**
@@ -50,6 +52,7 @@ export default function PromptDialog({
   error,
   onInputChange,
   parsePaste,
+  footer,
 }: Props) {
   const [value, setValue] = useState(defaultValue);
   useEffect(() => { if (open) setValue(defaultValue); }, [open, defaultValue]);
@@ -132,6 +135,7 @@ export default function PromptDialog({
           </Button>
         </div>
       </form>
+      {footer}
     </Dialog>
   );
 }

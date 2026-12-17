@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "file": "src/components/auth/ProviderButtons.tsx",
+      "rule": "hex",
+      "max": 1,
+      "reason": "Discord brand blurple: the Discord brand guidelines fix it on both themes."
+    },
+    {
       "file": "src/components/crew/BeaconOverlay.tsx",
       "rule": "hex",
       "max": 2,

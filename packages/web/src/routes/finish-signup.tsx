@@ -11,6 +11,7 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Checkbox from '../components/ui/Checkbox';
 import AuthLayout from '../components/auth/AuthLayout';
+import DiscordConsentDialog from '../components/account/DiscordConsentDialog';
 import InviteBanner from '../components/auth/InviteBanner';
 import { readSignupRef } from '../hooks/useFestivalLoader';
 import { cn } from '../lib/utils';
@@ -40,7 +41,7 @@ export default function FinishSignupPage() {
 
 function FinishSignupInner() {
   const navigate = useNavigate();
-  const state = useLocation().state as (Partial<ProviderSignupPayload> & { next?: unknown }) | undefined;
+  const state = useLocation().state as (Partial<ProviderSignupPayload> & { next?: unknown; provider?: unknown }) | undefined;
   const payload = state?.signupToken ? (state as ProviderSignupPayload) : null;
   // Login's `next` (an invite or join link) rides along in router state; checked again like the search param.
   const next = safeReturnPath(state?.next) ?? undefined;
@@ -53,10 +54,10 @@ function FinishSignupInner() {
   }, [payload, navigate]);
 
   if (!payload) return null;
-  return <FinishForm payload={payload} next={next} />;
+  return <FinishForm payload={payload} next={next} discord={state?.provider === 'discord'} />;
 }
 
-function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: string }) {
+function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload; next?: string; discord: boolean }) {
   const navigate = useNavigate();
   const { completeProviderSignup } = useAuth();
   const { toast } = useToast();
@@ -69,6 +70,8 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [expired, setExpired] = useState(false);
+  // After a Discord sign-up the account exists, so ask about sharing picks before moving on.
+  const [consentTo, setConsentTo] = useState<string | null>(null);
 
   const clearError = (field: FieldName) => setErrors((prev) => ({ ...prev, [field]: undefined }));
 
@@ -109,6 +112,10 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
         'success',
         sent ? 6000 : undefined,
       );
+      if (discord) {
+        setConsentTo(next ?? '/cards');
+        return;
+      }
       await (next ? navigate({ href: next }) : navigate({ to: '/cards' }));
     } catch (err) {
       if (isApiClientError(err) && err.code === 'SIGNUP_EXPIRED') {
@@ -258,6 +265,7 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
           </Link>
         </div>
       </form>
+      {consentTo !== null && <DiscordConsentDialog open onDone={() => void navigate({ href: consentTo })} />}
     </AuthLayout>
   );
 }

@@ -28,6 +28,9 @@ const ROUTE_TITLES: Record<string, { page: string; festival: boolean }> = {
   '/reset-password': { page: 'Reset password', festival: false },
   '/verify-email': { page: 'Confirm email', festival: false },
   '/login': { page: 'Sign in', festival: false },
+  '/login/discord': { page: 'Sign in with Discord', festival: false },
+  '/discord/signin': { page: 'Sign in with Discord', festival: false },
+  '/discord/link': { page: 'Link Discord', festival: false },
   '/register': { page: 'Create account', festival: false },
   '/forgot-password': { page: 'Forgot password', festival: false },
 };

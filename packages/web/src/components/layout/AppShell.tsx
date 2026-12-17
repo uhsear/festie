@@ -39,7 +39,7 @@ import { cn } from '../../lib/utils';
 import { SocketContext } from '../../lib/socketContext';
 import { useThemeSync } from '../../lib/theme';
 
-const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email'];
+const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email', '/login/discord', '/discord/signin', '/discord/link'];
 
 // The set sheet only mounts once a set is picked, so it stays out of the entry chunk. React.lazy is avoided on
 // purpose: it suspends on first render even with the chunk cached, and React then holds the sheet back ~300 ms.
