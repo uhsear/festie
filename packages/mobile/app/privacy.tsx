@@ -460,7 +460,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Control what you share',
         paragraphs: [
-          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, turn off Share my picks in Discord, or use Stop all sharing in More › Privacy and sharing. Stop all sharing also turns off Share my picks in Discord. You can unlink Discord if you have another way to sign in. Festie keeps no Discord token, so to remove Festie from your Discord account, open Authorized Apps in your Discord settings. You can also turn off location, notifications and photo access for Festie in your device settings.',
+          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, turn off Share my picks in Discord, or use Stop all sharing in More › Privacy and sharing. Stop all sharing also turns off Share my picks in Discord. You can unlink Discord if you have another way to sign in. Festie keeps no Discord token and cancels its Discord access right after each sign-in. If Festie still shows under Authorized Apps in your Discord settings, you can remove it there. You can also turn off location, notifications and photo access for Festie in your device settings.',
         ],
       },
       {
