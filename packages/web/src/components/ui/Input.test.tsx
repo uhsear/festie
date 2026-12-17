@@ -102,6 +102,11 @@ describe('Input', () => {
       expect(input).toHaveAttribute('type', 'password');
     });
 
+    it('gives the reveal button a pressed state', () => {
+      render(<Input label="Password" isPassword />);
+      expect(screen.getByRole('button', { name: 'Show password' })).toHaveClass('press-scale');
+    });
+
     it('toggles password visibility', async () => {
       const user = userEvent.setup();
       render(<Input label="Password" isPassword />);

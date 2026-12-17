@@ -74,6 +74,9 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const currentProfile = useFestivalStore((s) => s.currentProfile);
   const user = useAuthStore((s) => s.user);
   const isLoading = useFestivalStore((s) => s.isLoading);
+  const festivals = useFestivalStore((s) => s.festivals);
+  const festivalsLoaded = useFestivalStore((s) => s.festivalsLoaded);
+  const loadError = useFestivalStore((s) => s.error);
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
   const groupBy = useFestivalStore((s) => s.scheduleGroupBy) ?? 'time';
@@ -156,14 +159,22 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
 
   // Now & Next carries no controls: the festival name is its page title, so the lead object owns the surface.
   if (pathname === FESTIVAL_MODE_PATH) {
-    return currentFestival ? (
-      <section aria-label="Festival title and clock" className="px-6 py-2 [@media(max-height:480px)_and_(orientation:landscape)]:py-1 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
+    // Until the festival list answers and one is picked, hold the bar's height so <main> does not move when the title arrives.
+    // A finished load with no festival, or a failed one, shows no bar, as before.
+    const loadingTitle = !currentFestival && !loadError && (!festivalsLoaded || festivals.length > 0);
+    if (!currentFestival && !loadingTitle) return null;
+    return (
+      <section aria-label="Festival title and clock" aria-hidden={loadingTitle ? true : undefined} className="px-6 py-2 [@media(max-height:480px)_and_(orientation:landscape)]:py-1 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
         {/* Same column as the page below (festival-mode PAGE), so the title and the content share one left edge. */}
         <div className="flex w-full min-w-0 max-w-[560px] lg:max-w-5xl mx-auto items-center justify-between gap-3">
-          <h1 className="type-title text-text-primary break-words min-w-0" data-testid="festival-mode-title">
-            {currentFestival.name}
-          </h1>
-          <div className="flex items-center gap-2 shrink-0">
+          {currentFestival ? (
+            <h1 className="type-title text-text-primary break-words min-w-0" data-testid="festival-mode-title">
+              {currentFestival.name}
+            </h1>
+          ) : (
+            <span className="type-title min-w-0">{'\u00a0'}</span>
+          )}
+          <div className={cn('flex items-center gap-2 shrink-0', loadingTitle && 'invisible')}>
             <LowPowerIndicator />
             <div className="flex flex-col items-end" role="group" aria-label="Festival time">
               <span className="type-numeral text-text-secondary">{fmtZonedClock(nowMs, timeZone)}</span>
@@ -172,7 +183,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           </div>
         </div>
       </section>
-    ) : null;
+    );
   }
 
   if (!SUB_HEADER_PATHS.includes(pathname)) return null;
@@ -233,6 +244,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                 'relative order-2 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold min-h-[44px]',
                 !hasWideFold && 'md:hidden',
                 'cursor-pointer border-2 border-border text-text-secondary',
+                'transition-[scale] duration-(--duration-med) ease-(--ease-out) press-scale',
                 'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
               )}
               aria-expanded={filtersOpen}

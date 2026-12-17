@@ -216,7 +216,7 @@ export default function FestivalPicker() {
           'min-h-[44px] py-2 pl-3.5 pr-3 bg-bg-card border border-border rounded-full',
           'text-text-primary text-sm font-semibold cursor-pointer',
           'max-w-[min(220px,calc(100vw-160px))] sm:max-w-[min(340px,40vw)]',
-          'backdrop-blur-[8px]',
+          'backdrop-blur-[8px] transition-[scale] duration-(--duration-med) ease-(--ease-out) press-scale',
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
         )}
       >

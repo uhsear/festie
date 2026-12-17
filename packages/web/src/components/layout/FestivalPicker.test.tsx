@@ -80,6 +80,12 @@ describe('FestivalPicker trigger', () => {
     expect(trigger).toHaveAttribute('aria-label', 'Festival: Alpha Fest. Change festival');
   });
 
+  it('gives the trigger a pressed state', () => {
+    state.currentFestival = { id: 'a', name: 'Alpha Fest' };
+    render(<FestivalPicker />);
+    expect(screen.getByTestId('festival-select')).toHaveClass('press-scale');
+  });
+
   it('shows a placeholder while loading and "Choose a festival" after', () => {
     state.isLoading = true;
     const { unmount, container } = render(<FestivalPicker />);

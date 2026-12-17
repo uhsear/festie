@@ -129,7 +129,7 @@ export default function BottomNav() {
                 'rounded-sm min-h-11 min-w-0 flex-1 overflow-hidden',
                 // Short landscape phones: icons only (the link keeps its aria-label) to give the page the height.
                 '[@media(max-height:480px)_and_(orientation:landscape)]:justify-center [@media(max-height:480px)_and_(orientation:landscape)]:py-1',
-                'transition-[color] duration-(--duration-fast) ease-(--ease-out) [&_svg]:transition-[fill] [&_svg]:duration-(--duration-fast)',
+                'transition-[color,scale] duration-(--duration-fast) ease-(--ease-out) press-scale [&_svg]:transition-[fill] [&_svg]:duration-(--duration-fast)',
                 '[&_svg]:size-5 md:[&_svg]:size-6',
                 'max-[480px]:px-[2px] max-[480px]:py-1.5 max-[480px]:gap-1',
                 'max-[375px]:min-h-11 max-[375px]:px-1 max-[375px]:py-[5px]',

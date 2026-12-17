@@ -208,6 +208,7 @@ export default function Header() {
             aria-current={location.pathname === '/inbox' ? 'page' : undefined}
             className={cn(
               'inline-flex items-center justify-center relative min-h-11 min-w-11 rounded-xl text-text-secondary hover:text-text-primary',
+              'transition-[color,scale] duration-(--duration-med) ease-(--ease-out) press-scale',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
             )}
           >

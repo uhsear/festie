@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithQueryClient } from '../../test-utils';
 
@@ -32,8 +32,13 @@ const google = { webClientId: 'g-client', iosClientId: null };
 const apple = { servicesId: 'us.festie.web', redirectUri: 'https://festie.us/login' };
 const win = window as unknown as Record<string, unknown>;
 
-function renderButtons(props: Partial<React.ComponentProps<typeof ProviderButtons>> = {}) {
-  return renderWithQueryClient(<ProviderButtons mode="signin" {...props} />);
+// The SDKs wait for the first sign of use; most tests start after it.
+const interact = () => act(() => void window.dispatchEvent(new Event('pointerdown')));
+
+function renderButtons(props: Partial<React.ComponentProps<typeof ProviderButtons>> = {}, { used = true } = {}) {
+  const view = renderWithQueryClient(<ProviderButtons mode="signin" {...props} />);
+  if (used) interact();
+  return view;
 }
 
 let googleCallback: ((r: { credential: string }) => void) | undefined;
@@ -64,6 +69,49 @@ beforeEach(() => {
 afterEach(() => {
   delete win.google;
   delete win.AppleID;
+});
+
+describe('ProviderButtons SDK loading', () => {
+  it('loads neither SDK until the visitor first uses the page', async () => {
+    mockGetProviders.mockResolvedValue({ google, apple });
+    renderButtons({}, { used: false });
+    await screen.findByRole('button', { name: 'Continue with Apple' });
+    expect(mockLoadScript).not.toHaveBeenCalled();
+    await interact();
+    await waitFor(() => expect(mockLoadScript).toHaveBeenCalledWith('g'));
+    expect(mockLoadScript).toHaveBeenCalledWith('a');
+  });
+
+  it('loads both SDKs after the idle delay when the visitor only reads', async () => {
+    mockGetProviders.mockResolvedValue({ google, apple });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      renderButtons({}, { used: false });
+      await act(() => vi.advanceTimersByTimeAsync(4999));
+      expect(mockLoadScript).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitFor(() => expect(mockLoadScript).toHaveBeenCalledWith('g'));
+    expect(mockLoadScript).toHaveBeenCalledWith('a');
+  });
+
+  it('loads at once in link mode, where a tap already opened the dialog', async () => {
+    mockGetProviders.mockResolvedValue({ google, apple });
+    renderButtons({ mode: 'link', onCredential: vi.fn() }, { used: false });
+    await waitFor(() => expect(mockLoadScript).toHaveBeenCalledWith('g'));
+    expect(mockLoadScript).toHaveBeenCalledWith('a');
+  });
+
+  it('sizes the loading placeholder to the expected providers', () => {
+    mockGetProviders.mockReturnValue(new Promise(() => {}));
+    const { unmount } = renderButtons();
+    expect(screen.getByTestId('provider-buttons-loading')).toHaveStyle({ height: '189px' });
+    unmount();
+    renderButtons({ only: ['google'] });
+    expect(screen.getByTestId('provider-buttons-loading')).toHaveStyle({ height: '77px' });
+  });
 });
 
 describe('ProviderButtons', () => {

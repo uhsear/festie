@@ -30,6 +30,8 @@ const storeState = {
   onlyMine: false,
   setOnlyMine: vi.fn(),
   isLoading: false,
+  festivalsLoaded: false,
+  error: null as string | null,
   hiddenDays: [] as number[],
   setHiddenDays: vi.fn(),
   scheduleView: null as string | null,
@@ -359,6 +361,48 @@ describe('SubHeader route scope', () => {
     expect(screen.queryByTestId('festival-select')).not.toBeInTheDocument();
   });
 
+  it('holds the /festival-mode bar open, without a title, until the festival list answers', () => {
+    mockPathname = '/festival-mode';
+    const loaded = storeState.currentFestival;
+    storeState.currentFestival = null as never;
+    try {
+      render(<SubHeader dayOnly={false} festivalOnly={false} />);
+      const bar = document.querySelector('section[aria-label="Festival title and clock"]')!;
+      expect(bar).toHaveAttribute('aria-hidden', 'true');
+      expect(bar).toHaveClass('border-b', 'py-2');
+      expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    } finally {
+      storeState.currentFestival = loaded;
+    }
+  });
+
+  it('keeps the /festival-mode bar while the list is loaded but no festival is picked yet', () => {
+    mockPathname = '/festival-mode';
+    const loaded = storeState.currentFestival;
+    Object.assign(storeState, { currentFestival: null, festivalsLoaded: true });
+    try {
+      render(<SubHeader dayOnly={false} festivalOnly={false} />);
+      expect(document.querySelector('section[aria-label="Festival title and clock"]')).toHaveAttribute('aria-hidden', 'true');
+    } finally {
+      Object.assign(storeState, { currentFestival: loaded, festivalsLoaded: false });
+    }
+  });
+
+  it.each([{ festivalsLoaded: true, error: null }, { festivalsLoaded: false, error: 'offline' }])(
+    'shows no /festival-mode bar once loading ended with no festival (%o)',
+    (flags) => {
+      mockPathname = '/festival-mode';
+      const { currentFestival, festivals } = storeState;
+      Object.assign(storeState, { currentFestival: null, festivals: [], ...flags });
+      try {
+        const { container } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
+        expect(container).toBeEmptyDOMElement();
+      } finally {
+        Object.assign(storeState, { currentFestival, festivals, festivalsLoaded: false, error: null });
+      }
+    },
+  );
+
   it('puts the festival clock beside the /festival-mode title, in the page column', () => {
     mockPathname = '/festival-mode';
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
@@ -402,6 +446,11 @@ describe('SubHeader phone fold', () => {
     expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute('aria-expanded', 'false');
     expect(document.getElementById('subheader-filters')).toHaveClass('max-md:hidden');
+  });
+
+  it('gives the Filters button a pressed state', () => {
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveClass('press-scale');
   });
 
   it('opens the filters when Filters is clicked', () => {
