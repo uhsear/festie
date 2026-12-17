@@ -20,13 +20,13 @@ module.exports = {
 
   // ── packages/web ────────────────────────────────────────────────────────────
   'packages/web/src/**/*.{ts,tsx,js,jsx}': (files) =>
-    `pnpm --filter @festie/web exec eslint --fix ${files.join(' ')}`,
+    `pnpm --dir packages --filter @festie/web exec eslint --fix ${files.join(' ')}`,
 
   // ── packages/shared ─────────────────────────────────────────────────────────
   'packages/shared/src/**/*.{ts,tsx,js}': (files) =>
-    `pnpm --filter @festie/shared exec eslint --fix ${files.join(' ')}`,
+    `pnpm --dir packages --filter @festie/shared exec eslint --fix ${files.join(' ')}`,
 
   // ── packages/mobile ─────────────────────────────────────────────────────────
   'packages/mobile/**/*.{ts,tsx,js,jsx}': (files) =>
-    `pnpm --filter @festie/mobile exec eslint --fix ${files.join(' ')}`,
+    `pnpm --dir packages --filter @festie/mobile exec eslint --fix ${files.join(' ')}`,
 };
