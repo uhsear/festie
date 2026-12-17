@@ -64,7 +64,7 @@ describe('Discord on mobile', () => {
   it('the consent modal uses the approved copy and only Allow turns sharing on', () => {
     expect(DISCORD_MOBILE_COPY.consentTitle).toBe('Let people in party favors compare your picks?');
     expect(DISCORD_MOBILE_COPY.consentBody).toBe(
-      "Anyone in the party favors Discord server who linked Discord in Festie and also allowed this can post a comparison of your festival picks in the channel with /clash. Everyone in the server can see a comparison. People you blocked in Festie can't run /clash with you, but they can still read comparisons others post. You can turn this off any time in More, under Sign-in methods. Comparisons already posted stay in Discord.",
+      "Anyone in the party favors Discord server who linked Discord in Festie and also allowed this can post a comparison of your festival picks in the channel with /clash. Everyone in the server can see a comparison. People you blocked in Festie can't run /clash with you, but they can still read comparisons others post. You can turn this off any time in More, under Sign-in methods. Our bot deletes a comparison 30 days after the festival ends. If it cannot reach one, we remove it by hand.",
     );
     expect(DISCORD_MOBILE_COPY.sharingHelp).toBe(DISCORD_MOBILE_COPY.consentBody);
     expect(DISCORD_MOBILE_COPY.consentBody).toBe(DISCORD_COPY.consentBody);

@@ -4,10 +4,10 @@
  */
 
 /** Names the consent text a member agreed to. Change it with every wording change to SHARE_BODY or ROLE_NOTICE. The server stores it with the grant. */
-export const DISCORD_CONSENT_VERSION = '2026-12-17';
+export const DISCORD_CONSENT_VERSION = '2026-12-18';
 
 const SHARE_BODY =
-  "Anyone in the party favors Discord server who linked Discord in Festie and also allowed this can post a comparison of your festival picks in the channel with /clash. Everyone in the server can see a comparison. People you blocked in Festie can't run /clash with you, but they can still read comparisons others post. You can turn this off any time in More, under Sign-in methods. Comparisons already posted stay in Discord.";
+  "Anyone in the party favors Discord server who linked Discord in Festie and also allowed this can post a comparison of your festival picks in the channel with /clash. Everyone in the server can see a comparison. People you blocked in Festie can't run /clash with you, but they can still read comparisons others post. You can turn this off any time in More, under Sign-in methods. Our bot deletes a comparison 30 days after the festival ends. If it cannot reach one, we remove it by hand.";
 
 /** Shown where a member links Discord and in the consent modal. */
 const ROLE_NOTICE = 'Linking gives you the festie role in party favors.';
