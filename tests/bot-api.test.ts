@@ -20,15 +20,18 @@ const helpers = skip ? null : await import('./_integration-helpers');
 const KEY = 'bot-key-for-tests';
 const HASH = crypto.createHash('sha256').update(KEY).digest('hex');
 
-function stubApp(hash: string, { peer = '127.0.0.1', stores = {} }: { peer?: string; stores?: Record<string, unknown> } = {}) {
+function stubApp(
+  hash: string,
+  { peer = '127.0.0.1', stores = {}, rateLimit }: { peer?: string; stores?: Record<string, unknown>; rateLimit?: (limit: number, name: string) => express.RequestHandler } = {},
+) {
   const deps: any = {
     express,
     config: { DISCORD_BOT_API_KEY_SHA256: hash },
     log: { info() {}, warn() {}, error() {}, debug() {} },
-    rateLimit: () => (_req: any, _res: any, next: any) => next(),
+    rateLimit: rateLimit ?? (() => (_req: any, _res: any, next: any) => next()),
     validateQuery,
     schemas,
-    setNoStore: () => {},
+    setNoStore: (res: any) => res.set('Cache-Control', 'no-store'),
     sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
     sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
     ErrorCodes: { NOT_FOUND: 'NOT_FOUND', FORBIDDEN: 'FORBIDDEN', AUTH_REQUIRED: 'AUTH_REQUIRED', INTERNAL_ERROR: 'INTERNAL_ERROR' },
@@ -69,6 +72,7 @@ describe('bot API gate (stub deps, no database)', () => {
   test('the right key from loopback works', async () => {
     const res = await request(stubApp(HASH)).get('/discord-links').set('x-festie-bot-key', KEY);
     assert.equal(res.status, 200);
+    assert.equal(res.headers['cache-control'], 'no-store');
     assert.deepEqual(res.body.data, { links: [{ discordId: '111111111111111111', sharePicks: true }] });
   });
 
@@ -84,6 +88,39 @@ describe('bot API gate (stub deps, no database)', () => {
       const res = await request(stubApp(HASH)).get('/discord-links').set('x-festie-bot-key', KEY).set(header, '1.2.3.4');
       assert.equal(res.status, 403, header);
     }
+  });
+
+  // Counting stand-in for rateLimit: answers 429 once `allowed` calls have passed.
+  function countingLimiter(allowed: number) {
+    const state = { factoryArgs: [] as unknown[][], reached: 0 };
+    const rateLimit = (...args: [number, string]) => {
+      state.factoryArgs.push(args);
+      return (_req: any, res: any, next: any) => {
+        state.reached += 1;
+        if (state.reached > allowed) return res.status(429).json({ data: null, error: { message: 'Too many requests', code: 'RATE_LIMITED' } });
+        return next();
+      };
+    };
+    return { state, rateLimit };
+  }
+
+  test('rate limit runs before the key check: a wrong-key guesser gets 429, not 401', async () => {
+    const { state, rateLimit } = countingLimiter(3);
+    const app = stubApp(HASH, { rateLimit });
+    assert.deepEqual(state.factoryArgs, [[60, 'bot-api']]);
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal((await request(app).get('/discord-links').set('x-festie-bot-key', 'wrong')).status, 401, `call ${i + 1}`);
+    }
+    assert.equal((await request(app).get('/discord-links').set('x-festie-bot-key', 'wrong')).status, 429);
+    assert.equal((await request(app).get('/discord-links').set('x-festie-bot-key', KEY)).status, 429, 'the right key is throttled too');
+    assert.equal(state.reached, 5);
+  });
+
+  test('rate limit is not reached while the key hash is unset: 404 first', async () => {
+    const { state, rateLimit } = countingLimiter(0);
+    const res = await request(stubApp('', { rateLimit })).get('/discord-links').set('x-festie-bot-key', 'wrong');
+    assert.equal(res.status, 404);
+    assert.equal(state.reached, 0);
   });
 
   test('picks needs a valid query: 2 to 5 distinct snowflake ids and a caller id', async () => {
