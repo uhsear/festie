@@ -3362,10 +3362,7 @@
         ],
         "responses": {
           "302": {
-            "description": "Redirect to the client with a one-time result code"
-          },
-          "400": {
-            "description": "State missing, expired, replayed or not bound to this browser (DISCORD_STATE_INVALID)"
+            "description": "Redirect to the client with a one-time result code. When the state is missing, expired, replayed or not bound to this browser, it redirects to /login/discord?error=DISCORD_STATE_INVALID instead"
           },
           "404": {
             "description": "Discord sign-in is not configured"
