@@ -11,8 +11,8 @@
 import { Router } from 'express';
 import type { RouteDeps } from '../lib/types';
 
-// Paths the app opens. Android intent filters in packages/mobile/app.json follow at the next native build; /wrap and /rate are iOS-only until then. /verify-email opens the app from 1.7.0 on; merge only once 1.7.0 is live in both stores, because 1.6.0 has no screen for it.
-// /f/* and /discord/* open the app from 1.7.0 plus its OTA on; merge only once the owner confirms 1.7.0 is live in both stores and the OTA is out, because 1.6.0 has no screen for them. The Apple CDN caches the AASA, so this is slow to undo.
+// Paths the app opens. Android intent filters in packages/mobile/app.json follow at the next native build; /wrap and /rate are iOS-only until then. /verify-email, /f/* and /discord/* open the app from 1.7.0 on (the latter two need its OTA).
+// The Apple CDN caches the AASA, so removing a path here is slow to take effect.
 const APP_PATHS = ['/set/*', '/reset-password', '/join/*', '/s/*', '/compare', '/crew', '/crew-plan', '/friend-picks', '/wrap', '/rate', '/verify-email', '/f/*', '/discord/*'];
 
 export default function createDeepLinkRoutes(deps: RouteDeps) {

@@ -268,7 +268,7 @@ export function renderFestivalPage({
   const ogUrl = `${pageUrl}/og.png`;
   // In-page links stay relative so they keep the origin the visitor is on (and its session); the tags carry the public origin.
   const appUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref)}`;
-  // The Smart App Banner and this link send /f/ to the app. Ship them only with the AASA /f/* claim, once 1.7.0 and its OTA are live in both stores: 1.6.0 has no screen for /f/.
+  // The Smart App Banner and this link send /f/ to the app; keep them in step with the AASA /f/* claim in routes/deep-links.ts.
   const openInAppUrl = `festie://f/${encodeURIComponent(slug)}`;
   // Keeps a share tag so the follow sign-up credits the share; untagged visitors count as festival-page-follow.
   const followUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref, 'festival-page-follow')}`;
