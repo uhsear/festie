@@ -4,13 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@festie/shared';
 import { getNonce, getProviders, availableProviders } from '@festie/shared/services/oauth';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { AUTH_COPY, COPY, DISCORD_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { ProviderCredentialBody, ProviderName } from '@festie/shared/types';
 import Button from '../ui/Button';
 import { useToast } from '../../lib/toastContext';
 import { APPLE_JS_SRC, GOOGLE_GSI_SRC, loadScript } from '../../lib/providerScripts';
+import { goToDiscord } from '../../lib/discord';
 
 interface GoogleId {
   initialize(cfg: Record<string, unknown>): void;
@@ -38,6 +39,8 @@ interface ProviderButtonsProps {
   only?: ProviderName[];
   /** `signin` only: the validated return path (login's `next`), kept through finish-signup. */
   next?: string;
+  /** `link` and `reauth`: what the Discord button does. Discord has no ID token, so it cannot use `onCredential`. `signin` starts the Discord flow itself. */
+  onDiscord?: () => void | Promise<void>;
 }
 
 const FALLBACK_ERROR = AUTH_COPY.signInFailed;
@@ -56,7 +59,15 @@ function AppleLogo() {
   );
 }
 
-export default function ProviderButtons({ mode, onCredential, only, next }: ProviderButtonsProps) {
+function DiscordLogo() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
+    </svg>
+  );
+}
+
+export default function ProviderButtons({ mode, onCredential, only, next, onDiscord }: ProviderButtonsProps) {
   const navigate = useNavigate();
   const { signInWithProvider } = useAuth();
   const { toast } = useToast();
@@ -109,19 +120,36 @@ export default function ProviderButtons({ mode, onCredential, only, next }: Prov
         {PROVIDER_COPY.divider}
         <span className="h-px flex-1 bg-current opacity-30" />
       </div>
-      {providers.includes('google') && cfg.google && (
-        <GoogleButton clientId={cfg.google.webClientId} label={mode === 'link' ? PROVIDER_COPY.linkGoogle : PROVIDER_COPY.continueGoogle} dark={dark} submitRef={submitRef} onError={onError} />
-      )}
-      {providers.includes('apple') && cfg.apple && (
-        <AppleButton
-          label={mode === 'link' ? PROVIDER_COPY.linkApple : PROVIDER_COPY.continueApple}
-          servicesId={cfg.apple.servicesId ?? ''}
-          redirectUri={cfg.apple.redirectUri ?? ''}
-          dark={dark}
-          submitRef={submitRef}
-          onError={onError}
-        />
-      )}
+      {/* `providers` is already in display order: Apple, Google, Discord. */}
+      {providers.map((provider) => {
+        if (provider === 'apple' && cfg.apple) {
+          return (
+            <AppleButton
+              key="apple"
+              label={mode === 'link' ? PROVIDER_COPY.linkApple : PROVIDER_COPY.continueApple}
+              servicesId={cfg.apple.servicesId ?? ''}
+              redirectUri={cfg.apple.redirectUri ?? ''}
+              dark={dark}
+              submitRef={submitRef}
+              onError={onError}
+            />
+          );
+        }
+        if (provider === 'google' && cfg.google) {
+          return <GoogleButton key="google" clientId={cfg.google.webClientId} label={mode === 'link' ? PROVIDER_COPY.linkGoogle : PROVIDER_COPY.continueGoogle} dark={dark} submitRef={submitRef} onError={onError} />;
+        }
+        if (provider === 'discord' && cfg.discord != null) {
+          return (
+            <DiscordButton
+              key="discord"
+              label={mode === 'link' ? DISCORD_COPY.link : DISCORD_COPY.continueWith}
+              onClick={onDiscord ?? (() => goToDiscord('login', next))}
+              onError={onError}
+            />
+          );
+        }
+        return null;
+      })}
       {error && (
         <div role="alert" aria-live="assertive" className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)]">
           {error}
@@ -282,6 +310,34 @@ function AppleButton({
       }
     >
       <AppleLogo />
+      {busy ? COPY.auth.signingIn : label}
+    </button>
+  );
+}
+
+// Discord brand guidelines: the Clyde mark on Discord blurple, white text.
+function DiscordButton({ label, onClick, onError }: { label: string; onClick: () => void | Promise<void>; onError: (message: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const handleClick = async () => {
+    setBusy(true);
+    try {
+      await onClick();
+    } catch (err) {
+      onError(mapErrorToUserMessage(err, FALLBACK_ERROR));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void handleClick()}
+      disabled={busy}
+      aria-busy={busy}
+      // eslint-disable-next-line no-restricted-syntax -- Discord brand colour, not a Festie CTA
+      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#5865F2] px-4 text-[length:var(--font-size-16)] font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-60"
+    >
+      <DiscordLogo />
       {busy ? COPY.auth.signingIn : label}
     </button>
   );
