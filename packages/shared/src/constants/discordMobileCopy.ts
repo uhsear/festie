@@ -1,6 +1,6 @@
 import { DISCORD_COPY } from './discordCopy';
 
-/** Copy for the mobile Discord flows and the "share my picks" toggle. The consent title, body and settings help come from discordCopy.ts, so web and mobile show one approved wording. */
+/** Copy for the mobile Discord flows and the "share my picks" toggle. The consent title, body and settings help come from discordCopy.ts, so web and mobile show one wording. */
 export const DISCORD_MOBILE_COPY = {
   continue: 'Continue with Discord',
   link: 'Link Discord',
