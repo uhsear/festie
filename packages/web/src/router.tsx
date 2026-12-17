@@ -56,6 +56,8 @@ const loadManage = () => import('./routes/manage');
 const loadLogin = () => import('./routes/login');
 const loadRegister = () => import('./routes/register');
 const loadFinishSignup = () => import('./routes/finish-signup');
+const loadLoginDiscord = () => import('./routes/login-discord');
+const loadDiscordEntry = () => import('./routes/discord-entry');
 const loadForgot = () => import('./routes/forgot-password');
 const loadReset = () => import('./routes/reset-password');
 const loadVerifyEmail = () => import('./routes/verify-email');
@@ -132,6 +134,9 @@ const ManagePage = withSkeleton(lazyRouteComponent(loadManage), MinimalFallback)
 const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback);
 const RegisterPage = withSkeleton(lazyRouteComponent(loadRegister), MinimalFallback);
 const FinishSignupPage = withSkeleton(lazyRouteComponent(loadFinishSignup), MinimalFallback);
+const LoginDiscordPage = withSkeleton(lazyRouteComponent(loadLoginDiscord), MinimalFallback);
+const DiscordSigninPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordSigninPage'), MinimalFallback);
+const DiscordLinkPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordLinkPage'), MinimalFallback);
 const ForgotPasswordPage = withSkeleton(lazyRouteComponent(loadForgot), MinimalFallback);
 const ResetPasswordPage = withSkeleton(lazyRouteComponent(loadReset), MinimalFallback);
 const VerifyEmailPage = withSkeleton(lazyRouteComponent(loadVerifyEmail), MinimalFallback);
@@ -252,6 +257,34 @@ const loginRoute = new Route({
     };
   },
   beforeLoad: ({ search }) => redirectIfSignedIn(search.next),
+});
+
+// Signed-in users land here too: the same callback serves link and re-auth flows, so there is no redirectIfSignedIn.
+const loginDiscordRoute = new Route({
+  getParentRoute: () => rootRoute,
+  path: '/login/discord',
+  component: LoginDiscordPage,
+  validateSearch: (s: Record<string, unknown>): { code?: string; next?: string } => ({
+    code: typeof s.code === 'string' ? s.code : undefined,
+    next: safeReturnPath(s.next) ?? undefined,
+  }),
+});
+
+// Targets of the header buttons in the Discord server.
+const discordSigninRoute = new Route({
+  getParentRoute: () => rootRoute,
+  path: '/discord/signin',
+  component: DiscordSigninPage,
+});
+
+const discordLinkRoute = new Route({
+  getParentRoute: () => rootRoute,
+  path: '/discord/link',
+  component: DiscordLinkPage,
+  beforeLoad: async () => {
+    await authReady();
+    if (!isAuthenticated()) throw redirect({ to: '/login', search: { next: '/discord/link' } });
+  },
 });
 
 const registerRoute = new Route({
@@ -448,6 +481,9 @@ const manageRoute = new Route({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
+  loginDiscordRoute,
+  discordSigninRoute,
+  discordLinkRoute,
   registerRoute,
   finishSignupRoute,
   forgotPasswordRoute,

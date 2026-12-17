@@ -1,0 +1,143 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderWithQueryClient } from '../test-utils';
+
+const mockNavigate = vi.fn().mockResolvedValue(undefined);
+let mockSearch: { code?: string; next?: string };
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mockNavigate,
+  useSearch: () => mockSearch,
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
+}));
+
+const redeemDiscord = vi.fn();
+vi.mock('@festie/shared', () => ({ useAuthStore: { getState: () => ({ redeemDiscord }) } }));
+const redeemDiscordCode = vi.fn();
+vi.mock('@festie/shared/services/oauth', () => ({ redeemDiscordCode: (...a: unknown[]) => redeemDiscordCode(...a) }));
+
+let signedIn = false;
+vi.mock('./auth-guard', () => ({ authReady: () => Promise.resolve(), isAuthenticated: () => signedIn }));
+
+const mockToast = vi.fn();
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
+vi.mock('../components/layout/RouteErrorBoundary', () => ({
+  RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+const setEnabled = vi.fn();
+vi.mock('../hooks/useDiscordSharing', () => ({ useDiscordSharing: () => ({ setEnabled, saving: false, query: {} }) }));
+
+import LoginDiscordPage from './login-discord';
+import { ApiClientError } from '@festie/shared/services/api';
+
+const CODE = 'c'.repeat(43);
+
+function visit(search: { code?: string; next?: string }) {
+  mockSearch = search;
+  const qs = new URLSearchParams(search as Record<string, string>).toString();
+  window.history.replaceState(null, '', `/login/discord?${qs}`);
+  return renderWithQueryClient(<LoginDiscordPage />);
+}
+
+describe('/login/discord', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    signedIn = false;
+    setEnabled.mockResolvedValue({ enabled: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, 'opener', { value: null, configurable: true });
+    vi.restoreAllMocks();
+  });
+
+  it('removes the code from the address bar, redeems it and goes to next', async () => {
+    redeemDiscord.mockResolvedValue({ status: 'signed-in', reactivated: false });
+    visit({ code: CODE, next: '/crew' });
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/crew' }));
+    expect(redeemDiscord).toHaveBeenCalledTimes(1);
+    expect(redeemDiscord).toHaveBeenCalledWith(CODE);
+    expect(window.location.search).not.toContain('code=');
+    expect(window.location.search).toContain('next=');
+  });
+
+  it('goes to /cards without a next and re-checks next with safeReturnPath', async () => {
+    redeemDiscord.mockResolvedValue({ status: 'signed-in', reactivated: false });
+    visit({ code: CODE });
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' }));
+    mockNavigate.mockClear();
+    redeemDiscord.mockResolvedValue({ status: 'signed-in', reactivated: false });
+    visit({ code: CODE, next: 'https://evil.example/' });
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' }));
+  });
+
+  it('sends a new user to finish sign-up with the suggested username, in router state', async () => {
+    const payload = { status: 'needs-signup', signupToken: 's'.repeat(30), suggestedUsername: 'ada_d', email: 'a@b.co', name: 'Ada' };
+    redeemDiscord.mockResolvedValue(payload);
+    visit({ code: CODE });
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith({
+        to: '/signup/finish',
+        state: { ...payload, next: undefined, provider: 'discord' },
+        replace: true,
+      }),
+    );
+  });
+
+  it('shows the server message for a 409 and links back to sign-in', async () => {
+    redeemDiscord.mockRejectedValue(new ApiClientError('An account already uses this email.', 409, 'IDENTITY_EMAIL_IN_USE'));
+    visit({ code: CODE });
+    expect(await screen.findByRole('alert')).toHaveTextContent('An account already uses this email.');
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('shows an error and redeems nothing when the code is missing', async () => {
+    visit({});
+    expect(await screen.findByRole('alert')).toHaveTextContent('not valid');
+    expect(redeemDiscord).not.toHaveBeenCalled();
+    expect(redeemDiscordCode).not.toHaveBeenCalled();
+  });
+
+  it('in a reauth popup, posts the code to the opener at its own origin and closes without redeeming', async () => {
+    const postMessage = vi.fn();
+    Object.defineProperty(window, 'opener', { value: { postMessage }, configurable: true });
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    visit({ code: CODE });
+    await waitFor(() => expect(postMessage).toHaveBeenCalledWith({ type: 'festie:discord-code', code: CODE }, window.location.origin));
+    expect(close).toHaveBeenCalled();
+    expect(redeemDiscord).not.toHaveBeenCalled();
+    expect(redeemDiscordCode).not.toHaveBeenCalled();
+    expect(await screen.findByText(/You can close this window/)).toBeInTheDocument();
+  });
+
+  describe('link flow (signed in)', () => {
+    beforeEach(() => {
+      signedIn = true;
+      redeemDiscordCode.mockResolvedValue({ status: 'linked', identity: { provider: 'discord' } });
+    });
+
+    it('redeems without the store action and asks for consent before leaving', async () => {
+      visit({ code: CODE });
+      expect(await screen.findByText('Let people in party favors compare your picks?')).toBeInTheDocument();
+      expect(redeemDiscordCode).toHaveBeenCalledWith(CODE);
+      expect(redeemDiscord).not.toHaveBeenCalled();
+      expect(mockToast).toHaveBeenCalledWith('Discord linked', 'success');
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('Allow turns sharing on, then goes to the account page', async () => {
+      visit({ code: CODE });
+      await userEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+      expect(setEnabled).toHaveBeenCalledWith(true);
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/account' }));
+    });
+
+    it('Not now leaves sharing off and goes on', async () => {
+      visit({ code: CODE });
+      await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+      expect(setEnabled).not.toHaveBeenCalled();
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/account' }));
+    });
+  });
+});

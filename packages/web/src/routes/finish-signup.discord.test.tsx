@@ -1,0 +1,56 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+const mockNavigate = vi.fn().mockResolvedValue(undefined);
+let mockState: unknown;
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mockNavigate,
+  useLocation: () => ({ state: mockState }),
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
+}));
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+const completeProviderSignup = vi.fn();
+vi.mock('@festie/shared', () => ({ useAuth: () => ({ completeProviderSignup, isLoading: false }) }));
+vi.mock('../components/layout/RouteErrorBoundary', () => ({
+  RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+const setEnabled = vi.fn();
+vi.mock('../hooks/useDiscordSharing', () => ({ useDiscordSharing: () => ({ setEnabled, saving: false, query: {} }) }));
+
+import FinishSignupPage from './finish-signup';
+
+const payload = { status: 'needs-signup', signupToken: 'tok', suggestedUsername: 'dee', email: 'dee@example.com', name: 'Dee' };
+
+async function submit() {
+  fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1990-01-01' } });
+  await userEvent.click(screen.getByRole('checkbox'));
+  await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+}
+
+describe('finish sign-up after Discord', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    completeProviderSignup.mockResolvedValue({ emailVerificationSent: false });
+  });
+
+  it('asks about sharing picks before leaving, then goes on to next', async () => {
+    mockState = { ...payload, provider: 'discord', next: '/crew' };
+    render(<FinishSignupPage />);
+    expect(screen.getByLabelText('Username')).toHaveValue('dee');
+    await submit();
+    expect(await screen.findByText('Let people in party favors compare your picks?')).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(setEnabled).toHaveBeenCalledWith(true);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/crew' }));
+  });
+
+  it('does not ask after a Google or Apple sign-up', async () => {
+    mockState = payload;
+    render(<FinishSignupPage />);
+    await submit();
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' }));
+    expect(screen.queryByText('Let people in party favors compare your picks?')).not.toBeInTheDocument();
+  });
+});
