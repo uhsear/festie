@@ -75,6 +75,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'pages.ts GET /dmca': 'Static legal page.',
   'pages.ts GET /delete-account': 'Static page; deletion instructions that must be readable without signing in.',
   'pages.ts GET /security-whitepaper': 'Static page.',
+  'pages.ts GET /discord/signin': 'Entry link in the Discord server, for a signed-out visitor; only redirects to the start route, which does the checks.',
   'pages.ts GET /{*splat}': 'SPA shell fallback; the API routes do the auth.',
   'ratings.ts GET /festival/:festivalId/all': 'Per-set counts and averages only; no user ids or notes.',
   'share.ts GET /u/:username/og.png': SHARE,
@@ -101,6 +102,7 @@ const HAND_VALIDATED_QUERY: Record<string, string> = {
   'notifications.ts GET /history': 'Clamps limit and offset by hand.',
   'pages.ts GET /reset-password': 'Reads one token string and only forwards it.',
   'pages.ts GET /f/:slug': 'Reads one ref string and only matches it against a fixed allow-list. A view string is accepted and ignored.',
+  'pages.ts GET /discord/signin': 'Reads one ref string, parsed with signupRef: a bad value is dropped, never an error. Nothing else is read.',
 };
 const REQUIRE_RECENT_AUTH = [
   'admin-users.ts POST /users/:id/roles', 'admin-users.ts DELETE /users/:id/roles/:role', 'admin-users.ts POST /users/:id/reset-link',
