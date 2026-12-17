@@ -339,7 +339,7 @@ describe('account export 1.2 records (stub pool, no database)', () => {
     assert.deepEqual(data.reportsSent.map((r: any) => [r.id, r.reason]), [['rep-1', 'spam']]);
   });
 
-  test('a failing sharing lookup exports the safe default and logs the section', async () => {
+  test('a failing sharing lookup exports null, never a false consent, and logs the section', async () => {
     const warnings: any[] = [];
     const app = stubExportApp(() => [], warnings, {
       shareLinks: {
@@ -351,8 +351,23 @@ describe('account export 1.2 records (stub pool, no database)', () => {
 
     const res = await request(app).get('/export');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.data.user.sharing, { publicSchedule: false, sharePicksDiscord: false, linksResetAt: null });
+    assert.equal(res.body.data.user.sharing, null);
     assert.ok(warnings.some(([event, meta]) => event === 'gdpr-export:partial-failure' && meta.section === 'sharing'));
+  });
+
+  test('the identities export carries each provider subject, the Discord id the bot API keys on', async () => {
+    const app = stubExportApp(() => [], [], {
+      identities: {
+        listByUser: async () => [
+          { provider: 'discord', subject: '111111111111111111', email: 'd@example.com', createdAt: 'c1', lastUsedAt: 'l1', appleRefreshTokenEnc: 'sealed' },
+        ],
+      },
+    });
+    const data = (await request(app).get('/export')).body.data;
+    assert.equal(data.exportVersion, '1.2');
+    assert.deepEqual(data.identities, [
+      { provider: 'discord', subject: '111111111111111111', email: 'd@example.com', createdAt: 'c1', lastUsedAt: 'l1' },
+    ]);
   });
 
   test('every section query takes the user id as its only parameter', async () => {

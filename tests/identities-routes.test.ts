@@ -408,7 +408,7 @@ describe('sign-in methods routes (database)', { skip, concurrency: 1 }, () => {
     const { identities } = res.body.data;
     assert.equal(identities.length, 1);
     assert.equal(identities[0].provider, 'apple');
-    assert.deepEqual(Object.keys(identities[0]).sort(), ['createdAt', 'email', 'lastUsedAt', 'provider']);
+    assert.deepEqual(Object.keys(identities[0]).sort(), ['createdAt', 'email', 'lastUsedAt', 'provider', 'subject']);
     const text = JSON.stringify(res.body);
     assert.ok(!/apple_refresh_token_enc|appleRefreshTokenEnc|rt-1/.test(text), 'no Apple token in the export');
   });
