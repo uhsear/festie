@@ -25,6 +25,7 @@ import { parseCookies } from '../lib/helpers/sanitize';
 import {
   createPkcePair,
   DISCORD_AUTHORIZE_URL,
+  DISCORD_FLOW_COOKIE,
   discordAvatarUrl,
   type DiscordProfile,
   fetchDiscordProfile,
@@ -34,8 +35,7 @@ import { OAUTH_MESSAGES, isProviderEnabled } from '../lib/oauth/accept';
 import { sha256hex } from '../lib/oauth/verify';
 import type { RouteDeps } from '../lib/types';
 
-// The __Secure- prefix makes browsers refuse the cookie unless it is set with Secure over HTTPS.
-const FLOW_COOKIE = '__Secure-festie_discord_flow';
+const FLOW_COOKIE = DISCORD_FLOW_COOKIE;
 const FLOW_COOKIE_PATH = '/api/v1/auth/oauth/discord';
 const STATE_TTL_SECONDS = 600;
 const RESULT_TTL_SECONDS = 120;

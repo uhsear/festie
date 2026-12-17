@@ -27,6 +27,7 @@
 import net from 'net';
 
 import { parseCookies } from '../helpers';
+import { DISCORD_FLOW_COOKIE } from '../oauth/discord';
 import { redactInviteCodePath } from '../helpers/sanitize.js';
 
 export const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -142,7 +143,7 @@ export function createRequestHelpers({
 
   function hasSessionCookie(req: any) {
     const cookies = parseCookies(req.headers.cookie);
-    return Boolean(cookies[config.USER_SESSION_COOKIE] || cookies[config.ADMIN_SESSION_COOKIE] || cookies['__Secure-festie_discord_flow']);
+    return Boolean(cookies[config.USER_SESSION_COOKIE] || cookies[config.ADMIN_SESSION_COOKIE] || cookies[DISCORD_FLOW_COOKIE]);
   }
 
   // Paths that are explicitly exempt from CSRF origin enforcement.

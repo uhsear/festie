@@ -99,7 +99,7 @@ describe('fetchDiscordProfile token revoke', () => {
 
 describe('fetchDiscordProfile token endpoint errors', () => {
   const cases: Array<[number, RegExp]> = [
-    [400, /rejected the code \(400\)/],
+    [400, /rejected the grant \(400\)/],
     [401, /rejected the client credentials \(401\)/],
     [403, /forbade the request \(403\)/],
     [429, /rate limited us \(429\)/],

@@ -36,11 +36,14 @@ class DiscordExchangeError extends Error {}
 // Distinct reasons for the statuses that say what is wrong on our side. Discord bans an IP after
 // 10,000 invalid responses (401, 403, 429) in 10 minutes, so these must be easy to count in the logs.
 const TOKEN_ENDPOINT_REASONS: Record<number, string> = {
-  400: 'token endpoint rejected the code (400)',
+  400: 'token endpoint rejected the grant (400)',
   401: 'token endpoint rejected the client credentials (401)',
   403: 'token endpoint forbade the request (403)',
   429: 'token endpoint rate limited us (429)',
 };
+
+// The __Secure- prefix makes browsers refuse the cookie unless it is set with Secure over HTTPS.
+export const DISCORD_FLOW_COOKIE = '__Secure-festie_discord_flow';
 
 export const sha256base64url = (value: string): string => crypto.createHash('sha256').update(value).digest('base64url');
 
