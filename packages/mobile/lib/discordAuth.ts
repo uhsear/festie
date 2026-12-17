@@ -1,5 +1,5 @@
 import { useAuthStore } from '@festie/shared/stores';
-import { DISCORD_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
 import {
   createDiscordLinkTicket,
   isApiClientError,
@@ -12,11 +12,11 @@ import { discordSignIn } from './nativeProviders';
 
 /** Words for a Discord flow error code (from the redirect or from /redeem). */
 export function discordErrorMessage(code: string | undefined): string {
-  return (code && DISCORD_COPY.errors[code]) || DISCORD_COPY.failed;
+  return (code && DISCORD_MOBILE_COPY.errors[code]) || DISCORD_MOBILE_COPY.failed;
 }
 
 const failureMessage = (err: unknown) =>
-  (isApiClientError(err) && err.code && DISCORD_COPY.errors[err.code]) || mapErrorToUserMessage(err, DISCORD_COPY.failed);
+  (isApiClientError(err) && err.code && DISCORD_MOBILE_COPY.errors[err.code]) || mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.failed);
 
 export type DiscordLoginOutcome =
   | { kind: 'cancelled' }
@@ -54,7 +54,7 @@ export async function discordLink(): Promise<{ linked: true } | { error: string 
   if (r.kind === 'error') return { error: discordErrorMessage(r.error) };
   try {
     const res = await redeemDiscordCode(r.code, r.appVerifier);
-    return res.status === 'linked' ? { linked: true } : { error: DISCORD_COPY.failed };
+    return res.status === 'linked' ? { linked: true } : { error: DISCORD_MOBILE_COPY.failed };
   } catch (err) {
     return { error: failureMessage(err) };
   }

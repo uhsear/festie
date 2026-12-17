@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { useUIStore } from '@festie/shared/stores';
 import { Ionicons } from '@expo/vector-icons';
-import { ACCOUNT_COPY, DISCORD_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, DISCORD_MOBILE_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import {
   availableProviders,
   getProviders,
@@ -22,6 +22,7 @@ import { discordLink } from '../lib/discordAuth';
 import { requestDiscordConsent } from '../lib/discordConsent';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
 
 const ROW_PROVIDERS: ProviderName[] = ['google', 'apple', 'discord'];
 
@@ -52,6 +53,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [discordBusy, setDiscordBusy] = useState(false);
+  const discordOk = useDiscordAvailable();
 
   useEffect(() => {
     getProviders()
@@ -159,7 +161,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
         const label = PROVIDER_COPY.providerLabel[p];
         // Unconfigured providers show nothing, and Apple is never offered for linking on Android.
         // A linked Apple row stays, with Unlink only.
-        if (!identity && !offered.includes(p)) return null;
+        if (!identity && (!offered.includes(p) || (p === 'discord' && !discordOk))) return null;
         if (identity) {
           const onlyMethod = methodCount <= 1;
           const unlinkBlocked = onlyMethod || offlineMode;
@@ -194,13 +196,13 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
               <Text style={styles.rowHint}>{ACCOUNT_COPY.offlineHint}</Text>
             ) : p === 'discord' ? (
               <Button
-                label={DISCORD_COPY.link}
+                label={DISCORD_MOBILE_COPY.link}
                 variant="utility"
                 icon="logo-discord"
                 loading={discordBusy}
                 disabled={discordBusy}
                 onPress={() => void linkDiscord()}
-                accessibilityLabel={DISCORD_COPY.link}
+                accessibilityLabel={DISCORD_MOBILE_COPY.link}
               />
             ) : (
               <ProviderButtons mode="link" only={[p]} onCredential={link} />

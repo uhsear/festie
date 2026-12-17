@@ -127,3 +127,24 @@ describe('flow tracker', () => {
     expect(tracker.take()?.verifier).toBe('new');
   });
 });
+
+describe('flow tracker dropEnded', () => {
+  const make = () => createDiscordFlowTracker(() => 0);
+  it('clears a finished link or reauth flow and names its intent', () => {
+    for (const intent of ['link', 'reauth'] as const) {
+      const tracker = make();
+      tracker.begin(intent, 'v1');
+      expect(tracker.dropEnded()).toBeNull();
+      tracker.sessionEnded();
+      expect(tracker.dropEnded()).toBe(intent);
+      expect(tracker.dropEnded()).toBeNull();
+    }
+  });
+  it('leaves a login flow for claim', () => {
+    const tracker = make();
+    tracker.begin('login', 'v1');
+    tracker.sessionEnded();
+    expect(tracker.dropEnded()).toBeNull();
+    expect(tracker.claim()).toEqual({ intent: 'login', verifier: 'v1' });
+  });
+});

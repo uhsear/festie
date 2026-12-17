@@ -9,6 +9,7 @@ import {
   createDiscordFlowTracker,
   parseDiscordRedirect,
   type DiscordIntent,
+  type RandomBytes,
 } from '@festie/shared/utils';
 import { API_ORIGIN } from './apiOrigin';
 
@@ -83,6 +84,20 @@ export async function googleCredential(cfg: GoogleConfig): Promise<ProviderCrede
   return { idToken };
 }
 
+// Hermes may not define globalThis.crypto, so fall back to expo-crypto, which ships in the binary as a dependency of another Expo module.
+// Null when neither exists: the Discord buttons then hide instead of throwing on tap.
+async function loadRandomBytes(): Promise<RandomBytes | null> {
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c?.getRandomValues) return (n) => c.getRandomValues!(new Uint8Array(n));
+  if (requireOptionalNativeModule('ExpoCrypto') == null) return null;
+  const { getRandomValues } = await import('expo-crypto');
+  return (n) => getRandomValues(new Uint8Array(n));
+}
+
+export async function discordAvailable(): Promise<boolean> {
+  return (await loadRandomBytes()) != null;
+}
+
 /** The one Discord flow this app started. app/oauth/discord.tsx may finish only a flow held here. */
 export const discordFlow = createDiscordFlowTracker();
 
@@ -97,7 +112,9 @@ export type DiscordSignInResult =
  * until /redeem. `ticket` is required for the link and reauth intents.
  */
 export async function discordSignIn(intent: DiscordIntent, ticket?: string): Promise<DiscordSignInResult> {
-  const verifier = createAppVerifier();
+  const random = await loadRandomBytes();
+  if (!random) throw new Error('Discord sign-in is not available on this device.');
+  const verifier = createAppVerifier(random);
   const url = buildDiscordStartUrl({ origin: API_ORIGIN, intent, verifier, ticket });
   const WebBrowser = await import('expo-web-browser');
   discordFlow.begin(intent, verifier);

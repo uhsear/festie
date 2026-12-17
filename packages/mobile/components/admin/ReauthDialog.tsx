@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState, type ReactElement } from 'react';
 import { Linking, Platform, View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
-import { DISCORD_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { REAUTH_COPY, listIdentities, type ReauthBody } from '@festie/shared/services';
 import type { ProviderName } from '@festie/shared/types';
 import { discordReauth } from '../../lib/discordAuth';
+import { useDiscordAvailable } from '../../hooks/useDiscordAvailable';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 import Button from '../Button';
 import DialogShell from '../DialogShell';
@@ -106,6 +107,7 @@ function ProviderReauthDialog({
   // Discord re-confirms in an in-app browser session and returns a one-time code, not an ID token.
   const social = usable.filter((p) => p !== 'discord');
   const [discordBusy, setDiscordBusy] = useState(false);
+  const discordOk = useDiscordAvailable();
   const [discordError, setDiscordError] = useState<string | null>(null);
 
   const confirmWithDiscord = async () => {
@@ -138,15 +140,15 @@ function ProviderReauthDialog({
               }}
             />
           ) : null}
-          {usable.includes('discord') ? (
+          {usable.includes('discord') && discordOk ? (
             <Button
-              label={DISCORD_COPY.continue}
+              label={DISCORD_MOBILE_COPY.continue}
               variant="utility"
               icon="logo-discord"
               loading={discordBusy}
               disabled={discordBusy}
               onPress={() => void confirmWithDiscord()}
-              accessibilityLabel={DISCORD_COPY.continue}
+              accessibilityLabel={DISCORD_MOBILE_COPY.continue}
             />
           ) : null}
           {discordError ? (

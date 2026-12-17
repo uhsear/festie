@@ -8,6 +8,23 @@ const set = (value: boolean) => {
   listeners.forEach((l) => l());
 };
 
+// Bumped when sharing changes from outside the settings row (the consent modal), so the row refetches.
+let sharingVersion = 0;
+export const notifyDiscordSharingChanged = () => {
+  sharingVersion += 1;
+  listeners.forEach((l) => l());
+};
+
+export function useDiscordSharingVersion(): number {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+    () => sharingVersion,
+  );
+}
+
 export const requestDiscordConsent = () => set(true);
 export const closeDiscordConsent = () => set(false);
 

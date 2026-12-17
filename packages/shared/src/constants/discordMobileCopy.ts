@@ -1,8 +1,8 @@
-/** Copy for Sign in with Discord and the "share my picks" toggle. The consent body and the settings help text are one string, owner-approved 2026-12-16. */
+/** Copy for the mobile Discord flows and the "share my picks" toggle. Kept apart from the web lane copy so the two merge cleanly; the consent body and the settings help text are one string. */
 const SHARING_BODY =
   "Anyone in the party favors Discord server who linked Discord in Festie can post a comparison of your festival picks in the channel with /clash. People you blocked in Festie can't.";
 
-export const DISCORD_COPY = {
+export const DISCORD_MOBILE_COPY = {
   continue: 'Continue with Discord',
   link: 'Link Discord',
   sharingTitle: 'Share my picks in Discord',

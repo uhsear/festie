@@ -1,6 +1,6 @@
 // Source-level guards for Sign in with Discord on mobile (mobile tests run without an RN renderer).
 import { availableProviders } from '@festie/shared/services';
-import { DISCORD_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
 import { read } from './read-source';
 
 describe('Discord on mobile', () => {
@@ -14,9 +14,9 @@ describe('Discord on mobile', () => {
 
   it('ProviderButtons renders Discord after Apple and Google, on sign-in screens only, with no native module', () => {
     const src = read('components/ProviderButtons.tsx');
-    expect(src).toContain("if (p === 'discord') return mode === 'signin';");
+    expect(src).toContain("if (p === 'discord') return mode === 'signin' && discordOk;");
     expect(src.indexOf("p === 'apple' && apple")).toBeLessThan(src.indexOf("p === 'discord' ?"));
-    expect(src).toContain('DISCORD_COPY.continue');
+    expect(src).toContain('DISCORD_MOBILE_COPY.continue');
     expect(src).toContain('availableProviders(cfg, platform)');
   });
 
@@ -40,7 +40,7 @@ describe('Discord on mobile', () => {
     expect(src).toContain("action === 'signin'");
     expect(src).toContain("action === 'link'");
     expect(src).toContain('withReauth(discordLink, ask)');
-    expect(src).toContain('DISCORD_COPY.signedIn');
+    expect(src).toContain('DISCORD_MOBILE_COPY.signedIn');
   });
 
   it('the account section links Discord with a ticket, unlinks it, and shows the sharing row only when linked', () => {
@@ -57,16 +57,16 @@ describe('Discord on mobile', () => {
     expect(src).toContain('getDiscordSharing()');
     expect(src).toContain('setDiscordSharing(next)');
     expect(src).toContain('value={enabled === true}');
-    expect(src).toContain('DISCORD_COPY.sharingHelp');
+    expect(src).toContain('DISCORD_MOBILE_COPY.sharingHelp');
   });
 
   it('the consent modal uses the approved copy and only Allow turns sharing on', () => {
-    expect(DISCORD_COPY.consentTitle).toBe('Let people in party favors compare your picks?');
-    expect(DISCORD_COPY.consentBody).toBe(
+    expect(DISCORD_MOBILE_COPY.consentTitle).toBe('Let people in party favors compare your picks?');
+    expect(DISCORD_MOBILE_COPY.consentBody).toBe(
       "Anyone in the party favors Discord server who linked Discord in Festie can post a comparison of your festival picks in the channel with /clash. People you blocked in Festie can't.",
     );
-    expect(DISCORD_COPY.sharingHelp).toBe(DISCORD_COPY.consentBody);
-    expect([DISCORD_COPY.consentAllow, DISCORD_COPY.consentNotNow]).toEqual(['Allow', 'Not now']);
+    expect(DISCORD_MOBILE_COPY.sharingHelp).toBe(DISCORD_MOBILE_COPY.consentBody);
+    expect([DISCORD_MOBILE_COPY.consentAllow, DISCORD_MOBILE_COPY.consentNotNow]).toEqual(['Allow', 'Not now']);
     const src = read('components/DiscordConsentHost.tsx');
     expect(src.match(/setDiscordSharing\(/g)).toHaveLength(1);
     expect(src).toContain('setDiscordSharing(true)');

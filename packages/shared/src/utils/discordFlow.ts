@@ -108,6 +108,7 @@ export interface DiscordFlow {
  * The one flow this app started, held in memory. `begin` marks it session-active while the in-app browser
  * runs; the browser's own result then `take`s it. The festie:// route may `claim` only a finished `login`
  * flow whose browser session ended without a result, so a link nobody asked for never signs the app in.
+ * It may `dropEnded` a link or reauth flow in the same state, to tell the user it did not finish.
  */
 export function createDiscordFlowTracker(now: () => number = Date.now) {
   let flow: (DiscordFlow & { startedAt: number; sessionActive: boolean }) | null = null;
@@ -125,6 +126,13 @@ export function createDiscordFlowTracker(now: () => number = Date.now) {
       const f = live();
       flow = null;
       return f && { intent: f.intent, verifier: f.verifier };
+    },
+    /** Clears a link or reauth flow whose browser session ended without a result, and returns its intent so the route can say it did not finish. */
+    dropEnded(): DiscordIntent | null {
+      const f = live();
+      if (!f || f.sessionActive || f.intent === 'login') return null;
+      flow = null;
+      return f.intent;
     },
     claim(): DiscordFlow | null {
       const f = live();

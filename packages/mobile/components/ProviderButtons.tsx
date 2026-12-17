@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ACCOUNT_REACTIVATED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { AUTH_COPY, COPY, DISCORD_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { AUTH_COPY, COPY, DISCORD_MOBILE_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
 import type {
   ProviderCredentialBody,
@@ -22,6 +22,7 @@ import {
   loadAppleAuthentication,
 } from '../lib/nativeProviders';
 import { discordLogin } from '../lib/discordAuth';
+import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
 import { getPendingInvite } from '../lib/pendingInvite';
 import { setReturnTo } from '../lib/returnTo';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -85,6 +86,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
   const [cfg, setCfg] = useState<ProvidersConfig | null>(null);
   const [apple, setApple] = useState<AppleModule | null>(null);
   const [appleOk, setAppleOk] = useState(false);
+  const discordOk = useDiscordAvailable();
   const [loadFailed, setLoadFailed] = useState(false);
   const [busyProvider, setBusyProvider] = useState<ProviderName | null>(null);
   const busy = busyProvider !== null;
@@ -124,7 +126,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
   const providers = availableProviders(cfg, platform).filter((p) => {
     if (only && !only.includes(p)) return false;
     // Discord signs in through an in-app browser session and needs no native module. Link and reauth have their own rows.
-    if (p === 'discord') return mode === 'signin';
+    if (p === 'discord') return mode === 'signin' && discordOk;
     if (p === 'apple') return appleOk && apple != null;
     // App Store 4.8: Google on iOS only appears beside a working Apple button.
     return googleAvailable() && (platform !== 'ios' || appleOk);
@@ -244,13 +246,13 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
         ) : p === 'discord' ? (
           <Button
             key={p}
-            label={DISCORD_COPY.continue}
+            label={DISCORD_MOBILE_COPY.continue}
             variant="utility"
             icon="logo-discord"
             loading={busyProvider === 'discord'}
             disabled={busy}
             onPress={() => void runDiscord()}
-            accessibilityLabel={DISCORD_COPY.continue}
+            accessibilityLabel={DISCORD_MOBILE_COPY.continue}
           />
         ) : (
           <Button

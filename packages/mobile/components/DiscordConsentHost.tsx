@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Text } from 'react-native';
-import { DISCORD_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
 import { setDiscordSharing } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import DialogShell from './DialogShell';
-import { closeDiscordConsent, useDiscordConsentOpen } from '../lib/discordConsent';
+import { closeDiscordConsent, notifyDiscordSharingChanged, useDiscordConsentOpen } from '../lib/discordConsent';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
 
 /** Asks once, right after a Discord link or signup, whether people in party favors may compare this user's picks. Sharing stays off until Allow. */
@@ -19,10 +19,11 @@ export default function DiscordConsentHost() {
     setBusy(true);
     try {
       await setDiscordSharing(true);
+      notifyDiscordSharingChanged();
       closeDiscordConsent();
     } catch (err) {
       console.warn('discord sharing: could not turn on', err);
-      useUIStore.getState().showToast(DISCORD_COPY.sharingFailed, { kind: 'error' });
+      useUIStore.getState().showToast(DISCORD_MOBILE_COPY.sharingFailed, { kind: 'error' });
     } finally {
       setBusy(false);
     }
@@ -31,18 +32,18 @@ export default function DiscordConsentHost() {
   return (
     <DialogShell visible={open} onClose={closeDiscordConsent} cardStyle={styles.card} contentStyle={styles.content} scroll>
       <Text style={styles.title} accessibilityRole="header">
-        {DISCORD_COPY.consentTitle}
+        {DISCORD_MOBILE_COPY.consentTitle}
       </Text>
-      <Text style={styles.body}>{DISCORD_COPY.consentBody}</Text>
-      <Button label={DISCORD_COPY.consentAllow} loading={busy} onPress={() => void allow()} />
+      <Text style={styles.body}>{DISCORD_MOBILE_COPY.consentBody}</Text>
+      <Button label={DISCORD_MOBILE_COPY.consentAllow} loading={busy} onPress={() => void allow()} />
       <AppPressable
         style={styles.notNow}
         onPress={closeDiscordConsent}
         disabled={busy}
         accessibilityRole="button"
-        accessibilityLabel={DISCORD_COPY.consentNotNow}
+        accessibilityLabel={DISCORD_MOBILE_COPY.consentNotNow}
       >
-        <Text style={styles.notNowText}>{DISCORD_COPY.consentNotNow}</Text>
+        <Text style={styles.notNowText}>{DISCORD_MOBILE_COPY.consentNotNow}</Text>
       </AppPressable>
     </DialogShell>
   );

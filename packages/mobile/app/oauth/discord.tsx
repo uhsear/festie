@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { discordErrorMessage, redeemDiscordLogin } from '../../lib/discordAuth';
@@ -25,9 +26,11 @@ export default function DiscordRedirectScreen() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const leave = () => router.replace('/');
+    // On Android this screen opens on top of the one that started the flow, so go back to it; replace('/') would strand the user on Home.
+    const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
     const flow = code || error ? discordFlow.claim() : null;
     if (!flow) {
+      if ((code || error) && discordFlow.dropEnded()) useUIStore.getState().showToast(DISCORD_MOBILE_COPY.failed, { kind: 'error' });
       leave();
       return;
     }

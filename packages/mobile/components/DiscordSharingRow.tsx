@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { DISCORD_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
 import { getDiscordSharing, mapErrorToUserMessage, setDiscordSharing } from '@festie/shared/services';
 import AppSwitch from './AppSwitch';
 import LiveText from './LiveText';
+import { useDiscordSharingVersion } from '../lib/discordConsent';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
 
 /** "Share my picks in Discord" for an account that linked Discord. Off until the user turns it on. */
@@ -13,6 +14,7 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const version = useDiscordSharingVersion();
 
   useEffect(() => {
     let live = true;
@@ -20,12 +22,12 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
       .then((v) => live && setEnabled(v))
       .catch((err) => {
         console.warn('discord sharing: could not load', err);
-        if (live) setError(mapErrorToUserMessage(err, DISCORD_COPY.sharingFailed));
+        if (live) setError(mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.sharingFailed));
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [version]);
 
   const change = async (next: boolean) => {
     setSaving(true);
@@ -33,7 +35,7 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
     try {
       setEnabled(await setDiscordSharing(next));
     } catch (err) {
-      setError(mapErrorToUserMessage(err, DISCORD_COPY.sharingFailed));
+      setError(mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.sharingFailed));
     } finally {
       setSaving(false);
     }
@@ -42,15 +44,15 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
   return (
     <View style={styles.row}>
       <View style={styles.body}>
-        <Text style={styles.title}>{DISCORD_COPY.sharingTitle}</Text>
-        <Text style={styles.help}>{DISCORD_COPY.sharingHelp}</Text>
+        <Text style={styles.title}>{DISCORD_MOBILE_COPY.sharingTitle}</Text>
+        <Text style={styles.help}>{DISCORD_MOBILE_COPY.sharingHelp}</Text>
         {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
       </View>
       <AppSwitch
         value={enabled === true}
         onValueChange={(v) => void change(v)}
         disabled={enabled === null || saving || disabled}
-        accessibilityLabel={DISCORD_COPY.sharingTitle}
+        accessibilityLabel={DISCORD_MOBILE_COPY.sharingTitle}
       />
     </View>
   );

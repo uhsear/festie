@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { DISCORD_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { useAuthStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import Button from '../../components/Button';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { useReauthPrompt } from '../../components/admin';
 import { discordLink, discordLogin } from '../../lib/discordAuth';
+import { onHydrated } from '../../lib/hydrationGate';
 import { requestDiscordConsent } from '../../lib/discordConsent';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
@@ -31,11 +32,13 @@ export default function DiscordActionScreen() {
   const { ask, reauthDialog } = useReauthPrompt();
   const [error, setError] = useState<string | null>(null);
   const signedIn = user != null;
-  const [busy, setBusy] = useState(action === 'link' || (action === 'signin' && !signedIn));
+  // The session restores from secure storage after this screen mounts, so a cold start from the Discord button sees user as null at first.
+  const [hydrated, setHydrated] = useState(() => useAuthStore.persist.hasHydrated());
+  useEffect(() => onHydrated(useAuthStore.persist, () => setHydrated(true)), []);
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current) return;
+    if (!hydrated || started.current) return;
     if (action === 'link' && !signedIn) {
       started.current = true;
       setReturnTo('/discord/link');
@@ -69,23 +72,21 @@ export default function DiscordActionScreen() {
         if (done) requestDiscordConsent();
         router.replace('/');
       } catch (err) {
-        setError(mapErrorToUserMessage(err, DISCORD_COPY.failed));
-      } finally {
-        setBusy(false);
+        setError(mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.failed));
       }
     })();
-  }, [action, signedIn, router, ask]);
+  }, [action, signedIn, hydrated, router, ask]);
 
   return (
     <View style={styles.container}>
-      {action === 'signin' && signedIn && !busy ? (
+      {action === 'signin' && hydrated && signedIn ? (
         <>
           <Text style={styles.title} accessibilityRole="header">
-            {DISCORD_COPY.signedIn}
+            {DISCORD_MOBILE_COPY.signedIn}
           </Text>
-          <Button label={DISCORD_COPY.goHome} onPress={() => router.replace('/')} />
+          <Button label={DISCORD_MOBILE_COPY.goHome} onPress={() => router.replace('/')} />
         </>
-      ) : busy ? (
+      ) : !error ? (
         <ActivityIndicator accessibilityLabel={PROVIDER_COPY.providerLabel.discord} />
       ) : null}
       {error ? (
