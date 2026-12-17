@@ -2,7 +2,7 @@ Third-Party Software Licenses
 ============================================================
 
 Festie backend runtime dependencies and their license types.
-Auto-derived from installed packages on 2026-11-18. Direct production
+Version ranges from package.json on 2026-12-17; licenses checked in the npm registry. Direct production
 dependencies only; a full transitive SBOM (all 4 package trees) is
 maintained separately for due diligence.
 
@@ -11,13 +11,13 @@ domain. No GPL/AGPL/SSPL copyleft. sharp ships libvips under
 Apache-2.0 AND LGPL-3.0-or-later (dynamically linked, unmodified).
 
 ------------------------------------------------------------
-@sentry/node ^11.11.0
+@sentry/node ^11.27.0
 License: MIT
 ------------------------------------------------------------
 @socket.io/redis-adapter ^8.3.0
 License: MIT
 ------------------------------------------------------------
-bullmq ^6.7.2
+bullmq ^6.7.14
 License: MIT
 ------------------------------------------------------------
 compression ^1.8.1
@@ -29,13 +29,13 @@ License: BSD-2-Clause
 express ^5.3.0
 License: MIT
 ------------------------------------------------------------
-firebase-admin ~14.5.0
+firebase-admin ~14.6.0
 License: Apache-2.0
 ------------------------------------------------------------
-helmet ^8.3.0
+helmet ^9.0.0
 License: MIT
 ------------------------------------------------------------
-ioredis ^6.0.0
+ioredis ^6.2.0
 License: MIT
 ------------------------------------------------------------
 multer ^2.3.0
@@ -50,28 +50,28 @@ License: MIT
 prom-client ^15.1.3
 License: Apache-2.0
 ------------------------------------------------------------
-resend ^6.37.0
+resend ^6.44.0
 License: MIT
 ------------------------------------------------------------
-sharp ^0.35.4
+sharp ^0.35.6
 License: Apache-2.0
 ------------------------------------------------------------
 socket.io ~4.8.4
 License: MIT
 ------------------------------------------------------------
-swagger-ui-dist ^5.34.1
+swagger-ui-dist ^5.36.0
 License: Apache-2.0
 ------------------------------------------------------------
-tsx ^4.23.15
+tsx ^4.23.16
 License: MIT
 ------------------------------------------------------------
 esbuild ^0.28.2
 License: MIT
 ------------------------------------------------------------
-jose ^6.2.16
+jose ^6.3.1
 License: MIT
 ------------------------------------------------------------
-zod-openapi ^6.0.2
+zod-openapi ^6.0.3
 License: MIT
 ------------------------------------------------------------
 zod ^4.6.6
@@ -80,5 +80,5 @@ License: MIT
 ------------------------------------------------------------
 Client dependencies (packages/shared)
 ------------------------------------------------------------
-papaparse 5.5.3
+papaparse 5.7.1
 License: MIT

@@ -26,7 +26,7 @@
 |------|-----------------|-------|
 | **Node.js** | `>=22.0.0` (pin to `22` via `.nvmrc`) | Engine constraint in `package.json` |
 | **npm** | bundled with Node 22 | Root workspace uses npm — do **not** install pnpm at the root |
-| **pnpm** | `9.x` (E2E/mobile workflows) or `10.x` (security-audit workflow) | Only manages `packages/` workspace; CI pins version per workflow |
+| **pnpm** | `10.x` | Only manages `packages/` workspace; `packages/package.json` declares `pnpm@10.33.0` and every CI workflow uses pnpm 10 |
 | **PostgreSQL** | `16` | pg 16-alpine in CI; CI runs pg 16 |
 | **Redis** | `7` | redis:7-alpine in CI; falls back to in-memory rate limiting when `REDIS_ENABLED=false` |
 | **Docker** (optional) | any recent version | Required only for the test-db helper scripts |
@@ -94,7 +94,7 @@ node scripts/fetch-fonts.mjs
 
 ## 4. Environment variables
 
-The backend reads all env vars through `lib/config.ts`. Create a `.env` file in the repo root (never commit it). Copy `.env.example` from the repo root and fill in the values described below.
+The backend reads all env vars through `lib/config.ts`. Create a `.env` file in the repo root (never commit it). `.env.example` in the repo root lists only the optional APNs, sign-in and environment-label settings. Copy it, then add the variables described below.
 
 ### Required (server will not start in production without these)
 
@@ -108,14 +108,14 @@ The backend reads all env vars through `lib/config.ts`. Create a `.env` file in 
 
 | Variable | Purpose |
 |----------|---------|
-| `TEST_DATABASE_URL` | Must include `_test` in the DB name, e.g. `postgresql://user:pass@localhost:5432/festie_test`. Set it before `npm test`: most DB-backed suites fail at import without it (details under "Without `TEST_DATABASE_URL`" below). CI always sets it. |
+| `TEST_DATABASE_URL` | The DB name must end in `_test`, e.g. `postgresql://user:pass@localhost:5432/festie_test`. Set it before `npm test`: most DB-backed suites fail at import without it (details under "Without `TEST_DATABASE_URL`" below). CI always sets it. |
 
 ### Optional but commonly needed
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `REDIS_URL` | `redis://127.0.0.1:6379` | Redis connection. Falls back to in-memory when unset or `REDIS_ENABLED=false` |
-| `REDIS_ENABLED` | `true` | Set `false` to run without Redis locally |
+| `REDIS_URL` | `redis://127.0.0.1:6379` | Redis connection. Unset does not turn Redis off, because the default points at localhost. Use `REDIS_ENABLED=false` to run without it |
+| `REDIS_ENABLED` | `true` | Set `false` to run without Redis locally. Rate limits then use in-memory counters |
 | `RESEND_API_KEY` | — | Transactional email (password reset, invites). Email features silently disabled when unset. |
 | `EMAIL_POSTAL_ADDRESS` | — | Postal address in the footer of marketing email (wrap-up, lineup, days, set times, crew re-form). Those emails are not sent while it is unset; the server logs this once at startup |
 | `EMAIL_UNSUBSCRIBE_SECRET` | `SESSION_SECRET` | Key that signs the unsubscribe links in marketing email. Set it so that rotating `SESSION_SECRET` does not break links already sent (they must work for 30 days) |
@@ -139,7 +139,9 @@ The backend reads all env vars through `lib/config.ts`. Create a `.env` file in 
 | Variable | Purpose |
 |----------|---------|
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | Spotify artist metadata for lineup import, and the 30-day refresh of stored photos and genres (`scripts/spotify-refresh-stale.ts`); disabled when unset |
-| `APNS_KEY_PATH` / `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_BUNDLE_ID` | Direct APNs push for iOS tokens; APNs sender disabled when any of these are unset |
+| `APNS_KEY_PATH` / `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_BUNDLE_ID` | Direct APNs push for iOS tokens. `APNS_TEAM_ID` has no default and `APNS_BUNDLE_ID` defaults to `us.festie.app`. The APNs sender stays disabled until the key path, key ID and team ID are all set |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI` | Sign in with Discord. It stays off until all three are set. The redirect URI must match the Discord application exactly |
+| `DISCORD_BOT_API_KEY_SHA256` | Hex SHA-256 (64 characters) of the Discord bot API key. Store the hash, never the key. Unset or malformed: `/api/v1/bot/*` answers 404 |
 | `APPLE_TEAM_ID` / `ANDROID_CERT_FINGERPRINTS` | Universal/deep-link asset endpoints |
 | `WEBHOOK_TOKEN_HMAC_KEY` | Required when `FCM_RETRY_WEBHOOK_URL` is set; startup validator enforces this pairing |
 | `FCM_RETRY_WEBHOOK_URL` | FCM retry webhook endpoint |
@@ -183,12 +185,12 @@ On first run with a fresh database, `lib/planner-db-pg.ts` auto-applies all migr
 Health endpoints:
 - `GET /api/health` — liveness
 - `GET /api/ready` — readiness (checks DB + Redis connectivity)
-- `GET /api/docs` — Swagger UI (OpenAPI 3.0 spec generated from route metadata)
+- `GET /api/docs` — Swagger UI (OpenAPI 3.0 spec generated from route metadata). Mounted only when `NODE_ENV` is not `production`
 
 ### Web frontend
 
 ```bash
-pnpm --filter @festie/web dev
+pnpm --dir packages --filter @festie/web dev
 ```
 
 Vite dev server starts (default port 5173). It expects the backend to be running at `http://localhost:4000` for API calls. The SPA uses TanStack Router with file-based routing under `packages/web/src/routes/`.
@@ -196,7 +198,7 @@ Vite dev server starts (default port 5173). It expects the backend to be running
 ### Mobile (Expo)
 
 ```bash
-pnpm --filter @festie/mobile start
+pnpm --dir packages --filter @festie/mobile start
 ```
 
 Requires Expo CLI. Use Expo Go or a dev build (`expo-dev-client`) on a physical device or emulator. See `packages/mobile/package.json` for `android`, `ios`, and `web` sub-commands.
@@ -249,21 +251,21 @@ describe('feature', { skip }, () => { ... });
 
 ```bash
 # Shared package tests
-pnpm --filter @festie/shared test
+pnpm --dir packages --filter @festie/shared test
 
 # Web tests
-pnpm --filter @festie/web test
+pnpm --dir packages --filter @festie/web test
 
 # With coverage
-pnpm --filter @festie/web test:coverage
+pnpm --dir packages --filter @festie/web test:coverage
 ```
 
 ### Mobile typecheck, lint and tests
 
 ```bash
-pnpm --filter @festie/mobile typecheck
-pnpm --filter @festie/mobile lint
-pnpm --filter @festie/mobile test
+pnpm --dir packages --filter @festie/mobile typecheck
+pnpm --dir packages --filter @festie/mobile lint
+pnpm --dir packages --filter @festie/mobile test
 ```
 
 The mobile vitest suite covers the mobile-only code. Shared logic is tested in `@festie/shared`.
@@ -272,11 +274,11 @@ The mobile vitest suite covers the mobile-only code. Shared logic is tested in `
 
 ```bash
 npm run typecheck   # tsc --noEmit (root tsconfig)
-npm run lint        # eslint lib/ routes/ server.ts
-npm run lint:fix    # eslint --fix lib/ routes/ server.ts tests/types/ scripts/ — rewrites files in place
+npm run lint        # eslint lib/ routes/ server.ts tests/types/ scripts/ tests/*.ts
+npm run lint:fix    # the same files with eslint --fix — rewrites files in place
 ```
 
-`lint:fix` covers more directories than `lint` (it adds `tests/types/` and `scripts/`). Commit or stash your work first so you can review what it changed.
+`lint` and `lint:fix` cover the same files. `lint` fails on one warning in `lib/`, `routes/`, `server.ts`, `tests/types/` and the `scripts/` TypeScript files. The `tests/*.ts` and script JavaScript files have a higher warning cap. Commit or stash your work first so you can review what it changed.
 
 ### E2E tests (Playwright)
 
@@ -337,7 +339,7 @@ Production runs `dist/server.js` with plain `node` as a single process. `dist/` 
 ### Web frontend
 
 ```bash
-pnpm --filter @festie/web build
+pnpm --dir packages --filter @festie/web build
 ```
 
 Output lands in `packages/web/dist/`. The Express backend serves this directory as the SPA catch-all in production (`routes/pages.ts`). Vite is configured with manual chunk splitting for HTTP/2 cache optimization.
@@ -356,13 +358,13 @@ Deployment is operated privately and is not documented in this repository.
 
 ## 9. CI overview
 
-All workflows in `.github/workflows/`:
+The workflows in `.github/workflows/`:
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
 | `ci.yml` | push/PR to `main` | Lint, typecheck, backend tests (with coverage gate), frontend vitest, mobile typecheck, security audit, Lighthouse, bundle-size |
 | `security-audit.yml` | daily 06:00 UTC and manual | `npm audit` + `pnpm audit` at `--audit-level=high`; blocking |
-| `e2e-web.yml` | nightly 07:30 UTC and manual | Playwright chromium E2E against a real Postgres+Redis stack |
+| `e2e-web.yml` | nightly 07:30 UTC and manual | Playwright E2E (Chromium, Firefox and WebKit) against a real Postgres+Redis stack |
 | `uptime.yml` | every 10 minutes and manual | Off-host reachability check; auto-opens/closes GitHub issue on failure. Liveness and auto-restart live in `scripts/health-check.sh`; error rate, memory, disk and `/api/ready` in `scripts/error-rate-alert.cjs` |
 | `web-load-smoke.yml` | every 30 minutes and manual | Light load smoke test against the web app |
 | `license-check.yml` | pull requests and pushes to `main` that touch `package.json`, lockfiles, `packages/**/package.json`, `scripts/ci/check-licenses.mjs` or the workflow file itself, and manual | Dependency license check |
@@ -372,6 +374,8 @@ All workflows in `.github/workflows/`:
 | `android-e2e.yml` | weekly, Sunday 03:00 UTC, and manual | Android emulator + Maestro smoke tests (~25 min) |
 | `ios-e2e.yml` | weekly, Sunday 04:00 UTC, and manual | iOS simulator + Maestro smoke tests, macOS 15 runner (~20 min) |
 | `ios-sim-session.yml` | manual dispatch, or a `/ios-sim` PR comment from the owner | iOS simulator session |
+| `android-store-shots.yml` | manual dispatch | Raw Google Play screenshots and preview clips from an emulator, with a demo festival |
+| `ios-store-shots.yml` | manual dispatch | App Store screenshots and preview clips from a simulator, with a demo festival |
 
 **CI coverage gate** (`ci.yml` `test` job): `--lines 87 --branches 80 --functions 89 --statements 87`. The `c8` config is in `config/c8rc.json`.
 
@@ -381,10 +385,14 @@ All workflows in `.github/workflows/`:
 - `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` — Android signing
 - `SENTRY_AUTH_TOKEN` — Sentry source map upload for the Android build (`android-release.yml`). No workflow uploads the web or backend maps; see "Sentry source maps and release markers" below.
 - `PLAY_SERVICE_ACCOUNT_JSON` — Google Play submission
+- `FESTIE_FONTS_SSH_KEY` — deploy key that fetches the private fonts repo (`scripts/fetch-fonts.mjs`) in the web, mobile and store-shots jobs
+- `GOOGLE_SERVICES_JSON`, `GOOGLE_IOS_URL_SCHEME`, `EXPO_PUBLIC_SENTRY_DSN` — Firebase and Google sign-in configuration and the Sentry DSN for mobile builds
+- `IOS_SIM_SESSION_PASSWORD` — password for the iOS simulator session workflow
+- `PUBLIC_TEXT_PRIVATE_TERMS` — private word list for the public-text check in `ci.yml`
 
-**Sentry source maps and release markers (deploy time, not CI).** Both are off until the token is set, and neither needs a GitHub secret.
-- Source maps: set `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` in the production host's login shell. Deploy step 5 then builds the web app with `FESTIE_WEB_SOURCEMAPS=1`, and step 5b runs `scripts/ci/sentry-sourcemaps.mjs`. The script uploads the backend and web maps, then deletes the web maps. The server also refuses to serve any `*.map` file. Without `FESTIE_WEB_SOURCEMAPS=1` the web build emits no maps.
-- Release marker: set the same three variables on the operator machine that runs `scripts/deploy/deploy.py`. After a successful deploy it creates the release and deploy marker for the deployed sha. A failure only warns.
+A fork without these secrets cannot run the font, mobile build or public-text jobs.
+
+**Sentry source maps and release markers (deploy time, not CI).** The private deploy uploads them, and neither needs a GitHub secret. The upload script is `scripts/ci/sentry-sourcemaps.mjs`. The web build emits maps only when `FESTIE_WEB_SOURCEMAPS=1`, and the server refuses to serve any `*.map` file.
 
 ---
 
@@ -393,14 +401,14 @@ All workflows in `.github/workflows/`:
 - [ ] Install Node 22 (`nvm use` picks it up from `.nvmrc`)
 - [ ] `npm ci` at repo root (backend deps)
 - [ ] `cd packages && pnpm install --frozen-lockfile` (web/mobile/shared deps)
-- [ ] Copy `.env.example` to `.env`, fill in `DATABASE_URL`, `SESSION_SECRET`, `PUBLIC_ORIGIN`
+- [ ] Copy `.env.example` to `.env`, then add `DATABASE_URL`, `SESSION_SECRET`, `PUBLIC_ORIGIN` (section 4)
 - [ ] Create local Postgres 16 database (`createdb festie`)
-- [ ] Start backend: `npm run dev` — verify `GET /api/ready` returns `{"ok":true,"data":{"status":"ready"}}`
-- [ ] Start web: `pnpm --filter @festie/web dev` — app loads at `http://localhost:5173`
+- [ ] Start backend: `npm run dev` — verify `GET /api/ready` returns `{"data":{"status":"ready",...},"error":null}`
+- [ ] Start web: `pnpm --dir packages --filter @festie/web dev` — app loads at `http://localhost:5173`
 - [ ] Create test DB and run backend tests: `npm run test:db:up && npm run test:db:migrate && npm test && npm run test:db:down`
-- [ ] Run frontend tests: `pnpm --filter @festie/shared test && pnpm --filter @festie/web test`
-- [ ] Run mobile typecheck: `pnpm --filter @festie/mobile typecheck`
-- [ ] Run lint across all packages: `npm run lint && pnpm --filter @festie/web lint && pnpm --filter @festie/mobile lint`
+- [ ] Run frontend tests: `pnpm --dir packages --filter @festie/shared test && pnpm --dir packages --filter @festie/web test`
+- [ ] Run mobile typecheck: `pnpm --dir packages --filter @festie/mobile typecheck`
+- [ ] Run lint across all packages: `npm run lint && pnpm --dir packages --filter @festie/web lint && pnpm --dir packages --filter @festie/mobile lint`
 - [ ] Review `ARCHITECTURE.md` for architectural overview
 - [ ] Review `lib/config.ts` for the full env-var reference with defaults
 
@@ -428,9 +436,9 @@ The backend runs as one process. Per-process state in `lib/email.ts` send idempo
 
 Any file under `packages/mobile/` that imports from `socket.io-client` directly (instead of via `@festie/shared`) will cause CI to fail with `TS2307`. Always import through the shared package's exported sub-paths.
 
-### pnpm version mismatch across workflows
+### pnpm version
 
-`e2e-web.yml`, `mobile-ota.yml`, and the mobile/Android workflows pin pnpm `9`; `security-audit.yml` uses pnpm `10`. When installing locally, either version works for `packages/` — but be aware the lockfile was generated with pnpm 9.
+Every workflow uses pnpm 10, through `.github/actions/pnpm-setup` (default `10`) or a `version: 10` pin. Keep that major in step with `packageManager` in `packages/package.json`.
 
 ### Firebase credentials
 
