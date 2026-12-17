@@ -46,6 +46,16 @@ describe('finish sign-up after Discord', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/crew' }));
   });
 
+  it('tells the user the shown email address is used for account email, and says nothing when no address is shown', () => {
+    mockState = { ...payload, provider: 'discord' };
+    const { unmount } = render(<FinishSignupPage />);
+    expect(screen.getByText('Festie will email this address about your account. You can change it later in More.')).toBeInTheDocument();
+    unmount();
+    mockState = { ...payload, email: null, provider: 'apple' };
+    render(<FinishSignupPage />);
+    expect(screen.queryByText(/Festie will email this address/)).not.toBeInTheDocument();
+  });
+
   it('explains a missing Discord email instead of saying Hidden by Apple', () => {
     mockState = { ...payload, email: null, provider: 'discord' };
     render(<FinishSignupPage />);

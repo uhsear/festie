@@ -64,16 +64,44 @@ describe('Discord on mobile', () => {
   it('the consent modal uses the approved copy and only Allow turns sharing on', () => {
     expect(DISCORD_MOBILE_COPY.consentTitle).toBe('Let people in party favors compare your picks?');
     expect(DISCORD_MOBILE_COPY.consentBody).toBe(
-      "Anyone in the party favors Discord server who linked Discord in Festie can post a comparison of your festival picks in the channel with /clash. People you blocked in Festie can't.",
+      "Anyone in the party favors Discord server who linked Discord in Festie and also allowed this can post a comparison of your festival picks in the channel with /clash. Everyone in the server can see a comparison. People you blocked in Festie can't run /clash with you, but they can still read comparisons others post. You can turn this off any time in More, under Sign-in methods. Comparisons already posted stay in Discord.",
     );
     expect(DISCORD_MOBILE_COPY.sharingHelp).toBe(DISCORD_MOBILE_COPY.consentBody);
     expect(DISCORD_MOBILE_COPY.consentBody).toBe(DISCORD_COPY.consentBody);
-    expect([DISCORD_MOBILE_COPY.consentAllow, DISCORD_MOBILE_COPY.consentNotNow]).toEqual(['Allow', 'Not now']);
+    expect([DISCORD_MOBILE_COPY.consentAllow, DISCORD_MOBILE_COPY.consentDeny]).toEqual(['Allow', "Don't allow"]);
     const src = read('components/DiscordConsentHost.tsx');
     expect(src.match(/setDiscordSharing\(/g)).toHaveLength(1);
     expect(src).toContain('setDiscordSharing(true)');
     expect(read('app/_layout.tsx')).toContain('<DiscordConsentHost />');
     expect(read('app/(auth)/complete-signup.tsx')).toContain('if (isDiscordSignup(payload)) requestDiscordConsent();');
+  });
+
+  it('Allow and Don\'t allow are the same Button at the same size and variant, and the modal discloses the role', () => {
+    const src = read('components/DiscordConsentHost.tsx');
+    const buttons = src.match(/<Button\b[\s\S]*?\/>/g) ?? [];
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toContain('label={DISCORD_MOBILE_COPY.consentAllow}');
+    expect(buttons[1]).toContain('label={DISCORD_MOBILE_COPY.consentDeny}');
+    for (const b of buttons) {
+      expect(b).toContain('variant="secondary"');
+      expect(b).not.toContain('size=');
+    }
+    expect(src).not.toContain('AppPressable');
+    expect(src).toContain('DISCORD_MOBILE_COPY.roleNotice');
+    expect(DISCORD_MOBILE_COPY.roleNotice).toBe('Linking gives you the festie role in party favors.');
+  });
+
+  it('the account section discloses the festie role next to Link Discord', () => {
+    const src = read('components/AccountSignInMethodsSection.tsx');
+    expect(src.indexOf('DISCORD_MOBILE_COPY.roleNotice')).toBeGreaterThan(-1);
+    expect(src.indexOf('DISCORD_MOBILE_COPY.roleNotice')).toBeLessThan(src.indexOf('label={DISCORD_MOBILE_COPY.link}'));
+  });
+
+  it('finish sign-up tells the user the real email address is used for account email, and not for a hidden one', () => {
+    const src = read('app/(auth)/complete-signup.tsx');
+    expect(src).toContain('{payload.email ? (');
+    expect(src).toContain('DISCORD_MOBILE_COPY.finishEmailNotice');
+    expect(DISCORD_MOBILE_COPY.finishEmailNotice).toBe('Festie will email this address about your account. You can change it later in More.');
   });
 
   it('the reauth dialog offers Discord for a linked account', () => {

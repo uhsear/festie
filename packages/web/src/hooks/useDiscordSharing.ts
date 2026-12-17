@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DISCORD_CONSENT_VERSION } from '@festie/shared/constants/discordCopy';
 import { api } from '@festie/shared/services/api';
 
 const KEY = ['account', 'discord-sharing'] as const;
@@ -13,7 +14,7 @@ export function useDiscordSharing(enabled = true) {
     staleTime: 30_000,
   });
   const mutation = useMutation({
-    mutationFn: (next: boolean) => api.put<{ enabled: boolean }>('/account/discord-sharing', { enabled: next }),
+    mutationFn: (next: boolean) => api.put<{ enabled: boolean }>('/account/discord-sharing', next ? { enabled: next, copyVersion: DISCORD_CONSENT_VERSION } : { enabled: next }),
     onSuccess: (data) => queryClient.setQueryData(KEY, data),
   });
   return { query, setEnabled: mutation.mutateAsync, saving: mutation.isPending };

@@ -57,6 +57,7 @@ export type paths = {
             requestBody?: {
                 content: {
                     "application/json": {
+                        copyVersion?: string;
                         enabled: boolean;
                     };
                 };
@@ -1787,7 +1788,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Discord bot only (loopback, X-Festie-Bot-Key). Picks of 2 to 5 Discord ids at one published festival. discordIds is comma separated. Picks come back only when the caller linked Discord (callerStatus ok); a target who blocked the caller, or any target while the caller is not linked, is not_sharing. */
+        /** Discord bot only (loopback, X-Festie-Bot-Key). Picks of 2 to 5 Discord ids at one published festival. discordIds is comma separated. Picks come back only when the caller linked Discord and turned on sharing (callerStatus ok); a target who blocked the caller, or any target while the caller is not linked or not sharing, is not_sharing. */
         get: {
             parameters: {
                 query: {
@@ -1801,7 +1802,7 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description callerStatus is ok or not_linked. Each user has status ok, not_linked, not_sharing or no_profile, and picks only when status is ok. */
+                /** @description callerStatus is ok, not_linked or not_sharing. Each user has status ok, not_linked, not_sharing or no_profile, and picks only when status is ok. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1809,7 +1810,7 @@ export type paths = {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            callerStatus?: "ok" | "not_linked";
+                            callerStatus?: "ok" | "not_linked" | "not_sharing";
                             festivalId?: string;
                             users?: {
                                 discordId?: string;

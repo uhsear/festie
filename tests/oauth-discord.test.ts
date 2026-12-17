@@ -990,21 +990,23 @@ describe('Discord sign-in: unlink', { skip, concurrency: 1 }, () => {
     const s = await server();
     const u = await passwordUser(s);
     assert.equal((await linkDiscord(s, u.token, newProfile())).status, 201);
-    await withPool((pool) => pool.query('UPDATE users SET share_picks_discord = TRUE WHERE id = $1', [u.userId]));
+    await withPool((pool) => pool.query("UPDATE users SET share_picks_discord = TRUE, share_picks_discord_at = NOW(), share_picks_discord_copy_version = 'v-test' WHERE id = $1", [u.userId]));
     const flag = () => withPool(async (pool) => (await pool.query('SELECT share_picks_discord AS f FROM users WHERE id = $1', [u.userId])).rows[0].f);
+    const record = () => withPool(async (pool) => (await pool.query('SELECT share_picks_discord_at AS at, share_picks_discord_copy_version AS v FROM users WHERE id = $1', [u.userId])).rows[0]);
     assert.equal(await flag(), true);
 
     const res = await del(s, 'discord', u.token);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.deepEqual(res.body.data, { unlinked: 'discord' });
     assert.equal(await flag(), false);
+    assert.deepEqual(await record(), { at: null, v: null }, 'unlinking clears the consent record too');
     assert.equal((await del(s, 'discord', u.token)).status, 404, 'already unlinked');
   });
 
   test('the last sign-in method stays protected and keeps the sharing flag', async () => {
     const s = await server();
     const u = await discordUser(s);
-    await withPool((pool) => pool.query('UPDATE users SET share_picks_discord = TRUE WHERE id = $1', [u.userId]));
+    await withPool((pool) => pool.query("UPDATE users SET share_picks_discord = TRUE, share_picks_discord_at = NOW(), share_picks_discord_copy_version = 'v-test' WHERE id = $1", [u.userId]));
     // Recent auth through Discord itself, since this account has no password.
     const ticket = await mintTicket(s, u.token, 'reauth');
     const started = await startApp(s, { intent: 'reauth', ticket });
@@ -1016,5 +1018,7 @@ describe('Discord sign-in: unlink', { skip, concurrency: 1 }, () => {
     assert.equal(res.body.error.code, 'LAST_SIGN_IN_METHOD');
     const still = await withPool(async (pool) => (await pool.query('SELECT share_picks_discord AS f FROM users WHERE id = $1', [u.userId])).rows[0].f);
     assert.equal(still, true, 'the rolled-back unlink changed nothing');
+    const kept = await withPool(async (pool) => (await pool.query('SELECT share_picks_discord_copy_version AS v FROM users WHERE id = $1', [u.userId])).rows[0].v);
+    assert.equal(kept, 'v-test', 'and kept the consent record');
   });
 });

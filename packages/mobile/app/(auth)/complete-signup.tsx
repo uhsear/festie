@@ -16,6 +16,7 @@ import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { isApiClientError, mapErrorToUserMessage } from '@festie/shared/services';
 import { REGISTER_COPY, isAtLeast18, registerErrorField, usernameError } from '@festie/shared/utils';
 import { AUTH_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import type { ProviderSignupPayload } from '@festie/shared/types';
 import AppPressable from '../../components/AppPressable';
 import AuthField from '../../components/AuthField';
@@ -204,6 +205,11 @@ export default function CompleteSignupScreen() {
           accessibilityLabel={AUTH_COPY.emailLabel}
           accessibilityState={{ disabled: true }}
         />
+        {payload.email ? (
+          <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {DISCORD_MOBILE_COPY.finishEmailNotice}
+          </Text>
+        ) : null}
 
         <AuthField
           inputRef={usernameRef}

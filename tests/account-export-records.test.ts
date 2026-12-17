@@ -207,7 +207,7 @@ describe('account export 1.2 records (stub pool, no database)', () => {
     assert.equal('messages' in data, false);
     for (const name of SECTIONS) assert.equal(data[name].length, 1, name);
 
-    assert.deepEqual(data.user.sharing, { publicSchedule: true, sharePicksDiscord: false, linksResetAt: '2026-06-01T00:00:00.000Z' });
+    assert.deepEqual(data.user.sharing, { publicSchedule: true, sharePicksDiscord: false, sharePicksDiscordAt: null, sharePicksDiscordCopyVersion: null, linksResetAt: '2026-06-01T00:00:00.000Z' });
     assert.deepEqual(
       data.sessions.map((s: any) => s.deviceLabel),
       ['Pixel 9', null],
@@ -517,7 +517,7 @@ describe('account export 1.2 records (database)', { concurrency: 1, skip }, () =
     const data = res.body.data;
     assert.equal(data.exportVersion, '1.2');
     assert.equal('messages' in data, false);
-    assert.deepEqual(data.user.sharing, { publicSchedule: false, sharePicksDiscord: false, linksResetAt: null });
+    assert.deepEqual(data.user.sharing, { publicSchedule: false, sharePicksDiscord: false, sharePicksDiscordAt: null, sharePicksDiscordCopyVersion: null, linksResetAt: null });
 
     assert.deepEqual(
       data.ratings.map((r: any) => [r.artist, r.festivalId, r.rating]),

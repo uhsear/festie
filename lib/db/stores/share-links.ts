@@ -74,9 +74,17 @@ export function createShareLinksStore(pool: Pool) {
 
     async getStatus(
       userId: string,
-    ): Promise<{ publicSchedule: boolean; sharePicksDiscord: boolean; linksResetAt: string | null } | null> {
+    ): Promise<{
+      publicSchedule: boolean;
+      sharePicksDiscord: boolean;
+      sharePicksDiscordAt: string | null;
+      sharePicksDiscordCopyVersion: string | null;
+      linksResetAt: string | null;
+    } | null> {
       const { rows } = await pool.query(
-        'SELECT public_schedule, share_picks_discord, share_links_reset_at FROM users WHERE id = $1',
+        `SELECT public_schedule, share_picks_discord, share_picks_discord_at, share_picks_discord_copy_version,
+                share_links_reset_at
+         FROM users WHERE id = $1`,
         [userId],
       );
       const row = rows[0];
@@ -84,6 +92,8 @@ export function createShareLinksStore(pool: Pool) {
       return {
         publicSchedule: row.public_schedule === true,
         sharePicksDiscord: row.share_picks_discord === true,
+        sharePicksDiscordAt: row.share_picks_discord_at ? new Date(row.share_picks_discord_at).toISOString() : null,
+        sharePicksDiscordCopyVersion: row.share_picks_discord_copy_version ?? null,
         linksResetAt: row.share_links_reset_at ? new Date(row.share_links_reset_at).toISOString() : null,
       };
     },

@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithQueryClient } from '../../test-utils';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { DISCORD_CONSENT_VERSION } from '@festie/shared/constants/discordCopy';
 
 const mockList = vi.fn();
 vi.mock('@festie/shared/services/oauth', () => ({
@@ -54,6 +55,7 @@ describe('SignInMethodsSection with Discord', () => {
     mockList.mockResolvedValue({ hasPassword: true, identities: [google] });
     renderWithQueryClient(<SignInMethodsSection />);
     expect(await screen.findByText('buttons-link-discord')).toBeInTheDocument();
+    expect(screen.getByText('Linking gives you the festie role in party favors.')).toBeInTheDocument();
     expect(screen.queryByText('Share my picks in Discord')).not.toBeInTheDocument();
     expect(apiGet).not.toHaveBeenCalled();
   });
@@ -73,6 +75,7 @@ describe('SignInMethodsSection with Discord', () => {
     expect(screen.getByText(/Anyone in the party favors Discord server who linked Discord in Festie/)).toBeInTheDocument();
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/account/discord-sharing'));
     expect(screen.getByRole('switch', { name: 'Share my picks in Discord' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByText('Linking gives you the festie role in party favors.')).not.toBeInTheDocument();
   });
 
   it('turning the switch on PUTs enabled=true', async () => {
@@ -81,7 +84,7 @@ describe('SignInMethodsSection with Discord', () => {
     const toggle = await screen.findByRole('switch');
     await waitFor(() => expect(toggle).toBeEnabled());
     await userEvent.click(toggle);
-    expect(apiPut).toHaveBeenCalledWith('/account/discord-sharing', { enabled: true });
+    expect(apiPut).toHaveBeenCalledWith('/account/discord-sharing', { enabled: true, copyVersion: DISCORD_CONSENT_VERSION });
     await waitFor(() => expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true'));
   });
 

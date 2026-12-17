@@ -11,6 +11,7 @@ import express from 'express';
 import { Pool } from 'pg';
 import request from 'supertest';
 import createBotRoutes from '../routes/bot';
+import { DISCORD_CONSENT_VERSION } from '../packages/shared/src/constants/discordCopy';
 import { schemas, validateQuery } from '../lib/schemas';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 import type { TestServer } from './_boot-server';
@@ -360,7 +361,7 @@ describe('bot API picks and Discord share toggle (database)', { concurrency: 1, 
   test('the share toggle writes an audit row that says which way it went', async () => {
     const s = await boot();
     const u = await user(s, 'au-user', D);
-    const put = (enabled: boolean) => mutate(s.request.put('/api/v1/account/discord-sharing').set('x-user-token', u.token)).send({ enabled });
+    const put = (enabled: boolean) => mutate(s.request.put('/api/v1/account/discord-sharing').set('x-user-token', u.token)).send(enabled ? { enabled, copyVersion: DISCORD_CONSENT_VERSION } : { enabled });
     assert.equal((await put(true)).status, 200);
     assert.equal((await put(false)).status, 200);
     let rows: any[] = [];
@@ -368,7 +369,99 @@ describe('bot API picks and Discord share toggle (database)', { concurrency: 1, 
       rows = (await pool.query("SELECT details_json::jsonb AS d FROM audit_log WHERE actor_id = $1 AND details_json::jsonb ? 'enabled' ORDER BY created_at", [u.id])).rows;
       if (rows.length < 2) await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    assert.deepEqual(rows.map((r) => r.d), [{ enabled: true }, { enabled: false }]);
+    assert.deepEqual(rows.map((r) => r.d), [{ enabled: true, copyVersion: DISCORD_CONSENT_VERSION }, { enabled: false }]);
+  });
+
+  test('picks: a linked caller who does not share gets callerStatus not_sharing and no picks, until they allow it', async () => {
+    const s = await boot();
+    const [s1] = await setIds();
+    const caller = await user(s, 'cs-caller', A, { share: false });
+    await user(s, 'cs-b', B, { share: true, profile: true, picks: { [s1!]: 'must' } });
+    await user(s, 'cs-c', C, { share: true, profile: true, picks: { [s1!]: 'want-to-see' } });
+    const q = `/picks?festivalId=fest-1&discordIds=${B},${C},${D}&callerDiscordId=${A}`;
+
+    const refused = await bot(s, q);
+    assert.equal(refused.status, 200);
+    assert.equal(refused.body.data.callerStatus, 'not_sharing');
+    assert.deepEqual(refused.body.data.users, [
+      { discordId: B, status: 'not_sharing' },
+      { discordId: C, status: 'not_sharing' },
+      { discordId: D, status: 'not_linked' },
+    ]);
+    assert.ok(!JSON.stringify(refused.body).includes('picks'), 'no pick data leaves for a caller who does not share');
+
+    const put = (enabled: boolean) => mutate(s.request.put('/api/v1/account/discord-sharing').set('x-user-token', caller.token)).send({ enabled });
+    assert.equal((await put(true)).status, 200);
+    const allowed = await bot(s, q);
+    assert.equal(allowed.body.data.callerStatus, 'ok');
+    assert.deepEqual(allowed.body.data.users.map((u: any) => u.status), ['ok', 'ok', 'not_linked']);
+
+    assert.equal((await put(false)).status, 200);
+    assert.equal((await bot(s, q)).body.data.callerStatus, 'not_sharing', 'turning it off closes comparisons for the caller at once');
+  });
+
+  test('the consent record: turning sharing on stores when and which text, the export shows it, and off clears it', async () => {
+    const s = await boot();
+    const u = await user(s, 'cr-user', D);
+    const auth = (r: any) => r.set('x-user-token', u.token);
+    const row = async () => (await pool.query('SELECT share_picks_discord AS f, share_picks_discord_at AS at, share_picks_discord_copy_version AS v FROM users WHERE id = $1', [u.id])).rows[0];
+
+    assert.deepEqual(await row(), { f: false, at: null, v: null });
+    assert.equal((await mutate(auth(s.request.put('/api/v1/account/discord-sharing'))).send({ enabled: true, copyVersion: DISCORD_CONSENT_VERSION })).status, 200);
+    const on = await row();
+    assert.equal(on.f, true);
+    assert.equal(on.v, DISCORD_CONSENT_VERSION);
+    assert.ok(Math.abs(on.at.getTime() - Date.now()) < 60_000, 'the grant time is now');
+    // The export is limited to one a day, so this is the only one in the test.
+    const exported = await auth(s.request.get('/api/v1/account/export'));
+    assert.equal(exported.status, 200, JSON.stringify(exported.body));
+    const shown = exported.body.data.user.sharing;
+    assert.equal(shown.sharePicksDiscord, true);
+    assert.equal(shown.sharePicksDiscordCopyVersion, DISCORD_CONSENT_VERSION);
+    assert.equal(shown.sharePicksDiscordAt, on.at.toISOString());
+    assert.equal(exported.body.data.exportVersion, '1.2', 'the export version does not change');
+
+    assert.equal((await mutate(auth(s.request.put('/api/v1/account/discord-sharing'))).send({ enabled: false })).status, 200);
+    assert.deepEqual(await row(), { f: false, at: null, v: null });
+  });
+
+  test('the consent record keeps the version the client sent, never the server constant, and NULL when none came', async () => {
+    const s = await boot();
+    const u = await user(s, 'cv-user', D);
+    const put = (body: unknown) => mutate(s.request.put('/api/v1/account/discord-sharing').set('x-user-token', u.token)).send(body as any);
+    const version = async () => (await pool.query('SELECT share_picks_discord_copy_version AS v FROM users WHERE id = $1', [u.id])).rows[0].v;
+
+    assert.equal((await put({ enabled: true, copyVersion: '2020-01-02' })).status, 200);
+    assert.equal(await version(), '2020-01-02', 'an older client is recorded under the text it showed');
+    assert.equal((await put({ enabled: false })).status, 200);
+    assert.equal((await put({ enabled: true })).status, 200);
+    assert.equal(await version(), null, 'no version sent, none stored');
+    assert.equal((await put({ enabled: true, copyVersion: 'not a date' })).status, 400);
+    assert.equal(await version(), null, 'a malformed version is refused and changes nothing');
+  });
+
+  test('Stop all sharing clears the consent record, and deleting the account turns sharing off so a restore does not resume it', async () => {
+    const s = await boot();
+    const u = await user(s, 'cd-user', E);
+    const auth = (r: any) => r.set('x-user-token', u.token);
+    const row = async () => (await pool.query('SELECT share_picks_discord AS f, share_picks_discord_at AS at, share_picks_discord_copy_version AS v FROM users WHERE id = $1', [u.id])).rows[0];
+    const grant = () => mutate(auth(s.request.put('/api/v1/account/discord-sharing'))).send({ enabled: true });
+
+    assert.equal((await grant()).status, 200);
+    assert.equal((await mutate(auth(s.request.post('/api/v1/account/stop-sharing'))).send({})).status, 200);
+    assert.deepEqual(await row(), { f: false, at: null, v: null });
+
+    assert.equal((await grant()).status, 200);
+    const del = await mutate(auth(s.request.delete('/api/v1/account/'))).send({ password: 'Str0ngTest!Pw' });
+    assert.equal(del.status, 200, JSON.stringify(del.body));
+    assert.deepEqual(await row(), { f: false, at: null, v: null }, 'deleted accounts hold no grant');
+
+    const login = await mutate(s.request.post('/api/v1/auth/login')).send({ username: u.username, password: 'Str0ngTest!Pw' });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    assert.equal(login.body.data.reactivated, true);
+    assert.deepEqual(await row(), { f: false, at: null, v: null }, 'the restored account starts with sharing off');
+    const links = await bot(s, '/discord-links');
+    assert.deepEqual(links.body.data.links.filter((l: any) => l.discordId === E), [{ discordId: E, sharePicks: false }]);
   });
 
   test('stop-sharing clears the flag; GET /account/sharing and the data export include sharePicksDiscord', async () => {

@@ -240,6 +240,10 @@ export default function SignInMethodsSection() {
         </form>
       )}
 
+      {!discordLinked && providers.includes('discord') && (
+        <p id="discord-role-notice" className="text-xs text-text-muted">{DISCORD_COPY.roleNotice}</p>
+      )}
+
       {!allLinked && (
         <ProviderButtons
           mode="link"

@@ -139,6 +139,75 @@ describe('identities store (database)', { skip }, () => {
       assert.equal(await shareFlag('idt-test-share-a'), false);
     });
 
+    const record = async (id: string) =>
+      (await pool.query('SELECT share_picks_discord_at AS at, share_picks_discord_copy_version AS v FROM users WHERE id = $1', [id])).rows[0] as {
+        at: Date | null;
+        v: string | null;
+      };
+
+    test('enabling records when and under which consent version; disabling clears both', async () => {
+      await mkUser('idt-test-rec-a', null);
+      await identities.create({ userId: 'idt-test-rec-a', provider: 'discord', subject: 'idt-test-dc-rec-a' });
+      assert.deepEqual(await record('idt-test-rec-a'), { at: null, v: null }, 'a new link starts with no record');
+      const startedAt = Date.now();
+      assert.equal(await users().setDiscordSharing('idt-test-rec-a', true, 'v-one'), true);
+      const granted = await record('idt-test-rec-a');
+      assert.equal(granted.v, 'v-one');
+      assert.ok(granted.at && granted.at.getTime() >= startedAt - 5000 && granted.at.getTime() <= Date.now() + 5000);
+      assert.equal(await users().setDiscordSharing('idt-test-rec-a', true, 'v-two'), true, 'a second grant replaces the record');
+      assert.equal((await record('idt-test-rec-a')).v, 'v-two');
+      assert.equal(await users().setDiscordSharing('idt-test-rec-a', false, 'v-two'), true);
+      assert.deepEqual(await record('idt-test-rec-a'), { at: null, v: null });
+    });
+
+    test('a refused enable (no Discord link) records nothing', async () => {
+      await mkUser('idt-test-rec-b', null);
+      assert.equal(await users().setDiscordSharing('idt-test-rec-b', true, 'v-one'), false);
+      assert.deepEqual(await record('idt-test-rec-b'), { at: null, v: null });
+    });
+
+    test('creating a Discord identity clears the record along with the flag', async () => {
+      await mkUser('idt-test-rec-c', null);
+      await pool.query("UPDATE users SET share_picks_discord = TRUE, share_picks_discord_at = NOW(), share_picks_discord_copy_version = 'old' WHERE id = 'idt-test-rec-c'");
+      await identities.create({ userId: 'idt-test-rec-c', provider: 'discord', subject: 'idt-test-dc-rec-c' });
+      assert.equal(await shareFlag('idt-test-rec-c'), false);
+      assert.deepEqual(await record('idt-test-rec-c'), { at: null, v: null });
+    });
+
+    test('creating a Google identity keeps the record', async () => {
+      await mkUser('idt-test-rec-d', null);
+      await pool.query("UPDATE users SET share_picks_discord = TRUE, share_picks_discord_at = NOW(), share_picks_discord_copy_version = 'keep' WHERE id = 'idt-test-rec-d'");
+      await identities.create({ userId: 'idt-test-rec-d', provider: 'google', subject: 'idt-test-g-rec-d' });
+      assert.equal((await record('idt-test-rec-d')).v, 'keep');
+    });
+
+    test('Stop all sharing (update sharePicksDiscord=false) clears the flag and the record', async () => {
+      await mkUser('idt-test-rec-e', null);
+      await identities.create({ userId: 'idt-test-rec-e', provider: 'discord', subject: 'idt-test-dc-rec-e' });
+      await users().setDiscordSharing('idt-test-rec-e', true, 'v-one');
+      const updated = await users().update('idt-test-rec-e', { publicSchedule: false, sharePicksDiscord: false });
+      assert.equal(updated.sharePicksDiscord, false);
+      assert.deepEqual(await record('idt-test-rec-e'), { at: null, v: null });
+    });
+
+    test('soft delete through update, softDelete and delete clears sharing and its record, and a restore stays off', async () => {
+      const ids = ['idt-test-rec-f', 'idt-test-rec-g', 'idt-test-rec-h'];
+      for (const [i, id] of ids.entries()) {
+        await mkUser(id, null);
+        await identities.create({ userId: id, provider: 'discord', subject: `idt-test-dc-${id}` });
+        assert.equal(await users().setDiscordSharing(id, true, 'v-one'), true, `${i}`);
+      }
+      await users().update('idt-test-rec-f', { deletedAt: new Date().toISOString() });
+      await users().softDelete('idt-test-rec-g');
+      await users().delete('idt-test-rec-h');
+      for (const id of ids) {
+        assert.equal(await shareFlag(id), false, id);
+        assert.deepEqual(await record(id), { at: null, v: null }, id);
+        await users().reactivate(id);
+        assert.equal(await shareFlag(id), false, `${id} stays off after a restore`);
+      }
+    });
+
     test('creating a Google identity leaves the sharing flag alone', async () => {
       await mkUser('idt-test-share-b', null);
       await setFlag('idt-test-share-b', true);
@@ -160,14 +229,21 @@ describe('identities store (database)', { skip }, () => {
 
     test('setDiscordSharing needs a Discord identity to turn on, and turns off without one', async () => {
       await mkUser('idt-test-share-e', null);
-      assert.equal(await users().setDiscordSharing('idt-test-share-e', true), false);
+      assert.equal(await users().setDiscordSharing('idt-test-share-e', true, 'v-test'), false);
       assert.equal(await shareFlag('idt-test-share-e'), false);
       await identities.create({ userId: 'idt-test-share-e', provider: 'discord', subject: 'idt-test-dc-3' });
-      assert.equal(await users().setDiscordSharing('idt-test-share-e', true), true);
+      assert.equal(await users().setDiscordSharing('idt-test-share-e', true, 'v-test'), true);
       assert.equal(await shareFlag('idt-test-share-e'), true);
-      assert.equal(await users().setDiscordSharing('idt-test-share-e', false), true);
+      assert.equal(await users().setDiscordSharing('idt-test-share-e', false, 'v-test'), true);
       assert.equal(await shareFlag('idt-test-share-e'), false);
-      assert.equal(await users().setDiscordSharing('idt-test-share-missing', false), false);
+      assert.equal(await users().setDiscordSharing('idt-test-share-missing', false, 'v-test'), false);
+    });
+
+    test('users.update refuses to turn Discord sharing on, so setDiscordSharing stays the only way', async () => {
+      await mkUser('idt-test-share-g', null);
+      await identities.create({ userId: 'idt-test-share-g', provider: 'discord', subject: 'idt-test-dc-5' });
+      await assert.rejects(() => users().update('idt-test-share-g', { sharePicksDiscord: true }), /setDiscordSharing/);
+      assert.equal(await shareFlag('idt-test-share-g'), false);
     });
 
     test('an enable that waits on a concurrent unlink writes nothing once the unlink commits', async () => {
@@ -181,7 +257,7 @@ describe('identities store (database)', { skip }, () => {
         await identities.deleteForUser('idt-test-share-f', 'discord', unlink as any);
         await unlink.query('UPDATE users SET share_picks_discord = FALSE WHERE id = $1', ['idt-test-share-f']);
         const { rows: [{ pid }] } = await unlink.query('SELECT pg_backend_pid() AS pid');
-        const enable = users().setDiscordSharing('idt-test-share-f', true);
+        const enable = users().setDiscordSharing('idt-test-share-f', true, 'v-test');
         // Commit only once the enable is blocked behind the unlink's row lock, so the test cannot pass without the race.
         let waiting = 0;
         while (waiting === 0) {

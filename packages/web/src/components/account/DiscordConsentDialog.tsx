@@ -33,11 +33,13 @@ export default function DiscordConsentDialog({ open, onDone }: Props) {
       description={DISCORD_COPY.consentBody}
       closeDisabled={saving}
     >
+      <p className="mb-4 text-sm text-text-secondary">{DISCORD_COPY.roleNotice}</p>
+      {/* Both choices are the same Button at the same size and variant, so neither one is pushed. */}
       <div className="flex gap-2">
         <Button variant="secondary" className="flex-1 min-h-11" disabled={saving} onClick={onDone}>
-          {DISCORD_COPY.notNow}
+          {DISCORD_COPY.deny}
         </Button>
-        <Button variant="primary" className="flex-1 min-h-11" isLoading={saving} onClick={() => void allow()}>
+        <Button variant="secondary" className="flex-1 min-h-11" isLoading={saving} onClick={() => void allow()}>
           {DISCORD_COPY.allow}
         </Button>
       </div>

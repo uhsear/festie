@@ -31,6 +31,10 @@ export default function createUsersStore(pool: Pool, utils: any) {
     sharePicksDiscord: 'share_picks_discord',
   };
 
+  // Sharing off, with its consent record cleared. Used wherever the grant ends, so none can leave a stale record.
+  const CLEAR_DISCORD_SHARING =
+    'share_picks_discord = FALSE, share_picks_discord_at = NULL, share_picks_discord_copy_version = NULL';
+
   const ALLOWED_UPDATE_KEYS = new Set([...Object.keys(COLUMN_MAP), ...Object.values(COLUMN_MAP)]);
 
   function toColumn(key: string): string {
@@ -100,10 +104,11 @@ export default function createUsersStore(pool: Pool, utils: any) {
     // Enabling locks the users row first, as the Discord unlink does, so the identity check below sees the
     // unlink's committed delete. A single UPDATE with EXISTS would check a stale snapshot after waiting on that lock.
     // Returns false when enabling without a linked Discord identity, or when the user is gone.
-    async setDiscordSharing(userId: string, enabled: boolean): Promise<boolean> {
+    // Enabling records when and under which consent text (copyVersion) the grant was made; disabling clears both.
+    async setDiscordSharing(userId: string, enabled: boolean, copyVersion: string | null): Promise<boolean> {
       if (!enabled) {
         const result = await pool.query(
-          'UPDATE users SET share_picks_discord = FALSE, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL',
+          `UPDATE users SET ${CLEAR_DISCORD_SHARING}, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
           [userId],
         );
         return (result.rowCount ?? 0) > 0;
@@ -112,9 +117,10 @@ export default function createUsersStore(pool: Pool, utils: any) {
         const locked = await client.query('SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [userId]);
         if (locked.rowCount === 0) return false;
         const result = await client.query(
-          `UPDATE users SET share_picks_discord = TRUE, updated_at = NOW()
+          `UPDATE users SET share_picks_discord = TRUE, share_picks_discord_at = NOW(),
+             share_picks_discord_copy_version = $2, updated_at = NOW()
            WHERE id = $1 AND EXISTS (SELECT 1 FROM user_identities WHERE user_id = $1 AND provider = 'discord')`,
-          [userId],
+          [userId, copyVersion],
         );
         return (result.rowCount ?? 0) > 0;
       });
@@ -178,7 +184,7 @@ export default function createUsersStore(pool: Pool, utils: any) {
 
     async softDelete(userId: string, { deletedBy, reason }: { deletedBy?: string; reason?: string } = {}) {
       await pool.query(
-        'UPDATE users SET deleted_at = NOW(), deleted_by = $2, deletion_reason = $3 WHERE id = $1 AND deleted_at IS NULL',
+        `UPDATE users SET deleted_at = NOW(), deleted_by = $2, deletion_reason = $3, ${CLEAR_DISCORD_SHARING} WHERE id = $1 AND deleted_at IS NULL`,
         [userId, deletedBy || null, reason || null],
       );
     },
@@ -211,7 +217,17 @@ export default function createUsersStore(pool: Pool, utils: any) {
     },
 
     async update(userId: string, fields: Record<string, any>) {
-      const sets: Array<[string, unknown]> = Object.entries(fields).map(([key, val]) => [toColumn(key), val]);
+      // Enabling needs the linked-identity check and the consent record, which only setDiscordSharing writes.
+      if (fields.sharePicksDiscord === true) throw new Error('users.update cannot turn on Discord sharing: use setDiscordSharing');
+      // Turning sharing off (Stop all sharing) or soft-deleting the account (DELETE /account) ends the Discord grant, so
+      // it clears the consent record like setDiscordSharing(false). Otherwise a restore inside 30 days would resume sharing.
+      const endsDiscordGrant = fields.sharePicksDiscord === false || Boolean(fields.deletedAt);
+      const sets: Array<[string, unknown]> = Object.entries(fields)
+        .map(([key, val]): [string, unknown] => [toColumn(key), val])
+        .filter(([column]) => !(endsDiscordGrant && column === 'share_picks_discord'));
+      if (endsDiscordGrant) {
+        sets.push(['share_picks_discord', false], ['share_picks_discord_at', null], ['share_picks_discord_copy_version', null]);
+      }
       sets.push(['updated_at', new Date().toISOString()]);
       const q = buildUpdate('users', sets, userId, { extraWhere: 'deleted_at IS NULL', returning: USER_COLUMNS });
       const result = await pool.query(q.text, q.values);
@@ -222,7 +238,7 @@ export default function createUsersStore(pool: Pool, utils: any) {
       const user = await this.getById(userId);
       if (!user) return null;
       await pool.query(
-        'UPDATE users SET deleted_at = NOW(), updated_at = NOW(), deleted_by = $2, deletion_reason = $3 WHERE id = $1 AND deleted_at IS NULL',
+        `UPDATE users SET deleted_at = NOW(), updated_at = NOW(), deleted_by = $2, deletion_reason = $3, ${CLEAR_DISCORD_SHARING} WHERE id = $1 AND deleted_at IS NULL`,
         [userId, deletedBy || null, reason || null],
       );
       return user;
