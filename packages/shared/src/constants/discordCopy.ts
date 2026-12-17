@@ -1,4 +1,4 @@
-/** Copy for Sign in with Discord and the share-my-picks toggle. The consent text is owner-approved (2026-12-16). */
+/** Copy for Sign in with Discord and the share-my-picks toggle. The consent text is pending owner approval (plan 6.6, with the legal text in 6.13). */
 const SHARE_BODY =
   "Anyone in the party favors Discord server who linked Discord in Festie can post a comparison of your festival picks in the channel with /clash. People you blocked in Festie can't.";
 

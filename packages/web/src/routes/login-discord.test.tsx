@@ -101,7 +101,7 @@ describe('/login/discord', () => {
 
   it('in a reauth popup, posts the code to the opener at its own origin and closes without redeeming', async () => {
     const postMessage = vi.fn();
-    Object.defineProperty(window, 'opener', { value: { postMessage }, configurable: true });
+    Object.defineProperty(window, 'opener', { value: { postMessage, location: { origin: window.location.origin } }, configurable: true });
     const close = vi.spyOn(window, 'close').mockImplementation(() => {});
     visit({ code: CODE });
     await waitFor(() => expect(postMessage).toHaveBeenCalledWith({ type: 'festie:discord-code', code: CODE }, window.location.origin));
@@ -109,6 +109,23 @@ describe('/login/discord', () => {
     expect(redeemDiscord).not.toHaveBeenCalled();
     expect(redeemDiscordCode).not.toHaveBeenCalled();
     expect(await screen.findByText(/You can close this window/)).toBeInTheDocument();
+  });
+
+  it('treats a cross-origin opener as an ordinary visit: no postMessage, no close, redeems the code', async () => {
+    const postMessage = vi.fn();
+    const foreign = { postMessage };
+    Object.defineProperty(foreign, 'location', {
+      get() {
+        throw new DOMException('Blocked a frame', 'SecurityError');
+      },
+    });
+    Object.defineProperty(window, 'opener', { value: foreign, configurable: true });
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    redeemDiscord.mockResolvedValue({ status: 'signed-in', reactivated: false });
+    visit({ code: CODE });
+    await waitFor(() => expect(redeemDiscord).toHaveBeenCalledWith(CODE));
+    expect(postMessage).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
   });
 
   describe('link flow (signed in)', () => {
@@ -138,6 +155,35 @@ describe('/login/discord', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
       expect(setEnabled).not.toHaveBeenCalled();
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/account' }));
+    });
+
+    it('shows the server message and no consent dialog when the Discord account is linked elsewhere', async () => {
+      redeemDiscordCode.mockRejectedValue(new ApiClientError('This Discord account is linked to another user.', 409, 'IDENTITY_LINKED_ELSEWHERE'));
+      visit({ code: CODE });
+      expect(await screen.findByRole('alert')).toHaveTextContent('linked to another user');
+      expect(screen.queryByText('Let people in party favors compare your picks?')).not.toBeInTheDocument();
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+
+    describe('other answers while signed in', () => {
+      let assign: ReturnType<typeof vi.fn>;
+      beforeEach(() => {
+        assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+      });
+      afterEach(() => vi.unstubAllGlobals());
+
+      it('reauth-ok without an opener (COOP fallback) goes on to next or /account', async () => {
+        redeemDiscordCode.mockResolvedValue({ status: 'reauth-ok' });
+        visit({ code: CODE });
+        await waitFor(() => expect(assign).toHaveBeenCalledWith('/account'));
+      });
+
+      it('signed-in while a session exists reloads to next or /cards', async () => {
+        redeemDiscordCode.mockResolvedValue({ status: 'signed-in' });
+        visit({ code: CODE, next: '/crew' });
+        await waitFor(() => expect(assign).toHaveBeenCalledWith('/crew'));
+      });
     });
   });
 });

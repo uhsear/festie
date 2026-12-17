@@ -13,7 +13,7 @@ import DiscordConsentDialog from './DiscordConsentDialog';
 describe('DiscordConsentDialog', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('shows the owner-approved copy', () => {
+  it('shows the consent copy', () => {
     render(<DiscordConsentDialog open onDone={vi.fn()} />);
     expect(screen.getByText('Let people in party favors compare your picks?')).toBeInTheDocument();
     expect(screen.getByText(DISCORD_COPY.consentBody)).toBeInTheDocument();

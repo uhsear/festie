@@ -28,6 +28,15 @@ export default function LoginDiscordPage() {
   );
 }
 
+// window.opener survives navigation, so a tab another site opened has one too. Only our own origin is the reauth popup's opener.
+function isSameOriginOpener(): boolean {
+  try {
+    return !!window.opener && window.opener !== window && window.opener.location.origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 function LoginDiscordInner() {
   const { code, next: rawNext } = useSearch({ from: '/login/discord' });
   const navigate = useNavigate();
@@ -53,7 +62,7 @@ function LoginDiscordInner() {
     }
 
     // Re-auth popup: hand the code to the window that opened us. Only our own origin may receive it.
-    if (window.opener && window.opener !== window) {
+    if (isSameOriginOpener()) {
       window.opener.postMessage({ type: DISCORD_POPUP_MESSAGE, code }, window.location.origin);
       setView({ kind: 'popup' });
       window.close();

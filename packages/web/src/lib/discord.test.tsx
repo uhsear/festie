@@ -17,6 +17,18 @@ describe('discordStartUrl', () => {
   });
 });
 
+describe('discordStartUrl next filter', () => {
+  it('drops a next the server would reject, so /start never answers 400 JSON on a page navigation', () => {
+    const bare = '/api/v1/auth/oauth/discord/start?intent=login&platform=web';
+    expect(discordStartUrl('login', '/join/a+b')).toBe(bare);
+    expect(discordStartUrl('login', '/x?y=a%20b')).toBe(bare);
+    expect(discordStartUrl('login', '/x?y=%22')).toBe(bare);
+    expect(discordStartUrl('login', '/x@y')).toBe(bare);
+    expect(discordStartUrl('login', '/x%E0%A4%A')).toBe(bare);
+    expect(discordStartUrl('login', '/' + 'a'.repeat(512))).toBe(bare);
+  });
+});
+
 describe('discordReauthPopup', () => {
   const makePopup = () => ({ closed: false, close: vi.fn() }) as unknown as Window & { closed: boolean };
   const send = (source: unknown, data: unknown, origin = window.location.origin) =>
@@ -50,6 +62,19 @@ describe('discordReauthPopup', () => {
     (popup as { closed: boolean }).closed = true;
     await vi.advanceTimersByTimeAsync(600);
     await expect(pending).resolves.toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('keeps a code message that arrives in the same tick as the popup closing', async () => {
+    vi.useFakeTimers();
+    const popup = makePopup();
+    vi.spyOn(window, 'open').mockReturnValue(popup);
+    const pending = discordReauthPopup();
+    (popup as { closed: boolean }).closed = true;
+    const tick = vi.advanceTimersByTimeAsync(500);
+    send(popup, { type: DISCORD_POPUP_MESSAGE, code: 'late' });
+    await tick;
+    await expect(pending).resolves.toEqual({ provider: 'discord', code: 'late' });
     vi.useRealTimers();
   });
 

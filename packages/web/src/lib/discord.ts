@@ -8,9 +8,21 @@ export const DISCORD_POPUP_MESSAGE = 'festie:discord-code';
 
 export type DiscordIntent = 'login' | 'link' | 'reauth';
 
+// Mirrors NEXT_PATTERN in lib/schemas/oauth-discord.ts: /start answers 400 JSON to anything else, and it is a page navigation.
+const SERVER_NEXT_PATTERN = /^\/(?![/\\])[A-Za-z0-9/_\-.?=&%#]*$/;
+
+function acceptedByServer(next: string): boolean {
+  if (next.length > 512 || !SERVER_NEXT_PATTERN.test(next)) return false;
+  try {
+    return SERVER_NEXT_PATTERN.test(decodeURIComponent(next));
+  } catch {
+    return false;
+  }
+}
+
 export function discordStartUrl(intent: DiscordIntent, next?: string): string {
   const params = new URLSearchParams({ intent, platform: 'web' });
-  if (next) params.set('next', next);
+  if (next && acceptedByServer(next)) params.set('next', next);
   const ref = intent === 'login' ? readSignupRef() : undefined;
   if (ref) params.set('ref', ref);
   return `${getApiBase()}/auth/oauth/discord/start?${params}`;
@@ -56,7 +68,8 @@ export function discordReauthPopup(): Promise<ReauthBody | null> {
       finish({ provider: 'discord', code: data.code });
     };
     const timer = window.setInterval(() => {
-      if (popup.closed) finish(null);
+      // A code message queued before the popup closed must win, so resolve one task later.
+      if (popup.closed) window.setTimeout(() => finish(null), 0);
     }, POPUP_POLL_MS);
     window.addEventListener('message', onMessage);
   });
