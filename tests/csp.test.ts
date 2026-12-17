@@ -260,6 +260,10 @@ describe('csp: Cross-Origin-Opener-Policy', () => {
     assert.equal(await coopFor({ OAUTH_APPLE_WEB_ENABLED: true }), 'same-origin-allow-popups');
   });
 
+  it('allows popups when Discord sign-in is enabled (the reauth popup must keep window.opener)', async () => {
+    assert.equal(await coopFor({ OAUTH_DISCORD_ENABLED: true }), 'same-origin-allow-popups');
+  });
+
   it('sends no referrer unless Google sign-in needs the origin', async () => {
     assert.equal((await headersFor({}))['referrer-policy'], 'no-referrer');
     assert.equal((await headersFor({ OAUTH_GOOGLE_ENABLED: true }))['referrer-policy'], 'strict-origin');

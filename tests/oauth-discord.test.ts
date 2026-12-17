@@ -485,6 +485,15 @@ describe('Discord sign-in: callback', { skip, concurrency: 1 }, () => {
     assert.equal(s.stub.calls.length, 0);
   });
 
+  test('only a web reauth landing carries the popup flag', async () => {
+    const s = await server();
+    const u = await discordUser(s);
+    const login = await callback(s, await startWeb(s, { intent: 'login' }));
+    assert.ok(!login.headers.location!.includes('popup='), login.headers.location);
+    const reauth = await callback(s, await startWeb(s, { intent: 'reauth' }, u.token));
+    assert.match(reauth.headers.location!, /^\/login\/discord\?code=[A-Za-z0-9_-]+&popup=1$/);
+  });
+
   test('the token exchange sends the PKCE verifier and the stored result holds no token', async () => {
     const s = await server();
     const started = await startWeb(s, { intent: 'login' });

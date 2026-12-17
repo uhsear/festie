@@ -9,7 +9,7 @@ import { PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { safeReturnPath } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
-import { DISCORD_POPUP_MESSAGE } from '../lib/discord';
+import { DISCORD_POPUP_MESSAGE, handOffReauthCode, hasFreshPendingReauth } from '../lib/discord';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import AuthLayout from '../components/auth/AuthLayout';
 import DiscordConsentDialog from '../components/account/DiscordConsentDialog';
@@ -39,7 +39,7 @@ function isSameOriginOpener(): boolean {
 }
 
 function LoginDiscordInner() {
-  const { code, next: rawNext } = useSearch({ from: '/login/discord' });
+  const { code, next: rawNext, popup: reauthPopup } = useSearch({ from: '/login/discord' });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -65,6 +65,15 @@ function LoginDiscordInner() {
     // Re-auth popup: hand the code to the window that opened us. Only our own origin may receive it.
     if (isSameOriginOpener()) {
       window.opener.postMessage({ type: DISCORD_POPUP_MESSAGE, code }, window.location.origin);
+      setView({ kind: 'popup' });
+      window.close();
+      return;
+    }
+
+    // The Discord round trip can cost the popup its opener. The server flags a reauth landing, and a fresh marker
+    // means a popup is waiting on the channel, so hand the code over unredeemed: the waiting page redeems it and
+    // retries its action. A link or login landing has no flag and redeems its own code.
+    if (reauthPopup && hasFreshPendingReauth() && handOffReauthCode(code)) {
       setView({ kind: 'popup' });
       window.close();
       return;
@@ -100,7 +109,7 @@ function LoginDiscordInner() {
         setView({ kind: 'error', message: mapErrorToUserMessage(err, DISCORD_COPY.signInFailed) });
       }
     })();
-  }, [code, rawNext, navigate, queryClient, toast]);
+  }, [code, rawNext, reauthPopup, navigate, queryClient, toast]);
 
   return (
     <AuthLayout subtitle="Discord">

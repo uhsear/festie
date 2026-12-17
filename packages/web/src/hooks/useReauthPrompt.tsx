@@ -34,7 +34,15 @@ export function useReauthPrompt({ hasPassword = true, linked }: ReauthPromptOpti
     return () => trackReauthPrompt(-1);
   }, [open]);
 
+  // Aborts the open Discord popup wait when the prompt settles or is cancelled.
+  const discordAbort = useRef<AbortController | null>(null);
+
+  // A prompt that unmounts mid-wait must not keep listening: a late code would redeem into an orphaned withReauth.
+  useEffect(() => () => discordAbort.current?.abort(), []);
+
   const settle = useCallback((value: Answer) => {
+    discordAbort.current?.abort();
+    discordAbort.current = null;
     resolver.current?.(value);
     resolver.current = null;
     setOpen(false);
@@ -61,8 +69,16 @@ export function useReauthPrompt({ hasPassword = true, linked }: ReauthPromptOpti
 
   // Discord confirms in a popup that returns a one-time code; `withReauth` redeems it.
   const confirmWithDiscord = async () => {
-    const body = await discordReauthPopup();
-    if (body) settle(body);
+    discordAbort.current?.abort();
+    const controller = new AbortController();
+    discordAbort.current = controller;
+    const wait = discordReauthPopup(controller.signal);
+    // Only a blocked popup rejects, and it does so at once. Past that the button frees, so a popup closed on
+    // discord.com does not leave it stuck until the wait expires; a second click replaces the first wait.
+    await Promise.race([wait, Promise.resolve(null)]);
+    void wait.then((body) => {
+      if (body) settle(body);
+    });
   };
   const discordLinked = linked?.includes('discord') === true;
 

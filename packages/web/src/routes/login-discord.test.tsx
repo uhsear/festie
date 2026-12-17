@@ -4,11 +4,19 @@ import userEvent from '@testing-library/user-event';
 import { renderWithQueryClient } from '../test-utils';
 
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
-let mockSearch: { code?: string; next?: string };
+let mockSearch: { code?: string; next?: string; popup?: true };
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
   useSearch: () => mockSearch,
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
+}));
+
+const handOffReauthCode = vi.fn(() => true);
+let pendingFresh = false;
+vi.mock('../lib/discord', () => ({
+  DISCORD_POPUP_MESSAGE: 'festie:discord-code',
+  hasFreshPendingReauth: () => pendingFresh,
+  handOffReauthCode: (...a: unknown[]) => (handOffReauthCode as (...x: unknown[]) => boolean)(...a),
 }));
 
 const redeemDiscord = vi.fn();
@@ -33,7 +41,7 @@ import { ApiClientError } from '@festie/shared/services/api';
 
 const CODE = 'c'.repeat(43);
 
-function visit(search: { code?: string; next?: string }) {
+function visit(search: { code?: string; next?: string; popup?: true }) {
   mockSearch = search;
   const qs = new URLSearchParams(search as Record<string, string>).toString();
   window.history.replaceState(null, '', `/login/discord?${qs}`);
@@ -44,6 +52,8 @@ describe('/login/discord', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     signedIn = false;
+    pendingFresh = false;
+    handOffReauthCode.mockReturnValue(true);
     setEnabled.mockResolvedValue({ enabled: true });
   });
   afterEach(() => {
@@ -109,6 +119,45 @@ describe('/login/discord', () => {
     expect(redeemDiscord).not.toHaveBeenCalled();
     expect(redeemDiscordCode).not.toHaveBeenCalled();
     expect(await screen.findByText(/You can close this window/)).toBeInTheDocument();
+  });
+
+  it('without an opener but with a fresh pending marker, hands the code to the waiting page and redeems nothing', async () => {
+    pendingFresh = true;
+    signedIn = true;
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    visit({ code: CODE, popup: true });
+    await waitFor(() => expect(handOffReauthCode).toHaveBeenCalledWith(CODE));
+    expect(close).toHaveBeenCalled();
+    expect(redeemDiscord).not.toHaveBeenCalled();
+    expect(redeemDiscordCode).not.toHaveBeenCalled();
+    expect(await screen.findByText(/You can close this window/)).toBeInTheDocument();
+  });
+
+  it('with a fresh marker but no popup flag (a link or login landing), redeems its own code', async () => {
+    pendingFresh = true;
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    redeemDiscord.mockResolvedValue({ status: 'signed-in', reactivated: false });
+    visit({ code: CODE });
+    await waitFor(() => expect(redeemDiscord).toHaveBeenCalledWith(CODE));
+    expect(handOffReauthCode).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('without an opener and without a marker, redeems the code as before', async () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    redeemDiscord.mockResolvedValue({ status: 'signed-in', reactivated: false });
+    visit({ code: CODE });
+    await waitFor(() => expect(redeemDiscord).toHaveBeenCalledWith(CODE));
+    expect(handOffReauthCode).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('with a marker but no channel to send on, falls back to redeeming the code', async () => {
+    pendingFresh = true;
+    handOffReauthCode.mockReturnValue(false);
+    redeemDiscord.mockResolvedValue({ status: 'signed-in', reactivated: false });
+    visit({ code: CODE, popup: true });
+    await waitFor(() => expect(redeemDiscord).toHaveBeenCalledWith(CODE));
   });
 
   it('treats a cross-origin opener as an ordinary visit: no postMessage, no close, redeems the code', async () => {
