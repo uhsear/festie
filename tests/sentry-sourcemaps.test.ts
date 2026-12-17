@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { afterEach, describe, it } from 'node:test';
 
 // @ts-expect-error plain .mjs script with no type declarations
@@ -53,6 +54,44 @@ describe('sentry-sourcemaps', () => {
     const webAssets = readdirSync(path.join(root, 'packages', 'web', 'dist', 'assets'));
     assert.equal(webAssets.filter((f) => f.endsWith('.map')).length, 0);
     assert.ok(!logs.join('\n').includes('tok-secret'));
+  });
+
+  describe('web brotli files', () => {
+    const body = (n: number) => `export const v${n}=${JSON.stringify('x'.repeat(4000))};\n`;
+    function withBrotli(): { root: string; js: string; br: string } {
+      const root = fixture();
+      const js = path.join(root, 'packages', 'web', 'dist', 'assets', 'index-a.js');
+      writeFileSync(js, body(1));
+      const br = `${js}.br`;
+      writeFileSync(br, brotliCompressSync(readFileSync(js)));
+      return { root, js, br };
+    }
+    const inject = (js: string) => (a: string[]) => {
+      if (a[1] === 'inject' && a[2]?.includes('web')) appendFileSync(js, '//# debugId=abc\n');
+    };
+
+    it('rebuilds .br files after inject rewrites the .js files', () => {
+      const { root, js, br } = withBrotli();
+      const code = uploadSourceMaps({ env: ENV, root, run: inject(js), log: () => {} });
+      assert.equal(code, 0);
+      assert.match(readFileSync(js, 'utf8'), /debugId=abc/);
+      assert.deepEqual(brotliDecompressSync(readFileSync(br)), readFileSync(js));
+    });
+
+    it('rebuilds .br files even when the upload fails after inject', () => {
+      const { root, js, br } = withBrotli();
+      const code = uploadSourceMaps({
+        env: ENV,
+        root,
+        log: () => {},
+        run: (a: string[]) => {
+          inject(js)(a);
+          if (a[1] === 'upload' && a[a.length - 1]?.includes('web')) throw new Error('network down');
+        },
+      });
+      assert.equal(code, 1);
+      assert.deepEqual(brotliDecompressSync(readFileSync(br)), readFileSync(js));
+    });
   });
 
   it('still removes the web maps when the upload fails', () => {

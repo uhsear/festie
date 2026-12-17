@@ -361,16 +361,54 @@ function configureMiddleware(app: Application, ctx: AppContext) {
       }
       next();
     });
+    // Hashed js/css get a build-time brotli copy (scripts/precompress-dist.mjs). Serve it as-is when the
+    // client accepts br, so the origin skips per-request compression. A missing .br (not built, file too
+    // small or not smaller) falls through to the normal handler and the compression middleware.
+    const PRECOMPRESSED_TYPES: Record<string, string> = {
+      js: 'text/javascript; charset=utf-8',
+      css: 'text/css; charset=utf-8',
+    };
+    const serveBrotli = express.static(path.join(reactDistDir, 'assets'), {
+      maxAge: '1y',
+      immutable: true,
+      dotfiles: 'deny',
+      index: false,
+    });
+    app.use('/assets', (req: Request, res: Response, next: NextFunction) => {
+      const contentType = PRECOMPRESSED_TYPES[/^\/[\w.-]+\.(js|css)$/.exec(req.path)?.[1] ?? ''];
+      const readOnly = req.method === 'GET' || req.method === 'HEAD';
+      if (!readOnly || !contentType || req.headers.range || req.acceptsEncodings('br') !== 'br') {
+        next();
+        return;
+      }
+      const originalUrl = req.url;
+      req.url = `${req.path}.br${req.url.slice(req.path.length)}`;
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Encoding', 'br');
+      res.vary('Accept-Encoding');
+      // No .br on disk: undo the rewrite and let the plain handler and compression middleware answer.
+      serveBrotli(req, res, (err?: unknown) => {
+        req.url = originalUrl;
+        res.removeHeader('Content-Type');
+        res.removeHeader('Content-Encoding');
+        next(err);
+      });
+    });
     app.use(
       express.static(reactDistDir, {
         maxAge: '7d',
         dotfiles: 'deny',
         index: false, // SPA catch-all in routes/pages.js handles /
         setHeaders(res: ServerResponse, filePath: string) {
+          const relPath = path.relative(reactDistDir, filePath).split(path.sep).join('/');
           if (filePath.endsWith('.html')) setNoStore(res);
           // Vite hashed assets are safe to cache immutably
-          if (/\.[0-9a-f]{8,}\.(js|css)$/i.test(filePath) || /assets\//.test(filePath)) {
+          if (/\.[0-9a-f]{8,}\.(js|css)$/i.test(filePath) || relPath.startsWith('assets/')) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (!relPath.includes('/') && !filePath.endsWith('.html')) {
+            // Root files keep their names across deploys (boot-guard.js, favicons, manifest), so a
+            // 7-day TTL left old copies at the edge and in browsers long after a deploy.
+            res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
           }
         },
       }),
