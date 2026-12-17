@@ -13,6 +13,7 @@
 // since POST /metrics/client was removed, so the block never emits in production.
 
 import { Router } from 'express';
+import { httpRouteStats } from '../lib/metrics.js';
 import type { RouteDeps } from '../lib/types';
 
 export default function createAdminMetricsRoutes(deps: RouteDeps): { router: Router } {
@@ -219,7 +220,7 @@ export default function createAdminMetricsRoutes(deps: RouteDeps): { router: Rou
 
   // Internal metrics JSON endpoint — localhost-only, no auth required.
   // Used by scripts/metrics-rollup.js cron job.
-  router.get('/internal/metrics-json', (req: any, res: any) => {
+  router.get('/internal/metrics-json', async (req: any, res: any) => {
     // Only allow requests from localhost — use the raw TCP peer address so this
     // check cannot be bypassed via X-Forwarded-For when TRUST_PROXY is enabled.
     const ip = req.socket?.remoteAddress || req.connection?.remoteAddress || '';
@@ -238,6 +239,7 @@ export default function createAdminMetricsRoutes(deps: RouteDeps): { router: Rou
       socketConnections: metrics.socketConnections || 0,
       peakConnections: metrics.peakConnections || 0,
       dbLatency: deps.dbLatencyTracker?.stats || {},
+      routes: await httpRouteStats(deps.promMetrics),
     });
   });
 

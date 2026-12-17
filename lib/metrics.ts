@@ -208,16 +208,27 @@ function recordJobRun(job: string, ok: boolean) {
   if (ok) lastMetrics.jobLastSuccessGauge.set({ job }, Date.now() / 1000);
 }
 
+/**
+ * Route template for the `route` label: mount path + route path, so `GET /` on /api/v1/festivals and
+ * on /api/v1/crews stay apart. No router mounts a path parameter, so the label is bounded by the code.
+ * An unmatched request keeps its mount path, or "unknown".
+ */
+function httpRouteLabel(req: any): string {
+  const routePath = req.route?.path;
+  if (routePath === undefined || routePath === null) return String(req.baseUrl || 'unknown').slice(0, 120);
+  const base = req.baseUrl || '';
+  return (routePath === '/' && base ? base : base + String(routePath)).slice(0, 120);
+}
+
 /** Express middleware — records timing histogram + counter per request. */
 function metricsMiddleware(metrics: any) {
   if (!metrics || !metrics.available) return (req: any, res: any, next: any) => next();
   return function metricsMw(req: any, res: any, next: any) {
     const end = metrics.httpHistogram.startTimer();
     res.on('finish', () => {
-      const route = (req.route && req.route.path) || req.baseUrl || 'unknown';
       const labels = {
         method: req.method,
-        route: String(route).slice(0, 120),
+        route: httpRouteLabel(req),
         status: String(res.statusCode),
       };
       end(labels);
@@ -225,6 +236,57 @@ function metricsMiddleware(metrics: any) {
     });
     next();
   };
+}
+
+/** Value at quantile q (0..1) of a cumulative histogram, interpolated inside the bucket like PromQL histogram_quantile. */
+function bucketQuantile(q: number, bounds: number[], cumulative: number[], total: number): number {
+  const rank = q * total;
+  const i = cumulative.findIndex((c) => c >= rank);
+  if (i === -1 || i >= bounds.length) return bounds[bounds.length - 1]!;
+  const lower = i === 0 ? 0 : bounds[i - 1]!;
+  const below = i === 0 ? 0 : cumulative[i - 1]!;
+  const inBucket = cumulative[i]! - below;
+  return inBucket === 0 ? bounds[i]! : lower + ((bounds[i]! - lower) * (rank - below)) / inBucket;
+}
+
+/**
+ * Per-route request count, error count and latency quantiles from the HTTP histogram, busiest first.
+ * Rows merge every status of one method + route; the output is capped at `limit` rows, so it stays small.
+ * Quantiles are bucket-interpolated estimates in ms; a value past the last bucket reads as that bucket's bound.
+ */
+async function httpRouteStats(metrics: any, limit = 100) {
+  if (!metrics?.available) return [];
+  const { values } = await metrics.httpHistogram.get();
+  const rows = new Map<string, { method: string; route: string; count: number; errors: number; sumS: number; buckets: Map<number, number> }>();
+  for (const { labels, value, metricName } of values) {
+    const key = `${labels.method} ${labels.route}`;
+    let row = rows.get(key);
+    if (!row) rows.set(key, (row = { method: labels.method, route: labels.route, count: 0, errors: 0, sumS: 0, buckets: new Map() }));
+    if (metricName.endsWith('_count')) {
+      row.count += value;
+      if (Number(labels.status) >= 400) row.errors += value;
+    } else if (metricName.endsWith('_sum')) row.sumS += value;
+    else if (labels.le !== '+Inf') row.buckets.set(Number(labels.le), (row.buckets.get(Number(labels.le)) ?? 0) + value);
+  }
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return [...rows.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map((r) => {
+      const bounds = [...r.buckets.keys()].sort((a, b) => a - b);
+      const cumulative = bounds.map((b) => r.buckets.get(b)!);
+      const ms = (q: number) => round(bucketQuantile(q, bounds, cumulative, r.count) * 1000);
+      return {
+        method: r.method,
+        route: r.route,
+        count: r.count,
+        errors: r.errors,
+        avgMs: round((r.sumS / r.count) * 1000),
+        p50Ms: ms(0.5),
+        p95Ms: ms(0.95),
+        p99Ms: ms(0.99),
+      };
+    });
 }
 
 /** Returns a GET /metrics handler, gated on a METRICS_TOKEN bearer token. */
@@ -379,6 +441,7 @@ const __resetMetricsConfigForTests = () => {
 export {
   createMetrics,
   metricsMiddleware,
+  httpRouteStats,
   metricsHandler,
   startMetricsSampler,
   startReengagementQueueSampler,
