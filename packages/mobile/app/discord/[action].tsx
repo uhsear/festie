@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
@@ -8,8 +8,8 @@ import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import Button from '../../components/Button';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { useReauthPrompt } from '../../components/admin';
-import { discordLink, discordLogin, discordOffered } from '../../lib/discordAuth';
-import { afterSignedIn } from '../../lib/discordSignedIn';
+import { discordLink, discordLogin, discordStartBlock } from '../../lib/discordAuth';
+import { afterSignedIn } from '../../lib/afterSignedIn';
 import { onHydrated } from '../../lib/hydrationGate';
 import { requestDiscordConsent } from '../../lib/discordConsent';
 import { setReturnTo } from '../../lib/returnTo';
@@ -56,9 +56,10 @@ export default function DiscordActionScreen() {
     started.current = true;
     void (async () => {
       try {
-        // Discord is hidden elsewhere when the server does not offer it; starting anyway would open a raw 404 in the browser session.
-        if (!(await discordOffered())) {
-          setError(DISCORD_MOBILE_COPY.unavailable);
+        // Discord is hidden elsewhere when the server does not offer it (or iOS lacks Apple); starting anyway would open a raw 404 in the browser session.
+        const blocked = await discordStartBlock(action, Platform.OS);
+        if (blocked) {
+          setError(blocked);
           return;
         }
         if (action === 'signin') {

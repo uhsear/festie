@@ -7,6 +7,7 @@ import {
   discordLogin,
   discordOffered,
   discordReauth,
+  discordStartBlock,
   discordSignInVisible,
   redeemDiscordLogin,
 } from './discordAuth';
@@ -17,9 +18,10 @@ const m = vi.hoisted(() => ({
   redeemDiscordCode: vi.fn(),
   createDiscordLinkTicket: vi.fn(),
   getProviders: vi.fn(),
+  appleAvailable: vi.fn(),
 }));
 
-vi.mock('./nativeProviders', () => ({ discordSignIn: m.discordSignIn }));
+vi.mock('./nativeProviders', () => ({ discordSignIn: m.discordSignIn, appleAvailable: m.appleAvailable }));
 vi.mock('@festie/shared/stores', () => ({ useAuthStore: { getState: () => ({ redeemDiscord: m.redeemDiscord }) } }));
 vi.mock('@festie/shared/services', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services')>()),
@@ -137,10 +139,32 @@ describe('discordOffered', () => {
     expect(await discordOffered()).toBe(false);
   });
 
-  it('treats a failed read as not offered', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  it('lets a failed read throw so the caller can show the network message', async () => {
     m.getProviders.mockRejectedValueOnce(new Error('offline'));
-    expect(await discordOffered()).toBe(false);
+    await expect(discordOffered()).rejects.toThrow('offline');
+  });
+});
+
+describe('discordStartBlock', () => {
+  it('blocks both actions when the server does not offer Discord, with link wording for link', async () => {
+    m.getProviders.mockResolvedValue({ discord: null });
+    expect(await discordStartBlock('signin', 'android')).toBe(DISCORD_MOBILE_COPY.unavailable);
+    expect(await discordStartBlock('link', 'android')).toBe(DISCORD_MOBILE_COPY.linkUnavailable);
+  });
+
+  it('blocks sign-in on iOS without Sign in with Apple, but not link or other platforms', async () => {
+    m.getProviders.mockResolvedValue({ discord: {} });
+    m.appleAvailable.mockResolvedValue(false);
+    expect(await discordStartBlock('signin', 'ios')).toBe(DISCORD_MOBILE_COPY.unavailable);
+    expect(await discordStartBlock('link', 'ios')).toBeNull();
+    expect(await discordStartBlock('signin', 'android')).toBeNull();
+    m.appleAvailable.mockResolvedValue(true);
+    expect(await discordStartBlock('signin', 'ios')).toBeNull();
+  });
+
+  it('propagates a failed providers read', async () => {
+    m.getProviders.mockRejectedValue(new Error('offline'));
+    await expect(discordStartBlock('signin', 'android')).rejects.toThrow('offline');
   });
 });
 

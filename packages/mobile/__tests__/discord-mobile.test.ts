@@ -100,8 +100,7 @@ describe('Discord on mobile', () => {
 
   it('/discord/[action] checks that Discord is offered before it opens the browser, and its error button goes home', () => {
     const src = read('app/discord/[action].tsx');
-    expect(src.indexOf('await discordOffered()')).toBeLessThan(src.indexOf('await discordLogin()'));
-    expect(src).toContain('DISCORD_MOBILE_COPY.unavailable');
+    expect(src.indexOf('await discordStartBlock(')).toBeLessThan(src.indexOf('await discordLogin()'));
     expect(src).not.toContain('PROVIDER_COPY.tryAgain');
   });
 

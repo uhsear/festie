@@ -9,6 +9,7 @@ export const DISCORD_MOBILE_COPY = {
   sharingFailed: "Couldn't change this setting. Try again.",
   sharingLoadFailed: "Couldn't load this setting.",
   unavailable: 'Discord sign-in is not available right now.',
+  linkUnavailable: 'Linking Discord is not available right now.',
   consentTitle: DISCORD_COPY.consentTitle,
   consentBody: DISCORD_COPY.consentBody,
   consentAllow: 'Allow',

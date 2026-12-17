@@ -23,7 +23,7 @@ import {
   loadAppleAuthentication,
 } from '../lib/nativeProviders';
 import { discordLogin, discordSignInVisible } from '../lib/discordAuth';
-import { afterSignedIn } from '../lib/discordSignedIn';
+import { afterSignedIn } from '../lib/afterSignedIn';
 import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';

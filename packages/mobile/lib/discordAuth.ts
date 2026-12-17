@@ -9,7 +9,7 @@ import {
 } from '@festie/shared/services';
 import { createDiscordLinkTicket } from '@festie/shared/services/discordSharing';
 import type { ProviderSignInResult, ProviderSignupPayload } from '@festie/shared/types';
-import { discordSignIn } from './nativeProviders';
+import { appleAvailable, discordSignIn } from './nativeProviders';
 
 // Own keys only: a festie:// link can carry any string as the error, and 'constructor' must not read as copy.
 const knownErrorCopy = (code: string | undefined): string | undefined =>
@@ -23,14 +23,16 @@ export function discordErrorMessage(code: string | undefined): string {
 const failureMessage = (err: unknown) =>
   (isApiClientError(err) ? knownErrorCopy(err.code) : undefined) ?? mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.failed);
 
-/** The server offers Discord only when its OAuth is configured. A failed read counts as not offered. */
+/** The server offers Discord only when its OAuth is configured. A failed read throws, so the caller shows the network message. */
 export async function discordOffered(): Promise<boolean> {
-  try {
-    return (await getProviders()).discord != null;
-  } catch (err) {
-    console.warn('discord: could not read providers', err);
-    return false;
-  }
+  return (await getProviders()).discord != null;
+}
+
+/** Why a /discord/<action> link cannot start, as user copy, or null when it can. Sign-in on iOS needs Sign in with Apple beside it (App Store 4.8), as the buttons do. */
+export async function discordStartBlock(action: 'signin' | 'link', platform: string): Promise<string | null> {
+  if (!(await discordOffered())) return action === 'link' ? DISCORD_MOBILE_COPY.linkUnavailable : DISCORD_MOBILE_COPY.unavailable;
+  if (action === 'signin' && platform === 'ios' && !(await appleAvailable())) return DISCORD_MOBILE_COPY.unavailable;
+  return null;
 }
 
 /** App Store 4.8: on iOS a third-party sign-in only appears beside a working Sign in with Apple button. */

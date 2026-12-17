@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores';
-import { afterSignedIn } from './discordSignedIn';
+import { afterSignedIn } from './afterSignedIn';
 import { setPendingInvite } from './pendingInvite';
 import { setReturnTo, takeReturnTo } from './returnTo';
 

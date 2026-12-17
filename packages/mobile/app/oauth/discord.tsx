@@ -5,7 +5,7 @@ import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy'
 import { useUIStore } from '@festie/shared/stores';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { discordErrorMessage, redeemDiscordLogin } from '../../lib/discordAuth';
-import { afterSignedIn } from '../../lib/discordSignedIn';
+import { afterSignedIn } from '../../lib/afterSignedIn';
 import { discordFlow } from '../../lib/nativeProviders';
 import { makeStyles } from '../../hooks/useTokens';
 
