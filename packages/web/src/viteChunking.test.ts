@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ILLUSTRATION_ART, LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST } from '../chunking';
+import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST } from '../chunking';
 
 const sharedSrc = path.resolve(__dirname, '../../shared/src');
 
@@ -14,13 +14,6 @@ describe('web chunking config', () => {
       expect(LAZY_ONLY_SHARED.test(path.join(sharedSrc, file))).toBe(true);
     },
   );
-
-  it('moves the empty-state art out of festie-shared', () => {
-    const svgs = path.join(sharedSrc, 'illustrations/svgs.ts');
-    expect(existsSync(svgs)).toBe(true);
-    expect(ILLUSTRATION_ART.test(svgs)).toBe(true);
-    expect(ILLUSTRATION_ART.test(path.join(sharedSrc, 'illustrations/index.ts'))).toBe(false);
-  });
 
   it('leaves server-owned paths to the network, including the Discord bot links', () => {
     for (const p of ['/discord/signin', '/discord/link', '/f/some-fest', '/s/abc', '/join/CODE']) {

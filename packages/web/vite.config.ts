@@ -9,7 +9,7 @@ import path from 'path';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { ILLUSTRATION_ART, LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST } from './chunking';
+import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST } from './chunking';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
 function buildId(): string {
@@ -61,7 +61,7 @@ export default defineConfig({
             {
               name: 'festie-shared',
               // A group has no `exclude` option (rolldown ignored it), so filter in `test`.
-              test: (id: string) => SHARED_SRC.test(id) && !LAZY_ONLY_SHARED.test(id) && !ILLUSTRATION_ART.test(id),
+              test: (id: string) => SHARED_SRC.test(id) && !LAZY_ONLY_SHARED.test(id),
               priority: 10,
             },
             { name: 'react-core', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 9 },
