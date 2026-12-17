@@ -24,6 +24,20 @@ export default function createProfilesRoutes(deps: RouteDeps) {
 
   const router = express.Router();
 
+  // Only the viewer and the people who share a crew with them on this festival are
+  // listed. Everyone else stays out of the response (no attendee directory); they
+  // reach the viewer only as anonymous per-set counts in meta.pickCounts. The socket events
+  // presence:update and profile:created follow the same crew-only rule.
+  async function loadVisibleUserIds(userId: string, festivalId: string): Promise<Set<string>> {
+    const userCrews = await stores.crews.listByUserAndFestival(userId, festivalId);
+    const membersByCrew = await stores.crews.getMembersForCrews(userCrews.map((c: any) => c.id));
+    const visibleUserIds = new Set<string>([userId]);
+    for (const members of membersByCrew.values()) {
+      for (const m of members) visibleUserIds.add(m.userId);
+    }
+    return visibleUserIds;
+  }
+
   router.get('/:festivalId', userAuth, validateParams(schemas.festivalIdParams), validateQuery(schemas.paginationQuery), async (req: any, res: any) => {
     try {
       setNoStore(res);
@@ -31,42 +45,44 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       const festival = await getFestivalById(festivalId);
       if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
       const { getUserFestivalProfile } = deps;
-      const ownProfile = await getUserFestivalProfile(req.user.userId, festivalId);
+      // The viewer's own profile and the crew lookup read different tables, so they run together.
+      const [ownProfile, visibleUserIds] = await Promise.all([
+        getUserFestivalProfile(req.user.userId, festivalId),
+        loadVisibleUserIds(req.user.userId, festivalId),
+      ]);
       if (!ownProfile) {
         // Not joined is not an error: an empty list keeps the client console quiet.
         return sendSuccess(res, [], { pickCounts: {} });
-      }
-      // Only the viewer and the people who share a crew with them on this festival are
-      // listed. Everyone else stays out of the response (no attendee directory); they
-      // reach the viewer only as anonymous per-set counts in meta.pickCounts. The socket events
-      // presence:update and profile:created follow the same crew-only rule.
-      const userCrews = await stores.crews.listByUserAndFestival(req.user.userId, festivalId);
-      const membersByCrew = await stores.crews.getMembersForCrews(userCrews.map((c: any) => c.id));
-      const visibleUserIds = new Set<string>([req.user.userId]);
-      for (const members of membersByCrew.values()) {
-        for (const m of members) visibleUserIds.add(m.userId);
       }
       // listPicksByFestival leaves out notes and reminders, so the viewer's own row
       // comes from ownProfile. A row missing from the list (a delete race) stays missing.
       const paginated = Boolean(req.query.cursor || req.query.limit);
       // The paged read slices in SQL, so a large festival costs one page of rows, not all of them.
-      const page = paginated && stores.profiles.listPicksPageByFestival
-        ? await stores.profiles.listPicksPageByFestival(festivalId, { ...req.validatedQuery, userIds: [...visibleUserIds] })
-        : null;
+      const paged = paginated && Boolean(stores.profiles.listPicksPageByFestival);
+      // Tests with partial stores rely on these runtime presence checks.
+      const hasPicksList = Boolean(stores.profiles.listPicksByFestival);
+      const countsFromStore = paged || (hasPicksList && Boolean(stores.profiles.pickCountsByFestival));
+      // The counts query does not depend on the list, so both run together.
+      const [listed, storeCounts] = await Promise.all([
+        paged
+          ? stores.profiles.listPicksPageByFestival(festivalId, { ...req.validatedQuery, userIds: [...visibleUserIds] })
+          : hasPicksList
+            ? stores.profiles.listPicksByFestival(festivalId, [...visibleUserIds])
+            : stores.profiles.getByFestival
+              ? stores.profiles.getByFestival(festivalId)
+              : getProfiles().then((all: any[]) => all.filter((profile: any) => profile.festivalId === festivalId)),
+        countsFromStore ? stores.profiles.pickCountsByFestival(festivalId, req.user.userId) : null,
+      ]);
+      const page = paged ? listed : null;
       const swapOwn = (profile: any) => (profile.id === ownProfile.id ? ownProfile : profile);
       const rawProfiles = page
         ? page.profiles.map(swapOwn)
-        : stores.profiles.listPicksByFestival
-          ? (await stores.profiles.listPicksByFestival(festivalId, [...visibleUserIds])).map(swapOwn)
-          : stores.profiles.getByFestival
-            ? await stores.profiles.getByFestival(festivalId)
-            : (await getProfiles()).filter((profile: any) => profile.festivalId === festivalId);
+        : hasPicksList
+          ? listed.map(swapOwn)
+          : listed;
       // Counts cover every other attendee, so take them before the list narrows to the visible users.
-      let pickCounts: Record<string, number> = {};
-      // shortcut: the cast keeps the runtime presence check that tests with partial stores rely on; drop it once no test stubs profiles.
-      if (page || ((stores.profiles.listPicksByFestival as unknown) && stores.profiles.pickCountsByFestival)) {
-        pickCounts = await stores.profiles.pickCountsByFestival(festivalId, req.user.userId);
-      } else {
+      const pickCounts: Record<string, number> = storeCounts ?? {};
+      if (!countsFromStore) {
         for (const profile of rawProfiles) {
           if (profile.userId === req.user.userId) continue;
           for (const setId of Object.keys(profile.picks || {})) pickCounts[setId] = (pickCounts[setId] || 0) + 1;
