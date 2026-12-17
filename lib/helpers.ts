@@ -24,6 +24,7 @@ const INLINE_HASH_FILES = [
   'export-template.html',
   'privacy.html',
   'privacy-previous.html',
+  'privacy-2026-11-18.html',
   'support.html',
   'terms.html',
   'dmca.html',

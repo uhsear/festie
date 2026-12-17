@@ -190,6 +190,7 @@ export default function createPageRoutes(deps: RouteDeps) {
   // Static page routes (serve HTML files without .html extension)
   router.get('/privacy', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'privacy.html')));
   router.get('/privacy-previous', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'privacy-previous.html')));
+  router.get('/privacy-2026-11-18', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'privacy-2026-11-18.html')));
   // Support page: the App Store Support URL. Public, readable without signing in.
   router.get('/support', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'support.html')));
   router.get('/terms', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'terms.html')));
