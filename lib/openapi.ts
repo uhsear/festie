@@ -38,6 +38,8 @@ import {
   meetingPointComingSchema,
 } from './schemas';
 import { discordCallbackQuerySchema, discordLinkTicketSchema, discordRedeemSchema, discordStartQuerySchema } from './schemas/oauth-discord';
+import { botPicksQuerySchema } from './schemas/bot';
+import { discordSharingSchema } from './schemas/account';
 import { blockCreateSchema, reportCreateSchema, setReportCreateSchema } from './schemas/moderation';
 import { responseSchemas } from './responseSchemas';
 
@@ -195,6 +197,7 @@ export function generateOpenAPISpec(config: any) {
       securitySchemes: {
         bearerAuth: { type: 'http', scheme: 'bearer', description: 'Session token from /auth/login or /auth/register' },
         cookieAuth: { type: 'apiKey', in: 'cookie', name: 'festie_session', description: 'httpOnly session cookie' },
+        botKey: { type: 'apiKey', in: 'header', name: 'X-Festie-Bot-Key', description: 'Discord bot service key. The server stores only its SHA-256. Loopback callers only.' },
       },
       schemas: {
         Error: {
@@ -321,6 +324,27 @@ export function generateOpenAPISpec(config: any) {
           security: [{ bearerAuth: [] }],
           requestBody: jsonBody(discordLinkTicketSchema),
           responses: { 200: { description: '{ ticket }' }, 401: { description: 'Not signed in' }, 403: { description: 'Recent re-auth required (REAUTH_REQUIRED)' } },
+        },
+      },
+      '/api/v1/account/discord-sharing': {
+        get: { tags: ['Account'], summary: 'Whether the signed-in user lets the Discord bot show their picks (/clash)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Consent state', ...jsonResponseWrapper({ enabled: { type: 'boolean' } }) }, 401: { description: 'Not signed in' } } },
+        put: { tags: ['Account'], summary: 'Allow or stop the Discord bot showing the signed-in user\'s picks. Allowing needs a linked Discord account.', security: [{ bearerAuth: [] }], requestBody: jsonBody(discordSharingSchema), responses: { 200: { description: 'New consent state', ...jsonResponseWrapper({ enabled: { type: 'boolean' } }) }, 401: { description: 'Not signed in' }, 409: { description: 'Discord is not linked' } } },
+      },
+      '/api/v1/bot/discord-links': {
+        get: {
+          tags: ['Bot'],
+          summary: 'Discord bot only (loopback, X-Festie-Bot-Key). Every active Discord link with its picks-sharing consent. 404 while no valid key hash is configured.',
+          security: [{ botKey: [] }],
+          responses: { 200: { description: 'Links, never an email, username or user id', ...jsonResponseWrapper({ links: { type: 'array', items: { type: 'object', properties: { discordId: { type: 'string' }, sharePicks: { type: 'boolean' } } } } }) }, 401: { description: 'Missing or wrong key' }, 403: { description: 'Not a loopback request, or proxy headers present' }, 404: { description: 'Bot API is not configured' } },
+        },
+      },
+      '/api/v1/bot/picks': {
+        get: {
+          tags: ['Bot'],
+          summary: 'Discord bot only (loopback, X-Festie-Bot-Key). Picks of 2 to 5 Discord ids at one published festival. discordIds is comma separated. Picks come back only when the caller linked Discord (callerStatus ok); a target who blocked the caller, or any target while the caller is not linked, is not_sharing.',
+          security: [{ botKey: [] }],
+          parameters: queryParams(botPicksQuerySchema),
+          responses: { 200: { description: 'callerStatus is ok or not_linked. Each user has status ok, not_linked, not_sharing or no_profile, and picks only when status is ok.', ...jsonResponseWrapper({ festivalId: { type: 'string' }, callerStatus: { type: 'string', enum: ['ok', 'not_linked'] }, users: { type: 'array', items: { type: 'object', properties: { discordId: { type: 'string' }, status: { type: 'string', enum: ['ok', 'not_linked', 'not_sharing', 'no_profile'] }, picks: { type: 'object', additionalProperties: { type: 'string', enum: ['must', 'want-to-see', 'maybe'] } } } } } }) }, 400: { description: 'Invalid query' }, 401: { description: 'Missing or wrong key' }, 403: { description: 'Not a loopback request, or proxy headers present' }, 404: { description: 'Festival missing, unpublished or archived, or the Bot API is not configured' } },
         },
       },
       '/api/v1/festivals': {

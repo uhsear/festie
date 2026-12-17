@@ -142,6 +142,11 @@ export const paymentHandlesSchema = z
     message: 'At least one payment handle is required',
   });
 
+// Opt-in switch for showing picks to the Discord bot (/clash).
+export const discordSharingSchema = z.object({
+  enabled: z.boolean(),
+});
+
 // Opt-in switch for the public /u/:username share page.
 export const publicScheduleSchema = z.object({
   publicSchedule: z.boolean(),

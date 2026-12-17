@@ -519,6 +519,15 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
       return result.rows[0]?.id ?? null;
     },
 
+    /** True for a published festival that is neither deleted nor archived. */
+    async isPublishedAndActive(festivalId: string): Promise<boolean> {
+      const result = await pool.query(
+        'SELECT 1 FROM festivals WHERE id = $1 AND deleted_at IS NULL AND archived_at IS NULL AND published_at IS NOT NULL',
+        [festivalId],
+      );
+      return (result.rowCount ?? 0) > 0;
+    },
+
     /** Slugs of every public festival, for the sitemap. */
     async listPublicSlugs(): Promise<Array<{ slug: string; updatedAt: string }>> {
       const result = await pool.query(

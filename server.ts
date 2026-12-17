@@ -134,6 +134,7 @@ import createOAuthRoutes from './routes/oauth';
 import createIdentityRoutes from './routes/identities';
 import createDiscordOAuthRoutes from './routes/oauth-discord';
 import createAccountRoutes from './routes/account';
+import createBotRoutes from './routes/bot';
 import createAdminRoutes from './routes/admin';
 import createArtistsRoutes from './routes/artists';
 import createProfileRoutes from './routes/profiles';
@@ -257,6 +258,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   const identityRoutes = createIdentityRoutes(deps);
   const discordOAuthRoutes = createDiscordOAuthRoutes(deps);
   const accountRoutes = createAccountRoutes(deps);
+  const botRoutes = createBotRoutes(deps);
   const adminRoutes = createAdminRoutes(deps);
   const artistRoutes = createArtistsRoutes(deps);
   const profileRoutes = createProfileRoutes(deps);
@@ -286,6 +288,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   app.use('/api/v1/auth', discordOAuthRoutes);
   app.use('/api/v1/auth', identityRoutes);
   app.use('/api/v1/account', accountRoutes);
+  app.use('/api/v1/bot', botRoutes);
   app.use('/api/v1/admin', adminRoutes);
   app.use('/api/v1/admin/artists', deps.adminAuth, artistRoutes);
   for (const { prefix, guards, router } of buildFestivalMounts(deps)) app.use(prefix, ...guards, router);

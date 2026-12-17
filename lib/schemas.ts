@@ -29,9 +29,10 @@
 
 import { sanitizeLinkRecord } from './helpers';
 import { changePasswordSchema, loginSchema, oauthCompleteSchema, identityProviderParams, oauthProviderParams, oauthSignInSchema, registerSchema, setPasswordSchema } from './schemas/auth';
+import { botPicksQuerySchema } from './schemas/bot';
 import { discordCallbackQuerySchema, discordLinkTicketSchema, discordRedeemSchema, discordStartQuerySchema } from './schemas/oauth-discord';
 import { joinFestivalSchema, profileUpdateSchema } from './schemas/profile';
-import { accountDeleteSchema, deleteTokenSchema, displayNameChangeSchema, forgotPasswordSchema, markReadSchema, notificationPrefsSchema, paymentHandlesSchema, publicScheduleSchema, pushTokenSchema, reauthSchema, resetPasswordPublicSchema, resetPasswordSchema, topicSubscriptionSchema, updateEmailSchema, usernameChangeSchema, verifyEmailSchema } from './schemas/account';
+import { accountDeleteSchema, deleteTokenSchema, displayNameChangeSchema, forgotPasswordSchema, markReadSchema, notificationPrefsSchema, paymentHandlesSchema, publicScheduleSchema, discordSharingSchema, pushTokenSchema, reauthSchema, resetPasswordPublicSchema, resetPasswordSchema, topicSubscriptionSchema, updateEmailSchema, usernameChangeSchema, verifyEmailSchema } from './schemas/account';
 import { festivalAnnouncementSchema, festivalCreateSchema, festivalMapConfigSchema, festivalUpdateSchema, timeReleaseSendSchema } from './schemas/festival';
 import { organizationCreateSchema, organizationFestivalParams, organizationIdParams, organizationListQuery, organizationMemberAddSchema, organizationMemberParams, organizationMemberRoleSchema, organizationPendingParams, organizationProfileSchema, organizationStatusSchema, organizationTransferSchema, organizationVerifiedSchema, organizerAuditQuery, organizerFestivalCreateSchema, heldAlertParams, publishDeclineSchema } from './schemas/organization';
 import { crewAddMemberSchema, crewCreateSchema, crewDaysSchema, crewInviteCodeParams, crewJoinSchema, crewReformSchema, crewTransferSchema, crewUpdateSchema, meetingPointComingSchema, meetingPointCreateSchema, meetingPointUpdateSchema } from './schemas/crew';
@@ -44,7 +45,7 @@ import { alsoPickedParams, crewIdExpenseIdParams, crewIdFestivalIdParams, crewId
 
 export { sanitizeLinkRecord };
 export { registerSchema, loginSchema } from './schemas/auth';
-export { pushTokenSchema, displayNameChangeSchema, paymentHandlesSchema, publicScheduleSchema, accountDeleteSchema, updateEmailSchema } from './schemas/account';
+export { pushTokenSchema, displayNameChangeSchema, paymentHandlesSchema, publicScheduleSchema, discordSharingSchema, accountDeleteSchema, updateEmailSchema } from './schemas/account';
 export { festivalMapConfigSchema, lineupImportRequestSchema, festivalAnnouncementSchema, timeReleaseSendSchema } from './schemas/festival';
 export type { LineupImportRowInput } from './schemas/festival';
 export { crewCreateSchema, crewUpdateSchema, crewInviteCodeParams, meetingPointCreateSchema, meetingPointUpdateSchema, meetingPointComingSchema, crewDaysSchema } from './schemas/crew';
@@ -79,6 +80,8 @@ export const schemas = {
   displayNameChange: displayNameChangeSchema,
   paymentHandles: paymentHandlesSchema,
   publicSchedule: publicScheduleSchema,
+  discordSharing: discordSharingSchema,
+  botPicksQuery: botPicksQuerySchema,
   accountDelete: accountDeleteSchema,
   reauth: reauthSchema,
   oauthSignIn: oauthSignInSchema,

@@ -59,6 +59,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'oauth-discord.ts GET /oauth/discord/start': 'Sign-in entry point; a web link or reauth needs the session cookie and the handler middleware (webSession) enforces it, an app link or reauth needs a one-time ticket.',
   'oauth-discord.ts GET /oauth/discord/callback': 'Discord redirects the browser here with no session; the single-use state and the flow cookie (web) bind it to the client that started the flow.',
   'oauth-discord.ts POST /oauth/discord/redeem': 'Sign-in entry point; the single-use result code plus the flow cookie or app verifier is the credential, and a link or reauth outcome also checks the session that started the flow.',
+  'bot.ts GET /discord-links': 'Bot API: no user session. Router middleware allows only a loopback peer without proxy headers, checks the X-Festie-Bot-Key digest and answers 404 without a valid DISCORD_BOT_API_KEY_SHA256.',
+  'bot.ts GET /picks': 'Bot API: no user session. Router middleware allows only a loopback peer without proxy headers, checks the X-Festie-Bot-Key digest and answers 404 without a valid DISCORD_BOT_API_KEY_SHA256.',
   'pages.ts GET /join/:code': 'Invite page before sign-in.',
   'pages.ts GET /join/:code/save.ics': 'Invite calendar file before sign-in.',
   'pages.ts GET /f/:slug': PUBLIC_FESTIVAL,

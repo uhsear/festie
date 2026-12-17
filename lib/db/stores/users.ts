@@ -28,6 +28,7 @@ export default function createUsersStore(pool: Pool, utils: any) {
     cashappCashtag: 'cashapp_cashtag',
     paypalHandle: 'paypal_handle',
     publicSchedule: 'public_schedule',
+    sharePicksDiscord: 'share_picks_discord',
   };
 
   const ALLOWED_UPDATE_KEYS = new Set([...Object.keys(COLUMN_MAP), ...Object.values(COLUMN_MAP)]);
@@ -51,6 +52,7 @@ export default function createUsersStore(pool: Pool, utils: any) {
     cashapp_cashtag AS "cashappCashtag",
     paypal_handle AS "paypalHandle",
     public_schedule AS "publicSchedule",
+    share_picks_discord AS "sharePicksDiscord",
     date_of_birth AS "dateOfBirth",
     created_at AS "createdAt",
     updated_at AS "updatedAt",
@@ -93,6 +95,18 @@ export default function createUsersStore(pool: Pool, utils: any) {
         userId,
       ]);
       return normalizeRow(result.rows[0]);
+    },
+
+    // One statement, so a concurrent Discord unlink cannot slip between the linked check and the write.
+    // Returns false when enabling without a linked Discord identity, or when the user is gone.
+    async setDiscordSharing(userId: string, enabled: boolean): Promise<boolean> {
+      const result = await pool.query(
+        `UPDATE users SET share_picks_discord = $2, updated_at = NOW()
+         WHERE id = $1 AND deleted_at IS NULL
+           AND ($2 = FALSE OR EXISTS (SELECT 1 FROM user_identities WHERE user_id = $1 AND provider = 'discord'))`,
+        [userId, enabled],
+      );
+      return (result.rowCount ?? 0) > 0;
     },
 
     async getByIds(userIds: string[]) {
