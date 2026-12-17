@@ -50,7 +50,7 @@ test('placeholders are plain text, never a stray tag, and all of them are marked
 
 test('security whitepaper no longer makes the claims the code does not back', () => {
   const html = page('security-whitepaper.html');
-  for (const stale of ['tamper-evident', 'SHA-256 checksums', 'Origin and Referer headers', 'explicit re-acceptance', 'Monthly restoration', 'WAL files retained for 7 days', 'geographically distributed']) {
+  for (const stale of ['tamper-evident', 'SHA-256 checksums', 'Origin and Referer headers', 'explicit re-acceptance', 'Monthly restoration', 'WAL files retained for 7 days', 'geographically distributed', 'nginx', 'Slowloris', 'Per-Request Nonces', 'before/after states', 'Bulk export', 'preload list', 'Up to one year', 'up to 60 days']) {
     assert.ok(!html.includes(stale), `security-whitepaper.html still says "${stale}"`);
   }
   // Production leaves COOKIE_SAME_SITE unset, so lib/config.ts normalizeSameSite falls back to lax.

@@ -4,7 +4,8 @@ Festie is a festival crew-coordination app for people aged 18 or older. These no
 
 SIGN-IN
 - Use the demo account in App Review Information (username and password).
-- Continue with Apple and Continue with Google are optional ways to sign in. The demo account does not use them.
+- Continue with Apple, Continue with Google and Continue with Discord are optional ways to sign in. The demo account does not use them.
+- A member who linked Discord can turn on Share my picks in Discord, under Sign-in methods in More. It is off by default and asks for consent first.
 - Registration asks for a date of birth and blocks anyone under 18.
 
 LIVE SCREENS, WIDGET AND LIVE ACTIVITY
@@ -45,7 +46,7 @@ ACCOUNT DELETION
 - Open More, scroll to Danger zone, tap Delete account and confirm.
 
 PRIVACY POLICY DATE
-- The Privacy Policy page shows an effective date of January 10, 2027. The previous policy applies until then.
+- The Privacy Policy page shows an effective date of January 16, 2027. The previous policy applies until then.
 
 PUSH NOTIFICATIONS
 - Push notifications are opt-in. The user can turn each type off in More.
