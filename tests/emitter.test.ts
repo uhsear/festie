@@ -20,13 +20,20 @@ async function advance(t: { mock: { timers: { tick(ms: number): void } } }, ms: 
 function makeIo() {
   const rooms: any = {};
   const globalEmits: any[] = [];
+  const excludedFrom: any[] = [];
   return {
     _globalEmits: globalEmits,
+    _excludedFrom: excludedFrom,
     _rooms: rooms,
     to: mock.fn((room: any) => {
       if (!rooms[room]) rooms[room] = [];
+      const emit = mock.fn((...args: any[]) => rooms[room].push(args));
       return {
-        emit: mock.fn((...args: any[]) => rooms[room].push(args)),
+        emit,
+        except: mock.fn((excluded: any) => {
+          excludedFrom.push([room, excluded]);
+          return { emit };
+        }),
       };
     }),
     emit: mock.fn((...args: any[]) => globalEmits.push(args)),
@@ -93,7 +100,7 @@ describe('emitter: profileCreated', () => {
 });
 
 describe('emitter: profileUpdated', () => {
-  it('batches updates and emits picks to the author crew rooms only', async (t) => {
+  it('sends picks to the author devices and the crew rooms, never the festival room', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const io = makeIo();
     const stores = crewStores({ c1: ['user-1', 'bob'], c2: ['user-1', 'cara'] });
@@ -104,17 +111,18 @@ describe('emitter: profileUpdated', () => {
       user: { avatarKey: 'abc' },
     });
 
-    // Cross the batch debounce (200ms)
+    // Cross the batch window (200ms)
     await advance(t, 300);
 
     assert.equal(io._rooms['fest-1'], undefined, 'never broadcast picks to the whole festival room');
-    assert.deepEqual(io.to.mock.calls.at(-1)!.arguments[0], ['user:user-1', 'crew:c1', 'crew:c2']);
-    const emitted = io._rooms['user:user-1,crew:c1,crew:c2'];
-    assert.equal(emitted.length, 1);
-    assert.equal(emitted[0][0], 'profile:updated');
-    assert.equal(emitted[0][1].profileId, 'prof-1');
-    assert.deepEqual(emitted[0][1].picks, { s1: 'must' });
-    assert.equal(emitted[0][1].userId, undefined);
+    assert.deepEqual(io._rooms['user:user-1'].map((e: any) => e[0]), ['profile:updated']);
+    assert.deepEqual(io._rooms['user:user-1'][0][1].picks, { s1: 'must' });
+    const crewKey = 'crew:c1,crew:c2';
+    assert.equal(io._rooms[crewKey].length, 1);
+    assert.equal(io._rooms[crewKey][0][1].profileId, 'prof-1');
+    assert.deepEqual(io._rooms[crewKey][0][1].picks, { s1: 'must' });
+    assert.equal(io._rooms[crewKey][0][1].userId, undefined);
+    assert.deepEqual(io._excludedFrom, [[['crew:c1', 'crew:c2'], 'user:user-1']], 'the author sockets in a crew room are excluded');
     emitter.flushAll();
   });
 
@@ -186,7 +194,7 @@ describe('emitter: profileUpdated', () => {
     emitter.flushAll();
   });
 
-  it('coalesces multiple rapid updates into one broadcast', async (t) => {
+  it('coalesces rapid updates into one author echo and a leading plus trailing crew emit', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const io = makeIo();
     const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({ c1: ['user-1'] }) }));
@@ -200,10 +208,102 @@ describe('emitter: profileUpdated', () => {
 
     await advance(t, 300);
 
-    const emitted = io._rooms['user:user-1,crew:c1'] || [];
-    assert.equal(emitted.length, 1, 'should batch into one emission');
-    // Last update wins
-    assert.equal(emitted[0][1].name, 'Alice-4');
+    const crew = io._rooms['crew:c1'] || [];
+    assert.equal(crew.length, 2, 'one leading emit and one trailing flush');
+    assert.equal(crew[0][1].name, 'Alice-0');
+    assert.equal(crew[1][1].name, 'Alice-4', 'last update wins');
+    const author = io._rooms['user:user-1'] || [];
+    assert.equal(author.length, 1, 'the author gets one echo');
+    assert.equal(author[0][1].name, 'Alice-4');
+    emitter.flushAll();
+  });
+
+  it('holds the author echo until 200ms of quiet while a crew mate gets the first change at once', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({ c1: ['user-1', 'bob'] }) }));
+    const update = (picks: Record<string, string>) => emitter.profileUpdated({
+      profile: { festivalId: 'fest-1', id: 'prof-1', userId: 'user-1', name: 'Alice', picks, updatedAt: new Date().toISOString() },
+      user: {},
+      changedFields: { picks: true },
+    });
+    const author = () => io._rooms['user:user-1'] || [];
+    const crew = () => io._rooms['crew:c1'] || [];
+
+    update({ s1: 'must' });
+    await advance(t, 0);
+    assert.equal(crew().length, 1, 'the crew leading emit needs no timer tick');
+    assert.deepEqual(crew()[0][1].picks, { s1: 'must' });
+    assert.equal(author().length, 0, 'the author echo waits for quiet');
+
+    await advance(t, 10);
+    update({ s1: 'must', s2: 'want' });
+    await advance(t, 199);
+    assert.equal(author().length, 0, 'each change resets the author debounce');
+    await advance(t, 1);
+    assert.equal(author().length, 1, 'exactly one echo, 200ms after the last change');
+    assert.deepEqual(author()[0][1].picks, { s1: 'must', s2: 'want' }, 'the echo carries the latest picks');
+    assert.equal(crew().length, 2, 'the crew trailing flush closed the window');
+    assert.deepEqual(crew()[1][1].picks, { s1: 'must', s2: 'want' });
+
+    await advance(t, 1000);
+    assert.equal(author().length, 1);
+    assert.equal(crew().length, 2, 'no further emit once the profile is quiet');
+    update({});
+    await advance(t, 0);
+    assert.equal(crew().length, 3, 'a quiet profile leads again');
+    emitter.flushAll();
+  });
+
+  it('sends the author nothing during a continuous burst and crews at most once per window', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({ c1: ['user-1'] }) }));
+    for (let i = 0; i < 20; i++) {
+      emitter.profileUpdated({ profile: { festivalId: 'fest-1', id: 'prof-1', userId: 'user-1', name: `Alice-${i}`, picks: {} }, user: {} });
+      await advance(t, 50);
+    }
+    assert.equal((io._rooms['user:user-1'] || []).length, 0, 'the author echo waits out the burst');
+    await advance(t, 300);
+    const author = io._rooms['user:user-1'];
+    assert.equal(author.length, 1);
+    assert.equal(author[0][1].name, 'Alice-19');
+    const crew = io._rooms['crew:c1'];
+    assert.ok(crew.length <= 6, `one second of updates sent ${crew.length} crew events, expected at most 6`);
+    assert.equal(crew.at(-1)[1].name, 'Alice-19');
+    emitter.flushAll();
+  });
+
+  it('keeps an interest flag on the author echo only, and does not repeat one already sent', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({ c1: ['user-1'] }) }));
+    const profile = { festivalId: 'fest-1', id: 'prof-1', userId: 'user-1', name: 'Alice', picks: {} };
+    emitter.profileUpdated({ profile, user: {}, changedFields: { interests: true } });
+    emitter.profileUpdated({ profile, user: {}, changedFields: { interests: true } });
+    emitter.profileUpdated({ profile, user: {}, changedFields: { picks: true } });
+    for (let i = 0; i < 5; i++) await advance(t, 200);
+    const got = io._rooms['user:user-1'];
+    assert.deepEqual(got.map((e: any) => e[1].interestsChanged), [true], 'one echo keeps the earlier interest change');
+    emitter.profileUpdated({ profile, user: {}, changedFields: { picks: true } });
+    emitter.profileUpdated({ profile, user: {}, changedFields: { picks: true } });
+    await advance(t, 300);
+    assert.deepEqual(got.slice(1).map((e: any) => e[1].interestsChanged), [false]);
+    assert.ok(io._rooms['crew:c1'].every((e: any) => e[1].interestsChanged === false), 'a crew mate never gets the flag');
+    emitter.flushAll();
+  });
+
+  it('cancels the pending author echo and crew trailing flush when the profile is deleted', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const io = makeIo();
+    const emitter = createSocketEmitter(defaultDeps({ io, stores: crewStores({ c1: ['user-1'] }) }));
+    const profile = { festivalId: 'fest-1', id: 'prof-1', userId: 'user-1', name: 'Alice', picks: {} };
+    emitter.profileUpdated({ profile, user: {} });
+    emitter.profileUpdated({ profile, user: {} });
+    emitter.profileDeleted({ festivalId: 'fest-1', profileId: 'prof-1' });
+    await advance(t, 500);
+    assert.equal(io._rooms['user:user-1'], undefined, 'no author echo after the delete');
+    assert.equal(io._rooms['crew:c1'].length, 1, 'only the crew leading emit went out');
     emitter.flushAll();
   });
 
@@ -486,7 +586,7 @@ describe('emitter: profileDeleted', () => {
     assert.ok(deleteEvent, 'should emit profile:deleted');
     assert.equal(deleteEvent[1].profileId, 'prof-1');
 
-    // Cross the debounce — batched update should NOT fire
+    // Cross the window — the cancelled trailing flush should NOT fire
     await advance(t, 300);
     const updateEvents = (io._rooms['fest-1'] || []).filter((e: any) => e[0] === 'profile:updated');
     assert.equal(updateEvents.length, 0, 'batched update should have been cancelled');
@@ -666,13 +766,13 @@ describe('emitter: flushAll', () => {
       user: {},
     });
 
-    // Flush immediately (before debounce); the crew lookup resolves on the next ticks.
+    // Flush immediately (before the window closes); the crew lookup resolves on the next ticks.
     await emitter.flushAll();
 
-    const fest1 = io._rooms['user:u1,crew:c-fest-1'] || [];
-    const fest2 = io._rooms['user:u2,crew:c-fest-2'] || [];
-    assert.equal(fest1.length, 1, 'fest-1 should have been flushed');
-    assert.equal(fest2.length, 1, 'fest-2 should have been flushed');
+    for (const [user, crew] of [['u1', 'c-fest-1'], ['u2', 'c-fest-2']]) {
+      assert.equal((io._rooms['user:' + user] || []).length, 1, `${user} author devices should have been flushed`);
+      assert.equal((io._rooms['crew:' + crew] || []).length, 1, `${crew} should have been flushed`);
+    }
   });
 });
 
@@ -693,7 +793,8 @@ describe('emitter: flushAll awaits the crew lookup', () => {
       user: {},
     });
     await emitter.flushAll();
-    assert.equal((io._rooms['user:u1,crew:c1'] || []).length, 1);
+    assert.equal((io._rooms['crew:c1'] || []).length, 1);
+    assert.equal((io._rooms['user:u1'] || []).length, 1);
   });
 });
 
