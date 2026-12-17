@@ -126,6 +126,33 @@ describe('/discord/link', () => {
     expect(mockStartLink).not.toHaveBeenCalled();
   });
 
+  it('offers a retry when the providers call fails, never starts, then links once it works', async () => {
+    mockProviders.mockRejectedValueOnce(new Error('offline'));
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    mockStartLink.mockResolvedValue(true);
+    renderWithQueryClient(<DiscordLinkPage />);
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.queryByRole('button', { name: 'Link Discord' })).not.toBeInTheDocument();
+    expect(mockStartLink).not.toHaveBeenCalled();
+    await userEvent.click(retry);
+    await waitFor(() => expect(mockStartLink).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps the Link button disabled and starts nothing while the session probe runs', async () => {
+    useAuthStore.setState({ sessionChecked: false });
+    let finish: (v: boolean) => void = () => {};
+    mockCheckSession.mockReturnValue(new Promise<boolean>((r) => (finish = r)));
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    mockStartLink.mockResolvedValue(true);
+    renderWithQueryClient(<DiscordLinkPage />);
+    const button = await screen.findByRole('button', { name: 'Link Discord' });
+    await waitFor(() => expect(mockProviders).toHaveBeenCalled());
+    expect(button).toBeDisabled();
+    expect(mockStartLink).not.toHaveBeenCalled();
+    finish(true);
+    await waitFor(() => expect(mockStartLink).toHaveBeenCalledTimes(1));
+  });
+
   it('starts the link flow once the sign-in methods load', async () => {
     mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
     mockStartLink.mockResolvedValue(true);
