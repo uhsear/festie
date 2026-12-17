@@ -180,8 +180,15 @@ describe('identities store (database)', { skip }, () => {
         await identities.countSignInMethods(unlink as any, 'idt-test-share-f');
         await identities.deleteForUser('idt-test-share-f', 'discord', unlink as any);
         await unlink.query('UPDATE users SET share_picks_discord = FALSE WHERE id = $1', ['idt-test-share-f']);
+        const { rows: [{ pid }] } = await unlink.query('SELECT pg_backend_pid() AS pid');
         const enable = users().setDiscordSharing('idt-test-share-f', true);
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        // Commit only once the enable is blocked behind the unlink's row lock, so the test cannot pass without the race.
+        let waiting = 0;
+        while (waiting === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          const res = await pool.query('SELECT count(*)::int AS n FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid]);
+          waiting = res.rows[0].n;
+        }
         await unlink.query('COMMIT');
         assert.equal(await enable, false);
       } finally {
