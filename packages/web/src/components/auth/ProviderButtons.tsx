@@ -49,14 +49,18 @@ const PROVIDER_DIVIDER_PX = 21;
 const PROVIDER_ROW_PX = 56;
 const ALL_PROVIDERS = 3;
 
-// The Google and Apple SDKs cost about 235 KB of third-party bytes and a layout shift, so a signin page
-// loads them on the first sign of use, or after this idle delay if the visitor only reads.
+// The Google GSI script is about 107 KB of the sign-in page's third-party bytes and adds a layout shift, so a
+// sign-in page loads it on the first sign of use, or after this idle delay if the visitor only reads.
+// Apple JS stays eager: its popup must open inside the tap's user gesture, and a script `load` event does not carry that gesture.
 const SDK_IDLE_DELAY_MS = 5000;
 const FIRST_USE_EVENTS = ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'scroll', 'focusin'] as const;
 
-/** True once the visitor first interacts with the page or `SDK_IDLE_DELAY_MS` passes. `immediate` skips the wait. */
+/**
+ * True once the visitor first interacts with the page or `SDK_IDLE_DELAY_MS` passes. `immediate` skips the wait.
+ * A page reached by an in-app link already has user activation: the tap that navigated here fired before the listeners attached.
+ */
 function useSdkReady(immediate: boolean): boolean {
-  const [ready, setReady] = useState(immediate);
+  const [ready, setReady] = useState(immediate || navigator.userActivation?.hasBeenActive === true);
   useEffect(() => {
     if (ready) return;
     const go = () => setReady(true);
@@ -100,7 +104,7 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
   const [error, setError] = useState('');
   const { data: cfg, isPending, isError, refetch } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
   const providers = availableProviders(cfg, 'web').filter((p) => !only || only.includes(p));
-  // Link and re-auth open from a tap, so the visitor is already using the page and the SDKs load at once.
+  // Link and re-auth open from a tap, so the visitor is already using the page and Google loads at once.
   const sdkReady = useSdkReady(mode !== 'signin');
 
   const submit: Submit = async (provider, body) => {
@@ -158,7 +162,6 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
               servicesId={cfg.apple.servicesId ?? ''}
               redirectUri={cfg.apple.redirectUri ?? ''}
               dark={dark}
-              sdkReady={sdkReady}
               submitRef={submitRef}
               onError={onError}
             />
@@ -283,7 +286,6 @@ function AppleButton({
   servicesId,
   redirectUri,
   dark,
-  sdkReady,
   submitRef,
   onError,
 }: {
@@ -291,18 +293,17 @@ function AppleButton({
   servicesId: string;
   redirectUri: string;
   dark: boolean;
-  sdkReady: boolean;
   submitRef: SubmitRef;
   onError: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  // Load before the tap when the page has seen use, so the popup opens soon after it.
+  // Load early so the click handler can open the popup soon after the user's tap.
   // A blocked script hides the button quietly, as Google does; the error shows only on a click.
   useEffect(() => {
-    if (sdkReady) loadScript(APPLE_JS_SRC).catch(() => setFailed(true));
-  }, [sdkReady]);
+    loadScript(APPLE_JS_SRC).catch(() => setFailed(true));
+  }, []);
 
   const handleClick = async () => {
     setBusy(true);

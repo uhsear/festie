@@ -72,23 +72,34 @@ afterEach(() => {
 });
 
 describe('ProviderButtons SDK loading', () => {
-  it('loads neither SDK until the visitor first uses the page', async () => {
+  it('loads Apple at once but Google only after the visitor first uses the page', async () => {
     mockGetProviders.mockResolvedValue({ google, apple });
     renderButtons({}, { used: false });
     await screen.findByRole('button', { name: 'Continue with Apple' });
-    expect(mockLoadScript).not.toHaveBeenCalled();
+    expect(mockLoadScript).toHaveBeenCalledWith('a');
+    expect(mockLoadScript).not.toHaveBeenCalledWith('g');
     await interact();
     await waitFor(() => expect(mockLoadScript).toHaveBeenCalledWith('g'));
-    expect(mockLoadScript).toHaveBeenCalledWith('a');
   });
 
-  it('loads both SDKs after the idle delay when the visitor only reads', async () => {
+  it('loads Google at once when the page was reached by an in-app tap (sticky user activation)', async () => {
+    Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: true }, configurable: true });
+    try {
+      mockGetProviders.mockResolvedValue({ google, apple });
+      renderButtons({}, { used: false });
+      await waitFor(() => expect(mockLoadScript).toHaveBeenCalledWith('g'));
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>).userActivation;
+    }
+  });
+
+  it('loads Google after the idle delay when the visitor only reads', async () => {
     mockGetProviders.mockResolvedValue({ google, apple });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       renderButtons({}, { used: false });
       await act(() => vi.advanceTimersByTimeAsync(4999));
-      expect(mockLoadScript).not.toHaveBeenCalled();
+      expect(mockLoadScript).not.toHaveBeenCalledWith('g');
       await act(() => vi.advanceTimersByTimeAsync(1));
     } finally {
       vi.useRealTimers();
