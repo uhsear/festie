@@ -35,7 +35,7 @@ describe('discordSignIn', () => {
     expect(result.code).toBe('abc');
     expect(result.appVerifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(url).not.toContain(result.appVerifier);
-    const { appChallenge } = await import('@festie/shared/utils');
+    const { appChallenge } = await import('@festie/shared/utils/discordFlow');
     expect(u.searchParams.get('app_challenge')).toBe(appChallenge(result.appVerifier));
   });
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
-import { getDiscordSharing, mapErrorToUserMessage, setDiscordSharing } from '@festie/shared/services';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
+import { mapErrorToUserMessage } from '@festie/shared/services';
+import { getDiscordSharing, setDiscordSharing } from '@festie/shared/services/discordSharing';
 import AppSwitch from './AppSwitch';
 import LiveText from './LiveText';
 import { useDiscordSharingVersion } from '../lib/discordConsent';

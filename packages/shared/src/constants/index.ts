@@ -14,4 +14,3 @@ export * from './offlineMapCopy';
 export * from './ghostRows';
 export * from './moderationCopy';
 export * from './setSheetCopy';
-export * from './discordMobileCopy';

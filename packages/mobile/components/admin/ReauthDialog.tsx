@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState, type ReactElement } from 'react';
 import { Linking, Platform, View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
-import { DISCORD_MOBILE_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { REAUTH_COPY, listIdentities, type ReauthBody } from '@festie/shared/services';
 import type { ProviderName } from '@festie/shared/types';
 import { discordReauth } from '../../lib/discordAuth';

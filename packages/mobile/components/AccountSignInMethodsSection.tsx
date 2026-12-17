@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { useUIStore } from '@festie/shared/stores';
 import { Ionicons } from '@expo/vector-icons';
-import { ACCOUNT_COPY, DISCORD_MOBILE_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import {
   availableProviders,
   getProviders,

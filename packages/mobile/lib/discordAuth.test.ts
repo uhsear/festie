@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@festie/shared/services';
-import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { discordLink, discordLogin, discordReauth, redeemDiscordLogin } from './discordAuth';
 
 const m = vi.hoisted(() => ({
@@ -15,8 +15,9 @@ vi.mock('@festie/shared/stores', () => ({ useAuthStore: { getState: () => ({ red
 vi.mock('@festie/shared/services', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services')>()),
   redeemDiscordCode: m.redeemDiscordCode,
-  createDiscordLinkTicket: m.createDiscordLinkTicket,
 }));
+
+vi.mock('@festie/shared/services/discordSharing', () => ({ createDiscordLinkTicket: m.createDiscordLinkTicket }));
 
 beforeEach(() => vi.resetAllMocks());
 

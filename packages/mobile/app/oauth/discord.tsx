@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { useUIStore } from '@festie/shared/stores';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { discordErrorMessage, redeemDiscordLogin } from '../../lib/discordAuth';

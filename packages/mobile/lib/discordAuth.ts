@@ -1,12 +1,12 @@
 import { useAuthStore } from '@festie/shared/stores';
-import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import {
-  createDiscordLinkTicket,
   isApiClientError,
   mapErrorToUserMessage,
   redeemDiscordCode,
   type ReauthBody,
 } from '@festie/shared/services';
+import { createDiscordLinkTicket } from '@festie/shared/services/discordSharing';
 import type { ProviderSignInResult, ProviderSignupPayload } from '@festie/shared/types';
 import { discordSignIn } from './nativeProviders';
 

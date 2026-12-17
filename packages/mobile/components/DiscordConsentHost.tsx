@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Text } from 'react-native';
-import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
-import { setDiscordSharing } from '@festie/shared/services';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
+import { setDiscordSharing } from '@festie/shared/services/discordSharing';
 import { useUIStore } from '@festie/shared/stores';
 import AppPressable from './AppPressable';
 import Button from './Button';

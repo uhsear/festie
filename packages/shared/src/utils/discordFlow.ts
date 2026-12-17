@@ -82,7 +82,9 @@ export function appChallenge(verifier: string): string {
 export function buildDiscordStartUrl(o: { origin: string; intent: DiscordIntent; verifier: string; ticket?: string }): string {
   const q = new URLSearchParams({ intent: o.intent, platform: 'app', app_challenge: appChallenge(o.verifier) });
   if (o.ticket) q.set('ticket', o.ticket);
-  return `${o.origin.replace(/\/+$/, '')}/api/v1/auth/oauth/discord/start?${q.toString()}`;
+  let end = o.origin.length;
+  while (end > 0 && o.origin[end - 1] === '/') end--;
+  return `${o.origin.slice(0, end)}/api/v1/auth/oauth/discord/start?${q.toString()}`;
 }
 
 export type DiscordRedirect = { kind: 'code'; code: string } | { kind: 'error'; error: string } | { kind: 'ignore' };

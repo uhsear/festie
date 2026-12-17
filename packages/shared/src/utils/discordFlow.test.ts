@@ -62,6 +62,10 @@ describe('buildDiscordStartUrl', () => {
     expect(url.searchParams.get('intent')).toBe('link');
     expect(url.searchParams.get('ticket')).toBe('t k');
   });
+  it('trims any number of trailing slashes from the origin in linear time', () => {
+    const url = new URL(buildDiscordStartUrl({ origin: `https://festie.us${'/'.repeat(100_000)}`, intent: 'login', verifier }));
+    expect(url.origin + url.pathname).toBe('https://festie.us/api/v1/auth/oauth/discord/start');
+  });
 });
 
 describe('parseDiscordRedirect', () => {

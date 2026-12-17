@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { DISCORD_MOBILE_COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { PROVIDER_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { useAuthStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import Button from '../../components/Button';

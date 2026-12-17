@@ -1,6 +1,6 @@
 // Source-level guards for Sign in with Discord on mobile (mobile tests run without an RN renderer).
 import { availableProviders } from '@festie/shared/services';
-import { DISCORD_MOBILE_COPY } from '@festie/shared/constants';
+import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { read } from './read-source';
 
 describe('Discord on mobile', () => {

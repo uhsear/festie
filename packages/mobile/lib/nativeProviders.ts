@@ -10,7 +10,7 @@ import {
   parseDiscordRedirect,
   type DiscordIntent,
   type RandomBytes,
-} from '@festie/shared/utils';
+} from '@festie/shared/utils/discordFlow';
 import { API_ORIGIN } from './apiOrigin';
 
 // The only file that touches the two native sign-in modules. Both load lazily and only after a
