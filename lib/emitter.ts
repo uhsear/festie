@@ -10,7 +10,8 @@
  *
  * Features:
  * - Event versioning (_v field) for backward compatibility with mobile apps
- * - Profile update batching (leading emit, 200ms trailing window) to prevent broadcast storms
+ * - Profile update batching to prevent broadcast storms: the author's devices get one echo after 200ms
+ *   of quiet, crew rooms get a leading emit plus one trailing flush per 200ms window
  * - Deep link payloads in push notifications for mobile app navigation
  */
 
@@ -68,7 +69,7 @@ export interface EmitterProfile {
   updatedAt?: string;
 }
 
-/** One coalesced `profile:updated`, held until the window timer fires. */
+/** One coalesced `profile:updated`, held until its timer fires. */
 interface ProfileBatch {
   festivalId: string;
   profileId: string;
@@ -152,64 +153,23 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     _silentSyncTimers.set(festivalId, timer);
   }
 
-  // Profile update batching. The first change for a profile broadcasts at once and opens a window; changes
-  // inside the window merge into one pending payload that flushes when the window closes (and reopens it),
-  // so a profile broadcasts at most once per window and the last state always goes out.
+  // Profile update batching. Two paths, because the clients treat the two audiences differently:
+  // - The author's devices (user room) get ONE echo after the changes go quiet for 200ms (trailing debounce,
+  //   reset on each change). The client replaces its picks with the payload and the offline queue replays
+  //   writes one after another, so an early echo would revert picks that are still queued or in flight.
+  // - Crew rooms get the first change at once and later changes once per 200ms window (leading + trailing),
+  //   so a crew mate sees a pick without waiting out the debounce.
   const _profileBatchTimers = new Map<string, NodeJS.Timeout>();
   const _profileBatchPayloads = new Map<string, ProfileBatch>();
-  const _profileEmitsInFlight = new Set<Promise<void>>();
+  const _crewWindowTimers = new Map<string, NodeJS.Timeout>();
+  const _crewPendingPayloads = new Map<string, ProfileBatch>();
+  const _crewEmitsInFlight = new Set<Promise<void>>();
   const BATCH_WINDOW_MS = 200;
   const MAX_BATCH_ENTRIES = 1000; // Safety cap on batch map size (#58)
   let _shuttingDown = false;
 
-  // Emits are tracked so flushAll can wait for one whose crew lookup is still running.
-  function _emitBatch(payload: ProfileBatch): Promise<void> {
-    const emit = _emitToAuthorCrews(payload);
-    _profileEmitsInFlight.add(emit);
-    const done = () => { _profileEmitsInFlight.delete(emit); };
-    emit.then(done, done);
-    return emit;
-  }
-
-  function _flushProfileBatch(key: string): Promise<void> {
-    const payload = _profileBatchPayloads.get(key);
-    _profileBatchPayloads.delete(key);
-    if (!payload) return Promise.resolve();
-    return _emitBatch(payload);
-  }
-
-  function _flushProfileBatchDetached(key: string) {
-    _flushProfileBatch(key).catch((err: Error) => log.warn('profile:updated emit failed', { error: err.message }));
-  }
-
-  function _openProfileWindow(key: string) {
-    if (_shuttingDown) return;
-    _profileBatchTimers.set(key, setTimeout(() => {
-      _profileBatchTimers.delete(key);
-      if (!_profileBatchPayloads.has(key)) return;
-      _openProfileWindow(key);
-      _flushProfileBatchDetached(key);
-    }, BATCH_WINDOW_MS));
-  }
-
-  // Picks reach only the author's own devices (user room) and crews on this
-  // festival, never the whole festival room: other attendees see anonymous
-  // counts on their next GET /profiles/:festivalId. The user room keeps the
-  // offline queue's post-drain re-sync working for a crewless author.
-  // shortcut: a socket sits in one crew room (its active crew), so a crew mate
-  // viewing a different shared crew catches up on reload.
-  async function _emitToAuthorCrews(payload: ProfileBatch) {
-    if (!payload.userId) return;
-    // A failed crew lookup still re-syncs the author's own devices.
-    const crews = stores?.crews
-      ? await stores.crews.listByUserAndFestival(payload.userId, payload.festivalId).catch((err: Error) => {
-        log.warn('profile:updated crew lookup failed', { error: err.message });
-        return [];
-      })
-      : [];
-    const userRoom = 'user:' + payload.userId;
-    const crewRooms = (crews || []).map((c: { id: string }) => 'crew:' + c.id);
-    const body = {
+  function _profileBody(payload: ProfileBatch) {
+    return {
       _v: EVENT_VERSION,
       festivalId: payload.festivalId,
       profileId: payload.profileId,
@@ -218,14 +178,59 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
       picks: payload.picks,
       updatedAt: payload.updatedAt,
     };
-    // Marks are private to their owner. Only the author's devices learn that they changed: a crew mate
-    // cannot read them, so the flag would only force a reload and tell the crew someone marked an act.
-    if (payload.interestsChanged !== true) {
-      io.to([userRoom, ...crewRooms]).emit('profile:updated', { ...body, interestsChanged: false });
-      return;
-    }
-    io.to(userRoom).emit('profile:updated', { ...body, interestsChanged: true });
-    if (crewRooms.length > 0) io.to(crewRooms).emit('profile:updated', { ...body, interestsChanged: false });
+  }
+
+  // Marks are private to their owner. Only the author's devices learn that they changed: a crew mate
+  // cannot read them, so the flag would only force a reload and tell the crew someone marked an act.
+  // The user room keeps the offline queue's post-drain re-sync working for a crewless author.
+  function _flushProfileBatch(key: string) {
+    _profileBatchTimers.delete(key);
+    const payload = _profileBatchPayloads.get(key);
+    _profileBatchPayloads.delete(key);
+    if (!payload?.userId) return;
+    io.to('user:' + payload.userId).emit('profile:updated', { ..._profileBody(payload), interestsChanged: payload.interestsChanged });
+  }
+
+  // Picks reach crews on this festival, never the whole festival room: other attendees see anonymous
+  // counts on their next GET /profiles/:festivalId. The author's sockets sit in their active crew room too,
+  // so they are excluded: their echo comes from the user room, after the debounce.
+  // shortcut: a socket sits in one crew room (its active crew), so a crew mate
+  // viewing a different shared crew catches up on reload.
+  async function _emitToCrews(payload: ProfileBatch) {
+    if (!payload.userId || !stores?.crews) return;
+    const crews = await stores.crews.listByUserAndFestival(payload.userId, payload.festivalId).catch((err: Error) => {
+      log.warn('profile:updated crew lookup failed', { error: err.message });
+      return [];
+    });
+    if (!crews?.length) return;
+    io.to(crews.map((c: { id: string }) => 'crew:' + c.id)).except('user:' + payload.userId)
+      .emit('profile:updated', { ..._profileBody(payload), interestsChanged: false });
+  }
+
+  // Emits are tracked so flushAll can wait for one whose crew lookup is still running.
+  function _flushCrewBatch(key: string): Promise<void> {
+    const payload = _crewPendingPayloads.get(key);
+    _crewPendingPayloads.delete(key);
+    if (!payload) return Promise.resolve();
+    const emit = _emitToCrews(payload);
+    _crewEmitsInFlight.add(emit);
+    const done = () => { _crewEmitsInFlight.delete(emit); };
+    emit.then(done, done);
+    return emit;
+  }
+
+  function _flushCrewBatchDetached(key: string) {
+    _flushCrewBatch(key).catch((err: Error) => log.warn('profile:updated emit failed', { error: err.message }));
+  }
+
+  function _openCrewWindow(key: string) {
+    if (_shuttingDown) return;
+    _crewWindowTimers.set(key, setTimeout(() => {
+      _crewWindowTimers.delete(key);
+      if (!_crewPendingPayloads.has(key)) return;
+      _openCrewWindow(key);
+      _flushCrewBatchDetached(key);
+    }, BATCH_WINDOW_MS));
   }
 
   // Only the joiner's own devices and their crew mates learn of a new profile, never the whole festival room.
@@ -254,15 +259,11 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     if (_profileBatchPayloads.size >= MAX_BATCH_ENTRIES) {
       const oldest = _profileBatchPayloads.keys().next().value;
       if (oldest) {
-        if (_profileBatchTimers.has(oldest)) {
-          clearTimeout(_profileBatchTimers.get(oldest));
-          _profileBatchTimers.delete(oldest);
-        }
-        _flushProfileBatchDetached(oldest);
+        clearTimeout(_profileBatchTimers.get(oldest));
+        _flushProfileBatch(oldest);
       }
     }
 
-    // Merge into the pending payload (only changes inside an open window are pending)
     const payload: ProfileBatch = {
       festivalId: profile.festivalId,
       profileId: profile.id,
@@ -275,13 +276,19 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
       updatedAt: profile.updatedAt || new Date().toISOString(),
       _batchedAt: Date.now(),
     };
-    _profileBatchPayloads.set(key, payload);
 
-    // Window open: the trailing flush sends this payload. Otherwise lead now and open the window.
-    // While shutting down nothing is scheduled: flushAll has already taken the pending batches.
-    if (!_profileBatchTimers.has(key) && !_shuttingDown) {
-      _flushProfileBatchDetached(key);
-      _openProfileWindow(key);
+    // Author's devices: reset the debounce (skip if shutting down — flushAll handles pending batches)
+    _profileBatchPayloads.set(key, payload);
+    clearTimeout(_profileBatchTimers.get(key));
+    if (!_shuttingDown) {
+      _profileBatchTimers.set(key, setTimeout(() => _flushProfileBatch(key), BATCH_WINDOW_MS));
+    }
+
+    // Crews: window open means the trailing flush sends this payload. Otherwise lead now and open the window.
+    _crewPendingPayloads.set(key, payload);
+    if (!_crewWindowTimers.has(key) && !_shuttingDown) {
+      _flushCrewBatchDetached(key);
+      _openCrewWindow(key);
     }
 
     // Push notification for pick changes to offline crew
@@ -296,11 +303,12 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
   function profileDeleted({ festivalId, profileId }: { festivalId: string; profileId: string }) {
     // Cancel any pending batch for this profile
     const key = `${festivalId}:${profileId}`;
-    if (_profileBatchTimers.has(key)) {
-      clearTimeout(_profileBatchTimers.get(key));
-      _profileBatchTimers.delete(key);
-      _profileBatchPayloads.delete(key);
-    }
+    clearTimeout(_profileBatchTimers.get(key));
+    _profileBatchTimers.delete(key);
+    _profileBatchPayloads.delete(key);
+    clearTimeout(_crewWindowTimers.get(key));
+    _crewWindowTimers.delete(key);
+    _crewPendingPayloads.delete(key);
     io.to(festivalId).emit('profile:deleted', { _v: EVENT_VERSION, festivalId, profileId });
   }
 
@@ -384,9 +392,11 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     _shuttingDown = true;
     const pending: Promise<void>[] = [];
     for (const timer of _profileBatchTimers.values()) clearTimeout(timer);
-    _profileBatchTimers.clear();
-    for (const key of [..._profileBatchPayloads.keys()]) pending.push(_flushProfileBatch(key));
-    pending.push(..._profileEmitsInFlight);
+    for (const timer of _crewWindowTimers.values()) clearTimeout(timer);
+    _crewWindowTimers.clear();
+    for (const key of [..._profileBatchPayloads.keys()]) _flushProfileBatch(key);
+    for (const key of [..._crewPendingPayloads.keys()]) pending.push(_flushCrewBatch(key));
+    pending.push(..._crewEmitsInFlight);
     for (const timer of _crewPushTimers.values()) clearTimeout(timer);
     _crewPushTimers.clear();
     _crewPushPending.clear();
