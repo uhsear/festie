@@ -458,6 +458,16 @@ describe('Discord sign-in: callback', { skip, concurrency: 1 }, () => {
     assertStateInvalidRedirect(await callback(s, expired), 'an expired state');
   });
 
+  test('a malformed or absent state, or no code and no error, is a JSON 400, not a redirect', async () => {
+    const s = await server();
+    for (const query of [{ code: 'c' }, { state: 'short', code: 'c' }, { state: 'a'.repeat(43) }]) {
+      const res = await s.api.get(`${BASE}/callback`).query(query);
+      assert.equal(res.status, 400, JSON.stringify(query));
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    }
+    assert.equal(s.stub.calls.length, 0);
+  });
+
   test('a web callback without the flow cookie, or with a wrong one, is refused', async () => {
     const s = await server();
     const started = await startWeb(s, { intent: 'login' });
