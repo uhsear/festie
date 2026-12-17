@@ -23,7 +23,7 @@ set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(pwd)"
 
-PW_VERSION="1.64.1"
+PW_VERSION="1.66.0"
 TOOLCHAIN="${HOME}/.festie-e2e"
 
 if [ ! -x "${TOOLCHAIN}/node_modules/.bin/playwright" ]; then

@@ -2,24 +2,32 @@
 
 All notable changes to Festie are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+Since November 2026, each section is named for the production deploy tag that shipped it.
 
 ## [Unreleased]
 
-Merged to `main` but not yet deployed to production.
+Merged to `main` and not yet deployed.
+
+- **Boot-failure status link**: the boot-failure page links to the public Upptime status repository (#1160).
+- **Socket.IO adapter key per Redis db**: the Redis adapter key now includes the Redis db number, so environments that share a Redis server stay isolated (#1162).
+
+## [2026-12-17] deploy-20261217-165448
+
+Everything below is live in production. Some items first shipped in earlier deploys.
 
 - **Festival links**: `festie.us/f/<slug>[?view=lineup|times]` and `festie://f/<slug>` open that festival in the app (new `app/f/[slug]` route; `view` picks the card or timeline schedule).
 - **Festival page app prompts**: the public festival page gains a Smart App Banner and a user-tapped "Open in app" link (`festie://f/<slug>`). The AASA file also claims `/f/*` and `/discord/*` so iOS opens those links in the app.
 - **Archived festivals**: a published festival leaves the main list 30 days after its last day (`FESTIVAL_ARCHIVE_GRACE_DAYS`) and stays readable and read-only for good, with its crews, picks, ratings and Wrap. An admin can archive or unarchive one at once. `GET /api/v1/festivals/past` lists them, a write to one answers 409 `FESTIVAL_ARCHIVED`, and the web and mobile pickers end with a "Past festivals" row. Migration 130 adds `festivals.archived_at`; `retention_cleanup()` still keys on `deleted_at` only.
-- **Sign in with Discord (server)**: `GET /api/v1/auth/oauth/discord/start` and `/callback`, `POST /redeem` and `POST /link-ticket` add an authorization-code flow with PKCE for login, sign-up, link and reauth. Each flow is bound to the browser (a `__Secure-festie_discord_flow` cookie) or the app (an `app_challenge` and `app_verifier` pair), and the callback stores only a one-time outcome that `/redeem` commits. A new user gets the Discord username as the suggested Festie username and the Discord avatar as the profile picture (fetched only from `cdn.discordapp.com`). It stays off until `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_REDIRECT_URI` are set; `GET /auth/providers` then returns `discord: {}`. `DELETE /auth/identities/discord` unlinks it. `DISCORD_BOT_API_KEY_SHA256` is read and validated for the coming bot API. Migration 131 allows the `discord` provider, adds the three one-time state kinds and adds `users.share_picks_discord` (default off). The bot lives in its own repository.
+- **Sign in with Discord (server)**: `GET /api/v1/auth/oauth/discord/start` and `/callback`, `POST /redeem` and `POST /link-ticket` add an authorization-code flow with PKCE for login, sign-up, link and reauth. Each flow is bound to the browser (a `__Secure-festie_discord_flow` cookie) or the app (an `app_challenge` and `app_verifier` pair), and the callback stores only a one-time outcome that `/redeem` commits. A new user gets the Discord username as the suggested Festie username and the Discord avatar as the profile picture (fetched only from `cdn.discordapp.com`). It stays off until `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_REDIRECT_URI` are set; `GET /auth/providers` then returns `discord: {}`. `DELETE /auth/identities/discord` unlinks it. `DISCORD_BOT_API_KEY_SHA256` configures the bot API (see Discord bot API below). Migration 131 allows the `discord` provider, adds the three one-time state kinds and adds `users.share_picks_discord` (default off). The bot lives in its own repository.
 - **Discord sign-in hardening**: Festie now revokes the Discord access token right after it reads the profile (a failed revoke only logs a warning). Reauth asks Discord for `identify` only and, like link, forces the consent screen. A callback with an `iss` other than `https://discord.com` is refused. The flow cookie is now `__Secure-festie_discord_flow`, so a Discord sign-in that is in progress during the deploy fails once. Token-endpoint 400, 401, 403 and 429 answers now log distinct reasons.
 - **Discord bot API (server)**: `GET /api/v1/bot/discord-links` and `GET /api/v1/bot/picks` serve the Discord bot for role sync and `/clash`. They answer only on loopback with no proxy headers, need the `X-Festie-Bot-Key` header (checked against `DISCORD_BOT_API_KEY_SHA256`) and answer 404 while no hash is set. Responses never carry an email, username or Festie user id, and picks come back only for people who opted in, honour Festie blocks and need a linked caller. `GET|PUT /api/v1/account/discord-sharing` turns that consent on or off (turning it on needs a linked Discord account), and `GET /account/sharing`, the data export and `POST /account/stop-sharing` include `sharePicksDiscord`.
 - **Sign in with Discord (web)**: sign-in and sign-up show a Continue with Discord button when the server offers Discord. Account sign-in methods list Discord with Link Discord and Unlink. `/discord/signin` and `/discord/link` are the entry pages for the buttons in Discord; `/discord/link` sends a signed-out user to sign in first. `/login/discord` is where the server sends the one-time code back. A person who is already signed in links or re-confirms from it, and a new person goes on to finish sign-up. A linked account can re-confirm in the re-confirm dialog through a Discord popup. After a link or a Discord sign-up, a consent dialog asks whether to share picks; Don't allow leaves it off. Share my picks in Discord is a switch in sign-in methods.
-- **Sign in with Discord (mobile)**: the sign-in and sign-up screens show a Continue with Discord button. It opens an in-app browser and returns through `festie://oauth/discord`. The app finishes only a sign-in it started and holds a verifier for, so a code sent by someone else does nothing. The `app/discord/[action]` route opens `/discord/signin` and `/discord/link`; until the app claims these web links, they open in the browser. After a link or a Discord sign-up, a consent prompt asks about sharing picks. The Account screen has a Link or Unlink row and the Share my picks in Discord switch. The Discord buttons and the link row stay hidden on a build without secure random numbers.
+- **Sign in with Discord (mobile)**: the sign-in and sign-up screens show a Continue with Discord button. It opens an in-app browser and returns through `festie://oauth/discord`. The app finishes only a sign-in it started and holds a verifier for, so a code sent by someone else does nothing. The `app/discord/[action]` route opens `/discord/signin` and `/discord/link`; iOS opens these web links in the app. Android opens them in the app after the next store build, and until then they open in the browser. After a link or a Discord sign-up, a consent prompt asks about sharing picks. The Account screen has a Link or Unlink row and the Share my picks in Discord switch. The Discord buttons and the link row stay hidden on a build without secure random numbers.
 - **Privacy and support text for Discord**: `privacy.html` takes effect on January 16, 2027, and its Discord parts apply from the day Sign in with Discord becomes available, if that is earlier. It covers Sign in with Discord, the Share my picks in Discord setting and Discord as a service we use. `privacy-previous.html` now keeps the January 10, 2027 policy until January 16, 2027. The November 18, 2026 policy moves to `privacy-2026-11-18.html`. `delete-account.html` lists the Discord link and sharing setting among the data deleted, and says a comparison already posted in Discord stays there. `support.html` explains the sharing setting and confirming with Discord. The mobile privacy screen carries the same text.
 - **Discord sharing consent record and symmetric /clash**: migration 132 adds `users.share_picks_discord_at` and `share_picks_discord_copy_version`. Turning Share my picks in Discord on stores when you agreed and the consent text version the app or page sent (`copyVersion`, `DISCORD_CONSENT_VERSION` in `@festie/shared`; NULL when none is sent); turning it off, unlinking, linking again, Stop all sharing and deleting the account clear both, and deleting the account now turns sharing off so a restore inside 30 days does not resume it. The data export lists both under `user.sharing` (`exportVersion` stays 1.2), and the audit row for the choice carries the copy version. `GET /api/v1/bot/picks` now answers a caller who linked Discord but does not share with `callerStatus: "not_sharing"` and `not_sharing` for every target, so a member who has not opted in cannot compare others. The consent text now says who can see a comparison, how to withdraw, that posted comparisons stay in Discord and what the block rule covers. Allow and Don't allow are the same button on web and mobile. Link Discord and the consent modal say that linking gives the festie role, and finish-signup tells a user that Festie emails the address shown. `privacy.html` and the mobile privacy screen state the same block and `/clash` rules; the effective date does not change.
 - **Report a problem with a set**: a signed-in member can report a wrong time, wrong stage or cancelled set from the set detail on web and mobile (`POST /api/v1/moderation/set-reports`, online only, 10 per window). It lands in the same admin Reports queue, with a link to the set. Migration 129 adds `festival_id`, `set_id` and `set_label` to `user_reports`.
+- **Dependencies**: Vite 8.3.8 for the dev-server advisory GHSA-p4f5-76q4-ffq7 (#1152), helmet 9 (#1150), and routine bumps of firebase-admin (#1149), tsx (#1151) and the dev-tools group (#1148).
 
 ## [2026-11-29] deploy-20261129-222614
 
@@ -448,19 +456,17 @@ Entries below this one describe the earlier JavaScript layout (`server.js`, `lib
 
 ## Version Numbering
 
-- **MAJOR**: Breaking API or database changes
-- **MINOR**: New features (backward compatible)
-- **PATCH**: Bug fixes and security updates
+Festie follows continuous deployment. Each production deploy is tagged in Git as `deploy-YYYYMMDD-HHMMSS`, and the dated sections above name that tag. The server has no semantic version.
 
-Festie follows continuous deployment practices. All releases are tagged in Git.
+The numbered sections from 1.7.0 to 3.0.0 are the early server numbering, and `package.json` still carries 3.0.0. They do not match the mobile app version, which is set in `packages/mobile/app.json`.
 
 ## Security Updates
 
-Security patches are released as patch versions and are mandatory. Subscribe to [GitHub Releases](https://github.com/uhsear/festie/releases) for notifications.
+Security fixes ship in a normal production deploy. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for information on reporting issues and contributing features.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution policy and how to report a security issue.
 
 ## Support
 
@@ -469,4 +475,4 @@ For version-specific support:
 
 ---
 
-**Current version**: see `package.json`.
+**Current app version**: see `packages/mobile/app.json`.

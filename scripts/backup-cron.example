@@ -1,5 +1,8 @@
 # ──────────────────────────────────────────────────────────────────────────────
-# Festie crontab entries (mirrors the live crontab; every hc-ping UUID is a placeholder)
+# Festie crontab entries (a template for the live crontab; every hc-ping UUID is a placeholder)
+#
+# The live crontab differs: it uses absolute paths and may omit lines that are marked
+# "not on the live crontab" below. Run `crontab -l` on the host to see what really runs.
 #
 # Install: crontab -e  (then paste the lines below)
 # Verify:  crontab -l
@@ -65,7 +68,9 @@ APP_DIR=/opt/festie
 
 # Spotify data refresh daily at 3:45 AM: re-reads artist photos and genres older than 30 days
 # (Spotify Developer Terms IV.3.1.1). Needs SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in .env.
-45 3 * * * cd $APP_DIR && node --import tsx/esm scripts/spotify-refresh-stale.ts >> logs/spotify-refresh.log 2>&1
+# Not on the live crontab yet, so it stays commented here. Until it is installed, the 30-day
+# re-read happens only when an admin calls POST /api/v1/admin/artists/spotify-refresh-stale.
+# 45 3 * * * cd $APP_DIR && node --import tsx/esm scripts/spotify-refresh-stale.ts >> logs/spotify-refresh.log 2>&1
 
 # Audit log cleanup: 1st of each month at 2:15 AM (prune rows older than 90d)
 15 2 1 * * cd $APP_DIR && bash scripts/audit-log-cleanup.sh >> logs/audit-log-cleanup.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null https://hc-ping.com/<uuid>

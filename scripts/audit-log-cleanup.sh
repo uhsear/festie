@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # audit-log-cleanup.sh
-# Monthly cron: prune audit_log rows older than RETENTION_DAYS.
-# Simpler alternative to partitioning (028_audit_log_partitioning_plan.sql).
-# Date: 2026-04-14
+# Monthly cron: prune audit_log rows older than RETENTION_DAYS (default 90).
+# The app also prunes audit_log in-process every 6 hours (AUDIT_LOG_RETENTION_DAYS, lib/background-tasks.ts);
+# this script is a batched backstop for a large backlog.
 #
 # Install (on the application host):
 #   chmod +x "$APP_DIR/scripts/audit-log-cleanup.sh"
 #   crontab -e
-#   # Run at 04:17 on the 1st of every month (off-peak):
-#   17 4 1 * * $APP_DIR/scripts/audit-log-cleanup.sh \
+#   # Run at 02:15 on the 1st of every month (off-peak, as in scripts/backup-cron.example):
+#   15 2 1 * * $APP_DIR/scripts/audit-log-cleanup.sh \
 #       >> $HOME/logs/audit-log-cleanup.log 2>&1
 #
 # Env (set in cron or $HOME/.env):

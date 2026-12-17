@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 5 — On-demand Lighthouse CI run against festie.us.
+# Lighthouse CI run against festie.us, on demand or from cron (see scripts/backup-cron.example).
 # Uses Playwright's cached Chromium so we don't pull a second browser.
 # Reports: ./lhci-reports/  (created by lhci autorun --upload.target=filesystem)
 #

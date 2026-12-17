@@ -152,10 +152,9 @@ jobs:
 
       # Non-blocking-by-default health gate. The EAS insights pipeline lags right after
       # publish, so this retries a few times and treats "no data yet" as a soft pass.
-      # Commands verified against .claude/skills/expo-eas-update-insights/SKILL.md:
-      #   - eas update:insights <groupId> --json --non-interactive  (SKILL.md L80-104 + references/update-insights-schema.md)
+      # Commands used (EAS CLI insights):
+      #   - eas update:insights <groupId> --json --non-interactive
       #   - eas channel:insights --channel <name> --runtime-version <ver> --json --non-interactive
-      #     (SKILL.md L133-157 + references/channel-insights-schema.md)
       # runtimeVersion is the appVersion STRING (app.json runtimeVersion.policy=appVersion),
       # which is exactly what channel:insights --runtime-version expects.
       - name: EAS Update insights gate

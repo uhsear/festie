@@ -81,7 +81,7 @@ export const DEFAULTS = {
   SOCKET_LOCATION_SYNC_RATE_LIMIT: 12,
   SOCKET_LEAVE_RATE_LIMIT: 20,
   JSON_LIMIT: '256kb',
-  // Total REGISTERED accounts, enforced at signup (routes/auth.ts:195). Raised
+  // Total REGISTERED accounts, enforced at signup (checkRegistrationConflicts in lib/auth/sign-in.ts). Raised
   // 200 -> 2000 on 2026-08-22, after measuring rather than guessing. The old 200
   // existed only because the box had never been load-tested, and a earlier
   // attempt to test it accidentally measured a bug instead: the socket connect
@@ -95,7 +95,7 @@ export const DEFAULTS = {
   //
   // What was NOT measured, and why this is not unlimited: those were idle
   // connections, not users actively streaming GPS, and this is one PM2 fork
-  // worker on a home laptop that also runs game servers, with no autoscaling.
+  // worker on a single host with no autoscaling.
   // A finite cap also stops a runaway signup script growing the DB without
   // bound. Env-overridable; raise again with fresh measurements, not optimism.
   MAX_USERS: 2000,
@@ -268,7 +268,7 @@ function isReadableFile(filePath: string): boolean {
 }
 
 /**
- * Sign in with Google and Apple (T45): the settings are the switch, no flag.
+ * Sign in with Google, Apple and Discord: the settings are the switch, no flag.
  * A half-configured provider stays off and reports the missing setting names
  * (names only, never values); it never fails boot (2026-08-22 boot-path audit).
  * APPLE_TEAM_ID alone does not count as half-configured: the AASA file uses it.
@@ -798,7 +798,7 @@ export function loadConfig(overrides: Record<string, any> = {}): {
       1,
     ),
 
-    // Deep linking — populate when you have your Apple/Android signing credentials
+    // Deep linking (AASA and assetlinks). The built-in Android certs are always served;
     // APPLE_TEAM_ID comes from `...oauth` below; the AASA file and Apple sign-in share it.
     // The env list adds to the built-in certs; it never removes them.
     ANDROID_CERT_FINGERPRINTS:
@@ -807,7 +807,7 @@ export function loadConfig(overrides: Record<string, any> = {}): {
         .map((s) => s.trim().toUpperCase())
         .filter(Boolean))].join(','),
 
-    // Sign in with Google and Apple (T45; see oauthProviderStatus).
+    // Sign in with Google, Apple and Discord (see oauthProviderStatus).
     ...oauth,
     APPLE_BUNDLE_ID: overrides.APPLE_BUNDLE_ID || process.env.APPLE_BUNDLE_ID || 'us.festie.app',
     ...oauthProviderStatus(oauth),

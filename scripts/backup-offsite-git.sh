@@ -50,7 +50,7 @@ set -euo pipefail
 #
 #   2. Pick the dump you want (filenames carry the original timestamp), then
 #      decrypt it. You will be prompted for BACKUP_GPG_PASSPHRASE
-#      (stored in prod's festival-planner/.env, key BACKUP_GPG_PASSPHRASE):
+#      (stored in the production app's .env, key BACKUP_GPG_PASSPHRASE):
 #        gpg --output restored.dump --decrypt fp_YYYYMMDD_HHMMSS.dump.gpg
 #      (non-interactive: gpg --batch --passphrase "$BACKUP_GPG_PASSPHRASE" \
 #                            --output restored.dump --decrypt FILE.gpg)

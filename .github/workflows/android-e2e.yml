@@ -5,7 +5,7 @@ name: Android E2E
 # GitHub-hosted ubuntu-latest runners now expose /dev/kvm, so a hardware-
 # accelerated Android emulator runs in CI at no cost on a public repo. This job
 # builds a *local Gradle release APK* (no EAS build) and drives it with Maestro on
-# the emulator — the same harness used locally ([[maestro_verify]]), giving us
+# the emulator — the same Maestro harness used locally, giving us
 # Android UI validation without spending an EAS build.
 #
 # Runs weekly on main (Sunday 03:00 UTC) so a mobile regression shows up without a manual

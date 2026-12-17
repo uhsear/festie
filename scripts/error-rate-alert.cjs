@@ -5,7 +5,8 @@
  * Error Rate Alert — Lightweight cron-based alerting for Festie
  *
  * Role: error rate, memory, disk and /api/ready (Redis). It does not poll
- * /api/health: scripts/health-check.sh owns liveness, so a dead process alerts once.
+ * /api/health: scripts/health-check.sh is meant to own liveness, so a dead process
+ * alerts once. That script is not on the live crontab yet (see scripts/backup-cron.example).
  * Sends alerts via a webhook URL (Slack, Discord, ntfy, or any HTTP endpoint).
  *
  * Usage:
