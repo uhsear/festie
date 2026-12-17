@@ -22,7 +22,7 @@ const HASH = crypto.createHash('sha256').update(KEY).digest('hex');
 
 function stubApp(
   hash: string,
-  { peer = '127.0.0.1', stores = {}, rateLimit }: { peer?: string; stores?: Record<string, unknown>; rateLimit?: (limit: number, name: string) => any } = {},
+  { peer = '127.0.0.1', stores = {}, rateLimit }: { peer?: string; stores?: Record<string, unknown>; rateLimit?: (limit: number, name: string) => express.RequestHandler } = {},
 ) {
   const deps: any = {
     express,
@@ -31,7 +31,7 @@ function stubApp(
     rateLimit: rateLimit ?? (() => (_req: any, _res: any, next: any) => next()),
     validateQuery,
     schemas,
-    setNoStore: () => {},
+    setNoStore: (res: any) => res.set('Cache-Control', 'no-store'),
     sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
     sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
     ErrorCodes: { NOT_FOUND: 'NOT_FOUND', FORBIDDEN: 'FORBIDDEN', AUTH_REQUIRED: 'AUTH_REQUIRED', INTERNAL_ERROR: 'INTERNAL_ERROR' },
@@ -72,6 +72,7 @@ describe('bot API gate (stub deps, no database)', () => {
   test('the right key from loopback works', async () => {
     const res = await request(stubApp(HASH)).get('/discord-links').set('x-festie-bot-key', KEY);
     assert.equal(res.status, 200);
+    assert.equal(res.headers['cache-control'], 'no-store');
     assert.deepEqual(res.body.data, { links: [{ discordId: '111111111111111111', sharePicks: true }] });
   });
 
