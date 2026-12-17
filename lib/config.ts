@@ -545,7 +545,7 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     DISCORD_REDIRECT_URI: overrides.DISCORD_REDIRECT_URI ?? process.env.DISCORD_REDIRECT_URI ?? '',
   };
   // The hex SHA-256 of the bot key. A malformed value reads as unset, so /api/v1/bot/* answers 404.
-  const botKeyHash = String(overrides.DISCORD_BOT_API_KEY_SHA256 ?? process.env.DISCORD_BOT_API_KEY_SHA256 ?? '').trim();
+  const botKeyHash = String(overrides.DISCORD_BOT_API_KEY_SHA256 ?? process.env.DISCORD_BOT_API_KEY_SHA256 ?? '').trim().toLowerCase();
 
   const result = {
     NODE_ENV: nodeEnv,

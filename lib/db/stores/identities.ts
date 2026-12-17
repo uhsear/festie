@@ -151,10 +151,17 @@ export function createIdentitiesStore(pool: Pool) {
       isPrivateEmail?: boolean;
       appleRefreshTokenEnc?: string | null;
     }): Promise<Identity> {
+      // Consent to share picks with the Discord bot belongs to one link, so a new Discord link starts with it off.
+      // One statement: the insert and the reset commit together, and a duplicate link (23505) resets nothing.
       const { rows } = await pool.query(
-        `INSERT INTO user_identities (user_id, provider, subject, email, email_verified, is_private_email, apple_refresh_token_enc)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING ${PUBLIC_COLUMNS}`,
+        `WITH created AS (
+           INSERT INTO user_identities (user_id, provider, subject, email, email_verified, is_private_email, apple_refresh_token_enc)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING ${PUBLIC_COLUMNS}
+         ), reset AS (
+           UPDATE users SET share_picks_discord = FALSE WHERE id = $1 AND $2 = 'discord' AND share_picks_discord
+         )
+         SELECT * FROM created`,
         [userId, provider, subject, email, emailVerified, isPrivateEmail, appleRefreshTokenEnc],
       );
       return toIdentity(rows[0]);

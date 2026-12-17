@@ -90,7 +90,8 @@ async function collectGdprData(
     };
   } catch (error) {
     log.warn('gdpr-export:partial-failure', { section: 'sharing', userId, error: (error as Error).message });
-    exportData.user.sharing = { publicSchedule: false, sharePicksDiscord: false, linksResetAt: null };
+    // null, not false: a failed read must not tell the user their consent is off when it may be on.
+    exportData.user.sharing = null;
   }
 
   // Get profiles for this user — use targeted query when available
@@ -174,11 +175,13 @@ async function collectGdprData(
     exportData.topicSubscriptions = results.filter(Boolean);
   }
 
-  // Linked Google and Apple accounts (T45). Never the encrypted Apple token.
+  // Linked Google, Apple and Discord accounts. Never the encrypted Apple token.
   try {
     const identities: Identity[] = await stores.identities.listByUser(userId);
+    // subject is the provider's id for the user; for Discord it is the id the bot API keys picks on.
     exportData.identities = identities.map((i) => ({
       provider: i.provider,
+      subject: i.subject,
       email: i.email,
       createdAt: i.createdAt,
       lastUsedAt: i.lastUsedAt,
@@ -578,6 +581,8 @@ export default function createAccountRoutes(deps: RouteDeps) {
         return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
       }
       invalidateUserCache();
+      // eslint-disable-next-line require-atomic-updates -- res is request-scoped
+      res.locals.auditDetail = { enabled };
       log.info('account:discord-sharing', { userId: req.user.userId, enabled });
       return sendSuccess(res, { enabled });
     } catch (error) {

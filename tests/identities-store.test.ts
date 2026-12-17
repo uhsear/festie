@@ -5,6 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createIdentitiesStore } from '../lib/db/stores/identities.js';
+import createUsersStore from '../lib/db/stores/users';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 // Needs the Docker test DB (port 5433, a *_test database) with migrations applied.
@@ -123,6 +124,78 @@ describe('identities store (database)', { skip }, () => {
   test('deleting the user cascades to its identities', async () => {
     await pool.query("DELETE FROM users WHERE id = 'idt-test-c'");
     assert.equal(await identities.findBySubject('google', 'idt-test-google-c'), null);
+  });
+
+  describe('Discord sharing consent', () => {
+    const shareFlag = async (id: string) =>
+      (await pool.query('SELECT share_picks_discord AS f FROM users WHERE id = $1', [id])).rows[0].f;
+    const users = () => createUsersStore(pool, { toISOString: (v: any) => (v ? new Date(v).toISOString() : null) });
+    const setFlag = (id: string, v: boolean) => pool.query('UPDATE users SET share_picks_discord = $2 WHERE id = $1', [id, v]);
+
+    test('creating a Discord identity resets a stale sharing flag, so consent is per link', async () => {
+      await mkUser('idt-test-share-a', null);
+      await setFlag('idt-test-share-a', true);
+      await identities.create({ userId: 'idt-test-share-a', provider: 'discord', subject: 'idt-test-dc-1' });
+      assert.equal(await shareFlag('idt-test-share-a'), false);
+    });
+
+    test('creating a Google identity leaves the sharing flag alone', async () => {
+      await mkUser('idt-test-share-b', null);
+      await setFlag('idt-test-share-b', true);
+      await identities.create({ userId: 'idt-test-share-b', provider: 'google', subject: 'idt-test-g-1' });
+      assert.equal(await shareFlag('idt-test-share-b'), true);
+    });
+
+    test('a duplicate Discord link raises 23505 and does not touch the flag', async () => {
+      await mkUser('idt-test-share-c', null);
+      await mkUser('idt-test-share-d', null);
+      await identities.create({ userId: 'idt-test-share-c', provider: 'discord', subject: 'idt-test-dc-2' });
+      await setFlag('idt-test-share-d', true);
+      await assert.rejects(
+        identities.create({ userId: 'idt-test-share-d', provider: 'discord', subject: 'idt-test-dc-2' }),
+        (err: any) => err.code === '23505',
+      );
+      assert.equal(await shareFlag('idt-test-share-d'), true);
+    });
+
+    test('setDiscordSharing needs a Discord identity to turn on, and turns off without one', async () => {
+      await mkUser('idt-test-share-e', null);
+      assert.equal(await users().setDiscordSharing('idt-test-share-e', true), false);
+      assert.equal(await shareFlag('idt-test-share-e'), false);
+      await identities.create({ userId: 'idt-test-share-e', provider: 'discord', subject: 'idt-test-dc-3' });
+      assert.equal(await users().setDiscordSharing('idt-test-share-e', true), true);
+      assert.equal(await shareFlag('idt-test-share-e'), true);
+      assert.equal(await users().setDiscordSharing('idt-test-share-e', false), true);
+      assert.equal(await shareFlag('idt-test-share-e'), false);
+      assert.equal(await users().setDiscordSharing('idt-test-share-missing', false), false);
+    });
+
+    test('an enable that waits on a concurrent unlink writes nothing once the unlink commits', async () => {
+      await mkUser('idt-test-share-f', null);
+      await identities.create({ userId: 'idt-test-share-f', provider: 'discord', subject: 'idt-test-dc-4' });
+      const unlink = await pool.connect();
+      try {
+        // The same steps as DELETE /identities/discord: lock the users row, delete the identity, clear the flag.
+        await unlink.query('BEGIN');
+        await identities.countSignInMethods(unlink as any, 'idt-test-share-f');
+        await identities.deleteForUser('idt-test-share-f', 'discord', unlink as any);
+        await unlink.query('UPDATE users SET share_picks_discord = FALSE WHERE id = $1', ['idt-test-share-f']);
+        const { rows: [{ pid }] } = await unlink.query('SELECT pg_backend_pid() AS pid');
+        const enable = users().setDiscordSharing('idt-test-share-f', true);
+        // Commit only once the enable is blocked behind the unlink's row lock, so the test cannot pass without the race.
+        let waiting = 0;
+        while (waiting === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          const res = await pool.query('SELECT count(*)::int AS n FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid]);
+          waiting = res.rows[0].n;
+        }
+        await unlink.query('COMMIT');
+        assert.equal(await enable, false);
+      } finally {
+        unlink.release();
+      }
+      assert.equal(await shareFlag('idt-test-share-f'), false);
+    });
   });
 
   test('takeState returns the payload once, then null', async () => {

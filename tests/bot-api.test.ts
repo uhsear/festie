@@ -291,6 +291,20 @@ describe('bot API picks and Discord share toggle (database)', { concurrency: 1, 
     assert.deepEqual((await get()).body.data, { enabled: false });
   });
 
+  test('the share toggle writes an audit row that says which way it went', async () => {
+    const s = await boot();
+    const u = await user(s, 'au-user', D);
+    const put = (enabled: boolean) => mutate(s.request.put('/api/v1/account/discord-sharing').set('x-user-token', u.token)).send({ enabled });
+    assert.equal((await put(true)).status, 200);
+    assert.equal((await put(false)).status, 200);
+    let rows: any[] = [];
+    for (let i = 0; i < 40 && rows.length < 2; i++) {
+      rows = (await pool.query("SELECT details_json::jsonb AS d FROM audit_log WHERE actor_id = $1 AND details_json::jsonb ? 'enabled' ORDER BY created_at", [u.id])).rows;
+      if (rows.length < 2) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.deepEqual(rows.map((r) => r.d), [{ enabled: true }, { enabled: false }]);
+  });
+
   test('stop-sharing clears the flag; GET /account/sharing and the data export include sharePicksDiscord', async () => {
     const s = await boot();
     const u = await user(s, 'ss-user', A, { share: true });

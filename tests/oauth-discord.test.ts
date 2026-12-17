@@ -888,7 +888,8 @@ describe('Discord sign-in: provider dispatch and config', { skip, concurrency: 1
 
     const hash = crypto.createHash('sha256').update('bot-key').digest('hex');
     assert.equal(loadConfig({ ...base, DISCORD_BOT_API_KEY_SHA256: hash }).DISCORD_BOT_API_KEY_SHA256, hash);
-    for (const bad of ['', 'abc', hash.toUpperCase(), `${hash}0`, 'z'.repeat(64)]) {
+    assert.equal(loadConfig({ ...base, DISCORD_BOT_API_KEY_SHA256: ` ${hash.toUpperCase()} ` }).DISCORD_BOT_API_KEY_SHA256, hash, 'an uppercase digest (PowerShell Get-FileHash) is lowercased');
+    for (const bad of ['', 'abc', `${hash}0`, 'z'.repeat(64)]) {
       assert.equal(loadConfig({ ...base, DISCORD_BOT_API_KEY_SHA256: bad }).DISCORD_BOT_API_KEY_SHA256, '', `bad hash ${bad.slice(0, 8)}`);
     }
   });
