@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ACCOUNT_REACTIVATED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
+import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
@@ -22,10 +22,9 @@ import {
   googleCredential,
   loadAppleAuthentication,
 } from '../lib/nativeProviders';
-import { discordLogin } from '../lib/discordAuth';
+import { discordLogin, discordSignInVisible } from '../lib/discordAuth';
+import { afterSignedIn } from '../lib/afterSignedIn';
 import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
-import { getPendingInvite } from '../lib/pendingInvite';
-import { setReturnTo } from '../lib/returnTo';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 
@@ -127,7 +126,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
   const providers = availableProviders(cfg, platform).filter((p) => {
     if (only && !only.includes(p)) return false;
     // Discord signs in through an in-app browser session and needs no native module. Link and reauth have their own rows.
-    if (p === 'discord') return mode === 'signin' && discordOk;
+    if (p === 'discord') return discordSignInVisible(mode, platform, discordOk, appleOk);
     if (p === 'apple') return appleOk && apple != null;
     // App Store 4.8: Google on iOS only appears beside a working Apple button.
     return googleAvailable() && (platform !== 'ios' || appleOk);
@@ -170,12 +169,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
       router.push({ pathname: '/(auth)/complete-signup', params: { k: stashPendingSignup(result, viaDiscord) } });
       return;
     }
-    if (result.reactivated) useUIStore.getState().showToast(ACCOUNT_REACTIVATED_MESSAGE, { kind: 'success' });
-    const invite = getPendingInvite();
-    if (invite) {
-      setReturnTo(null);
-      router.replace(`/join/${invite}`);
-    }
+    afterSignedIn(result.reactivated, (href) => router.replace(href));
   };
 
   const runDiscord = async () => {

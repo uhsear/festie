@@ -1,6 +1,7 @@
 import { useAuthStore } from '@festie/shared/stores';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import {
+  getProviders,
   isApiClientError,
   mapErrorToUserMessage,
   redeemDiscordCode,
@@ -8,15 +9,36 @@ import {
 } from '@festie/shared/services';
 import { createDiscordLinkTicket } from '@festie/shared/services/discordSharing';
 import type { ProviderSignInResult, ProviderSignupPayload } from '@festie/shared/types';
-import { discordSignIn } from './nativeProviders';
+import { appleAvailable, discordSignIn } from './nativeProviders';
+
+// Own keys only: a festie:// link can carry any string as the error, and 'constructor' must not read as copy.
+const knownErrorCopy = (code: string | undefined): string | undefined =>
+  code !== undefined && Object.hasOwn(DISCORD_MOBILE_COPY.errors, code) ? DISCORD_MOBILE_COPY.errors[code] : undefined;
 
 /** Words for a Discord flow error code (from the redirect or from /redeem). */
 export function discordErrorMessage(code: string | undefined): string {
-  return (code && DISCORD_MOBILE_COPY.errors[code]) || DISCORD_MOBILE_COPY.failed;
+  return knownErrorCopy(code) ?? DISCORD_MOBILE_COPY.failed;
 }
 
 const failureMessage = (err: unknown) =>
-  (isApiClientError(err) && err.code && DISCORD_MOBILE_COPY.errors[err.code]) || mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.failed);
+  (isApiClientError(err) ? knownErrorCopy(err.code) : undefined) ?? mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.failed);
+
+/** The server offers Discord only when its OAuth is configured. A failed read throws, so the caller shows the network message. */
+export async function discordOffered(): Promise<boolean> {
+  return (await getProviders()).discord != null;
+}
+
+/** Why a /discord/<action> link cannot start, as user copy, or null when it can. Sign-in on iOS needs Sign in with Apple beside it (App Store 4.8), as the buttons do. */
+export async function discordStartBlock(action: 'signin' | 'link', platform: string): Promise<string | null> {
+  if (!(await discordOffered())) return action === 'link' ? DISCORD_MOBILE_COPY.linkUnavailable : DISCORD_MOBILE_COPY.unavailable;
+  if (action === 'signin' && platform === 'ios' && !(await appleAvailable())) return DISCORD_MOBILE_COPY.unavailable;
+  return null;
+}
+
+/** App Store 4.8: on iOS a third-party sign-in only appears beside a working Sign in with Apple button. */
+export function discordSignInVisible(mode: 'signin' | 'link' | 'reauth', platform: string, discordOk: boolean, appleOk: boolean): boolean {
+  return mode === 'signin' && discordOk && (platform !== 'ios' || appleOk);
+}
 
 export type DiscordLoginOutcome =
   | { kind: 'cancelled' }

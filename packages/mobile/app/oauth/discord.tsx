@@ -5,6 +5,7 @@ import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy'
 import { useUIStore } from '@festie/shared/stores';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { discordErrorMessage, redeemDiscordLogin } from '../../lib/discordAuth';
+import { afterSignedIn } from '../../lib/afterSignedIn';
 import { discordFlow } from '../../lib/nativeProviders';
 import { makeStyles } from '../../hooks/useTokens';
 
@@ -45,6 +46,8 @@ export default function DiscordRedirectScreen() {
         return;
       }
       if (outcome.kind === 'error') useUIStore.getState().showToast(outcome.message, { kind: 'error' });
+      // A guest who came through an invite link finishes that join instead of going back.
+      if (outcome.kind === 'signed-in' && afterSignedIn(outcome.reactivated, (href) => router.replace(href))) return;
       leave();
     });
   }, [code, error, router]);

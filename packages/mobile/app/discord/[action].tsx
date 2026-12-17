@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
@@ -8,7 +8,8 @@ import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import Button from '../../components/Button';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { useReauthPrompt } from '../../components/admin';
-import { discordLink, discordLogin } from '../../lib/discordAuth';
+import { discordLink, discordLogin, discordStartBlock } from '../../lib/discordAuth';
+import { afterSignedIn } from '../../lib/afterSignedIn';
 import { onHydrated } from '../../lib/hydrationGate';
 import { requestDiscordConsent } from '../../lib/discordConsent';
 import { setReturnTo } from '../../lib/returnTo';
@@ -55,6 +56,12 @@ export default function DiscordActionScreen() {
     started.current = true;
     void (async () => {
       try {
+        // Discord is hidden elsewhere when the server does not offer it (or iOS lacks Apple); starting anyway would open a raw 404 in the browser session.
+        const blocked = await discordStartBlock(action, Platform.OS);
+        if (blocked) {
+          setError(blocked);
+          return;
+        }
         if (action === 'signin') {
           const outcome = await discordLogin();
           if (outcome.kind === 'needs-signup') {
@@ -62,6 +69,7 @@ export default function DiscordActionScreen() {
             return;
           }
           if (outcome.kind === 'error') setError(outcome.message);
+          else if (outcome.kind === 'signed-in') afterSignedIn(outcome.reactivated, (href) => router.replace(href));
           else if (outcome.kind === 'cancelled') router.replace('/');
           return;
         }
@@ -95,7 +103,7 @@ export default function DiscordActionScreen() {
           <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {error}
           </Text>
-          <Button label={PROVIDER_COPY.tryAgain} variant="secondary" onPress={() => router.replace('/')} />
+          <Button label={DISCORD_MOBILE_COPY.goHome} variant="secondary" onPress={() => router.replace('/')} />
         </>
       ) : null}
       {reauthDialog}
