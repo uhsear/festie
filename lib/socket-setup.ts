@@ -17,6 +17,11 @@ import type { EmitterStores } from './emitter.js';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { duplicateClient } from './redis.js';
 
+// Pub/sub ignores the Redis db index, so environments sharing a server need distinct keys. Db 0 keeps the legacy key.
+function socketAdapterKey(db?: number): string {
+  return db ? `fp-sio-db${db}` : 'fp-sio';
+}
+
 /** The slice of the app context that Socket.IO setup reads. */
 interface SocketSetupContext {
   config: AppConfig;
@@ -145,7 +150,7 @@ function configureSocketIO(app: Application, ctx: SocketSetupContext | AppContex
         log.warn('socket.io redis pub client error', { error: err?.message, code: err?.code });
       });
       const subClient = duplicateClient(redis);
-      io.adapter(createAdapter(pubClient, subClient, { key: 'fp-sio' }));
+      io.adapter(createAdapter(pubClient, subClient, { key: socketAdapterKey(redis.options.db) }));
       log.info('socket.io redis adapter attached');
     } catch (err) {
       log.warn('socket.io redis adapter failed, using in-memory', { error: (err as Error).message });
@@ -179,4 +184,4 @@ function configureSocketIO(app: Application, ctx: SocketSetupContext | AppContex
   return { server, io, emitter, notificationService };
 }
 
-export { configureSocketIO };
+export { configureSocketIO, socketAdapterKey };
