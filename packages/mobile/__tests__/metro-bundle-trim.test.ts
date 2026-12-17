@@ -47,12 +47,12 @@ describe('metro bundle trims', () => {
     expect(offenders(/\b(SvgCss|SvgCssUri|SvgWithCss|SvgWithCssUri|LocalSvg|WithLocalSvg|inlineStyles)\b|react-native-svg\/css/)).toEqual([]);
   });
 
-  it('QR codes carry no logo, which would load react-native-svg/css LocalSvg', () => {
+  it('QR codes carry no logo* prop (logoSVG loads react-native-svg/css LocalSvg) and no prop spread', () => {
     const qrFiles = files.filter((f) => f.text.includes('react-native-qrcode-svg'));
     expect(qrFiles.length).toBeGreaterThan(0);
     for (const f of qrFiles) {
       for (const tag of f.text.matchAll(/<QRCode\b[\s\S]*?\/>/g)) {
-        expect(tag[0], f.name).not.toMatch(/\b(logo|logoSize|logoBackgroundColor)\b/);
+        expect(tag[0], f.name).not.toMatch(/\blogo\w*|\{\.\.\./);
       }
     }
   });

@@ -35,7 +35,8 @@ config.resolver.nodeModulesPaths = [
 //  - '@expo/vector-icons' resolves to shims/ioniconsOnly.js. The app only imports
 //    Ionicons, so the other icon fonts stay out of the bundle (all platforms).
 //  - react-native-svg needs css-tree and css-select only for SvgCss, LocalSvg and
-//    inlineStyles. The app uses SvgXml and plain <Svg> shapes.
+//    inlineStyles. The app uses SvgXml and plain <Svg> shapes. QRCode renders
+//    LocalSvg when given a logoSVG prop, so QR codes must not take one.
 //  - The Sentry browser replay and feedback packages, and the server-only
 //    modules of @sentry/core, are never called by @sentry/react-native. These
 //    rules mirror the resolver helpers in @sentry/react-native/metro, which test
