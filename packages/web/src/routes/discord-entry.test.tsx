@@ -1,13 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useAuthStore } from '@festie/shared';
 import { renderWithQueryClient } from '../test-utils';
 
+const mockNavigate = vi.fn().mockResolvedValue(undefined);
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mockNavigate,
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
 let signedIn = false;
 vi.mock('./auth-guard', () => ({ authReady: () => Promise.resolve(), isAuthenticated: () => signedIn }));
+const mockProviders = vi.fn();
+vi.mock('@festie/shared/services/oauth', () => ({ getProviders: () => mockProviders() }));
 const mockGo = vi.fn();
 const mockStartLink = vi.fn();
 vi.mock('../lib/discord', () => ({
@@ -23,9 +28,14 @@ vi.mock('../components/layout/RouteErrorBoundary', () => ({
 
 import { DiscordLinkPage, DiscordSigninPage } from './discord-entry';
 
+const mockCheckSession = vi.fn();
+
 beforeEach(() => {
   vi.clearAllMocks();
   signedIn = false;
+  mockProviders.mockResolvedValue({ google: null, apple: null, discord: {} });
+  mockCheckSession.mockResolvedValue(true);
+  useAuthStore.setState({ sessionChecked: true, checkSession: mockCheckSession });
 });
 
 describe('/discord/signin', () => {
@@ -33,6 +43,52 @@ describe('/discord/signin', () => {
     renderWithQueryClient(<DiscordSigninPage />);
     await waitFor(() => expect(mockGo).toHaveBeenCalledWith('login'));
     expect(mockGo).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a friendly message, and never navigates, while Discord is off', async () => {
+    mockProviders.mockResolvedValue({ google: null, apple: null, discord: null });
+    renderWithQueryClient(<DiscordSigninPage />);
+    expect(await screen.findByText(/Discord sign-in is not available yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/login');
+    expect(mockGo).not.toHaveBeenCalled();
+  });
+
+  it('treats an older server with no discord key as off', async () => {
+    mockProviders.mockResolvedValue({ google: null, apple: null });
+    renderWithQueryClient(<DiscordSigninPage />);
+    expect(await screen.findByText(/Discord sign-in is not available yet/)).toBeInTheDocument();
+    expect(mockGo).not.toHaveBeenCalled();
+  });
+
+  it('waits for the providers answer before starting Discord', async () => {
+    let resolve: (v: unknown) => void = () => {};
+    mockProviders.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderWithQueryClient(<DiscordSigninPage />);
+    await screen.findByText('Taking you to Discord…');
+    expect(mockGo).not.toHaveBeenCalled();
+    resolve({ google: null, apple: null, discord: {} });
+    await waitFor(() => expect(mockGo).toHaveBeenCalledWith('login'));
+  });
+
+  it('offers a retry when the providers call fails, then starts once it works', async () => {
+    mockProviders.mockRejectedValueOnce(new Error('offline'));
+    renderWithQueryClient(<DiscordSigninPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mockGo).toHaveBeenCalledWith('login'));
+    expect(mockGo).toHaveBeenCalledTimes(1);
+  });
+
+  it('probes the session of a persisted user and starts Discord when the cookie is dead', async () => {
+    signedIn = true;
+    useAuthStore.setState({ sessionChecked: false });
+    mockCheckSession.mockImplementation(async () => {
+      signedIn = false;
+      return false;
+    });
+    renderWithQueryClient(<DiscordSigninPage />);
+    await waitFor(() => expect(mockGo).toHaveBeenCalledWith('login'));
+    expect(mockCheckSession).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("You're signed in")).not.toBeInTheDocument();
   });
 
   it("says You're signed in, and does not start Discord, for a signed-in user", async () => {
@@ -45,6 +101,31 @@ describe('/discord/signin', () => {
 });
 
 describe('/discord/link', () => {
+  beforeEach(() => {
+    signedIn = true;
+  });
+
+  it('shows a friendly message, and does not start or offer the link button, while Discord is off', async () => {
+    mockProviders.mockResolvedValue({ google: null, apple: null, discord: null });
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    renderWithQueryClient(<DiscordLinkPage />);
+    expect(await screen.findByText(/Discord sign-in is not available yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Link Discord' })).not.toBeInTheDocument();
+    expect(mockStartLink).not.toHaveBeenCalled();
+  });
+
+  it('sends a persisted user with a dead session to sign in instead of failing with 401s', async () => {
+    useAuthStore.setState({ sessionChecked: false });
+    mockCheckSession.mockImplementation(async () => {
+      signedIn = false;
+      return false;
+    });
+    mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
+    renderWithQueryClient(<DiscordLinkPage />);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/discord/link' }, replace: true }));
+    expect(mockStartLink).not.toHaveBeenCalled();
+  });
+
   it('starts the link flow once the sign-in methods load', async () => {
     mockIdentities.mockReturnValue({ data: { hasPassword: true, identities: [] } });
     mockStartLink.mockResolvedValue(true);
