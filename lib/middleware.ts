@@ -368,25 +368,31 @@ function configureMiddleware(app: Application, ctx: AppContext) {
       js: 'text/javascript; charset=utf-8',
       css: 'text/css; charset=utf-8',
     };
-    const assetsDir = path.join(reactDistDir, 'assets');
-    app.use('/assets', async (req: Request, res: Response, next: NextFunction) => {
+    const serveBrotli = express.static(path.join(reactDistDir, 'assets'), {
+      maxAge: '1y',
+      immutable: true,
+      dotfiles: 'deny',
+      index: false,
+    });
+    app.use('/assets', (req: Request, res: Response, next: NextFunction) => {
       const contentType = PRECOMPRESSED_TYPES[/^\/[\w.-]+\.(js|css)$/.exec(req.path)?.[1] ?? ''];
       const readOnly = req.method === 'GET' || req.method === 'HEAD';
       if (!readOnly || !contentType || req.headers.range || req.acceptsEncodings('br') !== 'br') {
         next();
         return;
       }
-      try {
-        await fs.promises.access(path.join(assetsDir, `${req.path}.br`));
-      } catch {
-        next();
-        return;
-      }
+      const originalUrl = req.url;
       req.url = `${req.path}.br${req.url.slice(req.path.length)}`;
       res.setHeader('Content-Type', contentType);
       res.setHeader('Content-Encoding', 'br');
       res.vary('Accept-Encoding');
-      next();
+      // No .br on disk: undo the rewrite and let the plain handler and compression middleware answer.
+      serveBrotli(req, res, (err?: unknown) => {
+        req.url = originalUrl;
+        res.removeHeader('Content-Type');
+        res.removeHeader('Content-Encoding');
+        next(err);
+      });
     });
     app.use(
       express.static(reactDistDir, {
