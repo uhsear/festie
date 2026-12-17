@@ -13,6 +13,7 @@
 import type { Request, Response, Router } from 'express';
 import { withTransaction } from '../lib/db/connection';
 import type { Identity, IdentityProvider } from '../lib/db/stores/identities';
+import { publicIdentity } from '../lib/auth/identity-helpers';
 import { revokeAppleToken } from '../lib/oauth/revoke-user';
 import { acceptProviderToken, OAUTH_MESSAGES, ProviderRejection } from '../lib/oauth/accept';
 import type {} from '../lib/types';
@@ -23,14 +24,6 @@ const MESSAGES = {
   LAST_SIGN_IN_METHOD: 'Add another way to sign in before you remove this one.',
   PASSWORD_ALREADY_SET: 'You already have a password. Use Change password instead.',
 } as const;
-
-/** The public shape of a linked identity: no subject, no token. */
-export const publicIdentity = (i: Identity) => ({
-  provider: i.provider,
-  email: i.email,
-  isPrivateEmail: i.isPrivateEmail,
-  createdAt: i.createdAt,
-});
 
 // Thrown inside the unlink transaction so the delete rolls back.
 class LastSignInMethod extends Error {}

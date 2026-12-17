@@ -18,7 +18,7 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response, Router } from 'express';
 import { REAUTH_WINDOW_MS } from '../lib/app-context/session';
-import { createIdentityHelpers } from '../lib/auth/identity-helpers';
+import { createIdentityHelpers, publicIdentity, type PendingSignup } from '../lib/auth/identity-helpers';
 import { finishSignIn } from '../lib/auth/sign-in';
 import { isAllowedName } from '../lib/helpers/name-filter';
 import { parseCookies } from '../lib/helpers/sanitize';
@@ -32,8 +32,6 @@ import {
 } from '../lib/oauth/discord';
 import { OAUTH_MESSAGES, isProviderEnabled } from '../lib/oauth/accept';
 import { sha256hex } from '../lib/oauth/verify';
-import type { PendingSignup } from './oauth';
-import { publicIdentity } from './identities';
 import type { RouteDeps } from '../lib/types';
 
 const FLOW_COOKIE = 'festie_discord_flow';

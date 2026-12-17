@@ -7,7 +7,30 @@
  */
 
 import crypto from 'crypto';
+import type { Identity, IdentityProvider } from '../db/stores/identities';
 import { usernameTaken } from './sign-in';
+
+/** The public shape of a linked identity: no subject, no token. */
+export const publicIdentity = (i: Identity) => ({
+  provider: i.provider,
+  email: i.email,
+  isPrivateEmail: i.isPrivateEmail,
+  createdAt: i.createdAt,
+});
+
+export interface PendingSignup {
+  provider: IdentityProvider;
+  subject: string;
+  email: string | null;
+  emailVerified: boolean;
+  isPrivateEmail: boolean;
+  appleRefreshTokenEnc: string | null;
+  name: string | null;
+  /** Discord only: the CDN avatar URL to import once the account exists. */
+  avatarUrl?: string | null;
+  /** The anonymous ?ref= of the Discord flow; /oauth/complete counts it when the body has none. */
+  ref?: string;
+}
 
 /** A username suggestion only: the given name, else the email local part. */
 function usernameBase(name: string | null, email: string | null): string {

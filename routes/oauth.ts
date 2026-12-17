@@ -26,7 +26,7 @@ import {
   USERNAME_RULE_MESSAGE,
 } from '../lib/auth/sign-in';
 import { importDiscordAvatar } from '../lib/auth/avatar-commit';
-import { createIdentityHelpers } from '../lib/auth/identity-helpers';
+import { createIdentityHelpers, type PendingSignup } from '../lib/auth/identity-helpers';
 import { acceptProviderToken, isProviderEnabled, OAUTH_MESSAGES, ProviderRejection } from '../lib/oauth/accept';
 import { sha256hex } from '../lib/oauth/verify';
 import { isAllowedName } from '../lib/helpers/name-filter';
@@ -35,20 +35,6 @@ import type { RouteDeps } from '../lib/types';
 
 const NONCE_TTL_SECONDS = 600;
 const SIGNUP_TTL_SECONDS = 900;
-
-export interface PendingSignup {
-  provider: IdentityProvider;
-  subject: string;
-  email: string | null;
-  emailVerified: boolean;
-  isPrivateEmail: boolean;
-  appleRefreshTokenEnc: string | null;
-  name: string | null;
-  /** Discord only: the CDN avatar URL to import once the account exists. */
-  avatarUrl?: string | null;
-  /** The anonymous ?ref= of the Discord flow; /oauth/complete counts it when the body has none. */
-  ref?: string;
-}
 
 /** The public client settings of each configured provider; never a key or secret. */
 function publicProviders(config: any) {
