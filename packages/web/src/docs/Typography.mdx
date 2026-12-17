@@ -160,15 +160,15 @@ export function LetterSpacingDemo({ name, value }) {
         {label}
       </div>
       <div style={{
-        fontFamily: name === 'display'
-          ? "'Syncopate', sans-serif"
+        fontFamily: name === 'display' || name === 'displaySmall'
+          ? fontFamily.displayWeb
           : "'Space Grotesk', system-ui, sans-serif",
-        fontSize: name === 'display' ? 20 : 16,
+        fontSize: name === 'display' || name === 'displaySmall' ? 20 : 16,
         letterSpacing: `${value}em`,
         color: '#eaeaf2',
         textTransform: name === 'caps' ? 'uppercase' : 'none',
       }}>
-        {name === 'display' ? 'FESTIVAL 2026' : name === 'caps' ? 'CREW NAME' : 'Body text example'}
+        {name === 'display' || name === 'displaySmall' ? 'FESTIVAL 2026' : name === 'caps' ? 'CREW NAME' : 'Body text example'}
       </div>
     </div>
   );
@@ -184,14 +184,19 @@ export function LetterSpacingDemo({ name, value }) {
 
 | Token | CSS Custom Property | Usage |
 |-------|-------------------|-------|
-| `fontFamily.body` | `--font-body` | All body text, UI labels |
-| `fontFamily.display` | `--font-display` | Headlines, festival names |
-| `fontSize.10` | `--text-10` | Tiny labels, badges |
-| `fontSize.12` | `--text-12` | Captions, metadata |
-| `fontSize.14` | `--text-14` | Default body text |
-| `fontSize.16` | `--text-16` | Emphasized body |
-| `fontSize.18` | `--text-18` | Subheadings |
-| `fontSize.20` | `--text-20` | Section titles |
-| `fontSize.24` | `--text-24` | Page headings |
-| `fontSize.32` | `--text-32` | Hero text |
-| `fontSize.48` | `--text-48` | Display / splash |
+| `fontFamily.body` | `--font-family-body` | All body text, UI labels |
+| `fontFamily.display` (web uses `fontFamily.displayWeb`) | `--font-family-display` | Headlines, festival names |
+| `fontSize.10` | `--font-size-10` | Tiny labels, badges |
+| `fontSize.12` | `--font-size-12` | Captions, metadata |
+| `fontSize.14` | `--font-size-14` | Default body text |
+| `fontSize.16` | `--font-size-16` | Emphasized body |
+| `fontSize.18` | `--font-size-18` | Subheadings |
+| `fontSize.20` | `--font-size-20` | Section titles |
+| `fontSize.24` | `--font-size-24` | Page headings |
+| `fontSize.32` | `--font-size-32` | Hero text |
+| `fontSize.48` | `--font-size-48` | Display / splash |
+| `letterSpacing.display` | `--letter-spacing-display` | Clash Display at 48px and above |
+| `letterSpacing.displaySmall` | `--letter-spacing-display-small` | Clash Display below 48px (24px and 32px roles) |
+| `letterSpacing.caps` | `--letter-spacing-caps` | Uppercase labels |
+| `letterSpacing.body` | `--letter-spacing-body` | Body text |
+| `wordSpacing.display` | `--word-spacing-display` | Display headings (CSS only) |

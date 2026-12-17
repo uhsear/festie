@@ -60,9 +60,6 @@ const SECRET_FILE_NAMES = Object.freeze([
   { kind: 'saved test session', pattern: /(?:^|\/)tests\/e2e\/\.auth\// },
 ]);
 
-// Already tracked on purpose: the Firebase client config is a public key by design, so edits stay allowed.
-const TRACKED_SECRET_NAME_EXCEPTIONS = Object.freeze(['packages/mobile/google-services.json']);
-
 /** The kinds of secret in one line of text. Never returns the matched text. */
 export function findSecretKinds(text, file = '') {
   if (SECRET_ALLOW_PATTERN.test(text)) return [];
@@ -74,7 +71,6 @@ export function findSecretKinds(text, file = '') {
 
 /** The kinds of secret a file NAME implies. */
 export function findFileKinds(path) {
-  if (TRACKED_SECRET_NAME_EXCEPTIONS.includes(path)) return [];
   return SECRET_FILE_NAMES.filter(({ pattern }) => pattern.test(path)).map(({ kind }) => kind);
 }
 

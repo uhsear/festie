@@ -148,7 +148,7 @@ test('the allow marker needs a trailing comment with a reason', () => {
 });
 
 test('mirrors the gitignored secret file names', () => {
-  for (const name of ['a/server.key', 'svc-service-account-prod.json', 'a/festie-deploy.json', 'ios/GoogleService-Info.plist', 'other/google-services.json', 'a/play-store-key.json']) {
+  for (const name of ['a/server.key', 'svc-service-account-prod.json', 'a/festie-deploy.json', 'ios/GoogleService-Info.plist', 'other/google-services.json', 'packages/mobile/google-services.json', 'a/play-store-key.json']) {
     stage(name, 'x\n');
     const { code, out } = run();
     assert.equal(code, 1, name);
@@ -157,20 +157,12 @@ test('mirrors the gitignored secret file names', () => {
   }
 });
 
-test('the tracked Firebase client config may still be modified', () => {
-  const name = 'packages/mobile/google-services.json';
-  git('rm', '-q', '--cached', '-f', 'src/uri.txt');
-  stage(name, '{"a":1}\n');
-  git('commit', '-q', '-m', 'Track client config');
-  stage(name, '{"a":2}\n');
-  assert.equal(run().code, 0);
-});
-
 test('--all scans tracked files and reports clean and dirty trees', () => {
   const all = () => {
     const result = spawnSync(process.execPath, [SCRIPT, '--all'], { cwd: repo, encoding: 'utf8' });
     return { code: result.status, out: result.stdout + result.stderr };
   };
+  git('rm', '-q', '--cached', '-f', 'src/uri.txt');
   git('commit', '-q', '-m', 'Commit staged', '--allow-empty');
   assert.equal(all().code, 0);
   stage('src/leak-all.txt', `${fixtures['AWS access key']}\n`);

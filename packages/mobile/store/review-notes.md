@@ -10,7 +10,7 @@ SIGN-IN
 
 LIVE SCREENS, WIDGET AND LIVE ACTIVITY
 - Now & Next, the Home Screen widget and the Live Activity show the user's current or next picked set. They are active from about an hour before the user's first pick to shortly after the last. Outside that window the widget is blank and the Live Activity is not shown.
-- The demo account has picks on the festival named in the line at the top of these notes, so these screens have content on those dates.
+- The demo account has picks on the festival and dates given in App Review Information, so these screens have content on those dates.
 - Festival Wrap unlocks when the festival ends. Before that it shows a pending message.
 
 CREW LOCATION SHARING

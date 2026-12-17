@@ -31,7 +31,7 @@ Not collected: contacts, health, payment card or bank data, browsing history, se
 Customer Support stays unticked. More, then Contact support, opens the user's own mail app with a pre-filled message. It is infrequent and user-initiated, so Apple's optional-disclosure exemption applies. Do not tick it.
 Crash Data is not linked: the mobile Sentry SDK sets no user. Server error reports for app requests carry the user ID, so they sit under Other Diagnostic Data (linked). Over-declaring Crash Data as linked would also be safe.
 Product Interaction is the security log of `lib/audit-middleware.ts`: it records every change a signed-in user makes, with IP address and user agent, for 90 days. It is not analytics, but declare it in App Privacy as linked, App Functionality. Never tick Tracking, Third-Party Advertising, Developer's Advertising or Product Personalization for any type.
-Apple and Play differ on purpose: Apple's App Functionality covers crash and performance diagnostics, so the Apple rows do not repeat the Analytics purpose that the Play rows carry. Do not copy purposes across stores.
+Apple and Play differ on purpose: Apple's App Functionality covers crash and performance diagnostics, so the Apple rows do not repeat the Analytics purpose that the Play rows carry. The one exception is Other User Content, which adds Analytics for the aggregate pick counts that admins and verified organizers see. The manifest in `app.json` declares App Functionality only for that type. Do not copy other purposes across stores.
 The camera scans a plan QR code and keeps nothing (`packages/mobile/components/PlanQRScan.tsx`), so it needs no row.
 Apple has no date-of-birth type. Owner choice recorded here: declare it under Other Data Types.
 
@@ -86,7 +86,7 @@ This table compares the `app.json` manifest with the code. `app.json` now declar
 | Performance Data (not linked, App Functionality) | Yes | missing |
 | Product Interaction (linked, App Functionality) | Yes | wrong: unlinked, Analytics |
 
-Build 37 (1.6.0) shipped the older manifest. Apple does not reject a build because the manifest differs from the App Privacy answers, so answer the console from the Apple table above. Native builds from 1.7.0 on ship the corrected manifest and the `1C8F.1` reason on the UserDefaults entry, because the widget extension reads and writes an app-group `UserDefaults` suite.
+Build 37 (1.6.0) shipped the older manifest. Apple does not reject a build because the manifest differs from the App Privacy answers, so answer the console from the Apple table above. Build 38 first shipped the corrected manifest and the `1C8F.1` reason on the UserDefaults entry, because the widget extension reads and writes an app-group `UserDefaults` suite.
 
 Tracking stays `false`. The accessed-API list (UserDefaults `CA92.1` and `1C8F.1`, FileTimestamp `C617.1`, DiskSpace `E174.1`) is out of scope here.
 
@@ -94,7 +94,7 @@ Tracking stays `false`. The accessed-API list (UserDefaults `CA92.1` and `1C8F.1
 
 Sign in with Discord adds no new data type. The Discord account ID is a User ID, the verified email is an Email Address, and the avatar is a Photo. All three types are already declared, so `app.json` needs no new entry.
 
-The open question is Play "Shared" for Other user-generated content. Picks reach the party favors Discord server only when the user turns on Share my picks in Discord, and only when someone runs `/clash`. Any server member runs `/clash`, not the person whose picks are posted, so "the user starts the sharing" is not the reason. The recommended answer stays Shared: No, based on Play's prominent disclosure and consent exemption: the consent modal (plan 6.6) names who can see the picks, and the user must tap Allow. Linking Discord also gives the user the visible `festie` role, and `/clash` errors show members whether a person linked. Mark this "confirm in console". The owner or counsel makes the final call. If the owner answers Yes, set Shared to Yes for that row and name Discord as the recipient. Apple has no sharing column, so the Apple rows need only the text above.
+The open question is Play "Shared" for Other user-generated content. Picks reach the party favors Discord server only when the user turns on Share my picks in Discord, and only when someone runs `/clash`. Another server member runs `/clash`, not the person whose picks are posted, so "the user starts the sharing" is not the reason. The caller must also be linked and share their own picks, or `/clash` shows them nobody's picks (`routes/bot.ts`). The recommended answer stays Shared: No, based on Play's prominent disclosure and consent exemption: the consent modal (`packages/shared/src/constants/discordCopy.ts`) names who can see the picks, and the user must tap Allow. Linking Discord also gives the user the visible `festie` role, and `/clash` errors show members whether a person linked. Mark this "confirm in console". The owner or counsel makes the final call. If the owner answers Yes, set Shared to Yes for that row and name Discord as the recipient. Apple has no sharing column, so the Apple rows need only the text above.
 
 ## Open rows
 
