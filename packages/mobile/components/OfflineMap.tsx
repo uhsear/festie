@@ -605,6 +605,10 @@ export default function OfflineMap({
       });
       if (auto && status !== 'granted') {
         setGeoState((g) => (g === 'denied' ? g : 'idle'));
+        // Nothing will finish a pending Find me or Nearest tap: drop it so no "Finding you…" sticks.
+        setPendingRecenter(false);
+        setPendingNearest(null);
+        setFarNoticeM(null);
         return;
       }
       if (status !== 'granted') {
