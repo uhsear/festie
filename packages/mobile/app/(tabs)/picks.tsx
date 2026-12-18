@@ -77,6 +77,7 @@ import Separator from '../../components/picks/Separator';
 import PicksSkeleton from '../../components/picks/PicksSkeleton';
 import { useStyles } from '../../components/picks/styles';
 import OfflineReadinessCard from '../../components/OfflineReadinessCard';
+import DeferUntilFocused from '../../components/DeferUntilFocused';
 
 /**
  * A flattened list row: a collapsible group header, a sub-group header, or a
@@ -94,7 +95,7 @@ const colorOf = (t: Parameters<typeof priorityColor>[0], p?: Priority) => (p ? p
 
 const SCROLL_TOP_THRESHOLD = 520;
 
-export default function PicksScreen() {
+function PicksScreen() {
   const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
@@ -866,5 +867,13 @@ export default function PicksScreen() {
         </Animated.View>
       ) : null}
     </View>
+  );
+}
+
+export default function PicksTab() {
+  return (
+    <DeferUntilFocused warmUp>
+      <PicksScreen />
+    </DeferUntilFocused>
   );
 }

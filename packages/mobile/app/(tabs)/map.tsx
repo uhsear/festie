@@ -22,6 +22,7 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import ScreenHeader from '../../components/ScreenHeader';
 import { LowPowerIndicator } from '../../components/LowPowerControls';
+import DeferUntilFocused from '../../components/DeferUntilFocused';
 
 /** Sweep stale peers off the map on this cadence while the screen is mounted. */
 const SWEEP_INTERVAL_MS = 15_000;
@@ -50,7 +51,7 @@ function hasCoords(mp: CrewMeetingPoint): boolean {
  * offline launch. Honest copy throughout: the map is an online enhancement; the
  * pinned-points list is the offline path until the festival is downloaded (F5).
  */
-export default function MapScreen() {
+function MapScreen() {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -296,3 +297,11 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
 }));
+
+export default function MapTab() {
+  return (
+    <DeferUntilFocused>
+      <MapScreen />
+    </DeferUntilFocused>
+  );
+}

@@ -387,6 +387,16 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   },
 
   checkSession: async (): Promise<boolean> => {
+    // Bearer clients (native) carry the session in a header, which is the only credential
+    // checkSession has to verify. With no token and no persisted user, /auth/me can only
+    // answer 401, so settle the same state without the request. Cookie mode (web) is
+    // excluded: an httpOnly cookie is invisible here.
+    const s = get();
+    if (mayPersistCredentials() && !getAuthToken() && !s.userToken && !s.adminToken && !s.user) {
+      clearAuthToken();
+      set({ user: null, isAdmin: false, userToken: null, sessionChecked: true });
+      return false;
+    }
     try {
       const response = await api.get<{
         user: User;
