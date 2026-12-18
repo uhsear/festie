@@ -24,6 +24,7 @@ import {
   headSnippet,
   stageRootCss,
   stageVars,
+  webFontFaceCss,
 } from '../lib/design-css';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
@@ -88,6 +89,33 @@ describe('design-css token parity', () => {
     assert.match(headSnippet, /favicon-daylight\.svg/);
     assert.equal((headSnippet.match(/name="theme-color"/g) || []).length, 2);
     assert.ok(designCss.includes(fontFaceCss));
+  });
+});
+
+describe('design-css fallback faces', () => {
+  const face = (family: string) => fontFaceCss.split('\n').find((line) => line.includes(`font-family: '${family}'`) && line.includes('local('));
+
+  it('matches the Clash Display 700 weight, so the h1 does not shift when the web font swaps in', () => {
+    const line = face('Clash Display Fallback')!;
+    assert.ok(line, 'face missing');
+    assert.match(line, /src: local\('Arial Bold'\), local\('Arial-BoldMT'\)/);
+    assert.match(line, /font-weight: 700/);
+    assert.match(line, /size-adjust: 108\.4%/);
+    assert.match(designCss, /h1 \{ font-family: 'Clash Display', 'Clash Display Fallback', sans-serif; font-weight: 700/);
+  });
+
+  it('sizes the Space Grotesk fallback to Arial and puts it before system-ui in the body stack', () => {
+    const line = face('Space Grotesk Fallback')!;
+    assert.match(line, /src: local\('Arial'\)/);
+    for (const prop of ['size-adjust: 104%', 'ascent-override: 92%', 'descent-override: 25%', 'line-gap-override: 0%']) {
+      assert.ok(line.includes(prop), prop);
+    }
+    assert.match(baseCss, /font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif/);
+  });
+
+  it('keeps the system faces out of the web-only list the saved export uses', () => {
+    assert.ok(!webFontFaceCss.includes('local('));
+    assert.ok(fontFaceCss.startsWith(webFontFaceCss));
   });
 });
 

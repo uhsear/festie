@@ -8,6 +8,7 @@ import {
   renderInviteIcs,
   INVITE_ERROR_MESSAGES,
 } from '../lib/invite-pages';
+import { pageThemeInlineTag } from '../lib/page-theme-script';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { wordSpacing } from '../packages/shared/src/tokens/typography';
@@ -147,7 +148,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
     });
     assert.ok(html.includes('og:description" content="Crew of 6 · 2 spots left. Plan your sets together on Festie.">'));
     assert.ok(!html.includes('Led by'));
-    assert.ok(!html.includes('null'));
+    assert.ok(!html.replace(pageThemeInlineTag(), '').includes('null'));
   });
 
   it('says full when no spots are left, and 1 spot in the singular', () => {
@@ -336,7 +337,7 @@ describe('invite-pages: renderInviteErrorPage', () => {
 
   it('HTML-escapes the message', () => {
     const html = renderInviteErrorPage('<script>alert("xss")</script>');
-    assert.ok(!html.includes('<script>'));
+    assert.ok(!html.replace(pageThemeInlineTag(), '').includes('<script>'));
     assert.ok(html.includes('&lt;script&gt;'));
   });
 

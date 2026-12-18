@@ -52,7 +52,8 @@ export const daylightCss = `@media (prefers-color-scheme: light) { :root { ${dec
 export const chosenThemeCss = `:root[data-theme="stage"] { color-scheme: dark; ${declarations(stageVars)} }
 :root[data-theme="daylight"] { color-scheme: light; ${declarations(daylightVars)} }`;
 
-const FONT_BODY = fontFamily.body;
+// The shared body token has no fallback face; the server pages put the size-matched one before system-ui.
+const FONT_BODY = "'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif";
 const FONT_DISPLAY = fontFamily.displayWeb;
 
 // Clash Display 700 carries headings and the wordmark. Space Grotesk is one variable file per
@@ -65,13 +66,25 @@ const SPACE_GROTESK_SUBSETS = [
   ['latin', 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD'],
 ] as const;
 
-export const fontFaceCss = [
+// Size-matched system faces, so the text shows at web-font metrics and does not shift when the web font
+// swaps in. 'Space Grotesk Fallback' is wider than the face in packages/web/index.html (101%): at 101% the
+// support page still wrapped one line differently after the swap (0.11 shift), at 104% the legal and festival
+// pages measured at most 0.009. 'Clash Display Fallback' is weight-matched to the 700 face (h1 and the
+// wordmark): a regular-weight fallback left a 0.03 shift on the festival page, this one measured 0.
+// local() needs Arial (Windows, macOS, most Linux).
+const SPACE_GROTESK_FALLBACK = `@font-face { font-family: 'Space Grotesk Fallback'; src: local('Arial'); size-adjust: 104%; ascent-override: 92%; descent-override: 25%; line-gap-override: 0%; font-display: swap; }`;
+const CLASH_DISPLAY_FALLBACK = `@font-face { font-family: 'Clash Display Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 700; size-adjust: 108.4%; ascent-override: 89%; descent-override: 24%; line-gap-override: 0%; font-display: swap; }`;
+
+/** The web faces only, for the saved export, which has no use for the system fallbacks. */
+export const webFontFaceCss = [
   `@font-face { font-family: 'Clash Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/clash-display/clash-display-700.woff2') format('woff2'); }`,
   ...SPACE_GROTESK_SUBSETS.map(
     ([subset, range]) =>
       `@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-${subset}.woff2') format('woff2'); unicode-range: ${range}; }`,
   ),
 ].join('\n');
+
+export const fontFaceCss = `${webFontFaceCss}\n${SPACE_GROTESK_FALLBACK}\n${CLASH_DISPLAY_FALLBACK}`;
 
 export const baseCss = `* { box-sizing: border-box; }
 body { margin: 0; background: var(--ds-bg); color: var(--ds-text); font-family: ${FONT_BODY}; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }

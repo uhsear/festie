@@ -10,6 +10,7 @@
 import { shownSetName } from './artist-key.js';
 import { brandCss, brandLinkHtml } from './brand-html.js';
 import { designCss, headSnippet } from './design-css.js';
+import { pageThemeInlineTag } from './page-theme-script.js';
 import { festivalEndMs } from './festival-archive.js';
 import {
   buildEventJsonLd,
@@ -330,7 +331,7 @@ export function renderFestivalPage({
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
   ${headSnippet}
-  <script src="/page-theme.js"></script>
+  ${pageThemeInlineTag()}
   <meta property="og:site_name" content="Festie">
   <meta property="og:title" content="${escapeHtml(pageTitle)}">
   <meta property="og:description" content="${escapeHtml(description)}">
@@ -390,7 +391,7 @@ function renderFestivalMessagePage(title: string, messageHtml: string, linkHref:
   <title>${escapeHtml(title)} · Festie</title>
   <meta name="robots" content="noindex">
   ${headSnippet}
-  <script src="/page-theme.js"></script>
+  ${pageThemeInlineTag()}
   <style>${designCss}
 ${brandCss}
 ${PAGE_STYLE}

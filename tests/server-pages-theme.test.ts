@@ -4,13 +4,17 @@ import { describe, it } from 'node:test';
 import { renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage } from '../lib/festival-page';
 import { renderStatusPage } from '../lib/helpers/status-template';
 import { renderInviteErrorPage, renderInviteJoinPage } from '../lib/invite-pages';
+import { pageThemeInlineTag } from '../lib/page-theme-script';
 import { renderSharePage, renderShareErrorPage } from '../routes/share';
 
-// Every server-rendered page that embeds designCss needs /page-theme.js, or the chosen Stage/Daylight
-// theme never applies. The CSP of each route allows same-origin scripts.
-const TAG = '<script src="/page-theme.js"></script>';
+// Every server-rendered page that embeds designCss needs the theme script, or the chosen Stage/Daylight
+// theme never applies. The festival, invite and status pages inline it (their CSP carries its hash or a
+// nonce); the share pages still link /page-theme.js, which the CSP allows as a same-origin script.
+const LINKED = '<script src="/page-theme.js"></script>';
+const INLINE = pageThemeInlineTag();
+const LINKED_PAGES = new Set(['share', 'share error']);
 
-describe('server-rendered pages load page-theme.js', () => {
+describe('server-rendered pages load the theme script', () => {
   const pages: Record<string, string> = {
     festival: renderFestivalPage({ festival: { id: 'f', name: 'Fest', days: [], stages: [] }, origin: 'https://festie.us', slug: 'fest' }),
     'festival not found': renderFestivalNotFoundPage('https://festie.us'),
@@ -30,7 +34,8 @@ describe('server-rendered pages load page-theme.js', () => {
   };
   for (const [name, html] of Object.entries(pages)) {
     it(`${name} page includes the script tag`, () => {
-      assert.ok(html.includes(TAG));
+      assert.ok(html.includes(LINKED_PAGES.has(name) ? LINKED : INLINE));
+      assert.ok(!html.includes(LINKED_PAGES.has(name) ? INLINE : LINKED));
     });
   }
 

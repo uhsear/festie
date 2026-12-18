@@ -85,4 +85,54 @@ describe('UpdatePrompt', () => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(after.defaultPrevented).toBe(true);
   });
+
+  describe('update polling', () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    const setVisibility = (state: 'visible' | 'hidden') =>
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+
+    beforeEach(() => {
+      update.mockClear();
+      vi.useFakeTimers();
+      const sw = Object.assign(new EventTarget(), { controller: {}, ready: Promise.resolve({ update }) });
+      Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      setVisibility('visible');
+    });
+
+    it('checks now and every 60 s while the tab is visible', async () => {
+      setVisibility('visible');
+      render(<UpdatePrompt />);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(update).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(update).toHaveBeenCalledTimes(3);
+    });
+
+    it('skips the poll while the tab is hidden and checks once when it becomes visible', async () => {
+      setVisibility('hidden');
+      render(<UpdatePrompt />);
+      await vi.advanceTimersByTimeAsync(180_000);
+      expect(update).not.toHaveBeenCalled();
+      setVisibility('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops polling and listening after unmount', async () => {
+      setVisibility('visible');
+      const { unmount } = render(<UpdatePrompt />);
+      await vi.advanceTimersByTimeAsync(0);
+      unmount();
+      update.mockClear();
+      await vi.advanceTimersByTimeAsync(120_000);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(update).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { buildAll } from '../scripts/build-legal-css';
+import { buildAll, buildLegalCss, INLINE_LEGAL_PAGES } from '../scripts/build-legal-css';
+import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
 import { headSnippet } from '../lib/design-css';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
@@ -36,10 +37,19 @@ describe('static page design', () => {
   }
 
   for (const file of LEGAL_PAGES) {
-    it(`${file} takes all styling from /legal.css`, () => {
+    const inline = INLINE_LEGAL_PAGES.includes(file);
+    it(`${file} takes all styling from ${inline ? 'one inline style generated from legal.css' : '/legal.css'}`, () => {
       const html = read(file);
-      assert.match(html, /<link rel="stylesheet" href="\/legal\.css">/);
-      assert.doesNotMatch(html, /<style/);
+      if (inline) {
+        assert.doesNotMatch(html, /rel="stylesheet"/);
+        assert.equal((html.match(/<style>/g) || []).length, 1);
+        assert.ok(html.includes(buildLegalCss().replace(/^[^\n]*\n/, '')), 'inline css is legal.css without its header');
+        assert.match(html, /<link rel="preload" as="font" type="font\/woff2" href="\/fonts\/space-grotesk\/space-grotesk-latin\.woff2" crossorigin>/);
+      } else {
+        assert.match(html, /<link rel="stylesheet" href="\/legal\.css">/);
+        assert.doesNotMatch(html, /<style/);
+        assert.doesNotMatch(html, /rel="preload"/);
+      }
       assert.match(html, /<a class="ds-lockup" href="\/"><!-- design-mark:begin -->\n<svg[^>]*aria-label="Festie"/);
       assert.doesNotMatch(html, /<img|<picture/);
     });
@@ -63,7 +73,8 @@ describe('static page design', () => {
     assert.doesNotMatch(html, /(?:src|href)="https?:/);
     assert.match(html, /<a class="ds-cta" href="">Retry<\/a>/);
     assert.match(html, /<meta name="robots" content="noindex">/);
-    assert.match(html, /<script src="\/page-theme\.js"><\/script>/);
+    assert.ok(html.includes(`<script>${PAGE_THEME_SCRIPT}</script>`));
+    assert.doesNotMatch(html, /page-theme\.js/);
   });
 
   it('export template has no light theme-color on its dark-only page', () => {
@@ -113,12 +124,16 @@ describe('tab titles', () => {
 
 describe('legal page structure, targets and meta', () => {
   for (const file of LEGAL_PAGES) {
+    const inline = INLINE_LEGAL_PAGES.includes(file);
     it(`${file} has a skip link, a main target, a description, the theme script and a footer`, () => {
       const html = read(file);
       assert.match(html, /<a class="skip-link" href="#main">/);
       assert.match(html, /<main id="main">/);
       assert.match(html, /<meta name="description" content="[^"]{20,}">/);
-      assert.match(html, /<script src="\/page-theme\.js"><\/script>/);
+      assert.ok(
+        html.includes(inline ? `<script>${PAGE_THEME_SCRIPT}</script>` : '<script src="/page-theme.js"></script>'),
+        'theme script',
+      );
       assert.match(html, /<footer>[\s\S]*<a href="\/privacy\.html">[\s\S]*<a href="\/terms\.html">/);
     });
 
@@ -170,6 +185,8 @@ describe('legal page structure, targets and meta', () => {
 
   it('page-theme.js reads the persisted choice and sets data-theme only when not following the system', () => {
     const js = read('page-theme.js');
+    assert.ok(js.includes(PAGE_THEME_SCRIPT));
+    assert.ok(PAGE_THEME_CSP_HASH.startsWith("'sha256-"));
     assert.ok(js.includes('festie-ui-theme-v1'));
     assert.match(js, /followSystemTheme === false/);
     assert.match(js, /dataset\.theme = s\.theme/);

@@ -13,6 +13,7 @@ import { addDaysCompact, buildVCalendar } from './helpers/ics-builder.js';
 import { escapeHtml } from './helpers/sanitize.js';
 import { LEGAL_NAV_CSS, LEGAL_NAV_HTML } from './festival-page.js';
 import { formatInviteDateRange, inviteCountdown, type InvitePreview } from './invite-preview.js';
+import { pageThemeInlineTag } from './page-theme-script.js';
 
 export const INVITE_ERROR_MESSAGES = {
   expired: 'This invite has expired. Ask someone in the crew for a new link.',
@@ -128,7 +129,7 @@ export function renderInviteJoinPage({
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
   ${THEME_COLOR_META}
-  <script src="/page-theme.js"></script>
+  ${pageThemeInlineTag()}
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${pageUrl}">
@@ -192,7 +193,7 @@ export function renderInviteErrorPage(message: string) {
   <title>This invite doesn't work · Festie</title>
   <meta name="robots" content="noindex">
   ${headSnippet}
-  <script src="/page-theme.js"></script>
+  ${pageThemeInlineTag()}
   <style>${designCss}${brandCss}${PAGE_STYLE}
   </style>
 </head>
