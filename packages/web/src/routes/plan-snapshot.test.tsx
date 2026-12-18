@@ -137,6 +137,14 @@ describe('PlanSnapshotPage', () => {
     expect(screen.getByText(/1 set$/)).toBeInTheDocument();
   });
 
+  it.each([[3, 3], [25, 10]])('draws one 45 px loading row per pick, capped at 10, for %i picks', (picks, rows) => {
+    apiGet.mockReturnValue(new Promise(() => {}));
+    setHash(snapshotHash(Array.from({ length: picks }, (_, i) => ({ setId: `set-${i}`, priority: 'want' as const }))));
+    render(<PlanSnapshotPage />);
+    const loading = screen.getByTestId('plan-snapshot-loading');
+    expect(loading.querySelectorAll('.h-\\[45px\\]')).toHaveLength(rows);
+  });
+
   it('shows a loading status, then refetches on Try again after an offline failure', async () => {
     apiGet.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(festival);
     setHash(snapshotHash([{ setId: 'set-1', priority: 'want' }]));
