@@ -4,6 +4,8 @@ import {
   startServer,
   registerUser,
   joinFestivalProfile,
+  loginAdmin,
+  TRUSTED_MUTATION_HEADER,
 } from './_integration-helpers';
 import type { TestServer } from './_boot-server';
 
@@ -55,6 +57,39 @@ describe('Integration — Calendar Sync', { concurrency: 1 }, () => {
     assert.ok(icsBody.includes('END:VCALENDAR'), 'ICS should end VCALENDAR');
     assert.ok(icsBody.includes('BEGIN:VEVENT'), 'ICS should contain at least one VEVENT (for set-a pick)');
     assert.ok(icsBody.includes('Alpha'), 'ICS should include artist name Alpha from set-a');
+  });
+
+  test('an admin edit of a set shows in the next feed poll', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const frank = await registerUser(server, 'calsync-frank-' + Date.now());
+    const profile = await joinFestivalProfile(server, frank.token);
+    await server.request
+      .put(`/api/v1/profiles/${profile.id}`)
+      .set('x-user-token', frank.token)
+      .send({ picks: { 'set-a': 'must' } })
+      .expect(200);
+    const syncRes = await server.request.post('/api/v1/calendar-sync/fest-1').set('x-user-token', frank.token).expect(200);
+    const feedUrl = `/cal/${syncRes.body.data.tokenId}.ics`;
+
+    const first = await server.request.get(feedUrl).expect(200);
+    assert.ok(first.text.includes('Alpha'));
+
+    const adminToken = await loginAdmin(server);
+    await server.request
+      .put('/api/v1/admin/festivals/fest-1')
+      .set('x-user-token', adminToken)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({
+        name: 'Test Fest',
+        stages: [{ id: 'main', name: 'Main Stage', color: '#ff3366' }],
+        days: [{ label: 'Friday', date: '2026-06-05', sets: [{ id: 'set-a', artist: 'Alpha Renamed', stageId: 'main', startTime: '10:00', endTime: '11:00' }] }],
+      })
+      .expect(200);
+
+    const second = await server.request.get(feedUrl).expect(200);
+    assert.ok(second.text.includes('Alpha Renamed'), 'the edited artist name shows in the next poll');
   });
 
   test('ICS feed carries a VALARM for a set with a reminder', async () => {

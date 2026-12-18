@@ -48,7 +48,7 @@ export default function createCalendarSyncRoutes(deps: any) {
  * No auth required; uses token for lookup.
  */
 export function createCalendarFeedRoute(deps: any) {
-  const { stores, log, config, rateLimit } = deps;
+  const { stores, getFestivalById, log, config, rateLimit } = deps;
   const feedRouter = Router();
   const feedLimit = rateLimit(30, 'calendar-feed');
 
@@ -72,7 +72,8 @@ export function createCalendarFeedRoute(deps: any) {
       const token = await stores.calendarTokens.getByToken(tokenId);
       if (!token) return res.status(404).type('text/plain').send(GONE_MESSAGE);
 
-      const festival = await stores.festivals.getById(token.festival_id);
+      // Cached read: a poll no longer rebuilds the whole festival from the DB. Edits invalidate the cache.
+      const festival = await getFestivalById(token.festival_id);
       if (!festival) return res.status(404).type('text/plain').send(GONE_MESSAGE);
 
       const profile = await stores.profiles.getById(token.profile_id);

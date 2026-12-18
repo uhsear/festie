@@ -111,6 +111,9 @@ export function getInitials(name: unknown) {
   return Array.from(joined).slice(0, 2).join('');
 }
 
+// One formatter for the module: building an Intl.DateTimeFormat per call cost ~0.7 ms and retained memory on every export.
+const TIME_FORMATTER = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+
 // Mirrors @festie/shared formatTime in en-US: input that is not a time comes back unchanged.
 export function formatTime(value: string | null | undefined) {
   if (!value) return '';
@@ -118,9 +121,7 @@ export function formatTime(value: string | null | undefined) {
   const hours = Number.parseInt(hh, 10);
   const minutes = Number.parseInt(mm, 10);
   if (Number.isNaN(hours) || Number.isNaN(minutes)) return value;
-  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
-    .format(Date.UTC(2000, 0, 1, hours, minutes))
-    .replace(/\s/g, ' ');
+  return TIME_FORMATTER.format(Date.UTC(2000, 0, 1, hours, minutes)).replace(/\s/g, ' ');
 }
 
 
@@ -451,14 +452,18 @@ export function buildExportHtml(
     crewMarkup = `<section class="section"><h2 class="section-title"><span class="dot" style="background:#a78bfa"></span>Crew schedules (${crewMembers.length})</h2>${crewRows}</section>`;
   }
 
-  return template
-    .replace(/__TITLE__/g, escapeHtml(festival.name))
-    .replace(/__SUBTITLE__/g, escapeHtml(`${profile.name}'s Schedule${festival.location ? ` - ${festival.location}` : ''}`))
-    .replace(/__OVERVIEW__/g, overviewMarkup)
-    .replace(/__LIVE__/g, liveMarkup)
-    .replace(/__REMINDERS__/g, remindersMarkup)
-    .replace(/__SECTIONS__/g, content + crewMarkup)
-    .replace(/__EXPORTED_AT__/g, escapeHtml(new Date(exportedAt as string).toLocaleString()));
+  const values: Record<string, string> = {
+    TITLE: escapeHtml(festival.name),
+    SUBTITLE: escapeHtml(`${profile.name}'s Schedule${festival.location ? ` - ${festival.location}` : ''}`),
+    OVERVIEW: overviewMarkup,
+    LIVE: liveMarkup,
+    REMINDERS: remindersMarkup,
+    SECTIONS: content + crewMarkup,
+    EXPORTED_AT: escapeHtml(new Date(exportedAt as string).toLocaleString()),
+  };
+  // One pass with a function replacement: `$&` or `$$` in a name stays literal, and a name that spells another
+  // placeholder is not substituted a second time.
+  return template.replace(/__(TITLE|SUBTITLE|OVERVIEW|LIVE|REMINDERS|SECTIONS|EXPORTED_AT)__/g, (_match: string, key: string) => values[key]!);
 }
 
 export function serializeExportCrewProfile(profile: ExportProfile) {

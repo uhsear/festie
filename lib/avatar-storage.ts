@@ -17,9 +17,13 @@ interface AvatarStorage {
   removeFile(targetPath: string): Promise<void>;
 }
 
+// Directories whose leftover temp files this process has already swept.
+const sweptDirs = new Set<string>();
+
 export const avatarStorage: AvatarStorage = {
   /**
-   * Create the directory and sweep leftover temp files from interrupted writes.
+   * Create the directory. The first call per directory in this process also sweeps leftover temp files from
+   * interrupted writes; later calls only mkdir, so a concurrent upload's in-flight temp file is never deleted.
    *
    * Must stay SYNCHRONOUS: it is called at app-context construction time, and
    * the directory has to exist before `lib/middleware.ts` hands it to
@@ -28,14 +32,17 @@ export const avatarStorage: AvatarStorage = {
   ensureDir(dir) {
     // No explicit mode: permissions stay default 0o777 masked by the umask.
     fs.mkdirSync(dir, { recursive: true });
-    // Staleness is the '.tmp' suffix alone — no age or ownership check, so a
-    // concurrent upload's in-flight temp file is swept too. Preserved as-is.
+    if (sweptDirs.has(dir)) return;
+    // Staleness is the '.tmp' suffix alone — no age or ownership check. That is safe only at process start,
+    // before this process has an upload in flight.
     const staleFiles = fs.readdirSync(dir).filter((f: string) => f.endsWith('.tmp'));
     for (const staleFile of staleFiles) {
       // force (missing file is fine) but NOT recursive: a *.tmp directory
       // still throws out of here, aborting the sweep, exactly as before.
       fs.rmSync(path.join(dir, staleFile), { force: true });
     }
+    // Marked only after a clean sweep, so a failed sweep is retried on the next call.
+    sweptDirs.add(dir);
   },
 
   async writeFileAtomic(targetPath, buffer) {

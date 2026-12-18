@@ -101,6 +101,23 @@ describe('admin list stores (database)', { skip }, () => {
     await pool.query(`UPDATE festival_profiles SET deleted_at = NULL WHERE id = '${P}p4'`);
   });
 
+  test('countAll leaves out the picks of a soft-deleted profile', async () => {
+    const live = await profiles.countAll();
+    await pool.query(`UPDATE festival_profiles SET deleted_at = NOW() WHERE id = '${P}p1'`);
+    const afterDelete = await profiles.countAll();
+    await pool.query(`UPDATE festival_profiles SET deleted_at = NULL WHERE id = '${P}p1'`);
+    assert.deepEqual({ p: live.profiles - afterDelete.profiles, k: live.picks - afterDelete.picks }, { p: 1, k: 2 });
+    assert.equal(typeof live.picks, 'number');
+  });
+
+  test('pick counts per set cover live profiles of the festival and skip the viewer', async () => {
+    // f1 holds p1 (user a, 2 picks), p3 (soft-deleted, 3 picks) and p4 (user d, 1 pick); p2 is on another festival.
+    assert.deepEqual(await profiles.pickCountsByFestival(`${P}f1`, `${P}none`), { [`${P}s1`]: 2, [`${P}s2`]: 1 });
+    assert.deepEqual(await profiles.pickCountsByFestival(`${P}f1`, `${P}a`), { [`${P}s1`]: 1 });
+    assert.deepEqual(await profiles.pickCountsByFestival(`${P}f3`, `${P}a`), {});
+    assert.deepEqual(await profiles.pickCountsByFestival(`${P}missing`, `${P}a`), {});
+  });
+
   test('profile and pick counts per user cover live profiles only', async () => {
     const counts = await profiles.countsByUserIds([`${P}a`, `${P}b`, `${P}c`]);
     assert.deepEqual(counts.get(`${P}a`), { profileCount: 2, totalPicks: 3 });
