@@ -24,6 +24,8 @@
 import { createCacheInvalidationBus } from '../redis';
 
 const CACHE_TTL_MS = 60_000;
+// How long past the TTL the festival map may still be served while a background rebuild runs.
+const FESTIVAL_STALE_GRACE_MS = 60_000;
 // MAX_USERS defaults to 2000; clearing at this cap bounds memory.
 const MAX_USER_BY_ID_ENTRIES = 5000;
 
@@ -138,25 +140,59 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
   let _festivalMapCacheVersion = 0;
   let _festivalMapCacheAt = 0;
 
-  async function getFestivalMap() {
-    if (_festivalMapCache && (Date.now() - _festivalMapCacheAt > CACHE_TTL_MS)) {
-      _festivalDataVersion += 1;
-      _festivalMapCache = null;
-    }
-    if (_festivalMapCache && _festivalMapCacheVersion === _festivalDataVersion) return _festivalMapCache;
-    // The version is read before the await. A rebuild that raced an invalidation (an artist edit that
-    // committed meanwhile) is returned to this caller but not kept, so it cannot pin stale data.
-    const version = _festivalDataVersion;
+  // One rebuild at a time per version: callers that arrive during a rebuild share its promise. A rebuild that
+  // started before an invalidation is never shared with a caller after it, because the data may predate the write.
+  let _festivalRebuild: { version: number; promise: Promise<Map<any, any>> } | null = null;
+
+  const sameFestivals = (a: Map<any, any>, b: Map<any, any>) =>
+    JSON.stringify([...a.values()]) === JSON.stringify([...b.values()]);
+
+  async function buildFestivalMap(version: number) {
     const festivals = await getFestivals();
     const built = new Map<any, any>(festivals.map((festival: any) => [festival.id, festival]));
+    // A rebuild that raced an invalidation (an artist edit that committed meanwhile) is returned to its
+    // callers but not kept, so it cannot pin stale data.
     if (version !== _festivalDataVersion) return built;
-    // eslint-disable-next-line require-atomic-updates -- module-level cache, not shared across requests
+    // Unchanged data keeps the old Map object: routes/festival-reads.ts compares the Map by identity and
+    // would otherwise rebuild its list on the first request after every refresh.
+    if (_festivalMapCache && _festivalMapCacheVersion === version && sameFestivals(_festivalMapCache, built)) {
+      _festivalMapCacheAt = Date.now();
+      return _festivalMapCache;
+    }
     _festivalMapCache = built;
-    // eslint-disable-next-line require-atomic-updates -- module-level cache, not shared across requests
     _festivalMapCacheVersion = version;
-    // eslint-disable-next-line require-atomic-updates -- module-level cache, not shared across requests
     _festivalMapCacheAt = Date.now();
     return built;
+  }
+
+  function rebuildFestivalMap(): Promise<Map<any, any>> {
+    const version = _festivalDataVersion;
+    if (_festivalRebuild?.version === version) return _festivalRebuild.promise;
+    const entry: { version: number; promise: Promise<Map<any, any>> } = {
+      version,
+      promise: buildFestivalMap(version).finally(() => {
+        if (_festivalRebuild === entry) _festivalRebuild = null;
+      }),
+    };
+    _festivalRebuild = entry;
+    return entry.promise;
+  }
+
+  // Past the TTL the old map is served at once and one background rebuild replaces it, so no request pays the
+  // rebuild. An invalidation (a write, a peer worker) clears the map, so the next read rebuilds and never sees
+  // stale data. The grace stops a map that nobody read for a long time from being served once more.
+  async function getFestivalMap() {
+    if (_festivalMapCache && _festivalMapCacheVersion === _festivalDataVersion) {
+      const age = Date.now() - _festivalMapCacheAt;
+      if (age <= CACHE_TTL_MS) return _festivalMapCache;
+      if (age <= CACHE_TTL_MS + FESTIVAL_STALE_GRACE_MS) {
+        rebuildFestivalMap().catch((error: any) => {
+          log.warn('festival cache refresh failed', { error: error?.message });
+        });
+        return _festivalMapCache;
+      }
+    }
+    return rebuildFestivalMap();
   }
 
   async function getFestivalById(id: any) {

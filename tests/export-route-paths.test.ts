@@ -130,3 +130,19 @@ describe('export cooldown map cap', () => {
     await request(app).get('/export/f1/p1').expect(200);
   });
 });
+
+describe('export worker pool lifecycle', () => {
+  // Under tsx the worker path ends in .ts, so the pool stays empty and exports run inline. The bundle starts
+  // the 2-worker pool on the first export instead of at boot; the shutdown callback must cope with no pool.
+  test('the shutdown callback accepts an empty pool before and after the first export', async () => {
+    const state = { timers: [] as any[], shutdownCallbacks: [] as Array<() => void> };
+    const app = await appFor(makeDeps({ state }, { MAX_CONCURRENT_EXPORTS: undefined }));
+    assert.equal(state.shutdownCallbacks.length, 1);
+    assert.doesNotThrow(() => state.shutdownCallbacks[0]!());
+    const res = await request(app).get('/export/f1/p1').expect(200);
+    assert.match(String(res.headers['content-type']), /text\/html/);
+    assert.ok(res.text.includes('DJ Test'));
+    assert.doesNotThrow(() => state.shutdownCallbacks[0]!());
+    state.timers.forEach((timer) => clearInterval(timer));
+  });
+});

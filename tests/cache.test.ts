@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 
 import { createCacheHelpers } from '../lib/app-context/cache.js';
 import createRolesStore from '../lib/db/stores/roles.js';
@@ -235,6 +235,166 @@ describe('cache: festival cache', () => {
     cache.invalidateFestivalCache();
     await cache.getFestivalMap();
     assert.equal(fetchCount, 2);
+  });
+});
+
+// ─── Festival cache: single flight and stale-while-revalidate ───────────────
+
+describe('cache: festival map rebuilds', () => {
+  const TTL_MS = 60_000;
+  afterEach(() => mock.timers.reset());
+
+  // A store whose reads wait for release(), so a test can hold a rebuild in flight.
+  function makeGatedStores() {
+    let rows = [{ id: 'f1', name: 'v1' }];
+    let reads = 0;
+    let gate: Promise<void> | null = null;
+    let release = () => {};
+    let failNext = false;
+    const stores: any = {
+      ...makeStores(),
+      festivals: {
+        readAll: async () => {
+          reads += 1;
+          const snapshot = rows.map((row) => ({ ...row }));
+          if (failNext) {
+            failNext = false;
+            throw new Error('db down');
+          }
+          if (gate) await gate;
+          return snapshot;
+        },
+      },
+    };
+    return {
+      stores,
+      get reads() { return reads; },
+      setRows(next: any[]) { rows = next; },
+      hold() { gate = new Promise<void>((resolve) => { release = resolve; }); },
+      release() { gate = null; release(); },
+      failNext() { failNext = true; },
+    };
+  }
+
+  it('shares one rebuild between concurrent cold callers', async () => {
+    const src = makeGatedStores();
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: noopLog });
+    src.hold();
+    const calls = Array.from({ length: 20 }, () => cache.getFestivalMap());
+    src.release();
+    const maps = await Promise.all(calls);
+    assert.equal(src.reads, 1);
+    assert.ok(maps.every((map) => map === maps[0]));
+  });
+
+  it('serves the old map at once past the TTL and refreshes once in the background', async () => {
+    mock.timers.enable({ apis: ['Date'], now: 0 });
+    const src = makeGatedStores();
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: noopLog });
+    const first = await cache.getFestivalMap();
+    mock.timers.tick(TTL_MS + 1);
+    src.setRows([{ id: 'f1', name: 'v2' }]);
+    src.hold();
+    const stale = await Promise.all(Array.from({ length: 20 }, () => cache.getFestivalMap()));
+    assert.ok(stale.every((map) => map === first), 'no caller waited for the rebuild');
+    assert.equal(src.reads, 2, 'one rebuild, not 20');
+    src.release();
+    await new Promise((resolve) => setImmediate(resolve));
+    const fresh = await cache.getFestivalMap();
+    assert.equal(fresh.get('f1').name, 'v2');
+    assert.equal(src.reads, 2);
+    assert.equal(await cache.getFestivalMap(), fresh, 'the refreshed map is cached for a full TTL');
+  });
+
+  it('keeps the same Map object when a refresh finds the data unchanged', async () => {
+    mock.timers.enable({ apis: ['Date'], now: 0 });
+    const src = makeGatedStores();
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: noopLog });
+    const first = await cache.getFestivalMap();
+    mock.timers.tick(TTL_MS + 1);
+    assert.equal(await cache.getFestivalMap(), first);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(src.reads, 2);
+    assert.equal(await cache.getFestivalMap(), first, 'identity kept, so the festival list cache stays valid');
+    mock.timers.tick(TTL_MS - 1);
+    await cache.getFestivalMap();
+    assert.equal(src.reads, 2, 'the refresh restarted the TTL');
+  });
+
+  it('rebuilds in line when the map is older than the stale grace', async () => {
+    mock.timers.enable({ apis: ['Date'], now: 0 });
+    const src = makeGatedStores();
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: noopLog });
+    await cache.getFestivalMap();
+    mock.timers.tick(TTL_MS * 2 + 1);
+    src.setRows([{ id: 'f1', name: 'v2' }]);
+    assert.equal((await cache.getFestivalMap()).get('f1').name, 'v2');
+    assert.equal(src.reads, 2);
+  });
+
+  it('never serves the old map after an invalidation, even past the TTL', async () => {
+    mock.timers.enable({ apis: ['Date'], now: 0 });
+    const src = makeGatedStores();
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: noopLog });
+    await cache.getFestivalMap();
+    mock.timers.tick(TTL_MS + 1);
+    src.setRows([{ id: 'f1', name: 'published' }]);
+    cache.invalidateFestivalCache();
+    assert.equal((await cache.getFestivalMap()).get('f1').name, 'published');
+  });
+
+  it('does not share a rebuild that started before an invalidation with a caller after it', async () => {
+    mock.timers.enable({ apis: ['Date'], now: 0 });
+    const src = makeGatedStores();
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: noopLog });
+    await cache.getFestivalMap();
+    mock.timers.tick(TTL_MS + 1);
+    src.hold();
+    await cache.getFestivalMap();
+    assert.equal(src.reads, 2, 'background refresh started');
+    src.setRows([{ id: 'f1', name: 'archived' }]);
+    cache.invalidateFestivalCache();
+    const after = cache.getFestivalMap();
+    assert.equal(src.reads, 3, 'the caller after the write starts its own rebuild');
+    src.release();
+    assert.equal((await after).get('f1').name, 'archived');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal((await cache.getFestivalMap()).get('f1').name, 'archived', 'the raced refresh did not pin old data');
+    assert.equal(src.reads, 3);
+  });
+
+  it('drops the cache when a peer worker invalidates festivals', async () => {
+    const published: string[] = [];
+    let onMessage: ((channel: string, message: string) => void) | undefined;
+    const redis = {
+      duplicate: () => ({ on: (_event: string, handler: any) => { onMessage = handler; }, subscribe() {} }),
+      publish: async (channel: string) => { published.push(channel); return 1; },
+    };
+    const src = makeGatedStores();
+    const cache = createCacheHelpers({ stores: src.stores, redis, log: noopLog });
+    await cache.getFestivalMap();
+    src.setRows([{ id: 'f1', name: 'edited lineup' }]);
+    onMessage?.('cache:invalidate:festivals', '1');
+    assert.equal((await cache.getFestivalMap()).get('f1').name, 'edited lineup');
+    cache.invalidateFestivalCache();
+    assert.deepEqual(published, ['cache:invalidate:festivals']);
+  });
+
+  it('keeps serving the old map when the background refresh fails, and retries on the next read', async () => {
+    mock.timers.enable({ apis: ['Date'], now: 0 });
+    const src = makeGatedStores();
+    const warnings: string[] = [];
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: { ...noopLog, warn: (msg: string) => warnings.push(msg) } });
+    const first = await cache.getFestivalMap();
+    mock.timers.tick(TTL_MS + 1);
+    src.failNext();
+    assert.equal(await cache.getFestivalMap(), first);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(warnings, ['festival cache refresh failed']);
+    src.setRows([{ id: 'f1', name: 'v2' }]);
+    assert.equal(await cache.getFestivalMap(), first);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal((await cache.getFestivalMap()).get('f1').name, 'v2');
   });
 });
 
