@@ -24,10 +24,12 @@ describe('GlobalErrorBoundary', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('VITE_SENTRY_DSN', 'https://fake@sentry.io/1');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     Object.defineProperty(window, 'location', { configurable: true, value: { ...realLocation, reload } });
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
   });
 
@@ -64,9 +66,10 @@ describe('GlobalErrorBoundary', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('reports the error to Sentry', () => {
+  it('reports the error to Sentry', async () => {
     const err = new Error('boom');
     renderBoom(err);
-    expect(captureException).toHaveBeenCalledWith(err, expect.anything());
+    // Sentry loads in its own chunk, so the report lands after the dynamic import resolves.
+    await vi.waitFor(() => expect(captureException).toHaveBeenCalledWith(err, expect.anything()));
   });
 });

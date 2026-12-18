@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Socket } from 'socket.io-client';
-import { createSocket, createAuthErrorHandler } from '../services/socket';
+import type { Socket } from 'socket.io-client';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import { useFestivalStore } from '../stores/festivalStore';
@@ -42,51 +41,69 @@ export function useSocket(festivalId?: string): UseSocketReturn {
       setConnected(false);
       return;
     }
-    const socket = createSocket(userToken || undefined, undefined, createAuthErrorHandler(() => socketRef.current, useAuthStore.getState));
     // Sync the ref BEFORE wiring handlers so handleConnect reads the
     // right id and cleanup can leave the right room.
     joinedFestivalIdRef.current = joinedFestivalId;
 
-    const handleConnect = () => {
-      setConnected(true);
-      const joinId = joinedFestivalIdRef.current;
-      if (joinId) {
-        socket.emit('join:festival', joinId, { _v: 1, presenceDelta: true }, () => {});
-      }
-    };
+    // The socket client (socket.io) loads on demand, so it stays off first paint. An effect that
+    // is cleaned up before the import resolves never creates a socket.
+    let cancelled = false;
+    let teardown: (() => void) | undefined;
 
-    const handleDisconnect = () => {
-      setConnected(false);
-    };
+    void import('../services/socket')
+      .then(({ createSocket, createAuthErrorHandler }) => {
+        if (cancelled) return;
+        const socket = createSocket(userToken || undefined, undefined, createAuthErrorHandler(() => socketRef.current, useAuthStore.getState));
 
-    const handleError = (error: Error) => {
-      console.error('Socket error:', error);
-    };
+        const handleConnect = () => {
+          setConnected(true);
+          const joinId = joinedFestivalIdRef.current;
+          if (joinId) {
+            socket.emit('join:festival', joinId, { _v: 1, presenceDelta: true }, () => {});
+          }
+        };
 
-    socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
-    socket.on('error', handleError);
+        const handleDisconnect = () => {
+          setConnected(false);
+        };
 
-    socketRef.current = socket;
-    setLiveSocket(socket);
+        const handleError = (error: Error) => {
+          console.error('Socket error:', error);
+        };
+
+        socket.on('connect', handleConnect);
+        socket.on('disconnect', handleDisconnect);
+        socket.on('error', handleError);
+
+        socketRef.current = socket;
+        setLiveSocket(socket);
+
+        teardown = () => {
+          // Leave the festival room before tearing down so the server stops
+          // broadcasting picks to a room we no longer care about. Read the
+          // ref rather than the closure-captured local to respect the
+          // invariant documented above.
+          const toLeave = joinedFestivalIdRef.current;
+          if (toLeave && socket.connected) {
+            socket.emit('leave:festival');
+          }
+          socket.off('connect', handleConnect);
+          socket.off('disconnect', handleDisconnect);
+          socket.off('error', handleError);
+          socket.disconnect();
+          socketRef.current = null;
+          setLiveSocket(null);
+          // The disconnect handler is already off, so clear the flag here or it stays true.
+          setConnected(false);
+        };
+      })
+      .catch((error: unknown) => {
+        console.error('Socket module failed to load:', error);
+      });
 
     return () => {
-      // Leave the festival room before tearing down so the server stops
-      // broadcasting picks to a room we no longer care about. Read the
-      // ref rather than the closure-captured local to respect the
-      // invariant documented above.
-      const toLeave = joinedFestivalIdRef.current;
-      if (toLeave && socket.connected) {
-        socket.emit('leave:festival');
-      }
-      socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
-      socket.off('error', handleError);
-      socket.disconnect();
-      socketRef.current = null;
-      setLiveSocket(null);
-      // The disconnect handler is already off, so clear the flag here or it stays true.
-      setConnected(false);
+      cancelled = true;
+      teardown?.();
     };
   }, [userToken, festivalId, currentFestivalId, canJoin, setConnected]);
 

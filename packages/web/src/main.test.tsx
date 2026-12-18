@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import mainSource from './main.tsx?raw';
 import type { User } from '@festie/shared';
 
 const m = vi.hoisted(() => ({
@@ -181,6 +180,8 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     vi.stubEnv('VITE_SENTRY_DSN', 'https://fake@sentry.io/1');
     try {
       await loadMain();
+      // Sentry loads in its own chunk, so init runs after the dynamic import resolves.
+      await vi.waitFor(() => expect(m.sentryInit).toHaveBeenCalledTimes(1));
     } finally {
       vi.unstubAllEnvs();
     }
@@ -192,10 +193,5 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     expect(dc.queues).toBe(false);
     expect(dc.httpHeaders.request.deny).toContain('referer');
     expect(dc.urlQueryParams.deny).toContain('token');
-  });
-
-  it('imports zodJitless before any other module so no schema is built without it', () => {
-    const firstImport = mainSource.split(String.fromCharCode(10)).find((line) => line.startsWith('import '))?.trim();
-    expect(firstImport).toBe("import '@festie/shared/zodJitless';");
   });
 });

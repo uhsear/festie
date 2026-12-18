@@ -14,7 +14,7 @@ vi.mock('@festie/shared/stores/festivalStore', () => ({
 }));
 
 let reducedMotion = false;
-vi.mock('motion/react', () => ({ useReducedMotion: () => reducedMotion }));
+vi.mock('./useMediaQuery', () => ({ useMediaQuery: (query: string) => query.includes('prefers-reduced-motion') && reducedMotion }));
 
 /** A festival-zone (UTC) wall clock on 2026-06-15 plus `dayOffset` days. */
 const at = (h: number, m = 0, dayOffset = 0) => new Date(Date.UTC(2026, 5, 15 + dayOffset, h, m, 0));

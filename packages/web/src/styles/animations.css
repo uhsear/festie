@@ -243,6 +243,51 @@
   }
 }
 
+/* Page enter and live-dot pulses. CSS instead of motion/react so first paint does not load the
+   motion runtime. The reduced-motion block below collapses them, and LiveBadge also parks the dots in JS. */
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-fade-in {
+  animation: page-fade-in 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes live-dot-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.5;
+  }
+}
+
+@keyframes soon-dot-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.3);
+  }
+}
+
+.live-dot-pulse {
+  animation: live-dot-pulse 2s ease-in-out infinite;
+}
+
+.soon-dot-pulse {
+  animation: soon-dot-pulse 1.5s ease-in-out infinite;
+}
+
 /* Legacy keyframes */
 
 @keyframes breathe {

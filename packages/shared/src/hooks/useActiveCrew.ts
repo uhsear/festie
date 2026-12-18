@@ -115,17 +115,17 @@ export function useActiveCrew(): {
 
   // A persisted activeCrew is a cold-start read cache; refetch it so members who joined while this
   // device was closed appear, at most once per crew per TTL. selectCrew keeps same-crew data on screen.
+  const revalidatedId = useRef<string | null>(null);
   const activeId = crew?.id;
   useEffect(() => {
-    if (!user || !activeId) return;
+    if (!user || !activeId || revalidatedId.current === activeId) return;
     if (fetchedRecently(activeId)) return;
-    // An in-flight select is already fetching this crew.
-    if (useCrewStore.getState().crewLoading) {
-      lastFetchedAt.set(activeId, Date.now());
-      return;
-    }
+    // Wait out a load in flight (the crew list, or a select): crewLoading is a dep, so this runs again when it ends.
+    // A finished select stamps the crew fresh, so only a list load that began before this screen mounted leads to a refetch.
+    if (crewLoading) return;
+    revalidatedId.current = activeId;
     fetchCrew(activeId);
-  }, [user, activeId, fetchCrew]);
+  }, [user, activeId, crewLoading, fetchCrew]);
 
   const retry = useCallback(() => {
     const store = useCrewStore.getState();

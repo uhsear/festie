@@ -9,7 +9,7 @@ import path from 'path';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST } from './chunking';
+import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST, SHARED_SIDE_EFFECT_FREE } from './chunking';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
 function buildId(): string {
@@ -40,9 +40,9 @@ export default defineConfig({
     // alone is not enough: it lives in a login shell that rollback and staging builds share.
     sourcemap: process.env.FESTIE_WEB_SOURCEMAPS === '1' && process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false,
     rolldownOptions: {
-      // Pure modules used only by lazy routes. Without this, the shared barrel keeps them as
-      // side-effect imports of festie-shared, so they load on first paint despite living in their own chunks.
-      treeshake: { moduleSideEffects: [{ test: LAZY_ONLY_SHARED, sideEffects: false }] },
+      // Without this, the shared barrel keeps every shared module as a side-effect import of festie-shared,
+      // so lazy-only code loads on first paint. zodJitless is the one shared module that must stay (see chunking.ts).
+      treeshake: { moduleSideEffects: [{ test: SHARED_SIDE_EFFECT_FREE, sideEffects: false }] },
       output: {
         // Split the vendor bundle into logical chunks so the 697 KB index chunk
         // becomes a small shell + cacheable vendor groups. Parallel HTTP/2 load
@@ -53,6 +53,9 @@ export default defineConfig({
         // into festie-shared. codeSplitting groups can turn that off.
         codeSplitting: {
           includeDependenciesRecursively: false,
+          // tags: ['$initial'] limits a group to modules the entry reaches by static import. Code that only a dynamic
+          // import reaches (the socket client, Sentry, the motion feature bundle) then stays in its own lazy chunk, and
+          // the first-paint groups no longer import back into the entry, which was a festie-shared to data to index cycle.
           groups: [
             // One chunk for @festie/shared instead of ~15 tiny shared chunks: the
             // entry needs nearly all of it, and each chunk was its own
@@ -62,19 +65,20 @@ export default defineConfig({
               name: 'festie-shared',
               // A group has no `exclude` option (rolldown ignored it), so filter in `test`.
               test: (id: string) => SHARED_SRC.test(id) && !LAZY_ONLY_SHARED.test(id),
+              tags: ['$initial'],
               priority: 10,
             },
             { name: 'react-core', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 9 },
-            { name: 'router', test: /@tanstack/, priority: 8 },
+            { name: 'router', test: /@tanstack/, tags: ['$initial'], priority: 8 },
             // zod is not in this group on purpose: only the lazy routes need its schemas, so it goes to their chunks.
-            { name: 'data', test: /zustand|socket\.io-client/, priority: 7 },
+            { name: 'data', test: /zustand|socket\.io|engine\.io|@socket\.io/, tags: ['$initial'], priority: 7 },
             // motion re-exports framer-motion, motion-dom and motion-utils. Left out, they formed a
             // separate chunk that imported ui-motion while ui-motion imported it: a cycle that threw
             // "ie is not iterable" at load and left the app on "Loading Festie…".
-            { name: 'ui-motion', test: /vaul|@radix-ui|[\\/](framer-)?motion(-dom|-utils)?[\\/]|@use-gesture/, priority: 6 },
-            { name: 'icons', test: /lucide-react/, priority: 5 },
+            { name: 'ui-motion', test: /vaul|@radix-ui|[\\/](framer-)?motion(-dom|-utils)?[\\/]|@use-gesture/, tags: ['$initial'], priority: 6 },
+            { name: 'icons', test: /lucide-react/, tags: ['$initial'], priority: 5 },
             { name: 'export-tools', test: /html-to-image/, priority: 4 },
-            { name: 'telemetry', test: /@sentry|web-vitals|workbox/, priority: 3 },
+            { name: 'telemetry', test: /@sentry|web-vitals|workbox/, tags: ['$initial'], priority: 3 },
             // maplibre-gl.mjs and maplibre-gl-shared.mjs are separate ES modules; one
             // merged chunk was 263 KB gzip, over the 250 KB per-file budget. Split, they
             // download in parallel, and only when a map mounts (CrewMap imports lazily).
