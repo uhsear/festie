@@ -44,7 +44,10 @@ type RevocableSocket = {
 
 /** The slice of the Socket.IO `Server` that presence uses; tests pass a fake. */
 export interface PresenceIo {
-  to(room: string | string[]): { emit(event: string, payload: unknown): unknown };
+  to(room: string | string[]): {
+    emit(event: string, payload: unknown): unknown;
+    except(room: string): { emit(event: string, payload: unknown): unknown };
+  };
   of(namespace: string): {
     fetchSockets?: () => Promise<RevocableSocket[]>;
     sockets: Map<string, RevocableSocket>;
@@ -92,6 +95,10 @@ export async function evictCrewRoomSockets(io: CrewEvictionIo, crewId: string, u
 type Log = ReturnType<typeof createLogger>;
 type AvatarBuilder = (user: { avatarKey?: string | null; avatarVersion?: string | number | null; [key: string]: unknown } | null | undefined) => string | null;
 type PresenceStore = NonNullable<ReturnType<typeof createRedisPresenceStore>>;
+type PresenceUser = { userId: string; username: string; avatarUrl?: string | null };
+
+/** Sockets of clients that apply `presence:delta` join this room (one per user) at join time. */
+export const presenceDeltaRoom = (userId: string) => `presence-delta:${userId}`;
 
 interface PresenceDeps {
   state: Pick<AppState, 'onlineUsers'>;
@@ -174,22 +181,48 @@ export function createPresenceManager({ state, redisPresence, redis, log, stores
     }
   }
 
+  // What each viewer was last told, per festival: viewer -> the users they saw. It lets a flush send
+  // only what changed.
+  // shortcut: per-process baseline; with more than one instance behind the Redis adapter a stale baseline can suppress a change (lost update) — key the baseline in Redis or send snapshots if the app scales out.
+  const _lastSent = new Map<string, Map<string, Map<string, PresenceUser>>>();
+  // Viewers who just joined a socket: they need a full snapshot even when their own list is unchanged.
+  const _needsSnapshot = new Map<string, Set<string>>();
+
+  const sameUser = (a: PresenceUser, b: PresenceUser) => a.username === b.username && a.avatarUrl === b.avatarUrl;
+
   // Each viewer gets themselves plus the online users who share a crew with them in this festival.
-  async function emitPresenceToCrewmates(festivalId: string, online: { userId: string }[], io: PresenceIo) {
+  // `presence:update` is always the full list. Clients that sent `presenceDelta` at join get
+  // `presence:delta` ({ online: added or changed users, offline: ids }) instead, and a viewer whose
+  // list did not change gets nothing.
+  async function emitPresenceToCrewmates(festivalId: string, online: PresenceUser[], io: PresenceIo, forced: Set<string>) {
     const onlineIds = online.map((u) => u.userId);
     const matesByUser: Map<string, string[]> = stores.crews
       ? await stores.crews.listCrewmateIds(onlineIds, festivalId)
       : new Map();
     const onlineById = new Map(online.map((u) => [u.userId, u]));
+    const before = _lastSent.get(festivalId);
+    const after = new Map<string, Map<string, PresenceUser>>();
     for (const viewer of online) {
-      const visible = new Set<string>([viewer.userId, ...(matesByUser.get(viewer.userId) ?? [])]);
-      const list: { userId: string }[] = [];
-      for (const id of visible) {
+      const visible = new Map<string, PresenceUser>();
+      for (const id of new Set<string>([viewer.userId, ...(matesByUser.get(viewer.userId) ?? [])])) {
         const user = onlineById.get(id);
-        if (user) list.push(user);
+        if (user) visible.set(id, user);
       }
-      io.to(`user:${viewer.userId}`).emit('presence:update', { festivalId, online: list });
+      after.set(viewer.userId, visible);
+      const room = io.to(`user:${viewer.userId}`);
+      const seen = before?.get(viewer.userId);
+      if (!seen || forced.has(viewer.userId)) {
+        room.emit('presence:update', { festivalId, online: [...visible.values()] });
+        continue;
+      }
+      const added = [...visible.values()].filter((u) => !seen.has(u.userId) || !sameUser(seen.get(u.userId)!, u));
+      const gone = [...seen.keys()].filter((id) => !visible.has(id));
+      if (added.length === 0 && gone.length === 0) continue;
+      room.except(presenceDeltaRoom(viewer.userId)).emit('presence:update', { festivalId, online: [...visible.values()] });
+      io.to(presenceDeltaRoom(viewer.userId)).emit('presence:delta', { festivalId, online: added, offline: gone });
     }
+    if (after.size > 0) _lastSent.set(festivalId, after);
+    else _lastSent.delete(festivalId);
   }
 
   // Well inside the 120s Redis TTL so a connected socket never ages out.
@@ -205,12 +238,19 @@ export function createPresenceManager({ state, redisPresence, redis, log, stores
       }, HEARTBEAT_MS)
     : null;
   _heartbeat?.unref();
-  function emitPresence(festivalId: string, io: PresenceIo) {
+  /** `snapshotFor`: a user whose new socket needs the full list on the next flush. */
+  function emitPresence(festivalId: string, io: PresenceIo, snapshotFor?: string) {
+    if (snapshotFor) {
+      if (!_needsSnapshot.has(festivalId)) _needsSnapshot.set(festivalId, new Set());
+      _needsSnapshot.get(festivalId)!.add(snapshotFor);
+    }
     if (_presenceDebounce.has(festivalId)) clearTimeout(_presenceDebounce.get(festivalId));
     _presenceDebounce.set(
       festivalId,
       setTimeout(async () => {
         _presenceDebounce.delete(festivalId);
+        const forced = _needsSnapshot.get(festivalId) ?? new Set<string>();
+        _needsSnapshot.delete(festivalId);
         try {
           const online = await getPresenceList(festivalId);
           if (redisPresence) {
@@ -218,8 +258,10 @@ export function createPresenceManager({ state, redisPresence, redis, log, stores
               log.warn('redis presence refresh failed', { festivalId, error: err.message });
             });
           }
-          await emitPresenceToCrewmates(festivalId, online, io);
+          await emitPresenceToCrewmates(festivalId, online, io, forced);
         } catch (err) {
+          // A failed flush leaves the baseline unknown: snapshot everyone next time.
+          _lastSent.delete(festivalId);
           log.warn('emitPresence failed', { festivalId, error: (err as Error).message });
         }
       }, 200),
@@ -229,6 +271,7 @@ export function createPresenceManager({ state, redisPresence, redis, log, stores
   function clearPresenceTimers() {
     for (const timer of _presenceDebounce.values()) clearTimeout(timer);
     _presenceDebounce.clear();
+    _needsSnapshot.clear();
     if (_heartbeat) clearInterval(_heartbeat);
   }
 

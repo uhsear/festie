@@ -48,7 +48,7 @@ describe('useSocket', () => {
     const socket = createSocket.mock.results[0]!.value;
     socket.handlers.connect!();
     expect(socket.emit).toHaveBeenCalledTimes(1);
-    expect(socket.emit).toHaveBeenCalledWith('join:festival', 'fest-1', { _v: 1 }, expect.any(Function));
+    expect(socket.emit).toHaveBeenCalledWith('join:festival', 'fest-1', { _v: 1, presenceDelta: true }, expect.any(Function));
     expect(socket.on).not.toHaveBeenCalledWith('presence:update', expect.anything());
   });
 

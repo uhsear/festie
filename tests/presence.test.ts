@@ -43,7 +43,7 @@ function makeSocket(overrides: any = {}) {
 function makeIo(sockets: any[] = []) {
   const socketMap = new Map(sockets.map((s: any) => [s.id, s]));
   const _emitted: any[] = [];
-  const _byRoom: { room: any; event: string; payload: any }[] = [];
+  const _byRoom: { room: any; event: string; payload: any; except?: string }[] = [];
   return {
     _emitted,
     _byRoom,
@@ -51,6 +51,12 @@ function makeIo(sockets: any[] = []) {
       emit: mock.fn((...args: any[]) => {
         _emitted.push(args);
         _byRoom.push({ room, event: args[0], payload: args[1] });
+      }),
+      except: (except: string) => ({
+        emit: (...args: any[]) => {
+          _emitted.push(args);
+          _byRoom.push({ room, event: args[0], payload: args[1], except });
+        },
       }),
     })),
     emit: mock.fn(),
@@ -759,5 +765,193 @@ describe('presence: heartbeat', () => {
 
     assert.deepEqual(io._byRoom[0]!.room, ['user:user-1']);
     pm.clearPresenceTimers();
+  });
+});
+
+describe('presence: deltas', () => {
+  const ids = (list: any[]) => list.map((u: any) => u.userId).sort();
+
+  async function setup(t: any, membersByCrew: Record<string, string[]> = { c1: ['alice', 'bob', 'cara'] }) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const stores = makeStores([], [], membersByCrew);
+    const deps = defaultDeps({ stores });
+    const pm = createPresenceManager(deps);
+    const io = makeIo();
+    const flush = async (joined?: string) => {
+      io._byRoom.length = 0;
+      pm.emitPresence('fest-1', io, joined);
+      t.mock.timers.tick(200);
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      return io._byRoom;
+    };
+    t.after(() => pm.clearPresenceTimers());
+    return { pm, io, flush, stores, deps, membersByCrew };
+  }
+  const to = (calls: any[], room: string, event: string, except?: string) =>
+    calls.filter((c) => c.room === room && c.event === event && c.except === except);
+
+  it('sends a snapshot to every viewer on the first flush, with no delta', async (t) => {
+    const { pm, flush } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    const calls = await flush();
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every((c) => c.event === 'presence:update' && c.except === undefined));
+    assert.deepEqual(ids(calls.find((c) => c.room === 'user:alice')!.payload.online), ['alice', 'bob']);
+  });
+
+  it('a join sends the joiner a snapshot and crew mates a delta', async (t) => {
+    const { pm, flush } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await flush();
+    await pm.setSocketPresence('fest-1', 'cara', 'cara', 's3');
+    const calls = await flush('cara');
+
+    const caraSnapshot = to(calls, 'user:cara', 'presence:update');
+    assert.equal(caraSnapshot.length, 1);
+    assert.deepEqual(ids(caraSnapshot[0]!.payload.online), ['alice', 'bob', 'cara']);
+    for (const mate of ['alice', 'bob']) {
+      const [delta] = to(calls, `presence-delta:${mate}`, 'presence:delta');
+      assert.deepEqual(delta!.payload, { festivalId: 'fest-1', online: [{ userId: 'cara', username: 'cara', avatarUrl: null }], offline: [] });
+      // Legacy devices of the same viewer still get the full list.
+      const [legacy] = to(calls, `user:${mate}`, 'presence:update', `presence-delta:${mate}`);
+      assert.deepEqual(ids(legacy!.payload.online), ['alice', 'bob', 'cara']);
+    }
+  });
+
+  it('a leave sends crew mates the id that went offline', async (t) => {
+    const { pm, flush } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await flush();
+    pm.removeSocketPresence({ id: 's2', data: { festivalId: 'fest-1', userId: 'bob' } } as any);
+    const calls = await flush();
+
+    const [delta] = to(calls, 'presence-delta:alice', 'presence:delta');
+    assert.deepEqual(delta!.payload, { festivalId: 'fest-1', online: [], offline: ['bob'] });
+    assert.equal(calls.filter((c) => c.room.includes('bob')).length, 0, 'bob is offline and gets nothing');
+  });
+
+  it('sends nothing to viewers whose list did not change', async (t) => {
+    const { pm, flush } = await setup(t, { c1: ['alice', 'bob'], c2: ['cara', 'dan'] });
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'cara', 'cara', 's3');
+    await flush();
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    const calls = await flush('bob');
+    assert.ok(calls.every((c) => !c.room.includes('cara')), 'cara shares no crew with bob');
+    assert.equal(to(calls, 'presence-delta:alice', 'presence:delta').length, 1);
+    assert.equal(calls.length, 3, 'alice legacy + alice delta + bob snapshot');
+  });
+
+  it('a second tab of an online user changes nothing for crew mates', async (t) => {
+    const { pm, flush } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await flush();
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2b');
+    const calls = await flush('bob');
+    // Only the new tab's owner gets a snapshot, so the new socket has a baseline.
+    assert.deepEqual(calls.map((c) => [c.room, c.event]), [['user:bob', 'presence:update']]);
+  });
+
+  it('closing one of two tabs sends no delta', async (t) => {
+    const { pm, flush } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2b');
+    await flush();
+    pm.removeSocketPresence({ id: 's2b', data: { festivalId: 'fest-1', userId: 'bob' } } as any);
+    assert.deepEqual(await flush(), []);
+  });
+
+  it('a reconnect inside the debounce window leaves mates untouched and re-baselines the user', async (t) => {
+    const { pm, flush } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await flush();
+    pm.removeSocketPresence({ id: 's2', data: { festivalId: 'fest-1', userId: 'bob' } } as any);
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2-new');
+    const calls = await flush('bob');
+    assert.deepEqual(calls.map((c) => [c.room, c.event]), [['user:bob', 'presence:update']]);
+  });
+
+  it('a reconnect after the leave flushed announces bob again', async (t) => {
+    const { pm, flush } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await flush();
+    pm.removeSocketPresence({ id: 's2', data: { festivalId: 'fest-1', userId: 'bob' } } as any);
+    await flush();
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2-new');
+    const calls = await flush('bob');
+    assert.deepEqual(ids(to(calls, 'user:bob', 'presence:update')[0]!.payload.online), ['alice', 'bob']);
+    assert.deepEqual(to(calls, 'presence-delta:alice', 'presence:delta')[0]!.payload.online.map((u: any) => u.userId), ['bob']);
+  });
+
+  it('a name or avatar change reaches mates as an upsert', async (t) => {
+    const users = [{ id: 'bob', avatarKey: 'v1' }];
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const deps = defaultDeps({ stores: makeStores(users, [], { c1: ['alice', 'bob'] }) });
+    const pm = createPresenceManager(deps);
+    t.after(() => pm.clearPresenceTimers());
+    const io = makeIo();
+    const flush = async () => {
+      io._byRoom.length = 0;
+      pm.emitPresence('fest-1', io);
+      t.mock.timers.tick(200);
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      return io._byRoom;
+    };
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await flush();
+    users[0]!.avatarKey = 'v2';
+    const calls = await flush();
+    const [delta] = to(calls, 'presence-delta:alice', 'presence:delta');
+    assert.deepEqual(delta!.payload.online, [{ userId: 'bob', username: 'bob', avatarUrl: '/avatar/v2' }]);
+    assert.deepEqual(delta!.payload.offline, []);
+  });
+
+  it('a crew change adds or drops mates in the viewer delta without any presence churn', async (t) => {
+    const { pm, flush, membersByCrew } = await setup(t, { c1: ['alice', 'bob'] });
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await pm.setSocketPresence('fest-1', 'cara', 'cara', 's3');
+    await flush();
+    membersByCrew.c1 = ['alice', 'bob', 'cara'];
+    let calls = await flush();
+    assert.deepEqual(to(calls, 'presence-delta:alice', 'presence:delta')[0]!.payload.online.map((u: any) => u.userId), ['cara']);
+    membersByCrew.c1 = ['alice', 'bob'];
+    calls = await flush();
+    assert.deepEqual(to(calls, 'presence-delta:alice', 'presence:delta')[0]!.payload.offline, ['cara']);
+  });
+
+  it('a failed flush forgets the baseline so the next flush sends snapshots', async (t) => {
+    const { pm, flush, stores } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await pm.setSocketPresence('fest-1', 'bob', 'bob', 's2');
+    await flush();
+    const real = stores.crews.listCrewmateIds;
+    stores.crews.listCrewmateIds = mock.fn(async () => {
+      throw new Error('db down');
+    });
+    await flush();
+    stores.crews.listCrewmateIds = real;
+    const calls = await flush();
+    assert.deepEqual(calls.map((c) => c.event), ['presence:update', 'presence:update']);
+    assert.ok(calls.every((c) => c.except === undefined));
+  });
+
+  it('forgets a festival once nobody is online', async (t) => {
+    const { pm, flush } = await setup(t);
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1');
+    await flush();
+    pm.removeSocketPresence({ id: 's1', data: { festivalId: 'fest-1', userId: 'alice' } } as any);
+    await flush();
+    await pm.setSocketPresence('fest-1', 'alice', 'alice', 's1b');
+    const calls = await flush();
+    assert.deepEqual(calls.map((c) => [c.room, c.event]), [['user:alice', 'presence:update']]);
   });
 });

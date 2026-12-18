@@ -69,13 +69,13 @@ describe('useRealtimeStoreSync: connect and reconnect', () => {
   it('joins the festival room on connect when joinFestival is set', () => {
     mount(true);
     socket.fire('connect');
-    expect(socket.emit).toHaveBeenCalledWith('join:festival', 'f1', { _v: 1 }, expect.any(Function));
+    expect(socket.emit).toHaveBeenCalledWith('join:festival', 'f1', { _v: 1, presenceDelta: true }, expect.any(Function));
   });
 
   it('joins at once when the socket is already connected', () => {
     socket.connected = true;
     mount(true);
-    expect(socket.emit).toHaveBeenCalledWith('join:festival', 'f1', { _v: 1 }, expect.any(Function));
+    expect(socket.emit).toHaveBeenCalledWith('join:festival', 'f1', { _v: 1, presenceDelta: true }, expect.any(Function));
   });
 
   it('does not reload on the first connect', () => {
@@ -219,6 +219,35 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(setOnlineUsers).not.toHaveBeenCalled();
     socket.fire('presence:update', { festivalId: 'f1', online: [{ userId: 'u1', username: 'Ann' }] });
     expect(setOnlineUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies a presence delta on top of the current list: upsert, remove, keep the rest', () => {
+    useUIStore.setState({
+      onlineUsers: [
+        { id: 'u1', name: 'Ann', status: 'online' },
+        { id: 'u2', name: 'Bo', status: 'online' },
+        { id: 'u3', name: 'Cy', status: 'online' },
+      ],
+    } as never);
+    mount();
+    socket.fire('presence:delta', {
+      festivalId: 'f1',
+      online: [{ userId: 'u2', username: 'Bobby', avatarUrl: 'b.png' }, { userId: 'u4', username: 'Di' }],
+      offline: ['u3'],
+    });
+    expect(useUIStore.getState().onlineUsers).toEqual([
+      { id: 'u1', name: 'Ann', status: 'online' },
+      { id: 'u2', name: 'Bobby', avatar: 'b.png', status: 'online' },
+      { id: 'u4', name: 'Di', avatar: undefined, status: 'online' },
+    ]);
+    expect(setOnlineUsers).not.toHaveBeenCalled();
+  });
+
+  it('drops a presence delta for another festival', () => {
+    mount();
+    useUIStore.setState({ onlineUsers: [] } as never);
+    socket.fire('presence:delta', { festivalId: 'other', online: [{ userId: 'u1', username: 'Ann' }], offline: [] });
+    expect(useUIStore.getState().onlineUsers).toEqual([]);
   });
 });
 

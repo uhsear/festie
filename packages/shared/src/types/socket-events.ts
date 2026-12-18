@@ -62,6 +62,15 @@ export interface PresenceUpdatePayload extends VersionedPayload {
   online: PresenceUser[];
 }
 
+/** Sent instead of `presence:update` to clients that join with `presenceDelta: true`. */
+export interface PresenceDeltaPayload extends VersionedPayload {
+  festivalId: string;
+  /** Users who came online or changed name/avatar. */
+  online: PresenceUser[];
+  /** Ids of users who left this viewer's list. */
+  offline: string[];
+}
+
 // ── Crew events (crews.js, crew-features.js) ─────────────────────────────────
 
 export interface CrewMemberEventPayload {
@@ -286,6 +295,7 @@ export interface ServerToClientEvents {
 
   // Presence
   'presence:update': (data: PresenceUpdatePayload) => void;
+  'presence:delta': (data: PresenceDeltaPayload) => void;
 
   // Crew
   'crew:updated': (data: CrewUpdatedPayload) => void;

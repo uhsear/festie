@@ -57,7 +57,7 @@ import type { LocationPeerStoppedReason } from '../packages/shared/src/types/soc
 import type { AppConfig } from '../lib/config.js';
 import type { SocketEmitter } from '../lib/emitter.js';
 import type { createLogger } from '../lib/logger.js';
-import { resetCrewMembershipCache } from '../lib/presence.js';
+import { presenceDeltaRoom, resetCrewMembershipCache } from '../lib/presence.js';
 import type { createPresenceManager, PresenceIo, RealtimeSocket } from '../lib/presence.js';
 import type { AppState, RouteDeps, Stores } from '../lib/types/app-context.js';
 
@@ -112,6 +112,7 @@ const joinFestivalEventSchema = z
     _v: z.number().int().min(1).default(1),
     festivalId: z.string().min(1).max(100),
     userToken: z.string().optional().nullable(),
+    presenceDelta: z.boolean().optional().default(false),
   })
   .strip();
 
@@ -234,7 +235,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
    * Authenticate a socket, validate festival membership, join the room,
    * and update presence state.
    */
-  async function authenticateAndJoinRoom(socket: RealtimeSocket, festivalId: string, userToken: string | null | undefined, { rateLimitScope }: { rateLimitScope: string }): Promise<JoinResult> {
+  async function authenticateAndJoinRoom(socket: RealtimeSocket, festivalId: string, userToken: string | null | undefined, { rateLimitScope, presenceDelta = false }: { rateLimitScope: string; presenceDelta?: boolean }): Promise<JoinResult> {
     // Auth + rate limit BEFORE any DB lookups
     const sessionToken = resolveSocketToken(socket, userToken, config.USER_SESSION_COOKIE);
     const session = await validateUserSession(sessionToken);
@@ -285,9 +286,15 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
 
     // Join new room and set socket state. The user room carries the author's own
     // profile:updated (the offline queue's post-drain re-sync) to every device.
-    if (socket.data.userId && socket.data.userId !== session.userId) socket.leave(`user:${socket.data.userId}`);
+    if (socket.data.userId && socket.data.userId !== session.userId) {
+      socket.leave(`user:${socket.data.userId}`);
+      socket.leave(presenceDeltaRoom(socket.data.userId));
+    }
     socket.join(festivalId);
     socket.join(`user:${session.userId}`);
+    // Clients that apply presence:delta opt in here; the rest keep getting presence:update snapshots.
+    if (presenceDelta) socket.join(presenceDeltaRoom(session.userId));
+    else socket.leave(presenceDeltaRoom(session.userId));
     socket.data.userId = session.userId;
     socket.data.username = session.username;
     socket.data.festivalId = festivalId;
@@ -302,7 +309,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
       // visible in prod, not buried at debug.
       log.warn('setSocketPresence error', { error: err.message, festivalId, userId: session.userId }),
     );
-    emitPresence(festivalId, io);
+    emitPresence(festivalId, io, session.userId);
 
     return { ok: true, session, profile };
   }
@@ -321,7 +328,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
       if (current > state.metrics.peakConnections) state.metrics.peakConnections = current;
     }
 
-    socket.on('join:festival', async (festivalId: string, data: { _v?: number; userToken?: string | null } | Ack = {}, ack?: Ack) => {
+    socket.on('join:festival', async (festivalId: string, data: { _v?: number; userToken?: string | null; presenceDelta?: boolean } | Ack = {}, ack?: Ack) => {
       // Support both (festivalId, ack) and (festivalId, data, ack) signatures
       if (typeof data === 'function') {
         ack = data;
@@ -330,7 +337,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
       const respond = withAckTimeout(typeof ack === 'function' ? ack : null, log, connectionId);
       try {
         // Schema validation for join:festival event
-        const eventData = { _v: data?._v || 1, festivalId, userToken: data?.userToken || null };
+        const eventData = { _v: data?._v || 1, festivalId, userToken: data?.userToken || null, presenceDelta: data?.presenceDelta === true };
         const validation = joinFestivalEventSchema.safeParse(eventData);
         if (!validation.success) {
           log.debug('join:festival schema validation failed', { connectionId, errors: validation.error.issues });
@@ -340,6 +347,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         const { festivalId: validatedFestivalId } = validation.data;
         const result = await authenticateAndJoinRoom(socket, validatedFestivalId, validation.data.userToken, {
           rateLimitScope: 'join',
+          presenceDelta: validation.data.presenceDelta,
         });
         if (!result.ok) {
           respond({ ok: false, error: result.error, code: result.code });

@@ -5,12 +5,10 @@ import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import { useFestivalStore } from '../stores/festivalStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
-import { OnlineUser } from '../types';
 
 interface UseSocketReturn {
   socket: Socket | null;
   connected: boolean;
-  onlineUsers: OnlineUser[];
 }
 
 export function useSocket(festivalId?: string): UseSocketReturn {
@@ -29,9 +27,6 @@ export function useSocket(festivalId?: string): UseSocketReturn {
   const userToken = useAuthStore((state) => state.userToken);
   const connected = useUIStore((state) => state.connected);
   const setConnected = useUIStore((state) => state.setConnected);
-  const addOnlineUser = useUIStore((state) => state.addOnlineUser);
-  const removeOnlineUser = useUIStore((state) => state.removeOnlineUser);
-  const onlineUsers = useUIStore((state) => state.onlineUsers);
   const currentFestivalId = useFestivalStore((state) => state.currentFestivalId);
   // The server rejects crew realtime for signed-in non-members; join only once a profile exists.
   const isMember = useFestivalDataStore((state) => state.currentProfile != null);
@@ -56,20 +51,12 @@ export function useSocket(festivalId?: string): UseSocketReturn {
       setConnected(true);
       const joinId = joinedFestivalIdRef.current;
       if (joinId) {
-        socket.emit('join:festival', joinId, { _v: 1 }, () => {});
+        socket.emit('join:festival', joinId, { _v: 1, presenceDelta: true }, () => {});
       }
     };
 
     const handleDisconnect = () => {
       setConnected(false);
-    };
-
-    const handleUserOnline = (user: OnlineUser) => {
-      addOnlineUser(user);
-    };
-
-    const handleUserOffline = (userId: string) => {
-      removeOnlineUser(userId);
     };
 
     const handleError = (error: Error) => {
@@ -78,8 +65,6 @@ export function useSocket(festivalId?: string): UseSocketReturn {
 
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
-    socket.on('user:online', handleUserOnline);
-    socket.on('user:offline', handleUserOffline);
     socket.on('error', handleError);
 
     socketRef.current = socket;
@@ -96,8 +81,6 @@ export function useSocket(festivalId?: string): UseSocketReturn {
       }
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
-      socket.off('user:online', handleUserOnline);
-      socket.off('user:offline', handleUserOffline);
       socket.off('error', handleError);
       socket.disconnect();
       socketRef.current = null;
@@ -105,11 +88,10 @@ export function useSocket(festivalId?: string): UseSocketReturn {
       // The disconnect handler is already off, so clear the flag here or it stays true.
       setConnected(false);
     };
-  }, [userToken, festivalId, currentFestivalId, canJoin, setConnected, addOnlineUser, removeOnlineUser]);
+  }, [userToken, festivalId, currentFestivalId, canJoin, setConnected]);
 
   return {
     socket: liveSocket,
     connected,
-    onlineUsers,
   };
 }
