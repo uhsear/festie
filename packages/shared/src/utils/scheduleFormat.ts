@@ -101,8 +101,7 @@ function reconcileWeekdayLabel(label: string, d: Date | null): string {
   return d.toLocaleDateString('en-US', { weekday: label.length <= 3 ? 'short' : 'long' });
 }
 
-/** Day chip text: label (or weekday), short date, and a screen-reader string. */
-export function formatDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip {
+function computeDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip {
   const d = dayKeyDate(day.date);
   const shortDate = d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
   const long = d ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : null;
@@ -113,6 +112,28 @@ export function formatDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip
   const date = shortDate && !label.includes(shortDate) ? shortDate : null;
   const short = d && BARE_WEEKDAY.test(label) ? d.toLocaleDateString('en-US', { weekday: 'short' }) : label;
   return { label, short, date, a11y: date && long ? `${label}, ${long}` : label };
+}
+
+const DAY_CHIP_CACHE_MAX = 512;
+const dayChipCache = new Map<string, DayChip>();
+
+/**
+ * Day chip text: label (or weekday), short date, and a screen-reader string.
+ *
+ * Memoised by its two inputs: the chip is a pure function of the date string and
+ * the label, and every render of a day strip asks for it again (up to five
+ * toLocaleDateString calls each). The result is frozen because it is shared.
+ * Keyed by input rather than by a cached Intl formatter, so a changed device time
+ * zone cannot leave a formatter from the old zone behind.
+ */
+export function formatDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip {
+  const key = `${day.date ?? ''}\u0000${day.label ?? ''}`;
+  const hit = dayChipCache.get(key);
+  if (hit) return hit;
+  const chip = Object.freeze(computeDayChip(day));
+  if (dayChipCache.size >= DAY_CHIP_CACHE_MAX) dayChipCache.clear();
+  dayChipCache.set(key, chip);
+  return chip;
 }
 
 /** 'Saturday, Nov 7', or the label alone when the day has no date. */
