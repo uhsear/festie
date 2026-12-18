@@ -11,8 +11,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { configureStorage, configureSecureStorage } from '@festie/shared/platform';
+import { createDedupeStorage } from './lib/dedupeStorage';
 
-configureStorage(AsyncStorage);
+// Skips persisted-store writes whose text did not change (7 native writes per pick tap become 2).
+configureStorage(createDedupeStorage(AsyncStorage));
 
 // Credentials (the session bearer token) live in the OS Keychain/Keystore via
 // expo-secure-store rather than plaintext AsyncStorage. The authStore's split

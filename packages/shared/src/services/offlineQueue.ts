@@ -4,6 +4,7 @@ import { classifyReplayFailure, mapErrorToUserMessage, parseRetryAfterMs, MAX_RE
 import { isFestivalArchivedError } from './festivalArchive';
 import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
+import { OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from './offlineQueueKeys';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
@@ -23,10 +24,8 @@ import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
  * says how many changes were not saved (noticeArchivedDrops).
  */
 
-export const OFFLINE_QUEUE_KEY = 'festie-offline-queue';
-const FAILED_KEY = 'festie-offline-failed';
-/** Unreadable stored queue is copied here before the next write replaces it. */
-export const OFFLINE_QUEUE_CORRUPT_KEY = 'festie-offline-queue-corrupt';
+export { OFFLINE_QUEUE_KEY, OFFLINE_QUEUE_CORRUPT_KEY };
+const FAILED_KEY = OFFLINE_FAILED_KEY;
 
 /** Cap on persisted failed items; the oldest are dropped first so storage cannot grow without bound. */
 const MAX_FAILED_PERSISTED = 50;
@@ -561,6 +560,8 @@ export async function drainQueue(): Promise<DrainResult> {
               const remaining = await readQueue();
               let rewritten = false;
               const patched = remaining.map((q) => {
+                // Cheap pre-check: remapTempId only rewrites strings that contain the temp id, which referencesClientId finds.
+                if (!referencesClientId(q, new Set([m.clientId]))) return q;
                 const url = remapTempId(q.url, m.clientId, realId);
                 const body = remapTempId(q.body, m.clientId, realId);
                 if (url !== q.url || JSON.stringify(body) !== JSON.stringify(q.body)) {
