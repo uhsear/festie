@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Artist, FestivalSet } from '@festie/shared/types';
 import ArtistName from './ArtistName';
+import { spotifySmallImage } from '../../lib/spotifyImage';
 
 interface Props {
   artistName: string;
@@ -16,6 +17,10 @@ interface Props {
 
 export default function DetailArtistHeader({ artistName, subtitle, primaryArtist, stageColor, set, separator }: Props) {
   const [photoFailed, setPhotoFailed] = useState(false);
+  // Renders at 56 px, so ask for Spotify's small variant; on error retry the original once before hiding.
+  const [fullPhoto, setFullPhoto] = useState(false);
+  const photo = primaryArtist?.photo;
+  const photoSrc = fullPhoto ? photo : spotifySmallImage(photo);
   return (
     <div className="flex items-center gap-3 my-2">
       {primaryArtist && primaryArtist.photo && !photoFailed && (
@@ -27,14 +32,14 @@ export default function DetailArtistHeader({ artistName, subtitle, primaryArtist
             aria-hidden="true"
           />
           <img
-            src={primaryArtist.photo}
+            src={photoSrc}
             alt=""
             className="relative w-14 h-14 rounded-full object-cover img-outline block"
             width={300}
             height={300}
             loading="lazy"
             decoding="async"
-            onError={() => setPhotoFailed(true)}
+            onError={() => (photoSrc !== photo ? setFullPhoto(true) : setPhotoFailed(true))}
           />
         </div>
       )}

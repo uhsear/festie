@@ -25,6 +25,6 @@ describe('mobile building blocks', () => {
   });
 
   it('Avatar falls back to initials when the image fails', () => {
-    expect(read('components/Avatar.tsx')).toContain('onError={() => setFailedImage(image)}');
+    expect(read('components/Avatar.tsx')).toContain('setFailedImage(image)');
   });
 });

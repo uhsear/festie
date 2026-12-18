@@ -69,6 +69,7 @@ import type { Priority } from '@festie/shared/types';
 import { useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { setReturnTo } from '../../lib/returnTo';
 import { safeStageColor } from '../../lib/stageColor';
+import { spotifySmallImage } from '../../lib/spotifyImage';
 import { priorityColor } from '../../lib/priorityColor';
 import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY, SPOTIFY_LINK_COPY, ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS, priorityIconName } from '../../lib/prioritySymbol';
@@ -221,6 +222,7 @@ export default function SetDetailScreen() {
   // set belongs to, load it, and the set then appears. Runs once; on failure we
   // fall through to the "not found" state below.
   const [resolveFailed, setResolveFailed] = useState(false);
+  const [fullArtistPhoto, setFullArtistPhoto] = useState<string | undefined>();
   // A network error is not a missing set: offer a retry instead of "Set not found".
   const [resolveOffline, setResolveOffline] = useState(false);
   // Only a 404 means the set is gone. A 5xx or timeout is transient, so it gets a retry too (web set.tsx parity).
@@ -256,6 +258,8 @@ export default function SetDetailScreen() {
   // ---- Derived display data (only computed when the set exists). ----------
   const artistName = set ? artistDisplayName(set, b2bSeparator) : '';
   const artistPhoto = set?.artists?.find((a) => a.photo)?.photo;
+  // Shown at 64 pt: ask for Spotify's small variant, and retry the original once if it fails.
+  const artistPhotoSrc = fullArtistPhoto === artistPhoto ? artistPhoto : spotifySmallImage(artistPhoto);
   // Spotify photos and genres need the Spotify logo and a link back (Spotify Developer Policy II.4).
   const spotifyAttribution = set ? spotifyAttributionFor(set.artists) : null;
 
@@ -646,9 +650,10 @@ export default function SetDetailScreen() {
         <View style={styles.artistRow}>
           {artistPhoto && !largeText ? (
             <Image
-              source={{ uri: artistPhoto }}
+              source={{ uri: artistPhotoSrc }}
               style={styles.artistAvatar}
               resizeMode="cover"
+              onError={() => artistPhotoSrc !== artistPhoto && setFullArtistPhoto(artistPhoto)}
               accessibilityIgnoresInvertColors
             />
           ) : null}

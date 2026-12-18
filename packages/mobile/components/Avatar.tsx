@@ -6,6 +6,7 @@ import { durationCelebration } from '@festie/shared/tokens';
 import { avatarInk, getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { spotifySmallImage } from '../lib/spotifyImage';
 
 /** Avatar diameters (px), shared with the web Avatar; lg is the Account identity card. */
 const SIZE_PX = AVATAR_SIZE_PX;
@@ -75,7 +76,10 @@ export default function Avatar({
   const { background: fallbackColor, color: initialsColor } = avatarInk(getAvatarColor(normalizedName));
   // Keyed by URL so a new image gets a fresh try; a dead URL falls back to initials.
   const [failedImage, setFailedImage] = useState<string | undefined>();
+  // An artist photo renders as Spotify's small variant; if that fails, retry the original once before the initials.
+  const [fullImage, setFullImage] = useState<string | undefined>();
   const showImage = !!image && failedImage !== image;
+  const src = fullImage === image ? image : spotifySmallImage(image);
 
   // R23: one-shot ring on presence flip false to true.
   // Ring Animated.View scales 1 to 2.8 and fades opacity 0.7 to 0 in 600ms once.
@@ -118,7 +122,12 @@ export default function Avatar({
       accessibilityLabel={showStatus ? `${normalizedName}, ${isOnline ? 'online' : 'offline'}` : normalizedName}
     >
       {showImage ? (
-        <Image source={{ uri: image }} style={styles.image} resizeMode="cover" onError={() => setFailedImage(image)} />
+        <Image
+          source={{ uri: src }}
+          style={styles.image}
+          resizeMode="cover"
+          onError={() => (src !== image ? setFullImage(image) : setFailedImage(image))}
+        />
       ) : size === 'xxs' ? null : (
         <Text
           style={[styles.initials, { color: initialsColor, fontSize: Math.max(MIN_INITIALS_PX, Math.round(sz / 3)) }]}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared';
 import { AVATAR_SIZE_PX } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
+import { spotifySmallImage } from '../../lib/spotifyImage';
 import { avatarInk } from '../../lib/avatarInk';
 
 interface AvatarProps {
@@ -50,7 +51,10 @@ export default function Avatar({
   const initials = getInitials(normalizedName);
   // Keyed by URL so a new image gets a fresh try; a dead URL falls back to initials.
   const [failedImage, setFailedImage] = useState<string | undefined>();
+  // An artist photo renders as Spotify's small variant; if that fails, retry the original once before the initials.
+  const [fullImage, setFullImage] = useState<string | undefined>();
   const showImage = !!image && failedImage !== image;
+  const src = fullImage === image ? image : spotifySmallImage(image);
   // Darken the generated background where needed so white initials clear WCAG AA
   // (fixed text-white failed on the lighter hues — axe color-contrast).
   const { background: bgColor, color: textColor } = avatarInk(getAvatarColor(normalizedName));
@@ -79,13 +83,13 @@ export default function Avatar({
     <div className={cn('relative inline-flex flex-shrink-0', className)}>
       {showImage ? (
         <img
-          src={image}
+          src={src}
           alt={decorative ? '' : normalizedName}
           width={sizePx[size]}
           height={sizePx[size]}
           loading="lazy"
           decoding="async"
-          onError={() => setFailedImage(image)}
+          onError={() => (src !== image ? setFullImage(image) : setFailedImage(image))}
           className={cn('rounded-full object-cover img-outline', sizeMap[size])}
         />
       ) : (

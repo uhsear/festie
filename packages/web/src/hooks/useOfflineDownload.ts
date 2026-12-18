@@ -14,6 +14,7 @@ import {
   removeBasemap,
   subscribeBasemapCache,
 } from '../lib/basemapCache';
+import { prefetchSmallImage } from '../lib/spotifyImage';
 
 const IDLE: SectionReadiness = { status: 'idle', syncedAt: null };
 
@@ -62,7 +63,7 @@ export function useOfflineDownload(festivalId: string) {
   }, [mapUrl]);
 
   const download = useCallback(async () => {
-    const store = downloadForOffline(festivalId, activeCrewId ?? undefined);
+    const store = downloadForOffline(festivalId, activeCrewId ?? undefined, { prefetchImage: prefetchSmallImage });
     if (!mapUrl) {
       await store;
       return;
