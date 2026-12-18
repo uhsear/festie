@@ -10,13 +10,11 @@ import {
   type ManageFestival,
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
-import { LINEUP_SAMPLE_CSV } from '@festie/shared/utils/lineupImport';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import { INPUT_CLASS } from '../admin/adminStyles';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
-import { downloadText } from '../admin/lineupImportShared';
 import FestivalLinkQRDialog from './FestivalLinkQRDialog';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -51,6 +49,18 @@ const statusLine = (state: keyof typeof STATE_ORDER, text: string) =>
 /** The festivals of the member's organizations, grouped by organization when there is more than one (plan-v3 5.1 step 6). */
 export default function ManageFestivalList({ query, organizations, onOpen, onNew, onDelete }: Props) {
   const { toast } = useToast();
+  // Loaded on click: lineupImport pulls in papaparse, which the festival list does not need.
+  const downloadSample = async () => {
+    try {
+      const [{ LINEUP_SAMPLE_CSV }, { downloadText }] = await Promise.all([
+        import('@festie/shared/utils/lineupImport'),
+        import('../admin/lineupImportShared'),
+      ]);
+      downloadText('festie-lineup-sample.csv', LINEUP_SAMPLE_CSV);
+    } catch {
+      toast('Download failed. Try again.', 'error');
+    }
+  };
   const canCreate = organizations.some((o) => o.role === 'owner' && o.status !== 'suspended');
   const canImport = organizations.some((o) => o.role !== 'viewer' && o.status !== 'suspended');
   const [search, setSearch] = useState('');
@@ -214,7 +224,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
       {canImport && (
         <p className="text-sm text-text-muted">
           Starting a lineup?{' '}
-          <button type="button" className="inline-flex min-h-11 items-center text-accent-aqua underline" onClick={() => downloadText('festie-lineup-sample.csv', LINEUP_SAMPLE_CSV)}>
+          <button type="button" className="inline-flex min-h-11 items-center text-accent-aqua underline" onClick={downloadSample}>
             Download a sample import file
           </button>
           .

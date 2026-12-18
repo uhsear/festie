@@ -8,6 +8,8 @@ import ManageFestivalList from './ManageFestivalList';
 
 const toast = vi.fn();
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError: vi.fn() }) }));
+const saveBlob = vi.fn();
+vi.mock('../../lib/downloadExport', () => ({ saveBlob: (...args: unknown[]) => saveBlob(...args) }));
 
 const festival = (over: Partial<ManageFestival>): ManageFestival => ({
   id: 'f1',
@@ -134,6 +136,15 @@ describe('ManageFestivalList', () => {
     unmount();
     renderList([festival({})], [org({ role: 'editor' })]);
     expect(screen.getByRole('button', { name: 'Download a sample import file' })).toBeInTheDocument();
+  });
+
+  it('downloads the sample import file on click', async () => {
+    renderList([festival({})], [org({ role: 'editor' })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Download a sample import file' }));
+    await vi.waitFor(() => expect(saveBlob).toHaveBeenCalledTimes(1));
+    const [blob, name] = saveBlob.mock.calls[0] as [Blob, string];
+    expect(name).toBe('festie-lineup-sample.csv');
+    expect(await blob.text()).toMatch(/^artist,stage,day,date,start,end/);
   });
 
   it('opens a festival and starts a new one', async () => {
