@@ -38,6 +38,8 @@ interface Props {
   currency: string;
   /** Present when editing: every field is prefilled from this row. */
   initial?: CrewExpense;
+  /** Prefills a NEW expense (the form stays in add mode), e.g. to hand back one the server rejected. */
+  draft?: CrewExpense;
   /** False when editing a row this user may not reassign (not the payer, the adder or the owner). */
   canChangePayer?: boolean;
   busy: boolean;
@@ -50,24 +52,26 @@ export default function ExpenseForm({
   currentUserId,
   currency,
   initial,
+  draft,
   canChangePayer = true,
   busy,
   onSubmit,
   onCancel,
 }: Props) {
-  const [description, setDescription] = useState(initial?.description ?? '');
-  const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
+  const seed = initial ?? draft;
+  const [description, setDescription] = useState(seed?.description ?? '');
+  const [amount, setAmount] = useState(seed ? String(seed.amount) : '');
   // The amount error waits for blur (clicking the disabled Add button blurs it) so a half-typed "0.0" does not flash it.
   const [amountTouched, setAmountTouched] = useState(false);
-  const [category, setCategory] = useState<string>(initial?.category ?? 'other');
-  const [planned, setPlanned] = useState(initial?.planned === true);
+  const [category, setCategory] = useState<string>(seed?.category ?? 'other');
+  const [planned, setPlanned] = useState(seed?.planned === true);
   // Former members cannot be picked or removed in the form and the server rejects them, so drop them on prefill.
   const isMember = (id: string) => members.some((m) => m.userId === id);
-  const [paidBy, setPaidBy] = useState(initial?.paid_by && isMember(initial.paid_by) ? initial.paid_by : currentUserId);
+  const [paidBy, setPaidBy] = useState(seed?.paid_by && isMember(seed.paid_by) ? seed.paid_by : currentUserId);
   const [splitWith, setSplitWith] = useState<string[]>(
-    initial ? initial.split_with.filter(isMember) : members.map((m) => m.userId),
+    seed ? seed.split_with.filter(isMember) : members.map((m) => m.userId),
   );
-  const initialShares = initial?.split_amounts;
+  const initialShares = seed?.split_amounts;
   const [uneven, setUneven] = useState(!!initialShares && Object.keys(initialShares).length > 0);
   const [shareText, setShareText] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(initialShares ?? {}).map(([id, cents]) => [id, centsToInputText(cents)])),

@@ -5,6 +5,19 @@ import { registerCreateReconciler } from '../services/offlineQueue';
 import { mapErrorToUserMessage } from '../services/errors';
 import { getStorage } from '../platform/storage';
 import { writeOutcomeOf, type WriteOutcome } from '../utils/crewWrites';
+import { expenseFromCreate } from '../services/crewExpenses';
+import {
+  beginInFlight,
+  endInFlight,
+  inFlightListKey,
+  mergeInFlight,
+  placeFirst,
+  placeMeetingPoint,
+  placePacking,
+  removeRow,
+  settleRow,
+  withoutInFlight,
+} from '../utils/inFlightRows';
 import { crewCopy, utcDay } from '../utils/crewManage';
 import { useAuthStore } from './authStore';
 import { useFestivalDataStore } from './festivalDataStore';
@@ -764,7 +777,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       }));
       // Authoritative server list — drop any lingering optimistic placeholders
       // so a refetch can't duplicate an offline-created poll (reload-dedup).
-      set({ polls: dropOptimistic(polls) });
+      set({ polls: mergeInFlight(inFlightListKey('polls', crewId), dropOptimistic(polls), placeFirst) });
       markSection(set, 'polls', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load polls');
@@ -776,13 +789,30 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 
   // POST /crews/:crewId/polls -> { poll }. When offline the post is queued and
   // returns a synthetic optimistic poll (id = clientId, _optimistic: true);
-  // onOptimisticCreate inserts it so it renders immediately. The reconciler
-  // (registered below) swaps it for the real poll once the queued POST replays.
+  // onOptimisticCreate turns the in-flight placeholder into it, so it renders
+  // immediately. The reconciler (registered below) swaps it for the real poll
+  // once the queued POST replays.
   createPoll: async (crewId: string, request: CreateCrewPollRequest, setRefs?: (PollSetRef | null)[]) => {
     set({ error: null });
+    // Only send the linkage when it links at least one option to a set.
+    const localSetRefs = setRefs && setRefs.some((r) => r != null) ? setRefs : undefined;
+    // The poll shows before the POST answers (see inFlightRows); the answer takes its place.
+    const listKey = inFlightListKey('polls', crewId);
+    const placeholder = beginInFlight<CrewPoll>(listKey, (id) => ({
+      id,
+      crew_id: crewId,
+      created_by: useAuthStore.getState().user?.id ?? '',
+      question: request.question,
+      options: request.options,
+      votes: [],
+      closes_at: request.closesAt ?? null,
+      closed: false,
+      multi_answer: request.multiAnswer ?? false,
+      created_at: new Date().toISOString(),
+      ...(localSetRefs ? { set_refs: localSetRefs } : {}),
+    }));
+    set((state) => ({ polls: placeFirst(state.polls, placeholder) }));
     try {
-      // Only send the linkage when it links at least one option to a set.
-      const localSetRefs = setRefs && setRefs.some((r) => r != null) ? setRefs : undefined;
       let optimisticPoll: CrewPoll | null = null;
       // The offline synthetic result is the BODY shape ({ ...request, id, _optimistic }),
       // NOT the server's { poll } envelope — so build + return the placeholder here
@@ -807,20 +837,23 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
               _optimistic: true,
               ...(localSetRefs ? { set_refs: localSetRefs } : {}),
             };
-            set((state) => ({ polls: [optimisticPoll as CrewPoll, ...state.polls] }));
+            set((state) => ({ polls: settleRow(state.polls, placeholder.id, optimisticPoll as CrewPoll, placeFirst) }));
           },
         },
       );
-      // Offline: the placeholder is already inserted; return it (don't re-insert).
+      // Offline: the placeholder became the queued row; return it (don't re-insert).
       if (optimisticPoll) return optimisticPoll;
       const { poll } = res as { poll: CrewPoll };
       const normalized: CrewPoll = { ...poll, votes: poll.votes ?? [] };
-      set((state) => ({ polls: [normalized, ...state.polls] }));
+      set((state) => ({ polls: settleRow(state.polls, placeholder.id, normalized, placeFirst) }));
       return normalized;
     } catch (err) {
+      set((state) => ({ polls: removeRow(state.polls, placeholder.id) }));
       const message = mapErrorToUserMessage(err, 'Failed to create poll');
       set({ error: message });
       throw err;
+    } finally {
+      endInFlight(listKey, placeholder.id);
     }
   },
 
@@ -942,7 +975,13 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       );
       const meetingPoints = Array.isArray(res) ? res : (res?.meetingPoints ?? []);
       // Reload-dedup: discard lingering optimistic placeholders.
-      set({ meetingPoints: dropOptimistic(meetingPoints) });
+      set({
+        meetingPoints: mergeInFlight(
+          inFlightListKey('meeting-points', crewId),
+          dropOptimistic(meetingPoints),
+          placeMeetingPoint,
+        ),
+      });
       markSection(set, 'meetingPoints', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load meeting points');
@@ -957,6 +996,24 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // swaps it for the real meeting point once the queued POST replays.
   createMeetingPoint: async (crewId: string, request: CreateCrewMeetingPointRequest) => {
     set({ error: null });
+    // The point shows, at the server's sort position, before the POST answers (see inFlightRows).
+    const listKey = inFlightListKey('meeting-points', crewId);
+    const placeholder = beginInFlight<CrewMeetingPoint>(listKey, (id) => ({
+      id,
+      crew_id: crewId,
+      created_by: useAuthStore.getState().user?.id ?? '',
+      label: request.label,
+      location: request.location,
+      type: request.type ?? 'during',
+      meet_at: request.meetAt ?? null,
+      stage_reference: request.stageReference ?? null,
+      latitude: request.latitude ?? null,
+      longitude: request.longitude ?? null,
+      recurs_daily: request.recursDaily ?? false,
+      active: true,
+      created_at: new Date().toISOString(),
+    }));
+    set((state) => ({ meetingPoints: placeMeetingPoint(state.meetingPoints, placeholder) }));
     try {
       let optimisticMp: CrewMeetingPoint | null = null;
       const res = await api.post<
@@ -984,18 +1041,23 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
             created_at: new Date().toISOString(),
             _optimistic: true,
           };
-          set((state) => ({ meetingPoints: [optimisticMp as CrewMeetingPoint, ...state.meetingPoints] }));
+          set((state) => ({
+            meetingPoints: settleRow(state.meetingPoints, placeholder.id, optimisticMp as CrewMeetingPoint, placeMeetingPoint),
+          }));
         },
       });
-      // Offline: placeholder already inserted; return it (don't re-insert).
+      // Offline: the placeholder became the queued row; return it (don't re-insert).
       if (optimisticMp) return optimisticMp;
       const { meetingPoint } = res as { meetingPoint: CrewMeetingPoint };
-      set((state) => ({ meetingPoints: [meetingPoint, ...state.meetingPoints] }));
+      set((state) => ({ meetingPoints: settleRow(state.meetingPoints, placeholder.id, meetingPoint, placeMeetingPoint) }));
       return meetingPoint;
     } catch (err) {
+      set((state) => ({ meetingPoints: removeRow(state.meetingPoints, placeholder.id) }));
       const message = mapErrorToUserMessage(err, 'Failed to add meeting point');
       set({ error: message });
       throw err;
+    } finally {
+      endInFlight(listKey, placeholder.id);
     }
   },
 
@@ -1112,7 +1174,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const res = await api.get<{ items: CrewPackingItem[] } | CrewPackingItem[]>(`/crews/${crewId}/packing`);
       const items = Array.isArray(res) ? res : (res?.items ?? []);
-      set({ packingItems: dropOptimistic(items) });
+      set({ packingItems: mergeInFlight(inFlightListKey('packing', crewId), dropOptimistic(items), placePacking) });
       markSection(set, 'packing', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load packing list');
@@ -1127,6 +1189,20 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // item once the queued POST replays. Mirrors createPoll / createMeetingPoint.
   createPackingItem: async (crewId: string, request: CreateCrewPackingItemRequest) => {
     set({ error: null });
+    // The item shows, at the server's sort position, before the POST answers (see inFlightRows).
+    const listKey = inFlightListKey('packing', crewId);
+    const me = useAuthStore.getState().user?.id ?? '';
+    const placeholder = beginInFlight<CrewPackingItem>(listKey, (id) => ({
+      id,
+      crew_id: crewId,
+      created_by: me,
+      label: request.label,
+      // The server makes a claim the caller's own, whatever broughtBy says.
+      brought_by: request.claimed === true ? me : null,
+      claimed: request.claimed === true,
+      created_at: new Date().toISOString(),
+    }));
+    set((state) => ({ packingItems: placePacking(state.packingItems, placeholder) }));
     try {
       let optimisticItem: CrewPackingItem | null = null;
       const res = await api.post<
@@ -1144,18 +1220,23 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
             created_at: new Date().toISOString(),
             _optimistic: true,
           };
-          set((state) => ({ packingItems: [optimisticItem as CrewPackingItem, ...state.packingItems] }));
+          set((state) => ({
+            packingItems: settleRow(state.packingItems, placeholder.id, optimisticItem as CrewPackingItem, placePacking),
+          }));
         },
       });
-      // Offline: placeholder already inserted; return it (don't re-insert).
+      // Offline: the placeholder became the queued row; return it (don't re-insert).
       if (optimisticItem) return optimisticItem;
       const { item } = res as { item: CrewPackingItem };
-      set((state) => ({ packingItems: [item, ...state.packingItems] }));
+      set((state) => ({ packingItems: settleRow(state.packingItems, placeholder.id, item, placePacking) }));
       return item;
     } catch (err) {
+      set((state) => ({ packingItems: removeRow(state.packingItems, placeholder.id) }));
       const message = mapErrorToUserMessage(err, 'Failed to add packing item');
       set({ error: message });
       throw err;
+    } finally {
+      endInFlight(listKey, placeholder.id);
     }
   },
 
@@ -1680,7 +1761,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const expenses = Array.isArray(res) ? res : (res?.expenses ?? []);
       // Reload-dedup: discard lingering optimistic placeholders so an
       // offline-created expense isn't duplicated once the server list arrives.
-      set({ expenses: dropOptimistic(expenses) });
+      set({ expenses: mergeInFlight(inFlightListKey('expenses', crewId), dropOptimistic(expenses), placeFirst) });
       await loadBalances(set, crewId);
       markSection(set, 'expenses', 'loaded');
     } catch (err) {
@@ -1691,50 +1772,59 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     }
   },
 
-  // POST /crews/:crewId/expenses, then refetch so the server-resolved split +
-  // balances stay authoritative (mirrors the web ExpensesTab invalidation).
-  // Offline: queue + insert an optimistic expense so it renders immediately, and
-  // SKIP the refetch (a GET would fail offline). We deliberately do NOT fake the
-  // balance ledger — balances reconcile on the next online loadExpenses, which
-  // also drops the optimistic placeholder (dropOptimistic). The reconciler
-  // removes the placeholder when the queued POST replays.
+  // POST /crews/:crewId/expenses. The expense shows before the POST answers (see
+  // inFlightRows) and the answer takes its place; only the balances reload, and
+  // they do not hold the call open. Offline: queue + turn the placeholder into an
+  // optimistic expense and SKIP the balance reload (a GET would fail offline). We
+  // deliberately do NOT fake the balance ledger — balances reconcile on the next
+  // online loadExpenses, which also drops the optimistic placeholder
+  // (dropOptimistic). The reconciler removes the placeholder when the queued POST
+  // replays.
   addExpense: async (crewId: string, request: CreateCrewExpenseRequest) => {
     set({ error: null });
+    const listKey = inFlightListKey('expenses', crewId);
+    // The server defaults the payer to the caller; mirror that so the row
+    // doesn't read as "payer left the crew" while it is in flight or queued.
+    const me = useAuthStore.getState().user;
+    const paidBy = request.paidBy ?? me?.id ?? '';
+    const payer = get().crewMembers.find((m) => m.userId === paidBy);
+    const expenseRow = (id: string): CrewExpense => ({
+      id,
+      crew_id: crewId,
+      paid_by: paidBy,
+      paid_by_name: payer?.name ?? payer?.username ?? (paidBy === me?.id ? (me.name ?? me.username) : ''),
+      description: request.description,
+      amount: request.amount,
+      split_with: request.splitWith,
+      category: request.category,
+      planned: request.planned === true,
+      created_at: new Date().toISOString(),
+    });
+    const placeholder = beginInFlight<CrewExpense>(listKey, expenseRow);
+    set((state) => ({ expenses: placeFirst(state.expenses, placeholder) }));
     try {
       let wasOptimistic = false;
-      await api.post(`/crews/${crewId}/expenses`, request, {
+      const res = await api.post<CrewExpense>(`/crews/${crewId}/expenses`, request, {
         onOptimisticCreate: (result) => {
           wasOptimistic = true;
-          const r = result as { id: string };
-          // The server defaults the payer to the caller; mirror that so the row
-          // doesn't read as "payer left the crew" while queued.
-          const me = useAuthStore.getState().user;
-          const paidBy = request.paidBy ?? me?.id ?? '';
-          const payer = get().crewMembers.find((m) => m.userId === paidBy);
-          const optimisticExpense: CrewExpense = {
-            id: r.id,
-            crew_id: crewId,
-            paid_by: paidBy,
-            paid_by_name: payer?.name ?? payer?.username ?? (paidBy === me?.id ? (me.name ?? me.username) : ''),
-            description: request.description,
-            amount: request.amount,
-            split_with: request.splitWith,
-            category: request.category,
-            planned: request.planned === true,
-            created_at: new Date().toISOString(),
-            _optimistic: true,
-          };
-          set((state) => ({ expenses: [optimisticExpense, ...state.expenses] }));
+          const queued: CrewExpense = { ...expenseRow((result as { id: string }).id), _optimistic: true };
+          set((state) => ({ expenses: settleRow(state.expenses, placeholder.id, queued, placeFirst) }));
         },
       });
-      // Offline: placeholder inserted; balances reconcile on the next online sync.
+      // Offline: placeholder became the queued row; balances reconcile on the next online sync.
       if (wasOptimistic) return 'queued';
-      await useCrewStore.getState().loadExpenses(crewId);
+      set((state) => ({ expenses: settleRow(state.expenses, placeholder.id, expenseFromCreate(res, placeholder), placeFirst) }));
+      // The list already holds the new row; the balances are the server's math, so fetch them off the call.
+      // Best-effort: the write succeeded and the next expense load refreshes the balances.
+      void loadBalances(set, crewId).catch((err) => console.warn('Crew balances reload failed', err));
       return 'sent';
     } catch (err) {
+      set((state) => ({ expenses: removeRow(state.expenses, placeholder.id) }));
       const message = mapErrorToUserMessage(err, 'Failed to add expense');
       set({ error: message });
       throw err;
+    } finally {
+      endInFlight(listKey, placeholder.id);
     }
   },
 
@@ -2098,13 +2188,13 @@ export const useCrewStore = create<CrewStore>()(
       crews: state.crews,
       activeCrew: state.activeCrew,
       crewMembers: state.crewMembers,
-      meetingPoints: state.meetingPoints,
-      polls: state.polls.slice(0, MAX_CACHED_POLLS),
-      packingItems: state.packingItems.slice(0, MAX_CACHED_PACKING),
+      meetingPoints: withoutInFlight(state.meetingPoints),
+      polls: withoutInFlight(state.polls).slice(0, MAX_CACHED_POLLS),
+      packingItems: withoutInFlight(state.packingItems).slice(0, MAX_CACHED_PACKING),
       rideOffers: state.rideOffers.slice(0, MAX_CACHED_RIDES),
       crewStatuses: state.crewStatuses.slice(0, MAX_CACHED_STATUSES),
       crewDays: state.crewDays.slice(0, MAX_CACHED_CREW_DAYS),
-      expenses: state.expenses.slice(0, MAX_CACHED_EXPENSES),
+      expenses: withoutInFlight(state.expenses).slice(0, MAX_CACHED_EXPENSES),
       expenseBalances: state.expenseBalances,
       settlements: state.settlements,
       expenseCurrency: state.expenseCurrency,

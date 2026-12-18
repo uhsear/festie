@@ -58,6 +58,7 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
+import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 
 interface CrewExpensesProps {
@@ -224,20 +225,49 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     setAmount(sanitizeAmountInput(next));
   };
 
+  // A new expense shows before the POST answers (the store inserts it), so its form closes at once and the
+  // answer settles in the background. A failed add (the store surfaces the error) hands the form back.
+  const addAtOnce = (request: CreateCrewExpenseRequest) => {
+    const snapshot = { description, amount, category, planned, splitWith, paidBy, uneven, shareText, removedNames };
+    reset();
+    addExpense(crewId, request)
+      .then((outcome) => {
+        // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
+        if (outcome === 'queued') AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
+        else haptics.success();
+      })
+      .catch(() => {
+        setDescription(snapshot.description);
+        setAmount(snapshot.amount);
+        setCategory(snapshot.category);
+        setPlanned(snapshot.planned);
+        setSplitWith(snapshot.splitWith);
+        setPaidBy(snapshot.paidBy);
+        setUneven(snapshot.uneven);
+        setShareText(snapshot.shareText);
+        setRemovedNames(snapshot.removedNames);
+        setShowForm(true);
+      });
+  };
+
   const handleAdd = async () => {
     if (!canAdd || busy) return;
+    const request: CreateCrewExpenseRequest = {
+      description: description.trim(),
+      amount: amt,
+      splitWith,
+      category,
+      planned,
+      ...(payerLocked ? {} : { paidBy }),
+      ...(uneven ? { shares } : {}),
+    };
+    if (!editing) {
+      addAtOnce(request);
+      return;
+    }
     setBusy(true);
     try {
-      const request: CreateCrewExpenseRequest = {
-        description: description.trim(),
-        amount: amt,
-        splitWith,
-        category,
-        planned,
-        ...(payerLocked ? {} : { paidBy }),
-        ...(uneven ? { shares } : {}),
-      };
-      const outcome = editing ? await updateExpense(crewId, editing.id, request) : await addExpense(crewId, request);
+      const outcome = await updateExpense(crewId, editing.id, request);
       // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
       if (outcome === 'queued') AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
       else haptics.success();
@@ -250,6 +280,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   };
 
   const handleRemove = (expense: CrewExpense) => {
+    // A create still in flight has no server id yet.
+    if (isInFlight(expense)) return;
     // R20 destructive-confirmation haptic: warn before the irreversible prompt.
     haptics.warning();
     Alert.alert(
@@ -965,7 +997,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           // R22: staggered entrance — shared stagger step and cap, reduce-motion safe.
           const rowEntering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
           return (
-            <Animated.View key={e.id} entering={rowEntering}>
+            <Animated.View key={rowKey(e)} entering={rowEntering}>
               <RowContainer {...rowProps}>
                 <Ionicons name={EXPENSE_IONICON[cat.icon]} size={t.iconSize.md} color={t.colors.text.secondary} />
                 <View style={styles.expenseInfo}>
@@ -993,6 +1025,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 {canEdit ? (
                   <AppPressable
                     onPress={() => startEdit(e)}
+                    disabled={isInFlight(e)}
                     style={styles.iconButton}
                     activeOpacity={0.7}
                     accessibilityRole="button"
@@ -1004,6 +1037,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 {canRemove ? (
                   <AppPressable
                     onPress={() => handleRemove(e)}
+                    disabled={isInFlight(e)}
                     style={styles.iconButton}
                     activeOpacity={0.7}
                     accessibilityRole="button"

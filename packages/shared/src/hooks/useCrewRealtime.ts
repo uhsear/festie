@@ -103,6 +103,19 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       }, DEBOUNCE_MS);
     };
 
+    // Ids that each debounced reload covers, so a sink can skip a reload that only repeats rows it holds.
+    // `null` once any event in the window carries no id: the sink then reloads as before.
+    const windowIds: Record<string, string[] | null> = {};
+    const collectId = (key: string, id: string | undefined) => {
+      const ids = key in windowIds ? windowIds[key] : [];
+      windowIds[key] = id && ids ? [...ids, id] : null;
+    };
+    const takeIds = (key: string) => {
+      const ids = windowIds[key];
+      delete windowIds[key];
+      return ids ?? undefined;
+    };
+
     // ── Handlers: route -> (debounce for reloads) -> sink ───────────────────
     const handleHomeBaseUpdated = (data: CrewHomeBaseUpdatedPayload) => {
       const intent = routeHomeBaseUpdated(data, getActiveCrewId());
@@ -136,13 +149,19 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       if (!intent) return;
       // Reload-style: the payload lacks the full poll shape. Debounce so a burst
       // coalesces, keyed by crew so distinct crews don't clobber each other.
-      schedule(`crew-polls:${intent.crewId}`, () => {
-        sink.onPollCreated(intent.crewId, {
-          pollId: intent.pollId,
-          question: intent.question,
-          options: intent.options,
-          createdBy: intent.createdBy,
-        });
+      const key = `crew-polls:${intent.crewId}`;
+      collectId(key, intent.pollId);
+      schedule(key, () => {
+        sink.onPollCreated(
+          intent.crewId,
+          {
+            pollId: intent.pollId,
+            question: intent.question,
+            options: intent.options,
+            createdBy: intent.createdBy,
+          },
+          takeIds(key),
+        );
       });
     };
 
@@ -158,13 +177,24 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       if (intent) sink.onPollClosed(intent.crewId, intent.pollId);
     };
 
-    const handleExpensesChanged = (data: CrewExpensePayload | CrewExpenseDeletedPayload | CrewExpenseUpdatedPayload) => {
+    const handleExpensesChanged = (
+      data: CrewExpensePayload | CrewExpenseDeletedPayload | CrewExpenseUpdatedPayload,
+      addedId?: string,
+    ) => {
       const intent = routeExpensesChanged(data, getActiveCrewId());
       if (!intent) return;
-      schedule(`crew-expenses:${intent.crewId}`, () => {
-        sink.onExpensesChanged(intent.crewId);
+      const key = `crew-expenses:${intent.crewId}`;
+      collectId(key, addedId);
+      schedule(key, () => {
+        sink.onExpensesChanged(intent.crewId, takeIds(key));
       });
     };
+    // Only an add can be vouched for by id; an edit or delete changes rows the sink already holds.
+    const handleExpenseAdded = (data: CrewExpensePayload) => {
+      const id = data?.expense?.id;
+      handleExpensesChanged(data, typeof id === 'string' ? id : undefined);
+    };
+    const handleExpenseEdited = (data: CrewExpenseDeletedPayload | CrewExpenseUpdatedPayload) => handleExpensesChanged(data);
 
     const handlePackingChanged = (data: CrewPackingChangedPayload) => {
       const intent = routePackingChanged(data, getActiveCrewId());
@@ -240,9 +270,9 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     socket.on('crew:poll-created', handlePollCreated);
     socket.on('crew:poll-voted', handlePollVoted);
     socket.on('crew:poll-closed', handlePollClosed);
-    socket.on('crew:expense-added', handleExpensesChanged);
-    socket.on('crew:expense-deleted', handleExpensesChanged);
-    socket.on('crew:expense-updated', handleExpensesChanged);
+    socket.on('crew:expense-added', handleExpenseAdded);
+    socket.on('crew:expense-deleted', handleExpenseEdited);
+    socket.on('crew:expense-updated', handleExpenseEdited);
     socket.on('crew:packing-created', handlePackingChanged);
     socket.on('crew:packing-updated', handlePackingChanged);
     socket.on('crew:packing-deleted', handlePackingChanged);
@@ -298,9 +328,9 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       socket.off('crew:poll-created', handlePollCreated);
       socket.off('crew:poll-voted', handlePollVoted);
       socket.off('crew:poll-closed', handlePollClosed);
-      socket.off('crew:expense-added', handleExpensesChanged);
-      socket.off('crew:expense-deleted', handleExpensesChanged);
-      socket.off('crew:expense-updated', handleExpensesChanged);
+      socket.off('crew:expense-added', handleExpenseAdded);
+      socket.off('crew:expense-deleted', handleExpenseEdited);
+      socket.off('crew:expense-updated', handleExpenseEdited);
       socket.off('crew:packing-created', handlePackingChanged);
       socket.off('crew:packing-updated', handlePackingChanged);
       socket.off('crew:packing-deleted', handlePackingChanged);

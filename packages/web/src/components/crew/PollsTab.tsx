@@ -38,7 +38,8 @@ import PollItem from './PollItem';
 import SchedulePollComposer from './SchedulePollComposer';
 import PollEndPicker from './PollEndPicker';
 import { CalendarClock, MapPin, Plus, X } from 'lucide-react';
-import { meetingPointsQuery } from '../../lib/queryPersist';
+import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
+import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -104,25 +105,62 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
 
   const createPoll = useMutation({
     mutationFn: (payload: { question: string; options: string[]; closesAt?: string; multiAnswer: boolean }) => createCrewPoll(crewId, payload),
-    onSuccess: (result, payload) => {
+    // Show the poll and close the form at once; the POST answer swaps in the real row under the same key.
+    onMutate: (payload) => {
+      const placeholder = insertInFlightRow<CrewPoll>(qc, 'polls', crewId, (id) => ({
+        id,
+        crew_id: crewId,
+        created_by: currentUserId,
+        question: payload.question,
+        options: payload.options,
+        votes: [],
+        closes_at: payload.closesAt ?? null,
+        closed: false,
+        multi_answer: payload.multiAnswer,
+        created_at: new Date().toISOString(),
+      }));
+      const form = { question, options, endChoice, multiAnswer, meetHint };
+      reset();
+      return { placeholderId: placeholder.id, form };
+    },
+    onSuccess: (result, payload, ctx) => {
       const outcome = writeOutcomeOf(result);
+      const created = (result as { poll?: CrewPoll }).poll;
       if (outcome === 'queued') {
         // Queued offline: show the poll now, marked "Not sent yet".
-        const placeholder: CrewPoll = {
+        const queued: CrewPoll = {
           ...(result as CrewPoll),
           ...payload,
           created_by: currentUserId,
           votes: [],
           _optimistic: true,
         };
-        qc.setQueryData<CrewPoll[]>(['polls', crewId], (old = []) => [placeholder, ...old]);
+        settleInFlightRow(qc, 'polls', crewId, ctx.placeholderId, queued);
+      } else if (created) {
+        settleInFlightRow(qc, 'polls', crewId, ctx.placeholderId, {
+          ...created,
+          options: Array.isArray(created.options) ? created.options : payload.options,
+          votes: created.votes ?? [],
+        });
       } else {
+        dropInFlightRow(qc, 'polls', crewId, ctx.placeholderId);
         qc.invalidateQueries({ queryKey: ['polls', crewId] });
       }
       toast(writeOutcomeMessage(outcome, 'Poll created'), outcome === 'queued' ? 'info' : 'success');
-      reset();
     },
-    onError: (e) => toastError(e, "Couldn't create poll. Try again."),
+    onError: (e, _payload, ctx) => {
+      if (ctx) {
+        dropInFlightRow(qc, 'polls', crewId, ctx.placeholderId);
+        // Hand the typed poll back so the user can send it again.
+        setQuestion(ctx.form.question);
+        setOptions(ctx.form.options);
+        setEndChoice(ctx.form.endChoice);
+        setMultiAnswer(ctx.form.multiAnswer);
+        setMeetHint(ctx.form.meetHint);
+        setShowForm(true);
+      }
+      toastError(e, "Couldn't create poll. Try again.");
+    },
   });
 
   const vote = useMutation({
@@ -245,7 +283,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
 
   function handleVote(pollId: string, optionIndex: number) {
     const poll = polls.find((p) => p.id === pollId);
-    if (!poll) return;
+    if (!poll || isInFlight(poll)) return;
     select();
     const mine = tallyPoll(poll, currentUserId).myIndexes;
     vote.mutate({ pollId, optionIndexes: nextVoteIndexes(poll, mine, optionIndex) });
@@ -406,7 +444,6 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
           <Button
             type="submit"
             variant="primary"
-            isLoading={createPoll.isPending}
             className="w-full min-h-11"
             disabled={!canCreate}
             aria-describedby={canCreate ? undefined : 'poll-submit-hint'}
@@ -431,15 +468,15 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
       ) : (
         <ul className="space-y-3">
           {openPolls.map((p, idx) => (
-            <li key={p.id}>
+            <li key={rowKey(p)}>
             <PollItem
               poll={p}
               index={idx}
               currentUserId={currentUserId}
               isOwner={isOwner}
               readOnly={readOnly}
-              isVotePending={vote.isPending && vote.variables?.pollId === p.id}
-              isClosePending={close.isPending && close.variables === p.id}
+              isVotePending={(vote.isPending && vote.variables?.pollId === p.id) || isInFlight(p)}
+              isClosePending={(close.isPending && close.variables === p.id) || isInFlight(p)}
               members={members}
               timeZone={timeZone}
               picks={picks}
@@ -465,15 +502,15 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
           )}
           {showDecided &&
             decided.map((p, idx) => (
-              <li key={p.id}>
+              <li key={rowKey(p)}>
               <PollItem
                 poll={p}
                 index={idx}
                 currentUserId={currentUserId}
                 isOwner={isOwner}
                 readOnly={readOnly}
-                isVotePending={vote.isPending && vote.variables?.pollId === p.id}
-                isClosePending={close.isPending && close.variables === p.id}
+                isVotePending={(vote.isPending && vote.variables?.pollId === p.id) || isInFlight(p)}
+                isClosePending={(close.isPending && close.variables === p.id) || isInFlight(p)}
                 members={members}
                 timeZone={timeZone}
                 picks={picks}

@@ -607,11 +607,9 @@ describe('crewStore', () => {
   });
 
   describe('addExpense', () => {
-    it('posts then refetches expenses + balances', async () => {
-      vi.mocked(api.post).mockResolvedValueOnce({});
-      vi.mocked(api.get)
-        .mockResolvedValueOnce([{ id: 'e1' }])
-        .mockResolvedValueOnce([]);
+    it('posts, settles the row with the answer and reloads only the balances', async () => {
+      vi.mocked(api.post).mockResolvedValueOnce({ id: 'e1', crew_id: 'crew-1', paid_by: 'user-1', description: 'Beer', amount: 12, split_with: ['user-1'], category: 'drinks', planned: false, created_at: '2026-01-01T00:00:00Z' });
+      vi.mocked(api.get).mockResolvedValueOnce({ balances: [], settlements: [], currency: 'EUR' });
       await useCrewStore.getState().addExpense('crew-1', {
         description: 'Beer',
         amount: 12,
@@ -625,7 +623,11 @@ describe('crewStore', () => {
         { description: 'Beer', amount: 12, splitWith: ['user-1'], category: 'drinks' },
         expect.objectContaining({ onOptimisticCreate: expect.any(Function) }),
       );
-      expect(useCrewStore.getState().expenses).toEqual([{ id: 'e1' }]);
+      expect(useCrewStore.getState().expenses.map((e) => e.id)).toEqual(['e1']);
+      // The list is not fetched again; only the balances are, and the call does not wait for them.
+      await vi.waitFor(() => expect(useCrewStore.getState().expenseCurrency).toBe('EUR'));
+      expect(api.get).toHaveBeenCalledTimes(1);
+      expect(api.get).toHaveBeenCalledWith('/crews/crew-1/expenses/settlement-plan');
     });
   });
 

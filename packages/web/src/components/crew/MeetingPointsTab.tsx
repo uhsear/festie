@@ -46,7 +46,8 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { meetingPointKind } from '@festie/shared/constants';
-import { meetingPointsQuery } from '../../lib/queryPersist';
+import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
+import { isInFlight, rowKey, withoutFlag } from '@festie/shared/utils/inFlightRows';
 import CrewStatus from './CrewStatus';
 import LiveLocationControls from './LiveLocationControls';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
@@ -226,34 +227,63 @@ export default function MeetingPointsTab({
 
   const createPoint = useMutation({
     mutationFn: (payload: MeetingPointPayload) => createMeetingPoint(crewId, payload),
-    onSuccess: (result, payload) => {
+    // Show the point and close the form at once; the POST answer swaps in the real row under the same key.
+    onMutate: (payload) => {
+      const placeholder = insertInFlightRow<CrewMeetingPoint>(qc, 'meeting-points', crewId, (id) => ({
+        id,
+        crew_id: crewId,
+        created_by: currentUserId,
+        label: payload.label,
+        location: payload.location,
+        type: payload.type || 'during',
+        meet_at: payload.meetAt ?? null,
+        stage_reference: payload.stageReference ?? null,
+        latitude: payload.latitude ?? null,
+        longitude: payload.longitude ?? null,
+        recurs_daily: payload.recursDaily ?? false,
+        active: true,
+        created_at: new Date().toISOString(),
+      }));
+      const form = { label, location, stageRef, type, meetAt, recursDaily, coords };
+      reset();
+      return { placeholder, form };
+    },
+    onSuccess: (result, payload, ctx) => {
       const outcome = writeOutcomeOf(result);
+      const created = (result as { meetingPoint?: CrewMeetingPoint }).meetingPoint;
       if (outcome === 'queued') {
         // Queued offline: show the point now, marked "Not sent yet".
-        const placeholder: CrewMeetingPoint = {
+        const queued: CrewMeetingPoint = {
+          ...withoutFlag(ctx.placeholder),
           id: (result as { id: string }).id,
-          crew_id: crewId,
-          created_by: currentUserId,
-          label: payload.label,
-          location: payload.location,
           type: payload.type,
-          meet_at: payload.meetAt ?? null,
-          stage_reference: payload.stageReference ?? null,
-          latitude: payload.latitude ?? null,
-          longitude: payload.longitude ?? null,
-          recurs_daily: payload.recursDaily ?? false,
-          active: true,
           created_at: new Date().toISOString(),
           _optimistic: true,
         };
-        qc.setQueryData<CrewMeetingPoint[]>(['meeting-points', crewId], (old = []) => [placeholder, ...old]);
+        settleInFlightRow(qc, 'meeting-points', crewId, ctx.placeholder.id, queued);
+      } else if (created) {
+        settleInFlightRow(qc, 'meeting-points', crewId, ctx.placeholder.id, created);
       } else {
+        dropInFlightRow(qc, 'meeting-points', crewId, ctx.placeholder.id);
         qc.invalidateQueries({ queryKey: ['meeting-points', crewId] });
       }
       toast(writeOutcomeMessage(outcome, 'Meeting point added'), outcome === 'queued' ? 'info' : 'success');
-      reset();
     },
-    onError: (e) => toastError(e, "Couldn't add meeting point. Try again."),
+    onError: (e, _payload, ctx) => {
+      if (ctx) {
+        dropInFlightRow(qc, 'meeting-points', crewId, ctx.placeholder.id);
+        // Hand the typed point back so the user can send it again.
+        setLabel(ctx.form.label);
+        setLocation(ctx.form.location);
+        setStageRef(ctx.form.stageRef);
+        setType(ctx.form.type);
+        setMeetAt(ctx.form.meetAt);
+        setRecursDaily(ctx.form.recursDaily);
+        setCoords(ctx.form.coords);
+        setShowForm(true);
+      }
+      toastError(e, "Couldn't add meeting point. Try again.");
+    },
   });
 
   const updatePoint = useMutation({
@@ -655,7 +685,7 @@ export default function MeetingPointsTab({
             <ul className="space-y-2">
               {current.filter((p) => !hiddenIds.has(p.id)).map((p) => (
                 <li
-                  key={p.id}
+                  key={rowKey(p)}
                   id={`meeting-point-${p.id}`}
                   tabIndex={-1}
                   className={highlightId === p.id ? 'rounded-xl ring-2 ring-accent-aqua outline-none' : 'outline-none'}
@@ -669,10 +699,10 @@ export default function MeetingPointsTab({
                   nowMs={nowMs}
                   onToggleComing={toggleComing}
                   onDirections={openDirections}
-                  onEdit={startEdit}
-                  onRemove={removePoint}
+                  onEdit={(point) => !isInFlight(point) && startEdit(point)}
+                  onRemove={(id, name) => !isInFlight(p) && removePoint(id, name)}
                   readOnly={readOnly}
-                  comingPending={comingBusy.has(p.id)}
+                  comingPending={comingBusy.has(p.id) || isInFlight(p)}
                 />
                 </li>
               ))}
