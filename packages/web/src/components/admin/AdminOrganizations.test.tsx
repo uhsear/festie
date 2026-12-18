@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import AdminOrganizations from './AdminOrganizations';
+import '@/test-a11y';
 
 const toast = vi.fn();
 const toastError = vi.fn();

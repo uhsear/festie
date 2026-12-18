@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import EmptyState from './EmptyState';
+import '@/test-a11y';
 
 describe('EmptyState', () => {
   it('renders title', () => {
