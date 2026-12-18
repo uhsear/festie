@@ -12,6 +12,12 @@ describe('crew activity poll', () => {
     expect(src).not.toMatch(/setInterval\(fetchFeed/);
   });
 
+  it('registers the open feed with activityFeedMounted while focused and unregisters on blur', () => {
+    const src = read('components/CrewActivity.tsx');
+    expect(src).toContain('markActivityFeedMounted()');
+    expect(src).toMatch(/stopPoll\(\);\s+markClosed\(\);/);
+  });
+
   it('keeps the low-power cadence', () => {
     const src = read('components/CrewActivity.tsx');
     expect(src).toContain('lowPowerMode ? 120_000 : 30_000');

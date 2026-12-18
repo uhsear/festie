@@ -24,6 +24,7 @@ import { useCrewRealtime, useRealtimeStoreSync, useRevocationRealtime } from '@f
 // dep), so it is safe for the mobile typecheck and the Metro bundle.
 import { createStoreSink } from '@festie/shared';
 import { setLiveSocket, useLiveSocket } from '../lib/liveSocket';
+import { isActivityFeedMounted } from '../lib/activityFeedMounted';
 
 export interface UseRealtimeSyncReturn {
   connected: boolean;
@@ -68,7 +69,13 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
   // state on a crew switch, which neither the shared hook nor the sink performs.
   const liveSocket = useLiveSocket();
   const getActiveCrewId = useCallback(() => useCrewStore.getState().activeCrew?.id ?? null, []);
-  const crewSink = useMemo(() => createStoreSink(useCrewStore, useLiveLocationStore), []);
+  // crew:activity reloads the feed only while it is open. The feed fetches when it opens, so
+  // events that arrive while it is closed show on the next open, not in the background.
+  const crewSink = useMemo(() => {
+    const sink = createStoreSink(useCrewStore, useLiveLocationStore);
+    const loadActivity = sink.onActivityLogged;
+    return { ...sink, onActivityLogged: (crewId: string) => { if (isActivityFeedMounted()) loadActivity(crewId); } };
+  }, []);
   useCrewRealtime({ socket: liveSocket, getActiveCrewId, sink: crewSink, joinRoom: true });
 
   // ── Authorization revocation ────────────────────────────────────────────

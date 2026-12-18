@@ -79,6 +79,15 @@ function mergeActivity(...lists: CrewActivityEntry[][]): CrewActivityEntry[] {
   );
 }
 
+/** Keep the previous array when the merged list holds the same entries, so a poll that finds nothing new does not re-render the feed. */
+function keepIfSameActivity(prev: CrewActivityEntry[], next: CrewActivityEntry[]): CrewActivityEntry[] {
+  if (prev.length !== next.length) return next;
+  for (let i = 0; i < prev.length; i++) {
+    if (prev[i] !== next[i] && JSON.stringify(prev[i]) !== JSON.stringify(next[i])) return next;
+  }
+  return prev;
+}
+
 /** Replace the user's votes on a poll with one entry per chosen index. */
 function withMyVotes(p: CrewPoll, userId: string, optionIndexes: number[]): CrewPoll {
   const others = (p.votes ?? []).filter((v) => v.user_id !== userId);
@@ -1986,7 +1995,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const page = parseActivityPage(res);
       const nextCursor = parseActivityCursor(res);
       set((state) => ({
-        activity: mergeActivity(state.activity, page),
+        activity: keepIfSameActivity(state.activity, mergeActivity(state.activity, page)),
         // Older pages are loaded when the list is longer than this page: keep their cursor.
         activityNextCursor: state.activity.length > page.length ? state.activityNextCursor : nextCursor,
       }));
