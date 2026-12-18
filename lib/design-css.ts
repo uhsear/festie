@@ -52,9 +52,11 @@ export const daylightCss = `@media (prefers-color-scheme: light) { :root { ${dec
 export const chosenThemeCss = `:root[data-theme="stage"] { color-scheme: dark; ${declarations(stageVars)} }
 :root[data-theme="daylight"] { color-scheme: light; ${declarations(daylightVars)} }`;
 
-// The shared body token has no fallback face; the server pages put the size-matched one before system-ui.
-const FONT_BODY = "'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif";
-const FONT_DISPLAY = fontFamily.displayWeb;
+// The shared body token has no fallback face; the server pages put the size-matched ones before system-ui.
+// The Roboto faces come last: they apply only where local('Arial') misses (Android).
+const FONT_BODY = "'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', system-ui, sans-serif";
+// Built here so the shared token (the SPA stylesheet and DESIGN.md) stays as it is.
+const FONT_DISPLAY = fontFamily.displayWeb.replace(/, sans-serif$/, ", 'Clash Display Fallback Roboto', sans-serif");
 
 // Clash Display 700 carries headings and the wordmark. Space Grotesk is one variable file per
 // script subset covering 400 to 700; the unicode-range lists match
@@ -71,7 +73,9 @@ const SPACE_GROTESK_SUBSETS = [
 // support page still wrapped one line differently after the swap (0.11 shift), at 104% the legal and festival
 // pages measured at most 0.009. 'Clash Display Fallback' is weight-matched to the 700 face (h1 and the
 // wordmark): a regular-weight fallback left a 0.03 shift on the festival page, this one measured 0.
-// local() needs Arial (Windows, macOS, most Linux).
+// local() needs Arial (Windows, macOS, most Linux). Android ships Roboto and no Arial, so the two Roboto
+// faces below size the same fallbacks to Roboto. Chrome on an Android emulator measured the festival page
+// at 0.031 CLS (16 of 16 runs) with a late web font before them and about 0 (0.0002) after.
 const SPACE_GROTESK_FALLBACK = `@font-face { font-family: 'Space Grotesk Fallback'; src: local('Arial'); size-adjust: 104%; ascent-override: 92%; descent-override: 25%; line-gap-override: 0%; font-display: swap; }`;
 const CLASH_DISPLAY_FALLBACK = `@font-face { font-family: 'Clash Display Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 700; size-adjust: 108.4%; ascent-override: 89%; descent-override: 24%; line-gap-override: 0%; font-display: swap; }`;
 
@@ -84,7 +88,10 @@ export const webFontFaceCss = [
   ),
 ].join('\n');
 
-export const fontFaceCss = `${webFontFaceCss}\n${SPACE_GROTESK_FALLBACK}\n${CLASH_DISPLAY_FALLBACK}`;
+const SPACE_GROTESK_FALLBACK_ROBOTO = `@font-face { font-family: 'Space Grotesk Fallback Roboto'; src: local('Roboto'); size-adjust: 107%; ascent-override: 92%; descent-override: 27.3%; line-gap-override: 0%; font-display: swap; }`;
+const CLASH_DISPLAY_FALLBACK_ROBOTO = `@font-face { font-family: 'Clash Display Fallback Roboto'; src: local('Roboto'); font-weight: 700; size-adjust: 113.8%; ascent-override: 78%; descent-override: 22%; line-gap-override: 0%; font-display: swap; }`;
+
+export const fontFaceCss = [webFontFaceCss, SPACE_GROTESK_FALLBACK, CLASH_DISPLAY_FALLBACK, SPACE_GROTESK_FALLBACK_ROBOTO, CLASH_DISPLAY_FALLBACK_ROBOTO].join('\n');
 
 export const baseCss = `* { box-sizing: border-box; }
 body { margin: 0; background: var(--ds-bg); color: var(--ds-text); font-family: ${FONT_BODY}; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
