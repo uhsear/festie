@@ -14,6 +14,30 @@ import {
 
 const LOAD_FAILED = 'Something went wrong. Try again.';
 
+// A crew fetched this recently is fresh enough on screen; the realtime socket (useRealtimeSync) reloads it on change.
+const REVALIDATE_TTL_MS = 60_000;
+// Module-level so a route remount (tab switch) does not refetch the crew it fetched seconds ago.
+const lastFetchedAt = new Map<string, number>();
+
+// A fetch before this moment came from a persisted cold-start copy, not from this session's server read.
+const SESSION_START = Date.now();
+
+/**
+ * True when the crew was fetched in the last TTL: by this hook, or by any other caller of
+ * selectCrew (the store stamps `_cachedAt` on every successful select).
+ */
+function fetchedRecently(id: string): boolean {
+  const { _cachedAt, _cachedCrewId } = useCrewStore.getState();
+  const stored = _cachedCrewId === id && _cachedAt !== null && _cachedAt >= SESSION_START ? _cachedAt : 0;
+  const last = Math.max(lastFetchedAt.get(id) ?? 0, stored);
+  return last > 0 && Date.now() - last < REVALIDATE_TTL_MS;
+}
+
+/** Forget every fetch stamp. Tests call this between cases. */
+export function resetCrewRevalidation(): void {
+  lastFetchedAt.clear();
+}
+
 /**
  * The crew a crew screen shows. Loads the crews once, selects the crew of the selected
  * festival (else the first) when none is open, and reports what to render (skeleton, error card, "No crew yet").
@@ -44,10 +68,28 @@ export function useActiveCrew(): {
     );
   }, []);
 
+  // Select a crew and stamp it fresh. A failed fetch drops the stamp so the next mount retries.
+  const fetchCrew = useCallback(
+    (id: string) => {
+      lastFetchedAt.set(id, Date.now());
+      track(
+        useCrewStore
+          .getState()
+          .selectCrew(id)
+          .catch((err: unknown) => {
+            lastFetchedAt.delete(id);
+            throw err;
+          }),
+      );
+    },
+    [track],
+  );
+
   const requestedLoad = useRef(false);
   useEffect(() => {
     if (!user) {
       requestedLoad.current = false;
+      lastFetchedAt.clear();
       return;
     }
     if (requestedLoad.current || crews.length > 0 || crewLoading) return;
@@ -68,26 +110,29 @@ export function useActiveCrew(): {
     // A pending select of another crew clears activeCrew; do not override it with the first crew.
     if (!user || !openCrewId || crewLoading || autoSelectedId.current === openCrewId) return;
     autoSelectedId.current = openCrewId;
-    track(useCrewStore.getState().selectCrew(openCrewId));
-  }, [user, crew, openCrewId, crewLoading, track]);
+    fetchCrew(openCrewId);
+  }, [user, crew, openCrewId, crewLoading, fetchCrew]);
 
-  // A persisted activeCrew is a cold-start read cache; refetch it once per crew so members
-  // who joined while this device was closed appear. selectCrew keeps same-crew data on screen.
-  const revalidatedId = useRef<string | null>(null);
+  // A persisted activeCrew is a cold-start read cache; refetch it so members who joined while this
+  // device was closed appear, at most once per crew per TTL. selectCrew keeps same-crew data on screen.
   const activeId = crew?.id;
   useEffect(() => {
-    if (!user || !activeId || revalidatedId.current === activeId) return;
+    if (!user || !activeId) return;
+    if (fetchedRecently(activeId)) return;
     // An in-flight select is already fetching this crew.
-    revalidatedId.current = activeId;
-    if (useCrewStore.getState().crewLoading) return;
-    track(useCrewStore.getState().selectCrew(activeId));
-  }, [user, activeId, track]);
+    if (useCrewStore.getState().crewLoading) {
+      lastFetchedAt.set(activeId, Date.now());
+      return;
+    }
+    fetchCrew(activeId);
+  }, [user, activeId, fetchCrew]);
 
   const retry = useCallback(() => {
     const store = useCrewStore.getState();
     const openId = defaultCrewId(store.crews, useFestivalStore.getState().currentFestivalId);
-    track(openId ? store.selectCrew(openId) : store.loadCrews());
-  }, [track]);
+    if (openId) fetchCrew(openId);
+    else track(store.loadCrews());
+  }, [track, fetchCrew]);
 
   return {
     status: crewScreenStatus({
