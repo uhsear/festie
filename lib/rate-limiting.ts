@@ -184,6 +184,20 @@ function createRateLimiters({
     };
   }
 
+  // An unvalidated token is caller-chosen, so the real client IP gets its own, wider cap (a rotated token
+  // gets a fresh bucket). The two counters are independent keys, so both checks run at once: one Redis
+  // round trip instead of two. The closer one wins; on a tie the token result stays.
+  async function checkTokenAndIp(check: (key: string, limit: number) => Promise<any>, key: string, max: number, ip: string, withIpCap: boolean) {
+    const ipKey = `ip:${ip}`;
+    const [result, ipResult] = await Promise.all([check(key, max), withIpCap ? check(ipKey, max * ANON_TOKEN_IP_MULTIPLIER) : null]);
+    if (!ipResult) return { result, key };
+    const ipCloser =
+      ipResult.limited !== result.limited
+        ? ipResult.limited
+        : ipResult.remaining / ipResult.limit < result.remaining / result.limit;
+    return ipCloser ? { result: ipResult, key: ipKey } : { result, key };
+  }
+
   // anonIpCap: false only for app-level mounts, which run before userAuth so signed-in traffic has no req.user.
   // keyFromBody: account identifier from the raw body (runs before validation). Anonymous callers get a
   // per-IP-per-identifier bucket plus the IP-wide cap, so one NAT'd venue IP is not locked out by many accounts.
@@ -223,20 +237,9 @@ function createRateLimiters({
             fallbackKey: `${scope}:${key}`,
             tier: 'scoped',
           });
-        let result = await checkScoped(rateLimitKey, max);
-        // An unvalidated token is caller-chosen, so also cap the real client IP.
-        if (anonToken && ip !== UNRESOLVED_IP) {
-          const ipKey = `ip:${ip}`;
-          const ipResult = await checkScoped(ipKey, max * ANON_TOKEN_IP_MULTIPLIER);
-          const ipCloser =
-            ipResult.limited !== result.limited
-              ? ipResult.limited
-              : ipResult.remaining / ipResult.limit < result.remaining / result.limit;
-          if (ipCloser) {
-            result = ipResult;
-            rateLimitKey = ipKey;
-          }
-        }
+        const checked = await checkTokenAndIp(checkScoped, rateLimitKey, max, ip, anonToken && ip !== UNRESOLVED_IP);
+        const result = checked.result;
+        rateLimitKey = checked.key;
 
         res.setHeader('X-RateLimit-Limit', String(result.limit));
         res.setHeader('X-RateLimit-Remaining', String(result.remaining));
@@ -270,20 +273,9 @@ function createRateLimiters({
           fallbackKey: key,
           tier: 'global',
         });
-      let result = await checkGlobal(rateLimitKey, max);
-      // An unvalidated token is caller-chosen, so also cap the real client IP (a rotated token gets a fresh bucket).
-      if (anonToken && ip !== UNRESOLVED_IP) {
-        const ipKey = `ip:${ip}`;
-        const ipResult = await checkGlobal(ipKey, max * ANON_TOKEN_IP_MULTIPLIER);
-        const ipCloser =
-          ipResult.limited !== result.limited
-            ? ipResult.limited
-            : ipResult.remaining / ipResult.limit < result.remaining / result.limit;
-        if (ipCloser) {
-          result = ipResult;
-          rateLimitKey = ipKey;
-        }
-      }
+      const checked = await checkTokenAndIp(checkGlobal, rateLimitKey, max, ip, anonToken && ip !== UNRESOLVED_IP);
+      const result = checked.result;
+      rateLimitKey = checked.key;
       res.setHeader('X-RateLimit-Limit', String(result.limit));
       res.setHeader('X-RateLimit-Remaining', String(result.remaining));
       res.setHeader('X-RateLimit-Reset', String(result.resetHeader));

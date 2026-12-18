@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { describe, it, beforeEach, mock } from 'node:test';
+import express from 'express';
 
 import {
   createRateLimiters,
@@ -15,6 +16,8 @@ import {
   clearSosActive,
   listActiveSos,
 } from '../lib/rate-limiting.js';
+import { redisRateCheck as realRedisRateCheck } from '../lib/redis.js';
+import { sendError, ErrorCodes } from '../lib/response.js';
 
 // Factory to create minimal deps for createRateLimiters
 function makeDeps(overrides: any = {}) {
@@ -795,5 +798,194 @@ describe('rate-limiting: createEmailWindowLimit', () => {
     const fb = createEmailWindowLimit({}, { redis: down, scope: 't', max: 1, windowMs: 60_000 });
     assert.equal((await fb('r@x.com')).limited, false);
     assert.equal((await fb('r@x.com')).limited, true);
+  });
+});
+
+describe('rate-limiting: token and IP checks (characterization)', () => {
+  const TOKEN = 't'.repeat(32);
+  const stubResult = (limited: boolean, remaining: number, resetMs = 4500) => ({ limited, count: 0, remaining, resetMs });
+
+  // A Redis check stub that answers from a per-key script and records every call it receives.
+  function scripted(script: Record<string, any>) {
+    const calls: Array<{ key: string; max: number }> = [];
+    const redisRateCheck = async (_r: any, key: string, max: number) => {
+      calls.push({ key, max });
+      return script[key] ?? stubResult(false, max - 1);
+    };
+    return { calls, redisRateCheck };
+  }
+
+  async function run({ script = {}, scope = '', max = 10, req = {}, deps = {} }: any) {
+    const s = scripted(script);
+    const warns: any[] = [];
+    const d = makeDeps({
+      redis: {},
+      redisRateCheck: s.redisRateCheck,
+      resolveRequestToken: () => ({ token: TOKEN }),
+      log: { info() {}, error() {}, debug() {}, warn: (_m: string, meta: any) => warns.push(meta) },
+      ...deps,
+    });
+    const res = mockRes();
+    let passed = false;
+    await createRateLimiters(d).rateLimit(max, scope)(mockReq(req), res, () => { passed = true; });
+    const h = res._headers;
+    return {
+      calls: s.calls, warns, passed, status: res._status,
+      headers: { limit: h['X-RateLimit-Limit'], remaining: h['X-RateLimit-Remaining'], retryAfter: h['Retry-After'] },
+      state: d.state,
+    };
+  }
+
+  const tokKey = `api:tok:hash:${TOKEN}`;
+  const ipKey = 'api:ip:1.2.3.4';
+
+  it('checks the token key at max and the IP key at max * 10, both in the global tier', async () => {
+    const r = await run({});
+    assert.deepEqual(r.calls.map((c) => [c.key, c.max]).sort(), [[ipKey, 100], [tokKey, 10]]);
+    assert.equal(r.passed, true);
+  });
+
+  it('uses the rl:<scope>: prefix for both keys in a scoped tier', async () => {
+    const r = await run({ scope: 'crews', max: 4 });
+    assert.deepEqual(r.calls.map((c) => [c.key, c.max]).sort(), [[`rl:crews:ip:1.2.3.4`, 40], [`rl:crews:${'tok:hash:' + TOKEN}`, 4]]);
+  });
+
+  it('skips the IP check for a signed-in user and for an unresolved IP', async () => {
+    const user = await run({ req: { user: { userId: 'u1' } } });
+    assert.deepEqual(user.calls.map((c) => c.key), ['api:user:u1']);
+    const unknown = await run({ deps: { getRequestIp: () => 'unknown' } });
+    assert.deepEqual(unknown.calls.map((c) => c.key), ['api:tok:hash:' + TOKEN]);
+  });
+
+  // [name, token result, ip result, expected headers, expected status, expected logged scope]
+  const decisions: Array<[string, any, any, any, number, string | undefined]> = [
+    ['token has the lower remaining ratio: token headers', stubResult(false, 5), stubResult(false, 90), { limit: '10', remaining: '5' }, 200, undefined],
+    ['ip has the lower remaining ratio: ip headers', stubResult(false, 5), stubResult(false, 3), { limit: '100', remaining: '3' }, 200, undefined],
+    ['equal ratios keep the token result', stubResult(false, 5), stubResult(false, 50), { limit: '10', remaining: '5' }, 200, undefined],
+    ['only the token is limited: token 429', stubResult(true, 0, 7000), stubResult(false, 90), { limit: '10', remaining: '0', retryAfter: '7' }, 429, 'tok:hash:' + TOKEN],
+    ['only the ip is limited: ip 429 reported as ip:', stubResult(false, 9), stubResult(true, 0, 12000), { limit: '100', remaining: '0', retryAfter: '12' }, 429, 'ip:1.2.3.4'],
+    ['both limited keep the token result', stubResult(true, 0, 7000), stubResult(true, 0, 12000), { limit: '10', remaining: '0', retryAfter: '7' }, 429, 'tok:hash:' + TOKEN],
+  ];
+  for (const [name, tok, ip, expected, status, scope] of decisions) {
+    it(`global: ${name}`, async () => {
+      const r = await run({ script: { [tokKey]: tok, [ipKey]: ip } });
+      assert.equal(r.status ?? 200, status);
+      assert.equal(r.passed, status === 200);
+      assert.equal(r.headers.limit, expected.limit);
+      assert.equal(r.headers.remaining, expected.remaining);
+      assert.equal(r.headers.retryAfter, expected.retryAfter);
+      assert.equal(r.warns[0]?.scope, scope);
+    });
+  }
+
+  it('scoped: an ip-only limit is reported as <scope>:ip:<ip>', async () => {
+    const r = await run({ scope: 'crews', max: 4, script: { 'rl:crews:ip:1.2.3.4': stubResult(true, 0, 3000) } });
+    assert.equal(r.status, 429);
+    assert.equal(r.headers.limit, '40');
+    assert.equal(r.warns[0].scope, 'crews:ip:1.2.3.4');
+  });
+
+  it('a fallback result for one key is served from memory and still compared with the other', async () => {
+    const r = await run({ script: { [tokKey]: { fallback: true }, [ipKey]: stubResult(true, 0, 2000) } });
+    assert.equal(r.status, 429);
+    assert.equal(r.headers.limit, '100');
+    // Only the token key fell back, so exactly one in-memory entry exists.
+    assert.deepEqual([...r.state.rateLimits.keys()], ['tok:hash:' + TOKEN]);
+  });
+
+  it('a throwing check for one key falls back to memory and does not hide the other result', async () => {
+    const redisRateCheck = async (_r: any, key: string) => {
+      if (key === ipKey) throw new Error('ECONNRESET');
+      return stubResult(true, 0, 5000);
+    };
+    const r = await run({ deps: { redisRateCheck } });
+    assert.equal(r.status, 429);
+    assert.equal(r.headers.limit, '10');
+    assert.deepEqual([...r.state.rateLimits.keys()], ['ip:1.2.3.4']);
+  });
+
+  it('starts the token and the IP check before either one answers', async () => {
+    const started: string[] = [];
+    const release: Array<() => void> = [];
+    const redisRateCheck = (_r: any, key: string, max: number) => {
+      started.push(key);
+      return new Promise((resolve) => release.push(() => resolve(stubResult(false, max - 1))));
+    };
+    const d = makeDeps({ redis: {}, redisRateCheck, resolveRequestToken: () => ({ token: TOKEN }) });
+    let passed = false;
+    const pending = createRateLimiters(d).rateLimit(10)(mockReq(), mockRes(), () => { passed = true; });
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(started.sort(), [ipKey, tokKey]);
+    release.forEach((fn) => fn());
+    await pending;
+    assert.equal(passed, true);
+  });
+});
+
+describe('rate-limiting: 429 over HTTP with the real Redis check', () => {
+  function semanticRedis(now: () => number) {
+    const keys = new Map<string, { count: number; expiresAt: number | null }>();
+    const live = (k: string) => {
+      const e = keys.get(k);
+      if (e && e.expiresAt !== null && e.expiresAt <= now()) keys.delete(k);
+      return keys.get(k);
+    };
+    return {
+      keys,
+      pipeline() {
+        const q: Array<() => number> = [];
+        const p = {
+          incr: (k: string) => (q.push(() => { const e = live(k) ?? { count: 0, expiresAt: null }; e.count += 1; keys.set(k, e); return e.count; }), p),
+          pttl: (k: string) => (q.push(() => { const e = live(k); return !e ? -2 : e.expiresAt === null ? -1 : e.expiresAt - now(); }), p),
+          exec: async () => q.map((f) => [null, f()]),
+        };
+        return p;
+      },
+      async pexpire(k: string, ms: number) { const e = live(k); if (e) e.expiresAt = now() + ms; return e ? 1 : 0; },
+    };
+  }
+
+  it('answers the request after the limit with the same status, headers and body', async () => {
+    const redis = semanticRedis(Date.now);
+    const d = makeDeps({
+      redis,
+      redisRateCheck: realRedisRateCheck,
+      sendError,
+      ErrorCodes,
+      getRequestIp: (req: any) => req.ip,
+      hashSessionToken: (t: string) => crypto.createHash('sha256').update(t).digest('hex').slice(0, 16),
+      resolveRequestToken: (req: any) => ({ token: req.get('x-user-token') || null }),
+    });
+    const app = express();
+    app.use(createRateLimiters(d).rateLimit(2));
+    app.get('/x', (_req, res) => res.json({ ok: true }));
+    const server = await new Promise<any>((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+    try {
+      const url = `http://127.0.0.1:${server.address().port}/x`;
+      const hit = () => fetch(url, { headers: { 'x-user-token': 'k'.repeat(32) } });
+      const first = await hit();
+      assert.equal(first.status, 200);
+      assert.equal(first.headers.get('x-ratelimit-limit'), '2');
+      assert.equal(first.headers.get('x-ratelimit-remaining'), '1');
+      assert.equal((await hit()).status, 200);
+      const limited = await hit();
+      assert.equal(limited.status, 429);
+      assert.equal(limited.headers.get('x-ratelimit-limit'), '2');
+      assert.equal(limited.headers.get('x-ratelimit-remaining'), '0');
+      const retryAfter = Number(limited.headers.get('retry-after'));
+      assert.ok(retryAfter >= 59 && retryAfter <= 60, `Retry-After ${retryAfter}`);
+      assert.ok(Math.abs(Number(limited.headers.get('x-ratelimit-reset')) - (Date.now() / 1000 + 60)) < 3);
+      assert.deepEqual(await limited.json(), {
+        data: null,
+        error: { message: 'Too many requests', status: 429, code: 'RATE_LIMITED', retryable: true },
+      });
+      // Both counters exist, carry the window, and the IP counter saw every request.
+      const ttl = (k: string) => redis.keys.get(k)!.expiresAt! - Date.now();
+      const counts = Object.fromEntries([...redis.keys].map(([k, v]) => [k.replace(/tok:[0-9a-f]+/, 'tok:H'), v.count]));
+      assert.deepEqual(counts, { 'api:tok:H': 3, 'api:ip:127.0.0.1': 3 });
+      for (const k of redis.keys.keys()) assert.ok(ttl(k) > 59_000 && ttl(k) <= 60_000);
+    } finally {
+      server.close();
+    }
   });
 });

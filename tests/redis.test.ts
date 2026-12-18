@@ -542,6 +542,139 @@ describe('redis: redisRateCheck', () => {
   });
 });
 
+/**
+ * Redis stand-in with real INCR / PTTL / PEXPIRE semantics on a controllable clock, so the rate
+ * check can be driven through a window, an expiry and a key that lost its TTL. `calls` records
+ * every command with its first argument (the key) and `pexpire` arguments.
+ */
+function semanticRedis(clock: { now: number }) {
+  const keys = new Map<string, { count: number; expiresAt: number | null }>();
+  const calls: Array<[string, ...any[]]> = [];
+  const live = (key: string) => {
+    const e = keys.get(key);
+    if (e && e.expiresAt !== null && e.expiresAt <= clock.now) keys.delete(key);
+    return keys.get(key);
+  };
+  const incr = (key: string) => {
+    calls.push(['incr', key]);
+    const e = live(key) ?? { count: 0, expiresAt: null };
+    e.count += 1;
+    keys.set(key, e);
+    return e.count;
+  };
+  const pttl = (key: string) => {
+    calls.push(['pttl', key]);
+    const e = live(key);
+    return !e ? -2 : e.expiresAt === null ? -1 : e.expiresAt - clock.now;
+  };
+  return {
+    keys,
+    calls,
+    pipeline() {
+      const queue: Array<() => number> = [];
+      const p = {
+        incr(key: string) {
+          queue.push(() => incr(key));
+          return p;
+        },
+        pttl(key: string) {
+          queue.push(() => pttl(key));
+          return p;
+        },
+        async exec() {
+          return queue.map((fn) => [null, fn()]);
+        },
+      };
+      return p;
+    },
+    async pexpire(key: string, ms: number) {
+      calls.push(['pexpire', key, ms]);
+      const e = live(key);
+      if (e) e.expiresAt = clock.now + ms;
+      return e ? 1 : 0;
+    },
+  };
+}
+
+describe('redis: redisRateCheck behaviour table (characterization)', () => {
+  const WINDOW = 60_000;
+
+  it('counts hits 1..max+2 in one window: limited from max+1, TTL set once on the first hit', async () => {
+    const clock = { now: 1_000_000 };
+    const redis = semanticRedis(clock);
+    const out = [];
+    for (let hit = 1; hit <= 5; hit++) {
+      out.push(await redisRateCheck(redis as any, 'rl:t:k', 3, WINDOW));
+      clock.now += 1000;
+    }
+    assert.deepEqual(
+      out.map((r) => [r.limited, r.count, r.remaining, r.resetMs, r.fallback]),
+      [
+        [false, 1, 2, 60_000, undefined],
+        [false, 2, 1, 59_000, undefined],
+        [false, 3, 0, 58_000, undefined],
+        [true, 4, 0, 57_000, undefined],
+        [true, 5, 0, 56_000, undefined],
+      ],
+    );
+    assert.deepEqual(redis.calls.filter((c) => c[0] === 'pexpire'), [['pexpire', 'rl:t:k', WINDOW]]);
+    assert.ok(redis.calls.every((c) => c[1] === 'rl:t:k'));
+  });
+
+  it('starts a new window after the key expires', async () => {
+    const clock = { now: 5_000 };
+    const redis = semanticRedis(clock);
+    await redisRateCheck(redis as any, 'k', 1, WINDOW);
+    const limited = await redisRateCheck(redis as any, 'k', 1, WINDOW);
+    assert.equal(limited.limited, true);
+    clock.now += WINDOW;
+    const fresh = await redisRateCheck(redis as any, 'k', 1, WINDOW);
+    assert.deepEqual([fresh.limited, fresh.count, fresh.remaining, fresh.resetMs], [false, 1, 0, WINDOW]);
+    assert.equal(redis.calls.filter((c) => c[0] === 'pexpire').length, 2);
+  });
+
+  it('repairs a key that lost its TTL by setting the window again', async () => {
+    const clock = { now: 9_000 };
+    const redis = semanticRedis(clock);
+    redis.keys.set('k', { count: 7, expiresAt: null });
+    const r = await redisRateCheck(redis as any, 'k', 5, 30_000);
+    assert.deepEqual([r.limited, r.count, r.remaining, r.resetMs, r.fallback], [true, 8, 0, 30_000, undefined]);
+    assert.deepEqual(redis.calls.filter((c) => c[0] === 'pexpire'), [['pexpire', 'k', 30_000]]);
+    assert.equal(redis.keys.get('k')!.expiresAt, clock.now + 30_000);
+  });
+
+  const FALLBACK = { limited: false, count: 0, remaining: 4, resetMs: WINDOW, fallback: true };
+  const offline = new Error("Stream isn't writeable and enableOfflineQueue options is false");
+  const failing = (exec: () => Promise<any>) =>
+    ({
+      pipeline: () => ({ incr() { return this; }, pttl() { return this; }, exec }),
+      pexpire: async () => 1,
+    }) as any;
+
+  const fallbackCases: Array<[string, () => any]> = [
+    ['exec rejects (disconnect)', () => failing(async () => { throw offline; })],
+    ['exec resolves null', () => failing(async () => null)],
+    ['error tuple on INCR', () => failing(async () => [[offline, null], [null, -1]])],
+    ['error tuple on PTTL', () => failing(async () => [[null, 1], [offline, null]])],
+    ['error tuples on both', () => failing(async () => [[offline, null], [offline, null]])],
+    ['non-numeric count (string)', () => failing(async () => [[null, '1'], [null, -1]])],
+    ['missing count', () => failing(async () => [[null, undefined], [null, 30_000]])],
+    [
+      'PEXPIRE rejects after the first hit',
+      () => ({ ...failing(async () => [[null, 1], [null, -1]]), pexpire: async () => { throw offline; } }),
+    ],
+  ];
+  for (const [name, make] of fallbackCases) {
+    it(`signals fallback, never "not limited", when ${name}`, async () => {
+      assert.deepEqual(await redisRateCheck(make(), 'k', 4, WINDOW), FALLBACK);
+    });
+  }
+
+  it('signals fallback without a client', async () => {
+    assert.deepEqual(await redisRateCheck(null, 'k', 4, WINDOW), FALLBACK);
+  });
+});
+
 // ─── Connection tuning (pure helpers) ────────────────────────────────────────
 
 describe('redis: redisRetryDelay', () => {
