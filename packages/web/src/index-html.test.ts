@@ -33,6 +33,17 @@ describe('index.html boot shell', () => {
     expect(css.match(/font-weight: 400 700;/g)).toHaveLength(3);
   });
 
+  it('shows the product line of the share cards as real text in the shell, so the first paint has a text block', () => {
+    const shareLine = /property="og:description"\s+content="([^"]+)"/.exec(html)?.[1];
+    expect(shareLine).toBeTruthy();
+    expect(html).toContain(`<p class="boot-tagline">${shareLine}</p>`);
+    expect(html).toMatch(/\.boot-shell \.boot-tagline \{[^}]*font-size: 18px;/);
+  });
+
+  it('draws the shell in the system font, so the first paint waits for no web font', () => {
+    expect(html).toMatch(/\.boot-shell \{\s*\/\*[^*]*\*\/\s*font-family: system-ui, Arial, sans-serif;/);
+  });
+
   it('loads the boot guard as an external script before the bundle', () => {
     expect(html).toMatch(/<script src="\/boot-guard\.js"><\/script>\s*<script type="module" src="\/src\/main\.tsx">/);
   });

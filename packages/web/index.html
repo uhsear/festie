@@ -114,6 +114,8 @@
       /* Static pre-React shell (inside #root, replaced when React mounts). Colors
          track the stage/daylight themes set by /theme-init.js. */
       .boot-shell {
+        /* System font on purpose: the shell is the first paint, so it must not wait for a web font. */
+        font-family: system-ui, Arial, sans-serif;
         min-height: 100vh;
         min-height: 100dvh;
         display: flex;
@@ -132,6 +134,16 @@
       .boot-shell img {
         width: 64px;
         height: 64px;
+      }
+      /* The product line from the share cards (og:description), as text of readable size: the first paint
+         has a text block to show instead of a 64px mark and a 14px status line. */
+      .boot-shell .boot-tagline {
+        max-width: 20rem;
+        margin: 0;
+        padding: 0 16px;
+        text-align: center;
+        font-size: 18px;
+        line-height: 1.5;
       }
       .boot-shell .boot-mark-daylight,
       :root[data-theme='daylight'] .boot-shell .boot-mark-stage {
@@ -180,6 +192,7 @@
       <div class="boot-shell" role="status">
         <img class="boot-mark-stage" src="/mark.svg" alt="" width="64" height="64" />
         <img class="boot-mark-daylight" src="/mark-daylight.svg" alt="" width="64" height="64" />
+        <p class="boot-tagline">Browse the lineup, save your picks, spot clashes, and plan with your crew.</p>
         <span>Loading Festie…</span>
       </div>
     </div>
