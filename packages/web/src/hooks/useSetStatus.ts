@@ -8,6 +8,7 @@ import { useFestivalStore, useFestivalDataStore } from '@festie/shared/stores/fe
 export { getSetStatus } from '@festie/shared/utils';
 export type { SetStatus, SetStatusResult } from '@festie/shared/utils';
 import type { SetStatusResult } from '@festie/shared/utils';
+import { startVisibleInterval } from './useVisibleInterval';
 
 // ── Shared 60s clock ────────────────────────────────────────────────────────
 // Previously every SetCard spun up its own 60s setInterval (one per visible
@@ -18,31 +19,25 @@ import type { SetStatusResult } from '@festie/shared/utils';
 const TICK_MS = 60_000;
 let _now = Date.now();
 const _listeners = new Set<() => void>();
-let _timer: ReturnType<typeof setInterval> | null = null;
+let _stopTimer: (() => void) | null = null;
 
 function tick(): void {
   _now = Date.now();
   for (const listener of _listeners) listener();
 }
 
-// Timers are throttled in background tabs; catch up as soon as the tab returns.
-function onVisibilityChange(): void {
-  if (document.visibilityState === 'visible') tick();
-}
-
 function subscribe(listener: () => void): () => void {
   _listeners.add(listener);
-  if (_timer === null) {
+  if (_stopTimer === null) {
     _now = Date.now();
-    _timer = setInterval(tick, TICK_MS);
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    // Sleeps while the tab is hidden and ticks once on return, so the clock is current on resume.
+    _stopTimer = startVisibleInterval(tick, TICK_MS);
   }
   return () => {
     _listeners.delete(listener);
-    if (_listeners.size === 0 && _timer !== null) {
-      clearInterval(_timer);
-      _timer = null;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+    if (_listeners.size === 0 && _stopTimer !== null) {
+      _stopTimer();
+      _stopTimer = null;
     }
   };
 }

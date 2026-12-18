@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Check, Download } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -13,6 +13,7 @@ import {
   resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import { cn } from '../../lib/utils';
 
 const PILL =
@@ -36,10 +37,7 @@ function Chip({
 
   // 30s tick so "synced N ago" keeps advancing from the device clock.
   const [, setTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTick((n) => n + 1), 30_000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setTick((n) => n + 1), 30_000);
 
   if (summary.hidden) return null;
 

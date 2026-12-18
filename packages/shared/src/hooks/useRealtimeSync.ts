@@ -209,16 +209,25 @@ export function useRealtimeStoreSync({
     // Events sent while the socket was down are lost (the server keeps no
     // buffer), so a reconnect re-reads picks and crews. The full festival reload
     // is the heaviest call and lineup edits are rare: only after a long gap.
+    // A hidden browser tab defers that re-read to its next return to visible (the socket stays
+    // connected, so live events still apply). Native has no `document` and re-reads at once.
     let connectedBefore = socket.connected;
     let disconnectedAt: number | null = null;
+    let pendingResync = false;
+    let pendingFestivalReload = false;
     const handleConnect = () => {
       setConnected(true);
       emitJoinFestival();
       if (connectedBefore) {
-        reloadProfiles();
-        reloadCrews();
-        if (disconnectedAt !== null && Date.now() - disconnectedAt >= RECONNECT_FESTIVAL_RELOAD_GAP_MS) {
-          reloadFestival();
+        const longGap = disconnectedAt !== null && Date.now() - disconnectedAt >= RECONNECT_FESTIVAL_RELOAD_GAP_MS;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          pendingResync = true;
+          pendingFestivalReload ||= longGap;
+        } else {
+          reloadProfiles();
+          reloadCrews();
+          if (longGap || pendingFestivalReload) reloadFestival();
+          pendingResync = pendingFestivalReload = false;
         }
       }
       connectedBefore = true;
@@ -229,6 +238,15 @@ export function useRealtimeStoreSync({
       setConnected(false);
       disconnectedAt ??= Date.now();
     };
+
+    const handleVisible = () => {
+      if (document.visibilityState !== 'visible' || !pendingResync || !socket.connected) return;
+      reloadProfiles();
+      reloadCrews();
+      if (pendingFestivalReload) reloadFestival();
+      pendingResync = pendingFestivalReload = false;
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisible);
 
     socket.on('pick:updated', handlePickUpdated);
     socket.on('pick:removed', handlePickRemoved);
@@ -272,6 +290,7 @@ export function useRealtimeStoreSync({
       socket.off('presence:delta', handlePresenceDelta);
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', handleVisible);
       // Cancel pending debounced reloads so none fire after teardown.
       cancelAll();
     };

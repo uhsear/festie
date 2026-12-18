@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import OfflineStatusChip from './OfflineStatusChip';
 
 const h = vi.hoisted(() => ({
@@ -160,5 +160,25 @@ describe('OfflineStatusChip', () => {
     h.offlineMode = true;
     render(<OfflineStatusChip />);
     expect(screen.getByRole('button', { name: 'Connect to download' })).toBeDisabled();
+  });
+
+  describe('hidden tab', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it('skips the tick while hidden and shows the right age as soon as the tab is visible', () => {
+      setHook('ready');
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      render(<OfflineStatusChip />);
+      act(() => void vi.advanceTimersByTime(10 * 60_000));
+      expect(screen.getByText(/Available offline · synced just now/)).toBeInTheDocument();
+
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(screen.getByText(/Available offline · synced 10m ago/)).toBeInTheDocument();
+    });
   });
 });

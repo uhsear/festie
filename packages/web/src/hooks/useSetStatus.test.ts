@@ -314,4 +314,27 @@ describe('useNow', () => {
     expect(result.current - before).toBe(20 * 60_000);
     unmount();
   });
+
+  it('does not tick while the tab is hidden, then ticks once on becoming visible', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T23:00:00Z'));
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      const { result, unmount } = renderHook(() => useNow());
+      const before = result.current;
+      act(() => void vi.advanceTimersByTime(10 * 60_000));
+      expect(result.current).toBe(before);
+      expect(vi.getTimerCount()).toBe(0);
+
+      visibility.mockReturnValue('visible');
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(result.current - before).toBe(10 * 60_000);
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(result.current - before).toBe(11 * 60_000);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
 });

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 import FreshnessChip from './FreshnessChip';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
@@ -110,5 +110,25 @@ describe('FreshnessChip', () => {
     const dot = container.querySelector(`[data-signal="${state}"]`);
     expect(dot).not.toBeNull();
     expect(dot?.className.includes('shadow-[var(--shadow-glow-green)]')).toBe(glows);
+  });
+
+  describe('hidden tab', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it('skips the tick while hidden and shows the right age as soon as the tab is visible', () => {
+      setCrewCachedAt(Date.now());
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      render(<FreshnessChip surface="crew" />);
+      act(() => void vi.advanceTimersByTime(10 * 60_000));
+      expect(screen.getByText(/Updated just now/)).toBeInTheDocument();
+
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(screen.getByText(/Updated 10m ago/)).toBeInTheDocument();
+    });
   });
 });

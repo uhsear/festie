@@ -75,4 +75,29 @@ describe('useLastKnownFix', () => {
     expect(getCurrentPosition).not.toHaveBeenCalled();
     expect(result.current).toEqual({ coord: null, at: null });
   });
+
+  it('does not re-read while hidden and reads once when the tab is visible again', async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    try {
+      const query = vi.fn().mockResolvedValue({ state: 'granted' });
+      vi.stubGlobal('navigator', { geolocation: { getCurrentPosition }, permissions: { query } });
+      renderHook(() => useLastKnownFix());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(query).toHaveBeenCalledTimes(1);
+
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(10 * 120_000);
+      expect(query).toHaveBeenCalledTimes(1);
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(query).toHaveBeenCalledTimes(2);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });
