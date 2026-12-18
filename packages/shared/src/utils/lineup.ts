@@ -5,6 +5,7 @@ import { coverLineup, entryDayIndex, lineupNameKey, type LineupCover } from './l
 import { byStartTime, formatDayChip } from './scheduleFormat';
 import { dayHasTimedSets } from './scheduleFilters';
 import { joinedArtistNames, searchMatcher } from './setSearch';
+import { compareNames } from './collate';
 
 // Everything the attendee lineup (web today, mobile from phase A5) decides: the badge on a row, the
 // header counts, search, which rows show on which day, and how they group. Web and mobile render
@@ -210,7 +211,7 @@ export function groupLineupAlphabetically(
 ): { letter: string; entries: LineupEntry[] }[] {
   const keyed = entries
     .map((entry) => ({ entry, key: lineupNameKey(lineupEntryName(entry, separator)) }))
-    .sort((a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }));
+    .sort((a, b) => compareNames(a.key, b.key));
   const groups: { letter: string; entries: LineupEntry[] }[] = [];
   for (const { entry, key } of keyed) {
     const first = key.charAt(0);
@@ -239,22 +240,26 @@ export interface AnnouncedLineupModel {
 
 const NO_LINEUP: LineupEntry[] = [];
 
+/** An unscheduled festival is over once its last day has passed. This is the only way the clock enters the model. */
+export function lineupIsOver(festival: Festival | null | undefined, storeDays: readonly FestivalDay[] | null | undefined, now: number): boolean {
+  return festivalPhase(festival, storeDays, new Date(now)) === 'post';
+}
+
 /**
- * Everything the attendee lineup block needs for the selected day. An unscheduled festival is over
- * once its last day has passed; its acts that never got a set then drop out (`visible` is false).
+ * The model for a known `over`. A hook that ticks every minute computes `over` itself, so the model
+ * (and every card built from it) is rebuilt when the festival ends and not on each tick.
  */
-export function announcedLineupModel(
+export function buildAnnouncedLineupModel(
   festival: Festival | null | undefined,
   storeDays: FestivalDay[] | null | undefined,
   sets: FestivalSet[] | null | undefined,
   selectedDay: number,
-  now: number,
+  over: boolean,
 ): AnnouncedLineupModel {
   const lineup = festival?.lineup ?? NO_LINEUP;
   const allSets = sets ?? [];
   const days = lineupDays(storeDays ?? [], allSets);
   const cover = coverLineup(lineup, days, festival?.b2bSeparator || 'b2b');
-  const over = festival ? festivalPhase(festival, storeDays, new Date(now)) === 'post' : false;
   return {
     visible: lineup.length > 0 && !over,
     noSets: allSets.length === 0,
@@ -288,7 +293,7 @@ export function dayTimesNotOut(
   daySets: readonly FestivalSet[],
   now: number = Date.now(),
 ): boolean {
-  return !dayHasTimedSets(daySets) && festivalPhase(festival, days, new Date(now)) !== 'post';
+  return !dayHasTimedSets(daySets) && !lineupIsOver(festival, days, now);
 }
 
 /**
@@ -303,7 +308,7 @@ export function setTimesBannerKind(
   now: number = Date.now(),
 ): 'days' | 'times' | null {
   if (!festival || festival.publishedAt === null) return null;
-  if (festivalPhase(festival, days, new Date(now)) === 'post') return null;
+  if (lineupIsOver(festival, days, now)) return null;
   const allSets = sets ?? [];
   if (allSets.some((set) => !!set.startTime)) return null;
   if (allSets.length > 0) return 'times';

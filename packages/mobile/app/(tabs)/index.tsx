@@ -58,7 +58,7 @@ import {
   lineupEntryName,
   splitDaySets,
 } from '@festie/shared/utils';
-import type { FestivalSet, Priority } from '@festie/shared/types';
+import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import { safeStageColor } from '../../lib/stageColor';
@@ -66,12 +66,13 @@ import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useHaptics } from '../../hooks/useHaptics';
 import { undoNotifier } from '../../lib/undoNotifier';
 import { useNow } from '../../hooks/useNow';
+import { useStableValue } from '../../hooks/useStableValue';
+import { reuseFlatMap, reuseItems, reuseRows } from '../../lib/stableValues';
 import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
 import { useMyInterests } from '@festie/shared/hooks/useInterest';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import OtherDayMatches from '../../components/OtherDayMatches';
-import SetCardMobile from '../../components/SetCardMobile';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import ScreenHeader from '../../components/ScreenHeader';
@@ -86,6 +87,7 @@ import ScheduleHeaderActions from '../../components/schedule/ScheduleHeaderActio
 import ScheduleViewSwitcher from '../../components/schedule/ScheduleViewSwitcher';
 import ScheduleCardsView from '../../components/schedule/ScheduleCardsView';
 import ScheduleTimelineView from '../../components/schedule/ScheduleTimelineView';
+import { EntryRow, SetRow } from '../../components/schedule/CardRows';
 
 const SLOT_MINUTES = 15;
 const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
@@ -166,7 +168,7 @@ export default function TimelineScreen() {
   const setScheduleGroupBy = useFestivalStore((s) => s.setScheduleGroupBy);
 
   const { getDays, getFilteredSets, getStageColor, getStageName } = useFestival();
-  const { getMyPick, getOtherPicks, getMyNote, getMyReminder, savePick } = usePicks();
+  const { getMyPick, getOtherPicks, savePick } = usePicks();
   const clearPick = usePickClear(undoNotifier);
   const clearInterest = useInterestClear(undoNotifier);
   const lineupNowMs = useNow(60_000);
@@ -350,7 +352,7 @@ export default function TimelineScreen() {
   // Day + stage + My picks + search filtering lives in the shared hook
   // (getFilteredSets). Time order, with sets that ended earlier today split out
   // so Cards can fold them into one row.
-  const { earlier: earlierSets, rest: restSets } = useMemo(
+  const split = useMemo(
     () =>
       splitCardsByNow(getFilteredSets(), {
         days: festivalDays,
@@ -361,6 +363,10 @@ export default function TimelineScreen() {
     // getFilteredSets is recreated when day/stage/My picks/search/sets change.
     [getFilteredSets, currentFestival?.b2bSeparator, festivalDays, nowMs, festivalTimeZone],
   );
+  // The 30 s tick rebuilds both lists but they usually hold the same sets: keep the old arrays then, so
+  // everything below (rows, clashes, the list itself) sees no change.
+  const earlierSets = useStableValue(split.earlier, reuseItems);
+  const restSets = useStableValue(split.rest, reuseItems);
   const filteredSets = useMemo(() => [...earlierSets, ...restSets], [earlierSets, restSets]);
 
   // Search spans every day: matches on days other than the selected one, plus the
@@ -391,10 +397,12 @@ export default function TimelineScreen() {
 
   // Each clashing set names its worst overlap; the ids feed TimelineView unchanged.
   const conflicts = useMemo(() => detectConflicts(filteredSets, getMyPick), [filteredSets, getMyPick]);
-  const clashBadges = useMemo(
+  const nextClashBadges = useMemo(
     () => clashBadgeBySetId(conflicts, currentFestival?.b2bSeparator),
     [conflicts, currentFestival?.b2bSeparator],
   );
+  // A pick that changes no clash keeps the same map, so the rows' renderItem does not change.
+  const clashBadges = useStableValue(nextClashBadges, reuseFlatMap);
   const conflictIds = useMemo(() => new Set(clashBadges.keys()), [clashBadges]);
 
   // Cards view: a header row per "Group by" section (Time, Stage or A-Z), then
@@ -404,7 +412,7 @@ export default function TimelineScreen() {
   // The row stays while open so it can fold the sets away again; only the forced cases hide it.
   const earlierForced = restSets.length === 0 || searchQuery.trim() !== '';
   const showEarlier = earlierOpen || earlierForced;
-  const rows = useMemo<ListRow[]>(
+  const nextRows = useMemo<ListRow[]>(
     () => [
       ...(earlierSets.length > 0 && !earlierForced
         ? [{ kind: 'earlier' as const, key: 'earlier' as const, count: earlierSets.length }]
@@ -445,6 +453,7 @@ export default function TimelineScreen() {
       entryCards,
     ],
   );
+  const rows = useStableValue(nextRows, reuseRows);
 
   // Timeline/Grid views consume the same day-filtered set list (filteredSets
   // already applies day + active-stage + search), split into timed vs. TBA and
@@ -534,6 +543,22 @@ export default function TimelineScreen() {
     timelineScrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
   };
 
+  const openSet = useCallback((setId: string) => router.push(`/set/${setId}`), [router]);
+  const listenSet = useCallback((setId: string) => router.push(`/set/${setId}?listen=1`), [router]);
+  const handleEntryPick = useCallback(
+    (entry: LineupEntry, name: string, priority: Priority | null) => {
+      // Clearing offers Undo, as a set pick does. setInterestPriority rolls the mark back and sets the store error when the write fails.
+      if (priority === null) clearInterest(entry.id, name);
+      else setInterestPriority(entry.id, priority).catch(() => haptics.warning());
+    },
+    [clearInterest, setInterestPriority, haptics],
+  );
+  const openEntry = useCallback(
+    (entry: LineupEntry, name: string) =>
+      useArtistSheetStore.getState().open({ title: name, artists: entry.artists, entryId: entry.id }),
+    [],
+  );
+
   const renderRow = useCallback<ListRenderItem<ListRow>>(
     ({ item }) => {
       if (item.kind === 'groupHeader') {
@@ -569,40 +594,31 @@ export default function TimelineScreen() {
       }
       if (item.kind === 'entry') {
         const { entry, set } = item;
-        const mark = myMarks?.[entry.id];
-        const name = lineupEntryName(entry, currentFestival?.b2bSeparator);
         return (
-          <SetCardMobile
+          <EntryRow
+            entry={entry}
             set={set}
+            name={lineupEntryName(entry, currentFestival?.b2bSeparator)}
             b2bSeparator={currentFestival?.b2bSeparator}
             stageName={stages.length === 0 ? '' : COPY.tba.stage}
             stageColor={t.colors.text.muted}
-            myPick={mark ? (mark.priority ?? 'want-to-see') : null}
-            onPickChange={(priority) => {
-              // Clearing offers Undo, as a set pick does. setInterestPriority rolls the mark back and sets the store error when the write fails.
-              if (priority === null) clearInterest(entry.id, name);
-              else setInterestPriority(entry.id, priority).catch(() => haptics.warning());
-            }}
-            onPress={() => useArtistSheetStore.getState().open({ title: name, artists: entry.artists, entryId: entry.id })}
+            onEntryPick={handleEntryPick}
+            onOpenEntry={openEntry}
           />
         );
       }
       const set = item.set;
       return (
-        <SetCardMobile
+        <SetRow
           set={set}
           b2bSeparator={currentFestival?.b2bSeparator}
-          onListen={() => router.push(`/set/${set.id}?listen=1`)}
+          onListenSet={listenSet}
           stageName={getStageName(set.stageId) || (stages.length === 0 ? '' : COPY.grid.stageUnknown)}
           stageColor={safeStageColor(getStageColor(set.stageId), t.colors.text.muted)}
-          myPick={getMyPick(set.id)}
-          friendProfiles={getOtherPicks(set.id)}
           hasConflict={conflictIds.has(set.id)}
           clashLabel={clashBadges.get(set.id)?.label}
-          hasNote={!!getMyNote(set.id)}
-          reminderMinutes={getMyReminder(set.id)}
-          onPickChange={(priority) => handlePickChange(set.id, priority)}
-          onPress={() => router.push(`/set/${set.id}`)}
+          onPickChange={handlePickChange}
+          onOpenSet={openSet}
         />
       );
     },
@@ -611,23 +627,19 @@ export default function TimelineScreen() {
       stages,
       getStageName,
       getStageColor,
-      getMyPick,
-      getOtherPicks,
-      getMyNote,
-      getMyReminder,
       conflictIds,
       clashBadges,
       handlePickChange,
-      router,
+      handleEntryPick,
+      openEntry,
+      openSet,
+      listenSet,
       haptics,
       earlierOpen,
       currentFestival?.b2bSeparator,
       t.colors.text.secondary,
       t.iconSize.sm,
       t.colors.text.muted,
-      myMarks,
-      setInterestPriority,
-      clearInterest,
     ],
   );
 

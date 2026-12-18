@@ -3,6 +3,7 @@ import { PRIORITY_WEIGHT } from './crewNudges';
 import { artistDisplayName } from './format';
 import { byStartTime } from './scheduleFormat';
 import { getSetTimeBounds } from './setStatus';
+import { compareNames } from './collate';
 
 type Picks = Record<string, Priority | null | undefined> | null | undefined;
 
@@ -24,7 +25,7 @@ export function setGenres(set: FestivalSet): string[] {
 }
 
 const byCountThenName = (a: { name: string; n: number }, b: { name: string; n: number }) =>
-  b.n - a.n || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  b.n - a.n || compareNames(a.name, b.name);
 
 /** Genres on at least 3 sets, most common first. Empty when fewer than 2 genres qualify. */
 export function festivalGenres(sets: readonly FestivalSet[], limit = 8): string[] {
@@ -89,7 +90,7 @@ export function discoverSets(o: {
       b.score - a.score ||
       (a.set.dayIndex ?? Infinity) - (b.set.dayIndex ?? Infinity) ||
       byStartTime(a.set, b.set) ||
-      artistDisplayName(a.set).localeCompare(artistDisplayName(b.set), undefined, { sensitivity: 'base' }),
+      compareNames(artistDisplayName(a.set), artistDisplayName(b.set)),
   );
   return scored.slice(0, o.limit ?? 10).map((s) => s.set);
 }

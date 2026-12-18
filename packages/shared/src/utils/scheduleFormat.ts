@@ -5,6 +5,7 @@ import { createDateInLocalFrame, festivalStartMinutes, getSetTimeBounds } from '
 import type { SetStatusResult } from './setStatus';
 import { primarySpotifyArtist } from './links';
 import { SET_SHEET_COPY } from '../constants/setSheetCopy';
+import { compareNames } from './collate';
 
 /**
  * Schedule-display helpers shared by both the mobile festival surfaces
@@ -148,9 +149,7 @@ export function splitCardsByNow(
   const sorted = [...sets].sort(
     (a, b) =>
       byStartTime(a, b) ||
-      artistDisplayName(a, separator).localeCompare(artistDisplayName(b, separator), undefined, {
-        sensitivity: 'base',
-      }),
+      compareNames(artistDisplayName(a, separator), artistDisplayName(b, separator)),
   );
   const today = logicalDayIndexAt(days, nowMs, timeZone);
   if (today === null) return { earlier: [], rest: sorted };

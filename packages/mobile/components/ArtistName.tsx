@@ -1,14 +1,16 @@
-import { Pressable, Text, type AccessibilityActionEvent, type StyleProp, type TextStyle } from 'react-native';
+import { Text, type AccessibilityActionEvent, type StyleProp, type TextStyle } from 'react-native';
 // Subpath imports keep the shared barrels out of this leaf, the same as the web twin.
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { artistNameSegments, artistTargetFromName } from '@festie/shared/utils/artistSheet';
 import type { ArtistSheetTarget } from '@festie/shared/utils/artistSheet';
 import type { FestivalSet } from '@festie/shared/types';
 import { MAX_FONT_SCALE } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 import DisplayWords from './DisplayWords';
 
 // Text lines run 16 to 28 px tall, so 12 px above and below brings a single line to the 44 px touch target.
 const HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 4 };
+const NAME_BUTTON_STYLE = { alignSelf: 'flex-start', flexShrink: 1, maxWidth: '100%' } as const;
 
 interface NameProps {
   name?: string;
@@ -24,17 +26,17 @@ export function ArtistNameButton({ name, target, textStyle, numberOfLines, maxFo
   const open = useArtistSheetStore((s) => s.open);
   const resolved = target ?? artistTargetFromName(name ?? '');
   return (
-    <Pressable
+    <AppPressable
       onPress={() => open(resolved)}
       hitSlop={HIT_SLOP}
       accessibilityRole="button"
       accessibilityLabel={`Open ${resolved.title}`}
-      style={{ alignSelf: 'flex-start', flexShrink: 1, maxWidth: '100%' }}
+      style={NAME_BUTTON_STYLE}
     >
       <Text style={textStyle} numberOfLines={numberOfLines} maxFontSizeMultiplier={maxFontSizeMultiplier}>
         {children ?? resolved.title}
       </Text>
-    </Pressable>
+    </AppPressable>
   );
 }
 

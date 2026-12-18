@@ -5,6 +5,7 @@ import { byStartTime } from './scheduleFormat';
 import { artistDisplayName } from './format';
 import { setGenres } from './discover';
 import { fmtShort } from './grid';
+import { compareNames } from './collate';
 
 export type ScheduleView = 'cards' | 'timeline' | 'grid';
 
@@ -55,7 +56,7 @@ function azGroupKey(set: FestivalSet, b2bSeparator?: string): string {
 }
 
 const byName = (b2bSeparator?: string) => (a: FestivalSet, b: FestivalSet) =>
-  azName(a, b2bSeparator).localeCompare(azName(b, b2bSeparator), undefined, { sensitivity: 'base' });
+  compareNames(azName(a, b2bSeparator), azName(b, b2bSeparator));
 
 function groupRuns(
   sorted: FestivalSet[],
@@ -243,9 +244,7 @@ export function splitDaySets(
     (drawable ? timedSets : timelessSets).push(set);
   }
   timelessSets.sort((a, b) =>
-    artistDisplayName(a, b2bSeparator).localeCompare(artistDisplayName(b, b2bSeparator), undefined, {
-      sensitivity: 'base',
-    }),
+    compareNames(artistDisplayName(a, b2bSeparator), artistDisplayName(b, b2bSeparator)),
   );
   return { timedSets, timelessSets };
 }

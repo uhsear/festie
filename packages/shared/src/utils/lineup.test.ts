@@ -3,7 +3,8 @@ import type { Festival, FestivalDay, FestivalSet, LineupEntry, Stage } from '../
 import { coverLineup } from './lineupCover';
 import {
   announcedActsLine,
-  announcedLineupModel,
+  buildAnnouncedLineupModel,
+  lineupIsOver,
   groupLineupAlphabetically,
   groupLineupByTier,
   lineupCoveringSets,
@@ -24,6 +25,9 @@ import {
 } from './lineup';
 import { formatSetTimeRange } from './scheduleFormat';
 import { filterScheduleSets, hasAnyPickOrMark } from './scheduleFilters';
+
+const announcedLineupModel = (f: Festival | null, days: FestivalDay[], sets: FestivalSet[], selectedDay: number, now: number) =>
+  buildAnnouncedLineupModel(f, days, sets, selectedDay, lineupIsOver(f, days, now));
 
 const entry = (id: string, names: string[], extra: Partial<LineupEntry> = {}): LineupEntry => ({
   id,
@@ -396,5 +400,18 @@ describe('unscheduledCardEntries and lineupEntryCardSet', () => {
     expect(card.artists).toEqual([{ name: 'Fri Act' }]);
     expect(formatSetTimeRange(card)).toBe('');
     expect(lineupEntryCardSet(lineup[1]!, m.cover.tba, 'f').dayIndex).toBeUndefined();
+  });
+
+  it('builds the same model from a known over flag as from the clock', () => {
+    const f = festival(lineup);
+    const AFTER = Date.UTC(2026, 10, 20);
+    for (const now of [BEFORE, AFTER]) {
+      const viaClock = announcedLineupModel(f, DAYS, [], 0, now);
+      const viaFlag = buildAnnouncedLineupModel(f, DAYS, [], 0, lineupIsOver(f, DAYS, now));
+      expect(viaFlag).toEqual(viaClock);
+    }
+    expect(lineupIsOver(f, DAYS, BEFORE)).toBe(false);
+    expect(lineupIsOver(f, DAYS, AFTER)).toBe(true);
+    expect(lineupIsOver(null, DAYS, AFTER)).toBe(false);
   });
 });

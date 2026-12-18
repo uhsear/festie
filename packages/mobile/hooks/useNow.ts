@@ -10,9 +10,9 @@ import { AppState } from 'react-native';
  * Backed by ONE module-level clock per distinct `intervalMs` (mirrors the
  * shared-clock singleton in web's `useSetStatus.ts` and this package's own
  * `lib/liveSocket.ts`) instead of a per-call timer: every `useNow(60_000)`
- * caller (e.g. every visible SetCardMobile via `useSetStatus`) now shares one
- * setInterval, created lazily on the first subscriber and cleared once the
- * last one unmounts. A single app-wide AppState listener, ref-counted across
+ * caller (e.g. the schedule tab) shares one setInterval, created lazily on the first
+ * subscriber and cleared once the last one unmounts. `useSetStatus` reads the same bucket through
+ * `getNow` and `subscribeInterval`. A single app-wide AppState listener, ref-counted across
  * every mounted `useNow()` call regardless of intervalMs, replaces what used
  * to be one `AppState.addEventListener` per call site.
  *

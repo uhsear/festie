@@ -17,7 +17,6 @@ import {
   artistSubtitle,
   PRIORITY_RANK,
   buildOverlapBreakdown,
-  festivalPhase,
   isAfterMidnight,
   primarySpotifyArtist,
   reminderLeadLabel,
@@ -240,7 +239,7 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
   const outline = chosen?.value === 'must';
   const ink = chosen ? (outline ? t.colors.text.primary : t.colors.text.onLightAccent) : t.colors.text.secondary;
   return (
-    <Pressable
+    <AppPressable
       style={[
         styles.priorityButton,
         chosen && {
@@ -266,7 +265,7 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
       <Text style={[styles.priorityLabel, { color: ink }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {(chosen ? chosen.short : 'Pick') + ' '}
       </Text>
-    </Pressable>
+    </AppPressable>
   );
 }
 
@@ -316,7 +315,6 @@ function SetCardMobileImpl({
   }, [retry, haptics, set.id]);
   const pickPending = sync?.state === 'saving' || sync?.state === 'queued' ? sync.state : null;
 
-  const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const days = useFestivalDataStore((s) => s.days);
 
   const artistName = artistDisplayName(set, b2bSeparator);
@@ -351,7 +349,7 @@ function SetCardMobileImpl({
     (move ? `, ${move.a11y}` : '');
 
   // Ended sets dim only while the festival is on, mirroring web SetCard.
-  const dimmed = setStatus.status === 'past' && festivalPhase(currentFestival, days) === 'live';
+  const dimmed = setStatus.status === 'past' && setStatus.festivalLive;
   const canListen = !!onListen && primarySpotifyArtist(set) !== null;
 
   const showMeta =
