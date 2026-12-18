@@ -255,7 +255,7 @@ React 19 SPA with file-based routing via TanStack Router. Built with Vite 8 and 
 | `crew-plan.tsx` | Crew plan |
 | `finish-signup.tsx` | Finish sign-in with Google, Apple or Discord (`/signup/finish`) |
 | `login-discord.tsx` | Discord sign-in hand-off (`/login/discord`) |
-| `discord-entry.tsx` | Landing pages for the buttons in the Discord server (`/discord/signin`, `/discord/link`) |
+| `discord-entry.tsx` | Landing pages for the buttons in the Discord server (`/discord/signin`, `/discord/link`); the server redirects a signed-out `/discord/signin` visit to the start route before this page loads |
 | `friend-picks.tsx` | A friend's picks |
 | `inbox.tsx` | Inbox |
 | `manage.tsx` | Festivals of the signed-in user's organizations (`/manage`) |

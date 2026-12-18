@@ -1,5 +1,6 @@
 import { redirect } from '@tanstack/react-router';
 import { useAuthStore } from '@festie/shared';
+import { probeSession } from '../lib/sessionProbe';
 
 type PersistApi = { hasHydrated: () => boolean; onFinishHydration: (cb: () => void) => () => void };
 
@@ -23,10 +24,10 @@ export async function authReady(): Promise<void> {
       });
     });
   }
-  const { user, sessionChecked, checkSession } = useAuthStore.getState();
+  const { user, sessionChecked } = useAuthStore.getState();
   if (!user && !sessionChecked) {
     try {
-      await checkSession();
+      await probeSession();
     } catch {
       // checkSession reports failures through its return value; a throw here means offline, so treat as signed out.
     }

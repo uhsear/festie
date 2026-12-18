@@ -1,5 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
-import { router } from './router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { useAuthStore } from '@festie/shared';
+import { prefetchMainRoutes, router } from './router';
+
+// The register chunk stays "downloading" until a test opens the gate.
+const gate = vi.hoisted(() => {
+  let open: () => void = () => {};
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  return { open, opened };
+});
+vi.mock('./routes/register', async () => {
+  await gate.opened;
+  return { default: () => <div data-testid="register-page">Register</div> };
+});
 
 const validateCrewSearch = (search: Record<string, unknown>) => {
   const validate = router.routesByPath['/crew'].options.validateSearch as (s: Record<string, unknown>) => unknown;
@@ -101,5 +114,102 @@ describe('route-change focus', () => {
     await router.navigate({ to: '/login' });
     await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('h1')));
     vi.unstubAllGlobals();
+  });
+});
+
+describe('prefetchMainRoutes', () => {
+  const idle = vi.fn();
+  let resources = 5;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    idle.mockReset();
+    resources = 5;
+    Object.defineProperty(window, 'requestIdleCallback', { value: idle, configurable: true });
+    Object.defineProperty(window, 'cancelIdleCallback', { value: vi.fn(), configurable: true });
+    vi.spyOn(performance, 'getEntriesByType').mockImplementation(() => new Array(resources) as never);
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(window, 'requestIdleCallback');
+    Reflect.deleteProperty(window, 'cancelIdleCallback');
+  });
+
+  it('waits for a quiet second, then for an idle callback, before fetching anything', () => {
+    prefetchMainRoutes();
+    expect(idle).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(999);
+    expect(idle).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(idle).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps waiting while new resources are still finishing', () => {
+    prefetchMainRoutes();
+    resources = 9;
+    vi.advanceTimersByTime(1000);
+    expect(idle).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(idle).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops waiting after the cap even if the network never goes quiet', () => {
+    prefetchMainRoutes();
+    for (let i = 0; i < 12; i++) {
+      resources += 1;
+      vi.advanceTimersByTime(1000);
+    }
+    expect(idle).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the window load event first', () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    prefetchMainRoutes();
+    vi.advanceTimersByTime(5000);
+    expect(idle).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('load'));
+    vi.advanceTimersByTime(1000);
+    expect(idle).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing once cancelled', () => {
+    const cancel = prefetchMainRoutes();
+    cancel();
+    vi.advanceTimersByTime(20_000);
+    expect(idle).not.toHaveBeenCalled();
+  });
+});
+
+describe('sign-in page footer', () => {
+  const RegisterPage = () => {
+    const Page = router.routesByPath['/register'].options.component as () => React.JSX.Element;
+    return <Page />;
+  };
+
+  afterEach(() => useAuthStore.setState({ user: null }));
+
+  // Beside the fallback the footer sat at the bottom of the screen and jumped when the page replaced it (CLS 0.27).
+  it('appears together with the page, never beside the loading fallback', async () => {
+    await act(async () => {
+      render(<RegisterPage />);
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo', { name: 'Legal and help' })).not.toBeInTheDocument();
+    await act(async () => gate.open());
+    expect(screen.getByTestId('register-page')).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toBeInTheDocument();
+  });
+
+  it('is left out for a signed-in visitor', async () => {
+    useAuthStore.setState({ user: { id: 'u1', username: 'asir' } as never });
+    gate.open();
+    await act(async () => {
+      render(<RegisterPage />);
+    });
+    expect(screen.getByTestId('register-page')).toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo', { name: 'Legal and help' })).not.toBeInTheDocument();
   });
 });

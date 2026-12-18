@@ -475,6 +475,52 @@ describe('pages: static routes', () => {
   });
 });
 
+describe('pages: /discord/signin', () => {
+  const discordOn = { PUBLIC_DIR: 'C:\\fake\\public', OAUTH_DISCORD_ENABLED: true, USER_SESSION_COOKIE: 'festie_session' };
+
+  function run(config: any, req: any = {}) {
+    const router = createPageRoutes(buildDeps({ config }));
+    const res = mockRes();
+    let fellThrough = false;
+    getHandler(router, '/discord/signin')(mockReq({ query: {}, ...req }), res, () => {
+      fellThrough = true;
+    });
+    return { res, fellThrough };
+  }
+
+  it('is registered before the SPA catch-all', () => {
+    const paths = createPageRoutes(buildDeps())._routes.map((r: any) => r.path);
+    assert.ok(paths.indexOf('/discord/signin') > -1);
+    assert.ok(paths.indexOf('/discord/signin') < paths.indexOf('/{*splat}'));
+  });
+
+  it('sends a signed-out visitor straight to the web login start route, uncached', () => {
+    const { res, fellThrough } = run(discordOn);
+    assert.equal(fellThrough, false);
+    assert.equal(res._status, 302);
+    assert.equal(res._redirectUrl, '/api/v1/auth/oauth/discord/start?intent=login&platform=web');
+    assert.equal(res._headers['Cache-Control'], 'no-store');
+  });
+
+  it('forwards a valid ?ref= lower-cased and drops an invalid one', () => {
+    assert.equal(run(discordOn, { query: { ref: 'Poster-7' } }).res._redirectUrl, '/api/v1/auth/oauth/discord/start?intent=login&platform=web&ref=poster-7');
+    assert.equal(run(discordOn, { query: { ref: 'a b&c' } }).res._redirectUrl, '/api/v1/auth/oauth/discord/start?intent=login&platform=web');
+    assert.equal(run(discordOn, { query: { ref: ['x', 'y'] } }).res._redirectUrl, '/api/v1/auth/oauth/discord/start?intent=login&platform=web');
+  });
+
+  it('leaves the page to the SPA while Discord is off', () => {
+    const { res, fellThrough } = run({ ...discordOn, OAUTH_DISCORD_ENABLED: false });
+    assert.equal(fellThrough, true);
+    assert.equal(res._redirectUrl, null);
+  });
+
+  it('leaves the page to the SPA when a session cookie is present, so it can say you are signed in', () => {
+    assert.equal(run(discordOn, { headers: { cookie: 'festie_session=abc' } }).fellThrough, true);
+    assert.equal(run(discordOn, { headers: { cookie: 'festival_user_session=abc' } }).fellThrough, true);
+    assert.equal(run(discordOn, { headers: { cookie: 'other=1' } }).fellThrough, false);
+  });
+});
+
 describe('pages: SPA catch-all', () => {
   it('returns 404 for /uploads/ paths', () => {
     const router = createPageRoutes(buildDeps());

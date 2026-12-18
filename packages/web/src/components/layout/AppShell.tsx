@@ -141,7 +141,7 @@ export default function AppShell() {
   const iosInstall = useIOSInstall();
   useInboxRefresh();
   const offlineQueue = useOfflineQueueBridge();
-  const { pendingJoinCode, clearPendingJoin } = useFestivalLoader();
+  const { pendingJoinCode, clearPendingJoin } = useFestivalLoader({ deferFestivals: isAuthRoute });
   const { showDayBanner } = useFestivalMode(location.pathname);
 
   // A ?joinCrew= link stages its code instead of enrolling the visitor outright;
@@ -151,10 +151,11 @@ export default function AppShell() {
   // there would leave the invite link silently doing nothing.
   const joinCrewSheet = <JoinCrewSheet code={pendingJoinCode} onClose={clearPendingJoin} />;
 
-  // Prefetch main-tab chunks on idle so switching between tabs is instant.
+  // Signed-in users get the main-tab chunks once the page is idle, so switching tabs is instant. A guest's first
+  // tap on a tab still preloads its chunk (BottomNav), so guests skip the roughly 200 KB of idle prefetch.
   useEffect(() => {
-    prefetchMainRoutes();
-  }, []);
+    return isGuest ? undefined : prefetchMainRoutes();
+  }, [isGuest]);
 
   // Fetch the set sheet on idle so the first tap does not wait on the network, or at once if a set is tapped first.
   const [DetailPanel, setDetailPanel] = useState<DetailPanelComponent | null>(() => loadedDetailPanel);
@@ -203,7 +204,7 @@ export default function AppShell() {
         <Suspense fallback={<RouteFallback />}>
           <Outlet />
         </Suspense>
-        {isGuest && <GuestFooter />}
+        {/* The sign-in pages render their own footer (withSkeleton in router.tsx): beside the fallback it jumped down when the page replaced it. */}
         {joinCrewSheet}
       </main>
     );
