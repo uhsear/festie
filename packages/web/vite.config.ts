@@ -62,19 +62,20 @@ export default defineConfig({
               name: 'festie-shared',
               // A group has no `exclude` option (rolldown ignored it), so filter in `test`.
               test: (id: string) => SHARED_SRC.test(id) && !LAZY_ONLY_SHARED.test(id),
+              tags: ['$initial'],
               priority: 10,
             },
             { name: 'react-core', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 9 },
-            { name: 'router', test: /@tanstack/, priority: 8 },
+            { name: 'router', test: /@tanstack/, tags: ['$initial'], priority: 8 },
             // zod is not in this group on purpose: only the lazy routes need its schemas, so it goes to their chunks.
-            { name: 'data', test: /zustand|socket\.io-client/, priority: 7 },
+            { name: 'data', test: /zustand|socket\.io|engine\.io|@socket\.io/, tags: ['$initial'], priority: 7 },
             // motion re-exports framer-motion, motion-dom and motion-utils. Left out, they formed a
             // separate chunk that imported ui-motion while ui-motion imported it: a cycle that threw
             // "ie is not iterable" at load and left the app on "Loading Festie…".
             { name: 'ui-motion', test: /vaul|@radix-ui|[\\/](framer-)?motion(-dom|-utils)?[\\/]|@use-gesture/, priority: 6 },
-            { name: 'icons', test: /lucide-react/, priority: 5 },
+            { name: 'icons', test: /lucide-react/, tags: ['$initial'], priority: 5 },
             { name: 'export-tools', test: /html-to-image/, priority: 4 },
-            { name: 'telemetry', test: /@sentry|web-vitals|workbox/, priority: 3 },
+            { name: 'telemetry', test: /@sentry|web-vitals|workbox/, tags: ['$initial'], priority: 3 },
             // maplibre-gl.mjs and maplibre-gl-shared.mjs are separate ES modules; one
             // merged chunk was 263 KB gzip, over the 250 KB per-file budget. Split, they
             // download in parallel, and only when a map mounts (CrewMap imports lazily).
