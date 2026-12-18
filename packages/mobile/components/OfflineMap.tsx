@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, findNodeHandle, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, AppState, findNodeHandle, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -67,6 +67,7 @@ import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../h
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import AppPressable from './AppPressable';
 import { useNow } from '../hooks/useNow';
+import { appStateAction, canAttachWatch, foregroundPermission, shouldResume } from '../lib/mapGps';
 import { safeJsonForScript, isAllowedMapHost, buildSetAuthoringScript } from '../lib/webviewBridge';
 import type { AuthoringMode } from '../lib/webviewBridge';
 import { basemapCacheInfo, checkArchiveSpace, ensureBasemapCached, isBasemapRemoved, readArchiveRange, readCachedBase64 } from '../lib/basemapCache';
@@ -342,7 +343,10 @@ export default function OfflineMap({
 
   // ── Pursue / filter / nearest state (Phase 2B) ─────────────────────────────
   // The user's own GPS fix (expo-location watch), powering pursuit + nearest-X.
-  const [selfCoord, setSelfCoord] = useState<Coord | null>(null);
+  const [rawSelfCoord, setSelfCoord] = useState<Coord | null>(null);
+  // Set when the app backgrounds: the old fix stays as the dot but is not used for Nearest, ETAs or distances.
+  const [selfStale, setSelfStale] = useState(false);
+  const selfCoord = selfStale ? null : rawSelfCoord;
   const [geoState, setGeoState] = useState<GeoState>('idle');
   // The current pursue target id ('peer:<uid>' | 'sos:<uid>' | 'amenity:<id>')
   // plus a captured label/coord. Peer/SOS targets re-resolve to live coords below.
@@ -568,6 +572,9 @@ export default function OfflineMap({
   // Set while the permission prompt or watch start is in flight, so a second tap
   // cannot start (and leak) a second watch.
   const startingRef = useRef(false);
+  // True once the user asked for a fix (Find me, Nearest, pursue) and has not been refused. It brings the
+  // watch back on focus or when the app returns, with the last known fix shown at once.
+  const wantsLocationRef = useRef(false);
   // False while the tab is blurred, so a start still in flight cannot attach a watch to a hidden screen.
   const focusedRef = useRef(true);
   // True once the watch itself delivered a fix, so a late last-known seed never overwrites it.
@@ -582,38 +589,60 @@ export default function OfflineMap({
   // Why 'denied' is showing: Settings is the only fix for a hard block or Location Services off.
   const [settingsOnly, setSettingsOnly] = useState(false);
   const [servicesOff, setServicesOff] = useState(false);
-  const enableLocation = useCallback(async () => {
+  // `auto` is a resume (map focus, app returns): it never shows the permission prompt.
+  const liveNow = useCallback(() => canAttachWatch({ focused: focusedRef.current, appState: AppState.currentState }), []);
+  const enableLocation = useCallback(async (auto = false) => {
     if (watchSubRef.current || startingRef.current) return; // already watching
     startingRef.current = true;
+    wantsLocationRef.current = true;
     watchFixRef.current = false;
     setGeoState('locating');
     setServicesOff(false);
     try {
-      const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
+      const { status, canAskAgain } = await foregroundPermission(auto, {
+        get: Location.getForegroundPermissionsAsync,
+        request: Location.requestForegroundPermissionsAsync,
+      });
+      if (auto && status !== 'granted') {
+        setGeoState((g) => (g === 'denied' ? g : 'idle'));
+        // Nothing will finish a pending Find me or Nearest tap: drop it so no "Finding you…" sticks.
+        setPendingRecenter(false);
+        setPendingNearest(null);
+        setFarNoticeM(null);
+        return;
+      }
       if (status !== 'granted') {
+        wantsLocationRef.current = false;
         setSettingsOnly(!canAskAgain);
         setGeoState('denied');
         return;
       }
       setSettingsOnly(false);
+      // Only focus is checked here: the OS permission dialog itself backgrounds the app on Android.
       if (!focusedRef.current) {
         setGeoState('idle');
         return;
       }
       // Device Location Services off: a watch would only time out, so ask the user to turn it on now.
       if (!(await Location.hasServicesEnabledAsync())) {
+        wantsLocationRef.current = false;
         setServicesOff(true);
         setGeoState('denied');
+        return;
+      }
+      if (!liveNow()) {
+        setGeoState((g) => (g === 'denied' ? g : 'idle'));
         return;
       }
       // Show the OS's recent fix at once (indoors a cold GPS fix can take the full
       // timeout); the watch below refines it and wins as soon as it delivers.
       void Location.getLastKnownPositionAsync({ maxAge: RECENT_FIX_MS })
         .then((pos) => {
-          if (!pos || watchFixRef.current || !focusedRef.current) return;
+          if (!pos || watchFixRef.current || !liveNow()) return;
           const { latitude, longitude } = pos.coords;
           if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
           setSelfCoord({ latitude, longitude });
+          setSelfStale(false);
           setGeoState('on');
         })
         .catch((err) => console.warn('OfflineMap last known fix', err));
@@ -630,6 +659,7 @@ export default function OfflineMap({
             watchFixRef.current = true;
             clearNoFixTimer();
             setSelfCoord({ latitude, longitude });
+            setSelfStale(false);
             setGeoState('on');
           }
         },
@@ -638,7 +668,7 @@ export default function OfflineMap({
           markUnavailable();
         },
       );
-      if (!focusedRef.current) {
+      if (!liveNow()) {
         sub.remove();
         setGeoState((g) => (g === 'denied' ? g : 'idle'));
         return;
@@ -655,7 +685,7 @@ export default function OfflineMap({
     } finally {
       startingRef.current = false;
     }
-  }, [lowPowerMode, clearNoFixTimer, markUnavailable]);
+  }, [lowPowerMode, clearNoFixTimer, markUnavailable, liveNow]);
   const retryLocation = useCallback(() => {
     watchSubRef.current?.remove();
     watchSubRef.current = null;
@@ -682,8 +712,8 @@ export default function OfflineMap({
       clearNoFixTimer();
     };
   }, [clearNoFixTimer]);
-  // The tab stays mounted, so stop GPS when the screen loses focus. On return,
-  // resume only while a pursue target still needs live position.
+  // The tab stays mounted, so stop GPS when the screen loses focus. On return, resume
+  // if the user asked for a fix or a pursue target still needs live position.
   const pursueActiveRef = useRef(false);
   useEffect(() => {
     pursueActiveRef.current = pursue !== null;
@@ -691,7 +721,9 @@ export default function OfflineMap({
   useFocusEffect(
     useCallback(() => {
       focusedRef.current = true;
-      if (pursueActiveRef.current) void enableLocation();
+      if (shouldResume({ focused: true, appState: AppState.currentState, wantsLocation: wantsLocationRef.current || pursueActiveRef.current })) {
+        void enableLocation(true);
+      }
       return () => {
         focusedRef.current = false;
         watchSubRef.current?.remove();
@@ -708,6 +740,25 @@ export default function OfflineMap({
       };
     }, [enableLocation, clearNoFixTimer]),
   );
+
+  // A backgrounded app keeps a foreground watch alive, so stop it there and resume on return.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      const action = appStateAction(next);
+      if (action === 'stop') {
+        watchSubRef.current?.remove();
+        watchSubRef.current = null;
+        clearNoFixTimer();
+        setSelfStale(true);
+        setGeoState((g) => (g === 'denied' ? g : 'idle'));
+        return;
+      }
+      if (action === 'resume' && shouldResume({ focused: focusedRef.current, appState: next, wantsLocation: wantsLocationRef.current || pursueActiveRef.current })) {
+        void enableLocation(true);
+      }
+    });
+    return () => sub.remove();
+  }, [enableLocation, clearNoFixTimer]);
 
   // Frame a point. `__festieFlyTo` only exists once the map is up; the `&&` guard
   // no-ops otherwise, and webRef is null while the fallback list shows. Only
@@ -1411,16 +1462,16 @@ export default function OfflineMap({
   // Show the user's own position in the document (blue dot). Replays after a reload.
   useEffect(() => {
     if (phase !== 'map' || !webRef.current) return;
-    if (!selfCoord) {
+    if (!rawSelfCoord) {
       webRef.current.injectJavaScript('window.__festieSetSelf && window.__festieSetSelf(null); true;');
       return;
     }
-    const { longitude, latitude } = selfCoord;
+    const { longitude, latitude } = rawSelfCoord;
     if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return;
     webRef.current.injectJavaScript(
       `window.__festieSetSelf && window.__festieSetSelf(${longitude}, ${latitude}); true;`,
     );
-  }, [phase, docGen, selfCoord]);
+  }, [phase, docGen, rawSelfCoord]);
 
   const loadFailed = canRenderMap && phase === 'fallback' && hasAnythingToPlot;
 

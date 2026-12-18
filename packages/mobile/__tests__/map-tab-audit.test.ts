@@ -102,6 +102,27 @@ describe('map GPS watch lifecycle', () => {
     expect(src).toMatch(/useFocusEffect\(\s*useCallback\(\(\) => \{[\s\S]*?return \(\) => \{\s*focusedRef\.current = false;\s*watchSubRef\.current\?\.remove\(\);/);
   });
 
+  it('wires resume, background stop and the permission rule through lib/mapGps', () => {
+    const src = readFileSync(join(__dirname, '../components/OfflineMap.tsx'), 'utf8');
+    expect(src).toContain('void enableLocation(true)');
+    expect(src).toContain('foregroundPermission(auto, {');
+    expect(src).toContain("if (action === 'stop') {");
+    expect(src).toMatch(/if \(!liveNow\(\)\) \{\s*sub\.remove\(\);/);
+  });
+
+  it('drops pending taps when an automatic resume is refused and keeps user taps on the prompting path', () => {
+    const src = readFileSync(join(__dirname, '../components/OfflineMap.tsx'), 'utf8');
+    const refused = src.slice(src.indexOf("if (auto && status !== 'granted')"), src.indexOf("if (status !== 'granted') {"));
+    expect(refused).toContain('setPendingRecenter(false)');
+    expect(refused).toContain('setPendingNearest(null)');
+    expect(refused).toContain('setFarNoticeM(null)');
+    const retry = src.slice(src.indexOf('const retryLocation'), src.indexOf('const openLocationSettings'));
+    expect(retry).toContain('void enableLocation();');
+    const locate = src.slice(src.indexOf('const locate = useCallback'), src.indexOf('useEffect(', src.indexOf('const locate = useCallback')));
+    expect(locate).toContain('else void enableLocation();');
+    expect(locate).toContain('retryLocation()');
+  });
+
   it('says a festival has no map once: the banner carries only download advice, the body note owns the message', () => {
     expect(src).not.toContain('noMapYet');
     expect(src).not.toContain('has no offline map');
