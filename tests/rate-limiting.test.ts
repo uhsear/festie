@@ -864,6 +864,7 @@ describe('rate-limiting: token and IP checks (characterization)', () => {
     ['equal ratios keep the token result', stubResult(false, 5), stubResult(false, 50), { limit: '10', remaining: '5' }, 200, undefined],
     ['only the token is limited: token 429', stubResult(true, 0, 7000), stubResult(false, 90), { limit: '10', remaining: '0', retryAfter: '7' }, 429, 'tok:hash:' + TOKEN],
     ['only the ip is limited: ip 429 reported as ip:', stubResult(false, 9), stubResult(true, 0, 12000), { limit: '100', remaining: '0', retryAfter: '12' }, 429, 'ip:1.2.3.4'],
+    ['ip limited while the token is at remaining 0 but not limited: ip 429 (limited beats ratio)', stubResult(false, 0), stubResult(true, 0, 9000), { limit: '100', remaining: '0', retryAfter: '9' }, 429, 'ip:1.2.3.4'],
     ['both limited keep the token result', stubResult(true, 0, 7000), stubResult(true, 0, 12000), { limit: '10', remaining: '0', retryAfter: '7' }, 429, 'tok:hash:' + TOKEN],
   ];
   for (const [name, tok, ip, expected, status, scope] of decisions) {
@@ -902,6 +903,48 @@ describe('rate-limiting: token and IP checks (characterization)', () => {
     assert.equal(r.status, 429);
     assert.equal(r.headers.limit, '10');
     assert.deepEqual([...r.state.rateLimits.keys()], ['ip:1.2.3.4']);
+  });
+
+  it('divides both in-memory limits by CLUSTER_SIZE when both Redis checks fall back, and returns 429', async () => {
+    const redisRateCheck = async () => ({ fallback: true });
+    let token = TOKEN;
+    const d = makeDeps({
+      config: { CLUSTER_SIZE: 4 },
+      redis: {},
+      redisRateCheck,
+      resolveRequestToken: () => ({ token }),
+    });
+    const limiter = createRateLimiters(d).rateLimit(10);
+    const hit = async () => {
+      const res = mockRes();
+      let passed = false;
+      await limiter(mockReq(), res, () => { passed = true; });
+      return { res, passed };
+    };
+
+    // Token cap is ceil(10 / 4) = 3: three pass, the fourth is limited.
+    for (let i = 1; i <= 3; i++) {
+      const r = await hit();
+      assert.equal(r.passed, true);
+      assert.equal(r.res._headers['X-RateLimit-Limit'], '3');
+      assert.equal(r.res._headers['X-RateLimit-Remaining'], String(3 - i));
+    }
+    const blocked = await hit();
+    assert.equal(blocked.passed, false);
+    assert.equal(blocked.res._status, 429);
+    assert.equal(blocked.res._headers['X-RateLimit-Limit'], '3');
+
+    // IP cap is ceil(10 * 10 / 4) = 25. Fresh tokens keep the token buckets empty, so the IP bucket decides.
+    // The IP bucket already holds 4 hits; 21 more reach 25, and the next one is limited.
+    for (let i = 0; i < 21; i++) {
+      token = `${i}`.padStart(32, 'a');
+      assert.equal((await hit()).passed, true);
+    }
+    token = 'z'.repeat(32);
+    const ipBlocked = await hit();
+    assert.equal(ipBlocked.res._status, 429);
+    assert.equal(ipBlocked.res._headers['X-RateLimit-Limit'], '25');
+    assert.ok(d.state.rateLimits.has('ip:1.2.3.4'));
   });
 
   it('starts the token and the IP check before either one answers', async () => {
