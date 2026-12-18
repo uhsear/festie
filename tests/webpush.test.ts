@@ -85,6 +85,16 @@ describe('parseWebPushSubscription', () => {
       'https://jmt17.google.com@evil.example/fcm/send/x',
       'https://fcm.googleapis.com@evil.example/fcm/send/x',
       'https://evil.example/fcm/send/x',
+      'https://jmt17.google.com/fcm/send/..%2F..%2Furl',
+      'https://jmt17.google.com/fcm/send/..%2f..%2furl',
+      'https://jmt17.google.com/fcm/send/%2E%2E/url',
+      'https://jmt17.google.com/fcm/send/..%5Curl',
+      'https://jmt17.google.com./fcm/send/x',
+      'https://fcm.googleapis.com./fcm/send/x',
+      'https://jmt17.google.com:8443/fcm/send/x',
+      'https://fcm.googleapis.com:8443/fcm/send/x',
+      'https://web.push.apple.com:8443/x',
+      'https://updates.push.services.mozilla.com:8443/wpush/v2/x',
     ]) {
       assert.equal(parseWebPushSubscription(subscription({ endpoint })), null, endpoint);
     }
@@ -240,6 +250,21 @@ describe('createWebPushSender', () => {
     const result = await sender().send(subscription({ endpoint: 'https://jmt17.google.com/fcm/send/abc123' }), payload);
     assert.deepEqual(result, { sent: true, stale: false });
     assert.equal(calls[0].url, 'https://jmt17.google.com/fcm/send/abc123');
+  });
+
+  test('a redirect is not followed and not marked stale', async () => {
+    const calls: any[] = [];
+    // Mimics fetch: redirect 'error' rejects a 3xx; any other mode would follow it.
+    globalThis.fetch = (async (url: any, init: any) => {
+      calls.push({ url, init });
+      if (init?.redirect === 'error') throw new TypeError('fetch failed: unexpected redirect');
+      return new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/' } });
+    }) as any;
+    const result = await sender().send(subscription(), payload);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].init.redirect, 'error');
+    assert.equal(result.sent, false);
+    assert.equal(result.stale, false);
   });
 
   test('an invalid token is stale and never fetched', async () => {

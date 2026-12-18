@@ -65,8 +65,12 @@ export interface WebPushSender {
   send(token: string, payload: WebPushPayload, opts?: WebPushSendOpts): Promise<WebPushResult>;
 }
 
-function isAllowedPushUrl({ hostname, pathname }: URL): boolean {
-  if (hostname === CHROME_STAGING_PUSH_HOST) return pathname.startsWith(CHROME_STAGING_PUSH_PATH);
+function isAllowedPushUrl({ hostname, pathname, port }: URL): boolean {
+  if (port !== '') return false;
+  if (hostname === CHROME_STAGING_PUSH_HOST) {
+    // Encoded separators or dots could walk out of /fcm/send/ on a proxy that decodes them.
+    return pathname.startsWith(CHROME_STAGING_PUSH_PATH) && !/%2f|%5c|%2e/i.test(pathname);
+  }
   return ALLOWED_PUSH_HOSTS.includes(hostname) || ALLOWED_PUSH_HOST_SUFFIXES.some((s) => hostname.endsWith(s));
 }
 
@@ -184,6 +188,8 @@ export function createWebPushSender(config: any, log: any): WebPushSender | null
           },
           body: new Uint8Array(body),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          // Push services answer 201 directly (RFC 8030 section 5); a redirect could point the POST off the allowlist.
+          redirect: 'error',
         });
         if (res.status === 201 || res.status === 202) return { sent: true, stale: false };
         // 401/403: the subscription was made with another VAPID key. 404/410: gone.
