@@ -161,9 +161,7 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   app.use(createTracingMiddleware());
 
   // ── Request context for log lines (reqId/traceId via AsyncLocalStorage) ──
-  app.use((req: Request, _res: Response, next: NextFunction) =>
-    runWithRequestContext({ reqId: req.id, traceId: req.traceId }, next),
-  );
+  app.use((req: Request, _res: Response, next: NextFunction) => runWithRequestContext({ reqId: req.id, traceId: req.traceId }, next));
 
   // ── CSP + security headers ────────────────────────────────────────────
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -203,7 +201,8 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   app.use((req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
     if (!origin) return next();
-    const isAllowed = isAllowedOrigin(origin, req.get('host')) || config.MOBILE_ORIGINS.some((mo) => origin === mo);
+    const isAllowed =
+      isAllowedOrigin(origin, req.get('host')) || config.MOBILE_ORIGINS.some((mo) => origin === mo);
     if (isAllowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -559,8 +558,7 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   // The web-vitals beacon has its own scoped limiter (routes/client-metrics.ts); keep it out of the shared bucket so it cannot starve crew calls.
   const globalLimiter = rateLimit();
   app.use('/api', (req: Request, res: Response, next: NextFunction) =>
-    req.method === 'POST' && req.path === '/v1/metrics/web-vitals' ? next() : globalLimiter(req, res, next),
-  );
+    req.method === 'POST' && req.path === '/v1/metrics/web-vitals' ? next() : globalLimiter(req, res, next));
 
   // Login keeps its per-(IP, username) route bucket (routes/auth.ts) and gets a looser per-IP cap here.
   app.use('/api/v1/auth/login', loginIpRateLimit);
@@ -597,9 +595,10 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   // Keyed by the session's user id when the request carries one, so two people
   // behind one NAT never share a slot. Test harnesses without session helpers
   // key by IP only.
-  const resolveUserId = ctx.resolveUserRequestSession
-    ? async (req: IdempotencyRequest) => (await ctx.resolveUserRequestSession(req))?.session?.userId ?? null
-    : undefined;
+  const resolveUserId =
+    ctx.resolveUserRequestSession
+      ? async (req: IdempotencyRequest) => (await ctx.resolveUserRequestSession(req))?.session?.userId ?? null
+      : undefined;
   const { middleware: idempotencyMiddleware, timer: _idempotencyCleanup } = createIdempotencyMiddleware({
     ttl: config.IDEMPOTENCY_TTL,
     maxEntries: config.IDEMPOTENCY_MAX_ENTRIES,

@@ -59,7 +59,15 @@ function truncate(value: string, max: number) {
 /** Room for text between the margins. */
 const USABLE_WIDTH = OG_WIDTH - 2 * MARGIN;
 
-/** Widest ink per code point, in em, measured over Latin W/M, CJK, kana, hangul, emoji and ZWJ runs (1.254 em); 1.4 leaves headroom. */
+/**
+ * Code points whose widest ink was measured with the bundled fonts at every size the cards use:
+ * Basic Latin to Latin Extended-A, the ellipsis, kana, CJK ideographs, hangul syllables, ZWJ, VS16,
+ * and the emoji blocks below. None passes 1.33 em (a W at weight 700 is 1.16 em, a wide emoji 1.33).
+ * Anything outside has glyphs that draw far wider (U+01C4 1.5 em, Myanmar, Tamil, cuneiform up to
+ * 4.4 em, or a missing glyph drawn as a hex box), so such text is always measured on the full canvas.
+ */
+const BOUNDED_INK_RE = /^(?:[\u0020-\u017F\u2026\u2600-\u26FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7A3\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}]|\u200D|\uFE0F)*$/u;
+/** Ink per code point for BOUNDED_INK_RE text stays under this, in em. */
 const MAX_INK_EM = 1.4;
 const MEASURE_CANVAS_MAX = OG_WIDTH * 4;
 
@@ -72,8 +80,10 @@ async function measureWidth(value: string, size: number, weight: number): Promis
   const key = `${size}|${weight}|${value}`;
   const hit = measureCache.get(key);
   if (hit !== undefined) return hit;
-  // The canvas only needs room for the text: a wider one costs rasterising and trimming empty pixels.
-  const canvasWidth = Math.min(MEASURE_CANVAS_MAX, Math.ceil([...value].length * size * MAX_INK_EM + 2 * size));
+  // Text with bounded ink only needs room for itself: a wider canvas costs rasterising and trimming empty pixels.
+  const canvasWidth = BOUNDED_INK_RE.test(value)
+    ? Math.min(MEASURE_CANVAS_MAX, Math.ceil([...value].length * size * MAX_INK_EM + 2 * size))
+    : MEASURE_CANVAS_MAX;
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasWidth}" height="${size * 2}">` +
     `<rect width="100%" height="100%" fill="#fff"/>` +
@@ -86,8 +96,8 @@ async function measureWidth(value: string, size: number, weight: number): Promis
 
 /** One text line. The font size drops from `size` only when the measured width passes `maxWidth`. */
 async function text(x: number, y: number, size: number, fill: string, value: string, weight = 400, anchor = 'start', maxWidth = USABLE_WIDTH) {
-  // Text that cannot overflow keeps its size, so the measuring render is skipped.
-  const mayOverflow = [...value].length * size * MAX_INK_EM > maxWidth;
+  // Bounded-ink text that cannot overflow keeps its size, so the measuring render is skipped.
+  const mayOverflow = !BOUNDED_INK_RE.test(value) || [...value].length * size * MAX_INK_EM > maxWidth;
   const width = mayOverflow ? await measureWidth(value, size, weight) : 0;
   // 1% headroom covers hinting differences between sizes.
   const fitted = width > maxWidth ? Math.max(8, Math.floor((size * maxWidth * 0.99) / width)) : size;

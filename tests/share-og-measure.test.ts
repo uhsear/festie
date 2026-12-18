@@ -44,6 +44,11 @@ const SAMPLES = [
   '👨‍👩‍👧'.repeat(6),
   'Mixed ミュ 🎪 Fest',
   '&'.repeat(30),
+  // Outside the measured ranges: hex boxes and wide glyphs run past 1.4 em per code point, so these take the full canvas.
+  '\u102A'.repeat(6),
+  '\u01C4'.repeat(9),
+  '\u{1242B}'.repeat(17),
+  'ab\u2E3Bcd\u2E3Bef\u2E3Bgh',
 ];
 
 describe('OG text fitting matches the fixed-canvas measure', () => {
