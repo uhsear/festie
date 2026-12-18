@@ -195,6 +195,39 @@ describe('formatDayChip', () => {
     expect(formatDayChip({ date: 'soon' })).toEqual({ label: 'soon', short: 'soon', date: null, a11y: 'soon' });
     expect(formatDayChip({ date: '' }).label).toBe('Day');
   });
+  it('returns the same frozen chip for the same inputs and the same text on every call', () => {
+    const cases: [{ date: string; label?: string }, object][] = [
+      [
+        { date: '2026-11-07', label: 'Saturday' },
+        { label: 'Saturday', short: 'Sat', date: 'Nov 7', a11y: 'Saturday, November 7' },
+      ],
+      [{ date: '2026-11-07', label: ' Day 1 ' }, { label: 'Day 1', short: 'Day 1', date: 'Nov 7', a11y: 'Day 1, November 7' }],
+      [{ date: '2026-12-27', label: 'Sat' }, { label: 'Sun', short: 'Sun', date: 'Dec 27', a11y: 'Sun, December 27' }],
+      [{ date: 'soon' }, { label: 'soon', short: 'soon', date: null, a11y: 'soon' }],
+      [{ date: '' }, { label: 'Day', short: 'Day', date: null, a11y: 'Day' }],
+      // US spring-forward, US fall-back and the New Zealand spring-forward weekend
+      [{ date: '2026-03-08' }, { label: 'Sunday', short: 'Sun', date: 'Mar 8', a11y: 'Sunday, March 8' }],
+      [{ date: '2026-11-01' }, { label: 'Sunday', short: 'Sun', date: 'Nov 1', a11y: 'Sunday, November 1' }],
+      [{ date: '2026-09-27' }, { label: 'Sunday', short: 'Sun', date: 'Sep 27', a11y: 'Sunday, September 27' }],
+      [{ date: '2026-04-05T23:30:00.000Z' }, { label: 'Sunday', short: 'Sun', date: 'Apr 5', a11y: 'Sunday, April 5' }],
+    ];
+    for (const [day, expected] of cases) {
+      const first = formatDayChip(day);
+      expect(first).toEqual(expected);
+      expect(formatDayChip({ ...day })).toBe(first);
+      expect(Object.isFrozen(first)).toBe(true);
+    }
+  });
+  it('keeps distinct chips for the same date with different labels and vice versa', () => {
+    expect(formatDayChip({ date: '2026-11-07', label: 'Day 1' }).label).toBe('Day 1');
+    expect(formatDayChip({ date: '2026-11-07', label: 'Day 2' }).label).toBe('Day 2');
+    expect(formatDayChip({ date: '2026-11-08', label: 'Day 1' }).date).toBe('Nov 8');
+  });
+  it('still returns correct chips after the cache fills and clears', () => {
+    for (let i = 0; i < 600; i++) formatDayChip({ date: '2026-11-07', label: `Night ${i}` });
+    expect(formatDayChip({ date: '2026-11-07', label: 'Saturday' }).a11y).toBe('Saturday, November 7');
+    expect(formatDayChip({ date: '2026-11-07', label: 'Night 3' }).label).toBe('Night 3');
+  });
   it('shortens only a weekday label for the compact chip', () => {
     expect(formatDayChip({ date: '2026-11-07', label: 'Saturday' }).short).toBe('Sat');
     expect(formatDayChip({ date: '2026-11-07', label: 'Sat' }).short).toBe('Sat');
