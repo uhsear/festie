@@ -258,8 +258,8 @@ export default function SetDetailScreen() {
   // ---- Derived display data (only computed when the set exists). ----------
   const artistName = set ? artistDisplayName(set, b2bSeparator) : '';
   const artistPhoto = set?.artists?.find((a) => a.photo)?.photo;
-  // Shown at 64 pt: ask for Spotify's small variant, and retry the original once if it fails.
-  const artistPhotoSrc = fullArtistPhoto === artistPhoto ? artistPhoto : spotifySmallImage(artistPhoto);
+  // Shown at 64 pt: ask for Spotify's 320 px variant, and retry the original once if it fails.
+  const artistPhotoSrc = fullArtistPhoto === artistPhoto ? artistPhoto : spotifySmallImage(artistPhoto, 64);
   // Spotify photos and genres need the Spotify logo and a link back (Spotify Developer Policy II.4).
   const spotifyAttribution = set ? spotifyAttributionFor(set.artists) : null;
 

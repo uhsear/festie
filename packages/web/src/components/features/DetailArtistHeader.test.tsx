@@ -29,7 +29,7 @@ describe('DetailArtistHeader', () => {
     expect(screen.getByText('M83')).toBeInTheDocument();
   });
 
-  it('requests the small Spotify variant, retries the original once, then drops the photo', () => {
+  it('requests the 320 px Spotify variant, retries the original once, then drops the photo', () => {
     const big = 'https://i.scdn.co/image/ab6761610000e5eb0123';
     const { container } = render(
       <DetailArtistHeader
@@ -40,7 +40,7 @@ describe('DetailArtistHeader', () => {
         setArtist="M83"
       />,
     );
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://i.scdn.co/image/ab6761610000f1780123');
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://i.scdn.co/image/ab676161000051740123');
     fireEvent.error(container.querySelector('img')!);
     expect(container.querySelector('img')).toHaveAttribute('src', big);
     fireEvent.error(container.querySelector('img')!);

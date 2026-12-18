@@ -15,12 +15,15 @@ interface Props {
   separator?: string;
 }
 
+/** The photo's rendered size (w-14), which picks the Spotify variant. */
+const PHOTO_CSS_PX = 56;
+
 export default function DetailArtistHeader({ artistName, subtitle, primaryArtist, stageColor, set, separator }: Props) {
   const [photoFailed, setPhotoFailed] = useState(false);
-  // Renders at 56 px, so ask for Spotify's small variant; on error retry the original once before hiding.
+  // Renders at 56 px, so ask for Spotify's 320 px variant; on error retry the original once before hiding.
   const [fullPhoto, setFullPhoto] = useState(false);
   const photo = primaryArtist?.photo;
-  const photoSrc = fullPhoto ? photo : spotifySmallImage(photo);
+  const photoSrc = fullPhoto ? photo : spotifySmallImage(photo, PHOTO_CSS_PX);
   return (
     <div className="flex items-center gap-3 my-2">
       {primaryArtist && primaryArtist.photo && !photoFailed && (

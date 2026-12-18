@@ -6,14 +6,14 @@ import { read } from './read-source';
 describe('artist photo small variant', () => {
   it('Avatar requests the small variant and retries the original once', () => {
     const src = read('components/Avatar.tsx');
-    expect(src).toContain('spotifySmallImage(image)');
+    expect(src).toContain('spotifySmallImage(image, sz)');
     expect(src).toContain('source={{ uri: src }}');
     expect(src).toContain('src !== image ? setFullImage(image) : setFailedImage(image)');
   });
 
   it('set detail artist photo requests the small variant and retries the original once', () => {
     const src = read('app/set/[setId].tsx');
-    expect(src).toContain('spotifySmallImage(artistPhoto)');
+    expect(src).toContain('spotifySmallImage(artistPhoto, 64)');
     expect(src).toContain('source={{ uri: artistPhotoSrc }}');
     expect(src).toContain('artistPhotoSrc !== artistPhoto && setFullArtistPhoto(artistPhoto)');
   });
