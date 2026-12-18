@@ -12,9 +12,9 @@ import {
 // The cross-account cache boundary lives in the festival-catalog regex: the SW
 // may URL-key cache the PUBLIC catalog, but must NEVER cache per-user paths
 // (those are keyed by session cookie, so on a shared device an account switch
-// would repaint the previous user's data). vite.config.ts imports
-// FESTIE_RUNTIME_CACHING and spreads it into the shipped SW, so this test guards
-// the real service worker — not a copy. If it fails, do NOT relax it: the
+// would repaint the previous user's data). src/sw.ts (packages/web) imports
+// FESTIE_RUNTIME_CACHING and registers a route per rule, so this test
+// guards the real service worker — not a copy. If it fails, do NOT relax it: the
 // boundary is a security property.
 
 describe('SW cache boundary — festival catalog regex', () => {
@@ -84,13 +84,13 @@ describe('SW cache boundary — the SHIPPED matcher functions (not just the cons
 });
 
 describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
-  it('has exactly seven rules', () => {
-    expect(FESTIE_RUNTIME_CACHING).toHaveLength(7);
+  it('has exactly eight rules', () => {
+    expect(FESTIE_RUNTIME_CACHING).toHaveLength(8);
   });
 
   it('declares the expected cacheNames in order', () => {
     const names = FESTIE_RUNTIME_CACHING.map((r) => r.options?.cacheName);
-    expect(names).toEqual(['api-cache', 'weather-cache', 'art-cache', 'google-fonts', 'offline-map-cache', 'siteplan-cache', undefined]);
+    expect(names).toEqual(['api-cache', 'weather-cache', 'art-cache', 'google-fonts', 'offline-map-cache', 'siteplan-cache', undefined, 'assets-cache']);
   });
 
   it('declares the expected handlers in order', () => {
@@ -103,6 +103,7 @@ describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
       'CacheFirst',
       'CacheFirst',
       expect.any(Function),
+      'CacheFirst',
     ]);
   });
 
@@ -128,6 +129,10 @@ describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
       maxEntries: 10,
       maxAgeSeconds: 60 * 60 * 24 * 365,
     });
+    expect(byName['assets-cache']!.options?.expiration).toEqual({
+      maxEntries: 200,
+      maxAgeSeconds: 60 * 60 * 24 * 30,
+    });
   });
 });
 
@@ -152,11 +157,10 @@ describe('SW offline map rule', () => {
   });
 });
 
-describe('SW matchers survive serialization into sw.js', () => {
-  // workbox-build copies each urlPattern function into sw.js as source text.
-  // A matcher that references a module constant throws a ReferenceError there,
-  // which disables that rule AND every rule after it. Rebuild each matcher from
-  // its source alone and run it, as the shipped worker does.
+describe('SW matchers are self-contained', () => {
+  // Matchers must not reference module constants: rebuilt from source text alone,
+  // each one still has to run. generateSW once copied them into sw.js that way,
+  // where a free reference threw and disabled that rule AND every rule after it.
   const rebuild = (fn: unknown) =>
     // eslint-disable-next-line no-new-func -- evaluating source text is the point: it mirrors sw.js
     new Function(`return (${String(fn)})`)() as (o: { url: URL; request: Request }) => boolean;
@@ -214,5 +218,34 @@ describe('SW offline navigation fallback', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok));
     expect(await handler({ request: {} as Request })).toBe(ok);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('SW hashed asset rule', () => {
+  const rule = FESTIE_RUNTIME_CACHING[7]!;
+  const match = (path: string, { method = 'GET', sameOrigin = true }: { method?: string; sameOrigin?: boolean } = {}) =>
+    (rule.urlPattern as (o: { url: URL; request: Request; sameOrigin?: boolean }) => boolean)({
+      url: new URL(`https://festie.us${path}`),
+      request: { method } as Request,
+      sameOrigin,
+    });
+
+  it('matches same-origin hashed js and css under /assets/', () => {
+    expect(match('/assets/AdminUsers-C91D6AvB.js')).toBe(true);
+    expect(match('/assets/index-DDJqLU2r.css')).toBe(true);
+  });
+
+  it('leaves every other request to its own rule', () => {
+    expect(match('/assets/AdminUsers-C91D6AvB.js', { sameOrigin: false })).toBe(false);
+    expect(match('/assets/AdminUsers-C91D6AvB.js', { method: 'POST' })).toBe(false);
+    expect(match('/assets/nested/x.js')).toBe(false);
+    expect(match('/assets/x.js.map')).toBe(false);
+    expect(match('/api/v1/assets/x.js')).toBe(false);
+    expect(match('/fonts/space-grotesk/space-grotesk.css')).toBe(false);
+  });
+
+  it('caches only a complete 200, so a 404 or an error page never lands in the cache', () => {
+    expect(rule.handler).toBe('CacheFirst');
+    expect(rule.options?.cacheableResponse?.statuses).toEqual([200]);
   });
 });
