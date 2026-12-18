@@ -694,8 +694,7 @@ describe('routes/crews.js', () => {
       assert.equal(res.status, 200);
       assert.equal(io.in.mock.calls.length, 1);
       assert.equal(io.in.mock.calls[0]!.arguments[0], 'crew:c1');
-      assert.equal(fakeSocket.leave.mock.calls.length, 1);
-      assert.equal(fakeSocket.leave.mock.calls[0]!.arguments[0], 'crew:c1');
+      assert.deepEqual(fakeSocket.leave.mock.calls.map((c) => c.arguments[0]), ['crew:c1', 'crew-delta:c1']);
       assert.equal(fakeSocket.data.sharingCrewId, undefined);
     });
   });
