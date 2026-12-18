@@ -288,7 +288,7 @@ describe('crews routes', { concurrency: 1, skip }, () => {
     assert.equal(forbidden.body.error.code, 'FORBIDDEN');
     assert.equal(forbidden.body.data, null);
     const text = JSON.stringify(forbidden.body);
-    assert.ok(!text.includes(owner.user.id), 'no member id in the 403 body');
+    assert.ok(!text.includes(owner.id), 'no member id in the 403 body');
     assert.ok(!text.includes(crew.name), 'no crew name in the 403 body');
 
     const missing = await server.request.get('/api/v1/crews/crew-that-does-not-exist').set('x-user-token', outsider.token);
