@@ -6,6 +6,7 @@ import { Loader } from 'lucide-react';
 import AppShell from './components/layout/AppShell';
 import GuestFooter from './components/layout/GuestFooter';
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
+import { pageStayed, watchLeaving } from './lib/pageLeaving';
 import { authReady, isAuthenticated, isAdmin, redirectIfSignedIn } from './routes/auth-guard';
 import NotFoundPage from './routes/not-found';
 import { parseAdminSearch } from './components/admin/useAdminSearch';
@@ -26,32 +27,26 @@ import {
   type MeetingPointPrefillSearch,
 } from '@festie/shared/utils';
 
-const LEAVING_HOLD_MS = 10_000;
-
 /**
  * Firefox cancels in-flight requests the moment a document navigation starts, so a route chunk still downloading
  * fails. TanStack's lazyRouteComponent answers a failed chunk with location.reload(), and that reload aborted the
  * navigation the visitor had just started (NS_BINDING_ABORTED). A chunk that fails while the page is leaving holds
- * its error: a page that leaves never sees it, and one that stays (a cancelled navigation) gets the usual reload late.
- * The beforeunload listener lives only while the chunk loads, so it never costs the page its back/forward cache.
+ * its error: a page that leaves never sees it, and one that stays (a cancelled navigation) gets the usual reload
+ * once it shows it stayed (see pageStayed for the signs and the fallback limit).
  */
 export function holdChunkErrorWhileLeaving<T>(importer: () => Promise<T>): () => Promise<T> {
   return () => {
-    let leaving = false;
-    const onLeave = () => {
-      leaving = true;
-    };
-    window.addEventListener('beforeunload', onLeave);
+    const leaving = watchLeaving();
     return importer()
-      .finally(() => window.removeEventListener('beforeunload', onLeave))
+      .finally(leaving.stop)
       .catch(async (err: unknown) => {
-        if (leaving) await new Promise((resolve) => setTimeout(resolve, LEAVING_HOLD_MS));
+        if (leaving.isLeaving()) await pageStayed();
         throw err;
       });
   };
 }
 
-const lazyRouteComponent: typeof tanstackLazyRouteComponent = (importer, exportName) =>
+export const lazyRouteComponent: typeof tanstackLazyRouteComponent = (importer, exportName) =>
   tanstackLazyRouteComponent(holdChunkErrorWhileLeaving(importer), exportName);
 
 // Wrap a lazy component so React.Suspense shows a layout-matched skeleton

@@ -86,6 +86,25 @@ describe('UpdatePrompt', () => {
     expect(after.defaultPrevented).toBe(true);
   });
 
+  // Firefox fails a preload that a starting navigation cancels; reloading then would abort that navigation.
+  it('holds the vite:preloadError reload while the page is leaving until it shows it stayed', async () => {
+    const sw = stubServiceWorker({});
+    render(<UpdatePrompt />);
+    act(() => {
+      sw.dispatchEvent(new Event('controllerchange'));
+    });
+    window.dispatchEvent(new Event('beforeunload'));
+    const event = new Event('vite:preloadError', { cancelable: true });
+    window.dispatchEvent(event);
+    await act(async () => {});
+    expect(event.defaultPrevented).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('keydown'));
+    await act(async () => {});
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   describe('update polling', () => {
     const update = vi.fn().mockResolvedValue(undefined);
     const setVisibility = (state: 'visible' | 'hidden') =>
