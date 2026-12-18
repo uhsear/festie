@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { useNavigate } from '@tanstack/react-router';
 import { useSocket } from '@festie/shared/hooks/useSocket';
 import { useCrewRealtime } from '@festie/shared/hooks/useCrewRealtime';

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { useFestivalStore } from '../stores/festivalStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useAuthStore } from '../stores/authStore';
@@ -13,6 +13,10 @@ vi.mock('../services/socket', () => ({
 }));
 
 import { useSocket } from './useSocket';
+
+// The socket module loads through a dynamic import, so a socket exists only after the import resolves.
+const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+const socketCreated = (times = 1) => waitFor(() => expect(createSocket).toHaveBeenCalledTimes(times));
 
 const fakeSocket = () => {
   const handlers: Record<string, () => void> = {};
@@ -33,18 +37,20 @@ describe('useSocket', () => {
     useFestivalStore.setState({ currentFestivalId: null } as never);
   });
 
-  it('does not open a socket without a festival to join (FND-068)', () => {
+  it('does not open a socket without a festival to join (FND-068)', async () => {
     renderHook(() => useSocket());
+    await flush();
     expect(createSocket).not.toHaveBeenCalled();
   });
 
-  it('opens a socket once a festival is known', () => {
+  it('opens a socket once a festival is known', async () => {
     renderHook(() => useSocket('fest-1'));
-    expect(createSocket).toHaveBeenCalledTimes(1);
+    await socketCreated();
   });
 
-  it('joins the festival room once per connect with the versioned payload and an ack', () => {
+  it('joins the festival room once per connect with the versioned payload and an ack', async () => {
     renderHook(() => useSocket('fest-1'));
+    await socketCreated();
     const socket = createSocket.mock.results[0]!.value;
     socket.handlers.connect!();
     expect(socket.emit).toHaveBeenCalledTimes(1);
@@ -52,27 +58,29 @@ describe('useSocket', () => {
     expect(socket.on).not.toHaveBeenCalledWith('presence:update', expect.anything());
   });
 
-  it('opens no socket for a signed-in non-member, and one once a profile exists', () => {
+  it('opens no socket for a signed-in non-member, and one once a profile exists', async () => {
     useAuthStore.setState({ user: { id: 'u1' } } as never);
     useFestivalDataStore.setState({ currentProfile: null } as never);
     const { rerender } = renderHook(() => useSocket('fest-1'));
+    await flush();
     expect(createSocket).not.toHaveBeenCalled();
 
     act(() => useFestivalDataStore.setState({ currentProfile: { id: 'p1' } } as never));
     rerender();
-    expect(createSocket).toHaveBeenCalledTimes(1);
+    await socketCreated();
     useAuthStore.setState({ user: null } as never);
   });
 
-  it('returns the live socket to the caller so listeners can attach to it', () => {
+  it('returns the live socket to the caller so listeners can attach to it', async () => {
     const { result, unmount } = renderHook(() => useSocket('fest-1'));
+    await waitFor(() => expect(result.current.socket).not.toBeNull());
     expect(result.current.socket).toBe(createSocket.mock.results[0]!.value);
     unmount();
   });
 
-  it('returns null again after the socket is torn down', () => {
+  it('returns null again after the socket is torn down', async () => {
     const { result, rerender } = renderHook(() => useSocket('fest-1'));
-    expect(result.current.socket).not.toBeNull();
+    await waitFor(() => expect(result.current.socket).not.toBeNull());
     act(() => {
       useFestivalDataStore.setState({ currentProfile: null } as never);
       useAuthStore.setState({ user: { id: 'u1' } } as never);
@@ -82,16 +90,18 @@ describe('useSocket', () => {
     useAuthStore.setState({ user: null } as never);
   });
 
-  it('clears connected on unmount after a connect', () => {
+  it('clears connected on unmount after a connect', async () => {
     const { unmount } = renderHook(() => useSocket('fest-1'));
+    await socketCreated();
     act(() => createSocket.mock.results[0]!.value.handlers.connect!());
     expect(useUIStore.getState().connected).toBe(true);
     unmount();
     expect(useUIStore.getState().connected).toBe(false);
   });
 
-  it('clears connected when the hook falls back to the no-room early return', () => {
+  it('clears connected when the hook falls back to the no-room early return', async () => {
     const { rerender } = renderHook(() => useSocket('fest-1'));
+    await socketCreated();
     act(() => createSocket.mock.results[0]!.value.handlers.connect!());
     expect(useUIStore.getState().connected).toBe(true);
     act(() => {
@@ -107,5 +117,26 @@ describe('useSocket', () => {
     useUIStore.setState({ connected: true } as never);
     renderHook(() => useSocket());
     expect(useUIStore.getState().connected).toBe(false);
+  });
+
+  it('leaves no socket when it unmounts before the socket module has loaded', async () => {
+    const { unmount } = renderHook(() => useSocket('fest-1'));
+    unmount();
+    await flush();
+    expect(createSocket).not.toHaveBeenCalled();
+    expect(useUIStore.getState().connected).toBe(false);
+  });
+
+  it('opens only the latest socket when the festival changes before the module has loaded', async () => {
+    const { rerender, unmount } = renderHook(({ id }) => useSocket(id), { initialProps: { id: 'fest-1' } });
+    rerender({ id: 'fest-2' });
+    await socketCreated();
+    await flush();
+    expect(createSocket).toHaveBeenCalledTimes(1);
+    const socket = createSocket.mock.results[0]!.value;
+    act(() => socket.handlers.connect!());
+    expect(socket.emit).toHaveBeenCalledWith('join:festival', 'fest-2', expect.anything(), expect.any(Function));
+    unmount();
+    expect(socket.disconnect).toHaveBeenCalledTimes(1);
   });
 });
