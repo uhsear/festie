@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { QueryObserver } from '@tanstack/react-query';
 import { getOfflineQueue } from '@festie/shared/services';
 import { createTestQueryClient, queryClientWrapper } from '../test-utils';
 
@@ -45,22 +46,74 @@ describe('useOfflineQueueBridge post-send invalidation', () => {
     processQueue.mockReset().mockResolvedValue(undefined);
   });
 
-  it('invalidates the affected crew lists when a queued write is sent', async () => {
+  it('invalidates the affected crew lists once, after the drain settles', async () => {
     const queryClient = createTestQueryClient();
     const spy = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
-    const wrapper = queryClientWrapper(queryClient);
-    const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper });
+    const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper(queryClient) });
 
+    processQueue.mockImplementationOnce(async (_adapter, _socket, onSent) => {
+      onSent!({ url: '/crews/c1/expenses', method: 'POST' });
+      onSent!({ url: '/profiles/p1/picks', method: 'PUT' });
+      expect(spy).not.toHaveBeenCalled();
+    });
     await result.current.processQueue();
-    const onSent = processQueue.mock.calls.at(-1)![2]!;
-    onSent({ url: '/crews/c1/expenses', method: 'POST' });
 
+    expect(spy).toHaveBeenCalledTimes(3);
     expect(spy).toHaveBeenCalledWith({ queryKey: ['expenses', 'c1'] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ['expense-balances', 'c1'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['settlement-plan', 'c1'] });
+  });
 
-    spy.mockClear();
-    onSent({ url: '/profiles/p1/picks', method: 'PUT' });
+  it('invalidates what was sent even when the drain rejects, and rethrows', async () => {
+    const queryClient = createTestQueryClient();
+    const spy = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+    const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper(queryClient) });
+
+    processQueue.mockImplementationOnce(async (_adapter, _socket, onSent) => {
+      onSent!({ url: '/crews/c1/polls/p1/vote', method: 'POST' });
+      throw new Error('drain failed');
+    });
+    await expect(result.current.processQueue()).rejects.toThrow('drain failed');
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['polls', 'c1'] });
+  });
+
+  it('does not invalidate when nothing was sent', async () => {
+    const queryClient = createTestQueryClient();
+    const spy = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+    const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper(queryClient) });
+
+    await result.current.processQueue();
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('starts one fetch per active crew list for a drain of 5 queued expenses', async () => {
+    const queryClient = createTestQueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const fetchCount = { expenses: 0, balances: 0, plan: 0 };
+    const observers = [
+      new QueryObserver(queryClient, { queryKey: ['expenses', 'c1'], queryFn: async () => ++fetchCount.expenses, staleTime: 60_000 }),
+      new QueryObserver(queryClient, { queryKey: ['expense-balances', 'c1'], queryFn: async () => ++fetchCount.balances, staleTime: 60_000 }),
+      new QueryObserver(queryClient, { queryKey: ['settlement-plan', 'c1'], queryFn: async () => ++fetchCount.plan, staleTime: 60_000 }),
+    ];
+    const unsubscribe = observers.map((o) => o.subscribe(() => {}));
+    await vi.waitFor(() => expect(fetchCount).toEqual({ expenses: 1, balances: 1, plan: 1 }));
+
+    const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper(queryClient) });
+    processQueue.mockImplementationOnce(async (_adapter, _socket, onSent) => {
+      for (let i = 0; i < 5; i++) {
+        onSent!({ url: '/crews/c1/expenses', method: 'POST' });
+        await Promise.resolve();
+      }
+    });
+    await result.current.processQueue();
+    await vi.waitFor(() => expect(fetchCount).toEqual({ expenses: 2, balances: 2, plan: 2 }));
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(invalidate).toHaveBeenCalledTimes(3);
+    expect(fetchCount).toEqual({ expenses: 2, balances: 2, plan: 2 });
+    unsubscribe.forEach((u) => u());
   });
 });
 
