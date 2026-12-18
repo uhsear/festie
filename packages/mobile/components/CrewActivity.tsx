@@ -19,6 +19,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useNow } from '../hooks/useNow';
 import { SOS_MAP_HREF } from '../lib/dayOfRoutes';
 import { startForegroundPoll } from '../lib/foregroundPoll';
+import { markActivityFeedMounted } from '../lib/activityFeedMounted';
 import { festivalForCrew } from '../lib/crewFestival';
 import Button from './Button';
 import AppPressable from './AppPressable';
@@ -132,7 +133,13 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
   useFocusEffect(
     useCallback(() => {
       if (!crewId) return undefined;
-      return startForegroundPoll(fetchFeed, lowPowerMode ? 120_000 : 30_000);
+      // While focused the feed is open: realtime activity events reload it (useRealtimeSync).
+      const markClosed = markActivityFeedMounted();
+      const stopPoll = startForegroundPoll(fetchFeed, lowPowerMode ? 120_000 : 30_000);
+      return () => {
+        stopPoll();
+        markClosed();
+      };
     }, [crewId, fetchFeed, lowPowerMode]),
   );
 
