@@ -14,7 +14,7 @@ import Checkbox from '../components/ui/Checkbox';
 import AuthLayout from '../components/auth/AuthLayout';
 import DiscordConsentDialog from '../components/account/DiscordConsentDialog';
 import InviteBanner from '../components/auth/InviteBanner';
-import { readSignupRef } from '../hooks/useFestivalLoader';
+import { readSignupRef, startSignedInHandoff } from '../hooks/useFestivalLoader';
 import { cn } from '../lib/utils';
 
 type FieldName = 'username' | 'dateOfBirth' | 'tosAccepted';
@@ -110,6 +110,7 @@ function FinishForm({ payload, next, discord }: { payload: ProviderSignupPayload
         tosAccepted: true,
         ref: readSignupRef(),
       });
+      startSignedInHandoff();
       const sent = emailVerificationSent && payload.email;
       toast(
         sent ? `${AUTH_COPY.accountCreated}. ${AUTH_COPY.checkEmailToConfirm(payload.email!)}` : AUTH_COPY.accountCreated,

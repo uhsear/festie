@@ -13,6 +13,7 @@ import Button from '../ui/Button';
 import { useToast } from '../../lib/toastContext';
 import { APPLE_JS_SRC, GOOGLE_GSI_SRC, loadScript } from '../../lib/providerScripts';
 import { goToDiscord } from '../../lib/discord';
+import { startSignedInHandoff } from '../../hooks/useFestivalLoader';
 
 interface GoogleId {
   initialize(cfg: Record<string, unknown>): void;
@@ -120,6 +121,8 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
         await navigate({ to: '/signup/finish', state: { ...result, next } as never });
         return;
       }
+      // The festival and crews load while the next route loads, not after it renders.
+      startSignedInHandoff();
       if (result.reactivated) toast(ACCOUNT_REACTIVATED_MESSAGE, 'success');
       await (next ? navigate({ href: next }) : navigate({ to: '/cards' }));
     } catch (err) {

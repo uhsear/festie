@@ -27,6 +27,9 @@ vi.mock('@festie/shared/services/oauth', () => ({ redeemDiscordCode: (...a: unkn
 let signedIn = false;
 vi.mock('./auth-guard', () => ({ authReady: () => Promise.resolve(), isAuthenticated: () => signedIn }));
 
+const mockHandoff = vi.hoisted(() => ({ startSignedInHandoff: vi.fn() }));
+vi.mock('../hooks/useFestivalLoader', () => mockHandoff);
+
 const mockToast = vi.fn();
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
@@ -69,6 +72,27 @@ describe('/login/discord', () => {
     expect(redeemDiscord).toHaveBeenCalledWith(CODE);
     expect(window.location.search).not.toContain('code=');
     expect(window.location.search).toContain('next=');
+  });
+
+  it('starts the festival and crew handoff once the code is redeemed, before it navigates', async () => {
+    redeemDiscord.mockResolvedValue({ status: 'signed-in', reactivated: false });
+    const order: string[] = [];
+    mockHandoff.startSignedInHandoff.mockImplementationOnce(() => order.push('handoff'));
+    mockNavigate.mockImplementationOnce(async () => {
+      order.push('navigate');
+    });
+    visit({ code: CODE });
+    await waitFor(() => expect(order).toEqual(['handoff', 'navigate']));
+  });
+
+  it('does not start the handoff for a new user, a failed redeem or a linking session', async () => {
+    redeemDiscord.mockResolvedValue({ status: 'needs-signup', signupToken: 's'.repeat(30), suggestedUsername: 'a', email: null, name: 'A' });
+    visit({ code: CODE });
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
+    redeemDiscord.mockRejectedValue(new ApiClientError('Nope', 400, 'X'));
+    visit({ code: CODE });
+    await screen.findByRole('alert');
+    expect(mockHandoff.startSignedInHandoff).not.toHaveBeenCalled();
   });
 
   it('goes to /cards without a next and re-checks next with safeReturnPath', async () => {

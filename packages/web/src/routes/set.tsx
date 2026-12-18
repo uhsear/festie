@@ -4,8 +4,9 @@ import { useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { locateSet } from '@festie/shared/services';
 import { SET_SHEET_COPY } from '@festie/shared/constants';
-import { classifySetLinkError } from '@festie/shared/utils';
+import { classifySetLinkError, pickDefaultFestival } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
+import { shareFestivalList, shareSelect } from '../hooks/useFestivalLoader';
 import CardsSkeleton from '../components/ui/skeletons/CardsSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 
@@ -31,6 +32,17 @@ export default function SetDeepLink() {
     if (failure) alertRef.current?.focus();
   }, [failure]);
 
+  // The shell leaves the default festival to this route (see useFestivalLoader), so whichever way the visitor
+  // leaves, one is opened if the set's own festival did not open.
+  useEffect(
+    () => () => {
+      const { currentFestivalId, festivals, selectFestival } = useFestivalStore.getState();
+      const pick = currentFestivalId ? null : pickDefaultFestival(festivals ?? []);
+      if (pick) shareSelect(selectFestival, pick.id).catch((err) => console.warn('Festival select failed', err));
+    },
+    [],
+  );
+
   useEffect(() => {
     if (ranFor.current === setId) return;
     ranFor.current = setId;
@@ -41,7 +53,7 @@ export default function SetDeepLink() {
       try {
         const store = useFestivalStore.getState();
         if (!store.festivals?.length) {
-          await store.loadFestivals().catch(() => {});
+          await shareFestivalList(store.loadFestivals).catch(() => {});
         }
         let set = useFestivalStore.getState().sets.find((s) => s.id === setId);
         if (!set) {
@@ -50,7 +62,7 @@ export default function SetDeepLink() {
           const st = useFestivalStore.getState();
           const alreadyLoaded = st.currentFestival?.id === festivalId && st.days.length > 0 && !st.isLoading;
           if (festivalId && !alreadyLoaded) {
-            await st.selectFestival(festivalId);
+            await shareSelect(st.selectFestival, festivalId);
           }
           set = useFestivalStore.getState().sets.find((s) => s.id === setId);
         }

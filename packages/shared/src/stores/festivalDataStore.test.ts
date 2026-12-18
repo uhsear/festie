@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { useFestivalDataStore } from './festivalDataStore';
+import { useFestivalDataStore, selectedViewerFor } from './festivalDataStore';
 import { useFestivalUIStore } from './festivalUIStore';
 import { useAuthStore } from './authStore';
 import { useUIStore } from './uiStore';
@@ -316,6 +316,41 @@ describe('festivalDataStore', () => {
       const state = useFestivalDataStore.getState();
       expect(state.currentFestivalId).toBe('fest-B');
       expect(state.currentFestival?.id).toBe('fest-B');
+      expect(state.isLoading).toBe(false);
+    });
+
+    it('records whose profiles a select loaded, for callers that share it', async () => {
+      const detail = { ...mockFestival, stages: [], days: [] };
+      expect(selectedViewerFor('fest-1')).toBeNull();
+      vi.mocked(api.get).mockResolvedValueOnce(detail);
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+      expect(selectedViewerFor('fest-1')).toBe('guest');
+
+      useAuthStore.setState({ user: { id: 'user-1' } as never });
+      vi.mocked(api.get).mockResolvedValueOnce(detail).mockResolvedValueOnce([mockProfile]);
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+      expect(selectedViewerFor('fest-1')).toBe('user-1');
+      expect(selectedViewerFor('fest-other')).toBeNull();
+      useAuthStore.setState({ user: null });
+    });
+
+    it('drops the answer when the user logged out while the profiles were out', async () => {
+      useAuthStore.setState({ user: { id: 'user-1' } as never });
+      const detail = { ...mockFestival, stages: [], days: [] };
+      let answerProfiles!: (v: unknown) => void;
+      vi.mocked(api.get)
+        .mockResolvedValueOnce(detail)
+        .mockReturnValueOnce(new Promise((r) => (answerProfiles = r)));
+      const selection = useFestivalDataStore.getState().selectFestival('fest-1');
+      await vi.waitFor(() => expect(api.getEnvelope).toHaveBeenCalled());
+      // Logout: the stores reset while the old user's profiles are still on the way.
+      useAuthStore.setState({ user: null });
+      useFestivalDataStore.setState({ currentFestivalId: null, currentFestival: null, allProfiles: [] });
+      answerProfiles([mockProfile]);
+      await selection;
+      const state = useFestivalDataStore.getState();
+      expect(state.currentFestival).toBeNull();
+      expect(state.allProfiles).toEqual([]);
       expect(state.isLoading).toBe(false);
     });
 

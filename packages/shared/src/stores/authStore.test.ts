@@ -56,6 +56,7 @@ function resetStore() {
     isLoading: false,
     error: null,
     sessionChecked: false,
+    sessionVerified: false,
   });
 }
 
@@ -478,6 +479,52 @@ describe('authStore', () => {
       vi.mocked(api.get).mockRejectedValueOnce(Object.assign(new Error('auth'), { status }));
       await useAuthStore.getState().checkSession();
       expect(useAuthStore.getState().user).toBeNull();
+    });
+
+    it('marks the session verified only once /auth/me confirmed the user', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce({ user: mockUser });
+      await useAuthStore.getState().checkSession();
+      expect(useAuthStore.getState().sessionVerified).toBe(true);
+    });
+
+    it.each([429, 503])('does not mark a session verified when /auth/me failed with %i', async (status) => {
+      useAuthStore.getState().setUser(mockUser);
+      vi.mocked(api.get).mockRejectedValueOnce(Object.assign(new Error('transient'), { status }));
+      await useAuthStore.getState().checkSession();
+      expect(useAuthStore.getState().sessionVerified).toBe(false);
+    });
+
+    it('clears the verified mark when the session is gone', async () => {
+      useAuthStore.setState({ user: mockUser, sessionVerified: true });
+      vi.mocked(api.get).mockResolvedValueOnce({ user: null });
+      await useAuthStore.getState().checkSession();
+      expect(useAuthStore.getState().sessionVerified).toBe(false);
+    });
+
+    it('does not restore a session whose logout came while /auth/me was out', async () => {
+      useAuthStore.setState({ user: mockUser, sessionVerified: true });
+      let answer!: (v: unknown) => void;
+      vi.mocked(api.get).mockReturnValueOnce(new Promise((r) => (answer = r)));
+      const check = useAuthStore.getState().checkSession();
+      vi.mocked(api.post).mockResolvedValueOnce(undefined);
+      await useAuthStore.getState().logout();
+      answer({ user: mockUser });
+      expect(await check).toBe(false);
+      expect(useAuthStore.getState()).toMatchObject({ user: null, sessionVerified: false });
+      expect(mergeGuestPicks).not.toHaveBeenCalled();
+    });
+
+    it('does not clear a later session on the failure of a check that predates the logout', async () => {
+      useAuthStore.setState({ user: mockUser });
+      let fail!: (e: unknown) => void;
+      vi.mocked(api.get).mockReturnValueOnce(new Promise((_, r) => (fail = r)));
+      const check = useAuthStore.getState().checkSession();
+      vi.mocked(api.post).mockResolvedValueOnce(undefined);
+      await useAuthStore.getState().logout();
+      useAuthStore.setState({ user: mockUser, sessionChecked: false });
+      fail(Object.assign(new Error('auth'), { status: 401 }));
+      await check;
+      expect(useAuthStore.getState()).toMatchObject({ user: mockUser, sessionChecked: false });
     });
 
     it('returns false and sets sessionChecked on error', async () => {

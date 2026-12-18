@@ -13,6 +13,9 @@ const h = vi.hoisted(() => ({
   state: {
     user: null as unknown,
     sessionChecked: false,
+    sessionVerified: false,
+    // Whose profiles the store says its last select loaded; null while it says nothing.
+    selectViewer: null as string | null,
     hydrated: true,
     cb: null as null | (() => void),
     currentFestival: null as unknown,
@@ -34,7 +37,7 @@ vi.mock('@festie/shared', () => {
   const authState = () => ({
     user: h.state.user,
     isAdmin: h.state.isAdmin,
-    sessionChecked: h.state.sessionChecked, checkSession: h.checkSession,
+    sessionChecked: h.state.sessionChecked, sessionVerified: h.state.sessionVerified, checkSession: h.checkSession,
   });
   // useAuthStore is both a selector-hook and carries getState()/persist statics.
   const useAuthStore = Object.assign((sel: (s: ReturnType<typeof authState>) => unknown) => sel(authState()), {
@@ -76,6 +79,8 @@ vi.mock('@festie/shared/stores', () => {
   });
   return { useFestivalStore };
 });
+
+vi.mock('@festie/shared/stores/festivalDataStore', () => ({ selectedViewerFor: () => h.state.selectViewer }));
 
 vi.mock('@festie/shared/stores/crewStore', () => ({
   useCrewStore: Object.assign(
@@ -128,6 +133,15 @@ describe('useFestivalLoader session probe', () => {
     h.state.sessionChecked = true;
     renderHook(() => useFestivalLoader());
     expect(h.checkSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the probe for a user the route guard just confirmed', () => {
+    h.state.user = { id: 'u1' };
+    h.state.sessionChecked = true;
+    h.state.sessionVerified = true;
+    renderHook(() => useFestivalLoader());
+    expect(h.checkSession).not.toHaveBeenCalled();
+    h.state.sessionVerified = false;
   });
 
   it('waits for persist hydration before probing', () => {
@@ -193,7 +207,9 @@ describe('useFestivalLoader default pick', () => {
 });
 
 describe('useFestivalLoader boot order', () => {
-  const never = () => new Promise<void>(() => {});
+  // A list request that stays pending inside the test and settles after it, so a later test does not join it.
+  const hung: Array<() => void> = [];
+  const never = () => new Promise<void>((resolve) => hung.push(resolve));
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -212,6 +228,7 @@ describe('useFestivalLoader boot order', () => {
     h.festivals = [];
     vi.restoreAllMocks();
     window.history.pushState({}, '', '/');
+    hung.splice(0).forEach((resolve) => resolve());
   });
 
   it('refreshes a guest cached festival while the list is still loading', () => {
@@ -604,8 +621,7 @@ describe('useFestivalLoader shared loads', () => {
     h.state.currentFestivalId = 'gone-a';
     startSignedInHandoff();
     await act(async () => {});
-    h.state.currentFestival = { id: 'gone-a' }; // the effect wants it, the store cached nothing
-    h.festivals = [festival('gone-a')];
+    h.state.currentFestival = { id: 'gone-a' }; // the profile effect wants it, the store cached nothing
     renderHook(() => useFestivalLoader());
     await act(async () => {});
     expect(h.selectFestival).toHaveBeenCalledTimes(2);
@@ -621,6 +637,155 @@ describe('useFestivalLoader shared loads', () => {
     await act(async () => {});
     expect(h.selectFestival).toHaveBeenCalledTimes(2);
     warn.mockRestore();
+  });
+});
+
+describe('useFestivalLoader pending loads across sessions and festivals', () => {
+  const festival = (id: string, startDate = '2027-03-01') => ({ id, name: id, startDate, endDate: startDate });
+  // The session probe finds the user; `loadedFor` is whose profiles the store says its last select loaded.
+  const signIn = (loadedFor: string) => {
+    h.state.user = { id: 'u1' };
+    h.state.selectViewer = loadedFor;
+  };
+  const pending = () => {
+    let finish: () => void = () => {};
+    h.selectFestival.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    return () => finish();
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.state.user = { id: 'u1' };
+    h.state.hydrated = true;
+    h.state.currentFestival = null;
+    h.state.cachedFestival = null;
+    h.state.currentFestivalId = null;
+    h.state.cachedFestivalId = null;
+    h.state.selectViewer = null;
+    h.festivals = [];
+    h.loadFestivals.mockResolvedValue(undefined);
+    window.history.pushState({}, '', '/');
+    startFreshClock();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    h.state.user = null;
+    h.state.currentFestival = null;
+    h.state.cachedFestival = null;
+    h.state.currentFestivalId = null;
+    h.state.selectViewer = null;
+    h.festivals = [];
+    window.history.pushState({}, '', '/');
+  });
+
+  it('does not hand a signed-in select to a guest after a logout', async () => {
+    h.state.currentFestivalId = 'lo-a';
+    const finish = pending();
+    startSignedInHandoff();
+    // Logout empties the stores; a guest's cached copy of the same festival refreshes at once.
+    h.state.user = null;
+    h.state.cachedFestival = { id: 'lo-a' };
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(2);
+    finish();
+  });
+
+  it('shares a guest select with the user the session probe found', async () => {
+    h.state.user = null;
+    h.state.cachedFestival = { id: 'sw-a' };
+    h.state.currentFestivalId = 'sw-a';
+    const finish = pending();
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(1);
+    signIn('u1');
+    startSignedInHandoff();
+    finish();
+    await act(async () => {});
+    // Shared: the store read the user after the festival returned, so it loaded this account's profiles.
+    expect(h.selectFestival).toHaveBeenCalledTimes(1);
+  });
+
+  it('selects again when a shared guest select loaded no profiles for the user now asking', async () => {
+    h.state.user = null;
+    h.state.cachedFestival = { id: 'gp-a' };
+    h.state.currentFestivalId = 'gp-a';
+    const finish = pending();
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    // The festival request had returned before the session probe did.
+    signIn('guest');
+    startSignedInHandoff();
+    finish();
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts a fresh select when the visitor switched festivals while one was pending', async () => {
+    h.state.currentFestivalId = 'fs-a';
+    const finish = pending();
+    startSignedInHandoff();
+    h.state.currentFestivalId = 'fs-b'; // the pending select of fs-a was superseded
+    h.state.currentFestival = { id: 'fs-a' };
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival.mock.calls.filter(([id]) => id === 'fs-a')).toHaveLength(2);
+    finish();
+  });
+
+  it('shares one festival list request between the shell and the /set/<id> route', async () => {
+    let finish: () => void = () => {};
+    h.loadFestivals.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    renderHook(() => useFestivalLoader());
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.loadFestivals).toHaveBeenCalledTimes(1);
+    finish();
+  });
+
+  it('asks for the list again after a logout, not sharing the signed-in request', async () => {
+    let finish: () => void = () => {};
+    h.loadFestivals.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    const first = renderHook(() => useFestivalLoader());
+    first.unmount();
+    h.state.user = null;
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.loadFestivals).toHaveBeenCalledTimes(2);
+    finish();
+  });
+
+  describe('on a /set/<id> link', () => {
+    it('leaves the default festival to the route', async () => {
+      h.state.user = null;
+      window.history.pushState({}, '', '/set/abc');
+      h.festivals = [festival('set-a')];
+      renderHook(() => useFestivalLoader());
+      await act(async () => {});
+      expect(h.loadFestivals).toHaveBeenCalledTimes(1);
+      expect(h.selectFestival).not.toHaveBeenCalled();
+    });
+
+    it('still refreshes the festival the visitor already has open', async () => {
+      h.state.user = null;
+      window.history.pushState({}, '', '/set/abc');
+      h.state.cachedFestival = { id: 'set-b' };
+      h.state.currentFestivalId = 'set-b';
+      h.festivals = [festival('set-b')];
+      renderHook(() => useFestivalLoader());
+      await act(async () => {});
+      expect(h.selectFestival).toHaveBeenCalledWith('set-b');
+    });
+
+    it('picks the default festival on any other path', async () => {
+      h.state.user = null;
+      h.festivals = [festival('set-c')];
+      renderHook(() => useFestivalLoader());
+      await act(async () => {});
+      expect(h.selectFestival).toHaveBeenCalledWith('set-c');
+    });
   });
 });
 

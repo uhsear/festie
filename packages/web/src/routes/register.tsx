@@ -23,7 +23,7 @@ import ProviderButtons from '../components/auth/ProviderButtons';
 import InviteBanner from '../components/auth/InviteBanner';
 import PasswordStrengthMeter from '../components/auth/PasswordStrengthMeter';
 import { cn } from '../lib/utils';
-import { readSignupRef } from '../hooks/useFestivalLoader';
+import { prefetchFestivalList, readSignupRef, startSignedInHandoff } from '../hooks/useFestivalLoader';
 
 export default function RegisterPage() {
   return (
@@ -83,6 +83,8 @@ function RegisterPageInner() {
         email: email.trim(),
         ref: readSignupRef(),
       });
+      // The festival and crews load while the next route loads, not after it renders.
+      startSignedInHandoff();
       toast(
         emailVerificationSent
           ? `${AUTH_COPY.accountCreated}. ${AUTH_COPY.checkEmailToConfirm(email)}`
@@ -142,6 +144,9 @@ function RegisterPageInner() {
             spellCheck={false}
             aria-required="true"
             maxLength={30}
+            // A new account with no remembered festival waits on the festival list after sign-up, so ask for it
+            // as soon as the visitor starts typing. Doing it on load would put a request ahead of the load event.
+            onFocus={prefetchFestivalList}
             value={username}
             onChange={(e) => {
               setUsername(e.target.value);
@@ -171,6 +176,7 @@ function RegisterPageInner() {
             spellCheck={false}
             aria-required="true"
             maxLength={254}
+            onFocus={prefetchFestivalList}
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -189,6 +195,7 @@ function RegisterPageInner() {
             name="password"
             autoComplete="new-password"
             aria-required="true"
+            onFocus={prefetchFestivalList}
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
