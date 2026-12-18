@@ -47,6 +47,7 @@ import AccountDataSection from '../../components/AccountDataSection';
 import AccountDangerSection from '../../components/AccountDangerSection';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
+import DeferUntilFocused from '../../components/DeferUntilFocused';
 
 const JUMP_TO_LABEL = 'Jump to';
 
@@ -75,7 +76,7 @@ const JUMP_TO_LABEL = 'Jump to';
  * draft with the app version, update id and device, and links Terms, Privacy
  * and the third-party notices. The footer shows the version and OTA update id.
  */
-export default function AccountScreen() {
+function AccountScreen() {
   const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
@@ -709,3 +710,13 @@ const useStyles = makeStyles((t) => ({
     marginTop: t.spacing[2],
   },
 }));
+
+export default function AccountTab() {
+  // A guest has nothing to refresh here, so only a signed-in user warms the tab up.
+  const signedIn = useAuthStore((s) => !!s.user);
+  return (
+    <DeferUntilFocused warmUp={signedIn}>
+      <AccountScreen />
+    </DeferUntilFocused>
+  );
+}

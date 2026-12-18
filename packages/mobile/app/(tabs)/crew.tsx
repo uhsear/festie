@@ -72,6 +72,7 @@ import CrewMembersTab from '../../components/crew/CrewMembersTab';
 import CrewPlanTab from '../../components/crew/CrewPlanTab';
 import CrewFindTab from '../../components/crew/CrewFindTab';
 import CrewMoneyTab from '../../components/crew/CrewMoneyTab';
+import DeferUntilFocused from '../../components/DeferUntilFocused';
 
 /** Mirrors IOS_NATIVE_TAB_BAR_HEIGHT in (tabs)/index.tsx: the native iOS tab bar overlays content. */
 const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
@@ -82,7 +83,7 @@ const CREW_ERROR_RETRY_MS = 30_000;
 /** Same fallback chain as web, so two unnamed members still read differently in alerts. */
 const memberName = (m: CrewMember, fallback: string) => crewMemberLabel(m, fallback);
 
-export default function CrewScreen() {
+function CrewScreen() {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -1025,5 +1026,15 @@ export default function CrewScreen() {
         bottomInset={Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0}
       />
     </View>
+  );
+}
+
+export default function CrewTab() {
+  // A guest has nothing to refresh here, so only a signed-in user warms the tab up.
+  const signedIn = useAuthStore((s) => !!s.user);
+  return (
+    <DeferUntilFocused warmUp={signedIn}>
+      <CrewScreen />
+    </DeferUntilFocused>
   );
 }

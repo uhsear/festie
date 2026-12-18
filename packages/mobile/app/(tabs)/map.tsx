@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION, LIVE_SHARE_COPY } from '@festie/shared/constants';
-import { festivalLoadState, fmtZonedClock, formatCountdown, isPeerStale, mapCrewHintCopy, resolveFestivalTimeZone } from '@festie/shared/utils';
+import { extractSiteplan, festivalLoadState, fmtZonedClock, hasOfflineBasemap, formatCountdown, isPeerStale, mapCrewHintCopy, resolveFestivalTimeZone } from '@festie/shared/utils';
 import { useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -22,6 +22,8 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import ScreenHeader from '../../components/ScreenHeader';
 import { LowPowerIndicator } from '../../components/LowPowerControls';
+import DeferUntilFocused from '../../components/DeferUntilFocused';
+import { checkArchiveSpace, ensureBasemapCached, isBasemapRemoved } from '../../lib/basemapCache';
 
 /** Sweep stale peers off the map on this cadence while the screen is mounted. */
 const SWEEP_INTERVAL_MS = 15_000;
@@ -50,7 +52,7 @@ function hasCoords(mp: CrewMeetingPoint): boolean {
  * offline launch. Honest copy throughout: the map is an online enhancement; the
  * pinned-points list is the offline path until the festival is downloaded (F5).
  */
-export default function MapScreen() {
+function MapScreen() {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -84,7 +86,6 @@ export default function MapScreen() {
   // unless it changes, so derive the array via memo to avoid render churn.
   const peersRecord = useLiveLocationStore((s) => s.peers);
   const activeSosList = useLiveLocationStore((s) => s.activeSosList);
-  const sweepStale = useLiveLocationStore((s) => s.sweepStale);
   const setActiveCrew = useLiveLocationStore((s) => s.setActiveCrew);
   const peers = useMemo(() => Object.values(peersRecord), [peersRecord]);
   const crewSosList = useMemo(
@@ -96,12 +97,6 @@ export default function MapScreen() {
   useEffect(() => {
     setActiveCrew(activeCrew?.id ?? null);
   }, [activeCrew?.id, setActiveCrew]);
-
-  // Self-heal: drop peers older than the TTL even if a peer-stopped never arrives.
-  useEffect(() => {
-    const id = setInterval(() => sweepStale(Date.now()), SWEEP_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [sweepStale]);
 
   // Tap-to-create: a map tap opens the meeting-point sheet over the map with the
   // pressed coords prefilled. No write happens here — the user still confirms "Add".
@@ -296,3 +291,39 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
 }));
+
+/**
+ * Save the festival's offline basemap and site plan from launch, as OfflineMap did when this tab mounted
+ * at launch. Other surfaces (the Lineup readiness step, the offline cards) read that disk state without a
+ * Map visit. Neither call creates a WebView. Mirrors OfflineMap's own cache effects, which stay idempotent.
+ */
+function useLaunchOfflineCache() {
+  const mapConfig = useFestivalDataStore((s) => s.currentFestival?.mapConfig);
+  const pmtilesUrl = hasOfflineBasemap(mapConfig) ? mapConfig!.offlineBasemap!.pmtilesUrl : null;
+  const siteplanUrl = extractSiteplan(mapConfig)?.imageUrl ?? null;
+  useEffect(() => {
+    // A deleted download stays deleted, and a refused archive stays remote (same guards as OfflineMap).
+    if (!pmtilesUrl || isBasemapRemoved(pmtilesUrl)) return;
+    void checkArchiveSpace(pmtilesUrl).then((space) => (space.ok ? ensureBasemapCached(pmtilesUrl) : null));
+  }, [pmtilesUrl]);
+  useEffect(() => {
+    if (!siteplanUrl || isBasemapRemoved(siteplanUrl)) return;
+    void ensureBasemapCached(siteplanUrl);
+  }, [siteplanUrl]);
+}
+
+export default function MapTab() {
+  useLaunchOfflineCache();
+  // Self-heal: drop peers older than the TTL even if a peer-stopped never arrives. This runs from launch,
+  // not from the first visit, because the Now surface reads the lost-contact times only the sweep records.
+  const sweepStale = useLiveLocationStore((s) => s.sweepStale);
+  useEffect(() => {
+    const id = setInterval(() => sweepStale(Date.now()), SWEEP_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [sweepStale]);
+  return (
+    <DeferUntilFocused>
+      <MapScreen />
+    </DeferUntilFocused>
+  );
+}
