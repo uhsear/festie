@@ -267,7 +267,9 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       useModerationStore.getState().load().catch((err) => console.warn('[moderation] block list load failed', err));
     if (joinId) void loadBlocks();
     // A 'connect' on a socket that was connected before is a reconnect: crew
-    // events sent during the drop are lost, so the sink re-reads the lists.
+    // events sent during the drop are lost, so the sink re-reads the lists. The
+    // re-read trails by 300ms, so a flapping link reads once, after the last
+    // connect. SOS stays immediate: it is the safety path.
     let connectedBefore = socket.connected;
     const handleConnect = () => {
       if (!joinRoom) return;
@@ -276,7 +278,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
         if (!useModerationStore.getState().loaded) void loadBlocks();
         socket.emit('join:crew', { _v: 1, crewId: id }, () => {});
         sink.onSosResync?.(id);
-        if (connectedBefore) sink.onReconnectResync?.(id);
+        if (connectedBefore) schedule(`crew-resync:${id}`, () => sink.onReconnectResync?.(id));
       }
       connectedBefore = true;
     };

@@ -108,6 +108,43 @@ describe('useRealtimeStoreSync: connect and reconnect', () => {
     expect(selectFestival).toHaveBeenCalledWith('f1');
   });
 
+  it('one reconnect reads each data set once: profiles, crews, the open crew', () => {
+    mount();
+    socket.fire('connect');
+    socket.fire('disconnect');
+    act(() => void vi.advanceTimersByTime(10_000));
+    socket.fire('connect');
+    flush();
+    expect([loadProfiles, loadCrews, selectCrew, selectFestival, loadFestivals].map((f) => f.mock.calls.length)).toEqual([1, 1, 1, 0, 0]);
+    expect(selectCrew).toHaveBeenCalledWith('c1');
+  });
+
+  it('three flaps inside 300 ms still read each data set once', () => {
+    mount();
+    socket.fire('connect');
+    for (let i = 0; i < 3; i++) {
+      socket.fire('disconnect');
+      act(() => void vi.advanceTimersByTime(50));
+      socket.fire('connect');
+      act(() => void vi.advanceTimersByTime(50));
+    }
+    flush();
+    expect([loadProfiles, loadCrews, selectCrew, selectFestival].map((f) => f.mock.calls.length)).toEqual([1, 1, 1, 0]);
+  });
+
+  it('a flap that straddles the 300 ms window reads again, so no event is lost', () => {
+    mount();
+    socket.fire('connect');
+    socket.fire('disconnect');
+    socket.fire('connect');
+    flush();
+    socket.fire('disconnect');
+    socket.fire('connect');
+    flush();
+    expect(loadProfiles).toHaveBeenCalledTimes(2);
+    expect(loadCrews).toHaveBeenCalledTimes(2);
+  });
+
   it('reloads on the first connect when the socket was already connected', () => {
     socket.connected = true;
     mount();
