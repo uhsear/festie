@@ -38,6 +38,19 @@ const domTests = [
   'src/router.test.ts',
 ];
 
+// The suite runs in vmThreads: each file gets a fresh vm context inside a shared worker, which skips
+// the per-file process start and module re-import of the default forks pool (about 5x faster on CI).
+// These files redefine window.location or the like, which a vm context forbids, so they keep forks.
+const forksTests = [
+  'src/boot-guard.test.tsx',
+  'src/components/account/ReplayIntroRow.test.tsx',
+  'src/components/features/UpdatePrompt.test.tsx',
+  'src/components/layout/GlobalErrorBoundary.test.tsx',
+  'src/components/layout/RouteErrorBoundary.test.tsx',
+  'src/router.test.tsx',
+  'src/routes/login-discord.test.tsx',
+];
+
 // Coverage thresholds sit 3 pts below (rounded down) the actuals measured 2026-11-18 with
 // `pnpm --filter @festie/web test:coverage`:
 //   statements=81.98%, branches=74.81%, functions=76.91%, lines=83.77%
@@ -56,8 +69,20 @@ export default mergeConfig(
           test: {
             name: 'dom',
             environment: 'jsdom',
+            pool: 'vmThreads',
             setupFiles: ['./src/test-setup.ts'],
             include: ['src/**/*.test.tsx', '.storybook/**/*.test.mjs', ...domTests],
+            exclude: [...configDefaults.exclude, ...forksTests],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: 'dom-forks',
+            environment: 'jsdom',
+            pool: 'forks',
+            setupFiles: ['./src/test-setup.ts'],
+            include: forksTests,
           },
         },
         {
@@ -65,6 +90,7 @@ export default mergeConfig(
           test: {
             name: 'node',
             environment: 'node',
+            pool: 'vmThreads',
             include: ['src/**/*.test.ts'],
             exclude: [...configDefaults.exclude, ...domTests],
           },

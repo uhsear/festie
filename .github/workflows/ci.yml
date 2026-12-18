@@ -121,6 +121,8 @@ jobs:
         run: python3 -m unittest discover -s tests/deploy -p "test_*.py" -v
       - name: Unused files, dependencies and exports (knip, blocking)
         run: npm run knip
+      - name: Backend shard duration table covers the test files
+        run: node scripts/ci/update-test-durations.mjs --check
 
   web-build:
     runs-on: ubuntu-latest
@@ -154,7 +156,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     services:
       postgres:
         image: postgres:16-alpine
@@ -194,14 +196,14 @@ jobs:
           TEST_DATABASE_URL: postgres://test_user:test_password@localhost:5432/festie_test
         run: |
           node --import tsx/esm scripts/ci/migrate-test-db.ts
-      - name: Run test shard ${{ matrix.shard }} of 8 with coverage
+      - name: Run test shard ${{ matrix.shard }} of ${{ strategy.job-total }} with coverage
         env:
           DATABASE_URL: postgres://test_user:test_password@localhost:5432/festie_test
           TEST_DATABASE_URL: postgres://test_user:test_password@localhost:5432/festie_test
           REDIS_URL: redis://localhost:6379
           NODE_ENV: test
           MAX_USERS: '10000'
-        run: node scripts/ci/test-shard.mjs ${{ matrix.shard }} 8
+        run: node scripts/ci/test-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }}
       - name: Upload raw coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -215,7 +217,7 @@ jobs:
   # floors on the merged coverage.
   test:
     if: always()
-    needs: [test-shard, web-build, frontend-tests, mobile-typecheck, mobile-tests]
+    needs: [test-shard, web-build, frontend-tests-shared, frontend-tests-web, mobile-typecheck, mobile-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -225,11 +227,12 @@ jobs:
       - name: Fail unless every shard, the build, the frontend tests and the mobile checks passed
         if: >-
           needs.test-shard.result != 'success' || needs.web-build.result != 'success' ||
-          contains(fromJSON('["failure","cancelled"]'), needs.frontend-tests.result) ||
+          contains(fromJSON('["failure","cancelled"]'), needs.frontend-tests-shared.result) ||
+          contains(fromJSON('["failure","cancelled"]'), needs.frontend-tests-web.result) ||
           contains(fromJSON('["failure","cancelled"]'), needs.mobile-typecheck.result) ||
           contains(fromJSON('["failure","cancelled"]'), needs.mobile-tests.result)
         run: |
-          echo "test-shard: ${{ needs.test-shard.result }}, web-build: ${{ needs.web-build.result }}, frontend-tests: ${{ needs.frontend-tests.result }}, mobile-typecheck: ${{ needs.mobile-typecheck.result }}, mobile-tests: ${{ needs.mobile-tests.result }}"
+          echo "test-shard: ${{ needs.test-shard.result }}, web-build: ${{ needs.web-build.result }}, frontend-tests-shared: ${{ needs.frontend-tests-shared.result }}, frontend-tests-web: ${{ needs.frontend-tests-web.result }}, mobile-typecheck: ${{ needs.mobile-typecheck.result }}, mobile-tests: ${{ needs.mobile-tests.result }}"
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -249,9 +252,12 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
-          path: coverage/
+          # The raw v8 dumps in coverage/tmp are already uploaded by each shard.
+          path: |
+            coverage/
+            !coverage/tmp/
 
-  frontend-tests:
+  frontend-tests-shared:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
@@ -267,6 +273,18 @@ jobs:
         env:
           COVERAGE: '1'
         run: pnpm --filter @festie/shared test:coverage
+
+  frontend-tests-web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/pnpm-setup
+      - name: Install web workspace deps
+        working-directory: packages
+        run: pnpm install --frozen-lockfile
       - name: Test web (vitest + coverage)
         working-directory: packages
         env:
@@ -528,13 +546,24 @@ jobs:
 
   lighthouse:
     # Reuses the web build from `web-build` (P5) and only runs when the web/shared
-    # surface changed (P8).
-    needs: [changes, web-build, quality]
+    # surface changed (P8). It needs no other job, so it starts as soon as the
+    # build is up. lhci takes one preset per run, so desktop and mobile run as
+    # two parallel jobs.
+    needs: [changes, web-build]
     if: |
       needs.changes.outputs.web == 'true' &&
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: desktop
+            config: .lighthouserc.cjs
+          - preset: mobile
+            config: .lighthouserc.mobile.cjs
+    name: lighthouse (${{ matrix.preset }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/pnpm-setup
@@ -546,11 +575,9 @@ jobs:
         with:
           name: web-dist
           path: packages/web/dist
-      - name: Run Lighthouse CI
+      - name: Run Lighthouse CI (${{ matrix.preset }})
         working-directory: packages/web
-        run: |
-          pnpm exec lhci autorun --config=.lighthouserc.cjs
-          pnpm exec lhci autorun --config=.lighthouserc.mobile.cjs
+        run: pnpm exec lhci autorun --config=${{ matrix.config }}
 
   bundle-size:
     # Reuses the web build from `web-build` (P5); only runs on web/shared changes (P8).

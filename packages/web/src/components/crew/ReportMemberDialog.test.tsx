@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiClientError } from '@festie/shared/services/api';
 import ReportMemberDialog from './ReportMemberDialog';
+import '@/test-a11y';
 
 const toast = vi.fn();
 const toastError = vi.fn();

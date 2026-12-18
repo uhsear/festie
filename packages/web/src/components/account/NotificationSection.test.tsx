@@ -67,6 +67,7 @@ vi.mock('@festie/shared/hooks', () => ({
 import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import NotificationSection from './NotificationSection';
+import '@/test-a11y';
 
 beforeEach(() => {
   vi.clearAllMocks();

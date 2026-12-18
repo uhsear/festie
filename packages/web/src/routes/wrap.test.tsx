@@ -72,6 +72,7 @@ vi.mock('../hooks/useRovingTabs', () => ({ useRovingTabs: () => undefined }));
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
 
 import WrapPage from './wrap';
+import '@/test-a11y';
 
 function renderPage() {
   return renderWithQueryClient(<WrapPage />);

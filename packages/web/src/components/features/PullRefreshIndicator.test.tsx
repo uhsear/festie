@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import PullRefreshIndicator from './PullRefreshIndicator';
+import '@/test-a11y';
 
 describe('PullRefreshIndicator', () => {
   it('renders nothing when idle', () => {

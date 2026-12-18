@@ -6,6 +6,7 @@ import type { ManageFestival, ManageOrganization } from '@festie/shared/services
 import ManageFestivalList from './ManageFestivalList';
 import FestivalStatusPanel from '../admin/FestivalStatusPanel';
 import FestivalEditForm from '../admin/FestivalEditForm';
+import '@/test-a11y';
 
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
 vi.mock('@festie/shared/services/timeReleases', () => ({ timeReleaseApi: { panel: vi.fn().mockResolvedValue(null), send: vi.fn() } }));

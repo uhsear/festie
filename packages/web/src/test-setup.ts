@@ -1,13 +1,12 @@
 /// <reference types="vitest/globals" />
 import '@testing-library/jest-dom/vitest';
-import { expect } from 'vitest';
-import { toBeAccessible } from '@sa11y/vitest';
+import type { toBeAccessible } from '@sa11y/vitest';
 
-// Register sa11y's `toBeAccessible()` matcher for fast, per-component structural
-// a11y checks in the unit suite (roles/names/aria) — complements the slower
-// real-browser axe gates (Storybook test-runner + e2e). jsdom can't do
-// layout/contrast rules, so this catches structural regressions, not contrast.
-expect.extend({ toBeAccessible });
+// Only the type lives here. Registering sa11y's `toBeAccessible()` matcher costs
+// about a second of import time per test file, so the few files that call it add
+// `import '@/test-a11y'` themselves. It gives fast, per-component structural a11y
+// checks (roles/names/aria) and complements the slower real-browser axe gates
+// (Storybook test-runner + e2e). jsdom can't do layout/contrast rules.
 
 declare module 'vitest' {
   // Type parameter names and defaults must mirror vitest's own `Matchers<R, T>` declaration (TS2428).
@@ -21,6 +20,7 @@ declare module 'vitest' {
 // components query prefers-reduced-motion. Default: no preference.
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
+  configurable: true,
   value: vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
@@ -41,6 +41,7 @@ class MockIntersectionObserver {
 }
 Object.defineProperty(window, 'IntersectionObserver', {
   writable: true,
+  configurable: true,
   value: MockIntersectionObserver,
 });
 
@@ -52,12 +53,14 @@ class MockResizeObserver {
 }
 Object.defineProperty(window, 'ResizeObserver', {
   writable: true,
+  configurable: true,
   value: MockResizeObserver,
 });
 
 // Stub navigator.vibrate — used by useHaptics.
 Object.defineProperty(navigator, 'vibrate', {
   writable: true,
+  configurable: true,
   value: vi.fn(() => true),
 });
 

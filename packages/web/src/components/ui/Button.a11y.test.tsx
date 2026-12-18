@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import Button from './Button';
+import '@/test-a11y';
 
 // Structural accessibility (sa11y/axe on jsdom) for the shared Button. Proves the
 // matcher is wired and guards the primitive most other UI composes from. jsdom
