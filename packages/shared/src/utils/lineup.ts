@@ -241,8 +241,8 @@ export interface AnnouncedLineupModel {
 const NO_LINEUP: LineupEntry[] = [];
 
 /** An unscheduled festival is over once its last day has passed. This is the only way the clock enters the model. */
-export function lineupIsOver(festival: Festival | null | undefined, storeDays: FestivalDay[] | null | undefined, now: number): boolean {
-  return festival ? festivalPhase(festival, storeDays, new Date(now)) === 'post' : false;
+export function lineupIsOver(festival: Festival | null | undefined, storeDays: readonly FestivalDay[] | null | undefined, now: number): boolean {
+  return festivalPhase(festival, storeDays, new Date(now)) === 'post';
 }
 
 /**
@@ -273,20 +273,6 @@ export function buildAnnouncedLineupModel(
 }
 
 /**
- * Everything the attendee lineup block needs for the selected day. An unscheduled festival is over
- * once its last day has passed; its acts that never got a set then drop out (`visible` is false).
- */
-export function announcedLineupModel(
-  festival: Festival | null | undefined,
-  storeDays: FestivalDay[] | null | undefined,
-  sets: FestivalSet[] | null | undefined,
-  selectedDay: number,
-  now: number,
-): AnnouncedLineupModel {
-  return buildAnnouncedLineupModel(festival, storeDays, sets, selectedDay, lineupIsOver(festival, storeDays, now));
-}
-
-/**
  * Whether the lineup block takes the place of the "no sets" empty state. Only a day that has no sets
  * at all qualifies: when a filter (My picks, stage, genre, view-as, search) emptied the day, the
  * empty state must stay, because it names the filter and offers the button that undoes it.
@@ -307,7 +293,7 @@ export function dayTimesNotOut(
   daySets: readonly FestivalSet[],
   now: number = Date.now(),
 ): boolean {
-  return !dayHasTimedSets(daySets) && festivalPhase(festival, days, new Date(now)) !== 'post';
+  return !dayHasTimedSets(daySets) && !lineupIsOver(festival, days, now);
 }
 
 /**
@@ -322,7 +308,7 @@ export function setTimesBannerKind(
   now: number = Date.now(),
 ): 'days' | 'times' | null {
   if (!festival || festival.publishedAt === null) return null;
-  if (festivalPhase(festival, days, new Date(now)) === 'post') return null;
+  if (lineupIsOver(festival, days, now)) return null;
   const allSets = sets ?? [];
   if (allSets.some((set) => !!set.startTime)) return null;
   if (allSets.length > 0) return 'times';
@@ -335,8 +321,6 @@ export function setTimesBannerKind(
 /** The prefix on a placeholder set's id, so it can never collide with a real set id. */
 const LINEUP_CARD_ID_PREFIX = 'lineup:';
 
-const CARD_SET_CACHE = new WeakMap<LineupEntry, { key: string; set: FestivalSet }>();
-
 /**
  * A set-shaped placeholder for an act that has no set yet, so it renders in the same set card as a
  * timed set: no stage and no time, which the card shows as "Stage TBA" and "Time TBA". It is never sent
@@ -344,28 +328,18 @@ const CARD_SET_CACHE = new WeakMap<LineupEntry, { key: string; set: FestivalSet 
  * set covers the act.
  */
 export function lineupEntryCardSet(entry: LineupEntry, cover: LineupCover | undefined, festivalId: string): FestivalSet {
-  const dayIndex = cover && cover.state !== 'scheduled' && cover.dayIndex >= 0 ? cover.dayIndex : undefined;
-  // A card's memo compares `set` by identity. The model is rebuilt on every sets change, so reuse the
-  // placeholder while its entry, day, festival and announce date are the same.
-  const key = `${festivalId}|${dayIndex ?? ''}|${entry.announcedAt}`;
-  const cached = CARD_SET_CACHE.get(entry);
-  if (cached?.key === key && cached.set.artists === entry.artists && cached.set.displayName === (entry.displayName ?? undefined)) {
-    return cached.set;
-  }
-  const set: FestivalSet = {
+  return {
     id: `${LINEUP_CARD_ID_PREFIX}${entry.id}`,
     festivalId,
     stageId: '',
     startTime: '',
     endTime: '',
-    dayIndex,
+    dayIndex: cover && cover.state !== 'scheduled' && cover.dayIndex >= 0 ? cover.dayIndex : undefined,
     artists: entry.artists,
     displayName: entry.displayName ?? undefined,
     createdAt: entry.announcedAt,
     updatedAt: entry.announcedAt,
   };
-  CARD_SET_CACHE.set(entry, { key, set });
-  return set;
 }
 
 /**

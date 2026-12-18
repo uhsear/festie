@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Festival, FestivalDay, FestivalSet, LineupEntry } from '@festie/shared/types';
-import { announcedLineupModel, lineupReplacesEmptyState } from '@festie/shared/utils';
+import { buildAnnouncedLineupModel, lineupIsOver, lineupReplacesEmptyState } from '@festie/shared/utils';
 import { read } from './read-source';
+
+const announcedLineupModel = (f: Festival | null, days: FestivalDay[], sets: FestivalSet[], selectedDay: number, now: number) =>
+  buildAnnouncedLineupModel(f, days, sets, selectedDay, lineupIsOver(f, days, now));
 
 const entry = (id: string, name: string, over: Partial<LineupEntry> = {}): LineupEntry => ({
   id,

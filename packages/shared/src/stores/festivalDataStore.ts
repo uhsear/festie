@@ -256,15 +256,6 @@ const MAX_CACHED_PROFILES = 60;
 // Device-clock slack before a response Date counts as older than now.
 const RESPONSE_DATE_SKEW_MS = 2 * 60_000;
 
-/** Two pick maps hold the same set ids and priorities. A missing map equals an empty one. */
-function samePicks(a: Record<string, Priority> | null | undefined, b: Record<string, Priority> | null | undefined): boolean {
-  if (a === b) return true;
-  const left = a ?? {};
-  const right = b ?? {};
-  const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length && keys.every((id) => left[id] === right[id]);
-}
-
 /** Strip a profile down to the crew-overlap/digest essentials for persistence. */
 function slimProfileForCache(p: Profile): Pick<Profile, 'id' | 'userId' | 'name' | 'picks'> {
   return { id: p.id, userId: p.userId, name: p.name, picks: p.picks };
@@ -815,21 +806,15 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     const { allProfiles, currentProfile } = get();
     const idx = allProfiles.findIndex((p) => p.id === profileId);
     if (idx === -1) return false; // not loaded — caller falls back to full reload
-    // The author's own echo arrives after the optimistic write already holds these picks. Keep the
-    // existing objects then, so picks subscribers do not recompute for an unchanged map.
-    const rosterSame = samePicks(allProfiles[idx]!.picks, picks);
-    const liveSame = !currentProfile || currentProfile.id !== profileId || samePicks(currentProfile.picks, picks);
-    if (rosterSame && liveSame) return true;
-    const patch: Partial<FestivalDataState> = {};
-    if (!rosterSame) {
-      const next = allProfiles.slice();
-      next[idx] = { ...allProfiles[idx]!, picks };
-      patch.allProfiles = next;
-    }
-    // Patch the live profile in place: the allProfiles copy lacks (or has stale) notes and
-    // reminders, so swapping it in reverted an optimistic reminder when the echo arrived.
-    if (!liveSame && currentProfile) patch.currentProfile = { ...currentProfile, picks };
-    set(patch);
+    const updated = { ...allProfiles[idx]!, picks };
+    const next = allProfiles.slice();
+    next[idx] = updated;
+    set({
+      allProfiles: next,
+      // Patch the live profile in place: the allProfiles copy lacks (or has stale) notes and
+      // reminders, so swapping it in reverted an optimistic reminder when the echo arrived.
+      currentProfile: currentProfile && currentProfile.id === profileId ? { ...currentProfile, picks } : currentProfile,
+    });
     return true;
   },
 

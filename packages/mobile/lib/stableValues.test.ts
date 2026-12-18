@@ -71,6 +71,15 @@ describe('reuseRows', () => {
     expect(reuseRows(prev, same)).toBe(prev);
   });
 
+  it('keeps an entry row when its placeholder set has the same fields, and replaces it when one differs', () => {
+    const act = entry('e1');
+    const card = (dayIndex?: number) => ({ id: 'lineup:e1', festivalId: 'f', stageId: '', artists: act.artists, dayIndex }) as FestivalSet;
+    const prev: ListRow[] = [{ kind: 'entry', key: 'e1', entry: act, set: card(1) }];
+    expect(reuseRows(prev, [{ kind: 'entry', key: 'e1', entry: act, set: card(1) }])).toBe(prev);
+    const moved: ListRow[] = [{ kind: 'entry', key: 'e1', entry: act, set: card(2) }];
+    expect(reuseRows(prev, moved)[0]).toBe(moved[0]);
+  });
+
   it('keeps each unchanged row object and replaces only the changed ones', () => {
     const prev = build();
     const c = set('c');

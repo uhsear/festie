@@ -5,7 +5,7 @@ import { byStartTime } from './scheduleFormat';
 import { artistDisplayName } from './format';
 import { setGenres } from './discover';
 import { fmtShort } from './grid';
-import { compareDefault, compareNames } from './collate';
+import { compareNames } from './collate';
 
 export type ScheduleView = 'cards' | 'timeline' | 'grid';
 
@@ -110,7 +110,7 @@ export function groupScheduleSets(
     const sorted = [...sets].sort((a, b) => {
       const ka = keyOf(a);
       const kb = keyOf(b);
-      if (ka !== kb) return ka === '#' ? 1 : kb === '#' ? -1 : compareDefault(ka, kb);
+      if (ka !== kb) return ka === '#' ? 1 : kb === '#' ? -1 : ka.localeCompare(kb);
       return name(a, b);
     });
     return groupRuns(sorted, keyOf, (key) => key);

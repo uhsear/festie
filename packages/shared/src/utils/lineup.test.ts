@@ -3,7 +3,6 @@ import type { Festival, FestivalDay, FestivalSet, LineupEntry, Stage } from '../
 import { coverLineup } from './lineupCover';
 import {
   announcedActsLine,
-  announcedLineupModel,
   buildAnnouncedLineupModel,
   lineupIsOver,
   groupLineupAlphabetically,
@@ -26,6 +25,9 @@ import {
 } from './lineup';
 import { formatSetTimeRange } from './scheduleFormat';
 import { filterScheduleSets, hasAnyPickOrMark } from './scheduleFilters';
+
+const announcedLineupModel = (f: Festival | null, days: FestivalDay[], sets: FestivalSet[], selectedDay: number, now: number) =>
+  buildAnnouncedLineupModel(f, days, sets, selectedDay, lineupIsOver(f, days, now));
 
 const entry = (id: string, names: string[], extra: Partial<LineupEntry> = {}): LineupEntry => ({
   id,
@@ -398,17 +400,6 @@ describe('unscheduledCardEntries and lineupEntryCardSet', () => {
     expect(card.artists).toEqual([{ name: 'Fri Act' }]);
     expect(formatSetTimeRange(card)).toBe('');
     expect(lineupEntryCardSet(lineup[1]!, m.cover.tba, 'f').dayIndex).toBeUndefined();
-  });
-
-  it('returns the same placeholder object until the entry, day, festival or announce date changes', () => {
-    const m = model();
-    const first = lineupEntryCardSet(lineup[0]!, m.cover.fri, 'f');
-    expect(lineupEntryCardSet(lineup[0]!, m.cover.fri, 'f')).toBe(first);
-    // A rebuilt model (new cover object, same content) still hits the cache.
-    expect(lineupEntryCardSet(lineup[0]!, model([set('s1', 'Z', 1, '20:00')]).cover.fri, 'f')).toBe(first);
-    expect(lineupEntryCardSet(lineup[0]!, m.cover.fri, 'other')).not.toBe(first);
-    expect(lineupEntryCardSet(lineup[0]!, m.cover.sat ?? { ...m.cover.fri!, dayIndex: 1 }, 'f').dayIndex).toBe(1);
-    expect(lineupEntryCardSet({ ...lineup[0]!, announcedAt: '2026-11-02' }, m.cover.fri, 'f')).not.toBe(first);
   });
 
   it('builds the same model from a known over flag as from the clock', () => {

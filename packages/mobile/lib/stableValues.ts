@@ -33,7 +33,7 @@ export function reuseFlatMap<V extends object>(prev: Map<string, V>, next: Map<s
 function sameRow(a: ListRow, b: ListRow): boolean {
   if (a.kind !== b.kind || a.key !== b.key) return false;
   if (a.kind === 'set' && b.kind === 'set') return a.set === b.set;
-  if (a.kind === 'entry' && b.kind === 'entry') return a.entry === b.entry && a.set === b.set;
+  if (a.kind === 'entry' && b.kind === 'entry') return a.entry === b.entry && sameFields(a.set, b.set);
   return sameFields(a, b);
 }
 

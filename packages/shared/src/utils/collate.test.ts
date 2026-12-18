@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareDefault, compareNames } from './collate';
+import { compareNames } from './collate';
 
 const NAMES = [
   'Zeds Dead', 'zeds dead', 'Ålesund', 'Alesund', 'alesund', 'Émilie', 'Emilie', 'émilie', 'Ñandú', 'Nandu',
@@ -27,15 +27,5 @@ describe('compareNames', () => {
     expect(compareNames('Émilie', 'emilie')).toBe(0);
     expect(compareNames('Ålesund', 'ALESUND')).toBe(0);
     expect(compareNames('a', 'b')).toBeLessThan(0);
-  });
-});
-
-describe('compareDefault', () => {
-  it('orders like localeCompare with no options', () => {
-    for (const a of NAMES) {
-      for (const b of NAMES) {
-        expect(sign(compareDefault(a, b)), `${a} vs ${b}`).toBe(sign(a.localeCompare(b)));
-      }
-    }
   });
 });
