@@ -64,3 +64,33 @@ describe('iOS status bar style', () => {
     meta.remove();
   });
 });
+
+describe('theme flip class', () => {
+  beforeEach(() => {
+    // Earlier tests flip the theme, and their pending frames have not run yet.
+    document.documentElement.className = '';
+    delete document.documentElement.dataset.theme;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.documentElement.className = '';
+    delete document.documentElement.dataset.theme;
+  });
+
+  it('holds transitions off for two frames of a flip, and not on the first apply', () => {
+    vi.useFakeTimers();
+    const root = document.documentElement;
+    const { unmount } = renderHook(() => useThemeSync());
+    expect(root.classList.contains('theme-flip')).toBe(false);
+
+    act(() => useUIStore.setState({ theme: 'daylight' }));
+    expect(root.dataset.theme).toBe('daylight');
+    expect(root.classList.contains('theme-flip')).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+    expect(root.classList.contains('theme-flip')).toBe(false);
+    unmount();
+  });
+});

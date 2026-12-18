@@ -53,8 +53,8 @@ vi.mock('../components/features/OfflineReadinessCard', () => ({
 vi.mock('../components/features/ListenList', () => ({
   default: () => <div data-testid="listen-list" />,
 }));
-vi.mock('../components/features/CrewSuggestionStrip', () => ({ default: () => null }));
-vi.mock('../components/features/RateNightBanner', () => ({ default: () => null }));
+vi.mock('../components/features/CrewSuggestionStrip', () => ({ default: () => <div data-testid="crew-strip" /> }));
+vi.mock('../components/features/RateNightBanner', () => ({ default: () => <div data-testid="rate-banner" /> }));
 vi.mock('../components/PickBulkActions', () => ({ default: () => <div data-testid="bulk-actions" /> }));
 vi.mock('../components/features/PicksPlanRow', () => ({
   default: ({ set }: { set: { artist: string } }) => <div data-testid="plan-row">{set.artist}</div>,
@@ -282,6 +282,21 @@ describe('PicksView', () => {
     expect(screen.getByText('Daft Punk')).toBeInTheDocument();
     expect(screen.getByText('Odesza')).toBeInTheDocument();
     expect(screen.queryByText(/No picks yet/)).toBeNull();
+  });
+
+  it('puts the crew strip and the rate prompt below the list, so their late mount pushes nothing down', () => {
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
+    render(<PicksView />);
+    const row = screen.getByTestId('plan-row');
+    const follows = (id: string) => row.compareDocumentPosition(screen.getByTestId(id)) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(follows('rate-banner')).toBeTruthy();
+    expect(follows('crew-strip')).toBeTruthy();
+  });
+
+  it('puts the crew strip below the empty state when there are no picks', () => {
+    render(<PicksView />);
+    const empty = screen.getByTestId('empty-state');
+    expect(empty.compareDocumentPosition(screen.getByTestId('crew-strip')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('renders a pick on an unscheduled (TBA) set under Unscheduled', () => {

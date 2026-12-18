@@ -3,6 +3,9 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { ThemePreference } from '@festie/shared/stores/uiStore';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
 
+/** Switches off every transition for the frame of a theme flip; the rule lives in base.css. */
+const THEME_FLIP_CLASS = 'theme-flip';
+
 /**
  * Paint the document in a theme. index.html runs the same logic before first
  * paint; this keeps the DOM in sync once the store changes. `stage` is the
@@ -10,6 +13,13 @@ import { colors, colorsDaylight } from '@festie/shared/tokens';
  */
 function applyTheme(theme: ThemePreference): void {
   const root = document.documentElement;
+  // A flip repaints every themed color at once. Without this class each element starts its own
+  // color transition, which makes the toggle tap slow on a phone. The first call after load finds the theme already painted.
+  const flipping = (root.dataset.theme === 'daylight') !== (theme === 'daylight');
+  if (flipping) {
+    root.classList.add(THEME_FLIP_CLASS);
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove(THEME_FLIP_CLASS)));
+  }
   if (theme === 'daylight') root.dataset.theme = 'daylight';
   else delete root.dataset.theme;
   root.style.colorScheme = theme === 'daylight' ? 'light' : 'dark';

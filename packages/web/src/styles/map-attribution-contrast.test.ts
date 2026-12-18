@@ -43,6 +43,21 @@ describe('map attribution contrast', () => {
       );
     });
 
+    it('drops the shell padding from the first paint, keyed on the current Map tab, so the page does not jump when its chunk mounts', () => {
+      expect(components).toMatch(
+        /@media \(max-width: 639px\) \{\s*body:has\(nav\[aria-label='Primary'\] a\[href='\/map'\]\[aria-current='page'\]\) #main-content \{\s*padding-inline: 0;/,
+      );
+    });
+
+    it('keeps the credit box the size of its (i) button open and collapsed, so the collapse moves nothing', () => {
+      expect(components).toMatch(
+        /\.maplibregl-ctrl-attrib\.maplibregl-compact-show \{\s*padding: 2px 24px 2px 0;/,
+      );
+      expect(components).toMatch(
+        /\.maplibregl-compact-show \.maplibregl-ctrl-attrib-inner \{\s*position: absolute;\s*right: 100%;/,
+      );
+    });
+
     it('cancels the page padding and the frame on the map box, and restores them from sm up', () => {
       expect(crewMap).toContain('-mx-4 border-y border-border sm:mx-0 sm:rounded-xl sm:border');
     });

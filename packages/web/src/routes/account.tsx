@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Building2, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
@@ -25,6 +26,16 @@ import LowPowerToggle from '../components/features/LowPowerToggle';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 
+/** The id a URL hash names. A malformed escape such as #%E0%A4%A keeps the raw hash; no element matches it. */
+function decodeHash(hash: string): string {
+  const raw = hash.slice(1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export default function AccountPage() {
   return (
     <RenderErrorBoundary name="account">
@@ -48,6 +59,8 @@ function AccountPageInner() {
   const isAdmin = useAuthStore((s) => s.isAdmin);
   const logout = useAuthStore((s) => s.logout);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  // A rail jump mounts every section first: the ones above the target would otherwise mount during the scroll and push it away.
+  const [mountAll, setMountAll] = useState(false);
   const offlineMode = useUIStore((s) => s.offlineMode);
 
   useEffect(() => {
@@ -60,13 +73,7 @@ function AccountPageInner() {
   // tech raises focusin, not wheel/keys).
   const hasUser = !!user;
   useEffect(() => {
-    const rawHash = window.location.hash.slice(1);
-    let targetId = rawHash;
-    try {
-      targetId = decodeURIComponent(rawHash);
-    } catch {
-      // A malformed escape such as #%E0%A4%A keeps the raw hash; no element matches it, so nothing is pinned.
-    }
+    const targetId = decodeHash(window.location.hash);
     if (!hasUser || !targetId) return;
     const pin = () => document.getElementById(targetId)?.scrollIntoView();
     const stopEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
@@ -97,6 +104,8 @@ function AccountPageInner() {
   };
 
   const visibleSections = ACCOUNT_SECTIONS.filter((s) => !('adminOnly' in s) || isAdmin);
+  // The deep-link target mounts with the first screen, so the pin above scrolls to a mounted section.
+  const hashTarget = decodeHash(window.location.hash);
   // The rail lists every labelled section, so it cannot drift from the page.
   const railSections = visibleSections.filter((s) => s.label);
 
@@ -109,9 +118,11 @@ function AccountPageInner() {
           <PaymentHandlesSection />
         </div>
         <div id="sign-in" tabIndex={-1} className="focus:outline-none">
-          <PasswordSection />
-          <SignInMethodsSection />
-          <DevicesSection />
+          <LazyMount eager={mountAll || hashTarget === 'sign-in'}>
+            <PasswordSection />
+            <SignInMethodsSection />
+            <DevicesSection />
+          </LazyMount>
         </div>
       </>
     ),
@@ -221,10 +232,10 @@ function AccountPageInner() {
         ) : null}
 
         <div className="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
-          <SectionRail sections={railSections} />
+          <SectionRail sections={railSections} onBeforeJump={() => flushSync(() => setMountAll(true))} />
           <div className="space-y-4 min-w-0">
             {visibleSections.map((s) => (
-              <Section key={s.id} id={s.id} label={s.label}>
+              <Section key={s.id} id={s.id} label={s.label} lazy={LAZY_SECTIONS.has(s.id)} eager={mountAll || s.id === hashTarget}>
                 {body[s.id]}
               </Section>
             ))}
@@ -240,15 +251,67 @@ function AccountPageInner() {
  * section body. Mirrors the mobile `sectionLabel` type style. An empty label
  * renders the body with no header.
  */
-function Section({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+function Section({
+  id,
+  label,
+  lazy,
+  eager,
+  children,
+}: {
+  id: string;
+  label: string;
+  lazy: boolean;
+  eager: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div id={id} tabIndex={-1} className="scroll-mt-4 space-y-3 focus:outline-none">
       {label ? (
         <h2 className="px-1 text-xs font-semibold text-text-secondary uppercase tracking-[.8px]">{label}</h2>
       ) : null}
-      {children}
+      {lazy ? <LazyMount eager={eager}>{children}</LazyMount> : children}
     </div>
   );
+}
+
+// The first screen is the identity card, profile, email and payment. These sections sit below it, and most of them fetch
+// when they mount, so each waits until it is near the viewport. The links, sign-out row and admin row fetch nothing.
+const LAZY_SECTIONS: ReadonlySet<string> = new Set([
+  'notifications',
+  'privacy',
+  'offline',
+  'appearance',
+  'festivals',
+  'help',
+  'danger',
+]);
+// How far below the viewport a section starts to mount, so it is ready before the user scrolls to it.
+const LAZY_MARGIN = '600px 0px';
+const LAZY_PLACEHOLDER_HEIGHT = 160;
+
+/**
+ * Mounts its children when they come within LAZY_MARGIN of the viewport, or at once for `eager` (a deep-link target,
+ * or every section after a rail jump) and when IntersectionObserver is missing. An empty box holds a height until then.
+ * It adds no wrapper after mounting, so the children stay direct children of the section.
+ */
+function LazyMount({ eager, children }: { eager: boolean; children: React.ReactNode }) {
+  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
+  const holder = useRef<HTMLDivElement>(null);
+  const mounted = eager || near;
+  useEffect(() => {
+    const el = holder.current;
+    if (mounted || !el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setNear(true);
+      },
+      { rootMargin: LAZY_MARGIN },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mounted]);
+  if (!mounted) return <div ref={holder} aria-hidden="true" style={{ minHeight: LAZY_PLACEHOLDER_HEIGHT }} />;
+  return <>{children}</>;
 }
 
 type RailSection = { id: string; label: string };
@@ -290,12 +353,13 @@ function useActiveSection(ids: string[]) {
   return active;
 }
 
-function SectionRail({ sections }: { sections: readonly RailSection[] }) {
+function SectionRail({ sections, onBeforeJump }: { sections: readonly RailSection[]; onBeforeJump: () => void }) {
   const active = useActiveSection(sections.map((s) => s.id));
   const jump = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
     // Close the <lg menu first so its height is gone before the scroll lands.
     e.currentTarget.closest('details')?.removeAttribute('open');
+    onBeforeJump();
     const el = document.getElementById(id);
     el?.scrollIntoView();
     el?.focus({ preventScroll: true });
