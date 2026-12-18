@@ -25,6 +25,27 @@ export function artistKey(set: Pick<FestivalSet, 'artist' | 'artists'>, b2bSepar
   return names.map(normName).filter(Boolean).join('|');
 }
 
+// One pass over the sets per array and separator, so a lookup no longer re-keys every set of the festival.
+const actIndexCache = new WeakMap<readonly FestivalSet[], Map<string, Map<string, FestivalSet[]>>>();
+function setsOfAct(sets: readonly FestivalSet[], key: string, b2bSeparator?: string): readonly FestivalSet[] {
+  let bySeparator = actIndexCache.get(sets);
+  if (!bySeparator) actIndexCache.set(sets, (bySeparator = new Map()));
+  const sepKey = b2bSeparator ?? '';
+  let index = bySeparator.get(sepKey);
+  if (!index) {
+    index = new Map();
+    for (const s of sets) {
+      const k = artistKey(s, b2bSeparator);
+      if (!k) continue;
+      const bucket = index.get(k);
+      if (bucket) bucket.push(s);
+      else index.set(k, [s]);
+    }
+    bySeparator.set(sepKey, index);
+  }
+  return index.get(key) ?? [];
+}
+
 export interface AlsoPlaysSlot {
   set: FestivalSet;
   /** 'Sat 9:00 PM', or 'Sat, time TBA' with no start time. */
@@ -42,9 +63,9 @@ export function alsoPlaysSlots(
   const key = artistKey(set, o.b2bSeparator);
   if (!key) return [];
   const found: Array<{ slot: AlsoPlaysSlot; dayIndex: number; startMs: number }> = [];
-  for (const s of sets) {
+  for (const s of setsOfAct(sets, key, o.b2bSeparator)) {
     if (s.id === set.id || s.festivalId !== set.festivalId) continue;
-    if (!isSetScheduled(s, o.days) || artistKey(s, o.b2bSeparator) !== key) continue;
+    if (!isSetScheduled(s, o.days)) continue;
     const bounds = getSetTimeBounds(s, o.days, o.timeZone);
     if (bounds && bounds.endMs <= o.nowMs) continue;
     const dayIndex = s.dayIndex as number;
