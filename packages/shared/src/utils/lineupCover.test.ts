@@ -37,6 +37,33 @@ describe('coverLineup (shared fixture)', () => {
   }
 });
 
+describe('coverLineup fast path and key reuse', () => {
+  const entry = (id: string, ...names: string[]): LineupEntry =>
+    ({ id, artists: names.map((name) => ({ name })), announcedAt: '2027-01-01' }) as LineupEntry;
+
+  it('returns an empty cover for an empty lineup, whatever the days hold', () => {
+    expect(coverLineup([], [{ sets: [{ id: 's1', artist: 'Kai' }] }], 'b2b')).toEqual({});
+  });
+
+  it('keys one set object per separator, so a different separator re-splits the flat name', () => {
+    const day = { sets: [{ id: 's1', artist: 'Kai vs Mira' }] };
+    const lineup = [entry('e1', 'Kai', 'Mira')];
+    expect(coverLineup(lineup, [day], 'vs').e1!.state).toBe('scheduled');
+    expect(coverLineup(lineup, [day], 'b2b').e1!.state).toBe('announced');
+    expect(coverLineup(lineup, [day], 'vs').e1!.state).toBe('scheduled');
+  });
+
+  it('keys a replaced set again, as the editors replace a set when its name changes', () => {
+    const lineup = [entry('e1', 'Kai'), entry('e2', 'Mira')];
+    const before = { id: 's1', artist: 'Kai' };
+    expect(coverLineup(lineup, [{ sets: [before] }], 'b2b').e1!.setIds).toEqual(['s1']);
+    const after = { ...before, artist: 'Mira' };
+    const cover = coverLineup(lineup, [{ sets: [after] }], 'b2b');
+    expect(cover.e1!.state).toBe('announced');
+    expect(cover.e2!.setIds).toEqual(['s1']);
+  });
+});
+
 describe('entryDayIndex', () => {
   const days = [{ date: '2027-02-06' }, { date: '2027-02-05' }];
   it('follows the date when days are reordered, and gives -1 when the day is gone', () => {
