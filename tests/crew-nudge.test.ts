@@ -247,7 +247,9 @@ describe('notifications/send: crew_nudge', () => {
     });
     return svc.send({ userId: 'u1', type, title: 'Crew', body: 'testuser is looking for you.', data: {} });
   }
-  const QUIET = { dndStart: '00:00', dndEnd: '23:59' };
+  // A fixed window always leaves one minute uncovered, so centre it on the current UTC time.
+  const hhmmUtc = (offsetMin: number) => new Date(Date.now() + offsetMin * 60_000).toISOString().slice(11, 16);
+  const QUIET = { dndStart: hhmmUtc(-60), dndEnd: hhmmUtc(60), dndTimeZone: 'UTC' };
 
   test('is an allowed type and delivers when nudges are on', async () => {
     const { ALLOWED_NOTIFICATION_TYPES } = await import('../lib/notifications/payload.js');
