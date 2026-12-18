@@ -5,7 +5,7 @@ import { mapErrorToUserMessage } from '../services/errors';
 import { festivalArchivedError, onFestivalArchivedConflict } from '../services/festivalArchive';
 import { isFestivalArchived } from '../utils/festivalArchive';
 import { extractRealId, isOffline, registerCreateReconciler } from '../services/offlineQueue';
-import { bulkPickClientId, changedPickDeltas, pickDeltaBody } from '../services/pickDeltas';
+import { bulkPickClientId, changedPickDeltas, pickDeltaBody, registerLocalPicks } from '../services/pickDeltas';
 import { getStorage } from '../platform/storage';
 import { useAuthStore } from './authStore';
 
@@ -890,7 +890,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         `/profiles/${currentProfile.id}`,
         // A null delta removes the pick outright, so the server's guard on converted picks (which
         // reads whole-map writes) does not apply.
-        pickDeltaBody({ [request.setId]: request.priority ?? null }, mergedPicks),
+        pickDeltaBody({ [request.setId]: request.priority ?? null }),
         `pick-${currentProfile.id}-${request.setId}`,
       );
       swapPickSync(get, set, request.setId, syncEntry, outcome === 'queued' ? { ...syncEntry, state: 'queued' } : undefined);
@@ -970,7 +970,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         get,
         set,
         `/profiles/${currentProfile.id}`,
-        pickDeltaBody(changedPickDeltas(basePicks, mergedPicks), mergedPicks),
+        pickDeltaBody(changedPickDeltas(basePicks, mergedPicks)),
         bulkPickClientId(currentProfile.id),
       );
       return changed;
@@ -1019,7 +1019,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         get,
         set,
         `/profiles/${currentProfile.id}`,
-        pickDeltaBody({ [setId]: null }, mergedPicks),
+        pickDeltaBody({ [setId]: null }),
         `pick-${currentProfile.id}-${setId}`,
       );
       swapPickSync(get, set, setId, syncEntry, outcome === 'queued' ? { ...syncEntry, state: 'queued' } : undefined);
@@ -1167,7 +1167,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         get,
         set,
         `/profiles/${currentProfile.id}`,
-        pickDeltaBody(deltas, mergedPicks),
+        pickDeltaBody(deltas),
         bulkPickClientId(currentProfile.id),
       );
     } catch (err) {
@@ -1321,7 +1321,9 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
           if (added > 0) {
             await api.put(
               `/profiles/${profile.id}`,
-              pickDeltaBody(changedPickDeltas(profile.picks ?? {}, merged), merged),
+              // This profile may not be the current one, so the old-server fallback cannot read its
+              // picks from the store: carry the whole map in the body (a one-off write at sign-in).
+              { ...pickDeltaBody(changedPickDeltas(profile.picks ?? {}, merged)), legacyPicks: merged },
               { clientId: `guest-merge-${profile.id}`, offlineLabel: 'Update picks' },
             );
           }
@@ -1467,6 +1469,12 @@ useUIStore.subscribe((state, prev) => {
   const { pickSync } = useFestivalDataStore.getState();
   const next = Object.fromEntries(Object.entries(pickSync).filter(([, entry]) => entry.state !== 'queued'));
   useFestivalDataStore.setState({ pickSync: next, lastSavedAt: Date.now() });
+});
+
+// The old-server fallback in api.ts uses these picks as its base when the queued body has no legacyPicks, then applies the write's own deltas.
+registerLocalPicks((profileId) => {
+  const profile = useFestivalDataStore.getState().currentProfile;
+  return profile?.id === profileId ? profile.picks : null;
 });
 
 // Swap the offline join's placeholder for the real profile when the queued POST /profiles replays.

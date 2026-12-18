@@ -382,10 +382,11 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
         const refused = error.details?.festivalId;
         noticeFestivalArchived(typeof refused === 'string' ? refused : undefined);
       }
-      // A server that predates pick deltas rejects the write. Resend it as the whole-map write it
-      // replaces. The retry needs a new Idempotency-Key: the server cached the 400 under the old one.
-      const legacyBody = method === 'PUT' || method === 'PATCH' ? legacyPickBody(options.body, error) : null;
-      if (legacyBody && path.startsWith('/profiles/')) {
+      // A server that predates pick deltas rejects the write. Resend it once as a whole-map write: the
+      // body's legacyPicks or the local picks, plus this write's deltas. The retry needs a new Idempotency-Key: the server cached the 400 under the old
+      // one. The key is derived, not random, so a replay that falls back again dedups on the server.
+      const legacyBody = method === 'PUT' || method === 'PATCH' ? legacyPickBody(path, options.body, error) : null;
+      if (legacyBody) {
         const sent = options.headers || {};
         const keyName = Object.keys(sent).find((k) => k.toLowerCase() === 'idempotency-key');
         const retryHeaders = keyName ? { ...sent, [keyName]: `${sent[keyName]}:legacy` } : sent;

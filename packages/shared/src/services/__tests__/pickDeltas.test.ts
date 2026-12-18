@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { api } from '../api';
 import { drainQueue, type QueuedMutation } from '../offlineQueue';
-import { bulkPickClientId, changedPickDeltas, legacyPickBody, pickDeltaBody } from '../pickDeltas';
+import { bulkPickClientId, changedPickDeltas, legacyPickBody, pickDeltaBody, registerLocalPicks } from '../pickDeltas';
 import { useUIStore } from '../../stores/uiStore';
 import { getStorage } from '../../platform/storage';
 
@@ -9,15 +9,12 @@ const QUEUE_KEY = 'festie-offline-queue';
 const FAILED_KEY = 'festie-offline-failed';
 
 describe('pick delta helpers', () => {
-  it('builds a body with the deltas and the whole-map fallback', () => {
-    expect(pickDeltaBody({ s1: 'must', s2: null }, { s1: 'must' })).toEqual({
-      pickDeltas: { s1: 'must', s2: null },
-      legacyPicks: { s1: 'must' },
-    });
+  it('builds a body with only the deltas, never the whole map', () => {
+    expect(pickDeltaBody({ s1: 'must', s2: null })).toEqual({ pickDeltas: { s1: 'must', s2: null } });
   });
 
   it('refuses an empty delta, which the server would reject as a validation error', () => {
-    expect(() => pickDeltaBody({}, { s1: 'must' })).toThrow('at least one set');
+    expect(() => pickDeltaBody({})).toThrow('at least one set');
   });
 
   it('diffs only the sets whose pick changed, and never emits a removal', () => {
@@ -32,24 +29,60 @@ describe('pick delta helpers', () => {
   });
 
   describe('legacyPickBody', () => {
-    const body = pickDeltaBody({ s1: 'must' }, { s1: 'must', s2: 'maybe' });
+    const body = pickDeltaBody({ s1: 'must' });
     const oldServer = { status: 400, code: 'VALIDATION_ERROR', message: 'At least one field required' };
-    it('returns the whole-map body for the old-server rejection', () => {
-      expect(legacyPickBody(body, oldServer)).toEqual({ picks: { s1: 'must', s2: 'maybe' } });
+    afterEach(() => registerLocalPicks(null));
+
+    it('builds the whole map from the local picks of the profile the path names', () => {
+      registerLocalPicks((id) => (id === 'p1' ? { s1: 'must', s2: 'maybe' } : null));
+      expect(legacyPickBody('/profiles/p1', body, oldServer)).toEqual({ picks: { s1: 'must', s2: 'maybe' } });
+      expect(legacyPickBody('/profiles/p2', body, oldServer)).toBeNull();
+    });
+    it('resends an empty map when the local profile has no picks left', () => {
+      registerLocalPicks(() => ({}));
+      expect(legacyPickBody('/profiles/p1', pickDeltaBody({ s1: null }), oldServer)).toEqual({ picks: {} });
+    });
+    it('applies the entry delta over a local map that lacks its set, so the pick is not dropped', () => {
+      registerLocalPicks(() => ({ s1: 'must' }));
+      expect(legacyPickBody('/profiles/p1', pickDeltaBody({ s2: 'maybe' }), oldServer)).toEqual({ picks: { s1: 'must', s2: 'maybe' } });
+      registerLocalPicks(() => ({}));
+      expect(legacyPickBody('/profiles/p1', pickDeltaBody({ s2: 'maybe' }), oldServer)).toEqual({ picks: { s2: 'maybe' } });
+    });
+    it('applies a null delta over a local map that still holds the set', () => {
+      registerLocalPicks(() => ({ s1: 'must', s2: 'maybe' }));
+      expect(legacyPickBody('/profiles/p1', pickDeltaBody({ s2: null }), oldServer)).toEqual({ picks: { s1: 'must' } });
+    });
+    it('prefers a legacyPicks map in the body (older app versions, guest merge) over the local map', () => {
+      const old = { pickDeltas: { s1: 'must' }, legacyPicks: { s1: 'must', s3: 'maybe' } };
+      expect(legacyPickBody('/profiles/p1', old, oldServer)).toEqual({ picks: { s1: 'must', s3: 'maybe' } });
+      registerLocalPicks(() => ({}));
+      expect(legacyPickBody('/profiles/p1', old, oldServer)).toEqual({ picks: { s1: 'must', s3: 'maybe' } });
+    });
+    it('keeps the account and guest picks when the store holds a stale pre-merge profile', () => {
+      // The server profile had a1; the store has not seen it yet. A local-first base would erase a1.
+      registerLocalPicks(() => ({}));
+      const guestMerge = { ...pickDeltaBody({ g1: 'maybe', g2: 'must' }), legacyPicks: { a1: 'must', g1: 'maybe', g2: 'must' } };
+      expect(legacyPickBody('/profiles/p1', guestMerge, oldServer)).toEqual({ picks: { a1: 'must', g1: 'maybe', g2: 'must' } });
+    });
+    it('returns null when no whole map is known, so the 400 surfaces', () => {
+      expect(legacyPickBody('/profiles/p1', body, oldServer)).toBeNull();
     });
     it('returns null for a validation error from a server that knows deltas', () => {
+      registerLocalPicks(() => ({ s1: 'must' }));
       expect(
-        legacyPickBody(body, { status: 400, code: 'VALIDATION_ERROR', message: 'pickDeltas: pickDeltas needs at least one set' }),
+        legacyPickBody('/profiles/p1', body, { status: 400, code: 'VALIDATION_ERROR', message: 'pickDeltas: pickDeltas needs at least one set' }),
       ).toBeNull();
-      expect(legacyPickBody(body, { status: 400, code: 'VALIDATION_ERROR' })).toBeNull();
+      expect(legacyPickBody('/profiles/p1', body, { status: 400, code: 'VALIDATION_ERROR' })).toBeNull();
     });
-    it('returns null for other failures and for bodies that are not delta writes', () => {
-      expect(legacyPickBody(body, { status: 400, code: 'INVALID_INPUT' })).toBeNull();
-      expect(legacyPickBody(body, { status: 409, code: 'VERSION_MISMATCH' })).toBeNull();
-      expect(legacyPickBody(body, { status: 500 })).toBeNull();
-      expect(legacyPickBody({ picks: {} }, oldServer)).toBeNull();
-      expect(legacyPickBody({ pickDeltas: { s1: 'must' } }, oldServer)).toBeNull();
-      expect(legacyPickBody(undefined, oldServer)).toBeNull();
+    it('returns null for other failures, other paths and bodies that are not delta writes', () => {
+      registerLocalPicks(() => ({ s1: 'must' }));
+      expect(legacyPickBody('/profiles/p1', body, { status: 400, code: 'INVALID_INPUT' })).toBeNull();
+      expect(legacyPickBody('/profiles/p1', body, { status: 409, code: 'VERSION_MISMATCH' })).toBeNull();
+      expect(legacyPickBody('/profiles/p1', body, { status: 500 })).toBeNull();
+      expect(legacyPickBody('/profiles/p1', { picks: {} }, oldServer)).toBeNull();
+      expect(legacyPickBody('/profiles/p1', undefined, oldServer)).toBeNull();
+      expect(legacyPickBody('/profiles/p1/reminders', body, oldServer)).toBeNull();
+      expect(legacyPickBody('/crews/c1/status', { ...body, legacyPicks: { s1: 'must' } }, oldServer)).toBeNull();
     });
   });
 });
@@ -83,15 +116,17 @@ describe('pick delta writes through api and the offline queue', () => {
     useUIStore.setState({ offlineMode: false, pendingSync: 0, failedSync: [] });
     fetchSpy = vi.fn(async () => reply(200));
     vi.stubGlobal('fetch', fetchSpy);
+    registerLocalPicks((id) => (id === 'p1' ? { s1: 'must', s2: 'maybe' } : null));
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    registerLocalPicks(null);
   });
 
   const queueOffline = async () => {
     useUIStore.setState({ offlineMode: true });
-    await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }, { s1: 'must' }), { clientId: 'pick-p1-s1' });
-    await api.put('/profiles/p1', pickDeltaBody({ s2: null }, { s1: 'must' }), { clientId: 'pick-p1-s2' });
+    await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }), { clientId: 'pick-p1-s1' });
+    await api.put('/profiles/p1', pickDeltaBody({ s2: null }), { clientId: 'pick-p1-s2' });
     useUIStore.setState({ offlineMode: false });
   };
 
@@ -99,15 +134,15 @@ describe('pick delta writes through api and the offline queue', () => {
     await queueOffline();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(queued().map((q) => q.body)).toEqual([
-      { pickDeltas: { s1: 'must' }, legacyPicks: { s1: 'must' } },
-      { pickDeltas: { s2: null }, legacyPicks: { s1: 'must' } },
+      { pickDeltas: { s1: 'must' } },
+      { pickDeltas: { s2: null } },
     ]);
 
     await drainQueue();
 
     expect(sent().map((s) => s.body)).toEqual([
-      { pickDeltas: { s1: 'must' }, legacyPicks: { s1: 'must' } },
-      { pickDeltas: { s2: null }, legacyPicks: { s1: 'must' } },
+      { pickDeltas: { s1: 'must' } },
+      { pickDeltas: { s2: null } },
     ]);
     expect(queued()).toEqual([]);
     expect(useUIStore.getState().failedSync).toEqual([]);
@@ -115,8 +150,8 @@ describe('pick delta writes through api and the offline queue', () => {
 
   it('coalesces repeated offline toggles of one set into the latest delta', async () => {
     useUIStore.setState({ offlineMode: true });
-    await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }, { s1: 'must' }), { clientId: 'pick-p1-s1' });
-    await api.put('/profiles/p1', pickDeltaBody({ s1: null }, {}), { clientId: 'pick-p1-s1' });
+    await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }), { clientId: 'pick-p1-s1' });
+    await api.put('/profiles/p1', pickDeltaBody({ s1: null }), { clientId: 'pick-p1-s1' });
     expect(queued()).toHaveLength(1);
     expect(queued()[0]!.body).toMatchObject({ pickDeltas: { s1: null } });
   });
@@ -139,9 +174,9 @@ describe('pick delta writes through api and the offline queue', () => {
     let now = 1_000;
     vi.spyOn(Date, 'now').mockImplementation(() => (now += 10));
     useUIStore.setState({ offlineMode: true });
-    await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }, { s1: 'must' }), { clientId: 'pick-p1-s1' });
-    await api.put('/profiles/p1', pickDeltaBody({ s1: null }, {}), { clientId: bulkPickClientId('p1') });
-    await api.put('/profiles/p1', pickDeltaBody({ s1: 'maybe' }, { s1: 'maybe' }), { clientId: 'pick-p1-s1' });
+    await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }), { clientId: 'pick-p1-s1' });
+    await api.put('/profiles/p1', pickDeltaBody({ s1: null }), { clientId: bulkPickClientId('p1') });
+    await api.put('/profiles/p1', pickDeltaBody({ s1: 'maybe' }), { clientId: 'pick-p1-s1' });
     useUIStore.setState({ offlineMode: false });
 
     await drainQueue();
@@ -164,13 +199,13 @@ describe('pick delta writes through api and the offline queue', () => {
     it('resends an online delta write as the whole map under a fresh Idempotency-Key', async () => {
       fetchSpy.mockResolvedValueOnce(OLD_SERVER);
 
-      await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }, { s1: 'must', s2: 'maybe' }), {
+      await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }), {
         clientId: 'pick-p1-s1',
         headers: { 'Idempotency-Key': 'k1' },
       });
 
       expect(sent()).toEqual([
-        { url: expect.stringContaining('/profiles/p1'), body: { pickDeltas: { s1: 'must' }, legacyPicks: { s1: 'must', s2: 'maybe' } }, key: 'k1' },
+        { url: expect.stringContaining('/profiles/p1'), body: { pickDeltas: { s1: 'must' } }, key: 'k1' },
         { url: expect.stringContaining('/profiles/p1'), body: { picks: { s1: 'must', s2: 'maybe' } }, key: 'k1:legacy' },
       ]);
     });
@@ -181,7 +216,11 @@ describe('pick delta writes through api and the offline queue', () => {
 
       await drainQueue();
 
-      expect(sent().map((s) => Object.keys(s.body))).toEqual([['pickDeltas', 'legacyPicks'], ['picks'], ['pickDeltas', 'legacyPicks'], ['picks']]);
+      expect(sent().map((s) => Object.keys(s.body))).toEqual([['pickDeltas'], ['picks'], ['pickDeltas'], ['picks']]);
+      const [first, firstLegacy, second, secondLegacy] = sent();
+      expect(firstLegacy!.key).toBe(`${first!.key}:legacy`);
+      expect(secondLegacy!.key).toBe(`${second!.key}:legacy`);
+      expect(first!.key).not.toBe(second!.key);
       expect(queued()).toEqual([]);
       expect(useUIStore.getState().failedSync).toEqual([]);
     });
@@ -189,26 +228,111 @@ describe('pick delta writes through api and the offline queue', () => {
     it('queues the whole-map resend when the network drops during it', async () => {
       fetchSpy.mockResolvedValueOnce(OLD_SERVER).mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
-      await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }, { s1: 'must', s2: 'maybe' }), { clientId: 'pick-p1-s1' });
+      await api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }), { clientId: 'pick-p1-s1' });
 
       expect(queued().map((q) => q.body)).toEqual([{ picks: { s1: 'must', s2: 'maybe' } }]);
     });
 
     it('does not resend a whole map after any other 400, and does not loop on a rejected resend', async () => {
       fetchSpy.mockResolvedValueOnce(reply(400, { code: 'INVALID_INPUT', message: 'Too many picks' }));
-      await expect(api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }, { s1: 'must' }))).rejects.toMatchObject({ status: 400 });
+      await expect(api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }))).rejects.toMatchObject({ status: 400 });
       expect(fetchSpy).toHaveBeenCalledTimes(1);
 
       fetchSpy.mockResolvedValue(OLD_SERVER);
-      await expect(api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }, { s1: 'must' }))).rejects.toMatchObject({ status: 400 });
+      await expect(api.put('/profiles/p1', pickDeltaBody({ s1: 'must' }))).rejects.toMatchObject({ status: 400 });
       expect(fetchSpy).toHaveBeenCalledTimes(3);
     });
 
     it('leaves a whole-map write and other paths alone', async () => {
       fetchSpy.mockResolvedValue(OLD_SERVER);
       await expect(api.put('/profiles/p1', { picks: { s1: 'must' } })).rejects.toMatchObject({ status: 400 });
-      await expect(api.put('/crews/c1/status', pickDeltaBody({ s1: 'must' }, { s1: 'must' }))).rejects.toMatchObject({ status: 400 });
+      await expect(api.put('/crews/c1/status', pickDeltaBody({ s1: 'must' }))).rejects.toMatchObject({ status: 400 });
       expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('builds the whole map from local picks at resend time, not at enqueue time', async () => {
+      await queueOffline();
+      registerLocalPicks((id) => (id === 'p1' ? { s1: 'must', s4: 'must' } : null));
+      fetchSpy.mockResolvedValueOnce(OLD_SERVER);
+
+      await drainQueue();
+
+      expect(sent()[1]!.body).toEqual({ picks: { s1: 'must', s4: 'must' } });
+      expect(queued()).toEqual([]);
+    });
+
+    it('still falls back for an entry an older app version queued with legacyPicks', async () => {
+      registerLocalPicks(null);
+      const entry = {
+        clientId: 'pick-p1-s1',
+        url: '/profiles/p1',
+        method: 'PUT',
+        body: { pickDeltas: { s1: 'must' }, legacyPicks: { s1: 'must', s9: 'maybe' } },
+        createdAt: Date.now(),
+        idempotencyKey: 'old-k',
+      };
+      getStorage().setItem(QUEUE_KEY, JSON.stringify([entry]));
+      fetchSpy.mockResolvedValueOnce(OLD_SERVER);
+
+      await drainQueue();
+
+      expect(sent()[1]).toMatchObject({ body: { picks: { s1: 'must', s9: 'maybe' } }, key: 'old-k:legacy' });
+      expect(queued()).toEqual([]);
+    });
+
+    it('surfaces the write in failedSync when no whole map is known, after one send', async () => {
+      await queueOffline();
+      registerLocalPicks(null);
+      fetchSpy.mockResolvedValue(OLD_SERVER);
+
+      await drainQueue();
+
+      expect(sent().map((s) => Object.keys(s.body))).toEqual([['pickDeltas'], ['pickDeltas']]);
+      expect(queued()).toEqual([]);
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['pick-p1-s1', 'pick-p1-s2']);
+    });
+
+    it('applies a fallback once when its response is lost and the replay falls back again', async () => {
+      // A server without deltas behind the idempotency middleware: any <500 answer is cached per key.
+      const cache = new Map<string, Response>();
+      const applied: unknown[] = [];
+      let dropNextApplyResponse = true;
+      fetchSpy.mockImplementation(async (_url: string, init: { body: string; headers: Record<string, string> }) => {
+        const key = init.headers['Idempotency-Key']!;
+        const hit = cache.get(key);
+        if (hit) return hit;
+        const body = JSON.parse(init.body) as { picks?: unknown };
+        if (!body.picks) {
+          cache.set(key, OLD_SERVER);
+          return OLD_SERVER;
+        }
+        applied.push(body.picks);
+        cache.set(key, reply(200));
+        if (dropNextApplyResponse) {
+          dropNextApplyResponse = false;
+          throw new TypeError('Failed to fetch');
+        }
+        return reply(200);
+      });
+      await queueOffline();
+
+      await drainQueue();
+      expect(queued()).toHaveLength(2);
+      useUIStore.setState({ offlineMode: false });
+      await drainQueue();
+
+      // Entry 1 applied once (its lost response replays from cache), then entry 2, in queue order.
+      expect(applied).toHaveLength(2);
+      expect(sent().map((s) => s.key)).toEqual([
+        sent()[0]!.key,
+        `${sent()[0]!.key}:legacy`,
+        sent()[0]!.key,
+        `${sent()[0]!.key}:legacy`,
+        sent()[4]!.key,
+        `${sent()[4]!.key}:legacy`,
+      ]);
+      expect(queued()).toEqual([]);
+      expect(useUIStore.getState().failedSync).toEqual([]);
     });
   });
 });
