@@ -15,6 +15,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles, useTokens } from '../hooks/useTokens';
 import { ModalToastHost } from './Toaster';
 import KeyboardAvoidingRoot from './KeyboardAvoidingRoot';
+import AppPressable from './AppPressable';
 
 interface SheetShellProps {
   visible: boolean;
@@ -80,7 +81,7 @@ export default function SheetShell({
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
       >
-        <Pressable
+        <AppPressable
           style={styles.grabberHit}
           onPress={onClose}
           hitSlop={t.spacing[2]}
@@ -88,7 +89,7 @@ export default function SheetShell({
           accessibilityLabel={backdropLabel}
         >
           <View style={styles.grabber} />
-        </Pressable>
+        </AppPressable>
         {children}
       </Animated.View>
     </>

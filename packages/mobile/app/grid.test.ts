@@ -20,6 +20,10 @@ describe('mobile Grid screen', () => {
       expect(src).toContain(needle);
     }
   });
+  it('gives the set cell a pressed state and keeps hold-to-pick on it', () => {
+    expect(src).toMatch(/<AppPressable\s+key=\{set\.id\}[\s\S]*?\{\.\.\.holdToPick\(set\.id, pick\)\}/);
+    expect(src).not.toMatch(/<Pressable\b/);
+  });
   it('counts and clears the genre filter in the results row', () => {
     expect(src).toMatch(/const clearAllFilters = \(\) => \{[^}]*setActiveGenres\(\[\]\)/);
     expect(src).toContain('activeGenreCount: activeGenres.length');
