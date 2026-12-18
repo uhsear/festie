@@ -6,7 +6,10 @@
   var connection = navigator.connection;
   if (connection && (connection.saveData || connection.effectiveType === 'slow-2g' || connection.effectiveType === '2g')) return;
   var script = document.currentScript;
-  var hrefs = ((script && script.getAttribute('data-warm')) || '').split(' ').filter(Boolean);
+  var hrefs = ((script && script.getAttribute('data-warm')) || '').split(' ').filter(function (href) {
+    // Same-origin script paths only, whatever the attribute holds.
+    return /^\/(?!\/)[\w.\/-]+\.js$/.test(href);
+  });
   if (!hrefs.length) return;
 
   function preload() {

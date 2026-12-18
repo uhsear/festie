@@ -252,16 +252,16 @@ function festivalPageRef(ref: unknown, fallback = 'festival-page'): string {
 }
 
 // A script or link tag's attribute, for the double-quoted markup Vite writes.
-const tagAttr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+const tagAttr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag)?.[1];
 // A same-origin script path. Anything else in the shell is skipped, so the list never names another origin.
 const WARM_PATH_RE = /^\/(?!\/)[\w./-]+\.js$/;
 
 /** The SPA first-paint JS in a shell file: the module entry script, then every modulepreload. */
 export function parseSpaWarmList(indexHtml: string): string[] {
   const hrefs: string[] = [];
-  for (const [tag, name] of indexHtml.matchAll(/<(script|link)\b[^>]*>/g)) {
-    const isEntry = name === 'script' && tagAttr(tag, 'type') === 'module';
-    const isPreload = name === 'link' && tagAttr(tag, 'rel') === 'modulepreload';
+  for (const [tag, name] of indexHtml.matchAll(/<(script|link)\b[^>]*>/gi)) {
+    const isEntry = name!.toLowerCase() === 'script' && tagAttr(tag, 'type') === 'module';
+    const isPreload = name!.toLowerCase() === 'link' && tagAttr(tag, 'rel') === 'modulepreload';
     const href = tagAttr(tag, isEntry ? 'src' : 'href');
     if ((isEntry || isPreload) && href && WARM_PATH_RE.test(href) && !hrefs.includes(href)) hrefs.push(href);
   }

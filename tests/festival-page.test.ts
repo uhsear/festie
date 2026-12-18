@@ -775,5 +775,5 @@ describe('festival page: SPA warm-up', () => {
 
 // The CSP is script-src 'self' plus the theme hash: every script must be same-origin external, the theme tag or JSON-LD data.
 function scriptsAllowedByCsp(html: string): boolean {
-  return (html.match(/<script\b[^>]*>/g) ?? []).every((tag) => /\bsrc="\//.test(tag) || tag === '<script>' || tag.includes('ld+json'));
+  return (html.match(/<script\b[^>]*>/gi) ?? []).every((tag) => /\bsrc="\//.test(tag) || tag === '<script>' || tag.includes('ld+json'));
 }
