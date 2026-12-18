@@ -51,13 +51,21 @@ export function useOfflineQueueBridge(): OfflineQueueBridge {
       if (m === 'DELETE') return api.delete(url, opts);
       return api.post(url, init.body, opts);
     };
-    // Clear "Not sent yet" rows as soon as the write lands, not at the next refetch.
-    const onSent = ({ url }: { url: string; method: string }) => {
-      for (const queryKey of queryKeysForSentUrl(url)) void queryClient.invalidateQueries({ queryKey });
-    };
     return {
       queueMutation: queueMutation as (args: unknown) => Promise<unknown>,
-      processQueue: () => processQueue(adapter, undefined, onSent),
+      // Clear "Not sent yet" rows once per drain, not once per write: N queued expenses
+      // would otherwise start up to 3N refetches. The finally keeps a failed drain honest.
+      processQueue: async () => {
+        const sentKeys = new Map<string, QueryKey>();
+        const onSent = ({ url }: { url: string; method: string }) => {
+          for (const queryKey of queryKeysForSentUrl(url)) sentKeys.set(JSON.stringify(queryKey), queryKey);
+        };
+        try {
+          return await processQueue(adapter, undefined, onSent);
+        } finally {
+          for (const queryKey of sentKeys.values()) void queryClient.invalidateQueries({ queryKey });
+        }
+      },
     };
   }, [queueMutation, processQueue, queryClient]);
 
