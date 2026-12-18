@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useOfflineDownload } from './useOfflineDownload';
+import { prefetchSmallImage } from '../lib/spotifyImage';
 
 const h = vi.hoisted(() => ({
   removeBasemap: vi.fn(async (_url: string) => true),
@@ -87,7 +88,7 @@ describe('useOfflineDownload', () => {
     await act(async () => {
       await result.current.download();
     });
-    expect(h.downloadForOffline).toHaveBeenCalledWith('f1', 'crew-1');
+    expect(h.downloadForOffline).toHaveBeenCalledWith('f1', 'crew-1', { prefetchImage: prefetchSmallImage });
     expect(result.current.summary.overall).toBe('ready');
   });
 
@@ -141,7 +142,7 @@ describe('useOfflineDownload', () => {
     await act(async () => {
       await result.current.download();
     });
-    expect(h.downloadForOffline).toHaveBeenCalledWith('f1', undefined);
+    expect(h.downloadForOffline).toHaveBeenCalledWith('f1', undefined, { prefetchImage: prefetchSmallImage });
   });
 
   it('removeMap deletes the festival archive by its URL and flags a cached map as ready', async () => {

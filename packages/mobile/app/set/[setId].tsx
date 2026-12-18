@@ -64,12 +64,12 @@ import {
   NOTE_MAX_LENGTH,
   classifySetLinkError,
   type ReminderPermission,
-  spotifySmallImage,
 } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
 import { useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { setReturnTo } from '../../lib/returnTo';
 import { safeStageColor } from '../../lib/stageColor';
+import { spotifySmallImage } from '../../lib/spotifyImage';
 import { priorityColor } from '../../lib/priorityColor';
 import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY, SPOTIFY_LINK_COPY, ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS, priorityIconName } from '../../lib/prioritySymbol';

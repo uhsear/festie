@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { read } from './read-source';
 
-// The render sites and the offline prefetch (collectArtUrls) must request the same small
+// The render sites and the offline prefetch (the useOfflineDownload hook) must request the same small
 // Spotify variant, and each retries the original URL once if the variant fails.
 describe('artist photo small variant', () => {
   it('Avatar requests the small variant and retries the original once', () => {
@@ -16,6 +16,10 @@ describe('artist photo small variant', () => {
     expect(src).toContain('spotifySmallImage(artistPhoto)');
     expect(src).toContain('source={{ uri: artistPhotoSrc }}');
     expect(src).toContain('artistPhotoSrc !== artistPhoto && setFullArtistPhoto(artistPhoto)');
+  });
+
+  it('the offline download prefetches the same small variant the screens render', () => {
+    expect(read('hooks/useOfflineDownload.ts')).toContain('{ prefetchImage: prefetchSmallImage }');
   });
 
   it('the artist sheet draws its photos through Avatar', () => {

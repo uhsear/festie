@@ -3,9 +3,10 @@ import { View, Text, Image } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { AVATAR_SIZE_PX } from '@festie/shared/constants';
 import { durationCelebration } from '@festie/shared/tokens';
-import { avatarInk, getAvatarColor, getInitials, normalizeIdentityName, spotifySmallImage } from '@festie/shared/utils';
+import { avatarInk, getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { spotifySmallImage } from '../lib/spotifyImage';
 
 /** Avatar diameters (px), shared with the web Avatar; lg is the Account identity card. */
 const SIZE_PX = AVATAR_SIZE_PX;

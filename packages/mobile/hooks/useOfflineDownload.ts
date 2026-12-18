@@ -11,6 +11,7 @@ import {
   extractSiteplan,
   headContentLength,
 } from '@festie/shared/utils';
+import { prefetchSmallImage } from '../lib/spotifyImage';
 import { forgetMapOutcome, getMapOutcome, setMapOutcome, subscribeMapOutcome, type MapOutcome } from '../lib/offlineMapOutcome';
 import {
   basemapCacheInfo,
@@ -178,7 +179,7 @@ export function useOfflineDownload(festivalId: string) {
   const removeMap = useCallback(() => removeOfflineMap(mapUrl, siteplanUrl), [mapUrl, siteplanUrl]);
 
   const download = useCallback(() => {
-    void downloadForOffline(festivalId, activeCrewId ?? undefined);
+    void downloadForOffline(festivalId, activeCrewId ?? undefined, { prefetchImage: prefetchSmallImage });
     void downloadMap();
   }, [downloadForOffline, downloadMap, festivalId, activeCrewId]);
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Artist, FestivalSet } from '@festie/shared/types';
-import { spotifySmallImage } from '@festie/shared/utils';
 import ArtistName from './ArtistName';
+import { spotifySmallImage } from '../../lib/spotifyImage';
 
 interface Props {
   artistName: string;
