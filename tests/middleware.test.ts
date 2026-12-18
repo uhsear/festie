@@ -22,6 +22,8 @@ import { configureMiddleware, createIdempotencyMiddleware } from '../lib/middlew
 import { sendError, ErrorCodes } from '../lib/response.js';
 import { makeFakeRedis } from './_fake-redis.js';
 import { createRequestHelpers } from '../lib/app-context/request-helpers.js';
+import { createSessionHelpers } from '../lib/app-context/session.js';
+import { createArchivedGuard } from '../lib/archived-guard.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -835,8 +837,10 @@ describe('middleware: idempotency key logic', () => {
     const { app } = makeMiddlewareApp({
       config: { IDEMPOTENCY_TTL: 300_000, IDEMPOTENCY_MAX_ENTRIES: 5000, USER_SESSION_COOKIE: 'sid' },
       ctx: {
-        resolveRequestToken: (req: any, header: string) => ({ token: req.get(header) || null, source: 'header' }),
-        validateUserSession: async (token: string) => (sessions[token] ? { userId: sessions[token] } : null),
+        resolveUserRequestSession: async (req: any) => {
+          const token = req.get('X-User-Token');
+          return sessions[token] ? { token, source: 'header', session: { userId: sessions[token] } } : null;
+        },
       },
     });
     let executions = 0;
@@ -1096,5 +1100,93 @@ describe('middleware: idempotency skips auth routes (SEC-IDEMP-TOKEN-CACHE)', ()
     const second = await request(app).post('/api/v1/AUTH/login').set('Idempotency-Key', 'k3').send({});
     assert.notEqual(first.body.token, second.body.token);
     assert.equal(second.headers['x-idempotency-replayed'], undefined);
+  });
+});
+
+describe('middleware: keyed write looks up the session once', () => {
+  const token = 'a'.repeat(64);
+  function makeCountingApp() {
+    let lookups = 0;
+    const sessionsStore = {
+      validateUserSession: async () => { lookups += 1; return { userId: 'u1', username: 'Alice' }; },
+    };
+    const stores: any = {
+      sessions: sessionsStore,
+      roles: { hasRole: async () => false },
+      pool: { query: async () => ({ rows: [] }) },
+      auditLog: { insert: async () => {} },
+    };
+    const helpers = createSessionHelpers({
+      config: { SESSION_TTL: 86_400_000, USER_SESSION_MAX: 5, USER_SESSION_COOKIE: 'sid' },
+      stores,
+      getIO: () => null,
+      resolveRequestToken: (req: any, header: string) => ({ token: req.get(header) || null, source: 'header' }),
+      disconnectSocket: () => {},
+      emitPresence: () => {},
+      disconnectUserSockets: () => {},
+      fetchRevocationSockets: async () => [],
+      sendError,
+      ErrorCodes,
+    });
+    const { app } = makeMiddlewareApp({
+      config: { IDEMPOTENCY_TTL: 300_000, IDEMPOTENCY_MAX_ENTRIES: 5000, USER_SESSION_COOKIE: 'sid' },
+      ctx: { stores, resolveUserRequestSession: helpers.resolveUserRequestSession },
+    });
+    const guard = createArchivedGuard({
+      stores, resolveUserRequestSession: helpers.resolveUserRequestSession, log: { error() {} }, sendError, ErrorCodes,
+    });
+    const router = express.Router();
+    // The archived guard reads req.path, so mount it as the real app does, under /api/v1.
+    router.put('/profiles/:id', guard, helpers.userAuth, (req: any, res: any) => res.json({ user: req.user.userId }));
+    app.use('/api/v1', router);
+    return { app, lookups: () => lookups };
+  }
+
+  it('does one user_sessions lookup for a keyed PUT through idempotency, archived guard and userAuth', async () => {
+    const { app, lookups } = makeCountingApp();
+    const res = await request(app).put('/api/v1/profiles/p1').set('Idempotency-Key', 'k-1').set('X-User-Token', token);
+    assert.equal(res.status, 200);
+    assert.equal(lookups(), 1);
+  });
+
+  it('does one lookup for an unkeyed PUT', async () => {
+    const { app, lookups } = makeCountingApp();
+    const res = await request(app).put('/api/v1/profiles/p1').set('X-User-Token', token);
+    assert.equal(res.status, 200);
+    assert.equal(lookups(), 1);
+  });
+
+  it('looks up again for the next request', async () => {
+    const { app, lookups } = makeCountingApp();
+    await request(app).put('/api/v1/profiles/p1').set('X-User-Token', token);
+    await request(app).put('/api/v1/profiles/p1').set('X-User-Token', token);
+    assert.equal(lookups(), 2);
+  });
+});
+
+describe('middleware: legal pages revalidate, other HTML stays no-store', () => {
+  const { app } = makeMiddlewareApp({ ctx: { setNoStore: (res: any) => res.setHeader('Cache-Control', 'no-store') } });
+
+  for (const file of ['privacy.html', 'privacy-previous.html', 'terms.html', 'support.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html']) {
+    it(`/${file} sends no-cache with an ETag`, async () => {
+      const res = await request(app).get(`/${file}`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['cache-control'], 'no-cache');
+      assert.ok(res.headers['etag']);
+    });
+  }
+
+  it('answers a matching If-None-Match on /privacy.html with 304', async () => {
+    const first = await request(app).get('/privacy.html');
+    const second = await request(app).get('/privacy.html').set('If-None-Match', String(first.headers['etag']));
+    assert.equal(second.status, 304);
+    assert.equal(second.text, '');
+    assert.equal(second.headers['cache-control'], 'no-cache');
+  });
+
+  it('keeps no-store on the other HTML files', async () => {
+    const res = await request(app).get('/offline.html');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['cache-control'], 'no-store');
   });
 });

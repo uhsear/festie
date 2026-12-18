@@ -22,6 +22,18 @@ import { createIdempotencyMiddleware, type IdempotencyRequest } from './idempote
 import type { AppConfig } from './config.js';
 import type { AppContext } from './types/app-context.js';
 
+// Legal and support pages that revalidate on every open instead of using no-store.
+const REVALIDATED_HTML = new Set([
+  'privacy.html',
+  'privacy-previous.html',
+  'privacy-2026-11-18.html',
+  'terms.html',
+  'support.html',
+  'dmca.html',
+  'delete-account.html',
+  'security-whitepaper.html',
+]);
+
 /** True when any string, or object key, in a parsed JSON body holds U+0000, which Postgres text columns cannot store. */
 function bodyHasNul(body: unknown): boolean {
   const pending: unknown[] = [body];
@@ -60,8 +72,6 @@ function configureMiddleware(app: Application, ctx: AppContext) {
     isAllowedOrigin,
     setNoStore,
     getRequestIp,
-    validateUserSession,
-    resolveRequestToken,
     authRateLimit,
     loginIpRateLimit,
     sendError,
@@ -443,7 +453,12 @@ function configureMiddleware(app: Application, ctx: AppContext) {
       dotfiles: 'deny',
       index: false, // SPA catch-all serves React index.html for /
       setHeaders(res: ServerResponse, filePath: string) {
-        if (filePath.endsWith('.html')) setNoStore(res);
+        if (filePath.endsWith('.html')) {
+          // Legal text is consent-versioned: no-cache always revalidates, so it is never stale, and the
+          // ETag turns a repeat open into a 304.
+          if (REVALIDATED_HTML.has(path.basename(filePath))) res.setHeader('Cache-Control', 'no-cache');
+          else setNoStore(res);
+        }
         if (filePath.endsWith('.js') || filePath.endsWith('.css')) {
           res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
         }
@@ -571,10 +586,8 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   // behind one NAT never share a slot. Test harnesses without session helpers
   // key by IP only.
   const resolveUserId =
-    validateUserSession && resolveRequestToken
-      ? async (req: IdempotencyRequest) =>
-          (await validateUserSession(resolveRequestToken(req, 'x-user-token', config.USER_SESSION_COOKIE).token))
-            ?.userId ?? null
+    ctx.resolveUserRequestSession
+      ? async (req: IdempotencyRequest) => (await ctx.resolveUserRequestSession(req))?.session?.userId ?? null
       : undefined;
   const { middleware: idempotencyMiddleware, timer: _idempotencyCleanup } = createIdempotencyMiddleware({
     ttl: config.IDEMPOTENCY_TTL,

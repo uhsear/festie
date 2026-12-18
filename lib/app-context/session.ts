@@ -161,11 +161,24 @@ export function createSessionHelpers({
     if (io) await disconnectUserSockets(userId, io, exceptToken);
   }
 
-  async function resolveUserRequestSession(req: any) {
-    const { token, source } = resolveRequestToken(req, 'x-user-token', config.USER_SESSION_COOKIE);
-    const session = await validateUserSession(token);
-    if (!session) return null;
-    return { token, source, session };
+  // One lookup per request: the idempotency resolver, the archived guard and userAuth all ask for the same
+  // session, and each lookup is a user_sessions SELECT (plus the lastAccess write and expiry delete). A failed
+  // lookup is dropped so the next caller retries. Logout, reauth, refresh and credential changes run in a
+  // handler after every caller has resolved, so the memo never outlives a revoke or rotate in the same request.
+  const sessionByRequest = new WeakMap<object, Promise<any>>();
+
+  function resolveUserRequestSession(req: any) {
+    const memo = sessionByRequest.get(req);
+    if (memo) return memo;
+    const pending = (async () => {
+      const { token, source } = resolveRequestToken(req, 'x-user-token', config.USER_SESSION_COOKIE);
+      const session = await validateUserSession(token);
+      if (!session) return null;
+      return { token, source, session };
+    })();
+    sessionByRequest.set(req, pending);
+    pending.catch(() => sessionByRequest.delete(req));
+    return pending;
   }
 
   // Sends the 401 and returns null when there is no valid session; otherwise sets req.user and friends.

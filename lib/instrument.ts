@@ -7,6 +7,7 @@
  * before express is imported and its OpenTelemetry hooks can patch it.
  * It must not import express or lib/app-context.
  */
+import './threadpool-size';
 import 'dotenv/config';
 import { loadConfig } from './config';
 import { initSentry } from './sentry';

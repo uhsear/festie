@@ -300,3 +300,62 @@ describe('session: adminAuth', () => {
     assert.equal(req.user.userId, 'admin1');
   });
 });
+
+// ─── resolveUserRequestSession memo ──────────────────────────────────────────
+
+describe('session: resolveUserRequestSession memo', () => {
+  const token = 'a'.repeat(64);
+  function make(validate: () => Promise<any>) {
+    let calls = 0;
+    const helpers = createSessionHelpers({
+      config: baseConfig,
+      stores: mockStores({ validateUserSession: async () => { calls += 1; return validate(); } }),
+      getIO: () => null,
+      resolveRequestToken: () => ({ token, source: 'bearer' }),
+      disconnectSocket: () => {},
+      emitPresence: () => {},
+      disconnectUserSockets: () => {},
+      fetchRevocationSockets: async () => [],
+      sendError: noopSendError,
+      ErrorCodes,
+    });
+    return { helpers, calls: () => calls };
+  }
+
+  it('shares one lookup between the resolver, concurrent callers and userAuth on one request', async () => {
+    const { helpers, calls } = make(async () => ({ userId: 'u1' }));
+    const req = mockReq({});
+    const [a, b] = await Promise.all([helpers.resolveUserRequestSession(req), helpers.resolveUserRequestSession(req)]);
+    await helpers.userAuth(req, mockRes(), () => {});
+    assert.equal(a, b);
+    assert.equal(req.user.userId, 'u1');
+    assert.equal(calls(), 1);
+  });
+
+  it('looks up again for a different request', async () => {
+    const { helpers, calls } = make(async () => ({ userId: 'u1' }));
+    await helpers.resolveUserRequestSession(mockReq({}));
+    await helpers.resolveUserRequestSession(mockReq({}));
+    assert.equal(calls(), 2);
+  });
+
+  it('keeps a null result for the request, so an anonymous caller still gets the 401', async () => {
+    const { helpers, calls } = make(async () => null);
+    const req = mockReq({});
+    const res = mockRes();
+    assert.equal(await helpers.resolveUserRequestSession(req), null);
+    await helpers.userAuth(req, res, () => assert.fail('next must not run'));
+    assert.equal(res._error.code, 'AUTH_REQUIRED');
+    assert.equal(calls(), 1);
+  });
+
+  it('does not keep a failed lookup, so the next caller retries', async () => {
+    let fail = true;
+    const { helpers, calls } = make(async () => { if (fail) throw new Error('db down'); return { userId: 'u1' }; });
+    const req = mockReq({});
+    await assert.rejects(helpers.resolveUserRequestSession(req), /db down/);
+    fail = false;
+    assert.equal((await helpers.resolveUserRequestSession(req)).session.userId, 'u1');
+    assert.equal(calls(), 2);
+  });
+});
