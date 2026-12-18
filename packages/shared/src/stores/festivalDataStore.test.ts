@@ -942,6 +942,54 @@ describe('festivalDataStore', () => {
       useFestivalDataStore.getState().applyProfilePatch({ profileId: mockProfile.id, picks: { 'set-1': 'must' } });
       expect(useFestivalDataStore.getState().currentProfile!.reminders).toEqual({ 'set-3': 15 });
     });
+
+    describe('crew pick deltas', () => {
+      const crewMate = { ...mockProfile, id: 'crew-mate', userId: 'u-mate', picks: { 'set-1': 'must' as const, 'set-2': 'maybe' as const }, updatedAt: 'v1' };
+      const seed = (profile = crewMate) => useFestivalDataStore.setState({ currentProfile: mockProfile, allProfiles: [mockProfile, profile] });
+      const picksOf = () => useFestivalDataStore.getState().allProfiles.find((p) => p.id === 'crew-mate')!;
+      const apply = (patch: object) => useFestivalDataStore.getState().applyProfilePatch({ profileId: 'crew-mate', ...patch });
+
+      it('applies set and remove to the loaded picks and tracks the new version', () => {
+        seed();
+        expect(apply({ picksDelta: { set: { 'set-3': 'want-to-see', 'set-2': 'must' }, remove: ['set-1'] }, prevUpdatedAt: 'v1', picksCount: 2, updatedAt: 'v2' })).toBe(true);
+        expect(picksOf().picks).toEqual({ 'set-2': 'must', 'set-3': 'want-to-see' });
+        expect(picksOf().updatedAt).toBe('v2');
+      });
+
+      it('refuses, so the caller reloads, when the count after the change differs', () => {
+        seed();
+        expect(apply({ picksDelta: { set: { 'set-3': 'must' }, remove: [] }, picksCount: 2 })).toBe(false);
+        expect(picksOf().picks).toEqual(crewMate.picks);
+      });
+
+      it('refuses when prevUpdatedAt names another version than the loaded one', () => {
+        seed();
+        expect(apply({ picksDelta: { set: { 'set-2': 'must' }, remove: [] }, prevUpdatedAt: 'v0', picksCount: 2 })).toBe(false);
+        expect(picksOf().picks['set-2']).toBe('maybe');
+      });
+
+      it('refuses when the cold-start cache blanked updatedAt, since the picks have unknown age', () => {
+        seed({ ...crewMate, updatedAt: '' });
+        expect(apply({ picksDelta: { set: { 'set-2': 'must' }, remove: [] }, prevUpdatedAt: 'v1', picksCount: 2 })).toBe(false);
+      });
+
+      it('refuses for a profile that is not loaded', () => {
+        seed();
+        expect(useFestivalDataStore.getState().applyProfilePatch({ profileId: 'nobody', picksDelta: { set: {}, remove: [] } })).toBe(false);
+      });
+
+      it('refuses for the own profile, which may hold queued writes', () => {
+        seed();
+        expect(useFestivalDataStore.getState().applyProfilePatch({ profileId: mockProfile.id, picksDelta: { set: { 'set-9': 'must' }, remove: [] } })).toBe(false);
+      });
+
+      it('still applies a full map and records its version', () => {
+        seed();
+        expect(apply({ picks: { 'set-5': 'must' }, updatedAt: 'v3' })).toBe(true);
+        expect(picksOf().picks).toEqual({ 'set-5': 'must' });
+        expect(picksOf().updatedAt).toBe('v3');
+      });
+    });
   });
 
   describe('offline queue integration', () => {

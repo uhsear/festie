@@ -288,6 +288,9 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       emitter.profileUpdated({
         profile,
         user,
+        // A whole-map write (old app builds) rides as the full map; a delta or pick-free write can ride as a delta.
+        pickChange: nextPicks !== undefined ? undefined : (pickDeltas ?? { set: {}, remove: [] }),
+        prevUpdatedAt: currentProfile.updatedAt,
         changedFields: {
           picks: nextPicks !== undefined || pickDeltas !== undefined,
           interests: interestAdd !== undefined || interestRemove !== undefined || interestPriority !== undefined,

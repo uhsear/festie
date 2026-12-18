@@ -109,7 +109,7 @@ describe('useCrewRealtime reconnect resync cost', () => {
     expect(sink.onSosResync).toHaveBeenCalledTimes(1);
     expect(sink.onReconnectResync).toHaveBeenCalledTimes(1);
     expect(sink.onReconnectResync).toHaveBeenCalledWith('c1');
-    expect(fake.socket.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c1' }, expect.any(Function));
+    expect(fake.socket.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c1', profileDelta: true }, expect.any(Function));
   });
 
   it('three flaps inside 300 ms resync the crew lists once, and still rejoin and re-read SOS each time', () => {
@@ -164,7 +164,7 @@ describe('useCrewRealtime crew room join', () => {
     act(() => {
       useCrewStore.setState({ activeCrew: { id: 'c2' } as never });
     });
-    expect(fake.socket.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c2' }, expect.any(Function));
+    expect(fake.socket.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c2', profileDelta: true }, expect.any(Function));
   });
 });
 

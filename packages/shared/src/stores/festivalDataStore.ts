@@ -172,10 +172,17 @@ export interface FestivalDataActions {
    * profile isn't loaded yet or no picks were provided — the caller should then
    * fall back to a full reload (e.g. a brand-new joiner). It also returns false when the
    * payload says `interestsChanged`: marks never travel in the payload, so a reload reads them.
+   * A `picksDelta` patch (crew sockets that opted in) applies to the loaded picks. It returns false, so the caller
+   * reloads, when the profile is unloaded or is the own profile, when `prevUpdatedAt` names another version
+   * than the loaded one (a cache-restored profile has none), or when the result does not have `picksCount` picks.
    */
   applyProfilePatch: (patch: {
     profileId: string;
     picks?: Record<string, Priority>;
+    picksDelta?: { set: Record<string, Priority>; remove: string[] };
+    prevUpdatedAt?: string;
+    picksCount?: number;
+    updatedAt?: string;
     interestsChanged?: boolean;
   }) => boolean;
   /**
@@ -811,20 +818,31 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     set({ currentProfile: profile });
   },
 
-  applyProfilePatch: ({ profileId, picks, interestsChanged }) => {
+  applyProfilePatch: ({ profileId, picks: fullPicks, picksDelta, prevUpdatedAt, picksCount, updatedAt, interestsChanged }) => {
     // Marks never travel in the payload (it also reaches crew rooms), so the caller reloads to read them.
-    if (interestsChanged || !picks) return false;
+    if (interestsChanged || (!fullPicks && !picksDelta)) return false;
     const { allProfiles, currentProfile } = get();
     const idx = allProfiles.findIndex((p) => p.id === profileId);
     if (idx === -1) return false; // not loaded — caller falls back to full reload
-    const updated = { ...allProfiles[idx]!, picks };
+    let picks = fullPicks;
+    if (picksDelta) {
+      // The author is never sent a delta, and the own profile may hold queued writes the delta knows nothing of.
+      if (currentProfile?.id === profileId) return false;
+      const loaded = allProfiles[idx]!;
+      // A cold-start cache blanks updatedAt: picks of unknown age cannot take a delta, so one reload fixes them.
+      if (prevUpdatedAt && loaded.updatedAt !== prevUpdatedAt) return false;
+      picks = { ...loaded.picks, ...picksDelta.set };
+      for (const setId of picksDelta.remove) delete picks[setId];
+      if (picksCount !== undefined && Object.keys(picks).length !== picksCount) return false;
+    }
+    const updated = { ...allProfiles[idx]!, picks: picks!, ...(updatedAt ? { updatedAt } : {}) };
     const next = allProfiles.slice();
     next[idx] = updated;
     set({
       allProfiles: next,
       // Patch the live profile in place: the allProfiles copy lacks (or has stale) notes and
       // reminders, so swapping it in reverted an optimistic reminder when the echo arrived.
-      currentProfile: currentProfile && currentProfile.id === profileId ? { ...currentProfile, picks } : currentProfile,
+      currentProfile: currentProfile && currentProfile.id === profileId ? { ...currentProfile, picks: picks! } : currentProfile,
     });
     return true;
   },

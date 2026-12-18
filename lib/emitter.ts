@@ -71,6 +71,25 @@ export interface EmitterProfile {
   updatedAt?: string;
 }
 
+/** Per-socket room for crew sockets that joined with `profileDelta: true`: they get pick deltas, not full maps. */
+export const crewDeltaRoom = (crewId: string) => `crew-delta:${crewId}`;
+
+/** Past this many changed sets in one crew flush the full map is smaller than the delta, so the batch goes full. */
+const MAX_DELTA_IDS = 50;
+
+/** The pick change one write made: sets to add or re-prioritise, and sets to drop. */
+export interface PickChange {
+  set: Record<string, unknown>;
+  remove: string[];
+}
+
+/** A crew flush's pick change, merged across the coalescing window. `prevUpdatedAt` is the version before its first write. */
+interface PickDelta {
+  set: Record<string, unknown>;
+  remove: Set<string>;
+  prevUpdatedAt?: string;
+}
+
 /** One coalesced `profile:updated`, held until its timer fires. */
 interface ProfileBatch {
   festivalId: string;
@@ -82,6 +101,19 @@ interface ProfileBatch {
   interestsChanged: boolean;
   updatedAt: string;
   _batchedAt: number;
+  /** Crew path only. null: send the full map to everyone (whole-map write, no pick info, or overflow). */
+  delta: PickDelta | null;
+}
+
+/** Fold a later change into the pending one, as if both had been one write. */
+function mergePickDelta(pending: PickDelta | null, next: PickDelta | null): PickDelta | null {
+  if (!pending || !next) return null;
+  const set = { ...pending.set };
+  const remove = new Set(pending.remove);
+  for (const id of next.remove) { delete set[id]; remove.add(id); }
+  for (const [id, priority] of Object.entries(next.set)) { set[id] = priority; remove.delete(id); }
+  if (Object.keys(set).length + remove.size > MAX_DELTA_IDS) return null;
+  return { set, remove, prevUpdatedAt: pending.prevUpdatedAt };
 }
 
 export function createSocketEmitter({ io, log, notificationService, buildAvatarUrl, stores, config }: EmitterDeps) {
@@ -205,8 +237,25 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
       return [];
     });
     if (!crews?.length) return;
-    io.to(crews.map((c: { id: string }) => 'crew:' + c.id)).except('user:' + payload.userId)
-      .emit('profile:updated', { ..._profileBody(payload), interestsChanged: false });
+    const crewRooms = crews.map((c: { id: string }) => 'crew:' + c.id);
+    const author = 'user:' + payload.userId;
+    const body = { ..._profileBody(payload), interestsChanged: false };
+    const { delta } = payload;
+    if (!delta) {
+      io.to(crewRooms).except(author).emit('profile:updated', body);
+      return;
+    }
+    // Sockets that joined with profileDelta sit in crew-delta:<id> as well as crew:<id>: they get the delta
+    // below and must not get the full map too. Shipped builds never join it, so their frame stays the full map.
+    const deltaRooms = crews.map((c: { id: string }) => crewDeltaRoom(c.id));
+    io.to(crewRooms).except([author, ...deltaRooms]).emit('profile:updated', body);
+    const { picks, ...rest } = body;
+    io.to(deltaRooms).except(author).emit('profile:updated', {
+      ...rest,
+      picksDelta: { set: delta.set, remove: [...delta.remove] },
+      prevUpdatedAt: delta.prevUpdatedAt,
+      picksCount: Object.keys(picks).length,
+    });
   }
 
   // Emits are tracked so flushAll can wait for one whose crew lookup is still running.
@@ -254,7 +303,12 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     });
   }
 
-  function profileUpdated({ profile, user, changedFields = {} }: { profile: EmitterProfile; user: unknown; changedFields?: { interests?: boolean; picks?: boolean } }) {
+  /**
+   * `pickChange` opts the write into crew deltas: pass what this write changed (empty when it touched no
+   * picks). `prevUpdatedAt` is the profile version before the write. Leave `pickChange` out for a
+   * whole-map write, where the full map goes to everyone.
+   */
+  function profileUpdated({ profile, user, changedFields = {}, pickChange, prevUpdatedAt }: { profile: EmitterProfile; user: unknown; changedFields?: { interests?: boolean; picks?: boolean }; pickChange?: PickChange; prevUpdatedAt?: string }) {
     const key = `${profile.festivalId}:${profile.id}`;
 
     // Safety cap on batch map size (#58) — evict oldest if at capacity
@@ -277,6 +331,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
       interestsChanged: changedFields.interests === true || _profileBatchPayloads.get(key)?.interestsChanged === true,
       updatedAt: profile.updatedAt || new Date().toISOString(),
       _batchedAt: Date.now(),
+      delta: pickChange ? { set: { ...pickChange.set }, remove: new Set(pickChange.remove), prevUpdatedAt } : null,
     };
 
     // Author's devices: reset the debounce (skip if shutting down — flushAll handles pending batches)
@@ -287,7 +342,8 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     }
 
     // Crews: window open means the trailing flush sends this payload. Otherwise lead now and open the window.
-    _crewPendingPayloads.set(key, payload);
+    const pending = _crewPendingPayloads.get(key);
+    _crewPendingPayloads.set(key, pending ? { ...payload, delta: mergePickDelta(pending.delta, payload.delta) } : payload);
     if (!_crewWindowTimers.has(key) && !_shuttingDown) {
       _flushCrewBatchDetached(key);
       _openCrewWindow(key);

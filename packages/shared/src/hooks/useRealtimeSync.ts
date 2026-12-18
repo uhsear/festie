@@ -140,13 +140,17 @@ export function useRealtimeStoreSync({
     const { reloadProfiles, reloadFestival, reloadFestivals, reloadCrews, cancelAll } = reloaders;
     const { setConnected, setOnlineUsers, addOnlineUser, removeOnlineUser } = useUIStore.getState();
 
-    // Patch a single profile's picks in place from the socket payload (which
-    // carries the full picks map); fall back to a full /profiles refetch only
+    // Patch a single profile's picks in place from the socket payload (the full picks map, or a delta
+    // for crew sockets that joined with profileDelta); fall back to a full /profiles refetch only
     // when the profile isn't loaded yet (a brand-new joiner).
     const patchOrReload = (data: ProfileUpdatedPayload) => {
       const patched = useFestivalDataStore.getState().applyProfilePatch({
         profileId: data?.profileId,
         picks: data?.picks,
+        picksDelta: data?.picksDelta,
+        prevUpdatedAt: data?.prevUpdatedAt,
+        picksCount: data?.picksCount,
+        updatedAt: data?.updatedAt,
         interestsChanged: data?.interestsChanged,
       });
       if (!patched) reloadProfiles();
