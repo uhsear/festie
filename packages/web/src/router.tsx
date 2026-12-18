@@ -185,7 +185,11 @@ const PREFETCH_MAX_WAIT_MS = 10_000;
  */
 export function prefetchMainRoutes() {
   const routes = [cardsLazy, gridLazy, festivalModeLazy, picksLazy, crewLazy, accountLazy, wrapLazy];
-  const run = () => routes.forEach((r) => r.preload?.()?.catch(() => {}));
+  const run = () => {
+    routes.forEach((r) => r.preload?.()?.catch(() => {}));
+    loadMap().catch(() => {});
+    import('./components/crew/CrewMap').then((m) => m.warmMapLibre()).catch(() => {});
+  };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let idle: number | undefined;
   let cancelled = false;
