@@ -72,7 +72,16 @@ async function postToken(subscription: PushSubscription): Promise<void> {
   _currentToken = token; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
 }
 
-export function usePushNotifications(): UsePushNotificationsReturn {
+interface UsePushNotificationsOptions {
+  /**
+   * Fetch the VAPID key on mount only when the browser already granted notifications, so a guest or a user who never
+   * enabled them pays no request. The app shell sets this: it only refreshes an existing subscription. A screen that
+   * lets the user enable notifications calls the hook without it, and loads the key when that screen opens.
+   */
+  deferKeyUntilGranted?: boolean;
+}
+
+export function usePushNotifications({ deferKeyUntilGranted = false }: UsePushNotificationsOptions = {}): UsePushNotificationsReturn {
   const [isSupported, setIsSupported] = useState(false);
   const [checking, setChecking] = useState(true);
   const [keyError, setKeyError] = useState(false);
@@ -122,6 +131,10 @@ export function usePushNotifications(): UsePushNotificationsReturn {
       return;
     }
     setPermission(Notification.permission);
+    if (deferKeyUntilGranted && Notification.permission !== 'granted') {
+      setChecking(false);
+      return;
+    }
     setChecking(true);
     setKeyError(false);
 
@@ -158,7 +171,7 @@ export function usePushNotifications(): UsePushNotificationsReturn {
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, deferKeyUntilGranted]);
 
   const requestPermission = useCallback(async (): Promise<
     NotificationPermission | 'default' | null

@@ -7,7 +7,10 @@ import { failedBarText, offlineBarText } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import { useToast } from '../../lib/toastContext';
-import PendingSyncSheet from './PendingSyncSheet';
+import { createLazyMount } from '../../lib/lazyMount';
+
+// The review sheet (and the dialog shell under it) loads once a change has failed to sync, which is the only way to reach it.
+const lazyPendingSyncSheet = createLazyMount(() => import('./PendingSyncSheet'));
 
 const RECOVERED_MS = 3000;
 
@@ -36,6 +39,7 @@ export default function OfflineBanner() {
   const { toast } = useToast();
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const PendingSyncSheet = lazyPendingSyncSheet.useLazyMount(sheetOpen, () => setSheetOpen(false));
   const [flushing, setFlushing] = useState(false);
 
   // One drain at a time. If the count did not drop, say why and that nothing is lost.
@@ -63,6 +67,9 @@ export default function OfflineBanner() {
   const showSyncing = !offlineMode && pendingSync > 0;
 
   const active = showFailed || showOffline || showSyncing;
+  useEffect(() => {
+    if (showFailed) lazyPendingSyncSheet.prefetch();
+  }, [showFailed]);
 
   // Offline or syncing ended with nothing failed: say so, since an emptied bar is silent to a screen reader.
   const [recovered, setRecovered] = useState(false);
@@ -157,7 +164,7 @@ export default function OfflineBanner() {
         </>)}
       </div>
 
-      {sheetOpen && <PendingSyncSheet onClose={() => setSheetOpen(false)} />}
+      {sheetOpen && PendingSyncSheet && <PendingSyncSheet onClose={() => setSheetOpen(false)} />}
     </>
   );
 }

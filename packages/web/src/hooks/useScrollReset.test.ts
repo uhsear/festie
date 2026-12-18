@@ -35,6 +35,13 @@ describe('useScrollReset', () => {
     vi.restoreAllMocks();
   });
 
+  // The hook skips the first mount (a fresh page is already at the top), so every case navigates once.
+  function visit(path: string) {
+    const hook = renderHook(({ path: p }) => useScrollReset(p), { initialProps: { path: '/start' } });
+    hook.rerender({ path });
+    return hook;
+  }
+
   // Helper to flush queued rAF callbacks
   function flushRafs() {
     while (rafCallbacks.length > 0) {
@@ -44,25 +51,19 @@ describe('useScrollReset', () => {
   }
 
   it('resets scrollTop on main-content immediately', () => {
-    renderHook(({ path }) => useScrollReset(path), {
-      initialProps: { path: '/page-a' },
-    });
+    visit('/page-a');
 
     expect(mainContent.scrollTop).toBe(0);
   });
 
   it('resets scrollTop on parent scroller when it has scrollTop > 0', () => {
-    renderHook(({ path }) => useScrollReset(path), {
-      initialProps: { path: '/page-a' },
-    });
+    visit('/page-a');
 
     expect(parentScroller.scrollTop).toBe(0);
   });
 
   it('resets again via rAF callbacks (double-rAF strategy)', () => {
-    renderHook(({ path }) => useScrollReset(path), {
-      initialProps: { path: '/page-a' },
-    });
+    visit('/page-a');
 
     // Simulate content re-scrolling after initial reset (lazy-loaded routes)
     mainContent.scrollTop = 100;
@@ -89,7 +90,7 @@ describe('useScrollReset', () => {
     mainContent.appendChild(target);
     window.history.replaceState(null, '', '/account#danger');
     try {
-      renderHook(({ path }) => useScrollReset(path), { initialProps: { path: '/account' } });
+      visit('/account');
       flushRafs();
       expect(mainContent.scrollTop).toBe(200);
     } finally {
@@ -100,11 +101,19 @@ describe('useScrollReset', () => {
   it('still resets when the hash names no element', () => {
     window.history.replaceState(null, '', '/account#missing');
     try {
-      renderHook(({ path }) => useScrollReset(path), { initialProps: { path: '/account' } });
+      visit('/account');
       expect(mainContent.scrollTop).toBe(0);
     } finally {
       window.history.replaceState(null, '', '/');
     }
+  });
+
+  it('does nothing on the first mount, so the shell commit does not force a layout', () => {
+    renderHook(({ path }) => useScrollReset(path), { initialProps: { path: '/page-a' } });
+
+    expect(mainContent.scrollTop).toBe(200);
+    expect(parentScroller.scrollTop).toBe(150);
+    expect(rafCallbacks).toHaveLength(0);
   });
 
   it('re-runs when pathname changes', () => {
@@ -112,31 +121,26 @@ describe('useScrollReset', () => {
       initialProps: { path: '/page-a' },
     });
 
-    // After initial render, set scroll back
     mainContent.scrollTop = 300;
     parentScroller.scrollTop = 200;
     flushRafs();
 
-    // Change route
     rerender({ path: '/page-b' });
 
     expect(mainContent.scrollTop).toBe(0);
+    expect(parentScroller.scrollTop).toBe(0);
   });
 
   it('does not crash when #main-content is missing', () => {
     document.body.innerHTML = ''; // Remove all elements
 
     expect(() => {
-      renderHook(({ path }) => useScrollReset(path), {
-        initialProps: { path: '/page-a' },
-      });
+      visit('/page-a');
     }).not.toThrow();
   });
 
   it('cancels rAF on cleanup (unmount)', () => {
-    const { unmount } = renderHook(({ path }) => useScrollReset(path), {
-      initialProps: { path: '/page-a' },
-    });
+    const { unmount } = visit('/page-a');
 
     unmount();
     expect(window.cancelAnimationFrame).toHaveBeenCalled();
@@ -156,9 +160,7 @@ describe('useScrollReset', () => {
     // and rAF callbacks don't touch the parent.
     Object.defineProperty(child, 'scrollTop', { writable: true, value: 100 });
 
-    renderHook(({ path }) => useScrollReset(path), {
-      initialProps: { path: '/page-a' },
-    });
+    visit('/page-a');
 
     expect(child.scrollTop).toBe(0);
     // parent.scrollTop should remain 0 (never touched)

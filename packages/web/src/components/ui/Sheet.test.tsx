@@ -147,4 +147,70 @@ describe('Sheet', () => {
     });
     main.remove();
   });
+
+  describe('mounted on first open', () => {
+    // jsdom 31 applies vaul's exit animations but never fires animationend, so Radix keeps them mounted.
+    const finishExit = () =>
+      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
+        const end = Object.assign(new Event('animationend', { bubbles: true }), { animationName: getComputedStyle(el).animationName });
+        act(() => void el.dispatchEvent(end));
+      });
+
+    function Harness({ startOpen = false }: { startOpen?: boolean }) {
+      const [open, setOpen] = useState(startOpen);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          <Sheet open={open} onOpenChange={setOpen} title="Pending changes">
+            <p>Body</p>
+          </Sheet>
+        </>
+      );
+    }
+
+    it('renders nothing while it has never been open', () => {
+      render(<Harness />);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(document.querySelector('[data-vaul-overlay]')).toBeNull();
+      expect(document.querySelector('[data-vaul-drawer]')).toBeNull();
+    });
+
+    it('opens from closed with the enter animation, and again after a close', async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      expect(getComputedStyle(screen.getByRole('dialog')).animationName).not.toBe('none');
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        finishExit();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByText('Body')).toBeInTheDocument();
+    });
+
+    it('plays the enter animation when it mounts already open, as from a deep link', () => {
+      render(<Harness startOpen />);
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open');
+      expect(getComputedStyle(screen.getByRole('dialog')).animationName).not.toBe('none');
+    });
+
+    it('stays mounted through the exit, so the exit animation runs before focus returns', async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await user.keyboard('{Escape}');
+      // Closed but still in the tree: the exit animation is playing.
+      const leaving = screen.getByRole('dialog');
+      expect(leaving).toHaveAttribute('data-state', 'closed');
+      expect(getComputedStyle(leaving).animationName).not.toBe('none');
+      await waitFor(() => {
+        finishExit();
+        expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+      });
+    });
+  });
 });

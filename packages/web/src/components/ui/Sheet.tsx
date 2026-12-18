@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Drawer } from 'vaul';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
@@ -30,12 +30,7 @@ interface SheetProps {
   returnFocusTo?: () => HTMLElement | null;
 }
 
-/**
- * The one bottom-sheet shell, built on vaul: drag handle, drag-to-dismiss,
- * Escape, focus trap (when modal) and focus return. PendingSyncSheet and
- * IOSInstallDrawer render through it. DetailPanel keeps its own drawer.
- */
-export default function Sheet({
+function SheetBody({
   open,
   onOpenChange,
   title,
@@ -101,4 +96,17 @@ export default function Sheet({
       </Drawer.Portal>
     </Drawer.Root>
   );
+}
+
+/**
+ * The one bottom-sheet shell, built on vaul: drag handle, drag-to-dismiss,
+ * Escape, focus trap (when modal) and focus return. PendingSyncSheet and
+ * IOSInstallDrawer render through it. DetailPanel keeps its own drawer.
+ * Nothing renders until `open` has been true once: a closed vaul root costs a ~200 ms scroll
+ * listener setup at first commit. It then stays mounted, so the exit animation and focus return run.
+ */
+export default function Sheet(props: SheetProps) {
+  const [mounted, setMounted] = useState(props.open);
+  if (props.open && !mounted) setMounted(true);
+  return mounted ? <SheetBody {...props} /> : null;
 }

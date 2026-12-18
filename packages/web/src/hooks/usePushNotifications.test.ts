@@ -33,10 +33,14 @@ function installBrowser() {
 }
 
 // The VAPID key is cached at module level, so load a fresh module per test.
-async function freshHook() {
+async function freshHook(options?: { deferKeyUntilGranted?: boolean }) {
   vi.resetModules();
   const mod = await import('./usePushNotifications');
-  return renderHook(() => mod.usePushNotifications());
+  return renderHook(() => mod.usePushNotifications(options));
+}
+
+function setPermission(permission: NotificationPermission) {
+  (window.Notification as unknown as { permission: string }).permission = permission;
 }
 
 describe('usePushNotifications', () => {
@@ -114,5 +118,35 @@ describe('usePushNotifications', () => {
       body: { token: JSON.stringify({ endpoint: 'https://push.example/1' }) },
     });
     expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  describe('with deferKeyUntilGranted (the app shell)', () => {
+    it.each(['default', 'denied'] as const)('makes no /vapid-key request while permission is %s', async (permission) => {
+      setPermission(permission);
+      const { result } = await freshHook({ deferKeyUntilGranted: true });
+      await act(async () => {});
+      expect(get).not.toHaveBeenCalled();
+      expect(result.current.checking).toBe(false);
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it('still refreshes an existing subscription once permission is granted', async () => {
+      get.mockResolvedValue({ publicKey: 'BAAA' });
+      const sub = { toJSON: () => ({ endpoint: 'https://push.example/1' }), options: {}, endpoint: 'e' };
+      getSubscription.mockResolvedValue(sub);
+      const { result } = await freshHook({ deferKeyUntilGranted: true });
+      await waitFor(() => expect(result.current.subscribed).toBe(true));
+      expect(get).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(post).toHaveBeenCalledWith('/notifications/token', expect.objectContaining({ platform: 'web' })));
+    });
+
+    it('a screen that lets the user enable notifications still loads the key on mount', async () => {
+      setPermission('default');
+      get.mockResolvedValue({ publicKey: 'BAAA' });
+      getSubscription.mockResolvedValue(null);
+      const { result } = await freshHook();
+      await waitFor(() => expect(result.current.isSupported).toBe(true));
+      expect(get).toHaveBeenCalledTimes(1);
+    });
   });
 });

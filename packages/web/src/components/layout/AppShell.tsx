@@ -3,6 +3,7 @@ import { Outlet, useLocation } from '@tanstack/react-router';
 import { Loader } from 'lucide-react';
 import { useAuthStore, useFestivalModeStore } from '@festie/shared';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useOffline } from '@festie/shared/hooks';
 import Header from './Header';
 import BottomNav from './BottomNav';
@@ -14,7 +15,6 @@ import GuestFooter from './GuestFooter';
 import Button from '../ui/Button';
 import OfflineBanner from '../features/OfflineBanner';
 import UpdatePrompt from '../features/UpdatePrompt';
-import IOSInstallDrawer from '../features/IOSInstallDrawer';
 import NowNextStrip from '../features/NowNextStrip';
 import FestivalDayBanner from '../features/FestivalDayBanner';
 import SosBanner from '../features/SosBanner';
@@ -23,8 +23,8 @@ import AnnouncementBanner from '../features/AnnouncementBanner';
 import VerifyEmailBanner from '../features/VerifyEmailBanner';
 import ArchivedBanner from '../features/ArchivedBanner';
 import LiveLocationSharing from '../crew/LiveLocationSharing';
-import Onboarding from '../features/Onboarding';
-import JoinCrewSheet from '../crew/JoinCrewSheet';
+import { isOnboardingCompleted, markOnboardingCompleted } from '../features/onboardingStorage';
+import { readPendingInviteCode } from '../auth/invite';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import { useIOSInstall } from '../../hooks/useIOSInstall';
@@ -34,10 +34,10 @@ import { OfflineQueueContext, useOfflineQueueBridge } from '../../hooks/useOffli
 import { useFestivalLoader } from '../../hooks/useFestivalLoader';
 import { useFestivalMode } from '../../hooks/useFestivalMode';
 import { prefetchMainRoutes } from '../../router';
-import ArtistSheetHost from '../features/ArtistSheetHost';
 import { cn } from '../../lib/utils';
 import { SocketContext } from '../../lib/socketContext';
 import { useThemeSync } from '../../lib/theme';
+import { createLazyMount } from '../../lib/lazyMount';
 
 const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email', '/login/discord', '/discord/signin', '/discord/link'];
 
@@ -46,6 +46,16 @@ const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password',
 type DetailPanelComponent = typeof import('../features/DetailPanel').default;
 let loadedDetailPanel: DetailPanelComponent | null = null;
 const loadDetailPanel = () => import('../features/DetailPanel').then((m) => (loadedDetailPanel = m.default));
+
+// The same rule for the other overlays: each one mounts only once something asks for it, and then stays mounted so its
+// exit animation and focus return still run. Their chunks (vaul, the focus helpers, the sheet bodies) stay off first paint.
+const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallDrawer'));
+const lazyOnboarding = createLazyMount(() => import('../features/Onboarding'));
+const lazyJoinCrew = createLazyMount(() => import('../crew/JoinCrewSheet'));
+const lazyArtistSheet = createLazyMount(() => import('../features/ArtistSheetHost'));
+
+// An invite link is the one overlay that must open with no visible wait, so start its chunk before the code is staged.
+if (typeof window !== 'undefined' && readPendingInviteCode()) lazyJoinCrew.prefetch();
 
 const ROUTE_SLOW_MS = 8000;
 
@@ -136,7 +146,7 @@ export default function AppShell() {
   const realtime = useRealtimeSync() as ReturnType<typeof useRealtimeSync> | undefined;
   const socket = realtime?.socket ?? null;
   useOffline();
-  usePushNotifications();
+  usePushNotifications({ deferKeyUntilGranted: true });
   // Gated to a return visit (second session), 10s + 1 interaction, and a 30-day cooldown.
   const iosInstall = useIOSInstall();
   useInboxRefresh();
@@ -149,7 +159,23 @@ export default function AppShell() {
   // and main branches below because a guest's code is staged right after sign-up
   // while the user may still be on /register -- a sheet that never paints
   // there would leave the invite link silently doing nothing.
-  const joinCrewSheet = <JoinCrewSheet code={pendingJoinCode} onClose={clearPendingJoin} />;
+  const JoinCrewSheet = lazyJoinCrew.useLazyMount(pendingJoinCode !== null);
+  const joinCrewSheet = JoinCrewSheet && <JoinCrewSheet code={pendingJoinCode} onClose={clearPendingJoin} />;
+
+  const IOSInstallDrawer = lazyIosInstall.useLazyMount(iosInstall.shouldShow);
+  // A returning visitor never sees the walkthrough, so its chunk never loads. The flag is read once: Replay intro reloads the page.
+  // An invite link is decided here, on the first render, while ?joinCrew= is still in the URL: the join prompt is the
+  // first run, so the walkthrough is skipped for good and its chunk never loads.
+  const [walkthroughPending] = useState(() => {
+    if (isOnboardingCompleted()) return false;
+    if (readPendingInviteCode()) {
+      markOnboardingCompleted();
+      return false;
+    }
+    return true;
+  });
+  const Onboarding = lazyOnboarding.useLazyMount(walkthroughPending && onboardingRoutes.includes(location.pathname));
+  const ArtistSheetHost = lazyArtistSheet.useLazyMount(useArtistSheetStore((s) => s.isOpen));
 
   // Signed-in users get the main-tab chunks once the page is idle, so switching tabs is instant. A guest's first
   // tap on a tab still preloads its chunk (BottomNav), so guests skip the roughly 200 KB of idle prefetch.
@@ -174,6 +200,19 @@ export default function AppShell() {
     const id = setTimeout(load, 1000);
     return () => clearTimeout(id);
   }, [DetailPanel, wantsDetailPanel]);
+
+  // Pressing or focusing an artist name starts the artist sheet's chunk, so the sheet opens as soon as the click lands.
+  useEffect(() => {
+    const warm = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.('.artist-name-btn')) lazyArtistSheet.prefetch();
+    };
+    document.addEventListener('pointerdown', warm, { capture: true, passive: true });
+    document.addEventListener('focusin', warm, { passive: true });
+    return () => {
+      document.removeEventListener('pointerdown', warm, { capture: true });
+      document.removeEventListener('focusin', warm);
+    };
+  }, []);
 
   // Auth routes don't use app shell layout
   if (isAuthRoute) {
@@ -239,16 +278,17 @@ export default function AppShell() {
 
         <RouteAnnouncer />
         <UpdatePrompt />
-        <IOSInstallDrawer open={iosInstall.shouldShow} onClose={iosInstall.dismiss} />
-        {onboardingRoutes.includes(location.pathname) && <Onboarding suspended={!!pendingJoinCode} />}
+        {IOSInstallDrawer && <IOSInstallDrawer open={iosInstall.shouldShow} onClose={iosInstall.dismiss} />}
+        {Onboarding && onboardingRoutes.includes(location.pathname) && <Onboarding suspended={!!pendingJoinCode} />}
         {joinCrewSheet}
         <Header />
         <OfflineBanner />
-        <SosBanner />
+        {/* Guests have no crew, so no SOS or live share exists for them. A signed-in user gets both on the first render. */}
+        {!isGuest && <SosBanner />}
         <AnnouncementBanner />
         <ArchivedBanner />
         <VerifyEmailBanner />
-        <LiveLocationSharing />
+        {!isGuest && <LiveLocationSharing />}
 
         {showDayBanner && <FestivalDayBanner />}
 
@@ -279,8 +319,8 @@ export default function AppShell() {
         </div>
 
         <BottomNav />
-        <SosDock />
-        <ArtistSheetHost />
+        {!isGuest && <SosDock />}
+        {ArtistSheetHost && <ArtistSheetHost />}
 
         {detailSet && DetailPanel && (
           <DetailPanel
