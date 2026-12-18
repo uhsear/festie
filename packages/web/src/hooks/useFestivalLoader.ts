@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useAuthStore } from '@festie/shared';
+import { api } from '@festie/shared/services/api';
 import { useFestivalStore, followTodayOnResume } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { pickDefaultFestival } from '@festie/shared/utils';
+import type { Festival } from '@festie/shared/types';
 import { PENDING_JOIN_KEY } from '../components/auth/invite';
 import { probeSession } from '../lib/sessionProbe';
 import { useToast } from '../lib/toastContext';
@@ -49,6 +51,118 @@ export function readSignupRef(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+type LoadEntry = { promise: Promise<void>; doneAt: number | null };
+const sharedLoads = new Map<string, LoadEntry>();
+// A load that just finished still answers a repeat call, so the sign-in handoff and the effects of the shell it
+// leads to (which run a moment later) ask the server once between them.
+const SETTLED_REUSE_MS = 5000;
+
+/**
+ * One load per key. A repeat call shares the pending promise; a settled one is reused only while `stillLoaded`
+ * confirms the store still holds its result (a logout in between empties it). A failed load is forgotten.
+ */
+function shareLoad(key: string, run: () => Promise<void>, stillLoaded: () => boolean = () => false): Promise<void> {
+  const hit = sharedLoads.get(key);
+  if (hit && (hit.doneAt === null || (Date.now() - hit.doneAt < SETTLED_REUSE_MS && stillLoaded()))) return hit.promise;
+  const entry: LoadEntry = { promise: Promise.resolve(), doneAt: null };
+  entry.promise = run().then(
+    () => {
+      entry.doneAt = Date.now();
+    },
+    (err) => {
+      if (sharedLoads.get(key) === entry) sharedLoads.delete(key);
+      throw err;
+    },
+  );
+  sharedLoads.set(key, entry);
+  return entry.promise;
+}
+
+const viewerKey = () => useAuthStore.getState().user?.id ?? 'guest';
+
+function shareSelect(selectFestival: (id: string) => Promise<void>, festivalId: string): Promise<void> {
+  return shareLoad(
+    `select:${festivalId}:${viewerKey()}`,
+    () => selectFestival(festivalId),
+    () => {
+      const s = useFestivalStore.getState();
+      return s.currentFestival?.id === festivalId && s._cachedFestivalId === festivalId;
+    },
+  );
+}
+
+const shareLoadCrews = (loadCrews: () => Promise<void>) => shareLoad(`crews:${viewerKey()}`, loadCrews);
+
+const PUBLIC_LIST_REUSE_MS = 5 * 60_000;
+type PublicList = { at: number; promise: Promise<Festival[] | null>; list: Festival[] | null };
+let publicList: PublicList | null = null;
+
+/** The public festival list as a visitor sees it, kept off the stores. `list` stays null until it is read, or if it cannot be. */
+function loadPublicList(): PublicList {
+  if (publicList && Date.now() - publicList.at < PUBLIC_LIST_REUSE_MS) return publicList;
+  const entry: PublicList = {
+    at: Date.now(),
+    list: null,
+    promise: api
+      .get<Festival[]>('/festivals')
+      .then((list) => (Array.isArray(list) ? list : null))
+      .catch(() => null),
+  };
+  publicList = entry;
+  void entry.promise.then((list) => {
+    entry.list = list;
+    if (!list && publicList === entry) publicList = null;
+  });
+  return entry;
+}
+
+/**
+ * Warms the festival list the sign-in handoff needs for a visitor with no remembered festival. The sign-in page
+ * calls it when a field gains focus, so it adds nothing before the page's load event.
+ */
+export function prefetchFestivalList(): void {
+  // A remembered festival or a deep link is opened without the list.
+  if (navigator.onLine === false || useFestivalStore.getState().currentFestivalId || readLinkedId()) return;
+  loadPublicList();
+}
+
+/** Opens the festival the shell would open for a visitor who just signed in. */
+function openFestivalForSignIn(isAdmin: boolean) {
+  if (readLinkedId()) return;
+  const { selectFestival, currentFestivalId, guestPicks, guestInterests } = useFestivalStore.getState();
+  if (Object.keys(guestPicks ?? {}).length > 0 || Object.keys(guestInterests ?? {}).length > 0) return;
+  const warn = (err: unknown) => console.warn('Festival select failed', err);
+  if (currentFestivalId) {
+    shareSelect(selectFestival, currentFestivalId).catch(warn);
+    return;
+  }
+  if (isAdmin || navigator.onLine === false) return;
+  const open = (list: Festival[] | null) => {
+    // The visitor may have chosen a festival, or left, while the list loaded.
+    if (!list || !useAuthStore.getState().user || useFestivalStore.getState().currentFestivalId) return;
+    const pick = pickDefaultFestival(list);
+    if (pick) shareSelect(selectFestival, pick.id).catch(warn);
+  };
+  const entry = loadPublicList();
+  // A list that is already here is used in this call: a promise callback would queue behind the renders below.
+  if (entry.list) open(entry.list);
+  else void entry.promise.then(open);
+}
+
+/**
+ * Called by the sign-in page the moment the login request succeeds, so the festival, its profiles and the crews
+ * start loading without waiting for the shell to render. The effects below then find the work in flight.
+ * It leaves the festival to those effects, in their own order, when a deep link, an admin's unpublished list or a
+ * guest's picks (merged by the sign-in itself) make that order matter.
+ */
+export function startSignedInHandoff(): void {
+  const { user, isAdmin } = useAuthStore.getState();
+  if (!user) return;
+  // The festival goes first: its request leaves in this call, ahead of the renders the crews state change queues.
+  openFestivalForSignIn(isAdmin);
+  shareLoadCrews(useCrewStore.getState().loadCrews).catch((err) => console.warn('Crews load failed', err));
 }
 
 /**
@@ -132,7 +246,7 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
       !linkedId && authHydrated && !useAuthStore.getState().user && navigator.onLine !== false
         ? useFestivalStore.getState().currentFestival?.id
         : undefined;
-    if (earlyId) selectFestival(earlyId).catch((err) => console.warn('Festival select failed', err));
+    if (earlyId) shareSelect(selectFestival, earlyId).catch((err) => console.warn('Festival select failed', err));
     loadFestivals()
       .then(() => {
         const fests = useFestivalStore.getState().festivals;
@@ -141,23 +255,23 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
           const cached = useFestivalStore.getState().currentFestival;
           // Signed-in users revalidate in the effect below; guests would otherwise keep the cache forever.
           if (cached && !useAuthStore.getState().user && cached.id !== earlyId) {
-            selectFestival(cached.id).catch((err) => console.warn('Festival select failed', err));
+            shareSelect(selectFestival, cached.id).catch((err) => console.warn('Festival select failed', err));
           }
           // A festival chosen while the list loaded (crew festival, push landing) keeps its place while its
           // select is in flight. An id whose select failed has no data: retry it, or pick a default if it is gone.
           const { currentFestivalId: chosenId, isLoading } = useFestivalStore.getState();
           if (fests.length === 0 || cached || (chosenId && isLoading)) return;
           const pick = fests.find((f) => f.id === chosenId) ?? pickDefaultFestival(fests);
-          if (pick) selectFestival(pick.id).catch((err) => console.warn('Festival select failed', err));
+          if (pick) shareSelect(selectFestival, pick.id).catch((err) => console.warn('Festival select failed', err));
         };
         if (linkedId && fests.some((f) => f.id === linkedId)) {
-          selectFestival(linkedId).catch((err) => console.warn('Festival select failed', err));
+          shareSelect(selectFestival, linkedId).catch((err) => console.warn('Festival select failed', err));
           return;
         }
         // The list holds active festivals only, but GET /festivals/:id also serves an archived one (the
         // archived /f/ page links here). Open it; fall back to the default pick only if that load fails.
         if (linkedId && LINKED_ID.test(linkedId)) {
-          selectFestival(linkedId).catch((err) => {
+          shareSelect(selectFestival, linkedId).catch((err) => {
             console.warn('Linked festival select failed', err);
             pickFallback();
           });
@@ -180,7 +294,7 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
   // Load crews whenever auth state transitions to logged-in
   useEffect(() => {
     if (userId) {
-      loadCrews().catch((err) => console.warn('Crews load failed', err));
+      shareLoadCrews(loadCrews).catch((err) => console.warn('Crews load failed', err));
     }
   }, [userId, loadCrews]);
 
@@ -236,7 +350,7 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
   // Re-fetch festival profiles on login once a festival is selected
   useEffect(() => {
     if (userId && currentFestivalId && !holdFestivals) {
-      selectFestival(currentFestivalId).catch((err) => console.warn('Festival select failed', err));
+      shareSelect(selectFestival, currentFestivalId).catch((err) => console.warn('Festival select failed', err));
     }
   }, [userId, currentFestivalId, selectFestival, holdFestivals]);
 
