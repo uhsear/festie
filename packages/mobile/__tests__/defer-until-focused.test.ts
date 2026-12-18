@@ -26,6 +26,13 @@ describe('deferred tab screens', () => {
     expect(wrapper).toContain(`<${screen} />`);
   });
 
+  it('keeps the stale-peer sweep running from launch, outside the deferred Map screen', () => {
+    const src = read('app/(tabs)/map.tsx');
+    const wrapper = src.slice(src.indexOf('export default function MapTab'));
+    expect(wrapper).toContain('sweepStale(Date.now())');
+    expect(src.slice(0, src.indexOf('export default function MapTab'))).not.toContain('sweepStale(Date.now())');
+  });
+
   it('keeps the Lineup tab eager and the push and Android channel setup in the root layout', () => {
     expect(read('app/(tabs)/index.tsx')).not.toContain('DeferUntilFocused');
     const root = read('app/_layout.tsx');

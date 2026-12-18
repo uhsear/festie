@@ -85,7 +85,6 @@ function MapScreen() {
   // unless it changes, so derive the array via memo to avoid render churn.
   const peersRecord = useLiveLocationStore((s) => s.peers);
   const activeSosList = useLiveLocationStore((s) => s.activeSosList);
-  const sweepStale = useLiveLocationStore((s) => s.sweepStale);
   const setActiveCrew = useLiveLocationStore((s) => s.setActiveCrew);
   const peers = useMemo(() => Object.values(peersRecord), [peersRecord]);
   const crewSosList = useMemo(
@@ -97,12 +96,6 @@ function MapScreen() {
   useEffect(() => {
     setActiveCrew(activeCrew?.id ?? null);
   }, [activeCrew?.id, setActiveCrew]);
-
-  // Self-heal: drop peers older than the TTL even if a peer-stopped never arrives.
-  useEffect(() => {
-    const id = setInterval(() => sweepStale(Date.now()), SWEEP_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [sweepStale]);
 
   // Tap-to-create: a map tap opens the meeting-point sheet over the map with the
   // pressed coords prefilled. No write happens here — the user still confirms "Add".
@@ -299,6 +292,13 @@ const useStyles = makeStyles((t) => ({
 }));
 
 export default function MapTab() {
+  // Self-heal: drop peers older than the TTL even if a peer-stopped never arrives. This runs from launch,
+  // not from the first visit, because the Now surface reads the lost-contact times only the sweep records.
+  const sweepStale = useLiveLocationStore((s) => s.sweepStale);
+  useEffect(() => {
+    const id = setInterval(() => sweepStale(Date.now()), SWEEP_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [sweepStale]);
   return (
     <DeferUntilFocused>
       <MapScreen />
