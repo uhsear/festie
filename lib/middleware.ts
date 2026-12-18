@@ -327,8 +327,10 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   // Serve the Workbox-generated SW from the React dist/ build.
   const webDist = config.WEB_DIST;
   const _reactSwPath = path.join(webDist, 'sw.js');
+  // no-cache, not no-store: the browser keeps the file and revalidates with the ETag sendFile adds,
+  // so the 60 s update check of an open tab is a 304 with no body instead of the whole worker.
   app.get('/sw.js', (req: Request, res: Response) => {
-    setNoStore(res);
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(_reactSwPath, (err?: Error) => {
       if (err && !res.headersSent) {
         res.status(404).json({

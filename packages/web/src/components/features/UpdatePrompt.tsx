@@ -37,7 +37,8 @@ export default function UpdatePrompt() {
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
     window.addEventListener('vite:preloadError', handlePreloadError);
 
-    // Periodic update check so long-lived tabs pick up new SWs.
+    // Periodic update check so long-lived tabs pick up new SWs. A hidden tab skips the poll and checks
+    // once when it becomes visible, so background tabs do not request the worker every minute.
     const checkForUpdates = async () => {
       try {
         const reg = await navigator.serviceWorker.ready;
@@ -46,11 +47,16 @@ export default function UpdatePrompt() {
         console.error('SW update check failed:', err);
       }
     };
-    checkForUpdates();
-    const interval = setInterval(checkForUpdates, 60000);
+    const checkWhenVisible = () => {
+      if (document.visibilityState === 'visible') void checkForUpdates();
+    };
+    checkWhenVisible();
+    const interval = setInterval(checkWhenVisible, 60000);
+    document.addEventListener('visibilitychange', checkWhenVisible);
 
     return () => {
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', checkWhenVisible);
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       window.removeEventListener('vite:preloadError', handlePreloadError);
     };

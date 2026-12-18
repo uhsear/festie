@@ -12,6 +12,7 @@ import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
 import { renderInviteJoinPage, renderInviteErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
 import { actsDayCoverage } from '../lib/lineup.js';
+import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script.js';
 import { parseCookies } from '../lib/helpers/sanitize';
 import { resolveSpaIndex } from '../lib/malformed-url';
 import { isProviderEnabled } from '../lib/oauth/accept';
@@ -21,6 +22,8 @@ import type { RouteDeps } from '../lib/types';
 // Public festival page slug (migration 094). Checked before any query; upper case fails too.
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isFestivalSlug = (slug: string) => slug.length <= 80 && SLUG_RE.test(slug);
+// The festival and invite pages inline the theme script, so its hash joins 'self' (page-theme.js stays for other pages).
+const PAGE_CSP = `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'`;
 const STATIC_ASSET_PATH = /\.(?:txt|xml|json|map|js|css|png|jpe?g|gif|webp|svg|ico|woff2?|webmanifest)$/i;
 
 export default function createPageRoutes(deps: RouteDeps) {
@@ -44,7 +47,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     const origin = requestOrigin(req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', PAGE_CSP);
     // The URL carries a join code, so keep invite pages out of search results.
     res.setHeader('X-Robots-Tag', 'noindex');
     try {
@@ -102,7 +105,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     const slug = String(req.params.slug || '');
     const origin = config.PUBLIC_ORIGIN || `${req.protocol}://${req.get('host')}`;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', PAGE_CSP);
     res.setHeader('X-Robots-Tag', 'noindex');
     try {
       const festival = await loadPublicFestival(slug);

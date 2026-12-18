@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, test } from 'node:test';
+import { PAGE_THEME_SCRIPT } from '../lib/page-theme-script';
 import { bootServer } from './_boot-server';
 import { requireTestDatabaseUrl } from './_test-schema';
 import type { TestServer } from './_boot-server';
@@ -37,11 +38,10 @@ describe('public/delete-account.html', () => {
   });
 
   test('runs no script and loads nothing from another host', () => {
-    assert.doesNotMatch(html.replace('<script src="/page-theme.js"></script>', ''), /<script/i);
+    assert.doesNotMatch(html.replace(`<script>${PAGE_THEME_SCRIPT}</script>`, ''), /<script/i);
     assert.doesNotMatch(html, /(?:src|href)="https?:\/\/(?!festie\.us)/i);
-    assert.match(html, /href="\/legal\.css"/);
-    const css = readFileSync(path.join(import.meta.dirname, '..', 'public', 'legal.css'), 'utf8');
-    assert.match(css, /@font-face \{ font-family: 'Space Grotesk';[^}]*src: url\('\/fonts\/space-grotesk\//);
+    assert.doesNotMatch(html, /legal\.css/);
+    assert.match(html, /@font-face \{ font-family: 'Space Grotesk';[^}]*src: url\('\/fonts\/space-grotesk\//);
   });
 });
 

@@ -3,6 +3,7 @@ import { describe, it, mock } from 'node:test';
 import crypto from 'crypto';
 import { readFileSync } from 'node:fs';
 
+import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script';
 import createPageRoutes from '../routes/pages';
 
 // ---------------------------------------------------------------------------
@@ -173,7 +174,7 @@ describe('pages: /join/:code', () => {
     assert.equal(res._redirectUrl, null);
     assert.equal(res._headers['Content-Type'], 'text/html; charset=utf-8');
     assert.equal(res._headers['Cache-Control'], 'public, max-age=60');
-    assert.equal(res._headers['Content-Security-Policy'], "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    assert.equal(res._headers['Content-Security-Policy'], `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'`);
     assert.equal(res._headers['X-Robots-Tag'], 'noindex');
     assert.ok(res._sent.includes('<meta name="robots" content="noindex">'));
   });

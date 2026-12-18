@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import createPageRoutes from '../routes/pages';
 import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, renderFestivalPage, renderFestivalNotFoundPage, renderFestivalErrorPage } from '../lib/festival-page';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
+import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script';
 import { FESTIE_MARK_PATHS } from '../packages/shared/src/brand/festieMark';
 
 // Public festival page /f/:slug and its preview image (T50). No DB: the routes are
@@ -106,7 +107,7 @@ async function getOg(deps: any, slug: string, handler = handlerFor(deps, '/f/:sl
   return res;
 }
 
-const CSP = "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+const CSP = `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'`;
 
 describe('festival page: routes', () => {
   it('registers /f/:slug and the og image before the SPA catch-all, with their rate limits', () => {
@@ -156,7 +157,7 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(html.includes('Unofficial guide. Festie is a planning app.'));
     assert.ok(html.includes('<h2>Day 2 <span class="fp-date">Sat, Nov 7</span></h2>'));
     assert.ok(html.includes('Set times to come.'));
-    assert.ok(!html.includes('<script>') && !html.includes('<img'), 'no scripts or images');
+    assert.ok(!html.replace(pageThemeInlineTag(), '').includes('<script>') && !html.includes('<img'), 'no scripts or images');
   });
 
   it('message pages keep the container side padding and link the support address', () => {
@@ -632,10 +633,11 @@ describe('festival page: announced lineup', () => {
 });
 
 describe('festival page: round 4 server-page fixes', () => {
-  it('allows same-origin scripts so /page-theme.js loads', async () => {
+  it('allows same-origin scripts and the hashed inline theme script', async () => {
     const { deps } = buildDeps();
     const res = await getPage(deps, 'edc-orlando-2026');
-    assert.match(res._headers['Content-Security-Policy'], /script-src 'self'/);
+    assert.match(res._headers['Content-Security-Policy'], /script-src 'self' 'sha256-[A-Za-z0-9+/]+=*'/);
+    assert.doesNotMatch(res._headers['Content-Security-Policy'], /script-src[^;]*unsafe-inline/);
   });
 
   it('puts banner and contentinfo outside main and labels the lockup nav', () => {
