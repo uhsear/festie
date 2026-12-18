@@ -1,5 +1,6 @@
-import { Pressable, ScrollView, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import SheetShell from './SheetShell';
 
@@ -27,7 +28,7 @@ export default function FestivalChoiceSheet({ visible, title, message, options, 
       ) : null}
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {options.map((o) => (
-          <Pressable
+          <AppPressable
             key={o.id}
             style={styles.row}
             onPress={() => onSelect(o.id)}
@@ -37,7 +38,7 @@ export default function FestivalChoiceSheet({ visible, title, message, options, 
             <Text style={styles.rowText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {o.label}
             </Text>
-          </Pressable>
+          </AppPressable>
         ))}
       </ScrollView>
       <Button label="Cancel" variant="ghost" onPress={onClose} />

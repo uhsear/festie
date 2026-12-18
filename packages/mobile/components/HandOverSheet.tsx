@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CrewMember } from '@festie/shared/types';
 import { crewCopy, FESTIE_ORIGIN, memberAvatarUrl } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 import Avatar from './Avatar';
 import Button from './Button';
 import SheetShell from './SheetShell';
@@ -46,7 +47,7 @@ export default function HandOverSheet({ visible, crewName, candidates, notice = 
           const checked = m.userId === picked;
           const label = m.name || m.username || 'Member';
           return (
-            <Pressable
+            <AppPressable
               key={m.userId}
               style={[styles.row, checked && styles.rowChecked]}
               onPress={() => setSelectedId(m.userId)}
@@ -64,7 +65,7 @@ export default function HandOverSheet({ visible, crewName, candidates, notice = 
                 size={t.iconSize.action}
                 color={checked ? t.colors.accent.aqua : t.colors.text.secondary}
               />
-            </Pressable>
+            </AppPressable>
           );
         })}
       </ScrollView>

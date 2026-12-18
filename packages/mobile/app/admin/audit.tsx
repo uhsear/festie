@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   RefreshControl,
-  Pressable,
   type ScrollViewInstance,
 } from 'react-native';
 import { Stack } from 'expo-router';
@@ -471,7 +470,7 @@ export default function AdminAuditScreen() {
                   const isLast = i === entries.length - 1;
                   return (
                     <View key={entry.id ?? i}>
-                      <Pressable
+                      <AppPressable
                         style={[styles.row, !isLast && styles.rowDivider]}
                         onPress={() => toggleExpand(entry.id)}
                         accessibilityRole="button"
@@ -544,7 +543,7 @@ export default function AdminAuditScreen() {
                           accessibilityElementsHidden
                           importantForAccessibility="no-hide-descendants"
                         />
-                      </Pressable>
+                      </AppPressable>
                     </View>
                   );
                 })}

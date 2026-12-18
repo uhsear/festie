@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { View, Text, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
 import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
@@ -187,7 +187,7 @@ export default function TBASection({
   return (
     <View style={styles.section}>
       {allTba ? null : (
-        <Pressable
+        <AppPressable
           style={styles.header}
           onPress={toggle}
           accessibilityRole="button"
@@ -198,7 +198,7 @@ export default function TBASection({
             {sectionTitle} ({countLabel})
           </Text>
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.muted} />
-        </Pressable>
+        </AppPressable>
       )}
 
       {expanded || allTba ? (
