@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRovingTabs } from '../hooks/useRovingTabs';
 import Button from '../components/ui/Button';
 import { useQuery } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import AdminFestivals from '../components/admin/AdminFestivals';
 import { useAdminSearch } from '../components/admin/useAdminSearch';
+import { useManageFestivals } from '../components/admin/adminQueries';
 import ManageArtists from '../components/manage/ManageArtists';
 import ManageActivity from '../components/manage/ManageActivity';
 import ManageTeam from '../components/manage/ManageTeam';
@@ -76,6 +77,18 @@ function ManagePageInner() {
   const [search] = useAdminSearch('/manage');
   const editing = !!(search.festival || search.view);
   const me = useQuery({ queryKey: ['manage', 'me'], queryFn: fetchManageMe, retry: false, refetchOnMount: 'always' });
+  // The list does not depend on /manage/me, so it starts now and the festivals are on screen when the organizations arrive.
+  // The festival list screen reads the same query.
+  const festivals = useManageFestivals(user?.organizerPlatform !== false);
+  // /manage/me claims pending invitations, and a list that raced it can miss the festivals of a newly claimed
+  // organization. An organization with no festival in the list may be such a case, so the list loads once more after the claim.
+  const recheckedFestivals = useRef(false);
+  useEffect(() => {
+    if (recheckedFestivals.current || !me.data || me.isFetching || !festivals.isSuccess || festivals.isFetching) return;
+    recheckedFestivals.current = true;
+    const listed = new Set(festivals.data.map((f) => f.organizationId));
+    if (me.data.organizations.some((o) => !listed.has(o.id))) void festivals.refetch();
+  }, [me.data, me.isFetching, festivals]);
 
   const resend = async () => {
     setResending(true);

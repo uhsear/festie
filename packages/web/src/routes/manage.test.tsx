@@ -27,6 +27,12 @@ vi.mock('@festie/shared/services/api', async (orig) => ({
   api: { get: (...a: unknown[]) => mockGet(...a), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
 
+// /manage/me answers `me`; the festival list (started beside it) answers `festivals`.
+const answer = (me: unknown, festivals: unknown[] = []) =>
+  mockGet.mockImplementation((path: string) => Promise.resolve(path === '/manage/festivals' ? festivals : me));
+const meCalls = () => mockGet.mock.calls.filter(([path]) => path === '/manage/me').length;
+const listCalls = () => mockGet.mock.calls.filter(([path]) => path === '/manage/festivals').length;
+
 const resendVerification = vi.fn();
 const render = () => renderWithQueryClient(<ManagePage />, createTestQueryClient({ queries: { gcTime: 0, retry: false } }));
 
@@ -38,10 +44,10 @@ beforeEach(() => {
 
 describe('/manage', () => {
   it('claims and lists the member organizations through GET /manage/me', async () => {
-    mockGet.mockResolvedValue({
-      emailConfirmed: true,
-      organizations: [{ id: 'o1', name: 'Venue A', role: 'owner', status: 'active', verified: false }],
-    });
+    answer(
+      { emailConfirmed: true, organizations: [{ id: 'o1', name: 'Venue A', role: 'owner', status: 'active', verified: false }] },
+      [{ id: 'f1', organizationId: 'o1' }],
+    );
     render();
     expect(await screen.findByText('festivals organizer: Venue A owner')).toBeInTheDocument();
     expect(mockGet).toHaveBeenCalledWith('/manage/me');
@@ -58,14 +64,14 @@ describe('/manage', () => {
   });
 
   it('does not add a second main landmark; the app shell owns it', async () => {
-    mockGet.mockResolvedValue({ emailConfirmed: true, organizations: [] });
+    answer({ emailConfirmed: true, organizations: [] });
     render();
     await screen.findByText('You are not part of an organization on Festie yet');
     expect(screen.queryByRole('main')).not.toBeInTheDocument();
   });
 
   it('tells a person with no organization which email to use', async () => {
-    mockGet.mockResolvedValue({ emailConfirmed: true, organizations: [] });
+    answer({ emailConfirmed: true, organizations: [] });
     render();
     expect(await screen.findByText('You are not part of an organization on Festie yet')).toBeInTheDocument();
     expect(screen.getByText('If a venue added you, sign in with the email address they used.')).toBeInTheDocument();
@@ -74,7 +80,7 @@ describe('/manage', () => {
   });
 
   it('asks to confirm the email and resends it', async () => {
-    mockGet.mockResolvedValue({ emailConfirmed: false, organizations: [] });
+    answer({ emailConfirmed: false, organizations: [] });
     render();
     expect(await screen.findByText("Confirm your email to see and edit your organization's festivals.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Resend email' }));
@@ -138,9 +144,53 @@ describe('/manage', () => {
     expect(screen.getByRole('tab', { name: 'Festivals' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('requests the festival list without waiting for /manage/me', async () => {
+    mockGet.mockImplementation((path: string) => (path === '/manage/me' ? new Promise(() => {}) : Promise.resolve([])));
+    render();
+    await waitFor(() => expect(listCalls()).toBe(1));
+    expect(meCalls()).toBe(1);
+    expect(screen.getByText('Loading your organizations…')).toBeInTheDocument();
+  });
+
+  it('loads the list once more after /manage/me when an organization has no festival in it, since the claim may have raced it', async () => {
+    answer({ emailConfirmed: true, organizations: [{ id: 'o1', name: 'Venue A', role: 'owner', status: 'active', verified: false }] });
+    render();
+    await screen.findByText('festivals organizer: Venue A owner');
+    await waitFor(() => expect(listCalls()).toBe(2));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(listCalls()).toBe(2);
+  });
+
+  it('keeps the first list when every organization already has a festival in it', async () => {
+    answer(
+      { emailConfirmed: true, organizations: [{ id: 'o1', name: 'Venue A', role: 'owner', status: 'active', verified: false }] },
+      [{ id: 'f1', organizationId: 'o1' }],
+    );
+    render();
+    await screen.findByText('festivals organizer: Venue A owner');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(listCalls()).toBe(1);
+  });
+
+  it('does not request the festival list while organizer tools are paused', async () => {
+    useAuthStore.setState({ user: { id: 'u1', organizerPlatform: false } } as never);
+    mockGet.mockRejectedValue(new ApiClientError('Not found', 404));
+    render();
+    await screen.findByText('Organizer tools are paused right now');
+    expect(listCalls()).toBe(0);
+    useAuthStore.setState({ user: null } as never);
+  });
+
   it('offers Retry when the organizations cannot load', async () => {
-    mockGet.mockRejectedValueOnce(new ApiClientError('Server error', 500, 'INTERNAL_ERROR'));
-    mockGet.mockResolvedValueOnce({ emailConfirmed: true, organizations: [] });
+    let first = true;
+    mockGet.mockImplementation((path: string) => {
+      if (path === '/manage/festivals') return Promise.resolve([]);
+      if (first) {
+        first = false;
+        return Promise.reject(new ApiClientError('Server error', 500, 'INTERNAL_ERROR'));
+      }
+      return Promise.resolve({ emailConfirmed: true, organizations: [] });
+    });
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('You are not part of an organization on Festie yet')).toBeInTheDocument();

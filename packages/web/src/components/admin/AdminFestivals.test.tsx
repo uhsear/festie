@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import userEvent from '@testing-library/user-event';
@@ -143,6 +143,25 @@ vi.mock('@festie/shared/services/festivalAdmin', async (orig) => ({
   fetchDeleteImpact: (...a: unknown[]) => fetchDeleteImpact(...a),
   restoreFestival: (...a: unknown[]) => restoreFestival(...a),
 }));
+
+// The editor is lazy(). One that first renders from an async update inside a test is not retried until the
+// next update, so each poll below renders again; this resolves the editor once for the whole file.
+beforeAll(async () => {
+  fetchAdminFestivals.mockResolvedValue([]);
+  fetchAdminFestival.mockResolvedValue(FULL);
+  fetchArchivedFestivals.mockResolvedValue([]);
+  mockGet.mockResolvedValue({});
+  initialSearch = { festival: 'f1' };
+  const view = render(<AdminFestivals />);
+  await waitFor(
+    () => {
+      view.rerender(<AdminFestivals />);
+      expect(screen.getByRole('button', { name: 'save form' })).toBeInTheDocument();
+    },
+    { timeout: 10_000 },
+  );
+  view.unmount();
+}, 30_000);
 
 beforeEach(() => {
   vi.clearAllMocks();

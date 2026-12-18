@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import Button from '../ui/Button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@festie/shared';
@@ -50,14 +50,11 @@ import {
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import { useToast } from '../../lib/toastContext';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
-import LineupImport from './LineupImport';
-import FestivalEditForm, { Festival as FormFestival } from './FestivalEditForm';
+import type { Festival as FormFestival } from './FestivalEditForm';
 import { toFormFestival } from './festivalFormMapper';
-import FestivalMapEditor from './FestivalMapEditor';
 import FestivalStatusPanel, { FestivalMeta } from './FestivalStatusPanel';
 import ManageFestivalList from '../manage/ManageFestivalList';
 import { FestivalModeContext } from './festivalModeContext';
-import AdminFestivalPreview from './AdminFestivalPreview';
 import SelectionBar from './SelectionBar';
 import AdminFestivalSubTabs, { FESTIVAL_PANEL_ID, festivalTabId, type OpenView } from './AdminFestivalSubTabs';
 import ArchivedFestivalRow from './ArchivedFestivalRow';
@@ -74,6 +71,18 @@ import { ArrowLeft, Plus, SearchX } from 'lucide-react';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
 import { ADMIN_QUERY_OPTIONS, adminKeys, useAdminFestivals, useManageFestivals, useReviewQueue } from './adminQueries';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+
+// The editor, import, map and preview are the bulk of this file and open only from a festival, so they load on demand.
+// The loaders are named so the URL can start a load before the festival data arrives.
+const loadEditForm = () => import('./FestivalEditForm');
+const loadMapEditor = () => import('./FestivalMapEditor');
+const loadLineupImport = () => import('./LineupImport');
+const loadPreview = () => import('./AdminFestivalPreview');
+const FestivalEditForm = lazy(loadEditForm);
+const FestivalMapEditor = lazy(loadMapEditor);
+const LineupImport = lazy(loadLineupImport);
+const AdminFestivalPreview = lazy(loadPreview);
+const VIEW_LOADERS = { preview: loadPreview, edit: loadEditForm, map: loadMapEditor, import: loadLineupImport };
 
 type ListView = 'live' | 'archived';
 
@@ -194,6 +203,12 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const canWrite = !organizer || (orgRole !== 'viewer' && formOrg?.status !== 'suspended');
   const openView: OpenView | null = !canWrite && requestedView ? 'edit' : requestedView;
   const editing = openView === 'edit';
+
+  // Start the chunk of the view the URL names now, in parallel with the festival request.
+  const wantedChunk = previewId ? 'preview' : openView;
+  useEffect(() => {
+    if (wantedChunk) void VIEW_LOADERS[wantedChunk]();
+  }, [wantedChunk]);
 
   const changes = useMemo(
     () => countFestivalChanges(original as EditableFestival | null, formData as EditableFestival),
@@ -550,7 +565,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     festivals.filter((f) => f.name.toLowerCase().includes(needle) || (f.location ?? '').toLowerCase().includes(needle)),
   );
 
-  if (previewId) return <AdminFestivalPreview festivalId={previewId} scope={scope} />;
+  if (previewId) {
+    return (
+      <Suspense fallback={<LoadingState label="Loading preview…" />}>
+        <AdminFestivalPreview festivalId={previewId} scope={scope} />
+      </Suspense>
+    );
+  }
 
   if (artistsTarget) {
     return (
@@ -720,37 +741,39 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           ))}
         </nav>
       )}
-      <FestivalEditForm
-        key={`${festivalId ?? 'new'}-${discardCount}`}
-        formData={formData}
-        setFormData={setFormData}
-        editingId={festivalId ?? null}
-        notifyPickers={notifyPickers}
-        onNotifyPickersChange={setNotifyPickers}
-        initialExpandedDays={initialExpandedDays}
-        changes={changes}
-        issues={issues}
-        saving={saving}
-        venueGuessed={!!festivalId && venueGuessedFor === festivalId}
-        mode={organizer ? 'organizer' : 'admin'}
-        readOnly={!canWrite}
-        identityLocked={organizer && !!meta.publishedAt && formOrg?.verified !== true}
-        alertsOn={verifiedMember}
-        savedDays={original?.days}
-        savedLineup={original?.lineup}
-        engagement={engagement}
-        engagementError={engagementError}
-        festivals={festivals}
-        interestCounts={interestCounts}
-        onSave={handleSave}
-        onDiscard={() => {
-          if (festivalId) clearEditBackup(window.localStorage, festivalId);
-          setFormData(original ?? {});
-          setIssues([]);
-          setDiscardCount((n) => n + 1);
-        }}
-        onCancel={() => leave({ tab: 'festivals', ...(q && { q }) })}
-      />
+      <Suspense fallback={<LoadingState label="Loading festival…" />}>
+        <FestivalEditForm
+          key={`${festivalId ?? 'new'}-${discardCount}`}
+          formData={formData}
+          setFormData={setFormData}
+          editingId={festivalId ?? null}
+          notifyPickers={notifyPickers}
+          onNotifyPickersChange={setNotifyPickers}
+          initialExpandedDays={initialExpandedDays}
+          changes={changes}
+          issues={issues}
+          saving={saving}
+          venueGuessed={!!festivalId && venueGuessedFor === festivalId}
+          mode={organizer ? 'organizer' : 'admin'}
+          readOnly={!canWrite}
+          identityLocked={organizer && !!meta.publishedAt && formOrg?.verified !== true}
+          alertsOn={verifiedMember}
+          savedDays={original?.days}
+          savedLineup={original?.lineup}
+          engagement={engagement}
+          engagementError={engagementError}
+          festivals={festivals}
+          interestCounts={interestCounts}
+          onSave={handleSave}
+          onDiscard={() => {
+            if (festivalId) clearEditBackup(window.localStorage, festivalId);
+            setFormData(original ?? {});
+            setIssues([]);
+            setDiscardCount((n) => n + 1);
+          }}
+          onCancel={() => leave({ tab: 'festivals', ...(q && { q }) })}
+        />
+      </Suspense>
       {festivalId && !organizer && <FestivalAnnouncements festivalId={festivalId} festivalName={savedName} />}
       {announcementsOpen && formOrg && (
         <div id="festival-announcements">
@@ -829,16 +852,20 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
               />
             )
           ) : openView === 'map' && festivalId ? (
-            <FestivalMapEditor festivalId={festivalId} onClose={closeMap} onEditFestival={closeMap} scope={scope} />
+            <Suspense fallback={<LoadingState label="Loading map…" />}>
+              <FestivalMapEditor festivalId={festivalId} onClose={closeMap} onEditFestival={closeMap} scope={scope} />
+            </Suspense>
           ) : openView === 'import' && festivalId ? (
-            <LineupImport
-              key={festivalId}
-              festivalId={festivalId}
-              festivalName={savedName}
-              onDone={() => void refreshAdmin()}
-              scope={scope}
-              canAnnounce={verifiedOwner && formOrg?.status === 'active'}
-            />
+            <Suspense fallback={<LoadingState label="Loading import…" />}>
+              <LineupImport
+                key={festivalId}
+                festivalId={festivalId}
+                festivalName={savedName}
+                onDone={() => void refreshAdmin()}
+                scope={scope}
+                canAnnounce={verifiedOwner && formOrg?.status === 'active'}
+              />
+            </Suspense>
           ) : !seeded || orgUnknown ? (
             <LoadingState label="Loading festival…" />
           ) : (
