@@ -35,6 +35,9 @@ interface AuthState {
   // fire authenticated requests on mount should wait for this to avoid racing
   // hydrated-from-localStorage user state against /auth/me verification.
   sessionChecked: boolean;
+  // True once /auth/me confirmed the user in this page load. Never persisted, unlike `user`, so it
+  // tells a verified session from one rehydrated from storage; logout clears it.
+  sessionVerified: boolean;
 }
 
 interface AuthActions {
@@ -240,6 +243,9 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
   },
 };
 
+// Counts logouts, so a /auth/me answer that outlives its session cannot restore it.
+let _sessionEpoch = 0;
+
 const authStore: StateCreator<AuthStore> = (set, get) => ({
   user: null,
   userToken: null,
@@ -248,6 +254,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   isLoading: false,
   error: null,
   sessionChecked: false,
+  sessionVerified: false,
 
   login: async (request: LoginRequest) => {
     set({ isLoading: true, error: null });
@@ -340,6 +347,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   },
 
   logout: async () => {
+    _sessionEpoch++;
     set({ isLoading: true, error: null });
     try {
       await api.post('/auth/logout', {});
@@ -353,6 +361,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
       isAdmin: false,
       adminToken: null,
       isLoading: false,
+      sessionVerified: false,
     });
     resetAllStores();
     // Web only: purge the service-worker API cache so a shared-device account
@@ -394,9 +403,10 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
     const s = get();
     if (mayPersistCredentials() && !getAuthToken() && !s.userToken && !s.adminToken && !s.user) {
       clearAuthToken();
-      set({ user: null, isAdmin: false, userToken: null, sessionChecked: true });
+      set({ user: null, isAdmin: false, userToken: null, sessionChecked: true, sessionVerified: false });
       return false;
     }
+    const epoch = _sessionEpoch;
     try {
       const response = await api.get<{
         user: User;
@@ -405,21 +415,25 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
         organizations?: User['organizations'];
         organizerPlatform?: boolean;
       }>('/auth/me');
+      // A logout while the request was out: its answer belongs to the session that ended.
+      if (epoch !== _sessionEpoch) return false;
       if (response && response.user) {
         const isAdmin = response.roles?.includes('admin') || response.user.isAdmin || false;
         set({
           user: { ...response.user, isAdmin, pendingEmail: response.pendingEmail ?? null, ...(response.organizations?.length ? { organizations: response.organizations } : {}), ...(response.organizerPlatform === undefined ? {} : { organizerPlatform: response.organizerPlatform }) },
           isAdmin,
           sessionChecked: true,
+          sessionVerified: true,
         });
         void useFestivalDataStore.getState().mergeGuestPicks().catch(() => {});
         return true;
       }
       // Authenticated probe succeeded but returned no user -- genuinely logged out.
       clearAuthToken();
-      set({ user: null, isAdmin: false, userToken: null, sessionChecked: true });
+      set({ user: null, isAdmin: false, userToken: null, sessionChecked: true, sessionVerified: false });
       return false;
     } catch (err) {
+      if (epoch !== _sessionEpoch) return false;
       // A transient network failure (e.g. offline cold start) must NOT log the
       // user out -- preserve the persisted session and let a later reconnect /
       // foreground re-verify. Only a genuine auth failure (non-network, e.g.
@@ -433,7 +447,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
         return false;
       }
       clearAuthToken();
-      set({ user: null, isAdmin: false, userToken: null, sessionChecked: true });
+      set({ user: null, isAdmin: false, userToken: null, sessionChecked: true, sessionVerified: false });
       return false;
     }
   },

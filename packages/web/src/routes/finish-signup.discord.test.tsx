@@ -12,6 +12,12 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 const completeProviderSignup = vi.fn();
 vi.mock('@festie/shared', () => ({ useAuth: () => ({ completeProviderSignup, isLoading: false }) }));
+const mockHandoff = vi.hoisted(() => ({
+  startSignedInHandoff: vi.fn(),
+  readSignupRef: () => sessionStorage.getItem('festie-ref') ?? undefined,
+}));
+vi.mock('../hooks/useFestivalLoader', () => mockHandoff);
+
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -41,6 +47,8 @@ describe('finish sign-up after Discord', () => {
     await submit();
     expect(await screen.findByText('Let people in party favors compare your picks?')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
+    // The account exists, so the festival loads behind the consent question.
+    expect(mockHandoff.startSignedInHandoff).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
     expect(setEnabled).toHaveBeenCalledWith(true);
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/crew' }));

@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useAuthStore } from '@festie/shared';
 import { api } from '@festie/shared/services/api';
 import { useFestivalStore, followTodayOnResume } from '@festie/shared/stores';
+import { selectedViewerFor } from '@festie/shared/stores/festivalDataStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { pickDefaultFestival } from '@festie/shared/utils';
 import type { Festival } from '@festie/shared/types';
@@ -15,6 +16,8 @@ const REF_PATTERN = /^[a-z0-9_-]{1,40}$/;
 // The id goes into a request path, so only plain slug or UUID characters may through.
 const LINKED_ID = /^[\w-]{1,64}$/;
 const EDITOR_PATH = /^\/(admin|manage)(\/|$)/;
+// A /set/<id> link names its own festival: the route finds it from the set.
+const SET_LINK_PATH = /^\/set\/[^/]+/;
 
 function stripJoinCrewParam() {
   const url = new URL(window.location.href);
@@ -53,20 +56,30 @@ export function readSignupRef(): string | undefined {
   }
 }
 
-type LoadEntry = { promise: Promise<void>; doneAt: number | null };
+type LoadEntry = { promise: Promise<void>; doneAt: number | null; viewer: string };
 const sharedLoads = new Map<string, LoadEntry>();
 // A load that just finished still answers a repeat call, so the sign-in handoff and the effects of the shell it
 // leads to (which run a moment later) ask the server once between them.
 const SETTLED_REUSE_MS = 5000;
 
+const viewerKey = () => useAuthStore.getState().user?.id ?? 'guest';
+
 /**
- * One load per key. A repeat call shares the pending promise; a settled one is reused only while `stillLoaded`
- * confirms the store still holds its result (a logout in between empties it). A failed load is forgotten.
+ * One load per key. A repeat call shares the pending promise when `canJoin` accepts it (by default: the same
+ * viewer started it, so a logout or an account switch never reuses the old answer); a settled one is reused only
+ * while `stillLoaded` confirms the store still holds its result. A failed load is forgotten.
  */
-function shareLoad(key: string, run: () => Promise<void>, stillLoaded: () => boolean = () => false): Promise<void> {
+function shareLoad(
+  key: string,
+  run: () => Promise<void>,
+  stillLoaded: () => boolean = () => false,
+  canJoin: (pending: LoadEntry) => boolean = (pending) => pending.viewer === viewerKey(),
+): Promise<void> {
   const hit = sharedLoads.get(key);
-  if (hit && (hit.doneAt === null || (Date.now() - hit.doneAt < SETTLED_REUSE_MS && stillLoaded()))) return hit.promise;
-  const entry: LoadEntry = { promise: Promise.resolve(), doneAt: null };
+  if (hit && (hit.doneAt === null ? canJoin(hit) : Date.now() - hit.doneAt < SETTLED_REUSE_MS && stillLoaded())) {
+    return hit.promise;
+  }
+  const entry: LoadEntry = { promise: Promise.resolve(), doneAt: null, viewer: viewerKey() };
   entry.promise = run().then(
     () => {
       entry.doneAt = Date.now();
@@ -80,18 +93,36 @@ function shareLoad(key: string, run: () => Promise<void>, stillLoaded: () => boo
   return entry.promise;
 }
 
-const viewerKey = () => useAuthStore.getState().user?.id ?? 'guest';
-
-function shareSelect(selectFestival: (id: string) => Promise<void>, festivalId: string): Promise<void> {
-  return shareLoad(
-    `select:${festivalId}:${viewerKey()}`,
-    () => selectFestival(festivalId),
-    () => {
-      const s = useFestivalStore.getState();
-      return s.currentFestival?.id === festivalId && s._cachedFestivalId === festivalId;
-    },
-  );
+/**
+ * Selects a festival once for every caller: the list effect, the profile effect, the sign-in handoff and the
+ * /set/<id> link all ask for the same one within a moment.
+ * A select the session probe overtook (started as a guest, finished as a user) is shared too, since the store reads
+ * the user only after the festival request returns. If it fetched no profiles for the viewer now asking, this runs
+ * it once more. A festival switch or a logout in between never shares: the pending select no longer holds its data.
+ */
+export function shareSelect(selectFestival: (id: string) => Promise<void>, festivalId: string): Promise<void> {
+  const viewer = viewerKey();
+  // A guest asks for the festival only, which any select provides. A user also needs their own profiles; null:
+  // the store has not said whose it loaded, so there is nothing to contradict.
+  const loadedForViewer = () => viewer === 'guest' || (selectedViewerFor(festivalId) ?? viewer) === viewer;
+  const run = () =>
+    shareLoad(
+      `select:${festivalId}`,
+      () => selectFestival(festivalId),
+      () => {
+        const s = useFestivalStore.getState();
+        return s.currentFestival?.id === festivalId && s._cachedFestivalId === festivalId && loadedForViewer();
+      },
+      (pending) => {
+        const current = useFestivalStore.getState().currentFestivalId;
+        return (current == null || current === festivalId) && (pending.viewer === viewer || pending.viewer === 'guest');
+      },
+    );
+  return run().then(() => (loadedForViewer() ? undefined : run()));
 }
+
+/** One festival-list request at a time per viewer: the list effect and /set/<id> both need it on a cold load. */
+export const shareFestivalList = (loadFestivals: () => Promise<void>) => shareLoad('festivals', loadFestivals);
 
 const shareLoadCrews = (loadCrews: () => Promise<void>) => shareLoad(`crews:${viewerKey()}`, loadCrews);
 
@@ -211,9 +242,9 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
     ).persist;
     const probe = () => {
       if (cancelled) return;
-      // A guest page's route guard may have settled it already.
-      const { user, sessionChecked } = useAuthStore.getState();
-      if (!user && sessionChecked) return;
+      // A guest page's route guard may have settled it already, or confirmed a cookie-only user a moment ago.
+      const { user, sessionChecked, sessionVerified } = useAuthStore.getState();
+      if (user ? sessionVerified : sessionChecked) return;
       probeSession().catch((err) => console.warn('Session check failed', err));
     };
     if (!persist || persist.hasHydrated()) {
@@ -247,7 +278,8 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
         ? useFestivalStore.getState().currentFestival?.id
         : undefined;
     if (earlyId) shareSelect(selectFestival, earlyId).catch((err) => console.warn('Festival select failed', err));
-    loadFestivals()
+    const onSetLink = SET_LINK_PATH.test(window.location.pathname);
+    shareFestivalList(loadFestivals)
       .then(() => {
         const fests = useFestivalStore.getState().festivals;
         if (linkedId) stripFestivalParam();
@@ -261,6 +293,8 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
           // select is in flight. An id whose select failed has no data: retry it, or pick a default if it is gone.
           const { currentFestivalId: chosenId, isLoading } = useFestivalStore.getState();
           if (fests.length === 0 || cached || (chosenId && isLoading)) return;
+          // The /set/<id> route opens the festival of its set, and the default one if it finds none.
+          if (onSetLink && !chosenId) return;
           const pick = fests.find((f) => f.id === chosenId) ?? pickDefaultFestival(fests);
           if (pick) shareSelect(selectFestival, pick.id).catch((err) => console.warn('Festival select failed', err));
         };

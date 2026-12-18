@@ -295,6 +295,14 @@ function rollbackKeys<T>(
 
 let _lastSelectFestivalId: string | null = null;
 
+// Whose profiles the latest selectFestival fetched: a user id, or 'guest' when it fetched none. A select that
+// started before the session was known may or may not have fetched them, so a caller that shares it asks here.
+let _lastSelectViewer: { festivalId: string; viewer: string } | null = null;
+
+/** The viewer whose profiles the latest select of `festivalId` loaded, or null if none has reached that point. */
+export function selectedViewerFor(festivalId: string): string | null {
+  return _lastSelectViewer?.festivalId === festivalId ? _lastSelectViewer.viewer : null;
+}
 
 // A guest has no profile and no account: their pick writes stay on the device.
 function isGuestWrite(get: () => FestivalDataStore): boolean {
@@ -596,6 +604,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       let profiles: Profile[] = [];
       let pickCounts: Record<string, number> | null = null;
       let profilesFetchFailed = false;
+      const viewerId = useAuthStore.getState().user?.id;
+      _lastSelectViewer = { festivalId, viewer: viewerId ?? 'guest' };
       if (useAuthStore.getState().user) {
         try {
           ({ profiles, pickCounts } = await fetchProfiles(festivalId));
@@ -644,7 +654,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       // a preserved (stale) list keeps its prior timestamp so freshness UI stays honest.
       const profilesAreFresh = !(profilesFetchFailed && profiles.length === 0);
 
-      if (_lastSelectFestivalId !== festivalId) {
+      // Superseded by another festival, or the session ended while the requests were out: the answer is not wanted.
+      if (_lastSelectFestivalId !== festivalId || (viewerId && useAuthStore.getState().user?.id !== viewerId)) {
         set({ isLoading: false });
         return;
       }

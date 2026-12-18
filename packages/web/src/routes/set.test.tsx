@@ -40,6 +40,11 @@ vi.mock('../components/ui/EmptyState', () => ({
   ),
 }));
 vi.mock('../components/ui/skeletons/CardsSkeleton', () => ({ default: () => null }));
+const mockShare = vi.hoisted(() => ({
+  shareFestivalList: vi.fn((load: () => Promise<void>) => load()),
+  shareSelect: vi.fn((select: (id: string) => Promise<void>, id: string) => select(id)),
+}));
+vi.mock('../hooks/useFestivalLoader', () => mockShare);
 
 describe('SetDeepLink', () => {
   beforeEach(() => {
@@ -49,6 +54,10 @@ describe('SetDeepLink', () => {
     festivalState.currentFestival = null;
     festivalState.days = [];
     festivalState.isLoading = false;
+    festivalState.festivals = [{ id: 'f1' }];
+    festivalState.currentFestivalId = 'f1';
+    festivalState.loadFestivals.mockResolvedValue(undefined);
+    festivalState.selectFestival.mockResolvedValue(undefined);
   });
 
   it('toasts and redirects home when the set cannot be found', async () => {
@@ -129,5 +138,51 @@ describe('SetDeepLink', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true }));
     expect(festivalState.selectFestival).not.toHaveBeenCalled();
     expect(mockToast).toHaveBeenCalledWith('That set link is no longer available.', 'info');
+  });
+
+  it('asks for the festival list through the shared load, not its own request', async () => {
+    festivalState.festivals = [];
+    mockApiGet.mockRejectedValue({ status: 404 });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<SetDeepLink />);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true }));
+    expect(mockShare.shareFestivalList).toHaveBeenCalledWith(festivalState.loadFestivals);
+  });
+
+  it('selects the festival of the set through the shared select', async () => {
+    mockApiGet.mockResolvedValue({ festivalId: 'f2' });
+    festivalState.selectFestival.mockImplementation(async () => {
+      festivalState.sets = [{ id: 's1' }];
+    });
+    render(<SetDeepLink />);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true }));
+    expect(mockShare.shareSelect).toHaveBeenCalledWith(festivalState.selectFestival, 'f2');
+  });
+
+  describe('when the set opens no festival', () => {
+    const day = (id: string) => ({ id, name: id, startDate: '2027-03-01', endDate: '2027-03-02' });
+
+    it('opens the default festival as the route unmounts, since the shell left the choice to it', async () => {
+      festivalState.currentFestivalId = null as unknown as string;
+      festivalState.festivals = [day('f1'), day('f2')];
+      mockApiGet.mockRejectedValue({ status: 404 });
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const view = render(<SetDeepLink />);
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true }));
+      expect(festivalState.selectFestival).not.toHaveBeenCalled();
+      view.unmount();
+      expect(festivalState.selectFestival).toHaveBeenCalledTimes(1);
+      expect(festivalState.selectFestival).toHaveBeenCalledWith(expect.stringMatching(/^f[12]$/));
+    });
+
+    it('leaves a festival that is already chosen alone', async () => {
+      festivalState.festivals = [day('f1'), day('f2')];
+      mockApiGet.mockRejectedValue({ status: 404 });
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const view = render(<SetDeepLink />);
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true }));
+      view.unmount();
+      expect(festivalState.selectFestival).not.toHaveBeenCalled();
+    });
   });
 });

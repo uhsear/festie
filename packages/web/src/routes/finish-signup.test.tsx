@@ -20,6 +20,12 @@ vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }
 const completeProviderSignup = vi.fn();
 vi.mock('@festie/shared', () => ({ useAuth: () => ({ completeProviderSignup, isLoading: false }) }));
 
+const mockHandoff = vi.hoisted(() => ({
+  startSignedInHandoff: vi.fn(),
+  readSignupRef: () => sessionStorage.getItem('festie-ref') ?? undefined,
+}));
+vi.mock('../hooks/useFestivalLoader', () => mockHandoff);
+
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -112,6 +118,26 @@ describe('FinishSignupPage', () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalled());
     expect(mockToast.mock.calls[0]?.[0]).toContain('ada@example.com');
     expect(mockToast.mock.calls[0]?.[1]).toBe('success');
+  });
+
+  it('starts the festival and crew handoff once the sign-up completes, before it navigates', async () => {
+    completeProviderSignup.mockResolvedValue({ emailVerificationSent: false });
+    const order: string[] = [];
+    mockHandoff.startSignedInHandoff.mockImplementationOnce(() => order.push('handoff'));
+    mockNavigate.mockImplementationOnce(async () => {
+      order.push('navigate');
+    });
+    render(<FinishSignupPage />);
+    await fill(userEvent.setup(), '1995-01-01');
+    await waitFor(() => expect(order).toEqual(['handoff', 'navigate']));
+  });
+
+  it('does not start the handoff when the sign-up fails', async () => {
+    completeProviderSignup.mockRejectedValue(new ApiClientError('Sign-up took too long. Start again.', 400, 'SIGNUP_EXPIRED'));
+    render(<FinishSignupPage />);
+    await fill(userEvent.setup(), '1995-01-01');
+    await screen.findByText(/Sign-up took too long/);
+    expect(mockHandoff.startSignedInHandoff).not.toHaveBeenCalled();
   });
 
   it('sends the ?ref= source stored on this visit', async () => {

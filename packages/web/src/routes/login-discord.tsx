@@ -10,6 +10,7 @@ import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { safeReturnPath } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import { DISCORD_POPUP_MESSAGE, handOffReauthCode, hasFreshPendingReauth } from '../lib/discord';
+import { startSignedInHandoff } from '../hooks/useFestivalLoader';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import AuthLayout from '../components/auth/AuthLayout';
 import DiscordConsentDialog from '../components/account/DiscordConsentDialog';
@@ -103,6 +104,7 @@ function LoginDiscordInner() {
           await navigate({ to: '/signup/finish', state: { ...result, next, provider: 'discord' } as never, replace: true });
           return;
         }
+        startSignedInHandoff();
         if (result.reactivated) toast(ACCOUNT_REACTIVATED_MESSAGE, 'success');
         await (next ? navigate({ href: next }) : navigate({ to: '/cards' }));
       } catch (err) {

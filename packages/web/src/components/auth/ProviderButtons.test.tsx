@@ -15,6 +15,9 @@ vi.mock('@festie/shared/services/oauth', async () => {
   return { ...actual, getProviders: () => mockGetProviders(), getNonce: () => Promise.resolve('nonce-1234567890abcdef') };
 });
 
+const mockHandoff = vi.hoisted(() => ({ startSignedInHandoff: vi.fn() }));
+vi.mock('../../hooks/useFestivalLoader', () => mockHandoff);
+
 const mockToast = vi.fn();
 const mockLoadScript = vi.fn((_src: string) => Promise.resolve());
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
@@ -248,6 +251,44 @@ describe('ProviderButtons', () => {
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith({ to: '/signup/finish', state: { ...payload, next: '/join/abc' } }),
     );
+  });
+
+  it('starts the festival and crew handoff once a provider signs the visitor in, before it navigates', async () => {
+    mockGetProviders.mockResolvedValue({ google, apple: null });
+    signInWithProvider.mockResolvedValueOnce({ status: 'signed-in', reactivated: false });
+    const order: string[] = [];
+    mockHandoff.startSignedInHandoff.mockImplementationOnce(() => order.push('handoff'));
+    mockNavigate.mockImplementationOnce(async () => {
+      order.push('navigate');
+    });
+    renderButtons();
+    await waitFor(() => expect(googleCallback).toBeDefined());
+    googleCallback!({ credential: 'google-id-token-xxxxxxxxxx' });
+    await waitFor(() => expect(order).toEqual(['handoff', 'navigate']));
+  });
+
+  it('does not start the handoff for a new user or a failed sign-in', async () => {
+    mockGetProviders.mockResolvedValue({ google, apple: null });
+    signInWithProvider.mockResolvedValueOnce({ status: 'needs-signup', signupToken: 't', suggestedUsername: 'ada', email: null, name: null });
+    renderButtons();
+    await waitFor(() => expect(googleCallback).toBeDefined());
+    googleCallback!({ credential: 'google-id-token-xxxxxxxxxx' });
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(googleInits).toBe(2));
+    signInWithProvider.mockRejectedValueOnce(new ApiClientError('Nope', 400, 'X'));
+    googleCallback!({ credential: 'google-id-token-yyyyyyyyyy' });
+    await screen.findByRole('alert');
+    expect(mockHandoff.startSignedInHandoff).not.toHaveBeenCalled();
+  });
+
+  it('does not start the handoff when a signed-in visitor links a provider', async () => {
+    mockGetProviders.mockResolvedValue({ google, apple: null });
+    const link = vi.fn();
+    renderButtons({ mode: 'link', onCredential: link });
+    await waitFor(() => expect(googleCallback).toBeDefined());
+    googleCallback!({ credential: 'google-id-token-zzzzzzzzzz' });
+    await waitFor(() => expect(link).toHaveBeenCalled());
+    expect(mockHandoff.startSignedInHandoff).not.toHaveBeenCalled();
   });
 
   it('gives the Google callback back to the page button when a newer one unmounts', async () => {

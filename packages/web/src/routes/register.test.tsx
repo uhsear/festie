@@ -30,6 +30,13 @@ vi.mock('../lib/toastContext', () => ({
 
 vi.mock('../components/auth/ProviderButtons', () => ({ default: () => null }));
 
+const mockHandoff = vi.hoisted(() => ({
+  prefetchFestivalList: vi.fn(),
+  startSignedInHandoff: vi.fn(),
+  readSignupRef: () => sessionStorage.getItem('festie-ref') ?? undefined,
+}));
+vi.mock('../hooks/useFestivalLoader', () => mockHandoff);
+
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -332,6 +339,52 @@ describe('RegisterPage', () => {
   it('goes to /cards after sign-up without a next path', async () => {
     await submitRegister();
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
+  });
+
+  it('starts the festival and crew handoff once sign-up succeeds, before it navigates', async () => {
+    const order: string[] = [];
+    mockHandoff.startSignedInHandoff.mockImplementationOnce(() => order.push('handoff'));
+    mockNavigate.mockImplementationOnce(async () => {
+      order.push('navigate');
+    });
+    await submitRegister();
+    expect(order).toEqual(['handoff', 'navigate']);
+  });
+
+  it('does not start the handoff when sign-up fails', async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      login: vi.fn(),
+      register: vi.fn().mockRejectedValue(new Error('Maximum users reached')),
+      logout: vi.fn(),
+      forgotPassword: vi.fn(),
+      changePassword: vi.fn(),
+      uploadAvatar: vi.fn(),
+      removeAvatar: vi.fn(),
+      signInWithProvider: vi.fn(),
+      completeProviderSignup: vi.fn(),
+      isLoading: false,
+      error: null,
+    });
+    const user = userEvent.setup();
+    render(<RegisterPage />);
+    await fillValid(user);
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    await screen.findByRole('alert');
+    expect(mockHandoff.startSignedInHandoff).not.toHaveBeenCalled();
+  });
+
+  describe('festival list prefetch', () => {
+    it('does not run on load, so nothing is requested ahead of the load event', () => {
+      render(<RegisterPage />);
+      expect(mockHandoff.prefetchFestivalList).not.toHaveBeenCalled();
+    });
+
+    it.each(['Username', 'Email', 'Password'])('starts when the visitor focuses the %s field', async (label) => {
+      const user = userEvent.setup();
+      render(<RegisterPage />);
+      await user.click(screen.getByLabelText(label));
+      expect(mockHandoff.prefetchFestivalList).toHaveBeenCalled();
+    });
   });
 
   it('calls register on valid submit', async () => {

@@ -46,6 +46,11 @@ export function selectInboxUnread(s: { items: InboxItem[]; seenAt: string | null
 
 let inFlight: Promise<void> | null = null;
 
+// The shell loads the inbox as it mounts, and the inbox page loads it again a moment later. The first load a
+// session completes answers that one repeat call. Later calls (a push, the tab returning) always ask the server.
+const FIRST_LOAD_REUSE_MS = 5000;
+let firstLoadAt: number | null = null;
+
 export const useInboxStore = create<InboxState>()(
   persist(
     (set, get) => ({
@@ -58,18 +63,30 @@ export const useInboxStore = create<InboxState>()(
       load: () => {
         // A caller that awaits load() then markAllSeen() must see the running request's items.
         if (get().loading && inFlight) return inFlight;
+        // `loaded` is false again after a logout, so a repeat call never reuses another account's answer.
+        if (firstLoadAt !== null && get().loaded && Date.now() - firstLoadAt < FIRST_LOAD_REUSE_MS) {
+          firstLoadAt = null;
+          return Promise.resolve();
+        }
+        firstLoadAt = null;
+        const firstOfSession = !get().loaded;
         // Clear the last failure so a retry shows only its pending state.
         set({ loading: true, error: null });
-        const request = (async () => {
+        const answer = async () => {
           try {
             const items = await api.get<InboxItem[]>(`/notifications/history?limit=${INBOX_LIMIT}`);
+            // A logout while the request was out reset the store; its answer belongs to the account that left.
+            if (inFlight !== request || !get().loading) return;
             // First load starts from "all seen" so nobody opens to a badge of 50.
             const seenAt = get().seenAt ?? items[0]?.createdAt ?? EPOCH_ISO;
             set({ items, seenAt, loaded: true, loading: false, error: null });
+            if (firstOfSession) firstLoadAt = Date.now();
           } catch (err) {
+            if (inFlight !== request || !get().loading) return;
             set({ loading: false, error: mapErrorToUserMessage(err, INBOX_COPY.error) });
           }
-        })().finally(() => {
+        };
+        const request: Promise<void> = answer().finally(() => {
           if (inFlight === request) inFlight = null;
         });
         inFlight = request;
