@@ -14,6 +14,14 @@ vi.mock('./routes/register', async () => {
   return { default: () => <div data-testid="register-page">Register</div> };
 });
 
+// Counts what prefetchMainRoutes pulls in for the map without loading maplibre-gl into jsdom.
+const mapWarm = vi.hoisted(() => ({ routeLoaded: vi.fn(), warmMapLibre: vi.fn(() => Promise.resolve()) }));
+vi.mock('./routes/map', () => {
+  mapWarm.routeLoaded();
+  return { default: () => null };
+});
+vi.mock('./components/crew/CrewMap', () => ({ default: () => null, warmMapLibre: mapWarm.warmMapLibre }));
+
 const validateCrewSearch = (search: Record<string, unknown>) => {
   const validate = router.routesByPath['/crew'].options.validateSearch as (s: Record<string, unknown>) => unknown;
   return validate(search);
@@ -173,6 +181,18 @@ describe('prefetchMainRoutes', () => {
     window.dispatchEvent(new Event('load'));
     vi.advanceTimersByTime(1000);
     expect(idle).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the map route and warms the map engine once idle, not before', async () => {
+    idle.mockImplementation((cb: () => void) => cb());
+    mapWarm.routeLoaded.mockClear();
+    mapWarm.warmMapLibre.mockClear();
+    prefetchMainRoutes();
+    vi.advanceTimersByTime(999);
+    expect(mapWarm.warmMapLibre).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    await vi.waitFor(() => expect(mapWarm.warmMapLibre).toHaveBeenCalledTimes(1));
+    expect(mapWarm.routeLoaded).toHaveBeenCalled();
   });
 
   it('does nothing once cancelled', () => {

@@ -152,6 +152,15 @@ interface Props {
 
 const PEER_REFRESH_MS = 15_000;
 
+/** Loads the map engine, its stylesheet and its worker ahead of the first map open. */
+export function warmMapLibre() {
+  return Promise.all([
+    import('maplibre-gl'),
+    import('maplibre-gl/dist/maplibre-gl.css'),
+    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url').then(({ default: workerUrl }) => fetch(workerUrl)),
+  ]);
+}
+
 // One-shot guard for the process-global `maplibregl.addProtocol('pmtiles', …)`
 // registration below (see the map-lifecycle effect). It holds the in-flight
 // registration rather than a boolean so concurrent map mounts await the SAME
