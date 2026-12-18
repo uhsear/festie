@@ -44,6 +44,10 @@ module.exports = [
       // (e.g. socket.io-client) resolves locally via hoisting but fails CI's
       // mobile typecheck with TS2307. Import it through @festie/shared instead.
       'import/no-extraneous-dependencies': ['error', { devDependencies: true }],
+      // Off for speed: import/namespace parses every imported module to check `ns.member` and took
+      // 60% of the lint time. tsc reports the same missing member as TS2339. The rule also cannot
+      // follow expo-notifications' `export *`, so it flagged AndroidImportance as missing.
+      'import/namespace': 'off',
     },
   },
   {
@@ -81,14 +85,6 @@ module.exports = [
       ...(legacy.length ? [{ files: legacy, ignores: ['components/AppSwitch.tsx'], rules: rule(SWITCH) }] : []),
     ];
   })(),
-  {
-    // expo-notifications 58 re-exports AndroidImportance through
-    // `export * from './NotificationChannelManager.types'`, which
-    // eslint-plugin-import cannot follow, so import/namespace reports the enum
-    // as missing. It exists at runtime and in the types; `tsc` verifies it.
-    files: ['hooks/useMobilePush.ts', 'hooks/useOngoingNotification.ts'],
-    rules: { 'import/namespace': 'off' },
-  },
   {
     // `vendor/*` is generated, verbatim third-party source (see
     // scripts/vendor-map-runtime.mjs) — linting it would only ever report on code

@@ -30,6 +30,7 @@ Festie — a real-time festival crew-coordination app. Live at [festie.us](https
 | Web | `pnpm --dir packages --filter @festie/web {dev,build,test,lint,typecheck}` |
 | Shared | `pnpm --dir packages --filter @festie/shared {test,lint,typecheck}` |
 | Mobile | `pnpm --dir packages --filter @festie/mobile {typecheck,lint,test}` |
+| Fast typecheck (native `tsgo`; CI stays on `tsc`) | `npm run typecheck:fast`, `pnpm --dir packages --filter @festie/{web,shared,mobile} typecheck:fast` |
 | Repo checks | `npm run check:design`, `check:docs`, `check:legal`, `check:migrations`, `check:ground`, `check:brand-rasters`, `gen:api-types:check` |
 
 ## Conventions & guardrails

@@ -8,6 +8,8 @@
 // shard logs), so every shard gets a similar load and every file lands in
 // exactly one shard. A file missing from the JSON is weighed at the median of
 // the known durations; refresh the JSON from a recent run when shards drift.
+// Each shard runs CONCURRENCY files at once through scripts/test-parallel.mjs: every file gets its own
+// copy of the test database and its own Redis db slot. TEST_SHARD_CONCURRENCY overrides the count.
 // The coverage floors are checked once, on the merged report, by the `test` job.
 
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
@@ -19,6 +21,8 @@ import { failedTests } from './tap-failures.mjs';
 
 // Startup cost of one node --test child, added to every file's measured time.
 const FILE_OVERHEAD_MS = 1000;
+// Files per shard at once. A hosted runner has 4 vCPUs; 3 files keep them busy without thrashing.
+const CONCURRENCY = Number(process.env.TEST_SHARD_CONCURRENCY) || 3;
 
 export function assignShards(names, total, durations) {
   const known = Object.values(durations).sort((a, b) => a - b);
@@ -77,18 +81,11 @@ function main() {
       '--check-coverage=false',
       '--reporter=text-summary',
       'node',
-      '--import',
-      'tsx/esm',
-      '--test',
-      '--test-force-exit',
-      '--test-concurrency=1',
-      '--test-reporter=spec',
-      '--test-reporter-destination=stdout',
-      '--test-reporter=tap',
-      `--test-reporter-destination=${tapFile}`,
+      'scripts/test-parallel.mjs',
+      String(CONCURRENCY),
       ...mine,
     ],
-    { stdio: 'inherit', shell: process.platform === 'win32' },
+    { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, TEST_PARALLEL_TAP: tapFile } },
   );
   if (result.status !== 0) process.exit(result.status ?? 1);
 
