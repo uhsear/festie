@@ -9,7 +9,7 @@ import path from 'path';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST } from './chunking';
+import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST, SHARED_SIDE_EFFECT_FREE } from './chunking';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
 function buildId(): string {
@@ -40,9 +40,9 @@ export default defineConfig({
     // alone is not enough: it lives in a login shell that rollback and staging builds share.
     sourcemap: process.env.FESTIE_WEB_SOURCEMAPS === '1' && process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false,
     rolldownOptions: {
-      // Pure modules used only by lazy routes. Without this, the shared barrel keeps them as
-      // side-effect imports of festie-shared, so they load on first paint despite living in their own chunks.
-      treeshake: { moduleSideEffects: [{ test: LAZY_ONLY_SHARED, sideEffects: false }] },
+      // Without this, the shared barrel keeps every shared module as a side-effect import of festie-shared,
+      // so lazy-only code loads on first paint. zodJitless is the one shared module that must stay (see chunking.ts).
+      treeshake: { moduleSideEffects: [{ test: SHARED_SIDE_EFFECT_FREE, sideEffects: false }] },
       output: {
         // Split the vendor bundle into logical chunks so the 697 KB index chunk
         // becomes a small shell + cacheable vendor groups. Parallel HTTP/2 load
