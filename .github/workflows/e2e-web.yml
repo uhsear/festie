@@ -129,6 +129,7 @@ jobs:
           tests/e2e/festival-planner.spec.ts
           tests/e2e/accessibility.spec.ts
           tests/e2e/reduced-motion.spec.ts
+          tests/e2e/account-deep-link.spec.ts
 
       - name: Run critical-flow E2E (chromium)
         # Runs even when the matrix step failed, so a red matrix cannot hide a critical-flow regression.

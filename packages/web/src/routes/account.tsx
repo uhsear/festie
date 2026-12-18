@@ -289,6 +289,15 @@ const LAZY_SECTIONS: ReadonlySet<string> = new Set([
 const LAZY_MARGIN = '600px 0px';
 const LAZY_PLACEHOLDER_HEIGHT = 160;
 
+/** The nearest ancestor that scrolls vertically, or null for the viewport. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if (overflowY === 'auto' || overflowY === 'scroll') return p;
+  }
+  return null;
+}
+
 /**
  * Mounts its children when they come within LAZY_MARGIN of the viewport, or at once for `eager` (a deep-link target,
  * or every section after a rail jump) and when IntersectionObserver is missing. An empty box holds a height until then.
@@ -305,7 +314,8 @@ function LazyMount({ eager, children }: { eager: boolean; children: React.ReactN
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) setNear(true);
       },
-      { rootMargin: LAZY_MARGIN },
+      // The page scrolls inside the main area, which clips the section, so a viewport root would ignore the margin.
+      { root: scrollParent(el), rootMargin: LAZY_MARGIN },
     );
     observer.observe(el);
     return () => observer.disconnect();

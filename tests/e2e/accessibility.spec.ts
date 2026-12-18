@@ -32,6 +32,19 @@ async function waitForShell(page: Page) {
   await page.waitForLoadState('networkidle');
 }
 
+// /account mounts the sections below the first screen only when they near the viewport. Scroll each one that is
+// still unmounted into view, so axe audits every section as it did before they were lazy. A mount can grow the page
+// and push the next one further away, so look again after each.
+const LAZY_PLACEHOLDER = '[aria-hidden="true"][style*="min-height"]';
+async function mountLazySections(page: Page) {
+  const placeholders = page.locator(LAZY_PLACEHOLDER);
+  await expect(async () => {
+    if (await placeholders.count()) await placeholders.first().scrollIntoViewIfNeeded({ timeout: 1_000 });
+    expect(await placeholders.count()).toBe(0);
+  }).toPass({ timeout: 20_000 });
+  await page.locator('#main-content').evaluate((el) => el.scrollTo(0, 0));
+}
+
 // Scan the page as rendered right now and fail on serious/critical violations.
 // `baseline` lists known, documented defects on this page: a rule id plus a pattern that the failing
 // node's HTML must match. Matching nodes are still logged but do not fail the run; the rule stays
@@ -112,6 +125,7 @@ test.describe('accessibility (axe) — signed-in routes', () => {
     test(`no serious/critical a11y violations on ${route}`, async ({ app, page }) => {
       await page.goto(`${app.baseUrl}${route}`);
       await waitForShell(page);
+      if (route === '/account') await mountLazySections(page);
       await expectNoGatingViolations(page, route);
     });
   }

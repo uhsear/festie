@@ -86,13 +86,16 @@ const mockLogout = vi.fn().mockResolvedValue(undefined);
 
 // Sections below the first screen mount when they come near the viewport. This stub reports every observed element as
 // near at once (`auto`), or holds them until a test calls `reveal`.
-const observed: Array<{ callback: IntersectionObserverCallback; target: Element }> = [];
+const observed: Array<{ callback: IntersectionObserverCallback; target: Element; options?: IntersectionObserverInit }> = [];
 let autoIntersect = true;
 class FakeIntersectionObserver {
-  constructor(private callback: IntersectionObserverCallback) {}
+  constructor(
+    private callback: IntersectionObserverCallback,
+    private options?: IntersectionObserverInit,
+  ) {}
   observe(target: Element) {
     if (autoIntersect) this.callback([{ isIntersecting: true, target } as IntersectionObserverEntry], this as never);
-    else observed.push({ callback: this.callback, target });
+    else observed.push({ callback: this.callback, target, options: this.options });
   }
   unobserve() {}
   disconnect() {}
@@ -383,6 +386,16 @@ describe('AccountPage', () => {
       await userEvent.click(within(rail).getByRole('link', { name: 'Danger zone' }));
       expect(scrollIntoView).toHaveBeenCalledTimes(1);
       expect(holders()).toHaveLength(0);
+    });
+
+    it('observes against the scrolling ancestor, because a viewport root ignores the margin once an ancestor clips the section', () => {
+      autoIntersect = false;
+      const scroller = document.body.appendChild(document.createElement('main'));
+      scroller.style.overflowY = 'auto';
+      render(<AccountPage />, { container: scroller.appendChild(document.createElement('div')) });
+      const holder = scroller.querySelector('#danger [aria-hidden="true"][style*="min-height"]')!;
+      expect(observed.find((o) => o.target === holder)?.options?.root).toBe(scroller);
+      scroller.remove();
     });
 
     it('mounts everything at once when IntersectionObserver is missing', () => {
