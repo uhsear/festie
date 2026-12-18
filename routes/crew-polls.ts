@@ -220,13 +220,16 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
         if (!(await stores.polls.markNudged(pollId)))
           return sendError(res, 409, 'A reminder was already sent for this poll.', ErrorCodes.CONFLICT);
 
-        await crewNotify?.toUsers({
-          crewId,
-          userIds,
-          kind: 'poll',
-          actorId: userId,
-          text: `${req.user.username} is waiting for your vote: ${truncate(poll.question, 80)}`,
-        });
+        // The reminder is already marked sent, so the push runs after the response, as the nudge route does.
+        void Promise.resolve(
+          crewNotify?.toUsers({
+            crewId,
+            userIds,
+            kind: 'poll',
+            actorId: userId,
+            text: `${req.user.username} is waiting for your vote: ${truncate(poll.question, 80)}`,
+          }),
+        ).catch((err: Error) => log.warn('poll reminder push failed', { crewId, pollId, error: err.message }));
         return sendSuccess(res, { nudged: userIds.length });
       } catch (err) {
         log.error('nudge poll error', { error: (err as NodeJS.ErrnoException).message });

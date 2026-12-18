@@ -79,7 +79,7 @@ function makePollDeps(overrides: any = {}) {
 
   const deps = {
     express,
-    log: noopLog,
+    log: overrides.log || noopLog,
     userAuth: overrides.userAuth || ((req: any, _res: any, next: any) => {
       req.user = { userId: 'user-1', username: 'testuser' };
       next();
@@ -1185,6 +1185,36 @@ describe('routes/crew-polls.js — POST /:crewId/polls/:pollId/nudge', () => {
     const res = await request(app).post('/crew-1/polls/poll-1/nudge');
     return { res, crewNotify, markNudged };
   }
+
+  test('answers before the push finishes, and logs a push that fails', async () => {
+    let pushFinished = false;
+    const push = new Promise<void>((_, reject) =>
+      setTimeout(() => {
+        pushFinished = true;
+        reject(new Error('push down'));
+      }, 60),
+    );
+    const crewNotify = { queue: mock.fn(() => {}), toUsers: mock.fn(() => push) };
+    const log = { ...noopLog, warn: mock.fn(() => {}) };
+    const { app } = await buildPollApp({
+      log,
+      crewNotify,
+      stores: {
+        crews: { getMember: mock.fn(async () => ({ userId: 'user-1', role: 'member' })) },
+        polls: {
+          getById: mock.fn(async () => ({ ...DEFAULT_POLL })),
+          nonVoterIds: mock.fn(async () => ['user-1', 'user-2']),
+          markNudged: mock.fn(async () => true),
+        },
+      },
+    });
+    const res = await request(app).post('/crew-1/polls/poll-1/nudge');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.nudged, 1);
+    assert.equal(pushFinished, false, 'the response did not wait for the push');
+    await new Promise((r) => setTimeout(r, 90));
+    assert.ok((log.warn.mock.calls as any[]).some((c) => c.arguments[0] === 'poll reminder push failed'));
+  });
 
   test('sends one reminder to non-voters minus the caller', async () => {
     const { res, crewNotify } = await nudge();

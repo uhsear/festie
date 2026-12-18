@@ -178,8 +178,9 @@ export const DEFAULTS = {
   // Verified organizations: announcements per organization per rolling day, and moved-set alert runs per festival per hour.
   ORGANIZER_ANNOUNCEMENT_DAILY_CAP: 3,
   ORGANIZER_SCHEDULE_ALERT_HOURLY_CAP: 3,
-  REMINDER_TICK_INTERVAL_MS: 60_000,
-  REMINDER_FIRE_WINDOW_MS: 65_000,
+  // The window must exceed the tick interval so two ticks never leave a gap between their scans.
+  REMINDER_TICK_INTERVAL_MS: 15_000,
+  REMINDER_FIRE_WINDOW_MS: 20_000,
   REMINDER_DEDUP_TTL_MS: 7_200_000,
   REDIS_PREFIX: 'fp:',
   LOG_LEVEL: process.env.NODE_ENV === 'production' ? 'info' : 'debug',

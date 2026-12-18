@@ -9,9 +9,15 @@
  */
 
 import { appLink } from './notifications/links.js';
+import { settleWithLimit } from './concurrency.js';
 
 /** sendToOfflineUsers caps one call at 200 users, so the audience goes out in chunks of this size. */
 const PUSH_CHUNK = 200;
+/**
+ * Chunks in flight at once. The send service caps per-device sends across all of them, and the chunks hold
+ * disjoint users, so their budget locks never contend.
+ */
+const CHUNKS_IN_FLIGHT = 3;
 
 const SCREEN_PATHS: Record<string, string> = {
   map: '/map',
@@ -81,18 +87,23 @@ export function createAnnouncer({ stores: looseStores, notificationService, conf
     // No isConfigured gate: with no push provider the send still writes the inbox rows.
     if (notificationService && row.push !== false) {
       const deepLink = announcementDeepLink(config, row);
-      for (let i = 0; i < audience.length; i += PUSH_CHUNK) {
-        await notificationService.sendToOfflineUsers({
+      const chunks: string[][] = [];
+      for (let i = 0; i < audience.length; i += PUSH_CHUNK) chunks.push(audience.slice(i, i + PUSH_CHUNK));
+      const results = await settleWithLimit(chunks, CHUNKS_IN_FLIGHT, (userIds) =>
+        notificationService.sendToOfflineUsers({
           festivalId,
           type: 'festival_announcement',
           title: row.title,
           body: row.body,
           data: { festivalId, announcementId: row.id, deepLink },
-          userIds: audience.slice(i, i + PUSH_CHUNK),
+          userIds,
           topic: 'schedule',
           threadId: `announce-${festivalId}`,
-        });
-      }
+        }),
+      );
+      // Every chunk is attempted. The first failure is rethrown, so deliverDue logs it and skips the recipient count, as before.
+      const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (failed) throw failed.reason;
     }
     // Set with or without push: the banner still shows.
     await stores.announcements.setRecipientCount(row.id, audience.length);

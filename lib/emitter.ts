@@ -20,9 +20,11 @@ import type { AppConfig } from './config.js';
 import type { createNotificationService } from './notifications/index.js';
 import { appLink } from './notifications/links.js';
 import { buildSchedulePushes } from './schedule-diff.js';
+import { settleWithLimit } from './concurrency.js';
 
 const EVENT_VERSION = 1;
-const SCHEDULE_PUSH_CHUNK = 20;
+/** Schedule alerts in flight at once. Each send makes several short DB queries, so this stays at PG_POOL_MAX (20): 24 left pool waiters in measurement. */
+const SCHEDULE_PUSH_CONCURRENCY = 20;
 /** A pick change sends at most one silent sync per festival per window (per process). */
 export const SILENT_SYNC_COALESCE_MS = 60_000;
 
@@ -316,16 +318,34 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     io.emit('festival:created', { _v: EVENT_VERSION, id, name });
   }
 
+  // The first festival edit syncs at once. Edits inside the window after it ride on one trailing sync, so a burst
+  // of saves (a lineup import, an admin editing sets) sends one silent push per window, not one per save.
+  const _festivalSyncWindows = new Map<string, { timer: NodeJS.Timeout; pending: boolean }>();
+
+  function sendFestivalSync(festivalId: string) {
+    notificationService!.sendSilentSync!({ festivalId, syncType: 'festival' })
+      .catch((err: Error) => log.warn('silent sync push failed', { error: err.message }));
+    const timer = setTimeout(() => {
+      const window = _festivalSyncWindows.get(festivalId);
+      if (!window?.pending || _shuttingDown) {
+        _festivalSyncWindows.delete(festivalId);
+        return;
+      }
+      sendFestivalSync(festivalId);
+    }, SILENT_SYNC_COALESCE_MS);
+    timer.unref?.();
+    _festivalSyncWindows.set(festivalId, { timer, pending: false });
+  }
+
   function festivalUpdated({ festival }: { festival: { id: string; name?: string } }) {
     io.emit('festival:updated', { _v: EVENT_VERSION, id: festival.id });
 
     // No visible push here: scheduleChanged alerts only the people whose picks moved.
     if (notificationService?.isConfigured && typeof notificationService.sendSilentSync === 'function') {
       // #30: Silent push for background data sync
-      notificationService.sendSilentSync({
-        festivalId: festival.id,
-        syncType: 'festival',
-      }).catch((err: Error) => log.warn('silent sync push failed', { error: err.message }));
+      const window = _festivalSyncWindows.get(festival.id);
+      if (window) window.pending = true;
+      else sendFestivalSync(festival.id);
     }
   }
 
@@ -348,30 +368,26 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
         (await stores?.topicSubscriptions?.getUnsubscribedUsers?.(festival.id, 'schedule')) || [],
       );
       const messages = buildSchedulePushes(festival.name, changes, pickersBySet, interestedByEntry).filter((m) => !muted.has(m.userId));
-      for (let i = 0; i < messages.length; i += SCHEDULE_PUSH_CHUNK) {
-        const results = await Promise.allSettled(
-          messages.slice(i, i + SCHEDULE_PUSH_CHUNK).map(({ userId, title, body, setId }) =>
-            notificationService.send!({
-              userId,
-              type: 'schedule_change',
-              title,
-              body,
-              data: {
-                festivalId: festival.id,
-                ...(setId ? { setId } : {}),
-                deepLink: appLink(config, setId ? `/set/${setId}` : '/picks'),
-              },
-              // One thread per set: APNs collapses pushes that share a thread, so one festival-wide thread dropped all but the last change.
-              threadId: setId ? `schedule-${setId}` : `schedule-${festival.id}`,
-            }),
-          ),
-        );
-        for (const result of results) {
-          if (result.status === 'rejected') {
-            failed++;
-            log.warn('schedule push failed', { festivalId: festival.id, error: result.reason?.message });
-          } else sent++;
-        }
+      const results = await settleWithLimit(messages, SCHEDULE_PUSH_CONCURRENCY, ({ userId, title, body, setId }) =>
+        notificationService.send!({
+          userId,
+          type: 'schedule_change',
+          title,
+          body,
+          data: {
+            festivalId: festival.id,
+            ...(setId ? { setId } : {}),
+            deepLink: appLink(config, setId ? `/set/${setId}` : '/picks'),
+          },
+          // One thread per set: APNs collapses pushes that share a thread, so one festival-wide thread dropped all but the last change.
+          threadId: setId ? `schedule-${setId}` : `schedule-${festival.id}`,
+        }),
+      );
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          failed++;
+          log.warn('schedule push failed', { festivalId: festival.id, error: result.reason?.message });
+        } else sent++;
       }
       return { ok: failed === 0 || sent > 0 };
     } catch (err) {
@@ -402,6 +418,8 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     _crewPushPending.clear();
     for (const timer of _silentSyncTimers.values()) clearTimeout(timer);
     _silentSyncTimers.clear();
+    for (const { timer } of _festivalSyncWindows.values()) clearTimeout(timer);
+    _festivalSyncWindows.clear();
     for (const r of await Promise.allSettled(pending)) {
       if (r.status === 'rejected') log.warn('profile:updated flush on shutdown failed', { error: r.reason?.message });
     }

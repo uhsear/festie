@@ -45,22 +45,35 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
   // Web push only opens links on the public origin, so use the same absolute form as every other sender.
   const dataFor = (crewId: string) => ({ crewId, deepLink: appLink(config, '/crew') });
 
+  const prefsAllow = (prefs: any, kind: Kind) => !prefs || PREF_KEYS[kind].every((k) => prefs[k] !== false && prefs[k] !== 0);
+
   async function allows(userId: string, kind: Kind) {
     try {
-      const prefs = await stores.notificationPrefs?.get(userId);
-      if (!prefs) return true;
-      return PREF_KEYS[kind].every((k) => prefs[k] !== false && prefs[k] !== 0);
+      return prefsAllow(await stores.notificationPrefs?.get(userId), kind);
     } catch {
       return true;
     }
   }
 
-  async function blockedBy(userId: string): Promise<Set<string>> {
+  /** Prefs per member in one read. A failed read returns none, so every member counts as allowing (as `allows` does). */
+  async function prefsFor(userIds: string[]): Promise<Map<string, any>> {
     try {
-      return new Set((await stores.moderation?.blockedIds?.(userId)) ?? []);
+      if (stores.notificationPrefs?.getMany) return await stores.notificationPrefs.getMany(userIds);
+      return new Map(await Promise.all(userIds.map(async (userId) => [userId, await stores.notificationPrefs?.get(userId)] as const)));
+    } catch {
+      return new Map();
+    }
+  }
+
+  /** Who each member blocked, in one read. A failed read blocks nobody, so a lookup hiccup never drops a digest. */
+  async function blockedByMembers(userIds: string[]): Promise<Map<string, Set<string>>> {
+    try {
+      if (stores.moderation?.blockedIdsByBlockers) return await stores.moderation.blockedIdsByBlockers(userIds);
+      const lists = await Promise.all(userIds.map(async (userId) => [userId, new Set<string>((await stores.moderation?.blockedIds?.(userId)) ?? [])] as const));
+      return new Map(lists);
     } catch (err: any) {
-      warn('crew digest block lookup failed', err, { userId });
-      return new Set();
+      warn('crew digest block lookup failed', err);
+      return new Map();
     }
   }
 
@@ -87,13 +100,16 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
       if (!crew) return;
       const members = await stores.crews.getMembers(crewId);
       const textsByUser = new Map<string, string[]>();
+      const memberIds = members.map((m: { userId: string }) => m.userId);
+      const [blockedByMember, prefsByMember] = await Promise.all([blockedByMembers(memberIds), prefsFor(memberIds)]);
       for (const m of members) {
         const texts: string[] = [];
         // A digest mixes actors, so send() cannot filter it: drop the items from members this one blocked.
-        const blocked = await blockedBy(m.userId);
+        const blocked = blockedByMember.get(m.userId);
+        const prefs = prefsByMember.get(m.userId);
         for (const item of entry.items) {
-          if (item.actorId === m.userId || (item.actorId && blocked.has(item.actorId))) continue;
-          if (await allows(m.userId, item.kind)) texts.push(item.text);
+          if (item.actorId === m.userId || (item.actorId && blocked?.has(item.actorId))) continue;
+          if (prefsAllow(prefs, item.kind)) texts.push(item.text);
         }
         if (texts.length) textsByUser.set(m.userId, texts);
       }

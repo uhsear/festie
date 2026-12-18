@@ -970,7 +970,7 @@ describe('sendSilentSync()', () => {
     stores._state.profiles = [{ userId: 'u1', festivalId: 'f1' }];
     stores._state.tokens.set('u1', [{ token: 'x'.repeat(40), platform: 'android' }]);
     await svc.sendSilentSync({ festivalId: 'f1', syncType: 'crew_refresh' });
-    const msg = messaging.sendCalls[0];
+    const msg = messaging.sendEachCalls[0][0];
     assert.equal(msg.apns.payload.aps['content-available'], 1);
     assert.equal(msg.apns.headers['apns-push-type'], 'background');
     assert.equal(msg.data.type, 'silent_sync');
@@ -986,13 +986,15 @@ describe('sendSilentSync()', () => {
     stores._state.prefs.set('u1', { dndStart: '22:00', dndEnd: '08:00' });
     stores._state.tokens.set('u1', [{ token: 'x'.repeat(40), platform: 'android' }]);
     await svc.sendSilentSync({ festivalId: 'f1', syncType: 'poke' });
-    assert.equal(messaging.sendCalls.length, 1);
+    assert.equal(messaging.sendEachCalls.flat().length, 1);
   });
 
   it('unregisters token on not-registered error', async () => {
     stores._state.profiles = [{ userId: 'u1', festivalId: 'f1' }];
     stores._state.tokens.set('u1', [{ token: 'x'.repeat(40), platform: 'android' }]);
-    messaging.nextError = Object.assign(new Error('nope'), { code: 'messaging/registration-token-not-registered' });
+    messaging.nextSendEachResponse = {
+      responses: [{ success: false, error: { code: 'messaging/registration-token-not-registered' } }],
+    };
     await svc.sendSilentSync({ festivalId: 'f1', syncType: 's' });
     assert.equal(stores._state.unregistered.length, 1);
   });
@@ -1004,7 +1006,7 @@ describe('sendSilentSync()', () => {
       stores._state.tokens.set(`u${i}`, [{ token: `t${i}`.padEnd(40, 'x'), platform: 'android' }]);
     }
     await svc.sendSilentSync({ festivalId: 'f1', syncType: 's' });
-    assert.ok(messaging.sendCalls.length <= 200);
+    assert.ok(messaging.sendEachCalls.flat().length <= 200);
   });
 });
 

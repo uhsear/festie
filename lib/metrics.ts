@@ -47,6 +47,7 @@ function createMetrics() {
       dbQueryHistogram: null,
       rateLimitHitsCounter: null,
       pushProviderOutageCounter: null,
+      pushSendHistogram: null,
       reengagementWorkerErrorsCounter: null,
       reengagementQueueDepthGauge: null,
       jobRunsCounter: null,
@@ -143,6 +144,18 @@ function createMetrics() {
   registry.registerMetric(pushProviderOutageCounter);
 
   /**
+   * Provider round-trip per push send: one FCM sendEach batch, or one APNs or Web Push device send.
+   * Labels: type (a notification type from ALLOWED_NOTIFICATION_TYPES) and provider (fcm | apns | web).
+   */
+  const pushSendHistogram = new client.Histogram({
+    name: 'fp_push_send_seconds',
+    help: 'Push provider send duration by notification type and provider',
+    labelNames: ['type', 'provider'],
+    buckets: [0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+  });
+  registry.registerMetric(pushSendHistogram);
+
+  /**
    * Incremented each time the BullMQ re-engagement worker marks a job as failed
    * (after all retry attempts are exhausted or an unrecoverable error occurs).
    */
@@ -193,6 +206,7 @@ function createMetrics() {
     dbQueryHistogram,
     rateLimitHitsCounter,
     pushProviderOutageCounter,
+    pushSendHistogram,
     reengagementWorkerErrorsCounter,
     reengagementQueueDepthGauge,
     jobRunsCounter,

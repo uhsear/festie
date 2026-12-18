@@ -1391,7 +1391,8 @@ describe('notifications/send: batched fan-out reads', () => {
     const result = await svc.sendSilentSync({ festivalId: 'f1', syncType: 'profiles' });
     assert.equal(stores.deviceTokens.listByUsers.mock.callCount(), 1);
     assert.equal(stores.deviceTokens.listByUser.mock.callCount(), 0);
-    assert.equal(result.sent, messaging.send.mock.callCount() + apnsProvider.send.mock.callCount());
+    const androidSent = messaging.sendEach.mock.calls.reduce((n: number, c: any) => n + c.arguments[0].length, 0);
+    assert.equal(result.sent, androidSent + apnsProvider.send.mock.callCount());
     assert.ok(result.sent > 0);
   });
 });
