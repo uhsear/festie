@@ -6,9 +6,14 @@ import { act, render, screen, fireEvent, within, waitFor } from '@testing-librar
 // Mock dependencies
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
 let mockHash = '';
+const mockUseLocation = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
-  useLocation: () => ({ hash: mockHash }),
+  useLocation: (opts?: { select?: (l: { hash: string }) => unknown }) => {
+    mockUseLocation(opts);
+    const location = { hash: mockHash };
+    return opts?.select ? opts.select(location) : location;
+  },
 }));
 
 vi.mock('@festie/shared/services/api', async (orig) => ({
@@ -189,7 +194,7 @@ describe('PicksView', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Download .ics calendar file of your picks' }, { timeout: 5000 }));
     expect(buildPicksIcsExport).toHaveBeenCalledWith(expect.objectContaining({ picks: { s1: 'must' } }));
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Save image' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Save image' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Share picks' }));
     expect(mockToast).toHaveBeenCalledWith('Sign in to share your picks.', 'info');
@@ -710,6 +715,36 @@ describe('PicksView', () => {
     fireEvent.click(more);
     expect(more).toHaveAttribute('aria-expanded', 'true');
     expect(await screen.findByRole('button', { name: 'Share picks' })).toBeInTheDocument();
+  });
+
+  it('mounts no export dialog until the overflow button opens, then keeps them mounted when it closes', async () => {
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
+    render(<PicksView />);
+    const panel = document.getElementById('picks-actions');
+    expect(panel).toHaveAttribute('hidden');
+    expect(screen.queryByRole('button', { name: 'Share picks', hidden: true })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save image', hidden: true })).toBeNull();
+
+    const more = screen.getByRole('button', { name: 'Share and export' });
+    fireEvent.click(more);
+    expect(await screen.findByRole('button', { name: 'Share picks' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Save image' })).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Save image' }), { key: 'Escape' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).toHaveAttribute('hidden');
+    expect(screen.getByRole('button', { name: 'Share picks', hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save image', hidden: true })).toBeInTheDocument();
+  });
+
+  it('subscribes to the location hash only', () => {
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
+    mockUseLocation.mockClear();
+    render(<PicksView />);
+    expect(mockUseLocation).toHaveBeenCalled();
+    for (const [opts] of mockUseLocation.mock.calls) {
+      expect(opts?.select?.({ hash: 'x', pathname: '/picks', search: {} })).toBe('x');
+    }
   });
 
   it('renders the Save image button when the profile has picks', async () => {
