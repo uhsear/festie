@@ -37,6 +37,16 @@ describe('ScheduleViewSwitcher', () => {
     expect(screen.getByRole('button', { name: /Grid/ })).toBeDisabled();
   });
 
+  it('gives the view links a pressed state but not the disabled Grid switch', () => {
+    mockLocation.pathname = '/cards';
+    storeState.currentFestival = { id: 'f', name: 'Hush', status: 'published', lineup: [] };
+    storeState.days = [{ id: 'd', date: '2026-12-27', dayIndex: 0 }];
+    storeState.sets = [{ id: 's', festivalId: 'f', stageId: 'st', artist: 'Ada', dayIndex: 0 }];
+    render(<ScheduleViewSwitcher />);
+    expect(screen.getByRole('link', { name: 'Cards' })).toHaveClass('press-scale');
+    expect(screen.getByRole('button', { name: /Grid/ })).not.toHaveClass('press-scale');
+  });
+
   it('keeps the Grid link while /grid is the active route, even with no timed set', () => {
     mockLocation.pathname = '/grid';
     storeState.sets = [];

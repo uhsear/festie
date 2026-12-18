@@ -86,7 +86,7 @@ export default function Input({
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-1 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-colors inline-flex items-center justify-center min-h-11 min-w-11"
+            className="absolute right-1 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-[color,scale] duration-(--duration-med) ease-(--ease-out) press-scale inline-flex items-center justify-center min-h-11 min-w-11"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             <span className="relative block w-5 h-5">

@@ -45,6 +45,34 @@ interface ProviderButtonsProps {
 }
 
 const FALLBACK_ERROR = AUTH_COPY.signInFailed;
+const PROVIDER_DIVIDER_PX = 21;
+const PROVIDER_ROW_PX = 56;
+const ALL_PROVIDERS = 3;
+
+// The Google GSI script is about 107 KB of the sign-in page's third-party bytes and adds a layout shift, so a
+// sign-in page loads it on the first sign of use, or after this idle delay if the visitor only reads.
+// Apple JS stays eager: its popup must open inside the tap's user gesture, and a script `load` event does not carry that gesture.
+const SDK_IDLE_DELAY_MS = 5000;
+const FIRST_USE_EVENTS = ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'scroll', 'focusin'] as const;
+
+/**
+ * True once the visitor first interacts with the page or `SDK_IDLE_DELAY_MS` passes. `immediate` skips the wait.
+ * A page reached by an in-app link already has user activation: the tap that navigated here fired before the listeners attached.
+ */
+function useSdkReady(immediate: boolean): boolean {
+  const [ready, setReady] = useState(immediate || navigator.userActivation?.hasBeenActive === true);
+  useEffect(() => {
+    if (ready) return;
+    const go = () => setReady(true);
+    const timer = window.setTimeout(go, SDK_IDLE_DELAY_MS);
+    for (const type of FIRST_USE_EVENTS) window.addEventListener(type, go, { once: true, passive: true, capture: true });
+    return () => {
+      window.clearTimeout(timer);
+      for (const type of FIRST_USE_EVENTS) window.removeEventListener(type, go, { capture: true });
+    };
+  }, [ready]);
+  return ready;
+}
 
 const isPopupClosed = (err: unknown) =>
   typeof err === 'object' && err !== null && (err as { error?: string }).error === 'popup_closed_by_user';
@@ -76,6 +104,8 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
   const [error, setError] = useState('');
   const { data: cfg, isPending, isError, refetch } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
   const providers = availableProviders(cfg, 'web').filter((p) => !only || only.includes(p));
+  // Link and re-auth open from a tap, so the visitor is already using the page and Google loads at once.
+  const sdkReady = useSdkReady(mode !== 'signin');
 
   const submit: Submit = async (provider, body) => {
     setError('');
@@ -100,8 +130,9 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
   submitRef.current = submit;
   const onError = useCallback((message: string) => setError(message), []);
 
-  // Reserve the divider and one button row while providers load, so the links below do not jump.
-  if (isPending) return <div aria-hidden="true" data-testid="provider-buttons-loading" className="mt-4 h-[76px] w-full max-w-[360px]" />;
+  // Reserve the divider and a 44px row plus 12px gap per expected provider while they load, so the links below do not jump.
+  // Sign-in expects all three; link and re-auth pass `only`.
+  if (isPending) return <div aria-hidden="true" data-testid="provider-buttons-loading" className="mt-4 w-full max-w-[360px]" style={{ height: PROVIDER_DIVIDER_PX + (only?.length ?? ALL_PROVIDERS) * PROVIDER_ROW_PX }} />;
   if (isError && !cfg) {
     return (
       <div className="relative z-[1] mt-4 w-full max-w-[360px] text-left">
@@ -137,7 +168,7 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
           );
         }
         if (provider === 'google' && cfg.google) {
-          return <GoogleButton key="google" clientId={cfg.google.webClientId} label={mode === 'link' ? PROVIDER_COPY.linkGoogle : PROVIDER_COPY.continueGoogle} dark={dark} submitRef={submitRef} onError={onError} />;
+          return <GoogleButton key="google" clientId={cfg.google.webClientId} label={mode === 'link' ? PROVIDER_COPY.linkGoogle : PROVIDER_COPY.continueGoogle} dark={dark} sdkReady={sdkReady} submitRef={submitRef} onError={onError} />;
         }
         if (provider === 'discord' && cfg.discord != null) {
           return (
@@ -169,12 +200,14 @@ function GoogleButton({
   clientId,
   label,
   dark,
+  sdkReady,
   submitRef,
   onError,
 }: {
   clientId: string;
   label: string;
   dark: boolean;
+  sdkReady: boolean;
   submitRef: SubmitRef;
   onError: (message: string) => void;
 }) {
@@ -194,6 +227,7 @@ function GoogleButton({
   }, [reclaim]);
 
   useEffect(() => {
+    if (!sdkReady) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -232,7 +266,7 @@ function GoogleButton({
     return () => {
       cancelled = true;
     };
-  }, [clientId, dark, round, submitRef, onError, reclaim]);
+  }, [clientId, dark, round, sdkReady, submitRef, onError, reclaim]);
 
   // A transparent host with color-scheme set lets the iframe drop its opaque white box in Stage.
   return (
@@ -274,10 +308,10 @@ function AppleButton({
   const handleClick = async () => {
     setBusy(true);
     try {
-      await loadScript(APPLE_JS_SRC);
+      // Fetch the nonce while the SDK loads, so a tap before the SDK is ready adds no round trip.
+      const [, nonce] = await Promise.all([loadScript(APPLE_JS_SRC), getNonce()]);
       const auth = window.AppleID?.auth;
       if (!auth) throw new Error(FALLBACK_ERROR);
-      const nonce = await getNonce();
       const state = crypto.randomUUID();
       auth.init({ clientId: servicesId, scope: 'name email', redirectURI: redirectUri, state, nonce, usePopup: true });
       const r = await auth.signIn();

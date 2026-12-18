@@ -53,6 +53,14 @@ describe('BottomNav', () => {
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/cards', '/picks', '/crew', '/map', '/account']);
   });
 
+  it('gives every tab a pressed state', () => {
+    mockUser = { id: 'u1', username: 'alice' };
+    render(<BottomNav />);
+    for (const link of within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link')) {
+      expect(link).toHaveClass('press-scale');
+    }
+  });
+
   it('is a plain container, not a second contentinfo landmark', () => {
     render(<BottomNav />);
     expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();

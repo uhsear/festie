@@ -88,6 +88,12 @@ describe('Header', () => {
     expect(screen.queryByRole('link', { name: /^Notifications/ })).not.toBeInTheDocument();
   });
 
+  it('gives the bell a pressed state', () => {
+    mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
+    render(<Header />);
+    expect(screen.getByRole('link', { name: /^Notifications/ })).toHaveClass('press-scale');
+  });
+
   it('labels the bell with the unread count', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     useInboxStore.setState({ items: unreadItems(3), seenAt: '2026-11-01T00:00:00.000Z' });

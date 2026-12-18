@@ -22,6 +22,11 @@ describe('UserMenu sign out', () => {
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
+  it('gives the avatar trigger a pressed state', () => {
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    expect(screen.getByTestId('profile-badge')).toHaveClass('press-scale');
+  });
+
   it('keeps the menu dialog out of any role=button backdrop', () => {
     render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
     fireEvent.click(screen.getByTestId('profile-badge'));
