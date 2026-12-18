@@ -1460,7 +1460,7 @@ useUIStore.subscribe((state, prev) => {
   useFestivalDataStore.setState({ pickSync: next, lastSavedAt: Date.now() });
 });
 
-// The old-server fallback in api.ts resends the whole map from local state, not from the queued body.
+// The old-server fallback in api.ts uses these picks as its base when the queued body has no legacyPicks, then applies the write's own deltas.
 registerLocalPicks((profileId) => {
   const profile = useFestivalDataStore.getState().currentProfile;
   return profile?.id === profileId ? profile.picks : null;
