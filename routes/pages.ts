@@ -7,7 +7,7 @@ import path from 'path';
 
 import sharp from 'sharp';
 
-import { festivalDateRange, festivalEnded, renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage } from '../lib/festival-page.js';
+import { festivalDateRange, festivalEnded, renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage, spaWarmList } from '../lib/festival-page.js';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
 import { renderInviteJoinPage, renderInviteErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
@@ -33,6 +33,7 @@ export default function createPageRoutes(deps: RouteDeps) {
   } = deps;
 
   const router = express.Router();
+  const spaIndex = resolveSpaIndex(config);
 
   const INVITE_ERROR_STATUS = { expired: 410, invalid: 404, locked: 403 } as const;
   const cleanInviteCode = (raw: unknown) =>
@@ -114,7 +115,7 @@ export default function createPageRoutes(deps: RouteDeps) {
         return res.status(404).send(renderFestivalNotFoundPage(origin));
       }
       res.setHeader('Cache-Control', 'public, max-age=300');
-      return res.status(200).send(renderFestivalPage({ festival, origin, slug, ref: req.query.ref }));
+      return res.status(200).send(renderFestivalPage({ festival, origin, slug, ref: req.query.ref, warm: spaWarmList(spaIndex) }));
     } catch (error: any) {
       log.error('festival page failed', { error: error.message, slug });
       res.setHeader('Cache-Control', 'no-store');
@@ -224,7 +225,6 @@ export default function createPageRoutes(deps: RouteDeps) {
   // SPA fallback - serve index.html for non-API, non-static routes.
   // Prefer React dist/index.html when the Vite build exists; fall back
   // to legacy public/index.html otherwise.
-  const _spaIndex = resolveSpaIndex(config);
   router.get('/{*splat}', (req: any, res: any, next: any) => {
     if (req.path.startsWith('/uploads/')) {
       return res.status(404).end();
@@ -235,7 +235,7 @@ export default function createPageRoutes(deps: RouteDeps) {
       return res.status(404).send('Not found');
     }
     res.setHeader('Cache-Control', 'no-store');
-    res.sendFile(_spaIndex, (err: any) => {
+    res.sendFile(spaIndex, (err: any) => {
       if (err && !res.headersSent) next(err);
     });
   });

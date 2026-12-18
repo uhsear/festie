@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import { join as joinPath } from 'node:path';
 import { describe, it, mock } from 'node:test';
 
 import sharp from 'sharp';
 
 import createPageRoutes from '../routes/pages';
-import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, renderFestivalPage, renderFestivalNotFoundPage, renderFestivalErrorPage } from '../lib/festival-page';
+import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, parseSpaWarmList, renderFestivalPage, spaWarmList, renderFestivalNotFoundPage, renderFestivalErrorPage } from '../lib/festival-page';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
 import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script';
 import { FESTIE_MARK_PATHS } from '../packages/shared/src/brand/festieMark';
@@ -704,3 +707,73 @@ describe('festival page: round 4 server-page fixes', () => {
     assert.match(short, /font-size="84"[^>]*>Wasteland</);
   });
 });
+
+const SHELL = `<!doctype html><html><head>
+    <link rel="stylesheet" crossorigin href="/assets/index-a.css">
+    <script type="module" crossorigin src="/assets/index-a.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/react-b.js">
+    <link rel="modulepreload" crossorigin href="/assets/react-b.js">
+    <link rel="modulepreload" crossorigin href="/assets/router-c.js">
+    <link rel="modulepreload" crossorigin href="//evil.example/x.js">
+    <link rel="modulepreload" crossorigin href="https://evil.example/x.js">
+    <link rel="preload" as="font" href="/fonts/f.woff2">
+    <script src="/boot-guard.js"></script>
+  </head><body></body></html>`;
+
+describe('festival page: SPA warm-up', () => {
+  const warm = ['/assets/index-a.js', '/assets/react-b.js', '/assets/router-c.js'];
+
+  it('lists the entry script and every modulepreload of the shell once, same-origin only', () => {
+    assert.deepEqual(parseSpaWarmList(SHELL), warm);
+  });
+
+  it('adds one external deferred script that carries the list, and no inline script', () => {
+    const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'edc', warm });
+    const tags = html.match(/<script[^>]*src="\/page-warm\.js"[^>]*><\/script>/g) ?? [];
+    assert.equal(tags.length, 1);
+    assert.match(tags[0]!, /^<script defer src="\/page-warm\.js" data-warm="\/assets\/index-a\.js \/assets\/react-b\.js \/assets\/router-c\.js"><\/script>$/);
+    const inline = html.replace(tags[0]!, '').replace(pageThemeInlineTag(), '').match(/<script(?![^>]*\bsrc=)(?![^>]*ld\+json)[^>]*>/g);
+    assert.equal(inline, null, 'no other inline script');
+    assert.ok(!html.includes('rel="modulepreload"') && !html.includes('rel="prefetch"'), 'no static link tags');
+  });
+
+  it('leaves the page unchanged when the list is empty', () => {
+    const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'edc' });
+    assert.ok(!html.includes('page-warm'));
+    assert.equal(html, renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'edc', warm: [] }));
+  });
+
+  it('serves the list from the shell on disk and follows a dist swap without a restart', () => {
+    const dir = fs.mkdtempSync(joinPath(os.tmpdir(), 'festie-warm-'));
+    try {
+      const index = joinPath(dir, 'index.html');
+      assert.deepEqual(spaWarmList(index), [], 'no shell, no list');
+      fs.writeFileSync(index, SHELL);
+      assert.deepEqual(spaWarmList(index), warm);
+      fs.writeFileSync(index, SHELL.replace(/-a\.js/g, '-z.js'));
+      fs.utimesSync(index, new Date(), new Date(Date.now() + 5000));
+      assert.equal(spaWarmList(index)[0], '/assets/index-z.js');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('the /f route passes the list of its shell to the page', async () => {
+    const dir = fs.mkdtempSync(joinPath(os.tmpdir(), 'festie-warm-'));
+    try {
+      fs.writeFileSync(joinPath(dir, 'index.html'), SHELL);
+      const { deps } = buildDeps();
+      (deps.config as any).WEB_DIST = dir;
+      const html: string = (await getPage(deps, 'edc-orlando-2026'))._sent;
+      assert.ok(html.includes(`data-warm="${warm.join(' ')}"`));
+      assert.equal(scriptsAllowedByCsp(html), true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// The CSP is script-src 'self' plus the theme hash: every script must be same-origin external, the theme tag or JSON-LD data.
+function scriptsAllowedByCsp(html: string): boolean {
+  return (html.match(/<script\b[^>]*>/g) ?? []).every((tag) => /\bsrc="\//.test(tag) || tag === '<script>' || tag.includes('ld+json'));
+}
