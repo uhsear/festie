@@ -369,6 +369,48 @@ describe('DELETE /crews/:crewId/expenses/:expenseId — who may remove', () => {
   });
 });
 
+describe('GET /crews/:crewId/expenses/settlement-plan — parallel reads', () => {
+  test('starts the balances and currency reads together and keeps the response shape', async () => {
+    const deps = buildDeps({ currency: 'EUR', balancesCents: [{ userId: 'user-a', username: 'alex', balanceCents: 0 }] });
+    let releaseBalances!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseBalances = resolve;
+    });
+    deps.stores.expenses.getBalancesCents = mock.fn(async () => {
+      await gate;
+      return [{ userId: 'user-a', username: 'alex', balanceCents: 0 }];
+    });
+    // The balances read waits on the gate. The route still has to ask for the currency.
+    deps.stores.expenses.getCurrency = mock.fn(async () => {
+      releaseBalances();
+      return 'EUR';
+    });
+    const app = await mount(deps);
+
+    const res = await Promise.race([
+      request(app).get('/crews/crew-1/expenses/settlement-plan'),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('currency read waited for balances')), 2000).unref()),
+    ]);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data, {
+      balances: [{ userId: 'user-a', username: 'alex', balance: 0 }],
+      settlements: [],
+      currency: 'EUR',
+    });
+  });
+
+  test('a failing read still returns the 500 envelope', async () => {
+    const deps = buildDeps();
+    deps.stores.expenses.getCurrency = mock.fn(async () => {
+      throw new Error('db down');
+    });
+    const app = await mount(deps);
+    const res = await request(app).get('/crews/crew-1/expenses/settlement-plan');
+    assert.equal(res.status, 500);
+    assert.equal(res.body.error.code, 'INTERNAL_ERROR');
+  });
+});
+
 describe('PUT /crews/:crewId/expenses/currency', () => {
   test('the owner sets USD; a crew that already stores EUR still reads and settles in EUR', async () => {
     const deps = buildDeps({ currency: 'EUR' });
