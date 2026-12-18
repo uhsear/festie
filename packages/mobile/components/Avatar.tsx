@@ -79,7 +79,7 @@ export default function Avatar({
   // An artist photo renders as Spotify's small variant; if that fails, retry the original once before the initials.
   const [fullImage, setFullImage] = useState<string | undefined>();
   const showImage = !!image && failedImage !== image;
-  const src = fullImage === image ? image : spotifySmallImage(image);
+  const src = fullImage === image ? image : spotifySmallImage(image, sz);
 
   // R23: one-shot ring on presence flip false to true.
   // Ring Animated.View scales 1 to 2.8 and fades opacity 0.7 to 0 in 600ms once.

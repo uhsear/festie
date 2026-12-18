@@ -54,7 +54,7 @@ export default function Avatar({
   // An artist photo renders as Spotify's small variant; if that fails, retry the original once before the initials.
   const [fullImage, setFullImage] = useState<string | undefined>();
   const showImage = !!image && failedImage !== image;
-  const src = fullImage === image ? image : spotifySmallImage(image);
+  const src = fullImage === image ? image : spotifySmallImage(image, sizePx[size]);
   // Darken the generated background where needed so white initials clear WCAG AA
   // (fixed text-white failed on the lighter hues — axe color-contrast).
   const { background: bgColor, color: textColor } = avatarInk(getAvatarColor(normalizedName));

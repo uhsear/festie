@@ -21,8 +21,16 @@ describe('Avatar', () => {
       expect(screen.getByText('JD')).toBeInTheDocument();
     });
 
-    it('requests the small variant first', () => {
+    it('requests the small variant first at the default size', () => {
       render(<Avatar name="Jane Doe" image={big} />);
+      expect(screen.getByRole('img')).toHaveAttribute('src', small);
+    });
+
+    it('requests the 320 px variant at lg and the 160 px variant at md and below', () => {
+      const medium = 'https://i.scdn.co/image/ab676161000051740123';
+      const { rerender } = render(<Avatar name="Jane Doe" image={big} size="lg" />);
+      expect(screen.getByRole('img')).toHaveAttribute('src', medium);
+      rerender(<Avatar name="Jane Doe" image={big} size="md" />);
       expect(screen.getByRole('img')).toHaveAttribute('src', small);
     });
 
