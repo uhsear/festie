@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import EmptyState from './EmptyState';
 import '@/test-a11y';
@@ -123,14 +123,20 @@ describe('EmptyState', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('draws the illustration in the shared 160 by 112 slot and keeps an icon fallback', () => {
+  it('reserves the shared 160 by 112 slot, draws the art once its chunk loads and keeps an icon fallback', async () => {
     const { container } = render(
       <EmptyState title="Empty" illustration="noPicks" icon={<span data-testid="empty-icon" />} />,
     );
-    const img = container.querySelector('img');
+    const slot = container.querySelector('.empty-state-illustration');
+    expect(slot).toHaveStyle({ width: '160px', height: '112px' });
+    expect(slot).toHaveAttribute('aria-hidden', 'true');
+    const img = await waitFor(() => {
+      const el = container.querySelector('img');
+      expect(el).not.toBeNull();
+      return el as HTMLImageElement;
+    });
     expect(img).toHaveAttribute('alt', '');
-    expect(img?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
-    expect(img).toHaveStyle({ width: '160px', height: '112px' });
+    expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
     expect(container.querySelector('.empty-state-fallback-icon')).toContainElement(screen.getByTestId('empty-icon'));
   });
 
@@ -142,11 +148,31 @@ describe('EmptyState', () => {
   it.each([
     ['offline', '#ffb020'],
     ['loadError', '#00e8d0'],
-  ] as const)('draws the %s accent from the tokens', (illustration, accent) => {
+  ] as const)('draws the %s accent from the tokens', async (illustration, accent) => {
     const { container } = render(<EmptyState title="Empty" illustration={illustration} />);
+    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
     const src = decodeURIComponent(container.querySelector('img')?.getAttribute('src') ?? '');
     expect(src).toContain(accent);
     expect(src).not.toContain('currentAccent');
+  });
+});
+
+describe('EmptyState illustration chunk unavailable', () => {
+  it('keeps the slot, title and description and draws no art', async () => {
+    vi.resetModules();
+    vi.doMock('@festie/shared/illustrations', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    const { default: Fresh } = await import('./EmptyState');
+    const { container, unmount } = render(<Fresh title="Offline" description="Try later." illustration="offline" />);
+    expect(screen.getByText('Offline')).toBeInTheDocument();
+    expect(screen.getByText('Try later.')).toBeInTheDocument();
+    expect(container.querySelector('.empty-state-illustration')).toHaveStyle({ width: '160px', height: '112px' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(container.querySelector('img')).toBeNull();
+    unmount();
+    vi.doUnmock('@festie/shared/illustrations');
+    vi.resetModules();
   });
 });
 
