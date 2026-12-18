@@ -40,7 +40,8 @@ export default function FestivalModeView() {
 
 // `w-full` matters: an auto-margined item in the shell's flex column otherwise
 // shrinks to its content width and clips at 320 px.
-const PAGE = 'w-full min-w-0 max-w-[560px] lg:max-w-5xl mx-auto pb-[calc(20px+env(safe-area-inset-bottom,0px))]';
+// `flex-1` makes the page fill the shell, so the guest footer after it stays at the bottom whether the page is the skeleton or the content.
+const PAGE = 'flex-1 w-full min-w-0 max-w-[560px] lg:max-w-5xl mx-auto pb-[calc(20px+env(safe-area-inset-bottom,0px))]';
 
 /**
  * The day-of Now surface. Phone order, top to bottom: what is on now (or
@@ -125,7 +126,13 @@ function FestivalModeViewInner() {
   }, [currentFestival, crewId, crewStatus, retryCrews]);
 
   if (!currentFestival) {
-    if (loadState === 'loading') return <FestivalModeSkeleton />;
+    if (loadState === 'loading') {
+      return (
+        <div className="flex flex-1 flex-col">
+          <FestivalModeSkeleton />
+        </div>
+      );
+    }
     if (loadState === 'error') {
       return (
         <div className={PAGE}>
@@ -221,7 +228,7 @@ function FestivalModeViewInner() {
   }
 
   return (
-    <RefreshableView onRefresh={refresh}>
+    <RefreshableView onRefresh={refresh} className="flex grow shrink-0 flex-col">
     <div className={PAGE} data-testid="festival-mode-view">
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden" data-testid="fm-meta-row">
         <FreshnessChip surface="schedule" />

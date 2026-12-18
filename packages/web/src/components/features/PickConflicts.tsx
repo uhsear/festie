@@ -101,7 +101,36 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
   }, [groupsProp, sets, myPicks, selectedDay, days, timeZone, stages, activeCrew, myUserId, allProfiles, crewMembers]);
   const groups = groupsProp ?? ownGroups;
 
-  const catchFor = useMemo(() => new Map(groups.map((g) => [g, catchOption(g)])), [groups, catchOption]);
+  // Per group, computed once: the split plan, the planned line, the catch-instead option and the header text.
+  // Not recomputed on a busy flip or a toast: splitPlan and plannedSplit are the costly calls at a large pick count.
+  const derived = useMemo(
+    () =>
+      groups.map((group) => {
+        const first = group.pairs[0];
+        const walk = group.picks.length === 2 ? first?.walkMinutes : null;
+        const walkText = walk && walk > 0 ? `${walk} min walk` : null;
+        // Three or more sets share one group, so the longest overlap alone would read as the whole group's.
+        const overlapText =
+          group.overlapMin > 0
+            ? group.picks.length > 2
+              ? COPY.clash.manyOverlap(group.picks.length, fmtDurationMinutes(group.overlapMin))
+              : `${fmtDurationMinutes(group.overlapMin)} overlap`
+            : null;
+        const meta = group.tight
+          ? [first?.gapMinutes ? `${first.gapMinutes} min gap` : 'Back to back', walkText].filter(Boolean).join(' · ')
+          : [overlapText, walkText].filter(Boolean).join(' · ');
+        const dayIndex = group.picks[0]?.set.dayIndex ?? 0;
+        const dayLabel = days.length > 1 ? days[dayIndex]?.label || days[dayIndex]?.date : undefined;
+        return {
+          plan: splitPlan(group),
+          planned: plannedSplit(group),
+          catchOpt: catchOption(group),
+          meta,
+          dayLabel,
+        };
+      }),
+    [groups, days, splitPlan, plannedSplit, catchOption],
+  );
 
   if (groups.length === 0) return null;
 
@@ -128,25 +157,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
   return (
     <section id="clashes" tabIndex={-1} className="mb-3 flex flex-col gap-3 outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua" aria-label="Schedule clashes">
       {groups.map((group, gi) => {
-        const plan = splitPlan(group);
-        const catchOpt = catchFor.get(group) ?? null;
-        const planned = plannedSplit(group);
-        const first = group.pairs[0];
-        const walk = group.picks.length === 2 ? first?.walkMinutes : null;
-        const walkText = walk && walk > 0 ? `${walk} min walk` : null;
-        // Three or more sets share one group, so the longest overlap alone would read as the whole group's.
-        const overlapText =
-          group.overlapMin > 0
-            ? group.picks.length > 2
-              ? COPY.clash.manyOverlap(group.picks.length, fmtDurationMinutes(group.overlapMin))
-              : `${fmtDurationMinutes(group.overlapMin)} overlap`
-            : null;
-        const meta = group.tight
-          ? [first?.gapMinutes ? `${first.gapMinutes} min gap` : 'Back to back', walkText].filter(Boolean).join(' · ')
-          : [overlapText, walkText].filter(Boolean).join(' · ');
-
-        const dayIndex = group.picks[0]?.set.dayIndex ?? 0;
-        const dayLabel = days.length > 1 ? days[dayIndex]?.label || days[dayIndex]?.date : undefined;
+        const { plan, planned, catchOpt, meta, dayLabel } = derived[gi]!;
 
         return (
           <article

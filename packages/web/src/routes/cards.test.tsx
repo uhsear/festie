@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import type { FestivalSet } from '@festie/shared/types';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const festivalState: Record<string, unknown> = { activeStages: [], activeGenres: [] };
@@ -255,14 +255,14 @@ describe('CardsView announced lineup', () => {
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
   });
 
-  it('keeps a small group whole but lets a big all-TBA lineup flow across the columns, never splitting a card', () => {
+  it('keeps a small group whole but lets a big all-TBA lineup flow across the columns, never splitting a card', async () => {
     const section = () => screen.getByRole('region', { name: 'Card view' }).querySelector('section')!;
     const { unmount } = render(<CardsView />);
     expect(section().className).toContain('md:break-inside-avoid');
     unmount();
     setLineup(Array.from({ length: 30 }, (_, i) => entry(String(i), `Act ${i}`)));
     render(<CardsView />);
-    expect(cardIds()).toHaveLength(30);
+    await waitFor(() => expect(cardIds()).toHaveLength(30));
     expect(section().className).not.toContain('md:break-inside-avoid');
     for (const card of screen.getAllByTestId('set-card')) expect(card.parentElement!.className).toContain('md:break-inside-avoid');
   });
@@ -390,5 +390,55 @@ describe('CardsView stale row', () => {
     festivalState.refreshFailed = false;
     render(<CardsView />);
     expect(screen.queryByText("Couldn't refresh. Showing saved data.")).toBeNull();
+  });
+});
+
+describe('CardsView progressive mount', () => {
+  const COUNT = 40;
+  beforeEach(() => {
+    window.location.hash = '';
+    Object.assign(festivalState, {
+      currentProfile: null,
+      currentFestival: { id: 'f1', timeZone: 'UTC', startDate: '2026-11-07', endDate: '2026-11-08' },
+      days: [{ index: 0, date: '2026-11-07', label: 'Day 1' }],
+      // All in the future of `nowMs`, in time order, so the DOM order is the list order.
+      sets: Array.from({ length: COUNT }, (_, i) => mkSet(`s${String(i).padStart(2, '0')}`, `${String(22 + Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`, '23:59')),
+      selectedDay: 0,
+      stages: [],
+      searchQuery: '',
+      hideAll: false,
+      isLoading: false,
+      error: null,
+      selectFestival: vi.fn(() => Promise.resolve()),
+    });
+  });
+
+  afterEach(() => {
+    window.location.hash = '';
+  });
+
+  const mounted = () => screen.queryAllByTestId('set-card').map((card) => card.getAttribute('data-id'));
+  const expected = () => Array.from({ length: COUNT }, (_, i) => `s${String(i).padStart(2, '0')}`);
+
+  it('mounts the first 12 cards at once and the rest in idle slices, in list order', async () => {
+    render(<CardsView />);
+    expect(mounted()).toEqual(expected().slice(0, 12));
+    await waitFor(() => expect(mounted()).toHaveLength(COUNT));
+    expect(mounted()).toEqual(expected());
+  });
+
+  it('mounts every card at once for a URL hash, which is a deep link to an element on the page', () => {
+    window.location.hash = '#cards-group-0';
+    render(<CardsView />);
+    expect(mounted()).toEqual(expected());
+  });
+
+  it('animates only the first eight cards, where the stagger delay stops', async () => {
+    render(<CardsView />);
+    await waitFor(() => expect(mounted()).toHaveLength(COUNT));
+    // jsdom drops the `animation` shorthand when it holds var(); the stagger delay is the field it keeps.
+    const animated = screen.getAllByTestId('set-card').map((card) => card.parentElement!.style.animationDelay !== '');
+    expect(animated.filter(Boolean)).toHaveLength(8);
+    expect(animated.slice(0, 8).every(Boolean)).toBe(true);
   });
 });

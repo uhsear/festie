@@ -273,6 +273,17 @@ describe('PickConflicts', () => {
     expect(toastUndo).toHaveBeenCalledWith('Kept A.', expect.any(Function));
   });
 
+  it('works out the split plan, planned line and catch option once per group, not again when busy flips', async () => {
+    const user = userEvent.setup();
+    buildPickConflicts.mockReturnValue([twoPickGroup(), twoPickGroup({ recommendedKeepId: 's2' })]);
+    render(<PickConflicts />);
+    const calls = () => [resolver.splitPlan, resolver.plannedSplit, resolver.catchOption].map((fn) => fn.mock.calls.length);
+    expect(calls()).toEqual([2, 2, 2]);
+    await user.click(screen.getAllByRole('button', { name: 'Keep Odesza and remove the other pick' })[0]!);
+    expect(resolver.keep).toHaveBeenCalledTimes(1);
+    expect(calls()).toEqual([2, 2, 2]);
+  });
+
   it('shows the failure message when Keep rejects', async () => {
     const user = userEvent.setup();
     const failure = new Error('');

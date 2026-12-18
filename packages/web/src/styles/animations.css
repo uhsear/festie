@@ -286,17 +286,21 @@
 }
 
 @supports (animation-timeline: scroll()) {
+  /* Scaled from the top, not a height animation: scale runs on the compositor and costs no layout.
+     The individual `scale` property composes with the translateX in `transform` above. */
   .timeline-beam {
+    height: 100%;
+    transform-origin: top;
     animation: fillBeam linear both;
     animation-timeline: scroll();
     animation-range: 0% 100%;
   }
   @keyframes fillBeam {
     from {
-      height: 0;
+      scale: 1 0;
     }
     to {
-      height: 100%;
+      scale: 1 1;
     }
   }
 }

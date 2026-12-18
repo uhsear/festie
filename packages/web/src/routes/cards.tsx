@@ -1,8 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks, selectMyInterests } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { staggerDelay } from '@festie/shared/tokens';
+import { stagger, staggerDelay } from '@festie/shared/tokens';
 import { usePicks, useFestival, useCanPick, useFestivalReady } from '@festie/shared/hooks';
 import {
   getHomeActions,
@@ -42,6 +42,36 @@ import { stageColumnCounts, stageRowSpans } from '../lib/stageColumns';
 
 // Time and A-Z groups up to this many cards stay whole in one column; bigger groups flow across columns.
 const KEEP_GROUP_WHOLE_MAX = 6;
+
+// Cards mounted on the first commit, then added in idle slices until all are in. Each card is a heavy subtree, so a
+// big lineup would otherwise block the first paint. Every card is in the DOM within about a second.
+const FIRST_MOUNT = 12;
+const IDLE_SLICE = 16;
+
+function whenIdle(run: () => void): () => void {
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(run, { timeout: 20 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(run, 4);
+  return () => window.clearTimeout(id);
+}
+
+/**
+ * How many cards (by mount rank) are mounted now. Starts at FIRST_MOUNT and grows by IDLE_SLICE per idle slice up to
+ * `total`. A URL hash is a deep link to an element on the page, so it mounts every card at once. `resetKey` starts
+ * the climb over when the list changes (day, grouping).
+ */
+function useMountLimit(total: number, resetKey: string): number {
+  const [state, setState] = useState({ key: resetKey, limit: FIRST_MOUNT });
+  const deepLinked = typeof window !== 'undefined' && window.location.hash.length > 1;
+  const limit = deepLinked ? total : state.key === resetKey ? state.limit : FIRST_MOUNT;
+  useEffect(() => {
+    if (limit >= total) return;
+    return whenIdle(() => setState({ key: resetKey, limit: limit + IDLE_SLICE }));
+  }, [limit, total, resetKey]);
+  return limit;
+}
 
 export default function CardsView() {
   return (
@@ -138,6 +168,22 @@ function CardsViewInner() {
   const rowSpans = stageRowSpans(groups.map((group) => group.sets.length));
   // Position in render order, for the stagger entrance.
   const renderIndex = useMemo(() => new Map(groups.flatMap((g) => g.sets).map((set, i) => [set.id, i])), [groups]);
+  // Mount order. Side-by-side stage columns fill row by row, so every column has its first cards before any has its last.
+  const wideColumns = useMediaQuery('(min-width: 768px)');
+  const { mountRank, mountTotal } = useMemo(() => {
+    const rank = new Map<string, number>();
+    const across = stageColumns && wideColumns;
+    let total = 0;
+    groups.forEach((g, gi) =>
+      g.sets.forEach((set, i) => {
+        const r = across ? i * groups.length + gi : (renderIndex.get(set.id) ?? 0);
+        rank.set(set.id, r);
+        total = Math.max(total, r + 1);
+      }),
+    );
+    return { mountRank: rank, mountTotal: total };
+  }, [groups, renderIndex, stageColumns, wideColumns]);
+  const mountLimit = useMountLimit(mountTotal, `${selectedDay}|${groupBy}|${wideColumns}`);
 
   // Matches on the other days, so a search never dead-ends on the selected day.
   const otherDayGroups = useMemo(
@@ -292,7 +338,9 @@ function CardsViewInner() {
               )}
             </button>
           )}
-          {groups.map((group, groupIndex) => (
+          {groups.map((group, groupIndex) =>
+            // A group with no card mounted yet waits, so no heading stands alone. Groups mount in order, so only trailing ones wait.
+            group.sets.length > 0 && (mountRank.get(group.sets[0]!.id) ?? 0) >= mountLimit ? null : (
             <section
               key={group.key || 'other'}
               aria-labelledby={`cards-group-${groupIndex}`}
@@ -322,6 +370,7 @@ function CardsViewInner() {
                 {group.label}
               </h2>
               {group.sets.map((set) => {
+                if ((mountRank.get(set.id) ?? 0) >= mountLimit) return null;
                 const idx = renderIndex.get(set.id) ?? 0;
                 const entry = entryBySetId.get(set.id);
                 const sc = entry ? 'var(--color-overlay-3)' : getStageColor(set.stageId);
@@ -351,9 +400,10 @@ function CardsViewInner() {
                     )}
                     // Softened stagger entrance on the motion tokens
                     // (duration.med + easing.out). Skipped entirely when the user
-                    // prefers reduced motion.
+                    // prefers reduced motion. Only the first screenful animates: staggerDelay stops
+                    // at the eighth item, so later cards would all fade in together, unseen.
                     style={
-                      prefersReducedMotion
+                      prefersReducedMotion || idx >= stagger.maxItems
                         ? undefined
                         : ({
                             animation: 'stagger-fade-in var(--duration-med) var(--ease-out) both',
@@ -378,7 +428,8 @@ function CardsViewInner() {
                 );
               })}
             </section>
-          ))}
+            ),
+          )}
         </div>
       )}
       {q && filteredSets.length > 0 && (

@@ -2,7 +2,7 @@ import React from 'react';
 import { FestivalSet, Priority, Festival } from '@festie/shared/types';
 import { fmtShort, artistDisplayName, gridTileHeightPx, type ClashMark, type GridCrewAvatars } from '@festie/shared/utils';
 import { clashMinutes } from '@festie/shared/constants';
-import { staggerDelay } from '@festie/shared/tokens';
+import { stagger, staggerDelay } from '@festie/shared/tokens';
 import { Users } from 'lucide-react';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
@@ -19,6 +19,9 @@ const PICK_ICON_COLOR: Record<string, string> = {
 };
 
 const PICK_BUTTONS = ['must', 'want-to-see', 'maybe'] as const;
+
+// Blocks below this offset start past the first phone screen, so their entrance animation is rarely seen.
+const ENTER_ANIMATION_MAX_TOP_PX = 720;
 
 function pickLabel(p: Priority): string {
   return PRIORITY_SYMBOLS[p].label;
@@ -95,6 +98,9 @@ function TimelineGridCell({
   );
   const tabIndex = tabbable ? 0 : -1;
 
+  // The stagger delay stops at the eighth column; later columns and blocks below the first screen skip the entrance.
+  const animateEnter = columnIndex < stagger.maxItems && topSlot * rowHeight < ENTER_ANIMATION_MAX_TOP_PX;
+
   return (
     <div
       key={set.id}
@@ -116,8 +122,10 @@ function TimelineGridCell({
         // content-visibility skips style/layout/paint for blocks scrolled out of
         // view; the grid area, not the content, sizes the block.
         '[content-visibility:auto]',
-        'animate-[timeline-set-enter_var(--duration-slow)_var(--ease-out)_both]',
-        '[animation-delay:var(--tl-stagger,0ms)]',
+        animateEnter && [
+          'animate-[timeline-set-enter_var(--duration-slow)_var(--ease-out)_both]',
+          '[animation-delay:var(--tl-stagger,0ms)]',
+        ],
         'motion-reduce:!animate-none motion-reduce:!transition-none',
         // Priority variants
         myPick === 'must' && 'shadow-[inset_0_0_24px_rgba(var(--accent-coral-rgb),0.12)]',
