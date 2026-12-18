@@ -304,6 +304,24 @@ describe('Notification routes — web push', () => {
     assert.equal(registered[0].platform, 'web');
   });
 
+  test("POST /token accepts a non-Stable Chrome subscription on jmt17.google.com/fcm/send/", async () => {
+    const { app, registered } = buildApp();
+    await request(app)
+      .post('/token')
+      .send({ token: webSubscription('https://jmt17.google.com/fcm/send/abc'), platform: 'web' })
+      .expect(200);
+    assert.equal(registered.length, 1);
+  });
+
+  test('POST /token rejects another path on jmt17.google.com', async () => {
+    const { app, registered } = buildApp();
+    await request(app)
+      .post('/token')
+      .send({ token: webSubscription('https://jmt17.google.com/url?q=https://evil.example/'), platform: 'web' })
+      .expect(400);
+    assert.equal(registered.length, 0);
+  });
+
   test('GET /vapid-key returns a null key without keys, not an error status', async () => {
     const { app } = buildApp();
     const res = await request(app).get('/vapid-key').expect(200);

@@ -64,6 +64,32 @@ describe('parseWebPushSubscription', () => {
     assert.ok(parseWebPushSubscription(subscription({ endpoint: 'https://wns2-by3p.notify.windows.com/w/?t=1' })));
   });
 
+  test("accepts Chrome's non-Stable FCM endpoint on jmt17.google.com/fcm/send/", () => {
+    const sub = parseWebPushSubscription(subscription({ endpoint: 'https://jmt17.google.com/fcm/send/dQw4w9WgXcQ:APA91b' }));
+    assert.ok(sub);
+    assert.equal(sub.endpoint, 'https://jmt17.google.com/fcm/send/dQw4w9WgXcQ:APA91b');
+  });
+
+  test('rejects other google.com hosts, other jmt17 paths, http: and userinfo tricks', () => {
+    for (const endpoint of [
+      'http://jmt17.google.com/fcm/send/x',
+      'https://jmt17.google.com/',
+      'https://jmt17.google.com/fcm/send',
+      'https://jmt17.google.com/url?q=https://evil.example/',
+      'https://jmt17.google.com/fcm/sendx/y',
+      'https://google.com/fcm/send/x',
+      'https://www.google.com/fcm/send/x',
+      'https://evil.google.com/fcm/send/x',
+      'https://jmt17.google.com.evil.example/fcm/send/x',
+      'https://google.com.evil.example/fcm/send/x',
+      'https://jmt17.google.com@evil.example/fcm/send/x',
+      'https://fcm.googleapis.com@evil.example/fcm/send/x',
+      'https://evil.example/fcm/send/x',
+    ]) {
+      assert.equal(parseWebPushSubscription(subscription({ endpoint })), null, endpoint);
+    }
+  });
+
   test('rejects http:', () => {
     assert.equal(parseWebPushSubscription(subscription({ endpoint: 'http://fcm.googleapis.com/fcm/send/x' })), null);
   });
@@ -207,6 +233,13 @@ describe('createWebPushSender', () => {
     assert.equal(result.sent, false);
     assert.notEqual(result.retryable, true);
     assert.equal(calls.length, 0);
+  });
+
+  test('sends to a jmt17.google.com/fcm/send/ endpoint instead of marking it stale', async () => {
+    const calls = stubFetch(201);
+    const result = await sender().send(subscription({ endpoint: 'https://jmt17.google.com/fcm/send/abc123' }), payload);
+    assert.deepEqual(result, { sent: true, stale: false });
+    assert.equal(calls[0].url, 'https://jmt17.google.com/fcm/send/abc123');
   });
 
   test('an invalid token is stale and never fetched', async () => {

@@ -21,6 +21,10 @@ const DEFAULT_TTL_SEC = 86400;
 
 const ALLOWED_PUSH_HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com'];
 const ALLOWED_PUSH_HOST_SUFFIXES = ['.push.apple.com', '.notify.windows.com'];
+// Chromium's kPushMessagingStagingGcmEndpoint: non-Stable Chrome channels and unbranded Chromium subscribe here.
+// Exact host plus path prefix, so no other google.com host or path becomes a POST target.
+const CHROME_STAGING_PUSH_HOST = 'jmt17.google.com';
+const CHROME_STAGING_PUSH_PATH = '/fcm/send/';
 
 export interface WebPushSubscription {
   endpoint: string;
@@ -61,7 +65,8 @@ export interface WebPushSender {
   send(token: string, payload: WebPushPayload, opts?: WebPushSendOpts): Promise<WebPushResult>;
 }
 
-function isAllowedPushHost(hostname: string): boolean {
+function isAllowedPushUrl({ hostname, pathname }: URL): boolean {
+  if (hostname === CHROME_STAGING_PUSH_HOST) return pathname.startsWith(CHROME_STAGING_PUSH_PATH);
   return ALLOWED_PUSH_HOSTS.includes(hostname) || ALLOWED_PUSH_HOST_SUFFIXES.some((s) => hostname.endsWith(s));
 }
 
@@ -79,7 +84,7 @@ export function parseWebPushSubscription(token: string): WebPushSubscription | n
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:' || !isAllowedPushHost(url.hostname)) return null;
+  if (url.protocol !== 'https:' || !isAllowedPushUrl(url)) return null;
   const keys = parsed.keys;
   if (!keys || typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string') return null;
   const p256dh = Buffer.from(keys.p256dh, 'base64url');
