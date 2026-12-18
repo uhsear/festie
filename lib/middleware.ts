@@ -34,6 +34,12 @@ const REVALIDATED_HTML = new Set([
   'security-whitepaper.html',
 ]);
 
+/** No file lives under /api, so the root static mounts skip it and spare each API request two failing fs.stat calls. */
+const skipApiPaths =
+  (handler: RequestHandler): RequestHandler =>
+  (req, res, next) =>
+    req.path.startsWith('/api/') ? next() : handler(req, res, next);
+
 /** True when any string, or object key, in a parsed JSON body holds U+0000, which Postgres text columns cannot store. */
 function bodyHasNul(body: unknown): boolean {
   const pending: unknown[] = [body];
@@ -407,23 +413,25 @@ function configureMiddleware(app: Application, ctx: AppContext) {
       });
     });
     app.use(
-      express.static(reactDistDir, {
-        maxAge: '7d',
-        dotfiles: 'deny',
-        index: false, // SPA catch-all in routes/pages.js handles /
-        setHeaders(res: ServerResponse, filePath: string) {
-          const relPath = path.relative(reactDistDir, filePath).split(path.sep).join('/');
-          if (filePath.endsWith('.html')) setNoStore(res);
-          // Vite hashed assets are safe to cache immutably
-          if (/\.[0-9a-f]{8,}\.(js|css)$/i.test(filePath) || relPath.startsWith('assets/')) {
-            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-          } else if (!relPath.includes('/') && !filePath.endsWith('.html')) {
-            // Root files keep their names across deploys (boot-guard.js, favicons, manifest), so a
-            // 7-day TTL left old copies at the edge and in browsers long after a deploy.
-            res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
-          }
-        },
-      }),
+      skipApiPaths(
+        express.static(reactDistDir, {
+          maxAge: '7d',
+          dotfiles: 'deny',
+          index: false, // SPA catch-all in routes/pages.js handles /
+          setHeaders(res: ServerResponse, filePath: string) {
+            const relPath = path.relative(reactDistDir, filePath).split(path.sep).join('/');
+            if (filePath.endsWith('.html')) setNoStore(res);
+            // Vite hashed assets are safe to cache immutably
+            if (/\.[0-9a-f]{8,}\.(js|css)$/i.test(filePath) || relPath.startsWith('assets/')) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            } else if (!relPath.includes('/') && !filePath.endsWith('.html')) {
+              // Root files keep their names across deploys (boot-guard.js, favicons, manifest), so a
+              // 7-day TTL left old copies at the edge and in browsers long after a deploy.
+              res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+            }
+          },
+        }),
+      ),
     );
     log.info('react frontend active', { reactDistDir });
   }
@@ -448,25 +456,27 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   // screenshots, legal pages (privacy, terms, security-whitepaper),
   // firebase-messaging-sw.js, robots.txt, sitemap.xml, etc.
   app.use(
-    express.static(config.PUBLIC_DIR, {
-      maxAge: '7d',
-      dotfiles: 'deny',
-      index: false, // SPA catch-all serves React index.html for /
-      setHeaders(res: ServerResponse, filePath: string) {
-        if (filePath.endsWith('.html')) {
-          // Legal text is consent-versioned: no-cache always revalidates, so it is never stale, and the
-          // ETag turns a repeat open into a 304.
-          if (REVALIDATED_HTML.has(path.basename(filePath))) res.setHeader('Cache-Control', 'no-cache');
-          else setNoStore(res);
-        }
-        if (filePath.endsWith('.js') || filePath.endsWith('.css')) {
-          res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-        }
-        if (filePath.endsWith('.png') || filePath.endsWith('.svg')) {
-          res.setHeader('Cache-Control', 'public, max-age=604800');
-        }
-      },
-    }),
+    skipApiPaths(
+      express.static(config.PUBLIC_DIR, {
+        maxAge: '7d',
+        dotfiles: 'deny',
+        index: false, // SPA catch-all serves React index.html for /
+        setHeaders(res: ServerResponse, filePath: string) {
+          if (filePath.endsWith('.html')) {
+            // Legal text is consent-versioned: no-cache always revalidates, so it is never stale, and the
+            // ETag turns a repeat open into a 304.
+            if (REVALIDATED_HTML.has(path.basename(filePath))) res.setHeader('Cache-Control', 'no-cache');
+            else setNoStore(res);
+          }
+          if (filePath.endsWith('.js') || filePath.endsWith('.css')) {
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          }
+          if (filePath.endsWith('.png') || filePath.endsWith('.svg')) {
+            res.setHeader('Cache-Control', 'public, max-age=604800');
+          }
+        },
+      }),
+    ),
   );
 
   // ── Request timeout ───────────────────────────────────────────────────
