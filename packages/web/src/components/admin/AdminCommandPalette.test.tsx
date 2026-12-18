@@ -5,19 +5,23 @@ import AdminCommandPalette from './AdminCommandPalette';
 const setAdminSearch = vi.fn();
 vi.mock('./useAdminSearch', () => ({ useAdminSearch: () => [{}, setAdminSearch] }));
 const artistSearch = vi.fn();
+// The `enabled` flag each lazy list was last asked for, to see when the palette starts its loads.
+const enabled = { crews: [] as boolean[], orgs: [] as boolean[], reports: [] as boolean[] };
+let crewsFetching = false;
 vi.mock('./adminQueries', () => ({
   useAdminArtistSearch: (q: string) => ({ data: q ? artistSearch(q) : undefined }),
-  useOrganizations: () => ({ data: [{ id: 'o1', name: 'Forbidden Events', kind: 'promoter', status: 'active' }] }),
-  useOpenReports: () => ({
+  useOrganizations: (on: boolean) => (enabled.orgs.push(on), { data: [{ id: 'o1', name: 'Forbidden Events', kind: 'promoter', status: 'active' }] }),
+  useOpenReports: (on: boolean) => (enabled.reports.push(on), {
     data: { items: [{ id: 'r1', reportedUsername: 'forbidden_fan', reporterUsername: 'amy', crewName: 'Crew', reason: 'spam', details: '' }] },
   }),
   useAdminFestivals: () => ({
     data: [{ id: 'f1', name: 'Forbidden Kingdom', location: 'Orlando' }],
     isError: false,
   }),
-  useAdminCrews: () => ({
+  useAdminCrews: (on: boolean) => (enabled.crews.push(on), {
     data: [{ id: 'c1', name: 'Forbidden Crew', inviteCode: 'ABC123', festivalName: 'Forbidden Kingdom' }],
     isError: false,
+    isFetching: crewsFetching,
   }),
 }));
 
@@ -32,6 +36,8 @@ function openPalette() {
 describe('AdminCommandPalette', () => {
   beforeEach(() => {
     setAdminSearch.mockReset();
+    enabled.crews.length = enabled.orgs.length = enabled.reports.length = 0;
+    crewsFetching = false;
     artistSearch.mockReset();
     artistSearch.mockReturnValue([{ id: 'a1', name: 'Forbidden Beat', label: '' }]);
   });
@@ -79,6 +85,36 @@ describe('AdminCommandPalette', () => {
     fireEvent.change(input, { target: { value: 'r forbidden' } });
     fireEvent.click(screen.getByRole('option', { name: /Report on forbidden_fan/ }));
     expect(setAdminSearch).toHaveBeenLastCalledWith({ tab: 'reports' });
+  });
+
+  it('loads crews, organizations and reports on the first keystroke, not when it opens', () => {
+    const input = openPalette();
+    expect(enabled.crews.at(-1)).toBe(false);
+    expect(enabled.orgs.at(-1)).toBe(false);
+    expect(enabled.reports.at(-1)).toBe(false);
+    fireEvent.change(input, { target: { value: 'f' } });
+    expect(enabled.crews.at(-1)).toBe(true);
+    expect(enabled.orgs.at(-1)).toBe(true);
+    expect(enabled.reports.at(-1)).toBe(true);
+  });
+
+  it('starts the loads again the next time it opens and a key is typed', () => {
+    const input = openPalette();
+    fireEvent.change(input, { target: { value: 'f' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(enabled.crews.at(-1)).toBe(false);
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(enabled.crews.at(-1)).toBe(false);
+  });
+
+  it('does not say nothing matches while the lists it just asked for are still loading', () => {
+    crewsFetching = true;
+    const input = openPalette();
+    fireEvent.change(input, { target: { value: 'f zzz' } });
+    expect(screen.queryByText(/No results match/)).toBeNull();
+    crewsFetching = false;
+    fireEvent.change(input, { target: { value: 'f zzzz' } });
+    expect(screen.getByText(/No results match/)).toBeInTheDocument();
   });
 
   it('names the search input for assistive technology, not only by its placeholder', () => {

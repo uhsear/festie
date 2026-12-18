@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useEffect, useRef } from 'react';
 import { useAuthStore } from '@festie/shared';
 import { useNavigate } from '@tanstack/react-router';
 import EmptyState from '../components/ui/EmptyState';
@@ -8,18 +8,43 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import AdminCommandPalette, { openAdminPalette } from '../components/admin/AdminCommandPalette';
 import { useOpenReportCount, usePendingArtistReviewCount, useReviewQueue } from '../components/admin/adminQueries';
 import { ADMIN_TABS, useAdminSearch, type AdminTab } from '../components/admin/useAdminSearch';
+import { startTabPrefetch } from '../components/admin/prefetchTabs';
 import { LayoutDashboard, Tent, Users, UsersRound, ClipboardList, TrendingUp, Search, MicVocal, Building2, ListChecks, Flag } from 'lucide-react';
 
-const AdminDashboard = lazy(() => import('../components/admin/AdminDashboard'));
-const AdminFestivals = lazy(() => import('../components/admin/AdminFestivals'));
-const AdminUsers = lazy(() => import('../components/admin/AdminUsers'));
-const AdminCrews = lazy(() => import('../components/admin/AdminCrews'));
-const AdminAudit = lazy(() => import('../components/admin/AdminAudit'));
-const AdminAnalytics = lazy(() => import('../components/admin/AdminAnalytics'));
-const AdminArtists = lazy(() => import('../components/admin/AdminArtists'));
-const AdminArtistReview = lazy(() => import('../components/admin/AdminArtistReview'));
-const AdminOrganizations = lazy(() => import('../components/admin/AdminOrganizations'));
-const AdminReports = lazy(() => import('../components/admin/AdminReports'));
+// Each tab loads on demand. The loaders are named so the prefetch below can start a load before the click.
+const loadDashboard = () => import('../components/admin/AdminDashboard');
+const loadFestivals = () => import('../components/admin/AdminFestivals');
+const loadUsers = () => import('../components/admin/AdminUsers');
+const loadCrews = () => import('../components/admin/AdminCrews');
+const loadAudit = () => import('../components/admin/AdminAudit');
+const loadAnalytics = () => import('../components/admin/AdminAnalytics');
+const loadArtists = () => import('../components/admin/AdminArtists');
+const loadArtistReview = () => import('../components/admin/AdminArtistReview');
+const loadOrganizations = () => import('../components/admin/AdminOrganizations');
+const loadReports = () => import('../components/admin/AdminReports');
+const AdminDashboard = lazy(loadDashboard);
+const AdminFestivals = lazy(loadFestivals);
+const AdminUsers = lazy(loadUsers);
+const AdminCrews = lazy(loadCrews);
+const AdminAudit = lazy(loadAudit);
+const AdminAnalytics = lazy(loadAnalytics);
+const AdminArtists = lazy(loadArtists);
+const AdminArtistReview = lazy(loadArtistReview);
+const AdminOrganizations = lazy(loadOrganizations);
+const AdminReports = lazy(loadReports);
+
+const TAB_LOADERS: Record<AdminTab, () => Promise<unknown>> = {
+  dashboard: loadDashboard,
+  festivals: loadFestivals,
+  users: loadUsers,
+  crews: loadCrews,
+  audit: loadAudit,
+  analytics: loadAnalytics,
+  artists: loadArtists,
+  review: loadArtistReview,
+  organizations: loadOrganizations,
+  reports: loadReports,
+};
 
 const IS_MAC = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 
@@ -44,17 +69,6 @@ function AdminPanelInner() {
   const openReports = useOpenReportCount(isAdmin).data;
   const withCount = (label: string, count: number, more = false) => (count ? `${label} (${count}${more ? '+' : ''})` : label);
 
-  if (!user?.isAdmin) {
-    return (
-      <EmptyState
-        headingLevel={1}
-        title="You don't have access to Admin"
-        description="Sign in with an admin account, or head back to your schedule."
-        cta={{ label: 'Back to the schedule', onClick: () => navigate({ to: '/cards' }) }}
-      />
-    );
-  }
-
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard /> },
     { id: 'festivals', label: 'Festivals', icon: <Tent /> },
@@ -66,11 +80,30 @@ function AdminPanelInner() {
     { id: 'artists', label: 'Artists', icon: <MicVocal /> },
     { id: 'review', label: withCount('Artist review', artistReviews), icon: <ListChecks /> },
     { id: 'reports', label: withCount('Reports', openReports?.count ?? 0, openReports?.more), icon: <Flag /> },
-  ].filter((t) => t.id !== 'organizations' || user.organizerPlatform !== false) as Array<{
+  ].filter((t) => t.id !== 'organizations' || user?.organizerPlatform !== false) as Array<{
     id: AdminTab;
     label: string;
     icon: React.ReactNode;
   }>;
+
+  // The sidebar buttons follow this order, so a hovered or focused button names its tab by position.
+  const tabIds = useRef<AdminTab[]>([]);
+  tabIds.current = tabs.map((t) => t.id);
+  useEffect(() => {
+    if (!isAdmin || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    return startTabPrefetch(TAB_LOADERS, tabIds);
+  }, [isAdmin]);
+
+  if (!user?.isAdmin) {
+    return (
+      <EmptyState
+        headingLevel={1}
+        title="You don't have access to Admin"
+        description="Sign in with an admin account, or head back to your schedule."
+        cta={{ label: 'Back to the schedule', onClick: () => navigate({ to: '/cards' }) }}
+      />
+    );
+  }
 
   const renderContent = () => {
     switch (activeTab) {

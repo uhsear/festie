@@ -29,10 +29,13 @@ export default function AdminCommandPalette() {
   const [active, setActive] = useState(0);
   const [, setAdminSearch] = useAdminSearch();
   const festivals = useAdminFestivals();
-  const crews = useAdminCrews(open);
+  // Crews, organizations and reports load on the first keystroke, so opening the palette costs no request.
+  // Each is still searched in full once it arrives.
+  const [typed, setTyped] = useState(false);
+  const crews = useAdminCrews(open && typed);
   const organizerPlatform = useAuthStore((state) => state.user?.organizerPlatform !== false);
-  const orgs = useOrganizations(open && organizerPlatform);
-  const reports = useOpenReports(open);
+  const orgs = useOrganizations(open && typed && organizerPlatform);
+  const reports = useOpenReports(open && typed);
   const [artistNeedle, setArtistNeedle] = useState('');
   const artists = useAdminArtistSearch(artistNeedle, open);
   const returnFocus = useReturnFocus();
@@ -76,10 +79,13 @@ export default function AdminCommandPalette() {
   // Rows follow the drawn group order so the arrow keys move down the visible list.
   const ordered = useMemo(() => GROUPS.flatMap((g) => results.filter((r) => r.kind === g.kind)), [results]);
   const loadFailed = festivals.isError || crews.isError;
+  // The first keystroke starts these loads, so an empty list is not an answer until they land.
+  const loading = crews.isFetching || orgs.isFetching || reports.isFetching;
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
+      setTyped(false);
       setQuery('');
       setActive(0);
     }
@@ -137,6 +143,7 @@ export default function AdminCommandPalette() {
             placeholder={FIND_LABEL}
             value={query}
             onChange={(e) => {
+              setTyped(true);
               setQuery(e.target.value);
               setActive(0);
             }}
@@ -151,7 +158,7 @@ export default function AdminCommandPalette() {
               Couldn&apos;t load festivals and crews. Close this and try again.
             </p>
           )}
-          {!loadFailed && trimmed && ordered.length === 0 && (
+          {!loadFailed && !loading && trimmed && ordered.length === 0 && (
             <p className="text-sm text-text-muted">No results match &quot;{trimmed}&quot;.</p>
           )}
           <div id={LISTBOX_ID} role="listbox" aria-label="Results">
