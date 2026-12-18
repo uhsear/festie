@@ -7,6 +7,8 @@
 // only the festival record, never user, pick or crew data. Every database value
 // is escaped here, inside the renderer, so no caller can forget.
 
+import fs from 'node:fs';
+
 import { shownSetName } from './artist-key.js';
 import { brandCss, brandLinkHtml } from './brand-html.js';
 import { designCss, headSnippet } from './design-css.js';
@@ -249,18 +251,59 @@ function festivalPageRef(ref: unknown, fallback = 'festival-page'): string {
   return typeof ref === 'string' && FESTIVAL_PAGE_REFS.has(ref) ? ref : fallback;
 }
 
+// A script or link tag's attribute, for the double-quoted markup Vite writes.
+const tagAttr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag)?.[1];
+// A same-origin script path. Anything else in the shell is skipped, so the list never names another origin.
+const WARM_PATH_RE = /^\/(?!\/)[\w./-]+\.js$/;
+
+/** The SPA first-paint JS in a shell file: the module entry script, then every modulepreload. */
+export function parseSpaWarmList(indexHtml: string): string[] {
+  const hrefs: string[] = [];
+  for (const [tag, name] of indexHtml.matchAll(/<(script|link)\b[^>]*>/gi)) {
+    const isEntry = name!.toLowerCase() === 'script' && tagAttr(tag, 'type') === 'module';
+    const isPreload = name!.toLowerCase() === 'link' && tagAttr(tag, 'rel') === 'modulepreload';
+    const href = tagAttr(tag, isEntry ? 'src' : 'href');
+    if ((isEntry || isPreload) && href && WARM_PATH_RE.test(href) && !hrefs.includes(href)) hrefs.push(href);
+  }
+  return hrefs;
+}
+
+const warmListCache = new Map<string, { mtimeMs: number; hrefs: string[] }>();
+
+/**
+ * The warm list of the SPA shell at `spaIndex`. The cache is keyed on the file's mtime, so a dist
+ * swap without a restart never serves a stale list. An unreadable shell gives [], and the page then
+ * has no warm script.
+ */
+export function spaWarmList(spaIndex: string): string[] {
+  try {
+    const { mtimeMs } = fs.statSync(spaIndex);
+    const cached = warmListCache.get(spaIndex);
+    if (cached?.mtimeMs === mtimeMs) return cached.hrefs;
+    const hrefs = parseSpaWarmList(fs.readFileSync(spaIndex, 'utf8'));
+    warmListCache.set(spaIndex, { mtimeMs, hrefs });
+    return hrefs;
+  } catch {
+    // No shell on disk (partial build or a test config): the page works without the warm-up.
+    return [];
+  }
+}
+
 export function renderFestivalPage({
   festival,
   origin,
   slug,
   ref,
   now = Date.now(),
+  warm = [],
 }: {
   festival: any;
   origin: string;
   slug: string;
   ref?: unknown;
   now?: number;
+  /** SPA first-paint script paths from spaWarmList; public/page-warm.js preloads them once the page is idle. */
+  warm?: string[];
 }) {
   const name = String(festival.name || '');
   const location = String(festival.location || '');
@@ -373,7 +416,7 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
     ${jumpHtml}${daysHtml}
     </main>
     <footer class="fp-footer">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}.${archived ? '' : ' Times can change, so check the official schedule too.'}`)}${LEGAL_NAV_HTML}</footer>
-  </div>
+  </div>${warm.length ? `\n  <script defer src="/page-warm.js" data-warm="${escapeHtml(warm.join(' '))}"></script>` : ''}
 </body>
 </html>`;
 }
