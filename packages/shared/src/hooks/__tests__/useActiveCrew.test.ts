@@ -165,6 +165,18 @@ describe('useActiveCrew', () => {
     expect(selectCrew).toHaveBeenCalledTimes(2);
   });
 
+  it('revalidates a persisted active crew once a load running at mount finishes', async () => {
+    // The crew list load starts before this screen mounts, so crewLoading is true on the first run.
+    useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1'), crewLoading: true });
+    const { rerender } = renderHook(() => useActiveCrew());
+    await Promise.resolve();
+    expect(selectCrew).not.toHaveBeenCalled();
+    act(() => useCrewStore.setState({ crewLoading: false }));
+    await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c1'));
+    rerender();
+    expect(selectCrew).toHaveBeenCalledTimes(1);
+  });
+
   it('does not override a pending select of another crew with crews[0]', async () => {
     useCrewStore.setState({ crews: [crew('c1'), crew('c2')], crewLoading: true });
     renderHook(() => useActiveCrew());
