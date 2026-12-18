@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { startVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
 
 /**
@@ -37,8 +38,8 @@ export default function UpdatePrompt() {
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
     window.addEventListener('vite:preloadError', handlePreloadError);
 
-    // Periodic update check so long-lived tabs pick up new SWs. A hidden tab skips the poll and checks
-    // once when it becomes visible, so background tabs do not request the worker every minute.
+    // Periodic update check so long-lived tabs pick up new SWs. A hidden tab runs no timer and checks
+    // once when it becomes visible, so background tabs neither request the worker nor wake every minute.
     const checkForUpdates = async () => {
       try {
         const reg = await navigator.serviceWorker.ready;
@@ -47,16 +48,11 @@ export default function UpdatePrompt() {
         console.error('SW update check failed:', err);
       }
     };
-    const checkWhenVisible = () => {
-      if (document.visibilityState === 'visible') void checkForUpdates();
-    };
-    checkWhenVisible();
-    const interval = setInterval(checkWhenVisible, 60000);
-    document.addEventListener('visibilitychange', checkWhenVisible);
+    if (document.visibilityState === 'visible') void checkForUpdates();
+    const stopInterval = startVisibleInterval(() => void checkForUpdates(), 60000);
 
     return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', checkWhenVisible);
+      stopInterval();
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       window.removeEventListener('vite:preloadError', handlePreloadError);
     };

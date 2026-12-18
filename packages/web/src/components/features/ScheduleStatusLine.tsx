@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Check, Loader2, CloudOff, AlertTriangle } from 'lucide-react';
 import { useSaveStatus } from '@festie/shared/hooks';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { formatLastSynced, offlineReadyLabel, signalAgeNumeral, signalStateFor } from '@festie/shared/utils';
 import type { SaveStatusKind } from '@festie/shared/utils';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import { cn } from '../../lib/utils';
 import SignalDot from './SignalDot';
 
@@ -30,11 +31,7 @@ export default function ScheduleStatusLine({ showFreshness, className }: { showF
 
   // Re-render on a 30s tick so "Updated N ago" keeps advancing from the device clock, offline too.
   const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!showFreshness || cachedAt == null) return;
-    const id = setInterval(() => setTick((n) => n + 1), 30_000);
-    return () => clearInterval(id);
-  }, [showFreshness, cachedAt]);
+  useVisibleInterval(() => setTick((n) => n + 1), 30_000, showFreshness && cachedAt != null);
 
   const updated = showFreshness ? formatLastSynced(cachedAt) : null;
   const offlineReady = offlineMode && offlineReadyLabel(cachedAt) === 'offline-ready';

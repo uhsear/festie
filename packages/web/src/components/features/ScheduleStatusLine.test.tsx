@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 
 let mockStatus: { kind: string; label: string } | null = null;
 let mockOffline = false;
@@ -89,5 +89,27 @@ describe('ScheduleStatusLine', () => {
     mockStatus = { kind: 'saved', label: 'Saved' };
     render(<ScheduleStatusLine showFreshness />);
     expect(screen.getByTestId('schedule-status-line')).toHaveClass('h-6');
+  });
+
+  describe('hidden tab', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it('skips the tick while hidden and shows the right age as soon as the tab is visible', () => {
+      mockStatus = null;
+      mockOffline = false;
+      mockCachedAt = Date.now();
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      render(<ScheduleStatusLine showFreshness />);
+      act(() => void vi.advanceTimersByTime(10 * 60_000));
+      expect(screen.getByText('Updated just now')).toBeInTheDocument();
+
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(screen.getByText('Updated 10m ago')).toBeInTheDocument();
+    });
   });
 });

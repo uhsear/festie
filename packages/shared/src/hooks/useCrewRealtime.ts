@@ -300,7 +300,11 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     // events sent during the drop are lost, so the sink re-reads the lists. The
     // re-read trails by 300ms, so a flapping link reads once, after the last
     // connect. SOS stays immediate: it is the safety path.
+    // A hidden browser tab defers that re-read to its next return to visible; SOS and the room
+    // join stay immediate. Native has no `document` and re-reads at once.
     let connectedBefore = socket.connected;
+    let resyncPending = false;
+    const scheduleResync = (id: string) => schedule(`crew-resync:${id}`, () => sink.onReconnectResync?.(id));
     const handleConnect = () => {
       if (!joinRoom) return;
       const id = getActiveCrewId();
@@ -308,11 +312,21 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
         if (!useModerationStore.getState().loaded) void loadBlocks();
         socket.emit('join:crew', { _v: 1, crewId: id }, () => {});
         sink.onSosResync?.(id);
-        if (connectedBefore) schedule(`crew-resync:${id}`, () => sink.onReconnectResync?.(id));
+        if (connectedBefore) {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') resyncPending = true;
+          else scheduleResync(id);
+        }
       }
       connectedBefore = true;
     };
+    const handleVisible = () => {
+      if (document.visibilityState !== 'visible' || !resyncPending) return;
+      resyncPending = false;
+      const id = getActiveCrewId();
+      if (id) scheduleResync(id);
+    };
     socket.on('connect', handleConnect);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisible);
     if (joinRoom && joinId && socket.connected) {
       socket.emit('join:crew', { _v: 1, crewId: joinId }, () => {});
     }
@@ -345,6 +359,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       socket.off('sos:seen', handleSosSeen);
       socket.off('sos:location', handleSosLocation);
       socket.off('connect', handleConnect);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', handleVisible);
 
       // Cancel pending debounced reloads.
       for (const k of Object.keys(timers)) {

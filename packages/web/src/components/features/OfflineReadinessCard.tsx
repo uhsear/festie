@@ -5,6 +5,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { offlineActionLabel, offlineStatusLabel, timeAgo } from '@festie/shared/utils';
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import { cn } from '../../lib/utils';
 import Skeleton from '../ui/Skeleton';
 
@@ -121,10 +122,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
 
   // 30s tick so "synced N ago" keeps advancing from the device clock.
   const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTick((n) => n + 1), 30_000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setTick((n) => n + 1), 30_000);
 
   // Inject the pulse keyframe once. Co-located with the only consumer.
   // prefers-reduced-motion variant collapses the animation.

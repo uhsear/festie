@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { formatFreshnessLabel, signalStateFor } from '@festie/shared/utils';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import { cn } from '../../lib/utils';
 import SignalDot from './SignalDot';
 
@@ -44,11 +45,7 @@ export default function FreshnessChip({ surface, className }: FreshnessChipProps
   // Re-render on a 30s tick so "updated N ago" keeps advancing from the device
   // clock without any network — the cardinal offline-honesty requirement.
   const [, setTick] = useState(0);
-  useEffect(() => {
-    if (cachedAt == null) return;
-    const id = setInterval(() => setTick((n) => n + 1), 30_000);
-    return () => clearInterval(id);
-  }, [cachedAt]);
+  useVisibleInterval(() => setTick((n) => n + 1), 30_000, cachedAt != null);
 
   if (cachedAt == null) return null;
 

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import OfflineReadinessCard from './OfflineReadinessCard';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { buildOfflineSteps, summarizeOffline } from '@festie/shared/utils';
@@ -155,5 +155,26 @@ describe('OfflineReadinessCard', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Delete downloaded map' }));
     expect(h.removeMap).toHaveBeenCalledTimes(1);
+  });
+
+  describe('hidden tab', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it('skips the tick while hidden and shows the right age as soon as the tab is visible', () => {
+      setState({ schedule: { status: 'ready', syncedAt: Date.now() } });
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      render(<OfflineReadinessCard festivalId="fest-1" />);
+      open();
+      act(() => void vi.advanceTimersByTime(10 * 60_000));
+      expect(screen.getByText('synced just now')).toBeInTheDocument();
+
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(screen.getByText('synced 10m ago')).toBeInTheDocument();
+    });
   });
 });

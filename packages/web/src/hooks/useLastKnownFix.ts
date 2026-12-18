@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Coord } from '@festie/shared/utils';
 import { RECENT_FIX_MS } from '@festie/shared/utils';
+import { startVisibleInterval } from './useVisibleInterval';
 
 export interface LastKnownFix {
   coord: Coord | null;
@@ -40,11 +41,11 @@ export function useLastKnownFix(): LastKnownFix {
     };
 
     read();
-    const timer = setInterval(read, REREAD_MS);
+    const stopInterval = startVisibleInterval(read, REREAD_MS);
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stopInterval();
     };
   }, []);
 

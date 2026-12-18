@@ -55,6 +55,45 @@ describe('useCrewRealtime reconnect resync', () => {
   });
 });
 
+describe('useCrewRealtime hidden tab reconnect', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+  const settle = () => act(() => void vi.advanceTimersByTime(300));
+  const setVisibility = (state: 'visible' | 'hidden') => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+
+  it('a hidden reconnect re-reads SOS and rejoins at once but defers the crew resync', () => {
+    const { fire, sink } = render(true);
+    setVisibility('hidden');
+    fire('connect');
+    settle();
+    expect(sink.onSosResync).toHaveBeenCalledWith('c1');
+    expect(sink.onReconnectResync).not.toHaveBeenCalled();
+
+    setVisibility('visible');
+    settle();
+    expect(sink.onReconnectResync).toHaveBeenCalledTimes(1);
+    expect(sink.onReconnectResync).toHaveBeenCalledWith('c1');
+
+    setVisibility('hidden');
+    setVisibility('visible');
+    settle();
+    expect(sink.onReconnectResync).toHaveBeenCalledTimes(1);
+  });
+
+  it('a visible reconnect resyncs without waiting', () => {
+    const { fire, sink } = render(true);
+    fire('connect');
+    settle();
+    expect(sink.onReconnectResync).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('useCrewRealtime reconnect resync cost', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

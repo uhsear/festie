@@ -154,6 +154,93 @@ describe('useRealtimeStoreSync: connect and reconnect', () => {
   });
 });
 
+describe('useRealtimeStoreSync: hidden tab reconnect', () => {
+  const setVisibility = (state: 'visible' | 'hidden') => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+  const counts = () => [loadProfiles, loadCrews, selectCrew, selectFestival].map((f) => f.mock.calls.length);
+  afterEach(() => vi.restoreAllMocks());
+
+  it('a visible reconnect reads at once', () => {
+    mount();
+    socket.fire('connect');
+    socket.fire('disconnect');
+    act(() => void vi.advanceTimersByTime(10_000));
+    socket.fire('connect');
+    flush();
+    expect(counts()).toEqual([1, 1, 1, 0]);
+  });
+
+  it('a hidden reconnect defers the read to the next return to visible', () => {
+    mount();
+    socket.fire('connect');
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    socket.fire('disconnect');
+    act(() => void vi.advanceTimersByTime(10_000));
+    socket.connected = true;
+    socket.fire('connect');
+    flush();
+    expect(counts()).toEqual([0, 0, 0, 0]);
+    expect(setConnected).toHaveBeenLastCalledWith(true);
+
+    setVisibility('visible');
+    flush();
+    expect(counts()).toEqual([1, 1, 1, 0]);
+
+    setVisibility('hidden');
+    setVisibility('visible');
+    flush();
+    expect(counts()).toEqual([1, 1, 1, 0]);
+  });
+
+  it('a hidden reconnect after a long outage reloads the festival on resume', () => {
+    mount();
+    socket.fire('connect');
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    socket.fire('disconnect');
+    act(() => void vi.advanceTimersByTime(60_000));
+    socket.connected = true;
+    socket.fire('connect');
+    flush();
+    expect(selectFestival).not.toHaveBeenCalled();
+    setVisibility('visible');
+    flush();
+    expect(counts()).toEqual([1, 1, 1, 1]);
+  });
+
+  it('a resume while the socket is down waits for the reconnect', () => {
+    mount();
+    socket.fire('connect');
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    socket.fire('disconnect');
+    socket.connected = true;
+    socket.fire('connect');
+    socket.connected = false;
+    socket.fire('disconnect');
+    setVisibility('visible');
+    flush();
+    expect(counts()).toEqual([0, 0, 0, 0]);
+    socket.connected = true;
+    socket.fire('connect');
+    flush();
+    expect(counts()).toEqual([1, 1, 1, 0]);
+  });
+
+  it('stops listening for visibility after unmount', () => {
+    const { unmount } = mount();
+    socket.fire('connect');
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    socket.fire('disconnect');
+    socket.connected = true;
+    socket.fire('connect');
+    unmount();
+    setVisibility('visible');
+    flush();
+    expect(counts()).toEqual([0, 0, 0, 0]);
+  });
+});
+
 describe('useRealtimeStoreSync: event handlers', () => {
   it('patches picks in place and does not reload when the profile is loaded', () => {
     mount();
