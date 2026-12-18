@@ -28,6 +28,7 @@ import {
 } from '../lib/design-css';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
+import { fontFamily } from '../packages/shared/src/tokens/typography';
 import { contrastRatioRgb, parseHex } from '../packages/shared/src/utils/contrast';
 
 const ratio = (a: string, b: string) => contrastRatioRgb(parseHex(a)!, parseHex(b)!);
@@ -101,7 +102,7 @@ describe('design-css fallback faces', () => {
     assert.match(line, /src: local\('Arial Bold'\), local\('Arial-BoldMT'\)/);
     assert.match(line, /font-weight: 700/);
     assert.match(line, /size-adjust: 108\.4%/);
-    assert.match(designCss, /h1 \{ font-family: 'Clash Display', 'Clash Display Fallback', sans-serif; font-weight: 700/);
+    assert.match(designCss, /h1 \{ font-family: 'Clash Display', 'Clash Display Fallback', 'Clash Display Fallback Roboto', sans-serif; font-weight: 700/);
   });
 
   it('sizes the Space Grotesk fallback to Arial and puts it before system-ui in the body stack', () => {
@@ -110,7 +111,26 @@ describe('design-css fallback faces', () => {
     for (const prop of ['size-adjust: 104%', 'ascent-override: 92%', 'descent-override: 25%', 'line-gap-override: 0%']) {
       assert.ok(line.includes(prop), prop);
     }
-    assert.match(baseCss, /font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif/);
+    assert.match(baseCss, /font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', system-ui, sans-serif/);
+  });
+
+  it('adds Roboto-sized faces after the Arial ones for Android, which has no Arial', () => {
+    const sg = face('Space Grotesk Fallback Roboto')!;
+    assert.match(sg, /src: local\('Roboto'\)/);
+    for (const prop of ['size-adjust: 107%', 'ascent-override: 92%', 'descent-override: 27.3%', 'line-gap-override: 0%']) {
+      assert.ok(sg.includes(prop), prop);
+    }
+    const cd = face('Clash Display Fallback Roboto')!;
+    assert.match(cd, /src: local\('Roboto'\)/);
+    assert.match(cd, /font-weight: 700/);
+    for (const prop of ['size-adjust: 113.8%', 'ascent-override: 78%', 'descent-override: 22%', 'line-gap-override: 0%']) {
+      assert.ok(cd.includes(prop), prop);
+    }
+  });
+
+  it('leaves the shared display token, which the SPA stylesheet and DESIGN.md use, without the Roboto face', () => {
+    assert.ok(!fontFamily.displayWeb.includes('Roboto'));
+    assert.ok(!fontFamily.body.includes('Roboto'));
   });
 
   it('keeps the system faces out of the web-only list the saved export uses', () => {
