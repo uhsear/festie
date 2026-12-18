@@ -9,6 +9,7 @@ import path from 'path';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST } from './chunking';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
 function buildId(): string {
@@ -22,7 +23,6 @@ function buildId(): string {
 }
 
 const SHARED_SRC = /[\\/]packages[\\/]shared[\\/]src[\\/]/;
-const LAZY_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/](lineup(Import|Paste)|lockscreen(Model|Poster)|scheduleImage|crewWrapPoster|festivalAdmin|adminFestivalTools)|services[\\/](lineupImport|adminArtists)|constants[\\/](manageTeamCopy|discordCopy))\.ts$/;
 
 // Android long-press shortcut menu: without icons it shows generic glyphs.
 const shortcutIcons = [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }];
@@ -66,7 +66,8 @@ export default defineConfig({
             },
             { name: 'react-core', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 9 },
             { name: 'router', test: /@tanstack/, priority: 8 },
-            { name: 'data', test: /zustand|socket\.io-client|[\\/]zod[\\/]/, priority: 7 },
+            // zod is not in this group on purpose: only the lazy routes need its schemas, so it goes to their chunks.
+            { name: 'data', test: /zustand|socket\.io-client/, priority: 7 },
             // motion re-exports framer-motion, motion-dom and motion-utils. Left out, they formed a
             // separate chunk that imported ui-motion while ui-motion imported it: a cycle that threw
             // "ie is not iterable" at load and left the app on "Loading Festie…".
@@ -123,33 +124,7 @@ export default defineConfig({
         // API, and /.well-known) fall through to the network — otherwise the
         // service worker shadows them with index.html and the router 404s.
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [
-          /^\/privacy/,
-          /^\/delete-account/,
-          /^\/support/,
-          /^\/terms/,
-          /^\/dmca/,
-          /^\/security-whitepaper/,
-          /\.html$/,
-          /^\/third-party-notices\.txt$/,
-          /^\/api/,
-          /^\/\.well-known/,
-          // Server-owned flows: password reset and crew-join links must hit the
-          // network so the server can validate tokens / redirect correctly.
-          // Without these the installed PWA intercepts them and serves index.html,
-          // which means the token never reaches the server and the flow breaks.
-          /^\/reset(\/|-password)/,
-          /^\/join\//,
-          // Server-rendered share pages and calendar feeds (/s/<token>, /s/u/<username>, /f/<slug>, /cal/<token>.ics).
-          /^\/s\//,
-          /^\/f\//,
-          /^\/cal\//,
-          // Files the server owns: crawlers, user uploads and Prometheus scrapes must not get the SPA shell.
-          /^\/robots\.txt$/,
-          /^\/sitemap\.xml$/,
-          /^\/uploads\//,
-          /^\/metrics/,
-        ],
+        navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Vite's manualChunks does not produce admin-prefixed filenames; the
         // original '**/admin-*.js' glob matched nothing in practice.  Dropped to
