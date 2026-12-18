@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createLazyMount } from './lazyMount';
 
 function Hello({ name }: { name: string }) {
@@ -61,6 +62,52 @@ describe('createLazyMount', () => {
     expect(await screen.findByTestId('hello')).toBeInTheDocument();
     expect(loader).toHaveBeenCalledTimes(2);
     error.mockRestore();
+  });
+
+  it('calls onFail when a wanted load fails, so the caller can reset its trigger', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const loader = vi.fn<() => Promise<{ default: typeof Hello }>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ default: Hello });
+    const { useLazyMount } = createLazyMount(loader);
+    const onFail = vi.fn();
+    function Trigger() {
+      const [open, setOpen] = useState(true);
+      const Comp = useLazyMount(open, () => {
+        onFail();
+        setOpen(false);
+      });
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>open</button>
+          {Comp && <Comp name="x" />}
+        </>
+      );
+    }
+    render(<Trigger />);
+    await waitFor(() => expect(onFail).toHaveBeenCalledTimes(1));
+    // The reset does not retry on its own.
+    await act(async () => {});
+    expect(loader).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('open'));
+    expect(await screen.findByTestId('hello')).toBeInTheDocument();
+    expect(loader).toHaveBeenCalledTimes(2);
+    error.mockRestore();
+  });
+
+  it('returns a component that a prefetch finished while the hook was mounted and waiting', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const { useLazyMount, prefetch } = createLazyMount(async () => {
+      await gate;
+      return { default: Hello };
+    });
+    prefetch();
+    const { rerender } = render(host(useLazyMount, false));
+    release();
+    await act(async () => {});
+    rerender(host(useLazyMount, true));
+    expect(screen.getByTestId('hello')).toBeInTheDocument();
   });
 
   it('prefetch swallows a failed load', async () => {

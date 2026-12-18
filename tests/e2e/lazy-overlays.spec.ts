@@ -65,6 +65,8 @@ test.describe('lazy shell overlays', () => {
     await expect(page).toHaveURL(/\/register/);
     // The code is staged for after sign-up, and the sheet stays out of the way until then.
     expect(await page.evaluate(() => sessionStorage.getItem('fk.pendingJoinCrew'))).toBe(crew.inviteCode);
+    // The join prompt is the first run: the walkthrough is ruled out on the first render, before the code is staged.
+    expect(await page.evaluate(() => localStorage.getItem('festie_onboarding_completed'))).toBe('true');
   });
 
   test('a signed-in user with a crew has the SOS dock as soon as the crew screen mounts', async ({ app, page }) => {

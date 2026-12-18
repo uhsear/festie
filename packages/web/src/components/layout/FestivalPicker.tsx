@@ -21,7 +21,7 @@ export default function FestivalPicker() {
   const { toastError } = useToast();
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const PickerDialog = lazyPickerDialog.useLazyMount(open);
+  const PickerDialog = lazyPickerDialog.useLazyMount(open, () => setOpen(false));
 
   const handleChoose = async (id: string) => {
     // The dialog closes at once, so the trigger carries the busy state until the new festival is in.

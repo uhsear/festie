@@ -29,7 +29,7 @@ export default function UserMenu({ user }: UserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const navigate = useNavigate();
-  const ConfirmDialog = lazyConfirmDialog.useLazyMount(confirmSignOut);
+  const ConfirmDialog = lazyConfirmDialog.useLazyMount(confirmSignOut, () => setConfirmSignOut(false));
 
   const logout = useAuthStore((state) => state.logout);
 

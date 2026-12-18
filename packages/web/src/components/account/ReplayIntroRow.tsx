@@ -1,14 +1,13 @@
 import { INTRO_REPLAY_COPY } from '@festie/shared/constants';
 import Button from '../ui/Button';
+import { ONBOARDING_STORAGE_KEY } from '../features/onboardingStorage';
 
-// Same key as features/Onboarding.tsx.
-const ONBOARDING_KEY = 'festie_onboarding_completed';
 
 /** Clears the onboarding flag and reloads home, where the intro shows again. */
 export default function ReplayIntroRow() {
   const replay = () => {
     try {
-      localStorage.removeItem(ONBOARDING_KEY);
+      localStorage.removeItem(ONBOARDING_STORAGE_KEY);
     } catch {
       // localStorage unavailable: the reload below still lands on home.
     }

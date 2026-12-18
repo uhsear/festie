@@ -366,6 +366,23 @@ describe('AppShell', () => {
     expect(await screen.findByTestId('onboarding')).toBeInTheDocument();
   });
 
+  it('skips the walkthrough for a first visit that arrives through an invite link, and never loads it', async () => {
+    window.history.replaceState({}, '', '/?joinCrew=ABCD1234');
+    try {
+      const view = render(<AppShell />);
+      await act(async () => {});
+      expect(localStorage.getItem('festie_onboarding_completed')).toBe('true');
+      view.unmount();
+      // The link is gone by the time the guest reaches /cards after sign-up: the flag keeps the walkthrough away.
+      window.history.replaceState({}, '', '/');
+      render(<AppShell />);
+      await act(async () => {});
+      expect(screen.queryByTestId('onboarding')).not.toBeInTheDocument();
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
   it('mounts the iOS install sheet only once it is due', async () => {
     const idle = render(<AppShell />);
     await act(async () => {});

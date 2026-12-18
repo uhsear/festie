@@ -23,7 +23,7 @@ import AnnouncementBanner from '../features/AnnouncementBanner';
 import VerifyEmailBanner from '../features/VerifyEmailBanner';
 import ArchivedBanner from '../features/ArchivedBanner';
 import LiveLocationSharing from '../crew/LiveLocationSharing';
-import { isOnboardingCompleted } from '../features/onboardingStorage';
+import { isOnboardingCompleted, markOnboardingCompleted } from '../features/onboardingStorage';
 import { readPendingInviteCode } from '../auth/invite';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
@@ -164,7 +164,16 @@ export default function AppShell() {
 
   const IOSInstallDrawer = lazyIosInstall.useLazyMount(iosInstall.shouldShow);
   // A returning visitor never sees the walkthrough, so its chunk never loads. The flag is read once: Replay intro reloads the page.
-  const [walkthroughPending] = useState(() => !isOnboardingCompleted());
+  // An invite link is decided here, on the first render, while ?joinCrew= is still in the URL: the join prompt is the
+  // first run, so the walkthrough is skipped for good and its chunk never loads.
+  const [walkthroughPending] = useState(() => {
+    if (isOnboardingCompleted()) return false;
+    if (readPendingInviteCode()) {
+      markOnboardingCompleted();
+      return false;
+    }
+    return true;
+  });
   const Onboarding = lazyOnboarding.useLazyMount(walkthroughPending && onboardingRoutes.includes(location.pathname));
   const ArtistSheetHost = lazyArtistSheet.useLazyMount(useArtistSheetStore((s) => s.isOpen));
 

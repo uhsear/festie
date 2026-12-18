@@ -39,7 +39,7 @@ export default function OfflineBanner() {
   const { toast } = useToast();
 
   const [sheetOpen, setSheetOpen] = useState(false);
-  const PendingSyncSheet = lazyPendingSyncSheet.useLazyMount(sheetOpen);
+  const PendingSyncSheet = lazyPendingSyncSheet.useLazyMount(sheetOpen, () => setSheetOpen(false));
   const [flushing, setFlushing] = useState(false);
 
   // One drain at a time. If the count did not drop, say why and that nothing is lost.

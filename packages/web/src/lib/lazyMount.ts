@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 
 /**
  * Keeps a component's chunk out of the entry bundle until it is first wanted, then keeps it mounted so its exit
@@ -8,6 +8,7 @@ import { useEffect, useState, type ComponentType } from 'react';
  * `useLazyMount(wanted)` returns the component once `wanted` has been true at least once and the chunk is in
  * (null before that). With the chunk already cached it returns the component on that same render. `prefetch`
  * warms the chunk, for example on pointerdown, so the first open does not wait on the network.
+ * If the load fails, `onFail` runs so the caller can reset its trigger; the next time `wanted` turns true, the load is tried again.
  */
 export function createLazyMount<P extends object>(loader: () => Promise<{ default: ComponentType<P> }>) {
   let loaded: ComponentType<P> | null = null;
@@ -26,25 +27,33 @@ export function createLazyMount<P extends object>(loader: () => Promise<{ defaul
     load().catch(() => {});
   };
 
-  function useLazyMount(wanted: boolean): ComponentType<P> | null {
+  function useLazyMount(wanted: boolean, onFail?: () => void): ComponentType<P> | null {
     const [Comp, setComp] = useState<ComponentType<P> | null>(() => loaded);
     const [asked, setAsked] = useState(wanted);
     if (wanted && !asked) setAsked(true);
+    // Callers pass an inline setter: a ref keeps the load effect from re-running on every render.
+    const onFailRef = useRef(onFail);
+    useEffect(() => {
+      onFailRef.current = onFail;
+    });
     // `wanted` is a dependency so a failed load is tried again the next time the component is wanted.
     useEffect(() => {
-      if (!asked || Comp) return;
+      if (!asked || !wanted || Comp) return;
       let live = true;
       load().then(
         (c) => {
           if (live) setComp(() => c);
         },
-        (err: unknown) => console.error('A lazy component failed to load:', err),
+        (err: unknown) => {
+          console.error('A lazy component failed to load:', err);
+          if (live) onFailRef.current?.();
+        },
       );
       return () => {
         live = false;
       };
     }, [asked, wanted, Comp]);
-    return asked ? Comp : null;
+    return asked ? (Comp ?? loaded) : null;
   }
 
   return { useLazyMount, prefetch };
