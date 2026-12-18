@@ -11,6 +11,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
+    "typecheck:fast": "tsgo --noEmit",
     "test": "vitest run",
     "lint": "eslint --max-warnings 1 .",
     "eas-build-post-install": "node scripts/install-sentry-cli.cjs"

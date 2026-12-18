@@ -1,8 +1,9 @@
 // Runs the backend suite with several test files at once (npm run test:parallel).
 // Each file gets its own copy of the migrated TEST_DATABASE_URL database (tests/_db-per-file.mjs),
 // so files that truncate tables cannot see each other. Run npm run test:db:migrate first.
-// Redis is shared and its Socket.IO pub/sub channel is global, so leave REDIS_URL unset here;
-// CI keeps one file at a time per shard, each shard with its own Redis.
+// Redis pub/sub is shared by every client on the server, so each file also claims its own Redis db
+// slot (tests/_redis-slot-preload.mjs) when REDIS_URL is set. Run one parallel run per Redis server.
+// CI runs this from scripts/ci/test-shard.mjs; TEST_PARALLEL_TAP=<file> adds a TAP report there.
 // Usage: node scripts/test-parallel.mjs [concurrency] [test files...]
 import { spawnSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -11,10 +12,6 @@ import pg from 'pg';
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !process.env.DATABASE_URL) {
   console.error('Set TEST_DATABASE_URL and DATABASE_URL to the same "_test" database, then run npm run test:db:migrate.');
-  process.exit(2);
-}
-if (process.env.REDIS_URL) {
-  console.error('Unset REDIS_URL: parallel files would share one Socket.IO pub/sub channel. Use npm test for a Redis run.');
   process.exit(2);
 }
 const [arg, ...files] = process.argv.slice(2);
@@ -60,9 +57,14 @@ async function emptyTemplate() {
 
 await dropCopies();
 await emptyTemplate();
+const tapFile = process.env.TEST_PARALLEL_TAP;
+const reporters = tapFile
+  ? ['--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=tap', `--test-reporter-destination=${tapFile}`]
+  : [];
 const r = spawnSync(
   process.execPath,
-  ['--import', 'tsx/esm', '--import', './tests/_db-per-file.mjs', '--test', '--test-force-exit', `--test-concurrency=${concurrency}`,
+  ['--import', 'tsx/esm', '--import', './tests/_db-per-file.mjs', '--import', './tests/_redis-slot-preload.mjs',
+    '--test', '--test-force-exit', `--test-concurrency=${concurrency}`, ...reporters,
     ...(files.length ? files : ['tests/*.test.ts'])],
   { stdio: 'inherit', env: { ...process.env, TEST_DB_PER_FILE: '1' } },
 );
