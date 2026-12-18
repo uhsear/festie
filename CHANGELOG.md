@@ -9,6 +9,7 @@ Since November 2026, each section is named for the production deploy tag that sh
 
 Merged to `main` and not yet deployed.
 
+- **Firefox navigation no longer aborted by a chunk reload**: Firefox cancels a route chunk that is still downloading when a page navigation starts. The router answered that failure with a reload, which aborted the navigation (`NS_BINDING_ABORTED`). A chunk that fails while the page is leaving now holds its error for 10 seconds, so the navigation completes.
 - **Boot-failure status link**: the boot-failure page links to the public Upptime status repository (#1160).
 - **Socket.IO adapter key per Redis db**: the Redis adapter key now includes the Redis db number, so environments that share a Redis server stay isolated (#1162).
 - **Lighter guest web load**: a signed-out visitor no longer fetches the signed-in tab chunks while the page loads (the service worker caches them after load), and signed-in visitors prefetch them only once the page and network are quiet. The sign-in and sign-up pages skip the festival fetches they never use, share one session check instead of two, and show the legal footer together with the page, which removes a layout jump on `/register`. A returning guest's saved festival refreshes in parallel with the festival list.
