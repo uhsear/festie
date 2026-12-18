@@ -282,9 +282,9 @@ describe('loadConfig: edge cases and defaults', () => {
     }
   });
 
-  it('PG_POOL_MIN defaults to 2', () => {
+  it('PG_POOL_MIN defaults to 10', () => {
     const config = loadConfig({ PUBLIC_ORIGIN: '' });
-    assert.equal(config.PG_POOL_MIN, 2);
+    assert.equal(config.PG_POOL_MIN, 10);
   });
 
   it('PG_POOL_MAX defaults to 20', () => {
