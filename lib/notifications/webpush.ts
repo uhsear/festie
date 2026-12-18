@@ -21,6 +21,10 @@ const DEFAULT_TTL_SEC = 86400;
 
 const ALLOWED_PUSH_HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com'];
 const ALLOWED_PUSH_HOST_SUFFIXES = ['.push.apple.com', '.notify.windows.com'];
+// Chromium's kPushMessagingStagingGcmEndpoint: non-Stable Chrome channels and unbranded Chromium subscribe here.
+// Exact host plus path prefix, so no other google.com host or path becomes a POST target.
+const CHROME_STAGING_PUSH_HOST = 'jmt17.google.com';
+const CHROME_STAGING_PUSH_PATH = '/fcm/send/';
 
 export interface WebPushSubscription {
   endpoint: string;
@@ -61,7 +65,12 @@ export interface WebPushSender {
   send(token: string, payload: WebPushPayload, opts?: WebPushSendOpts): Promise<WebPushResult>;
 }
 
-function isAllowedPushHost(hostname: string): boolean {
+function isAllowedPushUrl({ hostname, pathname, port }: URL): boolean {
+  if (port !== '') return false;
+  if (hostname === CHROME_STAGING_PUSH_HOST) {
+    // Encoded separators or dots could walk out of /fcm/send/ on a proxy that decodes them.
+    return pathname.startsWith(CHROME_STAGING_PUSH_PATH) && !/%2f|%5c|%2e/i.test(pathname);
+  }
   return ALLOWED_PUSH_HOSTS.includes(hostname) || ALLOWED_PUSH_HOST_SUFFIXES.some((s) => hostname.endsWith(s));
 }
 
@@ -79,7 +88,7 @@ export function parseWebPushSubscription(token: string): WebPushSubscription | n
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:' || !isAllowedPushHost(url.hostname)) return null;
+  if (url.protocol !== 'https:' || !isAllowedPushUrl(url)) return null;
   const keys = parsed.keys;
   if (!keys || typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string') return null;
   const p256dh = Buffer.from(keys.p256dh, 'base64url');
@@ -179,6 +188,8 @@ export function createWebPushSender(config: any, log: any): WebPushSender | null
           },
           body: new Uint8Array(body),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          // Push services answer 201 directly (RFC 8030 section 5); a redirect could point the POST off the allowlist.
+          redirect: 'error',
         });
         if (res.status === 201 || res.status === 202) return { sent: true, stale: false };
         // 401/403: the subscription was made with another VAPID key. 404/410: gone.
