@@ -6,33 +6,45 @@ type PickDeltas = Record<string, Priority | null>;
 /**
  * Body of a pick write. The server applies `pickDeltas` to the picks it holds, so a replayed
  * offline write changes only the sets it names and cannot erase picks that arrived after the
- * device last synced. `legacyPicks` is the full map the old whole-map write would have sent.
- * Servers that know deltas ignore it (the schema strips unknown keys); a server that does not
- * know deltas rejects the write, and api.ts then resends it as `{ picks: legacyPicks }`.
+ * device last synced. The body carries no whole map: a server that does not know deltas rejects
+ * the write, and api.ts then resends the whole map built from local state (see legacyPickBody).
  */
-export function pickDeltaBody(deltas: PickDeltas, legacyPicks: Record<string, Priority>) {
+export function pickDeltaBody(deltas: PickDeltas) {
   // The server rejects an empty delta as a validation error, which legacyPickBody must not mistake for an old server.
   if (Object.keys(deltas).length === 0) throw new Error('A pick delta write needs at least one set');
-  return { pickDeltas: deltas, legacyPicks };
+  return { pickDeltas: deltas };
+}
+
+type LocalPicks = (profileId: string) => Record<string, Priority> | null;
+let _localPicks: LocalPicks | null = null;
+
+/** The store that owns picks registers how to read a profile's current local picks (null when not loaded). */
+export function registerLocalPicks(fn: LocalPicks | null): void {
+  _localPicks = fn;
 }
 
 const OLD_SERVER_MESSAGE = 'At least one field required';
 
 /**
- * The whole-map body to resend when a server that predates pick deltas rejected `body`, or null
- * when `body` is not a delta write. An old server strips `pickDeltas` and fails with a 400
- * VALIDATION_ERROR whose message is exactly "At least one field required". A server that knows
- * deltas also answers VALIDATION_ERROR for a bad delta (its message names the `pickDeltas` path),
- * and that must not turn into a whole-map write.
+ * The whole-map body to resend to `/profiles/:id` when a server that predates pick deltas rejected
+ * `body`, or null when there is nothing to resend. An old server strips `pickDeltas` and fails with
+ * a 400 VALIDATION_ERROR whose message is exactly "At least one field required". A server that
+ * knows deltas also answers VALIDATION_ERROR for a bad delta (its message names the `pickDeltas`
+ * path), and that must not turn into a whole-map write. The map is the profile's local picks at
+ * resend time, else a `legacyPicks` map the body carries (entries queued by older app versions and
+ * the guest merge). With neither, the caller surfaces the 400, so the write is never dropped silently.
  */
 export function legacyPickBody(
+  path: string,
   body: unknown,
   err: { status?: number; code?: string; message?: string },
 ): { picks: Record<string, Priority> } | null {
   if (err.status !== 400 || err.code !== 'VALIDATION_ERROR' || err.message !== OLD_SERVER_MESSAGE) return null;
   const b = body as { pickDeltas?: unknown; legacyPicks?: Record<string, Priority> } | null | undefined;
-  if (!b || typeof b !== 'object' || b.pickDeltas === undefined || !b.legacyPicks) return null;
-  return { picks: b.legacyPicks };
+  if (!b || typeof b !== 'object' || b.pickDeltas === undefined) return null;
+  const profileId = /^\/profiles\/([^/?#]+)$/.exec(path)?.[1];
+  const picks = (profileId && _localPicks?.(profileId)) || b.legacyPicks;
+  return picks ? { picks } : null;
 }
 
 /** Deltas for the sets whose pick in `after` differs from `before`. Never removes a pick. */
