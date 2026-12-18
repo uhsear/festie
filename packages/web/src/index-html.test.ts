@@ -40,8 +40,9 @@ describe('index.html boot shell', () => {
     expect(html).toMatch(/\.boot-shell \.boot-tagline \{[^}]*font-size: 18px;/);
   });
 
-  it('draws the shell in the system font, so the first paint waits for no web font', () => {
-    expect(html).toMatch(/\.boot-shell \{\s*\/\*[^*]*\*\/\s*font-family: system-ui, Arial, sans-serif;/);
+  it('draws only the tagline in the system font, so the first paint waits for no web font and the recovery panel keeps the page font', () => {
+    expect(html).toMatch(/\.boot-shell \.boot-tagline \{[^}]*font-family: system-ui, Arial, sans-serif;/);
+    expect(html).not.toMatch(/\.boot-shell \{[^}]*font-family/);
   });
 
   it('loads the boot guard as an external script before the bundle', () => {

@@ -114,8 +114,6 @@
       /* Static pre-React shell (inside #root, replaced when React mounts). Colors
          track the stage/daylight themes set by /theme-init.js. */
       .boot-shell {
-        /* System font on purpose: the shell is the first paint, so it must not wait for a web font. */
-        font-family: system-ui, Arial, sans-serif;
         min-height: 100vh;
         min-height: 100dvh;
         display: flex;
@@ -142,6 +140,8 @@
         margin: 0;
         padding: 0 16px;
         text-align: center;
+        /* System font on purpose: the first paint must not wait for a web font. Only this line; the recovery panel keeps the page font. */
+        font-family: system-ui, Arial, sans-serif;
         font-size: 18px;
         line-height: 1.5;
       }
