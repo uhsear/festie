@@ -123,7 +123,12 @@ export default function createExportRoutes(deps: RouteDeps) {
   if (EXPORT_WORKER_PATH.href.endsWith('.ts')) {
     useInlineExport = true;
     log.info('export: running from TS source — using inline export (worker threads cannot load .ts)');
-  } else {
+  }
+
+  // The workers cost about 30 MB each and exports are rare, so the first export starts the pool, not the boot.
+  let poolStarted = false;
+  function _startPool() {
+    poolStarted = true;
     for (let i = 0; i < POOL_SIZE; i++) {
       const entry = _createPoolWorker();
       if (entry) workerPool.push(entry);
@@ -167,6 +172,7 @@ export default function createExportRoutes(deps: RouteDeps) {
   }
 
   function runExportWorker(data: any) {
+    if (!poolStarted && !useInlineExport) _startPool();
     if (useInlineExport || workerPool.length === 0) {
       try {
         const html = buildExportHtml(data.template, data.festival, data.profile, data.allProfiles, data.exportedAt);
