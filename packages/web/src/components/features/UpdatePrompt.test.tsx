@@ -116,6 +116,7 @@ describe('UpdatePrompt', () => {
       setVisibility('hidden');
       render(<UpdatePrompt />);
       await vi.advanceTimersByTimeAsync(180_000);
+      expect(vi.getTimerCount()).toBe(0);
       expect(update).not.toHaveBeenCalled();
       setVisibility('visible');
       document.dispatchEvent(new Event('visibilitychange'));
