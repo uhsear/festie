@@ -62,9 +62,8 @@ async function submitExpense() {
   await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
 }
 
-const paths = () => (get.mock.calls as unknown as [string][]).map(([path]) => path);
-const listFetches = () => paths().filter((path) => path === '/crews/crew-1/expenses').length;
-const planFetches = () => paths().filter((path) => path.endsWith('/settlement-plan')).length;
+const listFetches = () => get.mock.calls.filter(([path]) => path === '/crews/crew-1/expenses').length;
+const planFetches = () => get.mock.calls.filter(([path]) => String(path).endsWith('/settlement-plan')).length;
 
 describe('ExpensesTab create in flight', () => {
   it('shows the expense and closes the form before the POST answers', async () => {
