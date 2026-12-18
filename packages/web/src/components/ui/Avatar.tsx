@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAvatarColor, getInitials, normalizeIdentityName, spotifySmallImage } from '@festie/shared';
+import { getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared';
+import { spotifySmallImage } from '@festie/shared/utils';
 import { AVATAR_SIZE_PX } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import { avatarInk } from '../../lib/avatarInk';
