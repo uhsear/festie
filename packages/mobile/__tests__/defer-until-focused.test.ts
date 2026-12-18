@@ -33,6 +33,21 @@ describe('deferred tab screens', () => {
     expect(src.slice(0, src.indexOf('export default function MapTab'))).not.toContain('sweepStale(Date.now())');
   });
 
+  it('keeps saving the offline basemap and site plan from launch, outside the deferred Map screen', () => {
+    const src = read('app/(tabs)/map.tsx');
+    const at = src.indexOf('function useLaunchOfflineCache');
+    expect(at).toBeGreaterThan(src.indexOf('function MapScreen'));
+    const hook = src.slice(at, src.indexOf('export default function MapTab'));
+    expect(hook).toContain('hasOfflineBasemap(mapConfig)');
+    expect(hook).toContain('isBasemapRemoved(pmtilesUrl)');
+    expect(hook).toContain('checkArchiveSpace(pmtilesUrl)');
+    expect(hook).toContain('ensureBasemapCached(pmtilesUrl)');
+    expect(hook).toContain('extractSiteplan(mapConfig)');
+    expect(hook).toContain('isBasemapRemoved(siteplanUrl)');
+    expect(hook).toContain('ensureBasemapCached(siteplanUrl)');
+    expect(src.slice(src.indexOf('export default function MapTab'))).toContain('useLaunchOfflineCache();');
+  });
+
   it('keeps the Lineup tab eager and the push and Android channel setup in the root layout', () => {
     expect(read('app/(tabs)/index.tsx')).not.toContain('DeferUntilFocused');
     const root = read('app/_layout.tsx');
