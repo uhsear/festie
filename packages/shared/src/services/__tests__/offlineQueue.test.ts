@@ -164,6 +164,24 @@ describe('offlineQueue', () => {
       expect(next.body).toEqual({ pollId: 'real1', nested: { ids: ['real1', 'x'] } });
     });
 
+    it('rewrites a child that names the temp id only deep in its body and leaves unrelated entries untouched', async () => {
+      const t = Date.now();
+      const unrelated = makeMutation({ clientId: 'other', method: 'PUT', url: '/profiles/p9', body: { note: 'hello', list: [{ a: 1 }] }, createdAt: t + 2 });
+      seed([
+        makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/polls', body: {}, createdAt: t }),
+        makeMutation({ clientId: 'child', method: 'PUT', url: '/polls/p2', body: { a: [{ b: { c: ['x', 'tmp1'] } }], keep: 1 }, createdAt: t + 1 }),
+        unrelated,
+      ]);
+      vi.mocked(api.post).mockResolvedValue({ id: 'real1' });
+      vi.mocked(api.put).mockRejectedValue(new ApiClientError('boom', 500));
+      registerCreateReconciler(() => {});
+      await drainQueue();
+      registerCreateReconciler(null);
+      const q = readPersisted();
+      expect(q.find((e) => e.clientId === 'child')!.body).toEqual({ a: [{ b: { c: ['x', 'real1'] } }], keep: 1 });
+      expect(q.find((e) => e.clientId === 'other')).toMatchObject({ url: unrelated.url, body: unrelated.body });
+    });
+
     it('sends the clientId as an Idempotency-Key header so duplicate replays dedup server-side', async () => {
       vi.mocked(api.post).mockResolvedValue({ id: 'srv1' });
       await enqueueMutation({ clientId: 'POST:/crews/c1/expenses:k', url: '/crews/c1/expenses', method: 'POST', body: { amount: 5 } });
