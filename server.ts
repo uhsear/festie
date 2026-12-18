@@ -105,6 +105,7 @@ import { createArchivedGuard } from './lib/archived-guard';
 import { configureSocketIO } from './lib/socket-setup';
 import { createBackgroundTasks } from './lib/background-tasks';
 import { createCloseHandler } from './lib/shutdown';
+import { startFestivalMapWarmer, prewarmPool } from './lib/boot-warm';
 import { createVenueGeocoder, backfillVenueCoords } from './lib/geocode';
 import { createReminderScheduler } from './lib/reminder-scheduler';
 import { createCrewNotifier } from './lib/notifications/crew-notify';
@@ -542,6 +543,11 @@ async function createFestieApp(overrides: any = {}) {
   installErrorHandling(app, ctx);
   createSocketHandlers(deps);
   runStartupJobs(ctx, deps);
+  // Not under test: suites insert festival rows with raw SQL after boot and rely on the lazy first read.
+  if (config.NODE_ENV !== 'test') {
+    startFestivalMapWarmer({ getFestivalMap: ctx.getFestivalMap, migrationsReady: ctx.migrationsReady, timers: state.timers, log });
+    prewarmPool(pool, config.PG_POOL_MIN, log);
+  }
 
   // 6. Background tasks (session/avatar/token cleanup, memory monitoring)
   createBackgroundTasks(ctx, { io });

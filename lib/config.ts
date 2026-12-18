@@ -99,7 +99,7 @@ export const DEFAULTS = {
   // A finite cap also stops a runaway signup script growing the DB without
   // bound. Env-overridable; raise again with fresh measurements, not optimism.
   MAX_USERS: 2000,
-  PG_POOL_MIN: 2,
+  PG_POOL_MIN: 10,
   PG_POOL_MAX: 20,
   MAX_PROFILES_PER_FESTIVAL: 2000,
   MAX_STAGES: 20,
