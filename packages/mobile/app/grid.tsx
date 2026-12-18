@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  Pressable,
   AccessibilityInfo,
   ActivityIndicator,
   Share,
@@ -681,7 +680,7 @@ export default function GridScreen() {
             ? `, ${crew.label}${crew.shown.length ? `: ${crew.shown.map((o) => `${o.name} (${PRIORITY_SYMBOLS[o.priority].label})`).join(', ')}` : ''}${crew.overflow ? `, and ${crew.overflow} more` : ''}`
             : '';
           return (
-            <Pressable
+            <AppPressable
               key={set.id}
               style={[styles.cell, cellStyle, hatchInset]}
               onPress={() => router.push(`/set/${set.id}`)}
@@ -695,7 +694,7 @@ export default function GridScreen() {
               accessibilityLabel={`${COPY.scheduleLabels.cellA11y(dn, getStageName(st.id) || st.id, fmtShort(set.startTime!), set.endTime ? fmtShort(set.endTime) : undefined)}${pick ? ', ' + PRIORITY_SYMBOLS[pick].label : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
             >
               {inner}
-            </Pressable>
+            </AppPressable>
           );
         })}
       </View>
