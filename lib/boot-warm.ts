@@ -11,7 +11,7 @@
 type WarnLog = { warn: (msg: string, meta?: Record<string, unknown>) => void };
 
 /** One tick per TTL. A tick inside the TTL is a no-op; the next one rebuilds in the background. */
-export const FESTIVAL_MAP_WARM_INTERVAL_MS = 60_000;
+const FESTIVAL_MAP_WARM_INTERVAL_MS = 60_000;
 
 /**
  * Builds the festival map once migrations finish, then keeps it from going cold. The timer is
