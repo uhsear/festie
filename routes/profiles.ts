@@ -6,6 +6,24 @@ import { ensureFestivalProfile } from '../lib/festival-profile.js';
 import { coverLineup } from '../lib/lineup.js';
 import type { RouteDeps } from '../lib/types';
 
+// Id sets derived from a festival's lineup, kept per festival object. The festival cache hands out a new
+// object after every rebuild or invalidation, so an edited lineup never reads a stale entry.
+const idSetsByFestival = new WeakMap<object, { validSetIds: Set<string>; lineupIds: Set<string> }>();
+const NO_IDS = { validSetIds: new Set<string>(), lineupIds: new Set<string>() };
+
+function festivalIdSets(festival: any) {
+  if (!festival) return NO_IDS;
+  let ids = idSetsByFestival.get(festival);
+  if (!ids) {
+    ids = {
+      validSetIds: new Set((festival.days || []).flatMap((day: any) => (day.sets || []).map((set: any) => set.id))),
+      lineupIds: new Set((festival.lineup || []).map((entry: any) => entry.id)),
+    };
+    idSetsByFestival.set(festival, ids);
+  }
+  return ids;
+}
+
 export default function createProfilesRoutes(deps: RouteDeps) {
   const {
     express, log,
@@ -217,8 +235,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       }
 
       const festival = await getFestivalById(currentProfile.festivalId);
-      const validSetIds = new Set((festival?.days || []).flatMap((day: any) => (day.sets || []).map((set: any) => set.id)));
-      const _validStageIds = new Set((festival?.stages || []).map((stage: any) => stage.id));
+      const { validSetIds, lineupIds } = festivalIdSets(festival);
 
       // Validate set references
       if (nextPicks !== undefined && Object.keys(nextPicks).some((setId) => !validSetIds.has(setId))) {
@@ -238,7 +255,6 @@ export default function createProfilesRoutes(deps: RouteDeps) {
 
       // Interest marks are deltas. Ids outside the festival's lineup are dropped, like reminders: a lineup
       // entry that was removed must not break every later save.
-      const lineupIds = new Set((festival?.lineup || []).map((entry: any) => entry.id));
       const interestIds = (ids: string[] | undefined) =>
         ids === undefined ? undefined : [...new Set(ids)].filter((id) => lineupIds.has(id));
       const interestAdd = interestIds(req.validatedBody?.interestAdd);
@@ -268,9 +284,10 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       if (!profile) return sendError(res, 500, 'Failed to update profile', ErrorCodes.INTERNAL_ERROR);
 
       log.info('profile:updated', { profileId, userId: req.user.userId, fields: Object.keys(updateFields) });
+      const user = await getUserById(profile.userId);
       emitter.profileUpdated({
         profile,
-        user: await getUserById(profile.userId),
+        user,
         changedFields: {
           picks: nextPicks !== undefined || pickDeltas !== undefined,
           interests: interestAdd !== undefined || interestRemove !== undefined || interestPriority !== undefined,
@@ -279,7 +296,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
 
       // Set ETag for optimistic concurrency on subsequent updates
       if (profile.updatedAt) res.setHeader('ETag', `"${profile.updatedAt}"`);
-      sendSuccess(res, serializeOwnProfile(profile, await getUserById(profile.userId)));
+      sendSuccess(res, serializeOwnProfile(profile, user));
       // A mark on an act that sets already cover converts at once, after the response.
       const marked = [...(interestAdd ?? []), ...Object.keys(interestPriority ?? {})];
       if (marked.length && festival) {
