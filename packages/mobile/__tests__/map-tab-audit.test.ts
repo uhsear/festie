@@ -102,10 +102,12 @@ describe('map GPS watch lifecycle', () => {
     expect(src).toMatch(/useFocusEffect\(\s*useCallback\(\(\) => \{[\s\S]*?return \(\) => \{\s*focusedRef\.current = false;\s*watchSubRef\.current\?\.remove\(\);/);
   });
 
-  it('resumes only through mapGpsWanted and stops the watch when the app backgrounds', () => {
+  it('wires resume, background stop and the permission rule through lib/mapGps', () => {
     const src = readFileSync(join(__dirname, '../components/OfflineMap.tsx'), 'utf8');
-    expect(src.match(/mapGpsWanted\(/g)?.length).toBe(2);
-    expect(src).toMatch(/AppState\.addEventListener\('change', \(next\) => \{\s*if \(next === 'background'\) \{\s*watchSubRef\.current\?\.remove\(\);/);
+    expect(src).toContain('void enableLocation(true)');
+    expect(src).toContain('foregroundPermission(auto, {');
+    expect(src).toContain("if (action === 'stop') {");
+    expect(src).toMatch(/if \(!liveNow\(\)\) \{\s*sub\.remove\(\);/);
   });
 
   it('says a festival has no map once: the banner carries only download advice, the body note owns the message', () => {
