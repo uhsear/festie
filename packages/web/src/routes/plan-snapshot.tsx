@@ -264,6 +264,8 @@ export default function PlanSnapshotPage() {
 }
 
 const COLLAPSE_AFTER_DAYS = 2;
+// The loading rows match the loaded rows in height and number (capped), so the footer stays put when the lineup arrives.
+const SKELETON_ROWS_MAX = 10;
 
 /** A day's own label, else 'Friday, Jul 10' from its date; never a raw ISO date. */
 function dayLabel(day: Pick<FestivalDay, 'date' | 'label'>): string {
@@ -427,12 +429,17 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       {state === 'loading' && (
         <div ref={statusRef} tabIndex={-1} role="status" className="flex flex-col gap-3 outline-none" data-testid="plan-snapshot-loading">
           <span className="sr-only">Loading the lineup…</span>
-          {[0, 1, 2].map((n) => (
-            <div key={n} aria-hidden="true" className="flex flex-col gap-1.5">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-3 w-1/2" />
+          <div aria-hidden="true">
+            <Skeleton className="h-7 w-1/3" />
+            <div className="flex flex-col gap-2 mt-2">
+              {Array.from({ length: Math.min(snapshot.picks.length, SKELETON_ROWS_MAX) }, (_, n) => (
+                <div key={n} className="flex h-[45px] flex-col justify-center gap-1.5">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-1/2" />
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
       )}
 

@@ -143,6 +143,29 @@ function Banner({ text, children }: { text: string; children: React.ReactNode })
   );
 }
 
+// Enough rows to push the guest footer below the fold, as the loaded list does, so it does not jump when the picks arrive.
+const SKELETON_ROWS = 10;
+
+/** Placeholder sized like the loaded page: title, the guest sign-in banner, a day heading, then rows of the same height. */
+function PicksSkeleton({ guest }: { guest: boolean }) {
+  return (
+    <div className="max-w-2xl mx-auto w-full py-6 px-4 flex flex-col gap-4" role="status">
+      <span className="sr-only">Loading picks…</span>
+      <div aria-hidden="true" className="skeleton-shimmer h-[26px] w-2/3 rounded" />
+      {guest && <div aria-hidden="true" className="skeleton-shimmer h-[98px] w-full rounded-lg" />}
+      <div aria-hidden="true">
+        <div className="skeleton-shimmer mb-1 h-7 w-1/3 rounded" />
+        {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+          <div key={i} className="flex h-[69px] flex-col justify-center gap-2 border-b border-border-subtle">
+            <div className="skeleton-shimmer h-4 w-2/3 rounded" />
+            <div className="skeleton-shimmer h-3 w-1/3 rounded" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function FriendPicksInner() {
   const search = useSearch({ strict: false }) as { from?: string };
   const navigate = useNavigate();
@@ -192,13 +215,7 @@ function FriendPicksInner() {
   }, [payload]);
 
   if (ref === null) return <Message text={BAD_LINK} />;
-  if (query.isPending) {
-    return (
-      <div className="max-w-2xl mx-auto py-8 text-center text-sm text-text-secondary" role="status">
-        Loading picks…
-      </div>
-    );
-  }
+  if (query.isPending) return <PicksSkeleton guest={!user} />;
   if (query.isError || !payload || !comparison) {
     return (
       <Message

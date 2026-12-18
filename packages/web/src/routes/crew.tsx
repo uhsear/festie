@@ -340,13 +340,20 @@ function CrewViewInner() {
       ) : (
         <>
           <h1 className="sr-only">Crew</h1>
-          {selector}
+          {status === 'loading' ? (
+            // The slot is 66 px, the loaded selector's height, so nothing below it moves when the selector mounts.
+            <div className="min-h-[66px]">
+              {selector ?? <div className="skeleton-shimmer h-[66px] w-full rounded-xl" data-testid="crew-selector-skeleton" />}
+            </div>
+          ) : (
+            selector
+          )}
         </>
       )}
 
       {!activeCrew ? (
         status === 'loading' ? (
-          <CrewSkeleton withSelector={!selector} />
+          <CrewSkeleton withSelector={false} />
         ) : status === 'joining' ? (
           <Card padding="lg" className="space-y-4">
             <EmptyState

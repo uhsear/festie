@@ -104,7 +104,9 @@ vi.mock('../components/features/FreshnessChip', () => ({
 }));
 
 vi.mock('../components/ui/skeletons/CrewSkeleton', () => ({
-  default: () => <div data-testid="crew-skeleton" />,
+  default: ({ withSelector }: { withSelector?: boolean }) => (
+    <div data-testid="crew-skeleton" data-with-selector={String(withSelector ?? true)} />
+  ),
 }));
 
 vi.mock('@festie/shared/hooks', () => ({
@@ -300,6 +302,30 @@ describe('CrewView', () => {
     render(<CrewView />);
     expect(screen.getByTestId('crew-skeleton')).toBeInTheDocument();
     expect(screen.queryByText('No crew yet')).not.toBeInTheDocument();
+  });
+
+  it('reserves the 66 px selector slot with a placeholder while the crew loads and no selector exists yet', () => {
+    h.status = 'loading';
+    render(<CrewView />);
+    const placeholder = screen.getByTestId('crew-selector-skeleton');
+    expect(placeholder).toHaveClass('h-[66px]');
+    expect(placeholder.parentElement).toHaveClass('min-h-[66px]');
+    expect(screen.getByTestId('crew-skeleton')).toHaveAttribute('data-with-selector', 'false');
+  });
+
+  it('keeps the real selector in the reserved slot while the crew loads, with no second placeholder', () => {
+    h.status = 'loading';
+    setStoreState({ crews: [{ id: 'c1', name: 'Crew' }], activeCrew: null });
+    render(<CrewView />);
+    expect(screen.queryByTestId('crew-selector-skeleton')).not.toBeInTheDocument();
+    expect(screen.getByTestId('crew-selector').parentElement).toHaveClass('min-h-[66px]');
+    expect(screen.getByTestId('crew-skeleton')).toHaveAttribute('data-with-selector', 'false');
+  });
+
+  it('does not reserve the selector slot once loading ends', () => {
+    h.status = 'none';
+    render(<CrewView />);
+    expect(screen.queryByTestId('crew-selector-skeleton')).not.toBeInTheDocument();
   });
 
   it('renders a Try again card on error and retries', () => {

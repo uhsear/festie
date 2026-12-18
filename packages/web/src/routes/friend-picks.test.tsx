@@ -82,6 +82,22 @@ beforeEach(() => {
 });
 
 describe('FriendPicksView', () => {
+  it('shows a row skeleton with a banner slot for a guest while the picks load', () => {
+    authUser.value = null;
+    fetchSharedPicks.mockReturnValue(new Promise(() => {}));
+    const { container } = renderView();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading picks…');
+    expect(container.querySelectorAll('.h-\\[69px\\]')).toHaveLength(10);
+    expect(container.querySelector('.h-\\[98px\\]')).toBeTruthy();
+  });
+
+  it('leaves out the guest banner slot for a signed-in viewer while the picks load', () => {
+    fetchSharedPicks.mockReturnValue(new Promise(() => {}));
+    const { container } = renderView();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading picks…');
+    expect(container.querySelector('.h-\\[98px\\]')).toBeNull();
+  });
+
   it('renders comparison counts', async () => {
     renderView();
     expect(await screen.findByText('1 in common · 2 only alice · 0 only you')).toBeTruthy();
