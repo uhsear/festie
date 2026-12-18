@@ -23,6 +23,7 @@ import LoadingState from '../../components/LoadingState';
 import ScreenHeader from '../../components/ScreenHeader';
 import { LowPowerIndicator } from '../../components/LowPowerControls';
 import DeferUntilFocused from '../../components/DeferUntilFocused';
+import { useMapWarmGate } from '../../hooks/useMapWarm';
 import { checkArchiveSpace, ensureBasemapCached, isBasemapRemoved } from '../../lib/basemapCache';
 
 /** Sweep stale peers off the map on this cadence while the screen is mounted. */
@@ -314,6 +315,7 @@ function useLaunchOfflineCache() {
 
 export default function MapTab() {
   useLaunchOfflineCache();
+  const warmUp = useMapWarmGate();
   // Self-heal: drop peers older than the TTL even if a peer-stopped never arrives. This runs from launch,
   // not from the first visit, because the Now surface reads the lost-contact times only the sweep records.
   const sweepStale = useLiveLocationStore((s) => s.sweepStale);
@@ -322,7 +324,7 @@ export default function MapTab() {
     return () => clearInterval(id);
   }, [sweepStale]);
   return (
-    <DeferUntilFocused>
+    <DeferUntilFocused warmUp={warmUp}>
       <MapScreen />
     </DeferUntilFocused>
   );
