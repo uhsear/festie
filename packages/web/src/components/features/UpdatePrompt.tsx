@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { startVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
+import { isLeavingDuringWatchedWork, pageStayed } from '../../lib/pageLeaving';
 
 /**
  * With vite-plugin-pwa configured as `registerType: 'autoUpdate'`, the
@@ -28,11 +29,15 @@ export default function UpdatePrompt() {
     };
 
     // After a deploy, old lazy route chunks are gone. The user is leaving that
-    // screen anyway, so reload instead of showing a broken route.
+    // screen anyway, so reload instead of showing a broken route. Firefox also fails
+    // a preload that a starting navigation cancels. If that navigation started while
+    // a route chunk was loading (the router watches those loads), the reload waits
+    // until the page shows it stayed, so it never aborts that navigation.
     const handlePreloadError = (event: Event) => {
       if (!updateReadyRef.current) return;
       event.preventDefault();
-      window.location.reload();
+      if (isLeavingDuringWatchedWork()) void pageStayed().then(() => window.location.reload());
+      else window.location.reload();
     };
 
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);

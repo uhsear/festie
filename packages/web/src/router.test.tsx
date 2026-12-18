@@ -1,7 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
-import { holdChunkErrorWhileLeaving, prefetchMainRoutes, router } from './router';
+import { Suspense } from 'react';
+import { watchLeaving } from './lib/pageLeaving';
+import { holdChunkErrorWhileLeaving, lazyRouteComponent, prefetchMainRoutes, router } from './router';
+
+// Every watch the router opens gets a spied stop(), so a test can check the watch closes when its load settles.
+vi.mock('./lib/pageLeaving', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./lib/pageLeaving')>();
+  return {
+    ...real,
+    watchLeaving: vi.fn(() => {
+      const watch = real.watchLeaving();
+      return { ...watch, stop: vi.fn(watch.stop) };
+    }),
+  };
+});
 
 // The register chunk stays "downloading" until a test opens the gate.
 const gate = vi.hoisted(() => {
@@ -245,6 +259,20 @@ describe('holdChunkErrorWhileLeaving', () => {
     const importer = () => new Promise<never>((_, reject) => (fail = () => reject(chunkError())));
     return { importer, fail: () => fail() };
   }
+  // Starts a load, starts a navigation (beforeunload), then fails the chunk the way Firefox cancels it.
+  async function failWhileLeaving() {
+    const chunk = pendingChunk();
+    const settled = vi.fn();
+    holdChunkErrorWhileLeaving(chunk.importer)().catch(settled);
+    window.dispatchEvent(new Event('beforeunload'));
+    chunk.fail();
+    await vi.advanceTimersByTimeAsync(0);
+    return settled;
+  }
+  const setVisibility = (state: 'visible' | 'hidden') => {
+    Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
 
   it('rejects at once when the page is not leaving', async () => {
     const chunk = pendingChunk();
@@ -256,24 +284,79 @@ describe('holdChunkErrorWhileLeaving', () => {
   });
 
   // Firefox cancels the chunk request when a navigation starts; rejecting then made TanStack reload over that navigation.
-  it('holds a chunk error that arrives while the page is leaving, then rejects if the page stayed', async () => {
-    const chunk = pendingChunk();
-    const settled = vi.fn();
-    holdChunkErrorWhileLeaving(chunk.importer)().catch(settled);
-    window.dispatchEvent(new Event('beforeunload'));
-    chunk.fail();
-    await vi.advanceTimersByTimeAsync(9_000);
+  it('holds a chunk error while the page is leaving, past a slow navigation, until the 30 s fallback', async () => {
+    const settled = await failWhileLeaving();
+    await vi.advanceTimersByTimeAsync(29_999);
     expect(settled).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1);
     expect(settled).toHaveBeenCalledWith(expect.any(TypeError));
   });
 
+  const tapAfterGrace = (type: string) => async () => {
+    await vi.advanceTimersByTimeAsync(2_000);
+    window.dispatchEvent(new Event(type));
+  };
+  it.each([
+    ['a pointer press after the 2 s grace', tapAfterGrace('pointerdown')],
+    ['a key press after the 2 s grace', tapAfterGrace('keydown')],
+    ['pageshow', async () => void window.dispatchEvent(new Event('pageshow'))],
+    [
+      'the tab coming back after it was hidden',
+      async () => {
+        setVisibility('hidden');
+        setVisibility('visible');
+      },
+    ],
+  ])('releases a held chunk error on %s, a sign the page stayed, and cleans up', async (_, signal) => {
+    const settled = await failWhileLeaving();
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const removeDoc = vi.spyOn(document, 'removeEventListener');
+    await signal();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toHaveBeenCalledWith(expect.any(TypeError));
+    for (const type of ['pointerdown', 'keydown', 'pageshow']) {
+      expect(remove).toHaveBeenCalledWith(type, expect.any(Function), ...(type === 'pageshow' ? [] : [true]));
+    }
+    expect(removeDoc).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+    expect(vi.getTimerCount()).toBe(0);
+    remove.mockRestore();
+    removeDoc.mockRestore();
+  });
+
+  // A tap during a slow Firefox navigation is impatience; reloading on it would abort the navigation again.
+  it.each(['pointerdown', 'keydown'])('ignores a %s inside the 2 s grace after the navigation started', async (type) => {
+    const settled = await failWhileLeaving();
+    await vi.advanceTimersByTimeAsync(1_999);
+    window.dispatchEvent(new Event(type));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pageshow'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toHaveBeenCalled();
+  });
+
+  it('cleans up its listeners and timer when the 30 s fallback releases the hold', async () => {
+    const settled = await failWhileLeaving();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(settled).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    const remove = vi.spyOn(window, 'removeEventListener');
+    window.dispatchEvent(new Event('pageshow'));
+    expect(remove).not.toHaveBeenCalled();
+    remove.mockRestore();
+  });
+
+  it('does not take a visible tab staying visible as a sign the page stayed', async () => {
+    const settled = await failWhileLeaving();
+    setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(30_000);
+  });
+
   it('does not hold a later load for a navigation that an earlier load saw', async () => {
-    const first = pendingChunk();
-    holdChunkErrorWhileLeaving(first.importer)().catch(() => {});
-    window.dispatchEvent(new Event('beforeunload'));
-    first.fail();
-    await vi.advanceTimersByTimeAsync(10_000);
+    await failWhileLeaving();
+    await vi.advanceTimersByTimeAsync(30_000);
     const second = pendingChunk();
     const settled = vi.fn();
     holdChunkErrorWhileLeaving(second.importer)().catch(settled);
@@ -282,10 +365,44 @@ describe('holdChunkErrorWhileLeaving', () => {
     expect(settled).toHaveBeenCalledWith(expect.any(TypeError));
   });
 
-  it('passes a loaded chunk through and stops listening for beforeunload', async () => {
-    const remove = vi.spyOn(window, 'removeEventListener');
-    await expect(holdChunkErrorWhileLeaving(() => Promise.resolve({ default: 1 }))()).resolves.toEqual({ default: 1 });
-    expect(remove).toHaveBeenCalledWith('beforeunload', expect.any(Function));
-    remove.mockRestore();
+  it.each([
+    ['a loaded chunk', () => Promise.resolve({ default: 1 })],
+    ['a failed chunk', () => Promise.reject(chunkError())],
+  ])('stops watching for a navigation once %s settles', async (_, importer) => {
+    await holdChunkErrorWhileLeaving(importer)().catch(() => {});
+    const watch = vi.mocked(watchLeaving).mock.results.at(-1)?.value as ReturnType<typeof watchLeaving>;
+    expect(watch.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('wrapped lazyRouteComponent', () => {
+  const originalLocation = window.location;
+  const reload = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sessionStorage.clear();
+    Object.defineProperty(window, 'location', { value: { ...originalLocation, reload }, configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, 'location', { value: originalLocation, configurable: true });
+    vi.useRealTimers();
+  });
+
+  it('still reloads at once on a missing chunk when the page is not leaving', async () => {
+    const Route = lazyRouteComponent(() =>
+      Promise.reject(new TypeError('error loading dynamically imported module: /assets/gone.js')),
+    );
+    // The load settles on microtasks alone: no timer advances, so a hold would leave it pending.
+    await Route.preload?.();
+    // React renders the route again after it suspends; with the reload mocked, that render throws the chunk error.
+    expect(() =>
+      render(
+        <Suspense fallback={null}>
+          <Route />
+        </Suspense>,
+      ),
+    ).toThrow('dynamically imported module');
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
