@@ -91,6 +91,15 @@ export function createModerationStore(pool: Pool) {
       return rows.map((r) => r.blocked_id);
     },
 
+    /** `blockedIds` for many blockers in one query. Blockers with no blocks map to an empty set. */
+    async blockedIdsByBlockers(blockerIds: string[]): Promise<Map<string, Set<string>>> {
+      const byBlocker = new Map<string, Set<string>>(blockerIds.map((id) => [id, new Set<string>()]));
+      if (blockerIds.length === 0) return byBlocker;
+      const { rows } = await pool.query('SELECT blocker_id, blocked_id FROM user_blocks WHERE blocker_id = ANY($1)', [blockerIds]);
+      for (const r of rows) byBlocker.get(r.blocker_id)?.add(r.blocked_id);
+      return byBlocker;
+    },
+
     async hasBlocked(blockerId: string, blockedId: string): Promise<boolean> {
       const { rowCount } = await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [blockerId, blockedId]);
       return (rowCount ?? 0) > 0;

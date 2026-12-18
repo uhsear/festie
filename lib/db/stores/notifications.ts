@@ -248,6 +248,56 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
       );
     },
 
+    /** `insert` for many rows in one statement, same columns and conflict rule. */
+    async insertMany(entries: any[]) {
+      if (!entries || entries.length === 0) return;
+      await pool.query(
+        `
+        INSERT INTO
+          notification_log (
+            id,
+            user_id,
+            type,
+            title,
+            body,
+            data_json,
+            status,
+            platform,
+            error_message,
+            created_at
+          )
+        SELECT
+          id,
+          user_id,
+          type,
+          title,
+          body,
+          data_json::jsonb,
+          status,
+          platform,
+          error_message,
+          NOW()
+        FROM
+          unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) AS e (
+            id, user_id, type, title, body, data_json, status, platform, error_message
+          )
+        -- A repeat inbox or email row for the same event hits uq_notification_log_event_key.
+        ON CONFLICT DO NOTHING
+      `,
+        [
+          entries.map((e) => e.id),
+          entries.map((e) => e.userId),
+          entries.map((e) => e.type),
+          entries.map((e) => e.title),
+          entries.map((e) => e.body),
+          entries.map((e) => e.dataJson),
+          entries.map((e) => e.status),
+          entries.map((e) => e.platform),
+          entries.map((e) => e.errorMessage),
+        ],
+      );
+    },
+
     // retention_cleanup() (migration 119) purges notification_log rows older than 90 days; the inbox reads the newest 50.
     async listInbox(userId: string, limit: number = 50) {
       // data holds only these four keys, so SOS coordinates in data_json are never returned.
@@ -400,6 +450,32 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
           updated_at = NOW()
       `,
         [userId, festivalId, unreadUpdates],
+      );
+    },
+
+    /** `increment` for many users in one statement. A repeated id counts once. */
+    async incrementMany(userIds: string[], festivalId: string, field: string) {
+      if (!userIds || userIds.length === 0) return;
+      const unreadUpdates = field === 'updates' ? 1 : 0;
+      await pool.query(
+        `
+        INSERT INTO
+          notification_counts (user_id, festival_id, unread_updates, updated_at)
+        SELECT DISTINCT
+          u,
+          $2::text,
+          $3::int,
+          NOW()
+        FROM
+          unnest($1::text[]) AS u
+        ORDER BY
+          u
+        ON CONFLICT (user_id, festival_id) DO UPDATE
+        SET
+          unread_updates = notification_counts.unread_updates + EXCLUDED.unread_updates,
+          updated_at = NOW()
+      `,
+        [userIds, festivalId, unreadUpdates],
       );
     },
 

@@ -678,7 +678,7 @@ describe('reminder-scheduler: overlapping ticks', () => {
 });
 
 describe('reminder-scheduler: bounded parallel sends', () => {
-  it('sends to several profiles concurrently, capped at 10 in flight', async () => {
+  it('sends to several profiles concurrently, capped at 20 in flight', async () => {
     const now = Date.now();
     const setStartMs = now + 16 * 60000;
     const startClock = new Date(setStartMs);
@@ -706,7 +706,7 @@ describe('reminder-scheduler: bounded parallel sends', () => {
     const scheduler = createReminderScheduler(makeDeps({ pool: { query: queryFn }, notificationService: { send: notifyFn } }));
     await scheduler.tick();
     assert.equal(notifyFn.mock.calls.length, 25);
-    assert.ok(peak > 1 && peak <= 10, `peak in flight was ${peak}`);
+    assert.ok(peak > 1 && peak <= 20, `peak in flight was ${peak}`);
   });
 });
 

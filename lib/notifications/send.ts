@@ -17,6 +17,7 @@ import { loadConfig as _loadSendConfig } from '../config.js';
 import { withRetry } from '../helpers.js';
 import { isApnsConfigured, getApnsProvider } from './apns.js';
 import { appOrigin } from './links.js';
+import { createLimiter } from '../concurrency.js';
 import type { WebPushResult, WebPushSender } from './webpush.js';
 
 const require = createRequire(import.meta.url);
@@ -69,6 +70,7 @@ interface RetryQueue {
 
 interface PromMetrics {
   pushProviderOutageCounter?: { inc(labels: { provider: string }): void };
+  pushSendHistogram?: { observe(labels: { type: string; provider: string }, seconds: number): void };
 }
 
 interface SendStores {
@@ -88,11 +90,13 @@ interface SendStores {
   notificationCounts?: {
     getByUser(userId: string): Promise<{ unreadUpdates?: number }[]>;
     increment(userId: string, festivalId: string, kind: string): Promise<unknown>;
+    incrementMany?(userIds: string[], festivalId: string, kind: string): Promise<unknown>;
     unreadTotals?(userIds: string[]): Promise<Map<string, number>>;
     reset(userId: string, festivalId: string): Promise<unknown>;
   };
   notificationLog?: {
     insert(row: Record<string, unknown>): Promise<unknown>;
+    insertMany?(rows: Record<string, unknown>[]): Promise<unknown>;
     countRecentPushes?(userIds: string[], exemptTypes: string[]): Promise<Map<string, number>>;
   };
   topicSubscriptions?: {
@@ -337,17 +341,30 @@ export function createSendService({
     }
   }
 
-  // Delivery tracking
-  async function logNotification({
-    userId,
-    type,
-    title,
-    body,
-    data,
-    status,
-    platform,
-    errorMessage,
-  }: {
+  /** One statement for the whole audience. A store without incrementMany (a test double) falls back to one write per user. */
+  async function incrementUnreadMany(userIds: string[], festivalId: string, type: string) {
+    if (userIds.length === 0 || !stores.notificationCounts) return;
+    if (!stores.notificationCounts.incrementMany) {
+      for (const userId of userIds) await incrementUnread(userId, festivalId, type);
+      return;
+    }
+    try {
+      await stores.notificationCounts.incrementMany(userIds, festivalId, 'updates');
+    } catch (err) {
+      log.debug('incrementUnreadMany failed', { count: userIds.length, error: (err as Failure).message });
+    }
+  }
+
+  /** Provider round-trip time per notification type and provider (fcm, apns, web). Never throws. */
+  function observeSend(type: string, provider: string, startedAt: number) {
+    try {
+      promMetrics?.pushSendHistogram?.observe({ type, provider }, (Date.now() - startedAt) / 1000);
+    } catch {
+      /* ignore metric errors */
+    }
+  }
+
+  interface LogArgs {
     userId: string;
     type: string;
     title?: string;
@@ -356,25 +373,32 @@ export function createSendService({
     status?: string;
     platform?: string | null;
     errorMessage?: string | null;
-  }) {
+  }
+
+  function logEntry({ userId, type, title, body, data, status, platform, errorMessage }: LogArgs) {
+    // The log is keyed by recipient, so an SOS position stored here would outlive the
+    // crew and the raiser's account. The privacy policy promises it does not.
+    const { lat: _lat, lng: _lng, ...loggedData }: Record<string, unknown> = data || {};
+    return {
+      id: crypto.randomUUID(),
+      userId,
+      type,
+      title: truncate(title || '', MAX_TITLE_LENGTH),
+      body: truncate(body || '', MAX_BODY_LENGTH),
+      dataJson: data ? JSON.stringify(loggedData) : null,
+      status: status || 'sent',
+      platform: platform || null,
+      errorMessage: errorMessage || null,
+    };
+  }
+
+  // Delivery tracking
+  async function logNotification(args: LogArgs) {
     if (!stores.notificationLog) return null;
     try {
-      const id = crypto.randomUUID();
-      // The log is keyed by recipient, so an SOS position stored here would outlive the
-      // crew and the raiser's account. The privacy policy promises it does not.
-      const { lat: _lat, lng: _lng, ...loggedData }: Record<string, unknown> = data || {};
-      await stores.notificationLog.insert({
-        id,
-        userId,
-        type,
-        title: truncate(title || '', MAX_TITLE_LENGTH),
-        body: truncate(body || '', MAX_BODY_LENGTH),
-        dataJson: data ? JSON.stringify(loggedData) : null,
-        status: status || 'sent',
-        platform: platform || null,
-        errorMessage: errorMessage || null,
-      });
-      return id;
+      const entry = logEntry(args);
+      await stores.notificationLog.insert(entry);
+      return entry.id;
     } catch (err) {
       log.debug('notification log failed', { error: (err as Failure).message });
       return null;
@@ -452,6 +476,22 @@ export function createSendService({
     }
     for (const userId of userIds) byUser.set(userId, totals.get(userId) || 1);
     return byUser;
+  }
+
+  /** Log rows in a single statement. If it fails, each row goes in alone so one bad row cannot drop the rest. */
+  async function logRows(rows: LogArgs[]) {
+    if (!stores.notificationLog) return;
+    if (stores.notificationLog.insertMany && rows.length > 0) {
+      try {
+        await stores.notificationLog.insertMany(rows.map(logEntry));
+        return;
+      } catch (err) {
+        log.debug('notification log batch insert failed, retrying row by row', { error: (err as Failure).message });
+      }
+    }
+    for (let i = 0; i < rows.length; i += INBOX_INSERT_CONCURRENCY) {
+      await Promise.all(rows.slice(i, i + INBOX_INSERT_CONCURRENCY).map(logNotification));
+    }
   }
 
   /** One inbox row per user per notification; 'held' when quiet hours or the budget stopped the push. */
@@ -578,6 +618,7 @@ export function createSendService({
     safeTitle,
     safeBody,
     safeData,
+    deferredLogs,
   }: {
     apns: ApnsProvider;
     device: Device;
@@ -585,10 +626,15 @@ export function createSendService({
     opts: ApnsOpts;
     userId: string;
     type: string;
+    /** When given, the device's log row is added here for the caller to write in one statement. */
+    deferredLogs?: LogArgs[];
   } & PushContent) {
+    const record = (args: LogArgs) => (deferredLogs ? void deferredLogs.push(args) : logNotification(args));
+    const startedAt = Date.now();
     try {
       const result = await apns.send(device.token, payload, opts);
-      await logNotification({
+      observeSend(type, 'apns', startedAt);
+      await record({
         userId,
         type,
         title: safeTitle,
@@ -603,7 +649,7 @@ export function createSendService({
     } catch (e) {
       const error = e as Failure;
       log.debug('apns send threw', { userId, error: error.message });
-      await logNotification({
+      await record({
         userId,
         type,
         title: safeTitle,
@@ -631,7 +677,17 @@ export function createSendService({
     safeBody,
     safeData,
     retryQueue: deviceRetryQueue,
-  }: { device: Device; userId: string; type: string; threadId?: string | null; retryQueue: RetryQueue } & PushContent) {
+    deferredLogs,
+  }: {
+    device: Device;
+    userId: string;
+    type: string;
+    threadId?: string | null;
+    retryQueue: RetryQueue;
+    /** When given, the device's log row is added here for the caller to write in one statement. */
+    deferredLogs?: LogArgs[];
+  } & PushContent) {
+    const record = (args: LogArgs) => (deferredLogs ? void deferredLogs.push(args) : logNotification(args));
     const origin = appOrigin(config);
     const deepLink = safeData.deepLink;
     const url = typeof deepLink === 'string' && deepLink.startsWith(origin + '/') ? deepLink : origin + '/';
@@ -650,11 +706,13 @@ export function createSendService({
         { ttl: urgent ? 3600 : 86400, urgency: urgent ? 'high' : 'normal' },
       );
     let result: WebPushResult;
+    const startedAt = Date.now();
     try {
       result = await sendOnce();
     } catch (error) {
       result = { sent: false, stale: false, error: (error as Failure).message };
     }
+    observeSend(type, 'web', startedAt);
     if (!result.sent) log.debug('web push send failed', { userId, error: result.error });
     // Network errors, timeouts, 429 and 5xx are transient, as for FCM. The sender marks them retryable.
     if (!result.sent && !result.stale && result.retryable) {
@@ -668,7 +726,7 @@ export function createSendService({
         },
       });
     }
-    await logNotification({
+    await record({
       userId,
       type,
       title: safeTitle,
@@ -717,6 +775,7 @@ export function createSendService({
         }),
         new Promise((_, reject) => setTimeout(() => reject(new Error('FCM_TIMEOUT')), 8000)),
       ]);
+      observeSend(type, 'fcm', sendStartTime);
       await logNotification({
         userId,
         type,
@@ -788,9 +847,10 @@ export function createSendService({
     badgeCount: number;
   } & PushContent) {
     const apns = getApns();
-    let sent = 0;
     let localCovered = 0;
     const staleTokens: string[] = [];
+    // One task per sendable device, so a user's devices go out together instead of one after another.
+    const tasks: (() => Promise<{ sent: boolean; stale: boolean; token: string }>)[] = [];
 
     for (const device of tokens) {
       if (!isValidDeviceToken(device)) {
@@ -828,19 +888,20 @@ export function createSendService({
           threadId,
           category,
         });
-        const result = await sendToIosDevice({
-          apns,
-          device,
-          payload,
-          opts: { pushType: 'alert', priority: '10', collapseId: threadId },
-          userId,
-          type,
-          safeTitle,
-          safeBody,
-          safeData,
-        });
-        if (result.sent) sent += 1;
-        if (result.stale) staleTokens.push(device.token);
+        tasks.push(async () => ({
+          ...(await sendToIosDevice({
+            apns,
+            device,
+            payload,
+            opts: { pushType: 'alert', priority: '10', collapseId: threadId },
+            userId,
+            type,
+            safeTitle,
+            safeBody,
+            safeData,
+          })),
+          token: device.token,
+        }));
         continue;
       }
 
@@ -851,9 +912,10 @@ export function createSendService({
           log.debug('web push not configured — skipping web token', { userId });
           continue;
         }
-        const result = await sendToWebDevice({ device, userId, type, threadId, safeTitle, safeBody, safeData, retryQueue });
-        if (result.sent) sent += 1;
-        if (result.stale) staleTokens.push(device.token);
+        tasks.push(async () => ({
+          ...(await sendToWebDevice({ device, userId, type, threadId, safeTitle, safeBody, safeData, retryQueue })),
+          token: device.token,
+        }));
         continue;
       }
 
@@ -876,18 +938,25 @@ export function createSendService({
       });
       enforcePayloadSize(fcmMessage, log);
 
-      const result = await sendToDevice({
-        device,
-        fcmMessage,
-        userId,
-        type,
-        safeTitle,
-        safeBody,
-        safeData,
-        retryQueue,
-      });
+      tasks.push(async () => ({
+        ...(await sendToDevice({
+          device,
+          fcmMessage,
+          userId,
+          type,
+          safeTitle,
+          safeBody,
+          safeData,
+          retryQueue,
+        })),
+        token: device.token,
+      }));
+    }
+
+    let sent = 0;
+    for (const result of await Promise.all(tasks.map((task) => task()))) {
       if (result.sent) sent += 1;
-      if (result.stale) staleTokens.push(device.token);
+      if (result.stale) staleTokens.push(result.token);
     }
     return { sent, localCovered, staleTokens };
   }
@@ -1008,8 +1077,12 @@ export function createSendService({
   const MAX_PUSH_BATCH = 200;
   const FCM_BATCH_SIZE = 500;
   const INBOX_INSERT_CONCURRENCY = 20;
+  // Per-device APNs and Web Push sends in flight at once, across every fan-out in this process. The cap stays
+  // below PG_POOL_MAX (20) so these sends leave connections free for requests.
+  const DEVICE_SEND_CONCURRENCY = 16;
+  const deviceSendSlot = createLimiter(DEVICE_SEND_CONCURRENCY);
 
-  async function sendBatch(messages: FcmMessage[]) {
+  async function sendBatch(messages: FcmMessage[], type: string) {
     if (!messaging || messages.length === 0) return { successCount: 0, failureCount: 0, staleTokens: [] };
     const staleTokens: string[] = [];
     let successCount = 0;
@@ -1022,8 +1095,10 @@ export function createSendService({
         enforcePayloadSize(msg, log, 'batch');
       }
 
+      const startedAt = Date.now();
       try {
         const response = await messaging.sendEach(batch);
+        observeSend(type, 'fcm', startedAt);
         response.responses.forEach((resp, idx) => {
           if (resp.success) {
             successCount++;
@@ -1087,14 +1162,18 @@ export function createSendService({
       }
 
       // One inbox row per user per notification, before quiet hours, the budget and the device check, so a held or undeliverable push still shows in the in-app inbox.
-      // The inserts run INBOX_INSERT_CONCURRENCY at a time in batch order, all before the device step.
-      for (let i = 0; i < counted.length; i += INBOX_INSERT_CONCURRENCY) {
-        await Promise.all(
-          counted
-            .slice(i, i + INBOX_INSERT_CONCURRENCY)
-            .map(({ userId, held }) => logInboxRow({ userId, type, safeTitle, safeBody, safeData, held })),
-        );
-      }
+      // One statement for the batch, in batch order, all before the device step.
+      await logRows(
+        counted.map(({ userId, held }) => ({
+          userId,
+          type,
+          title: safeTitle,
+          body: safeBody,
+          data: safeData,
+          status: held ? 'held' : 'inbox',
+          platform: 'inbox',
+        })),
+      );
       return counted;
     });
   }
@@ -1256,6 +1335,7 @@ export function createSendService({
     const filteredIds = targetUserIds.filter((uid) => !topicUnsubscribed.has(uid));
     if (filteredIds.length === 0) return { sent: 0 };
 
+    const startedAt = Date.now();
     const batch = filteredIds.slice(0, MAX_PUSH_BATCH);
     if (filteredIds.length > MAX_PUSH_BATCH) {
       log.warn('sendToOfflineUsers: batch capped', { festivalId, total: filteredIds.length, capped: MAX_PUSH_BATCH });
@@ -1293,43 +1373,62 @@ export function createSendService({
 
     if (fcmMessages.length === 0 && iosSends.length === 0 && webSends.length === 0) return { sent: 0 };
 
-    const result =
+    // FCM's sendEach, the APNs sends and the Web Push sends run side by side: they share no state until they settle.
+    const deviceLogs: LogArgs[] = [];
+    const [result, apnsResults, webResults] = await Promise.all([
       fcmMessages.length > 0
-        ? await sendBatch(fcmMessages)
-        : { successCount: 0, failureCount: 0, staleTokens: [] as string[] };
+        ? sendBatch(fcmMessages, type)
+        : { successCount: 0, failureCount: 0, staleTokens: [] as string[] },
+      // iosSends is only filled when APNs is configured.
+      Promise.allSettled(
+        iosSends.map(({ userId, device, payload }) =>
+          deviceSendSlot(() =>
+            sendToIosDevice({
+              apns: apns as ApnsProvider,
+              device,
+              payload,
+              opts: { pushType: 'alert', priority: '10', collapseId: threadId },
+              userId,
+              type,
+              safeTitle,
+              safeBody,
+              safeData,
+              deferredLogs: deviceLogs,
+            }),
+          ),
+        ),
+      ),
+      Promise.allSettled(
+        webSends.map(({ userId, device }) =>
+          deviceSendSlot(() =>
+            sendToWebDevice({ device, userId, type, threadId, safeTitle, safeBody, safeData, retryQueue, deferredLogs: deviceLogs }),
+          ),
+        ),
+      ),
+    ]);
+    // The per-device rows of the whole batch go in together, so the device sends never wait on a log insert.
+    await logRows(deviceLogs);
 
-    // Per-device APNs sends for iOS (no multicast).
     const apnsStaleTokens: string[] = [];
     let apnsSent = 0;
-    for (const { userId, device, payload } of iosSends) {
-      const r = await sendToIosDevice({
-        // iosSends is only filled when APNs is configured.
-        apns: apns as ApnsProvider,
-        device,
-        payload,
-        opts: { pushType: 'alert', priority: '10', collapseId: threadId },
-        userId,
-        type,
-        safeTitle,
-        safeBody,
-        safeData,
-      });
-      if (r.sent) apnsSent += 1;
-      if (r.stale) apnsStaleTokens.push(device.token);
-    }
+    apnsResults.forEach((r, i) => {
+      if (r.status !== 'fulfilled') return;
+      if (r.value.sent) apnsSent += 1;
+      if (r.value.stale) apnsStaleTokens.push((iosSends[i] as { device: Device }).device.token);
+    });
 
-    // Per-device Web Push sends.
     const webStaleTokens: string[] = [];
     const webNotified = new Set<string>();
     let webSent = 0;
-    for (const { userId, device } of webSends) {
-      const r = await sendToWebDevice({ device, userId, type, threadId, safeTitle, safeBody, safeData, retryQueue });
-      if (r.sent) {
+    webResults.forEach((r, i) => {
+      if (r.status !== 'fulfilled') return;
+      const { userId, device } = webSends[i] as { userId: string; device: Device };
+      if (r.value.sent) {
         webSent += 1;
         webNotified.add(userId);
       }
-      if (r.stale) webStaleTokens.push(device.token);
-    }
+      if (r.value.stale) webStaleTokens.push(device.token);
+    });
 
     reportApnsOutage(iosSends.length, apnsSent);
 
@@ -1343,9 +1442,7 @@ export function createSendService({
       notifiedUsers.add(userId);
     }
     for (const uid of webNotified) notifiedUsers.add(uid);
-    for (const uid of notifiedUsers) {
-      if (safeData.festivalId) await incrementUnread(uid, safeData.festivalId, type);
-    }
+    if (safeData.festivalId) await incrementUnreadMany([...notifiedUsers], safeData.festivalId, type);
 
     // Clean up stale tokens (deferred to avoid blocking the request path)
     const allStaleTokens = [...result.staleTokens, ...apnsStaleTokens, ...webStaleTokens];
@@ -1358,6 +1455,7 @@ export function createSendService({
       sent: result.successCount + apnsSent + webSent,
       failed: result.failureCount + (iosSends.length - apnsSent) + (webSends.length - webSent),
       stale: allStaleTokens.length,
+      durationMs: Date.now() - startedAt,
     });
 
     return { sent: result.successCount + apnsSent + webSent };
@@ -1390,57 +1488,83 @@ export function createSendService({
     const apns = getApns();
     let totalSent = 0;
     const tokensMap = await tokensByUser(targetUserIds);
+    const iosSends: { userId: string; device: Device }[] = [];
+    const androidSends: { userId: string; device: Device }[] = [];
     for (const [userId, tokens] of tokensMap) {
       for (const device of tokens) {
         if (!isValidDeviceToken(device)) continue;
-
-        // iOS device tokens → direct APNs background push (content-available:1).
+        // iOS device tokens → direct APNs background push (content-available:1). Not configured → skip, do NOT unregister.
         if (device.platform === 'ios') {
-          if (!apns) continue; // not configured → skip, do NOT unregister
-          try {
-            const result = await apns.send(
-              device.token,
-              {
-                aps: { 'content-available': 1 },
-                type: 'silent_sync',
-                syncType,
-                festivalId,
-                timestamp: new Date().toISOString(),
-              },
-              { pushType: 'background', priority: '5' },
-            );
-            if (result.sent) totalSent += 1;
-            if (result.stale) await stores.deviceTokens.unregister(device.token, userId);
-          } catch (error) {
-            log.debug('sendSilentSync: apns error', { userId, error: (error as Failure).message });
-          }
+          if (apns) iosSends.push({ userId, device });
           continue;
         }
-
         // A silent data push has no meaning for a browser.
         if (device.platform === 'web') continue;
-
         // Android → FCM path; skip when FCM is not configured.
-        if (!messaging) continue;
+        if (messaging) androidSends.push({ userId, device });
+      }
+    }
+
+    const sendIos = async ({ userId, device }: { userId: string; device: Device }) => {
+      try {
+        const result = await (apns as ApnsProvider).send(
+          device.token,
+          {
+            aps: { 'content-available': 1 },
+            type: 'silent_sync',
+            syncType,
+            festivalId,
+            timestamp: new Date().toISOString(),
+          },
+          { pushType: 'background', priority: '5' },
+        );
+        if (result.sent) totalSent += 1;
+        if (result.stale) await stores.deviceTokens.unregister(device.token, userId);
+      } catch (error) {
+        log.debug('sendSilentSync: apns error', { userId, error: (error as Failure).message });
+      }
+    };
+
+    // One sendEach per FCM_BATCH_SIZE devices. The batches and the APNs sends go out together.
+    const deadTokens: { userId: string; token: string }[] = [];
+    const sendAndroid = async () => {
+      for (let i = 0; i < androidSends.length; i += FCM_BATCH_SIZE) {
+        const batch = androidSends.slice(i, i + FCM_BATCH_SIZE);
+        const timestamp = new Date().toISOString();
         try {
-          await messaging.send({
-            token: device.token,
-            data: { type: 'silent_sync', syncType, festivalId, timestamp: new Date().toISOString() },
-            android: { priority: 'high' },
-            apns: {
-              payload: { aps: { 'content-available': 1 } },
-              headers: { 'apns-priority': '5', 'apns-push-type': 'background' },
-            },
-          });
-          totalSent += 1;
-        } catch (e) {
-          const error = e as Failure;
-          const code = error.code || '';
-          if (code.includes('not-registered') || code.includes('invalid-registration')) {
-            await stores.deviceTokens.unregister(device.token, userId);
+          const response = await (messaging as Messaging).sendEach(
+            batch.map(({ device }) => ({
+              token: device.token,
+              data: { type: 'silent_sync', syncType, festivalId, timestamp },
+              android: { priority: 'high' },
+              apns: {
+                payload: { aps: { 'content-available': 1 } },
+                headers: { 'apns-priority': '5', 'apns-push-type': 'background' },
+              },
+            })),
+          );
+          for (const [idx, resp] of response.responses.entries()) {
+            const { userId, device } = batch[idx] as { userId: string; device: Device };
+            if (resp.success) {
+              totalSent += 1;
+              continue;
+            }
+            const code = resp.error?.code || '';
+            if (code.includes('not-registered') || code.includes('invalid-registration')) deadTokens.push({ userId, token: device.token });
+            log.debug('sendSilentSync: device error', { userId, platform: device.platform, error: code });
           }
-          log.debug('sendSilentSync: device error', { userId, platform: device.platform, error: error.message });
+        } catch (err) {
+          log.warn('sendSilentSync: batch send failed', { batchSize: batch.length, error: (err as Failure).message });
         }
+      }
+    };
+
+    await Promise.all([sendAndroid(), ...iosSends.map((target) => deviceSendSlot(() => sendIos(target)))]);
+    for (const { userId, token } of deadTokens) {
+      try {
+        await stores.deviceTokens.unregister(token, userId);
+      } catch (err) {
+        log.warn('sendSilentSync: stale token cleanup failed', { error: (err as Failure).message });
       }
     }
     return { sent: totalSent };

@@ -17,12 +17,14 @@ import { isLeader } from './process-role.js';
 import { appLink } from './notifications/links.js';
 import { FESTIVAL_DAY_START_HOUR, formatClock12, zonedWallTimeToMs } from './time-zone.js';
 
-const REMINDER_SEND_CONCURRENCY = 10;
+// Sends in flight at once. Each is a few short queries plus the provider call, so this stays at PG_POOL_MAX (20).
+const REMINDER_SEND_CONCURRENCY = 20;
 
 // Consecutive failed ticks before a transient pool-connect failure logs at error.
 const CONNECT_FAILURES_BEFORE_ERROR = 3;
-// A tick after a failed one reaches back this many tick intervals, so a stale outage cannot replay old reminders.
-const MAX_CATCH_UP_TICKS = 3;
+// A tick after a failed one reaches back this far, so a stale outage cannot replay old reminders.
+// A fixed time, not a tick count: shortening the tick interval must not shorten the outage a reminder survives.
+const MAX_CATCH_UP_MS = 180_000;
 
 // pg-pool's connectionTimeoutMillis message, or a refused/reset socket. Kept narrow on purpose.
 function isTransientConnectError(err: any): boolean {
@@ -232,7 +234,7 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
     try {
       // 1. Find active festivals
       const { rows: festivals } = await pool.query(
-        'SELECT id, name, time_zone AS "timeZone" FROM festivals WHERE deleted_at IS NULL',
+        'SELECT id, name, time_zone AS "timeZone" FROM festivals WHERE deleted_at IS NULL AND archived_at IS NULL',
       );
       if (festivals.length === 0) {
         _failedTicks = 0;
@@ -245,8 +247,7 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
       const now = Date.now();
       // After a failed tick, its fire window was never scanned: reach back to the last scanned instant.
       // Dedup (_firedCache) keeps the overlap from re-sending.
-      const from =
-        _lastOkNow == null ? now : Math.max(_lastOkNow, now - MAX_CATCH_UP_TICKS * config.REMINDER_TICK_INTERVAL_MS);
+      const from = _lastOkNow == null ? now : Math.max(_lastOkNow, now - MAX_CATCH_UP_MS);
       _cleanDedupCache();
 
       for (const festival of festivals) {
