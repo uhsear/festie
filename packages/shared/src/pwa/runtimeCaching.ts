@@ -1,11 +1,11 @@
 // Single source of truth for the web PWA service-worker runtimeCaching config.
 //
-// THE GATE: this file is the cross-account cache boundary. The web build imports
-// FESTIE_RUNTIME_CACHING into `vite.config.ts` and spreads it into VitePWA's
-// `workbox.runtimeCaching`, so the shipped service worker is generated from THIS
-// config — not a copy. `sw-parity.test.ts` guards it. Editing the cache rules in
-// vite.config.ts directly is therefore impossible without it drifting from the
-// gate; do it here.
+// THE GATE: this file is the cross-account cache boundary. The web service worker
+// (`packages/web/src/sw.ts`, built by VitePWA's injectManifest strategy) imports
+// FESTIE_RUNTIME_CACHING and registers a route per rule, so the shipped service
+// worker is built from THIS config — not a copy. `sw-parity.test.ts` guards it.
+// Editing the cache rules in sw.ts directly is therefore impossible without it
+// drifting from the gate; do it here.
 //
 // Why it lives in @festie/shared and not packages/web: the unification plan
 // (v2 §3.3) moves the SW config here so web + mobile share one boundary
@@ -45,7 +45,7 @@ export const OFFLINE_MAP_CACHE = 'offline-map-cache';
  * accepts this structure directly.
  */
 export interface RuntimeCachingRule {
-  urlPattern: RegExp | ((opts: { url: URL; request: Request }) => boolean);
+  urlPattern: RegExp | ((opts: { url: URL; request: Request; sameOrigin?: boolean }) => boolean);
   handler:
     | 'StaleWhileRevalidate'
     | 'NetworkFirst'
@@ -63,7 +63,7 @@ export interface RuntimeCachingRule {
 }
 
 /**
- * The four runtimeCaching rules transcribed 1:1 from the (former) inline array
+ * The runtimeCaching rules transcribed 1:1 from the (former) inline array
  * in `packages/web/vite.config.ts`. The comments preserve the load-bearing
  * rationale for each rule.
  */
@@ -75,9 +75,7 @@ export const FESTIE_RUNTIME_CACHING: RuntimeCachingRule[] = [
     // StaleWhileRevalidate keys by URL only (ignores the session
     // cookie), so on a shared device an account switch would otherwise
     // repaint the previous user's data until the revalidate lands.
-    // The regex is inlined, not FESTIVAL_CATALOG_RE: workbox copies this function
-    // into sw.js as source text, where module constants do not exist. A free
-    // reference throws on every request and silently disables every rule below.
+    // The regex stays inlined so the matcher is self-contained and a test can call it.
     urlPattern: ({ url, request }: { url: URL; request: Request }) =>
       request.method === 'GET' && /^\/api\/v1\/festivals(\/[^/]+)?$/.test(url.pathname),
     handler: 'StaleWhileRevalidate',
@@ -156,12 +154,26 @@ export const FESTIE_RUNTIME_CACHING: RuntimeCachingRule[] = [
     // registers the NavigationRoute first, so only denylisted navigations reach
     // this rule. Network only: nothing is cached, so no cross-account risk. On
     // failure, serve the precached offline.html (revision query ignored).
-    // Self-contained: workbox copies this into sw.js as source text.
     urlPattern: ({ request }: { url: URL; request: Request }) => request.mode === 'navigate',
     handler: ({ request }: { request: Request }) =>
       fetch(request).catch(async () => {
         const offline = await caches.match('/offline.html', { ignoreSearch: true });
         return offline ?? Response.error();
       }),
+  },
+  {
+    // Hashed build assets the precache leaves out (the admin-only chunks, see globIgnores in
+    // vite.config.ts). The file name carries a content hash, so a cached copy is never stale and
+    // the first online use keeps it for later. The precache route is registered first, so this
+    // rule only sees assets that are not precached. A missing chunk answers 404, which stays out.
+    // sameOrigin comes from workbox; the rule never touches a cross-origin /assets/ path.
+    urlPattern: ({ url, request, sameOrigin }: { url: URL; request: Request; sameOrigin?: boolean }) =>
+      sameOrigin === true && request.method === 'GET' && /^\/assets\/[^/]+\.(?:js|css)$/.test(url.pathname),
+    handler: 'CacheFirst',
+    options: {
+      cacheName: 'assets-cache',
+      expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+      cacheableResponse: { statuses: [200] },
+    },
   },
 ];

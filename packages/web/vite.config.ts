@@ -3,13 +3,13 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { visualizer } from 'rollup-plugin-visualizer';
-import { FESTIE_RUNTIME_CACHING } from '@festie/shared/pwa';
 import { colors } from '@festie/shared/tokens/colors';
 import path from 'path';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST, SHARED_SIDE_EFFECT_FREE } from './chunking';
+import { LAZY_ONLY_SHARED, SHARED_SIDE_EFFECT_FREE } from './chunking';
+import { adminOnlyUrls } from './swPrecache';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
 function buildId(): string {
@@ -122,21 +122,33 @@ export default defineConfig({
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: {
-        // Serve the SPA shell for client-routed navigations, but let real
-        // server-rendered static pages (privacy/terms/etc., any *.html, the
-        // API, and /.well-known) fall through to the network — otherwise the
-        // service worker shadows them with index.html and the router 404s.
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
+      // injectManifest: src/sw.ts is the worker (workbox's install loop is sequential, so it installs a few entries at a time).
+      // It registers the @festie/shared/pwa runtimeCaching rules, which stay the single source for the cache boundary.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      injectManifest: {
+        // A classic worker: push-sw.js loads with importScripts, which a module worker forbids.
+        rollupFormat: 'iife',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        // Vite's manualChunks does not produce admin-prefixed filenames; the
-        // original '**/admin-*.js' glob matched nothing in practice.  Dropped to
-        // avoid a misleading no-op.  If admin-only chunks are later split out
-        // with a known naming convention, add a targeted pattern here.
         // The share image is only fetched by link-preview crawlers; keep it out
         // of the install-time precache.
         globIgnores: ['og-image.png'],
+        // Admin-only chunks need the API, so they skip the install-time precache (see swPrecache.ts); the
+        // assets-cache rule caches each on first online use.
+        manifestTransforms: [
+          (entries) => {
+            const readText = (url: string) => {
+              try {
+                return readFileSync(path.resolve(__dirname, 'dist', url), 'utf8');
+              } catch {
+                return undefined;
+              }
+            };
+            const dropped = adminOnlyUrls(entries, readText);
+            return { manifest: entries.filter((entry) => !dropped.has(entry.url)), warnings: [] };
+          },
+        ],
         // offline.html lives in the repo-root public/ (server-served), not in this
         // build's dist, so precache it explicitly. The catch rule in
         // @festie/shared/pwa serves it when a denylisted navigation fails offline.
@@ -146,15 +158,6 @@ export default defineConfig({
             revision: createHash('md5').update(readFileSync(path.resolve(__dirname, '../../public/offline.html'))).digest('hex'),
           },
         ],
-        cleanupOutdatedCaches: true,
-        // Web Push push/notificationclick handlers live in public/push-sw.js.
-        importScripts: ['push-sw.js'],
-        clientsClaim: true,
-        skipWaiting: true,
-        // THE GATE: the runtimeCaching rules are the single source of truth in
-        // @festie/shared/pwa so the shipped SW and the cross-account boundary
-        // test (sw-parity.test.ts) can never drift. Edit the rules there.
-        runtimeCaching: FESTIE_RUNTIME_CACHING,
       },
     }),
   ],
