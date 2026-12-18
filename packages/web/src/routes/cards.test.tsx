@@ -433,6 +433,39 @@ describe('CardsView progressive mount', () => {
     expect(mounted()).toEqual(expected());
   });
 
+  describe('at min-width 768', () => {
+    afterEach(() => {
+      delete festivalState.scheduleGroupBy;
+      vi.mocked(window.matchMedia).mockImplementation(
+        (query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList,
+      );
+    });
+    const wide = () =>
+      vi.mocked(window.matchMedia).mockImplementation(
+        (query: string) => ({ matches: query === '(min-width: 768px)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList,
+      );
+
+    it('mounts every time-grouped card on the first commit, so balanced columns never re-flow', () => {
+      wide();
+      render(<CardsView />);
+      expect(mounted()).toEqual(expected());
+    });
+
+    it('mounts every A-Z grouped card on the first commit', () => {
+      wide();
+      festivalState.scheduleGroupBy = 'az';
+      render(<CardsView />);
+      expect(mounted()).toHaveLength(COUNT);
+    });
+
+    it('still mounts stage columns in slices', () => {
+      wide();
+      festivalState.scheduleGroupBy = 'stage';
+      render(<CardsView />);
+      expect(mounted().length).toBeLessThanOrEqual(12);
+    });
+  });
+
   it('animates only the first eight cards, where the stagger delay stops', async () => {
     render(<CardsView />);
     await waitFor(() => expect(mounted()).toHaveLength(COUNT));

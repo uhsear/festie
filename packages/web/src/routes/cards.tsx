@@ -60,12 +60,13 @@ function whenIdle(run: () => void): () => void {
 /**
  * How many cards (by mount rank) are mounted now. Starts at FIRST_MOUNT and grows by IDLE_SLICE per idle slice up to
  * `total`. A URL hash is a deep link to an element on the page, so it mounts every card at once. `resetKey` starts
- * the climb over when the list changes (day, grouping).
+ * the climb over when the list changes (day, grouping). `all` mounts every card at once: balanced CSS columns re-flow
+ * on every appended slice, so cards already on screen would jump between columns.
  */
-function useMountLimit(total: number, resetKey: string): number {
+function useMountLimit(total: number, resetKey: string, all: boolean): number {
   const [state, setState] = useState({ key: resetKey, limit: FIRST_MOUNT });
   const deepLinked = typeof window !== 'undefined' && window.location.hash.length > 1;
-  const limit = deepLinked ? total : state.key === resetKey ? state.limit : FIRST_MOUNT;
+  const limit = deepLinked || all ? total : state.key === resetKey ? state.limit : FIRST_MOUNT;
   useEffect(() => {
     if (limit >= total) return;
     return whenIdle(() => setState({ key: resetKey, limit: limit + IDLE_SLICE }));
@@ -183,7 +184,8 @@ function CardsViewInner() {
     );
     return { mountRank: rank, mountTotal: total };
   }, [groups, renderIndex, stageColumns, wideColumns]);
-  const mountLimit = useMountLimit(mountTotal, `${selectedDay}|${groupBy}|${wideColumns}`);
+  // Time and A-Z groups sit in balanced CSS columns from md up, so they cannot mount in slices.
+  const mountLimit = useMountLimit(mountTotal, `${selectedDay}|${groupBy}|${wideColumns}`, wideColumns && !stageColumns);
 
   // Matches on the other days, so a search never dead-ends on the selected day.
   const otherDayGroups = useMemo(
