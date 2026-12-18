@@ -31,6 +31,16 @@ const RUN_ID = `aud${Date.now().toString(36)}`;
 const ADMIN = `aud-${RUN_ID}-admin`;
 const TARGET = `aud-${RUN_ID}-target`;
 
+// Audit rows are written after the response (fire-and-forget), so poll for them instead of a fixed sleep.
+async function waitForRow(sql: string, params: unknown[], timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const found = await withPool(async (pool) => (await pool.query(sql, params)).rows.length > 0);
+    if (found) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
 async function withPool<T>(fn: (pool: any) => Promise<T>): Promise<T> {
   const pool = new Pool({ connectionString: TEST_DATABASE_URL });
   try {
@@ -109,7 +119,7 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
       assert.equal(refused.body.error.code, 'REAUTH_REQUIRED');
       await authed(api.post('/api/v1/auth/reauth')).send({ password: ADMIN_PASSWORD }).expect(200);
       await grant().expect(200);
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForRow("SELECT 1 FROM audit_log WHERE action = 'user.role.granted' AND target_id = $1 AND status = 'success'", [targetId]);
       assert.equal(await countRows("action = 'user.role.granted' AND target_id = $1 AND actor_type = 'admin' AND status = 'success'", [targetId]), 1);
       // The successful grant has no generic duplicate; the refused attempt stays on record as a failure.
       assert.equal(await countRows("target_id = $1 AND action <> 'user.role.granted' AND status = 'success'", [targetId]), 0);
@@ -133,7 +143,7 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
 
       // 3. User delete writes one user.deleted row with targetUsername.
       await authed(api.delete(`/api/v1/admin/users/${targetId}`)).expect(200);
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForRow("SELECT 1 FROM audit_log WHERE action = 'user.deleted' AND target_id = $1", [targetId]);
       const del: any = await withPool((pool) =>
         pool.query("SELECT details_json FROM audit_log WHERE action = 'user.deleted' AND target_id = $1", [targetId]),
       );
@@ -203,7 +213,7 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
         .expect(201);
       const festId = fest.body.data.id;
       await authed(api.put(`/api/v1/admin/festivals/${festId}`)).send({ name: `aud-${RUN_ID} Fest 2026` }).expect(200);
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForRow("SELECT 1 FROM audit_log WHERE action = 'festival.updated' AND target_id = $1", [festId]);
       const renamed: any = await withPool((pool) =>
         pool.query("SELECT details_json FROM audit_log WHERE action = 'festival.updated' AND target_id = $1", [festId]),
       );
