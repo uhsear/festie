@@ -47,6 +47,10 @@ const KEEP_GROUP_WHOLE_MAX = 6;
 // big lineup would otherwise block the first paint. Every card is in the DOM within about a second.
 const FIRST_MOUNT = 12;
 const IDLE_SLICE = 16;
+// A list this small mounts in one commit. Slicing delays the full list by 70 to 130 ms at 20 to 24 cards (4x
+// throttled phone) and the first card paints at the same time either way. From about 32 cards the one big commit
+// delays the first card by 20 to 55 ms, so bigger lists keep the slice.
+const SMALL_LIST = 24;
 
 function whenIdle(run: () => void): () => void {
   if (typeof window.requestIdleCallback === 'function') {
@@ -61,7 +65,8 @@ function whenIdle(run: () => void): () => void {
  * How many cards (by mount rank) are mounted now. Starts at FIRST_MOUNT and grows by IDLE_SLICE per idle slice up to
  * `total`. A URL hash is a deep link to an element on the page, so it mounts every card at once. `resetKey` starts
  * the climb over when the list changes (day, grouping). `all` mounts every card at once: balanced CSS columns re-flow
- * on every appended slice, so cards already on screen would jump between columns.
+ * on every appended slice, so cards already on screen would jump between columns. A list of SMALL_LIST cards or
+ * fewer also mounts at once.
  */
 function useMountLimit(total: number, resetKey: string, all: boolean): number {
   const [state, setState] = useState({ key: resetKey, limit: FIRST_MOUNT });
@@ -185,7 +190,7 @@ function CardsViewInner() {
     return { mountRank: rank, mountTotal: total };
   }, [groups, renderIndex, stageColumns, wideColumns]);
   // Time and A-Z groups sit in balanced CSS columns from md up, so they cannot mount in slices.
-  const mountLimit = useMountLimit(mountTotal, `${selectedDay}|${groupBy}|${wideColumns}`, wideColumns && !stageColumns);
+  const mountLimit = useMountLimit(mountTotal, `${selectedDay}|${groupBy}|${wideColumns}`, (wideColumns && !stageColumns) || mountTotal <= SMALL_LIST);
 
   // Matches on the other days, so a search never dead-ends on the selected day.
   const otherDayGroups = useMemo(
@@ -395,10 +400,11 @@ function CardsViewInner() {
                     // No windowing lib is a dependency, so the interim quick win:
                     // content-visibility:auto lets the browser skip layout/paint for
                     // off-screen cards, with contain-intrinsic-size reserving an
-                    // approximate box so the scrollbar stays stable. Cuts render cost
+                    // approximate box so the scrollbar stays stable (144 px: a guest card is 143 px, a
+                    // signed-in card with a picks row 168 px; 240 made WebKit jump on first paint). Cuts render cost
                     // on long single-day lineups without virtualization machinery.
                     className={cn(
-                      '[content-visibility:auto] [contain-intrinsic-size:auto_240px] md:break-inside-avoid',
+                      '[content-visibility:auto] [contain-intrinsic-size:auto_144px] md:break-inside-avoid',
                     )}
                     // Softened stagger entrance on the motion tokens
                     // (duration.med + easing.out). Skipped entirely when the user

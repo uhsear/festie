@@ -394,15 +394,17 @@ describe('CardsView stale row', () => {
 });
 
 describe('CardsView progressive mount', () => {
-  const COUNT = 40;
+  const COUNT = 60;
+  // All in the future of `nowMs`, in time order, so the DOM order is the list order.
+  const lineup = (count: number) =>
+    Array.from({ length: count }, (_, i) => mkSet(`s${String(i).padStart(2, '0')}`, `${String(22 + Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`, '23:59'));
   beforeEach(() => {
     window.location.hash = '';
     Object.assign(festivalState, {
       currentProfile: null,
       currentFestival: { id: 'f1', timeZone: 'UTC', startDate: '2026-11-07', endDate: '2026-11-08' },
       days: [{ index: 0, date: '2026-11-07', label: 'Day 1' }],
-      // All in the future of `nowMs`, in time order, so the DOM order is the list order.
-      sets: Array.from({ length: COUNT }, (_, i) => mkSet(`s${String(i).padStart(2, '0')}`, `${String(22 + Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`, '23:59')),
+      sets: lineup(COUNT),
       selectedDay: 0,
       stages: [],
       searchQuery: '',
@@ -425,6 +427,18 @@ describe('CardsView progressive mount', () => {
     expect(mounted()).toEqual(expected().slice(0, 12));
     await waitFor(() => expect(mounted()).toHaveLength(COUNT));
     expect(mounted()).toEqual(expected());
+  });
+
+  it('mounts a list of 24 cards or fewer on the first commit, with no idle slices', () => {
+    festivalState.sets = lineup(24);
+    render(<CardsView />);
+    expect(mounted()).toHaveLength(24);
+  });
+
+  it('slices a list of 25 cards', () => {
+    festivalState.sets = lineup(25);
+    render(<CardsView />);
+    expect(mounted()).toHaveLength(12);
   });
 
   it('mounts every card at once for a URL hash, which is a deep link to an element on the page', () => {
