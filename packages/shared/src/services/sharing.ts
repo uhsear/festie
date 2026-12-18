@@ -1,3 +1,5 @@
+// Before zod: sets zod jitless so the web CSP never sees the eval probe (see zodJitless.ts).
+import '../zodJitless';
 import { z } from 'zod';
 import { api, ApiClientError, getApiBase } from './api';
 import type { FestivalSet, Priority, Stage } from '../types/domain';

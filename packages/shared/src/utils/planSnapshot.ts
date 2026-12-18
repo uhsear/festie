@@ -24,6 +24,8 @@
  * `atob` (none of which are guaranteed present in the RN/Hermes runtime).
  */
 
+// Before zod: sets zod jitless so the web CSP never sees the eval probe (see zodJitless.ts).
+import '../zodJitless';
 import { z } from 'zod';
 import type { CrewMeetingPoint, Priority } from '../types';
 import { planBLine } from '../constants/copy';

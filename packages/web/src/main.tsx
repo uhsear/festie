@@ -1,70 +1,19 @@
-// Must stay first: it sets zod jitless before any schema is built (see the module header).
-import '@festie/shared/zodJitless';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import * as Sentry from '@sentry/react';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { RouterProvider } from '@tanstack/react-router';
 import { buildPersistOptions } from './lib/queryPersist';
 import { LazyMotion } from 'motion/react';
 import { router } from './router';
-import { initWebVitals } from './lib/web-vitals';
+import { startSentry } from './lib/sentry';
 import { ToastProvider } from './lib/toastContext';
 import Toast from './components/layout/Toast';
 import GlobalErrorBoundary from './components/layout/GlobalErrorBoundary';
-import { scrubSensitiveUrl } from '@festie/shared/utils';
 import './styles/globals.css';
 
-// ── Sentry initialization ───────────────────────────────────────────────
-// Mirrors the backend lib/sentry.js pattern: optional, no-op when DSN is
-// unset. Uses VITE_SENTRY_DSN (Vite exposes VITE_-prefixed env vars to
-// the client bundle).
-if (import.meta.env.VITE_SENTRY_DSN) {
-  Sentry.init({
-    dsn: import.meta.env.VITE_SENTRY_DSN,
-    environment: import.meta.env.MODE,
-    release: import.meta.env.VITE_APP_VERSION || 'dev',
-    tracesSampleRate: Number(import.meta.env.VITE_SENTRY_TRACES_RATE ?? 0.05),
-    // @sentry/react 11 replaced sendDefaultPii with dataCollection, and an unset
-    // dataCollection now collects cookies, request/response bodies and query data.
-    // This is the v10 sendDefaultPii:false baseline, matching the backend lib/sentry.ts.
-    dataCollection: {
-      userInfo: false,
-      cookies: false,
-      httpHeaders: {
-        request: { deny: ['forwarded', 'referer', '-ip', 'remote-', 'via', '-user'] },
-        response: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
-      },
-      httpBodies: [],
-      urlQueryParams: { deny: ['forwarded', 'token', '-ip', 'remote-', 'via', '-user'] },
-      genAI: { inputs: false, outputs: false },
-      databaseQueryData: false,
-      queues: false,
-      graphQL: { document: false, variables: false },
-    },
-    integrations: [Sentry.tanstackRouterBrowserTracingIntegration(router)],
-    // The password-reset token travels in the URL: keep it out of Sentry.
-    beforeSend(event) {
-      if (event.request) event.request.url = scrubSensitiveUrl(event.request.url);
-      return event;
-    },
-    beforeSendTransaction(event) {
-      if (event.request) event.request.url = scrubSensitiveUrl(event.request.url);
-      return event;
-    },
-    beforeBreadcrumb(breadcrumb) {
-      if (breadcrumb.category === 'navigation' && breadcrumb.data) {
-        breadcrumb.data.from = scrubSensitiveUrl(breadcrumb.data.from);
-        breadcrumb.data.to = scrubSensitiveUrl(breadcrumb.data.to);
-      }
-      if ((breadcrumb.category === 'fetch' || breadcrumb.category === 'xhr') && breadcrumb.data) {
-        breadcrumb.data.url = scrubSensitiveUrl(breadcrumb.data.url);
-      }
-      return breadcrumb;
-    },
-  });
-}
+// Sentry loads in its own chunk, so first paint does not carry it (see lib/sentry.ts).
+if (import.meta.env.VITE_SENTRY_DSN) startSentry(router);
 
 // Dev-only: expose zustand stores on window so smoke-test scripts and the
 // /festival-mode manual-test harness can drive state without a backend.
@@ -157,7 +106,7 @@ const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(
   <React.StrictMode>
     <GlobalErrorBoundary>
-      <LazyMotion features={() => import('motion/react').then((m) => m.domAnimation)} strict>
+      <LazyMotion features={() => import('./lib/motionFeatures').then((m) => m.default)} strict>
         <PersistQueryClientProvider
           client={queryClient}
           persistOptions={buildPersistOptions()}
@@ -179,6 +128,9 @@ root.render(
 // Backend: POST /api/v1/metrics/web-vitals (routes/client-metrics.js) records
 // into prom histogram fp_web_vitals_seconds{metric,nav}. Offline-queued in
 // localStorage (cap 50) and flushed on `online` + visibilitychange-hidden.
+// The web-vitals chunk loads at boot, off first paint; its observers replay entries recorded before they attach.
 if (import.meta.env.PROD) {
-  initWebVitals();
+  import('./lib/web-vitals')
+    .then((m) => m.initWebVitals())
+    .catch((error: unknown) => console.warn('web-vitals failed to load:', error));
 }

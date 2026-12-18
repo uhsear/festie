@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import * as Sentry from '@sentry/react';
+import { reportException } from '../../lib/sentry';
 import ErrorState from './ErrorState';
 import { describeError } from './RouteErrorBoundary';
 
@@ -19,7 +19,7 @@ export default class GlobalErrorBoundary extends Component<{ children: ReactNode
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Unhandled error:', error, info);
-    Sentry.captureException(error, { contexts: { react: { componentStack: info.componentStack } } });
+    reportException(error, { contexts: { react: { componentStack: info.componentStack } } });
   }
 
   render() {

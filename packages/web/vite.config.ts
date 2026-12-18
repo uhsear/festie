@@ -53,6 +53,9 @@ export default defineConfig({
         // into festie-shared. codeSplitting groups can turn that off.
         codeSplitting: {
           includeDependenciesRecursively: false,
+          // tags: ['$initial'] limits a group to modules the entry reaches by static import. Code that only a dynamic
+          // import reaches (the socket client, Sentry, the motion feature bundle) then stays in its own lazy chunk, and
+          // the first-paint groups no longer import back into the entry, which was a festie-shared to data to index cycle.
           groups: [
             // One chunk for @festie/shared instead of ~15 tiny shared chunks: the
             // entry needs nearly all of it, and each chunk was its own
@@ -72,7 +75,7 @@ export default defineConfig({
             // motion re-exports framer-motion, motion-dom and motion-utils. Left out, they formed a
             // separate chunk that imported ui-motion while ui-motion imported it: a cycle that threw
             // "ie is not iterable" at load and left the app on "Loading Festie…".
-            { name: 'ui-motion', test: /vaul|@radix-ui|[\\/](framer-)?motion(-dom|-utils)?[\\/]|@use-gesture/, priority: 6 },
+            { name: 'ui-motion', test: /vaul|@radix-ui|[\\/](framer-)?motion(-dom|-utils)?[\\/]|@use-gesture/, tags: ['$initial'], priority: 6 },
             { name: 'icons', test: /lucide-react/, tags: ['$initial'], priority: 5 },
             { name: 'export-tools', test: /html-to-image/, priority: 4 },
             { name: 'telemetry', test: /@sentry|web-vitals|workbox/, tags: ['$initial'], priority: 3 },

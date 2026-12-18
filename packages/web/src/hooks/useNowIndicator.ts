@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { useMediaQuery } from './useMediaQuery';
 import { useFestivalStore, useFestivalDataStore } from '@festie/shared/stores/festivalStore';
 import { nowPositionPercent, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { TimeBounds } from './useTimelineFilters';
@@ -38,7 +38,7 @@ export function useNowIndicator(timeBounds: TimeBounds | null, selectedDay: numb
   // Auto-scroll-to-now once per day switch.
   const gridRef = useRef<HTMLDivElement | null>(null);
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const scrollToNowWith = useCallback(
     (behavior: ScrollBehavior) => {

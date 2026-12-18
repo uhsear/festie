@@ -6,6 +6,8 @@
  * Pure, no globals — safe for both web and React Native.
  */
 
+// Before zod: sets zod jitless so the web CSP never sees the eval probe (see zodJitless.ts).
+import '../zodJitless';
 import { z } from 'zod';
 
 /**

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as Sentry from '@sentry/react';
@@ -255,6 +255,10 @@ describe('withContextMessage', () => {
 describe('RenderErrorBoundary', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('VITE_SENTRY_DSN', 'https://fake@sentry.io/1');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   function ThrowingChild(): React.ReactNode {
@@ -289,13 +293,16 @@ describe('RenderErrorBoundary', () => {
     expect(screen.getByRole('alert', { name: 'Something broke' })).toBeInTheDocument();
   });
 
-  it('reports the render crash to Sentry', () => {
+  it('reports the render crash to Sentry', async () => {
     render(
       <RenderErrorBoundary name="timeline">
         <ThrowingChild />
       </RenderErrorBoundary>,
     );
-    expect(Sentry.captureException).toHaveBeenCalledWith(expect.objectContaining({ message: 'Render crash' }), expect.anything());
+    // Sentry loads in its own chunk, so the report lands after the dynamic import resolves.
+    await vi.waitFor(() =>
+      expect(Sentry.captureException).toHaveBeenCalledWith(expect.objectContaining({ message: 'Render crash' }), expect.anything()),
+    );
   });
 
   it('recovers when Try again is clicked', async () => {

@@ -1,6 +1,6 @@
-import { m, useReducedMotion } from 'motion/react';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { SetStatus } from '@/hooks/useSetStatus';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 
 // R6: shared pill geometry — 9999px radius, 3px/10px padding, 12px Space Grotesk
@@ -17,7 +17,7 @@ interface LiveBadgeProps {
 export default function LiveBadge({ status, label, className }: LiveBadgeProps) {
   // Reduced motion and festival low-power mode both park the pulsing dot.
   const lowPowerMode = useFestivalModeStore((s) => s.lowPowerMode);
-  const prefersReducedMotion = useReducedMotion() || lowPowerMode;
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)') || lowPowerMode;
 
   // Live reads the `live` token group (OD-3: green, never coral). The fill and
   // the on-accent ink come from the same theme, so contrast holds in Daylight.
@@ -34,12 +34,7 @@ export default function LiveBadge({ status, label, className }: LiveBadgeProps) 
         {prefersReducedMotion ? (
           <div className="w-1.5 h-1.5 rounded-full bg-[var(--text-on-light-accent)]" aria-hidden="true" />
         ) : (
-          <m.div
-            className="w-1.5 h-1.5 rounded-full bg-[var(--text-on-light-accent)]"
-            aria-hidden="true"
-            animate={{ scale: [1, 1.5, 1], opacity: [1, 0.5, 1] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          />
+          <div className="live-dot-pulse w-1.5 h-1.5 rounded-full bg-[var(--text-on-light-accent)]" aria-hidden="true" />
         )}
         <span>{label}</span>
       </div>
@@ -54,12 +49,7 @@ export default function LiveBadge({ status, label, className }: LiveBadgeProps) 
         {prefersReducedMotion ? (
           <div className="w-1.5 h-1.5 rounded-full bg-[var(--text-on-light-accent)]" aria-hidden="true" />
         ) : (
-          <m.div
-            className="w-1.5 h-1.5 rounded-full bg-[var(--text-on-light-accent)]"
-            aria-hidden="true"
-            animate={{ scale: [1, 1.3, 1] }}
-            transition={{ duration: 1.5, repeat: Infinity }}
-          />
+          <div className="soon-dot-pulse w-1.5 h-1.5 rounded-full bg-[var(--text-on-light-accent)]" aria-hidden="true" />
         )}
         <span>{label}</span>
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { useMediaQuery } from './useMediaQuery';
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
@@ -21,15 +21,15 @@ interface AnimatedNumberOptions {
  * displayed value to `value` with a requestAnimationFrame loop (ease-out cubic,
  * no library), so totals/counts count up or down instead of hard-cutting.
  *
- * prefers-reduced-motion (via motion/react's useReducedMotion, the existing
- * reduce-motion seam in this app) snaps instantly to the final value.
+ * prefers-reduced-motion (via useMediaQuery, the reduce-motion seam of the hooks) snaps
+ * instantly to the final value.
  * Non-finite targets also snap so NaN never animates.
  */
 export function useAnimatedNumber(
   value: number,
   { duration = 500, decimals = 0, startFrom }: AnimatedNumberOptions = {},
 ): string {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const snap = prefersReducedMotion || !Number.isFinite(value);
   // The on-screen value — doubles as the tween's "from" when `value` changes.
   const shownRef = useRef(snap || startFrom === undefined ? value : startFrom);

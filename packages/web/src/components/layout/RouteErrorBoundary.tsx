@@ -1,5 +1,5 @@
 import { Component, useEffect, type ReactNode } from 'react';
-import * as Sentry from '@sentry/react';
+import { reportException } from '../../lib/sentry';
 import { useNavigate } from '@tanstack/react-router';
 import { describeError as describeErrorShared } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
@@ -97,7 +97,7 @@ export class RenderErrorBoundary extends Component<{ children: ReactNode; name: 
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error(`[${this.props.name}] render failed:`, error, info.componentStack);
-    Sentry.captureException(error, { contexts: { react: { componentStack: info.componentStack } }, tags: { boundary: this.props.name } });
+    reportException(error, { contexts: { react: { componentStack: info.componentStack } }, tags: { boundary: this.props.name } });
   }
 
   render() {
