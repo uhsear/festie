@@ -306,8 +306,10 @@ export function createExpensesStore(pool: Pool) {
       // rows are excluded — they are not real money owed and must never corrupt
       // the who-owes-whom ledger (and therefore settle-up, which derives from it).
       // `planned IS NOT TRUE` also catches legacy NULLs as actual.
-      const { rows: expenses } = await pool.query(
-        `
+      // The two reads are independent, so they run in parallel.
+      const [{ rows: expenses }, { rows: members }] = await Promise.all([
+        pool.query(
+          `
   SELECT
     ${EXPENSE_COLUMNS}
   FROM
@@ -316,11 +318,11 @@ export function createExpensesStore(pool: Pool) {
     crew_id = $1
     AND planned IS NOT TRUE
 `,
-        [crewId],
-      );
-      // Get all crew members
-      const { rows: members } = await pool.query(
-        `
+          [crewId],
+        ),
+        // Get all crew members
+        pool.query(
+          `
   SELECT
     cm.user_id,
     u.username
@@ -331,8 +333,9 @@ export function createExpensesStore(pool: Pool) {
   WHERE
     cm.crew_id = $1
 `,
-        [crewId],
-      );
+          [crewId],
+        ),
+      ]);
 
       const memberIds = members.map((m: any) => m.user_id);
       const nameMap: Record<string, string> = Object.fromEntries(members.map((m: any) => [m.user_id, m.username]));

@@ -340,7 +340,10 @@ export default function createExpenseRoutes(deps: RouteDeps) {
       try {
         const crewId = sanitizeIdentifier((req.validatedParams as Params).crewId);
 
-        const balancesCents = await stores.expenses.getBalancesCents(crewId);
+        const [balancesCents, currency] = await Promise.all([
+          stores.expenses.getBalancesCents(crewId),
+          stores.expenses.getCurrency(crewId),
+        ]);
         const settlements = simplifyDebts(balancesCents);
 
         // Attach payee payment handles (only for users who actually receive a
@@ -374,7 +377,6 @@ export default function createExpenseRoutes(deps: RouteDeps) {
           balance: b.balanceCents / 100,
         }));
 
-        const currency = await stores.expenses.getCurrency(crewId);
         return sendSuccess(res, { balances, settlements: settlementsWithHandles, currency });
       } catch (err) {
         log.error('get settlement plan failed', { error: (err as NodeJS.ErrnoException).message });

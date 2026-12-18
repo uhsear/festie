@@ -620,13 +620,16 @@ export default function createCrewRoutes(deps: RouteDeps) {
         const crewId = sanitizeIdentifier((req.validatedParams as Params).crewId, 100);
         if (!crewId) return sendError(res, 400, 'Invalid crew ID', ErrorCodes.INVALID_INPUT);
 
-        const crew = await stores.crews.getById(crewId);
+        // The three reads are independent: start them together, then check in the
+        // original order (404 before 403). A non-member's members read is discarded.
+        const [crew, membership, members] = await Promise.all([
+          stores.crews.getById(crewId),
+          stores.crews.getMember(crewId, req.user.userId),
+          stores.crews.getMembers(crewId),
+        ]);
         if (!crew) return sendError(res, 404, 'Crew not found', ErrorCodes.NOT_FOUND);
-
-        const membership = await stores.crews.getMember(crewId, req.user.userId);
         if (!membership) return sendError(res, 403, 'Not a member of this crew', ErrorCodes.FORBIDDEN);
 
-        const members = await stores.crews.getMembers(crewId);
         return sendSuccess(res, serializeCrewWithMembers(crew, members, req.user.userId));
       } catch (error) {
         log.error('crew get failed', { error: (error as NodeJS.ErrnoException).message, crewId: (req.validatedParams as Params)?.crewId });

@@ -276,6 +276,27 @@ describe('crews routes', { concurrency: 1, skip }, () => {
     assert.equal(res.status, 403);
   });
 
+  test('GET /api/v1/crews/:crewId gives a non-member no crew or member data, and 404 wins over 403', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const owner = await createMember(server, 'owner');
+    const outsider = await createMember(server, 'outsider');
+    const crew = await createCrew(server, owner.token);
+
+    const forbidden = await server.request.get(`/api/v1/crews/${crew.id}`).set('x-user-token', outsider.token);
+    assert.equal(forbidden.status, 403);
+    assert.equal(forbidden.body.error.code, 'FORBIDDEN');
+    assert.equal(forbidden.body.data, null);
+    const text = JSON.stringify(forbidden.body);
+    assert.ok(!text.includes(owner.user.id), 'no member id in the 403 body');
+    assert.ok(!text.includes(crew.name), 'no crew name in the 403 body');
+
+    const missing = await server.request.get('/api/v1/crews/crew-that-does-not-exist').set('x-user-token', outsider.token);
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.error.code, 'NOT_FOUND');
+    assert.equal(missing.body.data, null);
+  });
+
   test('GET /api/v1/crews/:crewId exposes members with userId/username/role/joinedAt', async () => {
     const server = await startServer();
     servers.push(server);

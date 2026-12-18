@@ -825,6 +825,43 @@ describe('expenses store — getBalances()', () => {
     assert.strictEqual(bob!.balance, -50);
   });
 
+  it('issues the expenses and members queries together, before either resolves', async () => {
+    const pending: Array<(value: { rows: unknown[] }) => void> = [];
+    const pool = {
+      query: mock.fn((_sql: string, _params: unknown[]) => new Promise<{ rows: unknown[] }>((resolve) => pending.push(resolve))),
+    };
+    const store = createExpensesStore(asPool(pool));
+
+    const result = store.computeBalanceCents('crew-1');
+    assert.strictEqual(pool.query.mock.callCount(), 2, 'both reads start without waiting for each other');
+    assert.ok(norm(pool.query.mock.calls[0]!.arguments[0]).includes('planned IS NOT TRUE'));
+    assert.ok(norm(pool.query.mock.calls[1]!.arguments[0]).includes('crew_members'));
+
+    // Resolve in the reverse order: each result must still land in its own variable.
+    pending[1]!({ rows: [{ user_id: 'user-1', username: 'alice' }, { user_id: 'user-2', username: 'bob' }] });
+    pending[0]!({
+      rows: [
+        {
+          id: 'e1',
+          crew_id: 'crew-1',
+          paid_by: 'user-1',
+          description: 'Dinner',
+          amount: '10.00',
+          split_with: '["user-1","user-2"]',
+          category: 'food',
+          planned: false,
+          created_at: '2026-05-01T00:00:00Z',
+        },
+      ],
+    });
+    const balances = await result;
+    assert.deepStrictEqual(
+      balances.map((b) => [b.userId, b.balanceCents]).sort(),
+      [['user-1', 500], ['user-2', -500]],
+    );
+    assert.strictEqual(balances.reduce((sum, b) => sum + b.balanceCents, 0), 0);
+  });
+
   it('makes two SQL queries: expenses then members', async () => {
     const pool = makePool([{ rows: [] }, { rows: [] }]);
     const store = createExpensesStore(asPool(pool));
