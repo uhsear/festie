@@ -76,6 +76,28 @@ describe('alsoPlaysSlots', () => {
     const blank = mk('x', '', 0, '20:00', '21:00');
     expect(alsoPlaysSlots(blank, [blank, mk('y', '', 1, '20:00', '21:00')], o)).toEqual([]);
   });
+
+  it('indexes per array: an equal copy and a changed array each give their own answer', () => {
+    const sets = [base, mk('s2', 'Act', 1, '21:00', '22:00')];
+    expect(alsoPlaysSlots(base, sets, o).map((s) => s.set.id)).toEqual(['s2']);
+    expect(alsoPlaysSlots(base, [...sets], o).map((s) => s.set.id)).toEqual(['s2']);
+    const next = [...sets, mk('s3', 'Act', 2, '21:00', '22:00')];
+    expect(alsoPlaysSlots(base, next, o).map((s) => s.set.id)).toEqual(['s2', 's3']);
+    expect(alsoPlaysSlots(base, sets, o).map((s) => s.set.id)).toEqual(['s2']);
+  });
+
+  it('keys per separator on the same array', () => {
+    const x = mk('x1', 'A x B', 0, '20:00', '21:00');
+    const sets = [x, mk('x2', 'A x B', 1, '20:00', '21:00'), mk('x3', 'A b2b B', 2, '20:00', '21:00')];
+    expect(alsoPlaysSlots(x, sets, { ...o, b2bSeparator: 'x' }).map((s) => s.set.id)).toEqual(['x2', 'x3']);
+    expect(alsoPlaysSlots(x, sets, o).map((s) => s.set.id)).toEqual(['x2']);
+    expect(alsoPlaysSlots(x, sets, { ...o, b2bSeparator: 'x' }).map((s) => s.set.id)).toEqual(['x2', 'x3']);
+  });
+
+  it('breaks ties on day and start by id, whatever the array order', () => {
+    const sets = [base, mk('b', 'Act', 1, '21:00', '22:00'), mk('a', 'Act', 1, '21:00', '22:00')];
+    expect(alsoPlaysSlots(base, sets, o).map((s) => s.set.id)).toEqual(['a', 'b']);
+  });
 });
 
 describe('catchInsteadOption', () => {
