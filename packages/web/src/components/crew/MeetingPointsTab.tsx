@@ -229,23 +229,28 @@ export default function MeetingPointsTab({
     mutationFn: (payload: MeetingPointPayload) => createMeetingPoint(crewId, payload),
     // Show the point and close the form at once; the POST answer swaps in the real row under the same key.
     onMutate: (payload) => {
-      const placeholder = insertInFlightRow<CrewMeetingPoint>(qc, 'meeting-points', crewId, (id) => ({
-        id,
-        crew_id: crewId,
-        created_by: currentUserId,
-        label: payload.label,
-        location: payload.location,
-        type: payload.type || 'during',
-        meet_at: payload.meetAt ?? null,
-        stage_reference: payload.stageReference ?? null,
-        latitude: payload.latitude ?? null,
-        longitude: payload.longitude ?? null,
-        recurs_daily: payload.recursDaily ?? false,
-        active: true,
-        created_at: new Date().toISOString(),
-      }));
       const form = { label, location, stageRef, type, meetAt, recursDaily, coords };
-      reset();
+      const placeholder = insertInFlightRow<CrewMeetingPoint>(
+        qc,
+        'meeting-points',
+        crewId,
+        (id) => ({
+          id,
+          crew_id: crewId,
+          created_by: currentUserId,
+          label: payload.label,
+          location: payload.location,
+          type: payload.type || 'during',
+          meet_at: payload.meetAt ?? null,
+          stage_reference: payload.stageReference ?? null,
+          latitude: payload.latitude ?? null,
+          longitude: payload.longitude ?? null,
+          recurs_daily: payload.recursDaily ?? false,
+          active: true,
+          created_at: new Date().toISOString(),
+        }),
+        reset,
+      );
       return { placeholder, form };
     },
     onSuccess: (result, payload, ctx) => {

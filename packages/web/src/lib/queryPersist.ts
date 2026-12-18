@@ -1,6 +1,7 @@
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
-import type { QueryClient } from '@tanstack/react-query';
+import { flushSync } from 'react-dom';
+import { notifyManager, type QueryClient } from '@tanstack/react-query';
 import { fetchMeetingPoints, useAuthStore, type CrewMeetingPoint } from '@festie/shared';
 import {
   beginInFlight,
@@ -108,16 +109,26 @@ function guardInFlightRows(qc: QueryClient): void {
   });
 }
 
-/** Show a create at once: add a placeholder row (with a client id) to the crew list and return it. */
+/**
+ * Show a create at once: add a placeholder row (with a client id) to the crew list and return it.
+ * `withRow` (closing the form) renders in the same commit as the row, not one after the other.
+ */
 export function insertInFlightRow<T extends Row>(
   qc: QueryClient,
   kind: CrewListKind,
   crewId: string,
   build: (id: string) => T,
+  withRow?: () => void,
 ): T {
   guardInFlightRows(qc);
-  const row = beginInFlight(inFlightListKey(kind, crewId), build);
-  qc.setQueryData<T[]>([kind, crewId], (old = []) => placerFor<T>(kind)(old, row));
+  let row!: T;
+  notifyManager.batch(() => {
+    row = beginInFlight(inFlightListKey(kind, crewId), build);
+    qc.setQueryData<T[]>([kind, crewId], (old = []) => placerFor<T>(kind)(old, row));
+    // The cache notifies observers from a timer, where React renders a store change before an ordinary state
+    // update. flushSync keeps the row and the form close in one commit.
+    if (withRow) notifyManager.schedule(() => flushSync(withRow));
+  });
   return row;
 }
 

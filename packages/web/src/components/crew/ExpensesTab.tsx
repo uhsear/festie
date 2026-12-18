@@ -179,8 +179,9 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     mutationFn: (payload: CreateCrewExpenseRequest) => createCrewExpense(crewId, payload),
     // Show the expense and close the form at once; the POST answer swaps in the real row under the same key.
     onMutate: (payload) => {
-      const placeholder = insertInFlightRow<RawExpense>(qc, 'expenses', crewId, (id) => expenseRow(id, payload));
-      setShowForm(false);
+      const placeholder = insertInFlightRow<RawExpense>(qc, 'expenses', crewId, (id) => expenseRow(id, payload), () =>
+        setShowForm(false),
+      );
       return { placeholder };
     },
     onSuccess: (result, payload, ctx) => {

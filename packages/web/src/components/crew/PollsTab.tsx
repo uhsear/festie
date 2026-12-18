@@ -107,20 +107,25 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
     mutationFn: (payload: { question: string; options: string[]; closesAt?: string; multiAnswer: boolean }) => createCrewPoll(crewId, payload),
     // Show the poll and close the form at once; the POST answer swaps in the real row under the same key.
     onMutate: (payload) => {
-      const placeholder = insertInFlightRow<CrewPoll>(qc, 'polls', crewId, (id) => ({
-        id,
-        crew_id: crewId,
-        created_by: currentUserId,
-        question: payload.question,
-        options: payload.options,
-        votes: [],
-        closes_at: payload.closesAt ?? null,
-        closed: false,
-        multi_answer: payload.multiAnswer,
-        created_at: new Date().toISOString(),
-      }));
       const form = { question, options, endChoice, multiAnswer, meetHint };
-      reset();
+      const placeholder = insertInFlightRow<CrewPoll>(
+        qc,
+        'polls',
+        crewId,
+        (id) => ({
+          id,
+          crew_id: crewId,
+          created_by: currentUserId,
+          question: payload.question,
+          options: payload.options,
+          votes: [],
+          closes_at: payload.closesAt ?? null,
+          closed: false,
+          multi_answer: payload.multiAnswer,
+          created_at: new Date().toISOString(),
+        }),
+        reset,
+      );
       return { placeholderId: placeholder.id, form };
     },
     onSuccess: (result, payload, ctx) => {

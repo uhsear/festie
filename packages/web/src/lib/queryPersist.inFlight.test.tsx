@@ -27,6 +27,25 @@ describe('in-flight rows in the query cache', () => {
     dropInFlightRow(qc, 'meeting-points', 'c1', placeholder.id);
   });
 
+  it('runs withRow in the notification pass that carries the row, so the form closes in the same commit', () => {
+    vi.useFakeTimers();
+    const qc = newClient();
+    qc.setQueryData(['expenses', 'c1'], [row('old')]);
+    const seen: string[][] = [];
+    const placeholder = insertInFlightRow(
+      qc,
+      'expenses',
+      'c1',
+      (id) => row(id),
+      () => seen.push(ids(qc, 'expenses')),
+    );
+    expect(seen).toEqual([]);
+    vi.runAllTimers();
+    expect(seen).toEqual([[placeholder.id, 'old']]);
+    dropInFlightRow(qc, 'expenses', 'c1', placeholder.id);
+    vi.useRealTimers();
+  });
+
   it('settles in place under the placeholder key, so the row never remounts', () => {
     const qc = newClient();
     qc.setQueryData(['expenses', 'c1'], [row('old')]);
