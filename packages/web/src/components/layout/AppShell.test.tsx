@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react';
 import { useFestivalModeStore } from '@festie/shared';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 
 // Mock all external dependencies to keep this a unit test on AppShell's
 // rendering logic. The AppShell is a thin orchestrator — we verify basic
@@ -62,15 +63,21 @@ vi.mock('./PageTransition', () => ({
 vi.mock('../features/DetailPanel', () => ({ default: () => <div data-testid="detail-panel" /> }));
 vi.mock('../features/OfflineBanner', () => ({ default: () => <div data-testid="offline-banner" /> }));
 vi.mock('../features/UpdatePrompt', () => ({ default: () => <div data-testid="update-prompt" /> }));
-vi.mock('../features/IOSInstallDrawer', () => ({ default: () => null }));
-vi.mock('../../hooks/useIOSInstall', () => ({ useIOSInstall: () => ({ shouldShow: false, dismiss: vi.fn() }) }));
+let mockIosShouldShow = false;
+vi.mock('../features/IOSInstallDrawer', () => ({ default: ({ open }: { open: boolean }) => <div data-testid="ios-install" data-open={String(open)} /> }));
+vi.mock('../../hooks/useIOSInstall', () => ({ useIOSInstall: () => ({ shouldShow: mockIosShouldShow, dismiss: vi.fn() }) }));
+const artistSheet = vi.hoisted(() => ({ loads: 0 }));
+vi.mock('../features/ArtistSheetHost', () => {
+  artistSheet.loads += 1;
+  return { default: () => <div data-testid="artist-sheet" /> };
+});
 vi.mock('../features/FestivalDayBanner', () => ({ default: () => null }));
 vi.mock('../features/ArchivedBanner', () => ({ default: () => null }));
-vi.mock('../features/SosBanner', () => ({ default: () => null }));
+vi.mock('../features/SosBanner', () => ({ default: () => <div data-testid="sos-banner" /> }));
 vi.mock('../features/NowNextStrip', () => ({ default: () => <div data-testid="now-strip" /> }));
-vi.mock('./SosDock', () => ({ default: () => null }));
+vi.mock('./SosDock', () => ({ default: () => <div data-testid="sos-dock" /> }));
 vi.mock('../features/Onboarding', () => ({ default: () => <div data-testid="onboarding" /> }));
-vi.mock('../crew/LiveLocationSharing', () => ({ default: () => null }));
+vi.mock('../crew/LiveLocationSharing', () => ({ default: () => <div data-testid="live-location" /> }));
 vi.mock('../../hooks/useRealtimeSync', () => ({ useRealtimeSync: vi.fn() }));
 vi.mock('../../hooks/usePushNotifications', () => ({ usePushNotifications: vi.fn() }));
 vi.mock('../../hooks/useScrollReset', () => ({ useScrollReset: vi.fn() }));
@@ -104,11 +111,27 @@ describe('AppShell', () => {
     vi.clearAllMocks();
     mockUser = null;
     mockDetailSet = null;
+    mockIosShouldShow = false;
+    localStorage.clear();
+    useArtistSheetStore.setState({ isOpen: false, target: null });
     mockPathname = '/cards';
     mockJoinLoader = {
       pendingJoinCode: null,
       clearPendingJoin: vi.fn(),
     };
+  });
+
+  // Keep this first: the chunk is cached for the rest of the file once any test has opened an artist.
+  it('starts the artist sheet chunk on the first press of an artist name, not before', async () => {
+    render(<AppShell />);
+    await act(async () => {});
+    expect(artistSheet.loads).toBe(0);
+    const name = document.createElement('button');
+    name.className = 'artist-name-btn';
+    document.body.append(name);
+    fireEvent.pointerDown(name);
+    await waitFor(() => expect(artistSheet.loads).toBe(1));
+    name.remove();
   });
 
   it.each(['/map', '/caught', '/rate', '/crew-plan', '/wrap', '/picks'])(
@@ -147,9 +170,9 @@ describe('AppShell', () => {
     expect(mockUseThemeSync).toHaveBeenCalled();
   });
 
-  it('shows the first-visit walkthrough on the lineup only, never over deep links', () => {
+  it('shows the first-visit walkthrough on the lineup only, never over deep links', async () => {
     const { unmount } = render(<AppShell />);
-    expect(screen.getByTestId('onboarding')).toBeInTheDocument();
+    expect(await screen.findByTestId('onboarding')).toBeInTheDocument();
     unmount();
     for (const path of ['/set/s1', '/join', '/u/ada']) {
       mockPathname = path;
@@ -310,17 +333,74 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('join-sheet')).not.toBeInTheDocument();
   });
 
-  it('renders the join-crew sheet when a ?joinCrew= code is staged', () => {
+  it('renders the join-crew sheet when a ?joinCrew= code is staged', async () => {
     mockJoinLoader.pendingJoinCode = 'abc123';
     render(<AppShell />);
-    expect(screen.getByTestId('join-sheet')).toHaveTextContent('abc123');
+    expect(await screen.findByTestId('join-sheet')).toHaveTextContent('abc123');
   });
 
-  it('renders the join-crew sheet on auth routes too (post-registration staging)', () => {
+  it('renders the join-crew sheet on auth routes too (post-registration staging)', async () => {
     mockPathname = '/register';
     mockJoinLoader.pendingJoinCode = 'abc123';
     render(<AppShell />);
-    expect(screen.getByTestId('join-sheet')).toBeInTheDocument();
+    expect(await screen.findByTestId('join-sheet')).toBeInTheDocument();
+  });
+
+  // These overlays mount only when something asks for them, so a static import would put their trees in the entry chunk.
+  it('keeps the on-demand overlays out of the entry chunk', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/components/layout/AppShell.tsx'), 'utf8');
+    for (const name of ['IOSInstallDrawer', 'Onboarding', 'JoinCrewSheet', 'ArtistSheetHost']) {
+      expect(source).not.toMatch(new RegExp(`import ${name} from`));
+      expect(source).toContain(`import('`);
+    }
+  });
+
+  it('does not load the walkthrough for a returning visitor, and shows it to a first visit', async () => {
+    localStorage.setItem('festie_onboarding_completed', 'true');
+    const returning = render(<AppShell />);
+    await act(async () => {});
+    expect(screen.queryByTestId('onboarding')).not.toBeInTheDocument();
+    returning.unmount();
+    localStorage.clear();
+    render(<AppShell />);
+    expect(await screen.findByTestId('onboarding')).toBeInTheDocument();
+  });
+
+  it('mounts the iOS install sheet only once it is due', async () => {
+    const idle = render(<AppShell />);
+    await act(async () => {});
+    expect(screen.queryByTestId('ios-install')).not.toBeInTheDocument();
+    idle.unmount();
+    mockIosShouldShow = true;
+    render(<AppShell />);
+    expect(await screen.findByTestId('ios-install')).toHaveAttribute('data-open', 'true');
+  });
+
+  it('mounts the artist sheet host when an artist is opened, and keeps it for the exit animation', async () => {
+    const { rerender } = render(<AppShell />);
+    await act(async () => {});
+    expect(screen.queryByTestId('artist-sheet')).not.toBeInTheDocument();
+    act(() => useArtistSheetStore.setState({ isOpen: true }));
+    expect(await screen.findByTestId('artist-sheet')).toBeInTheDocument();
+    act(() => useArtistSheetStore.setState({ isOpen: false }));
+    rerender(<AppShell />);
+    expect(screen.getByTestId('artist-sheet')).toBeInTheDocument();
+  });
+
+  // The owner decided SOS sends at once, so a signed-in user has the banner, dock and live-share host on the first render.
+  it('puts SOS and live location in the first render for a signed-in user', () => {
+    mockUser = { id: 'u1', username: 'asir' };
+    render(<AppShell />);
+    expect(screen.getByTestId('sos-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('sos-dock')).toBeInTheDocument();
+    expect(screen.getByTestId('live-location')).toBeInTheDocument();
+  });
+
+  it('leaves SOS and live location out for a guest, who has no crew', () => {
+    render(<AppShell />);
+    expect(screen.queryByTestId('sos-banner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sos-dock')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('live-location')).not.toBeInTheDocument();
   });
 });
 

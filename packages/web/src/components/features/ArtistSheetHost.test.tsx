@@ -1,0 +1,53 @@
+import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { artistTargetFromName } from '@festie/shared/utils/artistSheet';
+import ArtistSheetHost from './ArtistSheetHost';
+
+// jsdom has no pointer capture; vaul calls it on pointerdown inside the sheet.
+beforeAll(() => {
+  HTMLElement.prototype.setPointerCapture = vi.fn();
+  HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
+// jsdom 31 applies vaul's exit animations but never fires animationend, so Radix keeps them mounted.
+const finishExit = () =>
+  document.querySelectorAll('[data-state="closed"]').forEach((el) => {
+    const end = Object.assign(new Event('animationend', { bubbles: true }), { animationName: getComputedStyle(el).animationName });
+    act(() => void el.dispatchEvent(end));
+  });
+
+describe('ArtistSheetHost', () => {
+  it('renders nothing until an artist is opened', () => {
+    useArtistSheetStore.setState({ isOpen: false, target: null });
+    render(<ArtistSheetHost />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens on the store, plays the exit when closed, and gives focus back to the control that opened it', async () => {
+    const user = userEvent.setup();
+    useArtistSheetStore.setState({ isOpen: false, target: null });
+    render(
+      <>
+        <button type="button" onClick={() => useArtistSheetStore.getState().open(artistTargetFromName('Ada Lovelace'))}>
+          Ada
+        </button>
+        <ArtistSheetHost />
+      </>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Ada' }));
+    expect(await screen.findByRole('dialog', { name: 'Ada Lovelace' })).toHaveAttribute('data-state', 'open');
+
+    await user.keyboard('{Escape}');
+    // Still in the tree, content intact: the exit animation is playing.
+    expect(useArtistSheetStore.getState().isOpen).toBe(false);
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed');
+    expect(screen.getByText('Ada Lovelace', { selector: 'span' })).toBeInTheDocument();
+    await waitFor(() => {
+      finishExit();
+      expect(screen.getByRole('button', { name: 'Ada' })).toHaveFocus();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

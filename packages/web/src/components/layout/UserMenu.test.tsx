@@ -17,7 +17,8 @@ describe('UserMenu sign out', () => {
     fireEvent.click(screen.getByTestId('profile-badge'));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(logout).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole('dialog');
+    // The confirm dialog is its own chunk; the first import compiles it, which is slow on a loaded CI runner.
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' }).find((b) => dialog.contains(b))!);
     expect(logout).toHaveBeenCalledTimes(1);
   });

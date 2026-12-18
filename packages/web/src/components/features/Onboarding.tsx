@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { X, Users, Bell, Check, ChevronRight } from 'lucide-react';
 import { ONBOARDING_SLIDES_SHARED } from '@festie/shared';
@@ -20,24 +20,7 @@ import IconButton from '../ui/IconButton';
 import { useKeyboardTrap } from '../../hooks/useKeyboardTrap';
 import { cn } from '../../lib/utils';
 import { readPendingInviteCode } from '../auth/invite';
-
-const STORAGE_KEY = 'festie_onboarding_completed';
-
-function isOnboardingCompleted(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-function markOnboardingCompleted(): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, 'true');
-  } catch {
-    // localStorage unavailable — silently ignore
-  }
-}
+import { isOnboardingCompleted, markOnboardingCompleted } from './onboardingStorage';
 
 interface OnboardingProps {
   /**
@@ -74,7 +57,12 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
   const { toastError } = useToast();
   const steps = getIntroSteps(festivals.length);
   const [stepKey, setStepKey] = useState<IntroStepKey>('plan');
-  const { choices, defaultId } = introFestivalChoices(festivals, currentFestival?.id ?? null);
+  // Only the festival step shows these, so skip the sort and date math while the walkthrough is hidden.
+  const currentFestivalId = currentFestival?.id ?? null;
+  const { choices, defaultId } = useMemo(
+    () => (visible ? introFestivalChoices(festivals, currentFestivalId) : { choices: [], defaultId: null }),
+    [visible, festivals, currentFestivalId],
+  );
   const [pickedId, setPickedId] = useState<string | null>(null);
   const selectedId = pickedId ?? defaultId;
   const cardRef = useRef<HTMLDivElement>(null);

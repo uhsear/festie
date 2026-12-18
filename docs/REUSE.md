@@ -278,7 +278,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `ConfirmDialog` | `packages/web/src/components/ui/ConfirmDialog.tsx` | Styled confirm (replaces window.confirm) built on Dialog. | `packages/web/src/components/crew/CrewInviteBar.tsx:185` |
 | `PromptDialog` | `packages/web/src/components/ui/PromptDialog.tsx` | Single text-input prompt dialog built on Dialog. | `packages/web/src/components/admin/AdminUsers.tsx:466` |
 | `Sheet` | `packages/web/src/components/ui/Sheet.tsx` | vaul bottom sheet with drag-dismiss, modal or non-modal, icon, focus return. | `packages/web/src/components/features/PendingSyncSheet.tsx:112` |
-| `useReturnFocus / useKeyboardTrap` | `packages/web/src/hooks/useReturnFocus.ts, packages/web/src/hooks/useKeyboardTrap.ts` | Restore focus after a Radix dialog; trap focus and Escape for a custom overlay. | `packages/web/src/components/features/Onboarding.tsx:97` |
+| `useReturnFocus / useKeyboardTrap` | `packages/web/src/hooks/useReturnFocus.ts, packages/web/src/hooks/useKeyboardTrap.ts` | Restore focus after a Radix dialog; trap focus and Escape for a custom overlay. | `packages/web/src/components/features/Onboarding.tsx:85` |
 
 ## Show a toast or undo
 
@@ -295,6 +295,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `cn` | `packages/web/src/lib/utils.ts:3` | tailwind-merge class helper used by all ui/ components. | `packages/web/src/components/ui/Switch.tsx:1` |
+| `createLazyMount` | `packages/web/src/lib/lazyMount.ts` | Loads an overlay's chunk the first time it is wanted, then keeps it mounted so its exit animation and focus return still run. Use it in place of React.lazy, which holds a cached chunk back about 300 ms. `prefetch` warms the chunk on pointerdown. | `packages/web/src/components/layout/AppShell.tsx` |
 | `downloadExport` | `packages/web/src/lib/downloadExport.ts` | Saves the account export JSON. | `packages/web/src/components/account/DataExportSection.tsx:6` |
 | `ScrollRow / useScrollFade` | `packages/web/src/components/ui/ScrollRow.tsx` | Horizontal chip row that scrolls when it overflows. It shows an edge fade and a chevron on each side with hidden chips, and scrolls the pressed chip into view. | `packages/web/src/components/layout/SubHeader.tsx` |
 

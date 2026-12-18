@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const h = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -174,5 +174,43 @@ describe('JoinCrewSheet', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('Crew is full');
     expect(h.navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('JoinCrewSheet open and close', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.storeError = null;
+    h.preview = { status: 'ready', preview: preview() };
+  });
+
+  it('renders nothing while no code is staged, opens when one arrives, and keeps the exit running when it clears', async () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Join with code';
+    document.body.append(opener);
+    const { rerender } = render(<JoinCrewSheet code={null} onClose={vi.fn()} returnFocusTo={() => opener} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    rerender(<JoinCrewSheet code="ABC123" onClose={vi.fn()} returnFocusTo={() => opener} />);
+    expect(await screen.findByRole('dialog', { name: 'Bass Gang' })).toHaveAttribute('data-state', 'open');
+
+    rerender(<JoinCrewSheet code={null} onClose={vi.fn()} returnFocusTo={() => opener} />);
+    // Cleared but not yet unmounted: the exit animation is playing.
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed');
+    await waitFor(() => {
+      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
+        const end = Object.assign(new Event('animationend', { bubbles: true }), { animationName: getComputedStyle(el).animationName });
+        act(() => void el.dispatchEvent(end));
+      });
+      expect(opener).toHaveFocus();
+    });
+    opener.remove();
+  });
+
+  it('closes through onClose from Not now', () => {
+    const onClose = vi.fn();
+    render(<JoinCrewSheet code="ABC123" onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

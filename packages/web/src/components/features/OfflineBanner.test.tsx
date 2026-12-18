@@ -273,7 +273,8 @@ describe('OfflineBanner', () => {
     setStoreState({ failedSync: [failedItem({ label: 'Add meeting point' })] });
     render(<OfflineBanner />);
     await user.click(screen.getByText('Review'));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    // The sheet is its own chunk; the first import compiles it, which is slow on a loaded CI runner.
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText('Add meeting point')).toBeInTheDocument();
   });
 });
