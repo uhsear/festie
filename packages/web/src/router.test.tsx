@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
-import { prefetchMainRoutes, router } from './router';
+import { holdChunkErrorWhileLeaving, prefetchMainRoutes, router } from './router';
 
 // The register chunk stays "downloading" until a test opens the gate.
 const gate = vi.hoisted(() => {
@@ -231,5 +231,61 @@ describe('sign-in page footer', () => {
     });
     expect(screen.getByTestId('register-page')).toBeInTheDocument();
     expect(screen.queryByRole('contentinfo', { name: 'Legal and help' })).not.toBeInTheDocument();
+  });
+});
+
+describe('holdChunkErrorWhileLeaving', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const chunkError = () => new TypeError('error loading dynamically imported module: /assets/cards.js');
+  // A chunk request the test fails by hand, as Firefox does when a navigation starts.
+  function pendingChunk() {
+    let fail!: () => void;
+    const importer = () => new Promise<never>((_, reject) => (fail = () => reject(chunkError())));
+    return { importer, fail: () => fail() };
+  }
+
+  it('rejects at once when the page is not leaving', async () => {
+    const chunk = pendingChunk();
+    const settled = vi.fn();
+    holdChunkErrorWhileLeaving(chunk.importer)().catch(settled);
+    chunk.fail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toHaveBeenCalledWith(expect.any(TypeError));
+  });
+
+  // Firefox cancels the chunk request when a navigation starts; rejecting then made TanStack reload over that navigation.
+  it('holds a chunk error that arrives while the page is leaving, then rejects if the page stayed', async () => {
+    const chunk = pendingChunk();
+    const settled = vi.fn();
+    holdChunkErrorWhileLeaving(chunk.importer)().catch(settled);
+    window.dispatchEvent(new Event('beforeunload'));
+    chunk.fail();
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(settled).toHaveBeenCalledWith(expect.any(TypeError));
+  });
+
+  it('does not hold a later load for a navigation that an earlier load saw', async () => {
+    const first = pendingChunk();
+    holdChunkErrorWhileLeaving(first.importer)().catch(() => {});
+    window.dispatchEvent(new Event('beforeunload'));
+    first.fail();
+    await vi.advanceTimersByTimeAsync(10_000);
+    const second = pendingChunk();
+    const settled = vi.fn();
+    holdChunkErrorWhileLeaving(second.importer)().catch(settled);
+    second.fail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toHaveBeenCalledWith(expect.any(TypeError));
+  });
+
+  it('passes a loaded chunk through and stops listening for beforeunload', async () => {
+    const remove = vi.spyOn(window, 'removeEventListener');
+    await expect(holdChunkErrorWhileLeaving(() => Promise.resolve({ default: 1 }))()).resolves.toEqual({ default: 1 });
+    expect(remove).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+    remove.mockRestore();
   });
 });
