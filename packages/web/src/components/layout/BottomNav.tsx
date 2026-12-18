@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { Map as MapIcon } from 'lucide-react';
 import { useAuthStore } from '@festie/shared';
-import { APP_SECTIONS, badgeA11yLabel, type AppSectionKey } from '@festie/shared/utils';
+import { APP_SECTIONS, type AppSectionKey } from '@festie/shared/utils';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
@@ -10,6 +10,7 @@ import { SECTION_HREF, activeSection } from './sections';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
 import CountBadge from '../ui/CountBadge';
+import { crewTabName } from './crewTabName';
 
 // Per-tab chunk prefetchers. Called from onPointerDown so the tap-up navigation
 // happens with the chunk already loaded — no chunk-load pause that made the
@@ -116,13 +117,25 @@ export default function BottomNav() {
           const label = isGuestTab ? GUEST_PROMPT_COPY.signIn : section.label;
           const active = current === section.key;
           const badged = section.key === 'crew' && badge.label !== null;
+          const tabLabel = (
+            <span
+              className={cn(
+                'max-w-full overflow-hidden text-ellipsis whitespace-nowrap',
+                'max-[359px]:hidden',
+                '[@media(max-height:480px)_and_(orientation:landscape)]:hidden',
+                badged && 'order-2',
+              )}
+            >
+              {label}
+            </span>
+          );
           return (
             <Link
               key={section.key}
               to={isGuestTab ? '/login' : href}
               search={isGuestTab ? { next: location.pathname === '/p' ? '/p' : location.href } : undefined}
               aria-current={active ? 'page' : undefined}
-              aria-label={badged ? badgeA11yLabel(label, badge) : label}
+              aria-label={badged ? crewTabName(label, badge.label) : label}
               className={cn(
                 'flex flex-col items-center gap-1 px-3 py-2',
                 'bg-transparent text-text-muted type-micro no-underline',
@@ -139,23 +152,28 @@ export default function BottomNav() {
               onPointerEnter={() => prefetchers[href]?.().catch(() => {})}
               onPointerDown={() => prefetchers[href]?.().catch(() => {})}
             >
+              {/* A badged tab puts the label first in the DOM and the icon above it with `order`, so the visible
+                  text reads "Crew 3" in order for Label in Name (the aria-label starts with "Crew, 3"). */}
               {badged ? (
-                <span className="relative inline-flex">
-                  {SECTION_ICON[section.key]}
-                  {badge.label === '' ? (
-                    <span aria-hidden="true" className="absolute -top-1 -right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
-                  ) : (
-                    <CountBadge aria-hidden="true" className="absolute -top-1 -right-2">
-                      {badge.label}
-                    </CountBadge>
-                  )}
-                </span>
+                <>
+                  {tabLabel}{' '}
+                  <span className="relative inline-flex order-1">
+                    {SECTION_ICON[section.key]}
+                    {badge.label === '' ? (
+                      <span aria-hidden="true" className="absolute -top-1 -right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
+                    ) : (
+                      <CountBadge aria-hidden="true" className="absolute -top-1 -right-2">
+                        {badge.label}
+                      </CountBadge>
+                    )}
+                  </span>
+                </>
               ) : (
-                SECTION_ICON[section.key]
+                <>
+                  {SECTION_ICON[section.key]}
+                  {tabLabel}
+                </>
               )}
-              <span className={cn('max-w-full overflow-hidden text-ellipsis whitespace-nowrap', 'max-[359px]:hidden', '[@media(max-height:480px)_and_(orientation:landscape)]:hidden')}>
-                {label}
-              </span>
             </Link>
           );
         })}

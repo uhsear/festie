@@ -73,6 +73,14 @@ describe('BottomNav', () => {
     expect(screen.getByLabelText('Crew, 2 new')).toHaveTextContent('2');
   });
 
+  it('keeps the visible text (label, then count) inside the Crew tab name', () => {
+    mockUser = { id: 'u1', username: 'alice' };
+    mockBadge.value = { count: 12, dot: false, label: '9+' };
+    render(<BottomNav />);
+    const link = screen.getByRole('link', { name: 'Crew, 9+ new' });
+    expect(link.textContent).toBe('Crew 9+');
+  });
+
   it('shows a dot on the Crew tab when only the balance changed', () => {
     mockUser = { id: 'u1', username: 'alice' };
     mockBadge.value = { count: 0, dot: true, label: '' };

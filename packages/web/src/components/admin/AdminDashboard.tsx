@@ -102,7 +102,7 @@ export default function AdminDashboard() {
             <button
               key={card.key}
               type="button"
-              aria-label={`${card.value} ${card.label}. Open ${card.target}.`}
+              aria-describedby={`admin-stat-open-${card.key}`}
               onClick={() => setAdminSearch({ tab: card.target })}
               className="text-left bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 min-h-11 hover:bg-bg-card/80 transition-colors"
             >
@@ -112,6 +112,9 @@ export default function AdminDashboard() {
               <div className="text-3xl font-bold text-text-primary">{card.value}</div>
               <div className="text-sm text-text-primary mt-1">{card.label}</div>
               <div className="text-xs text-text-muted">{card.hint}</div>
+              <span id={`admin-stat-open-${card.key}`} hidden>
+                Open {card.target}.
+              </span>
             </button>
           ))}
         </div>
