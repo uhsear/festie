@@ -8,6 +8,7 @@ import path from 'path';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import type { Plugin } from 'vite';
 import { LAZY_ONLY_SHARED, SHARED_SIDE_EFFECT_FREE } from './chunking';
 import { adminOnlyUrls } from './swPrecache';
 
@@ -22,6 +23,29 @@ function buildId(): string {
   }
 }
 
+// P-30: maplibre-gl.mjs and maplibre-gl-worker.mjs both import maplibre-gl-shared.mjs. The main build and the
+// ?worker&url build each bundled their own copy (117 KB gz twice). Emit the file once, untouched, and make both
+// builds import it by URL: the browser fetches it once, and the module worker reads it from the HTTP cache.
+// The name ends in .js so the service worker glob still precaches it. Needs base '/'.
+const MAPLIBRE_SHARED_SRC = path.resolve(__dirname, 'node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs');
+const maplibreSharedSource = readFileSync(MAPLIBRE_SHARED_SRC);
+const MAPLIBRE_SHARED_FILE = `assets/maplibre-gl-shared-${createHash('sha256').update(maplibreSharedSource).digest('base64url').slice(0, 8)}.js`;
+function maplibreSharedOnce(emit: boolean): Plugin {
+  return {
+    name: 'festie:maplibre-shared-once',
+    enforce: 'pre',
+    apply: 'build', // the dev server pre-bundles maplibre-gl, so it needs no emitted file
+    resolveId(source, importer) {
+      if (!importer || !/maplibre-gl-shared\.mjs$/.test(source)) return null;
+      if (!/[\\/]maplibre-gl[\\/]dist[\\/]maplibre-gl(-worker)?\.mjs$/.test(importer)) return null;
+      return { id: `/${MAPLIBRE_SHARED_FILE}`, external: true };
+    },
+    generateBundle() {
+      if (emit) this.emitFile({ type: 'asset', fileName: MAPLIBRE_SHARED_FILE, source: maplibreSharedSource });
+    },
+  };
+}
+
 const SHARED_SRC = /[\\/]packages[\\/]shared[\\/]src[\\/]/;
 
 // Android long-press shortcut menu: without icons it shows generic glyphs.
@@ -31,9 +55,15 @@ export default defineConfig({
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(buildId()),
   },
+  worker: { format: 'es', plugins: () => [maplibreSharedOnce(false)] },
   build: {
     chunkSizeWarningLimit: 600,
     target: 'es2022',
+    modulePreload: {
+      // The engine imports the shared file by URL, which Vite's preload list cannot see. Without this the browser
+      // finds it only after the engine chunk arrives, one round trip later.
+      resolveDependencies: (filename, deps) => (/^assets\/maplibre-gl-[\w-]+\.js$/.test(filename) && !deps.includes(MAPLIBRE_SHARED_FILE) ? [...deps, MAPLIBRE_SHARED_FILE] : deps),
+    },
     cssCodeSplit: true,
     // Hidden maps exist only for the deploy build (scripts/deploy/deploy.py sets FESTIE_WEB_SOURCEMAPS=1),
     // which uploads them with scripts/ci/sentry-sourcemaps.mjs and then deletes them from dist/. The token
@@ -79,16 +109,13 @@ export default defineConfig({
             { name: 'icons', test: /lucide-react/, tags: ['$initial'], priority: 5 },
             { name: 'export-tools', test: /html-to-image/, priority: 4 },
             { name: 'telemetry', test: /@sentry|web-vitals|workbox/, tags: ['$initial'], priority: 3 },
-            // maplibre-gl.mjs and maplibre-gl-shared.mjs are separate ES modules; one
-            // merged chunk was 263 KB gzip, over the 250 KB per-file budget. Split, they
-            // download in parallel, and only when a map mounts (CrewMap imports lazily).
-            { name: 'maplibre-shared', test: /maplibre-gl-shared/, priority: 2 },
           ],
         },
       },
     },
   },
   plugins: [
+    maplibreSharedOnce(true),
     react(),
     tailwindcss(),
     process.env.ANALYZE && visualizer({ open: true, gzipSize: true, brotliSize: true }),
