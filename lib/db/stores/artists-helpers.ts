@@ -300,13 +300,17 @@ export async function artistUses(db: { query: Pool['query'] }, artistIds: string
     f.name,
     f.published_at IS NOT NULL AS published,
     f.deleted_at IS NOT NULL AS deleted,
-    (SELECT MIN(d.date) FROM festival_days d WHERE d.festival_id = f.id AND d.date <> '') AS "firstDate",
-    (SELECT MAX(d.date) FROM festival_days d WHERE d.festival_id = f.id AND d.date <> '') AS "lastDate",
+    d."firstDate",
+    d."lastDate",
     f.time_zone AS "timeZone",
     f.organization_id AS "organizationId"
   FROM (${ELEMENT_IDS_OF_SETS} UNION ${ELEMENT_IDS_OF_LINEUPS}) u
   JOIN festivals f ON f.id = u.festival_id
-  ORDER BY "firstDate" DESC NULLS LAST, f.id
+  LEFT JOIN LATERAL (
+    SELECT MIN(dd.date) AS "firstDate", MAX(dd.date) AS "lastDate"
+    FROM festival_days dd WHERE dd.festival_id = f.id AND dd.date <> ''
+  ) d ON true
+  ORDER BY d."firstDate" DESC NULLS LAST, f.id
 `,
     [artistIds],
   );
