@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View, Text } from 'react-native';
 import * as Sentry from '@sentry/react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,7 @@ import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useNow } from '../hooks/useNow';
 import { SOS_MAP_HREF } from '../lib/dayOfRoutes';
+import { startForegroundPoll } from '../lib/foregroundPoll';
 import { festivalForCrew } from '../lib/crewFestival';
 import Button from './Button';
 import AppPressable from './AppPressable';
@@ -126,13 +127,14 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
     );
   };
 
-  useEffect(() => {
-    if (!crewId) return;
-    fetchFeed();
-    const intervalMs = lowPowerMode ? 120_000 : 30_000;
-    const interval = setInterval(fetchFeed, intervalMs);
-    return () => clearInterval(interval);
-  }, [crewId, fetchFeed, lowPowerMode]);
+  // The Crew tab stays mounted while another tab shows, so poll only while this screen is focused
+  // and the app is foregrounded. Focus and AppState 'active' both fetch once, so the feed catches up.
+  useFocusEffect(
+    useCallback(() => {
+      if (!crewId) return undefined;
+      return startForegroundPoll(fetchFeed, lowPowerMode ? 120_000 : 30_000);
+    }, [crewId, fetchFeed, lowPowerMode]),
+  );
 
   // Collapse back to the short view whenever the crew changes, so switching
   // crews never strands the feed in a stale expanded state. Render-time

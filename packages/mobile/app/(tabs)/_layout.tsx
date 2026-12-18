@@ -108,8 +108,9 @@ export default function TabLayout() {
       >
         {APP_SECTIONS.map(({ key, label }) => {
           const route = TAB_ROUTES[key];
+          // The navigation theme's default content background is near-white: it flashed before a screen painted (guest More tab).
           return (
-            <NativeTabs.Trigger key={key} name={route.name}>
+            <NativeTabs.Trigger key={key} name={route.name} contentStyle={{ backgroundColor: colors.bg.primary }}>
               <NativeTabs.Trigger.Icon sf={route.sf} md={route.md} />
               <NativeTabs.Trigger.Label>
                 {key === 'more' && !user ? GUEST_PROMPT_COPY.signIn : label}
