@@ -6,14 +6,13 @@
   var connection = navigator.connection;
   if (connection && (connection.saveData || connection.effectiveType === 'slow-2g' || connection.effectiveType === '2g')) return;
   var script = document.currentScript;
-  var hrefs = ((script && script.getAttribute('data-warm')) || '').split(' ').filter(function (href) {
-    // Same-origin script paths only, whatever the attribute holds.
-    return /^\/(?!\/)[\w.\/-]+\.js$/.test(href);
-  });
+  var hrefs = ((script && script.getAttribute('data-warm')) || '').split(' ').filter(Boolean);
   if (!hrefs.length) return;
 
   function preload() {
     hrefs.forEach(function (href) {
+      // Same-origin script paths only, whatever the attribute holds.
+      if (!/^\/(?!\/)[\w.\/-]+\.js$/.test(href)) return;
       var link = document.createElement('link');
       link.rel = 'modulepreload';
       // Anonymous, to match the crossorigin script tags of the app shell; otherwise the cache entry is not reused.
