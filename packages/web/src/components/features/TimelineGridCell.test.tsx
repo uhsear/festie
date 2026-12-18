@@ -17,7 +17,7 @@ function renderCell(
   topSlot: number,
   spanSlots: number,
   myPick: 'want-to-see' | null = null,
-  extra: { clash?: ClashMark; compact?: boolean; tabbable?: boolean; canPick?: boolean; crew?: GridCrewAvatars } = {},
+  extra: { clash?: ClashMark; compact?: boolean; tabbable?: boolean; canPick?: boolean; crew?: GridCrewAvatars; columnIndex?: number } = {},
 ) {
   const onNavKey = vi.fn();
   const { container } = render(
@@ -25,7 +25,7 @@ function renderCell(
       set={makeSet(id)}
       stageName="Main"
       stageColor="#ff3366"
-      columnIndex={0}
+      columnIndex={extra.columnIndex ?? 0}
       topSlot={topSlot}
       spanSlots={spanSlots}
       rowHeight={ROW_HEIGHT}
@@ -381,5 +381,20 @@ describe('TimelineGridCell tap target and focus ring', () => {
   it('draws the open button focus ring inside the clipped tile', () => {
     const open = renderCell('s3', 0, 4).querySelector('[data-open]')!;
     expect(open.className).toContain('focus-visible:outline-offset-[-2px]');
+  });
+});
+
+describe('TimelineGridCell entrance animation', () => {
+  const entering = (el: HTMLElement) => el.className.includes('animate-[timeline-set-enter');
+
+  it('animates a block on the first screen in one of the first eight columns', () => {
+    expect(entering(renderCell('top', 0, 4))).toBe(true);
+  });
+
+  it('skips the entrance for a block below the first screen and for a ninth column', () => {
+    const below = renderCell('below', 40, 4);
+    expect(entering(below)).toBe(false);
+    expect(below.className).not.toContain('animation-delay');
+    expect(entering(renderCell('far-column', 0, 4, null, { columnIndex: 8 }))).toBe(false);
   });
 });

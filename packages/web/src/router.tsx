@@ -96,6 +96,29 @@ const MinimalFallback = () => (
   </div>
 );
 
+// A phone's sign-in <main> holds the form and the guest footer, and the breathing circle behind them is centred on it. A
+// fallback shorter than the page resizes <main> on the swap and the circle jumps, so the register fallback holds the
+// page's height (1243 px form + 76 px footer, measured at 412 px wide) and parks the spinner where the brand lands.
+// From lg the page is centred in the viewport, so the fallback keeps the centred spinner.
+const RegisterFallback = () => (
+  <div
+    className="flex flex-1 items-start justify-center w-full min-h-[1319px] lg:items-center lg:min-h-[40vh]"
+    aria-busy="true"
+    role="status"
+    aria-live="polite"
+  >
+    <Loader className="w-8 h-8 animate-spin text-accent-aqua motion-reduce:animate-none" aria-hidden="true" />
+    <span className="sr-only">Loading…</span>
+  </div>
+);
+
+// The skeleton fills the page area, so the guest footer sits at the bottom, where the loaded page (also flex-1) keeps it.
+const FestivalModeFallback = () => (
+  <div className="flex flex-1 flex-col">
+    <FestivalModeSkeleton />
+  </div>
+);
+
 // Single-column pages (Rate, Caught, Inbox, Compare, Friend picks, Plan snapshot).
 const SingleColumnFallback = () => (
   <SkeletonGroup className="max-w-[560px] mx-auto w-full space-y-3 py-4">
@@ -128,7 +151,7 @@ const PicksView = withSkeleton(picksLazy, PicksSkeleton);
 const CrewView = withSkeleton(crewLazy, CrewSkeleton);
 const CrewPlanView = withSkeleton(lazyRouteComponent(loadCrewPlan), CrewPlanSkeleton);
 const GridView = withSkeleton(gridLazy, TimelineSkeleton);
-const FestivalModeView = withSkeleton(festivalModeLazy, FestivalModeSkeleton);
+const FestivalModeView = withSkeleton(festivalModeLazy, FestivalModeFallback);
 const WrapView = withSkeleton(wrapLazy, WrapSkeleton);
 const RateView = withSkeleton(lazyRouteComponent(loadRate), SingleColumnFallback);
 const CaughtView = withSkeleton(lazyRouteComponent(loadCaught), SingleColumnFallback);
@@ -142,7 +165,7 @@ const MapView = withSkeleton(lazyRouteComponent(loadMap), MapFallback);
 const AdminPanel = withSkeleton(lazyRouteComponent(loadAdmin), MinimalFallback);
 const ManagePage = withSkeleton(lazyRouteComponent(loadManage), MinimalFallback);
 const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback, { guestFooter: true });
-const RegisterPage = withSkeleton(lazyRouteComponent(loadRegister), MinimalFallback, { guestFooter: true });
+const RegisterPage = withSkeleton(lazyRouteComponent(loadRegister), RegisterFallback, { guestFooter: true });
 const FinishSignupPage = withSkeleton(lazyRouteComponent(loadFinishSignup), MinimalFallback, { guestFooter: true });
 const LoginDiscordPage = withSkeleton(lazyRouteComponent(loadLoginDiscord), MinimalFallback, { guestFooter: true });
 const DiscordSigninPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordSigninPage'), MinimalFallback, { guestFooter: true });
@@ -329,6 +352,7 @@ const registerRoute = new Route({
   getParentRoute: () => rootRoute,
   path: '/register',
   component: RegisterPage,
+  pendingComponent: RegisterFallback,
   validateSearch: (s: Record<string, unknown>): { next?: string } => {
     return { next: safeReturnPath(s.next) ?? undefined };
   },
