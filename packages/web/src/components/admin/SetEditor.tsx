@@ -6,7 +6,7 @@ import IconButton from '../ui/IconButton';
 import { fieldBase } from '../ui/fieldStyles';
 import { cn } from '../../lib/utils';
 import { X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { useCanMatchArtists } from './festivalModeContext';
@@ -45,15 +45,16 @@ interface SetEditorProps {
   dayLabel?: string;
   stages: Stage[];
   separator?: string;
-  onSetArtists: (artists: Artist[]) => void;
+  /** Handlers take the set id last, so a parent can pass one stable function to every row. */
+  onSetArtists: (artists: Artist[], setId: string) => void;
   /** Picks and reminders for this set; absent when it has neither. */
   engagement?: { picks: number; reminders: number };
   /** True once engagement has loaded for the festival. */
   showEngagement?: boolean;
-  onField: (field: string, value: string | null) => void;
-  onRemove: () => void;
+  onField: (field: string, value: string | null, setId: string) => void;
+  onRemove: (setId: string) => void;
   selected?: boolean;
-  onToggleSelect?: () => void;
+  onToggleSelect?: (setId: string) => void;
   issues?: string[];
   /** Fields (target.field) the issues name, so the matching input gets aria-invalid. */
   issueFields?: string[];
@@ -71,8 +72,12 @@ interface SetEditorProps {
  */
 const FIELD_LABEL = 'flex flex-col gap-1 min-w-0';
 const FIELD_CAPTION = 'text-xs text-text-muted md:sr-only';
+// Off-screen rows skip style and layout until they scroll in. The clip margin keeps a focus ring at the row edge visible,
+// so browsers without overflow-clip-margin keep full rendering.
+const ROW_CV =
+  'supports-[overflow-clip-margin:8px]:[content-visibility:auto] supports-[overflow-clip-margin:8px]:[contain-intrinsic-size:auto_9.5rem] supports-[overflow-clip-margin:8px]:[overflow-clip-margin:8px]';
 
-export default function SetEditor({
+function SetEditor({
   set: s,
   dayLabel,
   stages,
@@ -104,7 +109,7 @@ export default function SetEditor({
   const changeDrafts = (next: string[], nextOrigin = origin) => {
     setDrafts(next);
     setOrigin(nextOrigin);
-    onSetArtists(withArtistNames(nextOrigin, next));
+    onSetArtists(withArtistNames(nextOrigin, next), s.id);
   };
 
   const linkCandidate = (index: number, c: ArtistCandidate) => {
@@ -149,7 +154,7 @@ export default function SetEditor({
     <div
       data-issue-key={`set:${s.id}`}
       data-issue={issues.length > 0 ? 'true' : undefined}
-      className={`grid grid-cols-2 gap-2 rounded-xl border border-glass-border p-3 md:grid-cols-[auto_1fr_140px_7.5rem_7.5rem_auto] md:rounded-none md:border-0 md:p-0 ${
+      className={`${ROW_CV} grid grid-cols-2 gap-2 rounded-xl border border-glass-border p-3 md:grid-cols-[auto_1fr_140px_7.5rem_7.5rem_auto] md:rounded-none md:border-0 md:p-0 ${
         status ? 'border-l-2 border-l-accent-aqua md:pl-2' : ''
       } ${issues.length > 0 ? 'ring-1 ring-accent-coral md:p-1' : ''}`}
     >
@@ -158,7 +163,7 @@ export default function SetEditor({
           label={<span className="sr-only">{`Select ${s.artist || 'set'}`}</span>}
           className="min-w-11 justify-center"
           checked={selected}
-          onChange={() => onToggleSelect?.()}
+          onChange={() => onToggleSelect?.(s.id)}
         />
         {status && <span className="text-xs text-accent-aqua">{status === 'new' ? 'New' : 'Changed'}</span>}
       </div>
@@ -238,7 +243,7 @@ export default function SetEditor({
           value={s.stageId || ''}
           aria-label={`Stage for ${setName}`}
           aria-invalid={invalid('stageId')}
-          onChange={(e) => onField('stageId', e.target.value)}
+          onChange={(e) => onField('stageId', e.target.value, s.id)}
           className="w-auto"
         >
           <option value="">— Stage —</option>
@@ -256,7 +261,7 @@ export default function SetEditor({
           aria-label={`Start time for ${setName}`}
           aria-invalid={invalid('startTime')}
           value={s.startTime && s.startTime !== 'TBA' ? s.startTime : ''}
-          onChange={(e) => onField('startTime', e.target.value || 'TBA')}
+          onChange={(e) => onField('startTime', e.target.value || 'TBA', s.id)}
           className={cn(fieldBase, 'w-full min-w-0 px-1.5 py-1.5')}
         />
       </label>
@@ -267,7 +272,7 @@ export default function SetEditor({
           aria-label={`End time for ${setName}`}
           aria-invalid={invalid('endTime')}
           value={s.endTime && s.endTime !== 'TBA' ? s.endTime : ''}
-          onChange={(e) => onField('endTime', e.target.value || null)}
+          onChange={(e) => onField('endTime', e.target.value || null, s.id)}
           className={cn(fieldBase, 'w-full min-w-0 px-1.5 py-1.5')}
         />
       </label>
@@ -275,7 +280,7 @@ export default function SetEditor({
         variant="danger"
         size="sm"
         aria-label={`Remove set: ${setName}`}
-        onClick={onRemove}
+        onClick={() => onRemove(s.id)}
         className="col-span-2 md:col-span-1"
       >
         Remove
@@ -302,3 +307,6 @@ export default function SetEditor({
     </div>
   );
 }
+
+// Rows re-render only when their own props change: the parent passes stable handlers, so one keystroke costs one row.
+export default memo(SetEditor);

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import Button from '../ui/Button';
 import Checkbox from '../ui/Checkbox';
 import Select from '../ui/Select';
@@ -94,6 +94,7 @@ interface FestivalEditFormProps {
 
 const ERROR_RING = 'ring-2 ring-accent-coral';
 const NEW_SERIES = '__new__';
+const NO_STAGES: Stage[] = [];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
@@ -134,6 +135,11 @@ export default function FestivalEditForm({
   const actionBarRef = useRef<HTMLDivElement>(null);
   const [expandedDays, setExpandedDays] = useState<Set<string>>(initialExpandedDays ?? new Set());
   const [query, setQuery] = useState('');
+  // The filter box stays immediate; filtering and auto-expanding the days follow in a lower-priority render.
+  const deferredQuery = useDeferredValue(query);
+  // Day and set handlers are stable so memoized rows skip a keystroke that did not touch them. They read the newest form here.
+  const latest = useRef({ formData, setFormData });
+  latest.current = { formData, setFormData };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [shiftMinutes, setShiftMinutes] = useState('30');
   const [newSeries, setNewSeries] = useState(false);
@@ -249,14 +255,14 @@ export default function FestivalEditForm({
     }, 0);
   };
 
-  const toggleDayExpanded = (dayId: string) => {
+  const toggleDayExpanded = useCallback((dayId: string) => {
     setExpandedDays((prev) => {
       const next = new Set(prev);
       if (next.has(dayId)) next.delete(dayId);
       else next.add(dayId);
       return next;
     });
-  };
+  }, []);
 
   // ── Stages ────────────────────────────────────────────────────
   const handleAddStage = () => {
@@ -301,33 +307,37 @@ export default function FestivalEditForm({
     });
   };
 
-  const handleRemoveDay = (dayId: string) => {
-    const day = formData.days?.find((d) => d.id === dayId);
+  const handleRemoveDay = useCallback((dayId: string) => {
+    const { formData: form, setFormData: save } = latest.current;
+    const day = form.days?.find((d) => d.id === dayId);
     const count = day?.sets?.length ?? 0;
-    const run = () => setFormData({ ...formData, days: formData.days?.filter((d) => d.id !== dayId) });
+    const run = () => save({ ...form, days: form.days?.filter((d) => d.id !== dayId) });
     if (!day || count === 0) return run();
     setPendingRemove({
       title: `Remove ${day.label.trim() || 'this day'} and its ${count === 1 ? '1 set' : `${count} sets`}?`,
       description: 'Nothing is deleted until you save.',
       run,
     });
-  };
+  }, []);
 
-  const handleDayLabel = (dayId: string, value: string) => {
-    const updated = (formData.days || []).map((d) => (d.id === dayId ? { ...d, label: value } : d));
-    setFormData({ ...formData, days: updated });
-  };
+  const handleDayLabel = useCallback((dayId: string, value: string) => {
+    const { formData: form, setFormData: save } = latest.current;
+    const updated = (form.days || []).map((d) => (d.id === dayId ? { ...d, label: value } : d));
+    save({ ...form, days: updated });
+  }, []);
 
-  const handleDayDate = (dayId: string, value: string) => {
-    const updated = (formData.days || []).map((d) => (d.id === dayId ? { ...d, date: value } : d));
-    setFormData({ ...formData, days: updated });
-  };
+  const handleDayDate = useCallback((dayId: string, value: string) => {
+    const { formData: form, setFormData: save } = latest.current;
+    const updated = (form.days || []).map((d) => (d.id === dayId ? { ...d, date: value } : d));
+    save({ ...form, days: updated });
+  }, []);
 
   // ── Sets (nested under each day) ──────────────────────────────
-  const handleAddSet = (dayId: string) => {
+  const handleAddSet = useCallback((dayId: string) => {
+    const { formData: form, setFormData: save } = latest.current;
     const newSetId = `set-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     focusSetId.current = newSetId;
-    const updated = (formData.days || []).map((d) =>
+    const updated = (form.days || []).map((d) =>
       d.id === dayId
         ? {
             ...d,
@@ -335,7 +345,7 @@ export default function FestivalEditForm({
               {
                 id: newSetId,
                 artist: '',
-                stageId: formData.stages?.[0]?.id || '',
+                stageId: form.stages?.[0]?.id || '',
                 startTime: '',
                 endTime: '',
                 artists: [],
@@ -345,18 +355,20 @@ export default function FestivalEditForm({
           }
         : d,
     );
-    setFormData({ ...formData, days: updated });
-  };
+    save({ ...form, days: updated });
+  }, []);
 
-  const handleRemoveSet = (dayId: string, setId: string) => {
-    const updated = (formData.days || []).map((d) =>
+  const handleRemoveSet = useCallback((dayId: string, setId: string) => {
+    const { formData: form, setFormData: save } = latest.current;
+    const updated = (form.days || []).map((d) =>
       d.id === dayId ? { ...d, sets: (d.sets || []).filter((s) => s.id !== setId) } : d,
     );
-    setFormData({ ...formData, days: updated });
-  };
+    save({ ...form, days: updated });
+  }, []);
 
-  const handleSetField = (dayId: string, setId: string, field: string, value: string | null) => {
-    const updated = (formData.days || []).map((d) =>
+  const handleSetField = useCallback((dayId: string, setId: string, field: string, value: string | null) => {
+    const { formData: form, setFormData: save } = latest.current;
+    const updated = (form.days || []).map((d) =>
       d.id === dayId
         ? {
             ...d,
@@ -364,8 +376,8 @@ export default function FestivalEditForm({
           }
         : d,
     );
-    setFormData({ ...formData, days: updated });
-  };
+    save({ ...form, days: updated });
+  }, []);
 
   // Rejoin every B2B set, or the server reads an untouched "Kai b2b Mira" under the new separator as one artist.
   const handleSeparator = (b2bSeparator: string) => {
@@ -378,37 +390,44 @@ export default function FestivalEditForm({
     setFormData({ ...formData, b2bSeparator, ...(days && { days }) });
   };
 
-  const handleSetArtists = (dayId: string, setId: string, artists: Artist[]) => {
+  const handleSetArtists = useCallback((dayId: string, setId: string, artists: Artist[]) => {
+    const { formData: form, setFormData: save } = latest.current;
     const artist = joinArtistNames(
       artists.map((a) => a.name),
-      formData.b2bSeparator,
+      form.b2bSeparator,
     );
-    const updated = (formData.days || []).map((d) =>
+    const updated = (form.days || []).map((d) =>
       d.id === dayId
         ? { ...d, sets: (d.sets || []).map((s) => (s.id === setId ? { ...s, artists, artist } : s)) }
         : d,
     );
-    setFormData({ ...formData, days: updated });
-  };
+    save({ ...form, days: updated });
+  }, []);
 
   // ── Selection and bulk shift ──────────────────────────────────
-  const toggleSelect = (setId: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(setId)) next.delete(setId);
-      else next.add(setId);
-      return next;
-    });
+  const toggleSelect = useCallback(
+    (setId: string) =>
+      setSelected((prev) => {
+        const next = new Set(prev);
+        if (next.has(setId)) next.delete(setId);
+        else next.add(setId);
+        return next;
+      }),
+    [],
+  );
 
-  const selectAll = (ids: string[], on: boolean) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      for (const id of ids) {
-        if (on) next.add(id);
-        else next.delete(id);
-      }
-      return next;
-    });
+  const selectAll = useCallback(
+    (ids: string[], on: boolean) =>
+      setSelected((prev) => {
+        const next = new Set(prev);
+        for (const id of ids) {
+          if (on) next.add(id);
+          else next.delete(id);
+        }
+        return next;
+      }),
+    [],
+  );
 
   const handleShift = () => {
     const minutes = Number(shiftMinutes);
@@ -432,7 +451,8 @@ export default function FestivalEditForm({
     setSelected(new Set());
   };
 
-  const filtering = query.trim() !== '';
+  const stages = formData.stages ?? NO_STAGES;
+  const filtering = deferredQuery.trim() !== '';
   const total = changes.total;
   const nameIssues = byKey.get('festival:name') ?? [];
 
@@ -715,7 +735,7 @@ export default function FestivalEditForm({
         )}
         <div className="space-y-3">
           {(formData.days || []).map((day, dayIndex) => {
-            const visibleSets = filterLineup(day.sets || [], formData.stages || [], query);
+            const visibleSets = filterLineup(day.sets || [], stages, deferredQuery);
             // A viewer's expand button sits in the disabled fieldset, so every day opens for reading.
             const expanded =
               readOnly || expandedDays.has(day.id) || dayHasIssue(day, dayIndex) || (filtering && visibleSets.length > 0);
@@ -727,7 +747,7 @@ export default function FestivalEditForm({
               >
                 <DayEditor
                   day={day}
-                  stages={formData.stages || []}
+                  stages={stages}
                   separator={formData.b2bSeparator}
                   engagement={engagement}
                   issues={byKey.get(`day:${dayIndex}`) ?? []}
@@ -739,17 +759,17 @@ export default function FestivalEditForm({
                   onToggleSelect={toggleSelect}
                   onSelectAll={selectAll}
                   visibleSets={visibleSets}
-                  filterQuery={query}
+                  filterQuery={deferredQuery}
                   organizer={organizer}
                   isExpanded={expanded}
-                  onToggleExpand={() => toggleDayExpanded(day.id)}
-                  onLabelChange={(v) => handleDayLabel(day.id, v)}
-                  onDateChange={(v) => handleDayDate(day.id, v)}
-                  onRemoveDay={() => handleRemoveDay(day.id)}
-                  onAddSet={() => handleAddSet(day.id)}
-                  onRemoveSet={(setId) => handleRemoveSet(day.id, setId)}
-                  onSetField={(setId, field, value) => handleSetField(day.id, setId, field, value)}
-                  onSetArtists={(setId, artists) => handleSetArtists(day.id, setId, artists)}
+                  onToggleExpand={toggleDayExpanded}
+                  onLabelChange={handleDayLabel}
+                  onDateChange={handleDayDate}
+                  onRemoveDay={handleRemoveDay}
+                  onAddSet={handleAddSet}
+                  onRemoveSet={handleRemoveSet}
+                  onSetField={handleSetField}
+                  onSetArtists={handleSetArtists}
                 />
               </div>
             );
