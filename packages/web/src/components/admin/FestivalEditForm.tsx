@@ -451,6 +451,38 @@ export default function FestivalEditForm({
     setSelected(new Set());
   };
 
+  // About 400 options: rebuilt only when the zone or mode changes, so a keystroke elsewhere skips them.
+  // listTimeZones merges in the festival's current value so a custom zone isn't lost.
+  const timeZone = formData.timeZone;
+  const timeZoneOptions = useMemo(
+    () =>
+      organizer ? (
+        <>
+          <optgroup label="Main US time zones">
+            {timeZoneChoices(timeZone).main.map((zone) => (
+              <option key={zone.value} value={zone.value}>
+                {zone.label}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Other">
+            {timeZoneChoices(timeZone).other.map((tz) => (
+              <option key={tz} value={tz}>
+                {tz}
+              </option>
+            ))}
+          </optgroup>
+        </>
+      ) : (
+        listTimeZones(timeZone).map((tz) => (
+          <option key={tz} value={tz}>
+            {tz}
+          </option>
+        ))
+      ),
+    [organizer, timeZone],
+  );
+
   const stages = formData.stages ?? NO_STAGES;
   const filtering = deferredQuery.trim() !== '';
   const total = changes.total;
@@ -542,31 +574,7 @@ export default function FestivalEditForm({
             <option value="" disabled>
               Choose a time zone…
             </option>
-            {/* listTimeZones merges in the festival's current value so a custom zone isn't lost. */}
-            {organizer ? (
-              <>
-                <optgroup label="Main US time zones">
-                  {timeZoneChoices(formData.timeZone).main.map((zone) => (
-                    <option key={zone.value} value={zone.value}>
-                      {zone.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Other">
-                  {timeZoneChoices(formData.timeZone).other.map((tz) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </optgroup>
-              </>
-            ) : (
-              listTimeZones(formData.timeZone).map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
-                </option>
-              ))
-            )}
+            {timeZoneOptions}
           </Select>
           <span id="festival-tz-hint" className="text-xs font-normal text-text-muted">Set times, countdowns and reminders use this zone.</span>
         </label>
