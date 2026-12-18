@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, lazy, Suspense } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useReducedMotion } from 'motion/react';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -31,13 +31,19 @@ import ListenList from '../components/features/ListenList';
 import MyDayList from '../components/features/MyDayList';
 import PlanNotesList from '../components/features/PlanNotesList';
 import MarkedNoSet from '../components/features/MarkedNoSet';
-// Lazy-loaded: SharePicksDialog pulls in qrcode.react, which has no business in the
-// picks bundle until the user actually opens the share modal.
-const SharePicksDialog = lazy(() => import('../components/features/SharePicksDialog'));
-const CalendarDialog = lazy(() => import('../components/features/CalendarDialog'));
-const ScheduleImageDialog = lazy(() => import('../components/features/ScheduleImageDialog'));
+// Loaded when the overflow button is first pressed (warmed on pointerdown and focus): SharePicksDialog pulls in
+// qrcode.react, and none of the three belongs in the Picks entry before then.
+const lazyShare = createLazyMount(() => import('../components/features/SharePicksDialog'));
+const lazyCalendar = createLazyMount(() => import('../components/features/CalendarDialog'));
+const lazyScheduleImage = createLazyMount(() => import('../components/features/ScheduleImageDialog'));
+const prefetchActions = () => {
+  lazyShare.prefetch();
+  lazyCalendar.prefetch();
+  lazyScheduleImage.prefetch();
+};
 import { CalendarX, ChevronDown, Search, X, Share2, Ellipsis, Filter } from 'lucide-react';
 import Button from '../components/ui/Button';
+import { createLazyMount } from '../lib/lazyMount';
 import { useToast } from '../lib/toastContext';
 import { cn } from '@/lib/utils';
 
@@ -75,7 +81,8 @@ const SEGMENT_CLASS =
 
 function PicksViewInner() {
   const navigate = useNavigate();
-  const hash = useLocation().hash;
+  // Only the hash matters here: a whole-location subscription re-rendered every row on each route change.
+  const hash = useLocation({ select: (l) => l.hash });
   const reducedMotion = useReducedMotion();
   const { toast } = useToast();
   const user = useAuthStore((state) => state.user);
@@ -93,6 +100,12 @@ function PicksViewInner() {
   useActiveCrew();
   const [view, setView] = useState<PicksViewMode>('plan');
   const [actionsOpen, setActionsOpen] = useState(false);
+  // The dialogs mount on the first open and stay mounted, so each keeps its state and its focus-return target.
+  // If a chunk fails to load, close the panel; the next open tries again.
+  const closeActions = () => setActionsOpen(false);
+  const SharePicksDialog = lazyShare.useLazyMount(actionsOpen, closeActions);
+  const CalendarDialog = lazyCalendar.useLazyMount(actionsOpen, closeActions);
+  const ScheduleImageDialog = lazyScheduleImage.useLazyMount(actionsOpen, closeActions);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const {
     groupMode,
@@ -175,9 +188,9 @@ function PicksViewInner() {
   // Share needs an account (the link is a server page). The calendar file and the image draw from the
   // picks on this device, so a guest gets those and a Share button that asks them to sign in.
   const actionButtons = hasAnyPicks ? (
-    <Suspense fallback={null}>
+    <>
       {currentProfile ? (
-        <SharePicksDialog />
+        SharePicksDialog && <SharePicksDialog />
       ) : (
         <Button
           variant="secondary"
@@ -192,9 +205,9 @@ function PicksViewInner() {
           {COPY.picks.share}
         </Button>
       )}
-      <CalendarDialog />
-      <ScheduleImageDialog />
-    </Suspense>
+      {CalendarDialog && <CalendarDialog />}
+      {ScheduleImageDialog && <ScheduleImageDialog />}
+    </>
   ) : null;
 
   // Share, Calendar and Save image fold behind one overflow button. The panel stays mounted (hidden) so each
@@ -332,6 +345,8 @@ function PicksViewInner() {
               title="Share and export"
               aria-expanded={actionsOpen}
               aria-controls="picks-actions"
+              onPointerDown={prefetchActions}
+              onFocus={prefetchActions}
               onClick={() => setActionsOpen((v) => !v)}
               className={cn(
                 'inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border cursor-pointer',
