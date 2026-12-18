@@ -20,7 +20,12 @@ import { INLINE_LEGAL_PAGES } from '../scripts/build-legal-css';
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
 const hashOf = (body: string) => `'sha256-${crypto.createHash('sha256').update(body, 'utf8').digest('base64')}'`;
 // The first inline script without a src, which is the theme script in every page below.
-const inlineScriptBody = (html: string) => /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
+const between = (html: string, open: string, close: string) => {
+  const from = html.indexOf(open);
+  const to = html.indexOf(close, from);
+  return from === -1 || to === -1 ? undefined : html.slice(from + open.length, to);
+};
+const inlineScriptBody = (html: string) => between(html, '<script>', '</script>');
 
 const festival = { id: 'f', name: 'Fest', days: [], stages: [] };
 const invite = {
@@ -61,7 +66,7 @@ describe('inline theme script and its CSP hash', () => {
     for (const file of INLINE_LEGAL_PAGES) {
       const html = fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8');
       assert.equal(hashOf(inlineScriptBody(html)!), PAGE_THEME_CSP_HASH, file);
-      const css = /<style>([\s\S]*?)<\/style>/.exec(html)![1]!;
+      const css = between(html, '<style>', '</style>')!;
       assert.ok(style.includes(hashOf(css)), `${file} style hash`);
     }
   });
@@ -83,7 +88,7 @@ describe('inline theme script and its CSP hash', () => {
       it(`${url} allows the inline theme script by hash, never by unsafe-inline`, async () => {
         const res = await request(app).get(url);
         const csp = String(res.headers['content-security-policy']);
-        assert.match(csp, new RegExp(`script-src 'self' ${PAGE_THEME_CSP_HASH.replace(/[+/]/g, '\\$&')};`));
+        assert.ok(csp.includes(`script-src 'self' ${PAGE_THEME_CSP_HASH};`), csp);
         assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
         assert.equal(hashOf(inlineScriptBody(res.text)!), PAGE_THEME_CSP_HASH);
       });
