@@ -199,6 +199,12 @@ describe('Header', () => {
     expect(crewLink().className).toBe(withoutBadge);
   });
 
+  it('keeps the visible text (label, then count) inside the Crew tab name', () => {
+    mockBadge.value = { count: 12, dot: false, label: '9+' };
+    render(<Header />);
+    expect(screen.getByRole('link', { name: 'Crew, 9+ new' }).textContent).toBe('Crew 9+');
+  });
+
   it('renders main navigation landmark', () => {
     render(<Header />);
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();

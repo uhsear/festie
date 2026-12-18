@@ -38,8 +38,11 @@ export default function SosDock() {
   if (!visible || !crewId) return null;
 
   return (
-    <div className="fixed right-4 z-[var(--z-sticky)] bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+4px+env(safe-area-inset-bottom,0px))]">
+    <section
+      aria-label="SOS"
+      className="fixed right-4 z-[var(--z-sticky)] bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+4px+env(safe-area-inset-bottom,0px))]"
+    >
       <SosRaiseButton crewId={crewId} alerting={entries.length > 0} />
-    </div>
+    </section>
   );
 }

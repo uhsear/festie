@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { SosEntry } from '@festie/shared/types';
 
 let user: { id: string } | null = { id: 'me' };
@@ -36,6 +36,11 @@ describe('SosDock', () => {
     expect(screen.getAllByTestId('sos-raise')).toHaveLength(1);
     expect(screen.getByTestId('sos-raise')).toHaveTextContent('c1');
     expect(screen.getByTestId('sos-raise')).toHaveAttribute('data-alerting', 'false');
+  });
+
+  it('puts the control (and its hint) inside a labelled landmark', () => {
+    render(<SosDock />);
+    expect(within(screen.getByRole('region', { name: 'SOS' })).getByTestId('sos-raise')).toBeInTheDocument();
   });
 
   it('rings while a crewmate has an SOS up', () => {

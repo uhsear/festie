@@ -103,6 +103,14 @@ describe('AdminDashboard', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
+  it('names each stat button with its visible text and describes where it opens', async () => {
+    renderDashboard();
+    const users = await screen.findByRole('button', { name: /^11 Users/ });
+    expect(users).toHaveAccessibleName('11 Users Accounts that are not deleted');
+    expect(users).toHaveAccessibleDescription('Open users.');
+    expect(screen.getByRole('button', { name: /^140 Total picks/ })).toHaveAccessibleDescription('Open analytics.');
+  });
+
   it('Festival plans opens the Analytics tab', async () => {
     renderDashboard();
     await userEvent.click(await screen.findByRole('button', { name: /Festival plans/ }));

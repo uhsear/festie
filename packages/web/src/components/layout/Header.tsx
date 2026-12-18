@@ -2,7 +2,7 @@ import { Link, useLocation } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared';
 import { useInboxStore, selectInboxUnread } from '@festie/shared/stores/inboxStore';
-import { APP_SECTIONS, badgeA11yLabel } from '@festie/shared/utils';
+import { APP_SECTIONS } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { INBOX_COPY, inboxBadgeLabel } from '@festie/shared/constants/inboxCopy';
@@ -14,6 +14,7 @@ import FestivalModeToggle from '../features/FestivalModeToggle';
 import Button from '../ui/Button';
 import DaylightToggle from '../features/DaylightToggle';
 import CountBadge from '../ui/CountBadge';
+import { crewTabName } from './crewTabName';
 import { SECTION_HREF, activeSection } from './sections';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
@@ -165,7 +166,7 @@ export default function Header() {
                   key={tab.key}
                   to={tab.key === 'lineup' ? lineupHref : SECTION_HREF[tab.key]}
                   aria-current={active ? 'page' : undefined}
-                  aria-label={badged ? badgeA11yLabel(tab.label, crewBadge) : undefined}
+                  aria-label={badged ? crewTabName(tab.label, crewBadge.label) : undefined}
                   className={cn(
                     'relative inline-flex items-center min-h-11 px-4 py-2 no-underline bg-transparent text-text-secondary text-[length:var(--font-size-14)] font-semibold rounded-sm',
                     'transition-colors duration-(--duration-slow) ease-(--ease-standard) tracking-[0.3px]',
@@ -174,7 +175,8 @@ export default function Header() {
                     active && 'bg-aqua-a12 text-accent-aqua !border-aqua-a2 !rounded-xl',
                   )}
                 >
-                  {tab.label}
+                  {/* The space keeps the visible text "Crew 3", not "Crew3", for Label in Name checks. */}
+                  {badged ? `${tab.label} ` : tab.label}
                   {badged &&
                     // Over the tab's own padding, so a count never widens the pill and shifts Map and More.
                     (crewBadge.label === '' ? (
