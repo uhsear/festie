@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import UpdatePrompt from './UpdatePrompt';
+import { watchLeaving } from '../../lib/pageLeaving';
 
 const originalLocation = window.location;
 const reload = vi.fn();
@@ -87,21 +88,48 @@ describe('UpdatePrompt', () => {
   });
 
   // Firefox fails a preload that a starting navigation cancels; reloading then would abort that navigation.
-  it('holds the vite:preloadError reload while the page is leaving until it shows it stayed', async () => {
+  it('holds the vite:preloadError reload while a watched chunk load saw a navigation, until the page stayed', async () => {
+    vi.useFakeTimers();
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const sw = stubServiceWorker({});
+    const { unmount } = render(<UpdatePrompt />);
+    act(() => {
+      sw.dispatchEvent(new Event('controllerchange'));
+    });
+    // UpdatePrompt itself never listens for beforeunload; only a watched load does.
+    expect(add.mock.calls.some((call) => (call[0] as string) === 'beforeunload')).toBe(false);
+
+    const routeLoad = watchLeaving();
+    window.dispatchEvent(new Event('beforeunload'));
+    const event = new Event('vite:preloadError', { cancelable: true });
+    window.dispatchEvent(event);
+    routeLoad.stop();
+    await act(async () => {});
+    expect(event.defaultPrevented).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('pageshow'));
+    await act(async () => {});
+    expect(reload).toHaveBeenCalledTimes(1);
+    unmount();
+    for (const type of ['pointerdown', 'keydown', 'pageshow', 'beforeunload']) {
+      expect(remove.mock.calls.some(([t]) => t === type)).toBe(true);
+    }
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
+  it('reloads on vite:preloadError at once when a navigation started outside any watched load', () => {
     const sw = stubServiceWorker({});
     render(<UpdatePrompt />);
     act(() => {
       sw.dispatchEvent(new Event('controllerchange'));
     });
     window.dispatchEvent(new Event('beforeunload'));
-    const event = new Event('vite:preloadError', { cancelable: true });
-    window.dispatchEvent(event);
-    await act(async () => {});
-    expect(event.defaultPrevented).toBe(true);
-    expect(reload).not.toHaveBeenCalled();
-
-    window.dispatchEvent(new Event('keydown'));
-    await act(async () => {});
+    window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }));
     expect(reload).toHaveBeenCalledTimes(1);
   });
 

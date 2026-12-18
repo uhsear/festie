@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { startVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
-import { pageStayed, watchLeaving } from '../../lib/pageLeaving';
+import { isLeavingDuringWatchedWork, pageStayed } from '../../lib/pageLeaving';
 
 /**
  * With vite-plugin-pwa configured as `registerType: 'autoUpdate'`, the
@@ -21,24 +21,22 @@ export default function UpdatePrompt() {
     if (!('serviceWorker' in navigator)) return;
 
     const hadController = !!navigator.serviceWorker.controller;
-    // Watched only once an update is ready, the one case where a preload error reloads.
-    let leaving: ReturnType<typeof watchLeaving> | undefined;
 
     const handleControllerChange = () => {
       if (!hadController) return;
       updateReadyRef.current = true;
       setUpdateReady(true);
-      leaving ??= watchLeaving();
     };
 
     // After a deploy, old lazy route chunks are gone. The user is leaving that
     // screen anyway, so reload instead of showing a broken route. Firefox also fails
-    // a preload that a starting navigation cancels: then the reload waits until the
-    // page shows it stayed, so it never aborts that navigation.
+    // a preload that a starting navigation cancels. If that navigation started while
+    // a route chunk was loading (the router watches those loads), the reload waits
+    // until the page shows it stayed, so it never aborts that navigation.
     const handlePreloadError = (event: Event) => {
       if (!updateReadyRef.current) return;
       event.preventDefault();
-      if (leaving?.isLeaving()) void pageStayed().then(() => window.location.reload());
+      if (isLeavingDuringWatchedWork()) void pageStayed().then(() => window.location.reload());
       else window.location.reload();
     };
 
@@ -62,7 +60,6 @@ export default function UpdatePrompt() {
       stopInterval();
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       window.removeEventListener('vite:preloadError', handlePreloadError);
-      leaving?.stop();
     };
   }, []);
 

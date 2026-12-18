@@ -2,7 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
 import { Suspense } from 'react';
+import { watchLeaving } from './lib/pageLeaving';
 import { holdChunkErrorWhileLeaving, lazyRouteComponent, prefetchMainRoutes, router } from './router';
+
+// Every watch the router opens gets a spied stop(), so a test can check the watch closes when its load settles.
+vi.mock('./lib/pageLeaving', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./lib/pageLeaving')>();
+  return {
+    ...real,
+    watchLeaving: vi.fn(() => {
+      const watch = real.watchLeaving();
+      return { ...watch, stop: vi.fn(watch.stop) };
+    }),
+  };
+});
 
 // The register chunk stays "downloading" until a test opens the gate.
 const gate = vi.hoisted(() => {
@@ -279,22 +292,58 @@ describe('holdChunkErrorWhileLeaving', () => {
     expect(settled).toHaveBeenCalledWith(expect.any(TypeError));
   });
 
+  const tapAfterGrace = (type: string) => async () => {
+    await vi.advanceTimersByTimeAsync(2_000);
+    window.dispatchEvent(new Event(type));
+  };
   it.each([
-    ['a pointer press', () => window.dispatchEvent(new Event('pointerdown'))],
-    ['a key press', () => window.dispatchEvent(new Event('keydown'))],
-    ['pageshow', () => window.dispatchEvent(new Event('pageshow'))],
+    ['a pointer press after the 2 s grace', tapAfterGrace('pointerdown')],
+    ['a key press after the 2 s grace', tapAfterGrace('keydown')],
+    ['pageshow', async () => void window.dispatchEvent(new Event('pageshow'))],
     [
       'the tab coming back after it was hidden',
-      () => {
+      async () => {
         setVisibility('hidden');
         setVisibility('visible');
       },
     ],
-  ])('releases a held chunk error at once on %s, a sign the page stayed', async (_, signal) => {
+  ])('releases a held chunk error on %s, a sign the page stayed, and cleans up', async (_, signal) => {
     const settled = await failWhileLeaving();
-    signal();
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const removeDoc = vi.spyOn(document, 'removeEventListener');
+    await signal();
     await vi.advanceTimersByTimeAsync(0);
     expect(settled).toHaveBeenCalledWith(expect.any(TypeError));
+    for (const type of ['pointerdown', 'keydown', 'pageshow']) {
+      expect(remove).toHaveBeenCalledWith(type, expect.any(Function), ...(type === 'pageshow' ? [] : [true]));
+    }
+    expect(removeDoc).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+    expect(vi.getTimerCount()).toBe(0);
+    remove.mockRestore();
+    removeDoc.mockRestore();
+  });
+
+  // A tap during a slow Firefox navigation is impatience; reloading on it would abort the navigation again.
+  it.each(['pointerdown', 'keydown'])('ignores a %s inside the 2 s grace after the navigation started', async (type) => {
+    const settled = await failWhileLeaving();
+    await vi.advanceTimersByTimeAsync(1_999);
+    window.dispatchEvent(new Event(type));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pageshow'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toHaveBeenCalled();
+  });
+
+  it('cleans up its listeners and timer when the 30 s fallback releases the hold', async () => {
+    const settled = await failWhileLeaving();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(settled).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    const remove = vi.spyOn(window, 'removeEventListener');
+    window.dispatchEvent(new Event('pageshow'));
+    expect(remove).not.toHaveBeenCalled();
+    remove.mockRestore();
   });
 
   it('does not take a visible tab staying visible as a sign the page stayed', async () => {
@@ -319,15 +368,10 @@ describe('holdChunkErrorWhileLeaving', () => {
   it.each([
     ['a loaded chunk', () => Promise.resolve({ default: 1 })],
     ['a failed chunk', () => Promise.reject(chunkError())],
-  ])('removes the same beforeunload listener it added after %s', async (_, importer) => {
-    const add = vi.spyOn(window, 'addEventListener');
-    const remove = vi.spyOn(window, 'removeEventListener');
+  ])('stops watching for a navigation once %s settles', async (_, importer) => {
     await holdChunkErrorWhileLeaving(importer)().catch(() => {});
-    const added = add.mock.calls.find(([type]) => type === 'beforeunload')?.[1];
-    expect(added).toBeTypeOf('function');
-    expect(remove).toHaveBeenCalledWith('beforeunload', added);
-    add.mockRestore();
-    remove.mockRestore();
+    const watch = vi.mocked(watchLeaving).mock.results.at(-1)?.value as ReturnType<typeof watchLeaving>;
+    expect(watch.stop).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -28,6 +28,7 @@ const domTests = [
   'src/hooks/useSetStatus.test.ts',
   'src/hooks/useTimelineFilters.test.ts',
   'src/lib/downloadExport.test.ts',
+  'src/lib/pageLeaving.test.ts',
   'src/lib/providerScripts.test.ts',
   'src/lib/setRowTimes.test.ts',
   'src/lib/shareImage.test.ts',
