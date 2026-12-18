@@ -329,6 +329,31 @@ export default function createUsersStore(pool: Pool, utils: any) {
 
     countActive: (...args: any[]) => users.count(...args),
 
+    /**
+     * One keyset page for the admin list plus the filtered total. Rows sort by created_at cut to milliseconds (the
+     * precision a cursor carries), then id, so a page never repeats or skips the row its cursor names.
+     * `search` is lower case and matches the username or email as a substring. `after` is the last row of the previous page.
+     */
+    async adminPage({ search, after, limit }: { search: string | null; after: { createdAt: string; id: string } | null; limit: number }) {
+      const where = ['deleted_at IS NULL'];
+      const params: unknown[] = [];
+      if (search) {
+        params.push(search);
+        where.push(`(position($${params.length} IN lower(username)) > 0 OR position($${params.length} IN lower(email)) > 0)`);
+      }
+      const total = await pool.query(`SELECT count(*)::int AS n FROM users WHERE ${where.join(' AND ')}`, params);
+      if (after) {
+        params.push(after.createdAt, after.id);
+        where.push(`(date_trunc('milliseconds', created_at), id) > ($${params.length - 1}::timestamptz, $${params.length})`);
+      }
+      params.push(limit + 1);
+      const { rows } = await pool.query(
+        `SELECT ${USER_COLUMNS} FROM users WHERE ${where.join(' AND ')} ORDER BY date_trunc('milliseconds', created_at) ASC, id ASC LIMIT $${params.length}`,
+        params,
+      );
+      return { rows: rows.map(normalizeRow), total: total.rows[0].n as number };
+    },
+
     /** True when a live user holds this email, compared case-insensitively. */
     async emailInUse(email: string): Promise<boolean> {
       const { rows } = await pool.query('SELECT id FROM users WHERE LOWER(email) = $1 AND deleted_at IS NULL', [

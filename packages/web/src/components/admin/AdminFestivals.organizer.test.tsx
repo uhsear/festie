@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiClientError } from '@festie/shared/services/api';
@@ -103,7 +103,7 @@ const render = (organizations: ManageOrganization[]) =>
     createTestQueryClient({ queries: { gcTime: 0, retry: false } }),
   );
 
-beforeEach(() => {
+const resetMocks = () => {
   vi.clearAllMocks();
   window.localStorage.clear();
   routes.length = 0;
@@ -116,7 +116,24 @@ beforeEach(() => {
     }
     return FULL;
   });
-});
+};
+
+// The editor is lazy(). One that first renders from an async update inside a test is not retried until the
+// next update, so each poll below renders again; this resolves the editor once for the whole file.
+beforeAll(async () => {
+  resetMocks();
+  const view = render([org()]);
+  await waitFor(
+    () => {
+      view.rerender(<AdminFestivals mode="organizer" organizations={[org()]} />);
+      expect(screen.getByRole('button', { name: 'save form' })).toBeInTheDocument();
+    },
+    { timeout: 10_000 },
+  );
+  view.unmount();
+}, 30_000);
+
+beforeEach(resetMocks);
 
 describe('AdminFestivals in organizer mode', () => {
   it('reads and saves through /manage and keeps the admin-only panels out', async () => {

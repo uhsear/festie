@@ -4,6 +4,7 @@ import type { AdminMountArgs } from '../lib/types/admin-ctx.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { revokeAppleForUser } from '../lib/oauth/revoke-user.js';
+import { decodeCursor, encodeCursor, takePage } from '../lib/pagination.js';
 
 /**
  * Admin user/role management routes
@@ -11,16 +12,14 @@ import { revokeAppleForUser } from '../lib/oauth/revoke-user.js';
  * Mounts: /users, /users/:id (GET detail, DELETE), /users/:id/roles, /users/:id/reset-link, /users/:id/reset-password
  *
  * Called by routes/admin.js::createAdminRoutes() with { router, deps, ctx } where
- * ctx carries: adminWriteLimit, crypto, parsePageParams, paginateArray, enrichAuditEntries
+ * ctx carries: adminWriteLimit, crypto, parsePageParams, enrichAuditEntries
  */
-export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit' | 'passwordResetRateLimit' | 'crypto' | 'parsePageParams' | 'paginateArray' | 'enrichAuditEntries'>): void {
+export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit' | 'passwordResetRateLimit' | 'crypto' | 'parsePageParams' | 'enrichAuditEntries'>): void {
   const {
     config,
     log,
     checkPasswordPolicy,
     hashPassword,
-    getUsers,
-    getProfiles,
     getUserById,
     invalidateUserSessions,
     disconnectUserSockets,
@@ -45,7 +44,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     requireRecentAuth,
     hasRecentAuth,
   } = deps;
-  const { adminWriteLimit, passwordResetRateLimit, crypto, parsePageParams, paginateArray, enrichAuditEntries } = ctx;
+  const { adminWriteLimit, passwordResetRateLimit, crypto, parsePageParams, enrichAuditEntries } = ctx;
 
   const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
 
@@ -74,48 +73,35 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
   router.get('/users', adminAuth, validateQuery(schemas.adminUserSearchQuery), async (req: any, res: any) => {
     try {
       setNoStore(res);
-      const users = await getUsers();
-      const profiles = await getProfiles();
       const search = req.validatedQuery.search ? req.validatedQuery.search.toLowerCase() : null;
-
-      // Pre-index profiles by userId
-      const profilesByUser = new Map();
-      for (const profile of profiles) {
-        if (!profile.userId) continue;
-        if (!profilesByUser.has(profile.userId)) profilesByUser.set(profile.userId, []);
-        profilesByUser.get(profile.userId).push(profile);
-      }
-
-      const rolesByUser = await stores.roles.getUserRolesBatch(users.map((u: any) => u.id));
-
-      let items = users.map((user: any) => {
-        const userProfiles = profilesByUser.get(user.id) || [];
-        return {
-          id: user.id,
-          username: user.username,
-          email: user.email || null,
-          emailVerified: Boolean(user.emailVerifiedAt),
-          avatarUrl: buildAvatarUrl(user),
-          createdAt: user.createdAt,
-          profileCount: userProfiles.length,
-          totalPicks: userProfiles.reduce(
-            (count: number, profile: any) => count + Object.keys(profile.picks || {}).length,
-            0,
-          ),
-          roles: rolesByUser.get(user.id) || [],
-        };
-      });
-
-      // Apply search filter
-      if (search) {
-        items = items.filter(
-          (u: any) => u.username.toLowerCase().includes(search) || (u.email && u.email.toLowerCase().includes(search)),
-        );
-      }
-
       const { limit, cursor } = parsePageParams(req.query);
-      const result = paginateArray(items, { limit, cursor });
-      return sendSuccess(res, result.items, { pagination: result.pagination });
+      // A cursor that does not decode to a time and an id starts over at page 1, as a cursor that does not decode always did.
+      const decoded = decodeCursor(cursor);
+      const at = typeof decoded?.value === 'string' ? Date.parse(decoded.value) : NaN;
+      const after = !Number.isNaN(at) && typeof decoded?.id === 'string' ? { createdAt: new Date(at).toISOString(), id: decoded.id } : null;
+
+      const { rows, total } = await stores.users.adminPage({ search, after, limit });
+      const { items: pageUsers, nextCursor } = takePage<any>(rows, limit, (last) => encodeCursor({ value: last.createdAt, id: last.id }));
+      const pageIds = pageUsers.map((u: any) => u.id);
+      const [profileCounts, rolesByUser] = await Promise.all([
+        stores.profiles.countsByUserIds(pageIds),
+        stores.roles.getUserRolesBatch(pageIds),
+      ]);
+
+      const items = pageUsers.map((user: any) => ({
+        id: user.id,
+        username: user.username,
+        email: user.email || null,
+        emailVerified: Boolean(user.emailVerifiedAt),
+        avatarUrl: buildAvatarUrl(user),
+        createdAt: user.createdAt,
+        profileCount: profileCounts.get(user.id)?.profileCount ?? 0,
+        totalPicks: profileCounts.get(user.id)?.totalPicks ?? 0,
+        roles: rolesByUser.get(user.id) || [],
+      }));
+
+      const pagination = { hasMore: nextCursor !== null, nextCursor, pageSize: limit, total };
+      return sendSuccess(res, items, { pagination });
     } catch (error: any) {
       log.error('admin users load failed', { error: error.message });
       return sendError(res, 500, 'Failed to load users', ErrorCodes.INTERNAL_ERROR);

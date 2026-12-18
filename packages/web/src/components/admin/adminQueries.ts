@@ -21,8 +21,7 @@ export const adminKeys = {
   artistReview: ['admin', 'artist-review'] as const,
   crews: ['admin', 'crews'] as const,
   artistSearch: (q: string) => ['admin', 'artist-search', q] as const,
-  openReports: ['admin', 'open-reports'] as const,
-  // Under the keys the Reports and Artist review tabs invalidate, so a decision refreshes the badge.
+  // Under the keys the Reports and Artist review tabs invalidate, so a decision refreshes the badge and the Find list.
   openReportCount: ['admin', 'reports', 'open-count'] as const,
   artistReviewCount: ['admin', 'artist-review', 'count'] as const,
   audit: (filters: unknown, cursor: unknown) => ['admin', 'audit', filters, cursor] as const,
@@ -115,7 +114,7 @@ export function useAdminArtistSearch(q: string, enabled = true) {
   return useQuery({ queryKey: adminKeys.artistSearch(q), queryFn: () => searchArtists(q), enabled: enabled && q.length >= 2, ...ADMIN_QUERY_OPTIONS });
 }
 
-/** The first page of open member reports (GET /admin/reports), for the Find palette. */
+/** The first page of open member reports (GET /admin/reports), for the Find palette. Shares the badge's key, so one request serves both. */
 export function useOpenReports(enabled = true) {
-  return useQuery({ queryKey: adminKeys.openReports, queryFn: () => fetchAdminReports('open'), enabled, ...ADMIN_QUERY_OPTIONS });
+  return useQuery({ queryKey: adminKeys.openReportCount, queryFn: () => fetchAdminReports('open'), enabled, ...ADMIN_QUERY_OPTIONS });
 }

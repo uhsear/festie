@@ -217,6 +217,19 @@ function makeDeps(overrides: any = {}) {
         hardDelete: mock.fn(async (id: any) => ({ id, username: 'deleted-user', avatarKey: null })),
         delete: mock.fn(async (id: any) => ({ id, username: 'deleted-user', avatarKey: null })),
         countActive: mock.fn(async () => 2),
+        count: mock.fn(async () => 2),
+        getByIds: mock.fn(async (ids: any[]) => {
+          const known: Record<string, any> = { 'user-1': { id: 'user-1', username: 'admin' }, 'user-2': { id: 'user-2', username: 'bob' } };
+          return new Map(ids.filter((id) => known[id]).map((id) => [id, known[id]]));
+        }),
+        adminPage: mock.fn(async ({ search }: any) => {
+          const all = [
+            { id: 'user-1', username: 'admin', email: 'admin@test.com', createdAt: '2026-01-01T00:00:00.000Z', emailVerifiedAt: '2026-01-01T00:00:00.000Z' },
+            { id: 'user-2', username: 'bob', email: 'bob@test.com', createdAt: '2026-01-02T00:00:00.000Z', emailVerifiedAt: null },
+          ];
+          const rows = search ? all.filter((u) => u.username.includes(search) || u.email.includes(search)) : all;
+          return { rows, total: rows.length };
+        }),
       },
       roles: {
         getUserRoles: mock.fn(async () => ['admin']),
@@ -227,8 +240,11 @@ function makeDeps(overrides: any = {}) {
       festivals: {
         getById: mock.fn(async () => ({ id: 'f1', name: 'Test' })),
         softDelete: mock.fn(async () => {}),
+        count: mock.fn(async () => 1),
       },
       profiles: {
+        countAll: mock.fn(async () => ({ profiles: 1, picks: 1 })),
+        countsByUserIds: mock.fn(async () => new Map([['user-1', { profileCount: 1, totalPicks: 1 }]])),
         getById: mock.fn(async (id: any) => {
           if (id === 'p1')
             return {
@@ -956,13 +972,45 @@ describe('routes/admin-users.js', () => {
   });
 
   test('GET /users returns 500 on error', async () => {
-    const { app } = await buildUserRouter({
-      getUsers: mock.fn(async () => {
-        throw new Error('fail');
-      }),
+    const { app, deps } = await buildUserRouter();
+    deps.stores.users.adminPage = mock.fn(async () => {
+      throw new Error('fail');
     });
     const res = await request(app).get('/users').expect(500);
     assert.equal(res.body.data, null);
+  });
+
+  test('GET /users asks the store for one page, lower-cases the search and counts per page user only', async () => {
+    const { app, deps } = await buildUserRouter();
+    const res = await request(app).get('/users?search=BOB&limit=5').expect(200);
+    assert.deepEqual(deps.stores.users.adminPage.mock.calls[0].arguments[0], { search: 'bob', after: null, limit: 5 });
+    assert.deepEqual(deps.stores.profiles.countsByUserIds.mock.calls[0].arguments[0], ['user-2']);
+    assert.deepEqual(deps.stores.roles.getUserRolesBatch.mock.calls[0].arguments[0], ['user-2']);
+    assert.deepEqual(res.body.data.map((u: any) => [u.username, u.profileCount, u.totalPicks]), [['bob', 0, 0]]);
+    assert.deepEqual(res.body.meta.pagination, { hasMore: false, nextCursor: null, pageSize: 5, total: 1 });
+  });
+
+  test('GET /users trims the extra row, names the next cursor and reads it back as the keyset start', async () => {
+    const { app, deps } = await buildUserRouter();
+    const all = [1, 2, 3].map((n) => ({ id: `user-${n}`, username: `u${n}`, email: null, createdAt: `2026-01-0${n}T00:00:00.000Z`, emailVerifiedAt: null }));
+    deps.stores.users.adminPage = mock.fn(async () => ({ rows: [...all], total: 3 }));
+    const first = await request(app).get('/users?limit=2').expect(200);
+    assert.deepEqual(first.body.data.map((u: any) => u.id), ['user-1', 'user-2']);
+    const { hasMore, nextCursor, total } = first.body.meta.pagination;
+    assert.equal(hasMore, true);
+    assert.equal(total, 3);
+    assert.deepEqual(JSON.parse(Buffer.from(nextCursor, 'base64url').toString()), { value: '2026-01-02T00:00:00.000Z', id: 'user-2' });
+
+    await request(app).get(`/users?limit=2&cursor=${nextCursor}`).expect(200);
+    assert.deepEqual(deps.stores.users.adminPage.mock.calls[1].arguments[0].after, { createdAt: '2026-01-02T00:00:00.000Z', id: 'user-2' });
+  });
+
+  test('GET /users starts at page 1 for a cursor that holds no time and id', async () => {
+    const { app, deps } = await buildUserRouter();
+    for (const cursor of ['not-a-cursor', Buffer.from(JSON.stringify({ value: 5, id: 'x' })).toString('base64url')]) {
+      await request(app).get(`/users?cursor=${cursor}`).expect(200);
+    }
+    assert.deepEqual(deps.stores.users.adminPage.mock.calls.map((c: any) => c.arguments[0].after), [null, null]);
   });
 
   test('POST /users/:id/roles grants a role', async () => {
@@ -1678,28 +1726,34 @@ describe('routes/admin.js', () => {
     assert.equal(res.body.data.recentActivity[0].status, 'failure');
   });
 
-  test('GET /dashboard counts total picks across profiles', async () => {
-    const deps = makeDeps({
-      getProfiles: mock.fn(async () => [
-        { id: 'p1', userId: 'user-1', festivalId: 'f1', picks: { s1: 'must', s2: 'want' } },
-        { id: 'p2', userId: 'user-2', festivalId: 'f1', picks: { s3: 'must' } },
-      ]),
-    });
+  test('GET /dashboard reports counts from the store without loading whole tables', async () => {
+    const deps = makeDeps();
+    deps.stores.users.count = mock.fn(async () => 7);
+    deps.stores.festivals.count = mock.fn(async () => 4);
+    deps.stores.profiles.countAll = mock.fn(async () => ({ profiles: 5, picks: 3 }));
     const { default: createAdminRoutes } = await import('../routes/admin.js');
-    const router = createAdminRoutes(deps);
-    const app = buildApp(router);
+    const app = buildApp(createAdminRoutes(deps));
 
     const res = await request(app).get('/dashboard').expect(200);
-    assert.equal(res.body.data.stats.picks, 3);
+    assert.deepEqual(res.body.data.stats, { users: 7, festivals: 4, profiles: 5, picks: 3 });
+    assert.equal(deps.getUsers.mock.calls.length, 0);
+    assert.equal(deps.getFestivals.mock.calls.length, 0);
+    assert.equal(deps.getProfiles.mock.calls.length, 0);
+  });
+
+  test('GET /dashboard names only the people in the recent activity', async () => {
+    const { app, deps } = await buildAdminApp();
+    await request(app).get('/dashboard').expect(200);
+    assert.deepEqual(deps.stores.users.getByIds.mock.calls[0].arguments[0], ['user-1']);
   });
 
   test('GET /dashboard returns 500 on error', async () => {
-    const { app } = await buildAdminApp({
-      getUsers: mock.fn(async () => {
-        throw new Error('fail');
-      }),
+    const deps = makeDeps();
+    deps.stores.users.count = mock.fn(async () => {
+      throw new Error('fail');
     });
-    const res = await request(app).get('/dashboard').expect(500);
+    const { default: createAdminRoutes } = await import('../routes/admin.js');
+    const res = await request(buildApp(createAdminRoutes(deps))).get('/dashboard').expect(500);
     assert.equal(res.body.data, null);
   });
 
