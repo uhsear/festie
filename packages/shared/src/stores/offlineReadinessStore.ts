@@ -5,6 +5,7 @@ import { useFestivalDataStore } from './festivalDataStore';
 import { useWeatherStore } from './weatherStore';
 import { useCrewStore } from './crewStore';
 import { useAuthStore } from './authStore';
+import { spotifySmallImage } from '../utils/spotifyImage';
 import type { FestivalSet } from '../types';
 
 // ── F5: "Download this festival for offline" keystone ──────────────────────
@@ -117,13 +118,13 @@ function defaultDeps(): DownloadDeps {
   };
 }
 
-/** Collect unique artist photo URLs from the loaded sets, bounded. */
+/** Collect unique artist photo URLs from the loaded sets, bounded. Uses the small variant the screens render, so prefetch and render share a cache key. */
 export function collectArtUrls(sets: FestivalSet[], limit = MAX_ART_PREFETCH): string[] {
   const urls: string[] = [];
   const seen = new Set<string>();
   for (const s of sets) {
     for (const a of s.artists ?? []) {
-      const url = a.photo;
+      const url = spotifySmallImage(a.photo);
       if (url && !seen.has(url)) {
         seen.add(url);
         urls.push(url);

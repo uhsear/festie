@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useOfflineReadinessStore, collectArtUrls, type DownloadDeps } from './offlineReadinessStore';
+import { spotifySmallImage } from '../utils/spotifyImage';
 import { useWeatherStore } from './weatherStore';
 import { useAuthStore } from './authStore';
 import { useFestivalDataStore } from './festivalDataStore';
@@ -54,6 +55,15 @@ describe('offlineReadinessStore', () => {
         set('s3', [{ name: 'A2', photo: 'https://i.scdn.co/image/a' }]), // dup
       ];
       expect(collectArtUrls(sets)).toEqual(['https://i.scdn.co/image/a', 'https://i.scdn.co/image/c']);
+    });
+
+    it('collects the small variant that the screens render, so prefetch and render share a cache key', () => {
+      const big = 'https://i.scdn.co/image/ab6761610000e5eb0123';
+      const small = 'https://i.scdn.co/image/ab6761610000f1780123';
+      const album = 'https://i.scdn.co/image/ab67616d0000b2730123';
+      const sets = [set('s1', [{ name: 'A', photo: big }, { name: 'B', photo: album }])];
+      expect(collectArtUrls(sets)).toEqual([small, album]);
+      expect(collectArtUrls(sets)[0]).toBe(spotifySmallImage(big));
     });
 
     it('bounds the number of URLs to the limit', () => {

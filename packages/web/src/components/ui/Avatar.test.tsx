@@ -9,6 +9,29 @@ describe('Avatar', () => {
     expect(screen.getByText('JD')).toBeInTheDocument();
   });
 
+  describe('Spotify artist photo', () => {
+    const big = 'https://i.scdn.co/image/ab6761610000e5eb0123';
+    const small = 'https://i.scdn.co/image/ab6761610000f1780123';
+
+    it('renders the small variant, then falls back once to the original, then to initials', () => {
+      render(<Avatar name="Jane Doe" image={big} />);
+      fireEvent.error(screen.getByRole('img'));
+      expect(screen.getByRole('img')).toHaveAttribute('src', big);
+      fireEvent.error(screen.getByRole('img'));
+      expect(screen.getByText('JD')).toBeInTheDocument();
+    });
+
+    it('requests the small variant first', () => {
+      render(<Avatar name="Jane Doe" image={big} />);
+      expect(screen.getByRole('img')).toHaveAttribute('src', small);
+    });
+
+    it('leaves a user avatar URL unchanged', () => {
+      render(<Avatar name="Jane Doe" image="/avatar.jpg" />);
+      expect(screen.getByRole('img')).toHaveAttribute('src', '/avatar.jpg');
+    });
+  });
+
   describe('fallback (no image)', () => {
     it('renders initials from name', () => {
       render(<Avatar name="Jane Doe" />);
