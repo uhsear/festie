@@ -47,7 +47,7 @@ async function setup() {
   const put = (body: Record<string, unknown>) =>
     server.request.put(`/api/v1/profiles/${aliceProfile.id}`).set('x-user-token', alice.token).send(body).expect(200);
   const close = () => [bobSide, carlSide, aliceSide].forEach((s) => s.socket.close());
-  return { bobSide, carlSide, aliceSide, put, close, crewId: crew.id as string, server };
+  return { bobSide, carlSide, aliceSide, put, close, crewId: crew.id as string, server, alice, bob };
 }
 
 describe('Integration — crew pick deltas', { concurrency: 1 }, () => {
@@ -106,6 +106,26 @@ describe('Integration — crew pick deltas', { concurrency: 1 }, () => {
     await put({ pickDeltas: { 'set-a': 'must' } });
     await sleep(500);
     assert.equal(bobSide.frames.length, 0);
+    close();
+  });
+
+  test('a kicked member stops receiving pick deltas', async () => {
+    const { bobSide, put, close, crewId, server, alice, bob } = await setup();
+    const revoked = waitForEvent(bobSide.socket, 'crew:access-revoked', (payload: any) => payload.crewId === crewId);
+    await server.request.delete(`/api/v1/crews/${crewId}/members/${bob.user.id}`).set('x-user-token', alice.token).expect(200);
+    await revoked;
+    assert.equal((await server.planner.io.in(`crew-delta:${crewId}`).fetchSockets()).length, 1, 'only alice stays');
+    await put({ pickDeltas: { 'set-a': 'must' } });
+    await sleep(500);
+    assert.equal(bobSide.frames.length, 0);
+    close();
+  });
+
+  test('deleting the crew empties the delta room', async () => {
+    const { close, crewId, server, alice } = await setup();
+    await server.request.delete(`/api/v1/crews/${crewId}`).set('x-user-token', alice.token).expect(200);
+    await sleep(300);
+    assert.equal((await server.planner.io.in(`crew-delta:${crewId}`).fetchSockets()).length, 0);
     close();
   });
 });

@@ -21,6 +21,7 @@ import type { createNotificationService } from './notifications/index.js';
 import { appLink } from './notifications/links.js';
 import { buildSchedulePushes } from './schedule-diff.js';
 import { settleWithLimit } from './concurrency.js';
+import { crewDeltaRoom } from './presence.js';
 
 const EVENT_VERSION = 1;
 /** Schedule alerts in flight at once. Each send makes several short DB queries, so this stays at PG_POOL_MAX (20): 24 left pool waiters in measurement. */
@@ -71,8 +72,7 @@ export interface EmitterProfile {
   updatedAt?: string;
 }
 
-/** Per-socket room for crew sockets that joined with `profileDelta: true`: they get pick deltas, not full maps. */
-export const crewDeltaRoom = (crewId: string) => `crew-delta:${crewId}`;
+export { crewDeltaRoom };
 
 /** Past this many changed sets in one crew flush the full map is smaller than the delta, so the batch goes full. */
 const MAX_DELTA_IDS = 50;
