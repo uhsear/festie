@@ -386,7 +386,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
       // from local picks. The retry needs a new Idempotency-Key: the server cached the 400 under the old
       // one. The key is derived, not random, so a replay that falls back again dedups on the server.
       const legacyBody = method === 'PUT' || method === 'PATCH' ? legacyPickBody(path, options.body, error) : null;
-      if (legacyBody && path.startsWith('/profiles/')) {
+      if (legacyBody) {
         const sent = options.headers || {};
         const keyName = Object.keys(sent).find((k) => k.toLowerCase() === 'idempotency-key');
         const retryHeaders = keyName ? { ...sent, [keyName]: `${sent[keyName]}:legacy` } : sent;

@@ -42,11 +42,27 @@ describe('pick delta helpers', () => {
       registerLocalPicks(() => ({}));
       expect(legacyPickBody('/profiles/p1', pickDeltaBody({ s1: null }), oldServer)).toEqual({ picks: {} });
     });
-    it('falls back to a legacyPicks map in the body (queued by an older app version)', () => {
+    it('applies the entry delta over a local map that lacks its set, so the pick is not dropped', () => {
+      registerLocalPicks(() => ({ s1: 'must' }));
+      expect(legacyPickBody('/profiles/p1', pickDeltaBody({ s2: 'maybe' }), oldServer)).toEqual({ picks: { s1: 'must', s2: 'maybe' } });
+      registerLocalPicks(() => ({}));
+      expect(legacyPickBody('/profiles/p1', pickDeltaBody({ s2: 'maybe' }), oldServer)).toEqual({ picks: { s2: 'maybe' } });
+    });
+    it('applies a null delta over a local map that still holds the set', () => {
+      registerLocalPicks(() => ({ s1: 'must', s2: 'maybe' }));
+      expect(legacyPickBody('/profiles/p1', pickDeltaBody({ s2: null }), oldServer)).toEqual({ picks: { s1: 'must' } });
+    });
+    it('prefers a legacyPicks map in the body (older app versions, guest merge) over the local map', () => {
       const old = { pickDeltas: { s1: 'must' }, legacyPicks: { s1: 'must', s3: 'maybe' } };
       expect(legacyPickBody('/profiles/p1', old, oldServer)).toEqual({ picks: { s1: 'must', s3: 'maybe' } });
-      registerLocalPicks(() => ({ s1: 'must' }));
-      expect(legacyPickBody('/profiles/p1', old, oldServer)).toEqual({ picks: { s1: 'must' } });
+      registerLocalPicks(() => ({}));
+      expect(legacyPickBody('/profiles/p1', old, oldServer)).toEqual({ picks: { s1: 'must', s3: 'maybe' } });
+    });
+    it('keeps the account and guest picks when the store holds a stale pre-merge profile', () => {
+      // The server profile had a1; the store has not seen it yet. A local-first base would erase a1.
+      registerLocalPicks(() => ({}));
+      const guestMerge = { ...pickDeltaBody({ g1: 'maybe', g2: 'must' }), legacyPicks: { a1: 'must', g1: 'maybe', g2: 'must' } };
+      expect(legacyPickBody('/profiles/p1', guestMerge, oldServer)).toEqual({ picks: { a1: 'must', g1: 'maybe', g2: 'must' } });
     });
     it('returns null when no whole map is known, so the 400 surfaces', () => {
       expect(legacyPickBody('/profiles/p1', body, oldServer)).toBeNull();
@@ -66,6 +82,7 @@ describe('pick delta helpers', () => {
       expect(legacyPickBody('/profiles/p1', { picks: {} }, oldServer)).toBeNull();
       expect(legacyPickBody('/profiles/p1', undefined, oldServer)).toBeNull();
       expect(legacyPickBody('/profiles/p1/reminders', body, oldServer)).toBeNull();
+      expect(legacyPickBody('/crews/c1/status', { ...body, legacyPicks: { s1: 'must' } }, oldServer)).toBeNull();
     });
   });
 });

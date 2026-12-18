@@ -61,6 +61,18 @@ describe('queued pick writes against a server without pick deltas', () => {
     expect(useUIStore.getState().failedSync).toEqual([]);
   });
 
+  it('keeps the queued set when a reload replaced the local picks before the drain', async () => {
+    await useFestivalDataStore.getState().savePick({ festivalId: 'fest-1', setId: 's2', priority: 'maybe' });
+    const profile = useFestivalDataStore.getState().currentProfile!;
+    useFestivalDataStore.setState({ currentProfile: { ...profile, picks: { s1: 'must' } } });
+
+    useUIStore.setState({ offlineMode: false });
+    await drainQueue();
+
+    expect(sentBodies()[1]).toEqual({ picks: { s1: 'must', s2: 'maybe' } });
+    expect(queued()).toEqual([]);
+  });
+
   it('surfaces the write instead of guessing when the profile is no longer loaded', async () => {
     await useFestivalDataStore.getState().savePick({ festivalId: 'fest-1', setId: 's2', priority: 'maybe' });
     useFestivalDataStore.setState({ currentProfile: null });
