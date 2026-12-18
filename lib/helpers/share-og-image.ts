@@ -59,6 +59,10 @@ function truncate(value: string, max: number) {
 /** Room for text between the margins. */
 const USABLE_WIDTH = OG_WIDTH - 2 * MARGIN;
 
+/** Widest ink per code point, in em, measured over Latin W/M, CJK, kana, hangul, emoji and ZWJ runs (1.254 em); 1.4 leaves headroom. */
+const MAX_INK_EM = 1.4;
+const MEASURE_CANVAS_MAX = OG_WIDTH * 4;
+
 const MEASURE_CACHE_MAX = 500;
 const measureCache = new Map<string, number>();
 
@@ -68,8 +72,10 @@ async function measureWidth(value: string, size: number, weight: number): Promis
   const key = `${size}|${weight}|${value}`;
   const hit = measureCache.get(key);
   if (hit !== undefined) return hit;
+  // The canvas only needs room for the text: a wider one costs rasterising and trimming empty pixels.
+  const canvasWidth = Math.min(MEASURE_CANVAS_MAX, Math.ceil([...value].length * size * MAX_INK_EM + 2 * size));
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH * 4}" height="${size * 2}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasWidth}" height="${size * 2}">` +
     `<rect width="100%" height="100%" fill="#fff"/>` +
     `<text x="${size}" y="${size * 1.4}" font-family="${FONT_FAMILY}" font-size="${size}" font-weight="${weight}" fill="#000">${escapeHtml(value)}</text></svg>`;
   const { info } = await sharp(Buffer.from(svg)).trim().toBuffer({ resolveWithObject: true });
@@ -80,7 +86,9 @@ async function measureWidth(value: string, size: number, weight: number): Promis
 
 /** One text line. The font size drops from `size` only when the measured width passes `maxWidth`. */
 async function text(x: number, y: number, size: number, fill: string, value: string, weight = 400, anchor = 'start', maxWidth = USABLE_WIDTH) {
-  const width = await measureWidth(value, size, weight);
+  // Text that cannot overflow keeps its size, so the measuring render is skipped.
+  const mayOverflow = [...value].length * size * MAX_INK_EM > maxWidth;
+  const width = mayOverflow ? await measureWidth(value, size, weight) : 0;
   // 1% headroom covers hinting differences between sizes.
   const fitted = width > maxWidth ? Math.max(8, Math.floor((size * maxWidth * 0.99) / width)) : size;
   return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${FONT_FAMILY}" font-size="${fitted}" font-weight="${weight}" fill="${fill}">${escapeHtml(value)}</text>`;
