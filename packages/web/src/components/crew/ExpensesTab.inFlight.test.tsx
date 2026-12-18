@@ -94,7 +94,7 @@ describe('ExpensesTab create in flight', () => {
     expect(screen.getAllByText('Gas')).toHaveLength(1);
   });
 
-  it('removes the row and reports the error when the POST fails', async () => {
+  it('removes the row, reports the error and hands the typed form back when the POST fails', async () => {
     const post = deferred<unknown>();
     vi.spyOn(api, 'post').mockReturnValueOnce(post.promise as never);
     await submitExpense();
@@ -104,5 +104,9 @@ describe('ExpensesTab create in flight', () => {
 
     await waitFor(() => expect(screen.queryByText('Gas')).not.toBeInTheDocument());
     expect(toastError).toHaveBeenCalled();
+    // The form reopens as typed, in add mode, so the user can send it again.
+    expect(screen.getByText('New expense')).toBeInTheDocument();
+    expect(screen.getByLabelText('Description')).toHaveValue('Gas');
+    expect(screen.getByLabelText(/^Amount/)).toHaveValue(60);
   });
 });

@@ -2,7 +2,7 @@
 
 // planSnapshot, planImport, email and sharing build zod schemas at load, which is a side effect rolldown cannot drop.
 // This list keeps them out of the festie-shared group, so zod follows them into the lazy chunks that import them, not onto first paint.
-export const LAZY_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/](lineup(Import|Paste)|lockscreen(Model|Poster)|scheduleImage|crewWrapPoster|festivalAdmin|adminFestivalTools|planSnapshot|planImport|email)|services[\\/](lineupImport|adminArtists|sharing)|constants[\\/](manageTeamCopy|discordCopy))\.ts$/;
+export const LAZY_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/](lineup(Import|Paste)|lockscreen(Model|Poster)|scheduleImage|crewWrapPoster|festivalAdmin|adminFestivalTools|planSnapshot|planImport|email|admin|auditActions|analyticsNormalize|pickInsight)|hooks[\\/]useAdminUserList|services[\\/](lineupImport|adminArtists|sharing|admin)|constants[\\/](manageTeamCopy|discordCopy))\.ts$/;
 
 // Navigations the service worker must leave to the network. Exported so a test can pin it.
 export const NAVIGATE_FALLBACK_DENYLIST = [

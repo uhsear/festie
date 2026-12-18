@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { REAUTH_COPY, type ReauthBody } from '@festie/shared/services/admin';
+import { REAUTH_COPY, type ReauthBody } from '@festie/shared/services/reauth';
 import { PROVIDER_COPY } from '@festie/shared/constants';
 import type { ProviderName } from '@festie/shared/types';
 import PromptDialog from '../components/ui/PromptDialog';

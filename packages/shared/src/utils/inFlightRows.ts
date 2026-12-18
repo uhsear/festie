@@ -96,6 +96,9 @@ function rememberKey(id: string, key: string): void {
   if (keyById.size > MAX_KEYS) keyById.delete(keyById.keys().next().value as string);
 }
 
+/** True when this client's own create settled the row, so the server's echo of it adds nothing. */
+export const settledHere = (id: string): boolean => keyById.has(id);
+
 /** React key for a list row. Stable across the placeholder, queued and server states of one create. */
 export const rowKey = (row: Row): string => keyById.get(row.id) ?? row.id;
 

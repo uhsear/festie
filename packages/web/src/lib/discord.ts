@@ -1,5 +1,5 @@
 import { api, getApiBase } from '@festie/shared/services/api';
-import { withReauth, type ReauthBody } from '@festie/shared/services/admin';
+import { withReauth, type ReauthBody } from '@festie/shared/services/reauth';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { readSignupRef } from '../hooks/useFestivalLoader';
 

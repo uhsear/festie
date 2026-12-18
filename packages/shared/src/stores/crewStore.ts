@@ -1815,9 +1815,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       if (wasOptimistic) return 'queued';
       set((state) => ({ expenses: settleRow(state.expenses, placeholder.id, expenseFromCreate(res, placeholder), placeFirst) }));
       // The list already holds the new row; the balances are the server's math, so fetch them off the call.
-      void loadBalances(set, crewId).catch(() => {
-        /* best-effort; the write succeeded and the next expense load refreshes them */
-      });
+      // Best-effort: the write succeeded and the next expense load refreshes the balances.
+      void loadBalances(set, crewId).catch((err) => console.warn('Crew balances reload failed', err));
       return 'sent';
     } catch (err) {
       set((state) => ({ expenses: removeRow(state.expenses, placeholder.id) }));

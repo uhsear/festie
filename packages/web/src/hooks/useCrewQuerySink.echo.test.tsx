@@ -6,7 +6,7 @@ import { createTestQueryClient } from '../test-utils';
 import { useCrewRealtime } from '@festie/shared/hooks/useCrewRealtime';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { api } from '@festie/shared';
-import { beginInFlight, endInFlight, inFlightListKey } from '@festie/shared/utils/inFlightRows';
+import { beginInFlight, endInFlight, inFlightListKey, placeFirst, settleRow } from '@festie/shared/utils/inFlightRows';
 import { buildCrewQuerySink } from './useCrewQuerySink';
 
 /**
@@ -101,11 +101,18 @@ describe('poll echo', () => {
 });
 
 describe('expense echo', () => {
-  it('skips every invalidation when each added expense is already in the cache', () => {
-    qc.setQueryData(['expenses', CREW], [expense('e1')]);
+  it('skips every invalidation when each added expense is one this client created and holds', () => {
+    qc.setQueryData(['expenses', CREW], settleRow([], 'inflight-e1', expense('e1'), placeFirst));
     fake.fire('crew:expense-added', { _v: 1, crewId: CREW, expense: { id: 'e1' } });
     vi.advanceTimersByTime(300);
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('reloads for a held expense this client did not create, since its balances may predate it', () => {
+    qc.setQueryData(['expenses', CREW], [expense('e7')]);
+    fake.fire('crew:expense-added', { _v: 1, crewId: CREW, expense: { id: 'e7' } });
+    vi.advanceTimersByTime(300);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['settlement-plan', CREW] });
   });
 
   it('reloads for an expense the cache does not hold', () => {
@@ -117,7 +124,7 @@ describe('expense echo', () => {
   });
 
   it('reloads when an edit or delete shares the window with an add we hold', () => {
-    qc.setQueryData(['expenses', CREW], [expense('e1')]);
+    qc.setQueryData(['expenses', CREW], settleRow([], 'inflight-e2', expense('e1'), placeFirst));
     fake.fire('crew:expense-added', { _v: 1, crewId: CREW, expense: { id: 'e1' } });
     fake.fire('crew:expense-deleted', { _v: 1, crewId: CREW, expenseId: 'e9' });
     vi.advanceTimersByTime(300);

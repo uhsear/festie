@@ -5,7 +5,7 @@ import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, CrewPoll } from '@festie/shared';
-import { hasInFlight, inFlightListKey, whenInFlightSettled, type ListKind } from '@festie/shared/utils/inFlightRows';
+import { hasInFlight, inFlightListKey, settledHere, whenInFlightSettled, type ListKind } from '@festie/shared/utils/inFlightRows';
 import { invalidateCrewMoney, meetingPointsQuery } from '../lib/queryPersist';
 import { pollsQueryOptions } from './useCrewAttention';
 import type { CrewRealtimeSink } from '@festie/shared/realtime/crewRealtimeSink';
@@ -108,12 +108,13 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
       ),
     onPollVoted: reloadPolls,
     onPollClosed: reloadPolls,
-    // Nothing to reload when every added expense is in the cache: the author's own mutation already refetched the balances and plan.
+    // Nothing to reload when every added expense is one this client created and the cache holds: its own mutation already refetched
+    // the balances and plan. A row that reached the cache another way (a refetch) may predate its balances, so that echo reloads.
     onExpensesChanged: (crewId, addedIds) =>
       unlessHeld(
         'expenses',
         crewId,
-        (rows) => !!addedIds?.length && addedIds.every((id) => rows.some((r) => r.id === id)),
+        (rows) => !!addedIds?.length && addedIds.every((id) => settledHere(id) && rows.some((r) => r.id === id)),
         () => undefined,
         () => invalidateCrewMoney(queryClient, crewId),
       ),

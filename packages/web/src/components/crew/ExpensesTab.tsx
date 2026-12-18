@@ -103,6 +103,8 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
   const setExpenseCurrency = useCrewStore((s) => s.setExpenseCurrency);
   const isOwner = useCrewStore((s) => s.activeCrew?.owner === currentUserId);
   const [showForm, setShowForm] = useState(false);
+  // The expense a failed create hands back, so the form reopens as the user typed it.
+  const [draft, setDraft] = useState<RawExpense | null>(null);
   const [editTarget, setEditTarget] = useState<RawExpense | null>(null);
   // Settle-up records a payment only after the user confirms they paid; the
   // payee's links show first. Records the exact netted plan amount.
@@ -198,8 +200,12 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       }
       toast(writeOutcomeMessage(outcome, 'Expense added'), outcome === 'queued' ? 'info' : 'success');
     },
-    onError: (e, _payload, ctx) => {
-      if (ctx) dropInFlightRow(qc, 'expenses', crewId, ctx.placeholder.id);
+    onError: (e, payload, ctx) => {
+      if (ctx) {
+        dropInFlightRow(qc, 'expenses', crewId, ctx.placeholder.id);
+        setDraft(expenseRow('', payload));
+        setShowForm(true);
+      }
       toastError(e, "Couldn't add expense. Try again.");
     },
   });
@@ -399,7 +405,15 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
       ) : editTarget ? null : !showForm ? (
         <div className="flex items-center gap-3">
-          <Button id="add-expense-new" variant="primary" onClick={() => setShowForm(true)} className="flex-1 min-h-11">
+          <Button
+            id="add-expense-new"
+            variant="primary"
+            onClick={() => {
+              setDraft(null);
+              setShowForm(true);
+            }}
+            className="flex-1 min-h-11"
+          >
             <Plus className="w-4 h-4" aria-hidden="true" /> Add expense
           </Button>
           {!ownerPicksCurrency && <p className="shrink-0 text-xs text-text-muted">Amounts in {currency}</p>}
@@ -411,6 +425,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
             members={members}
             currentUserId={currentUserId}
             currency={currency}
+            draft={draft ?? undefined}
             busy={addExpense.isPending}
             onSubmit={(request) => addExpense.mutateAsync(request)}
             onCancel={() => setShowForm(false)}
