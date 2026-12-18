@@ -5,6 +5,7 @@ import { coverLineup, entryDayIndex, lineupNameKey, type LineupCover } from './l
 import { byStartTime, formatDayChip } from './scheduleFormat';
 import { dayHasTimedSets } from './scheduleFilters';
 import { joinedArtistNames, searchMatcher } from './setSearch';
+import { compareNames } from './collate';
 
 // Everything the attendee lineup (web today, mobile from phase A5) decides: the badge on a row, the
 // header counts, search, which rows show on which day, and how they group. Web and mobile render
@@ -210,7 +211,7 @@ export function groupLineupAlphabetically(
 ): { letter: string; entries: LineupEntry[] }[] {
   const keyed = entries
     .map((entry) => ({ entry, key: lineupNameKey(lineupEntryName(entry, separator)) }))
-    .sort((a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }));
+    .sort((a, b) => compareNames(a.key, b.key));
   const groups: { letter: string; entries: LineupEntry[] }[] = [];
   for (const { entry, key } of keyed) {
     const first = key.charAt(0);
@@ -239,6 +240,38 @@ export interface AnnouncedLineupModel {
 
 const NO_LINEUP: LineupEntry[] = [];
 
+/** An unscheduled festival is over once its last day has passed. This is the only way the clock enters the model. */
+export function lineupIsOver(festival: Festival | null | undefined, storeDays: FestivalDay[] | null | undefined, now: number): boolean {
+  return festival ? festivalPhase(festival, storeDays, new Date(now)) === 'post' : false;
+}
+
+/**
+ * The model for a known `over`. A hook that ticks every minute computes `over` itself, so the model
+ * (and every card built from it) is rebuilt when the festival ends and not on each tick.
+ */
+export function buildAnnouncedLineupModel(
+  festival: Festival | null | undefined,
+  storeDays: FestivalDay[] | null | undefined,
+  sets: FestivalSet[] | null | undefined,
+  selectedDay: number,
+  over: boolean,
+): AnnouncedLineupModel {
+  const lineup = festival?.lineup ?? NO_LINEUP;
+  const allSets = sets ?? [];
+  const days = lineupDays(storeDays ?? [], allSets);
+  const cover = coverLineup(lineup, days, festival?.b2bSeparator || 'b2b');
+  return {
+    visible: lineup.length > 0 && !over,
+    noSets: allSets.length === 0,
+    daySetCount: allSets.filter((set) => set.dayIndex === selectedDay).length,
+    lineup,
+    days,
+    cover,
+    summary: lineupSummary(lineup, cover),
+    selection: selectLineupEntries(lineup, cover, allSets, { dayIndex: selectedDay, fullLineup: false }),
+  };
+}
+
 /**
  * Everything the attendee lineup block needs for the selected day. An unscheduled festival is over
  * once its last day has passed; its acts that never got a set then drop out (`visible` is false).
@@ -250,21 +283,7 @@ export function announcedLineupModel(
   selectedDay: number,
   now: number,
 ): AnnouncedLineupModel {
-  const lineup = festival?.lineup ?? NO_LINEUP;
-  const allSets = sets ?? [];
-  const days = lineupDays(storeDays ?? [], allSets);
-  const cover = coverLineup(lineup, days, festival?.b2bSeparator || 'b2b');
-  const over = festival ? festivalPhase(festival, storeDays, new Date(now)) === 'post' : false;
-  return {
-    visible: lineup.length > 0 && !over,
-    noSets: allSets.length === 0,
-    daySetCount: allSets.filter((set) => set.dayIndex === selectedDay).length,
-    lineup,
-    days,
-    cover,
-    summary: lineupSummary(lineup, cover),
-    selection: selectLineupEntries(lineup, cover, allSets, { dayIndex: selectedDay, fullLineup: false }),
-  };
+  return buildAnnouncedLineupModel(festival, storeDays, sets, selectedDay, lineupIsOver(festival, storeDays, now));
 }
 
 /**
@@ -316,6 +335,8 @@ export function setTimesBannerKind(
 /** The prefix on a placeholder set's id, so it can never collide with a real set id. */
 const LINEUP_CARD_ID_PREFIX = 'lineup:';
 
+const CARD_SET_CACHE = new WeakMap<LineupEntry, { key: string; set: FestivalSet }>();
+
 /**
  * A set-shaped placeholder for an act that has no set yet, so it renders in the same set card as a
  * timed set: no stage and no time, which the card shows as "Stage TBA" and "Time TBA". It is never sent
@@ -323,18 +344,28 @@ const LINEUP_CARD_ID_PREFIX = 'lineup:';
  * set covers the act.
  */
 export function lineupEntryCardSet(entry: LineupEntry, cover: LineupCover | undefined, festivalId: string): FestivalSet {
-  return {
+  const dayIndex = cover && cover.state !== 'scheduled' && cover.dayIndex >= 0 ? cover.dayIndex : undefined;
+  // A card's memo compares `set` by identity. The model is rebuilt on every sets change, so reuse the
+  // placeholder while its entry, day, festival and announce date are the same.
+  const key = `${festivalId}|${dayIndex ?? ''}|${entry.announcedAt}`;
+  const cached = CARD_SET_CACHE.get(entry);
+  if (cached?.key === key && cached.set.artists === entry.artists && cached.set.displayName === (entry.displayName ?? undefined)) {
+    return cached.set;
+  }
+  const set: FestivalSet = {
     id: `${LINEUP_CARD_ID_PREFIX}${entry.id}`,
     festivalId,
     stageId: '',
     startTime: '',
     endTime: '',
-    dayIndex: cover && cover.state !== 'scheduled' && cover.dayIndex >= 0 ? cover.dayIndex : undefined,
+    dayIndex,
     artists: entry.artists,
     displayName: entry.displayName ?? undefined,
     createdAt: entry.announcedAt,
     updatedAt: entry.announcedAt,
   };
+  CARD_SET_CACHE.set(entry, { key, set });
+  return set;
 }
 
 /**

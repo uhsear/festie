@@ -908,6 +908,49 @@ describe('festivalDataStore', () => {
       useFestivalDataStore.getState().applyProfilePatch({ profileId: mockProfile.id, picks: { 'set-1': 'must' } });
       expect(useFestivalDataStore.getState().currentProfile!.reminders).toEqual({ 'set-3': 15 });
     });
+
+    it('changes no state and returns true when the echoed picks equal the held picks', () => {
+      const live = { ...mockProfile, picks: { 'set-1': 'must' as const } };
+      const roster = [{ ...mockProfile, picks: { 'set-1': 'must' as const } }];
+      useFestivalDataStore.setState({ currentProfile: live, allProfiles: roster });
+      const before = useFestivalDataStore.getState();
+      const seen = vi.fn();
+      const unsubscribe = useFestivalDataStore.subscribe(seen);
+
+      const patched = before.applyProfilePatch({ profileId: mockProfile.id, picks: { 'set-1': 'must' } });
+      unsubscribe();
+
+      expect(patched).toBe(true);
+      expect(seen).not.toHaveBeenCalled();
+      expect(useFestivalDataStore.getState().currentProfile).toBe(live);
+      expect(useFestivalDataStore.getState().allProfiles).toBe(roster);
+    });
+
+    it('patches only the roster copy when the live profile already holds the echoed picks', () => {
+      const live = { ...mockProfile, picks: { 'set-1': 'must' as const } };
+      useFestivalDataStore.setState({ currentProfile: live, allProfiles: [{ ...mockProfile, picks: {} }] });
+
+      const patched = useFestivalDataStore.getState().applyProfilePatch({ profileId: mockProfile.id, picks: { 'set-1': 'must' } });
+
+      expect(patched).toBe(true);
+      expect(useFestivalDataStore.getState().currentProfile).toBe(live);
+      expect(useFestivalDataStore.getState().allProfiles[0]!.picks).toEqual({ 'set-1': 'must' });
+    });
+
+    it('patches both copies when the picks changed', () => {
+      useFestivalDataStore.setState({
+        currentProfile: { ...mockProfile, picks: { 'set-1': 'must' as const } },
+        allProfiles: [{ ...mockProfile, picks: { 'set-1': 'must' as const } }],
+      });
+
+      const patched = useFestivalDataStore
+        .getState()
+        .applyProfilePatch({ profileId: mockProfile.id, picks: { 'set-1': 'maybe', 'set-2': 'must' } });
+
+      expect(patched).toBe(true);
+      expect(useFestivalDataStore.getState().currentProfile!.picks).toEqual({ 'set-1': 'maybe', 'set-2': 'must' });
+      expect(useFestivalDataStore.getState().allProfiles[0]!.picks).toEqual({ 'set-1': 'maybe', 'set-2': 'must' });
+    });
   });
 
   describe('offline queue integration', () => {

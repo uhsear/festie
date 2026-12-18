@@ -58,6 +58,23 @@ export function useMyReminder(setId: string): number | undefined {
   return useFestivalStore((state) => state.currentProfile?.reminders?.[setId]);
 }
 
+/**
+ * Crew mates' picks of one set, as `usePicks().getOtherPicks(setId)` returns them. A card reads this
+ * itself, so a list does not rebuild every row's `getOtherPicks` when the roster changes.
+ */
+export function useOtherPicks(setId: string): Array<{ profileId: string; priority: Priority; name?: string }> {
+  const currentProfileId = useFestivalStore((state) => state.currentProfile?.id);
+  const allProfiles = useUnblockedProfiles();
+  return useMemo(() => {
+    if (!currentProfileId) return NO_OTHER_PICKS;
+    return allProfiles
+      .filter((p) => p.id !== currentProfileId && (p.picks || {})[setId])
+      .map((p) => ({ profileId: p.id, priority: (p.picks || {})[setId] as Priority, name: p.name }));
+  }, [currentProfileId, allProfiles, setId]);
+}
+
+const NO_OTHER_PICKS: Array<{ profileId: string; priority: Priority; name?: string }> = [];
+
 /** Stable action references only. Never re-renders on data writes. */
 export function usePickActions(): Pick<UsePicksReturn, 'canPick' | 'savePick' | 'removePick' | 'saveNote' | 'saveReminder'> {
   const canPick = useCanPick();

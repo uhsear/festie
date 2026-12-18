@@ -4,6 +4,7 @@ import { artistDisplayName } from './format';
 import { getSetTimeBounds, isSetScheduled } from './setStatus';
 import { setMatchesSearch } from './setSearch';
 import type { PlanListItem } from './myDay';
+import { compareNames } from './collate';
 
 // ── My Picks plan: stats, filters, grouping and bulk-add helpers ──────────────
 // Pure (RN + web safe). One source of truth so web and mobile Picks show the
@@ -77,9 +78,7 @@ export function comparePicksByTime(
       if (boundsA.startMs !== boundsB.startMs) return dir * (boundsA.startMs - boundsB.startMs);
     } else if (boundsA && !boundsB) return -1;
     else if (!boundsA && boundsB) return 1;
-    return artistDisplayName(a, b2bSeparator).localeCompare(artistDisplayName(b, b2bSeparator), undefined, {
-      sensitivity: 'base',
-    });
+    return compareNames(artistDisplayName(a, b2bSeparator), artistDisplayName(b, b2bSeparator));
   };
 }
 

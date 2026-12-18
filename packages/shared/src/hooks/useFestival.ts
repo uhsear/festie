@@ -22,7 +22,10 @@ export function useFestival(): UseFestivalReturn {
   const activeGenres = useFestivalStore((state) => state.activeGenres);
   const searchQuery = useFestivalStore((state) => state.searchQuery);
   const onlyMine = useFestivalStore((state) => state.onlyMine);
-  const currentProfile = useFestivalStore((state) => state.currentProfile);
+  // "My picks" is the only filter that reads the profile. Off, a pick or a mark must not make a new
+  // getFilteredSets, which would resort the whole day.
+  const myPicks = useFestivalStore((state) => (state.onlyMine ? state.currentProfile?.picks : undefined));
+  const myMarks = useFestivalStore((state) => (state.onlyMine ? state.currentProfile?.interests : undefined));
   const { target } = useViewAs();
 
   const getDays = useCallback(() => {
@@ -46,12 +49,12 @@ export function useFestival(): UseFestivalReturn {
         genres: activeGenres,
         stages,
         onlyMine,
-        picks: currentProfile?.picks,
-        marks: currentProfile?.interests,
+        picks: myPicks,
+        marks: myMarks,
         query: searchQuery,
         viewAsPicks: target?.picks,
       }),
-    [getCurrentDaySets, activeStages, activeGenres, searchQuery, stages, onlyMine, currentProfile, target],
+    [getCurrentDaySets, activeStages, activeGenres, searchQuery, stages, onlyMine, myPicks, myMarks, target],
   );
 
   // Use actual stage.color from API response. When a stage has no color we

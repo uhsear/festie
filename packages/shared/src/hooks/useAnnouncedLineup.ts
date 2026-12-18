@@ -2,8 +2,9 @@ import { useMemo } from 'react';
 import { useFestivalStore, selectMyInterests } from '../stores';
 import type { FestivalSet, LineupEntry } from '../types';
 import {
-  announcedLineupModel,
+  buildAnnouncedLineupModel,
   lineupEntryCardSet,
+  lineupIsOver,
   unscheduledCardEntries,
   type AnnouncedLineupModel,
 } from '../utils/lineup';
@@ -20,9 +21,12 @@ export function useAnnouncedLineup(nowMs: number): AnnouncedLineupModel {
   const days = useFestivalStore((s) => s.days);
   const sets = useFestivalStore((s) => s.sets);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
+  // The clock only decides whether the festival is over. Depending on that boolean, not on `nowMs`,
+  // keeps the model (and the cards built from it) the same object across the minute ticks.
+  const over = lineupIsOver(festival, days, nowMs);
   return useMemo(
-    () => announcedLineupModel(festival, days, sets, selectedDay, nowMs),
-    [festival, days, sets, selectedDay, nowMs],
+    () => buildAnnouncedLineupModel(festival, days, sets, selectedDay, over),
+    [festival, days, sets, selectedDay, over],
   );
 }
 
@@ -43,8 +47,9 @@ export function useUnscheduledCards(model: AnnouncedLineupModel): UnscheduledCar
   const activeGenres = useFestivalStore((s) => s.activeGenres);
   const searchQuery = useFestivalStore((s) => s.searchQuery);
   const onlyMine = useFestivalStore((s) => s.onlyMine);
-  const picks = useFestivalStore((s) => s.currentProfile?.picks);
   const marks = useFestivalStore(selectMyInterests);
+  // A pick changes the picks map but rarely this answer, so subscribe to the answer.
+  const hasPicks = useFestivalStore((s) => hasAnyPickOrMark(s.currentProfile?.picks, selectMyInterests(s)));
   const { target } = useViewAs();
   return useMemo(
     () =>
@@ -52,9 +57,9 @@ export function useUnscheduledCards(model: AnnouncedLineupModel): UnscheduledCar
         query: searchQuery,
         narrowed: isStageFilterActive(activeStages, stages.length) || activeGenres.length > 0 || target !== null,
         onlyMine,
-        hasPicks: hasAnyPickOrMark(picks, marks),
+        hasPicks,
         marks,
       }).map((entry) => ({ entry, set: lineupEntryCardSet(entry, model.cover[entry.id], festivalId) })),
-    [model, searchQuery, activeStages, stages.length, activeGenres.length, target, onlyMine, picks, marks, festivalId],
+    [model, searchQuery, activeStages, stages.length, activeGenres.length, target, onlyMine, hasPicks, marks, festivalId],
   );
 }
