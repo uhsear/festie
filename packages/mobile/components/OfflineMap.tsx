@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, findNodeHandle, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, AppState, findNodeHandle, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -67,6 +67,7 @@ import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../h
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import AppPressable from './AppPressable';
 import { useNow } from '../hooks/useNow';
+import { mapGpsWanted } from '../lib/mapGps';
 import { safeJsonForScript, isAllowedMapHost, buildSetAuthoringScript } from '../lib/webviewBridge';
 import type { AuthoringMode } from '../lib/webviewBridge';
 import { basemapCacheInfo, checkArchiveSpace, ensureBasemapCached, isBasemapRemoved, readArchiveRange, readCachedBase64 } from '../lib/basemapCache';
@@ -568,6 +569,9 @@ export default function OfflineMap({
   // Set while the permission prompt or watch start is in flight, so a second tap
   // cannot start (and leak) a second watch.
   const startingRef = useRef(false);
+  // True once the user asked for a fix (Find me, Nearest, pursue) and has not been refused. It brings the
+  // watch back on focus or when the app returns, with the last known fix shown at once.
+  const wantsLocationRef = useRef(false);
   // False while the tab is blurred, so a start still in flight cannot attach a watch to a hidden screen.
   const focusedRef = useRef(true);
   // True once the watch itself delivered a fix, so a late last-known seed never overwrites it.
@@ -585,12 +589,14 @@ export default function OfflineMap({
   const enableLocation = useCallback(async () => {
     if (watchSubRef.current || startingRef.current) return; // already watching
     startingRef.current = true;
+    wantsLocationRef.current = true;
     watchFixRef.current = false;
     setGeoState('locating');
     setServicesOff(false);
     try {
       const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
+        wantsLocationRef.current = false;
         setSettingsOnly(!canAskAgain);
         setGeoState('denied');
         return;
@@ -602,6 +608,7 @@ export default function OfflineMap({
       }
       // Device Location Services off: a watch would only time out, so ask the user to turn it on now.
       if (!(await Location.hasServicesEnabledAsync())) {
+        wantsLocationRef.current = false;
         setServicesOff(true);
         setGeoState('denied');
         return;
@@ -682,8 +689,8 @@ export default function OfflineMap({
       clearNoFixTimer();
     };
   }, [clearNoFixTimer]);
-  // The tab stays mounted, so stop GPS when the screen loses focus. On return,
-  // resume only while a pursue target still needs live position.
+  // The tab stays mounted, so stop GPS when the screen loses focus. On return, resume
+  // if the user asked for a fix or a pursue target still needs live position.
   const pursueActiveRef = useRef(false);
   useEffect(() => {
     pursueActiveRef.current = pursue !== null;
@@ -691,7 +698,9 @@ export default function OfflineMap({
   useFocusEffect(
     useCallback(() => {
       focusedRef.current = true;
-      if (pursueActiveRef.current) void enableLocation();
+      if (mapGpsWanted({ focused: true, appActive: AppState.currentState === 'active', wantsLocation: wantsLocationRef.current || pursueActiveRef.current })) {
+        void enableLocation();
+      }
       return () => {
         focusedRef.current = false;
         watchSubRef.current?.remove();
@@ -708,6 +717,23 @@ export default function OfflineMap({
       };
     }, [enableLocation, clearNoFixTimer]),
   );
+
+  // A backgrounded app keeps a foreground watch alive, so stop it there and resume on return.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'background') {
+        watchSubRef.current?.remove();
+        watchSubRef.current = null;
+        clearNoFixTimer();
+        setGeoState((g) => (g === 'denied' ? g : 'idle'));
+        return;
+      }
+      if (next === 'active' && mapGpsWanted({ focused: focusedRef.current, appActive: true, wantsLocation: wantsLocationRef.current || pursueActiveRef.current })) {
+        void enableLocation();
+      }
+    });
+    return () => sub.remove();
+  }, [enableLocation, clearNoFixTimer]);
 
   // Frame a point. `__festieFlyTo` only exists once the map is up; the `&&` guard
   // no-ops otherwise, and webRef is null while the fallback list shows. Only
