@@ -130,6 +130,8 @@ describe('CompareView', () => {
     mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [], loading: true, refreshing: true });
     render(<CompareView />);
     expect(screen.getByText('Loading crew picks…')).toBeInTheDocument();
+    // A placeholder grid fills the screen, so the page that replaces it does not push anything down.
+    expect(document.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThan(2);
     expect(screen.queryByText('Invite a crewmate to compare')).not.toBeInTheDocument();
   });
 

@@ -452,7 +452,6 @@ function PicksViewInner() {
           {viewToolbar}
         {actionsPanel}
           <OfflineReadinessCard festivalId={currentFestival.id} className="mb-3" />
-          <CrewSuggestionStrip />
           <div {...(viewTabRow ? { role: 'tabpanel', id: 'picks-view-panel', 'aria-labelledby': `picks-tab-${view}` } : {})}>
           <PickBulkActions />
           <ListenList
@@ -469,6 +468,10 @@ function PicksViewInner() {
             cta={{ label: 'Browse the lineup', onClick: () => navigate({ to: '/cards' }) }}
           />
           </div>
+          {/* Loads after the page paints, so it sits below the content it would otherwise push down. */}
+          <div className="mt-3 empty:hidden">
+            <CrewSuggestionStrip />
+          </div>
         </div>
       </RefreshableView>
     );
@@ -481,7 +484,6 @@ function PicksViewInner() {
         {guestBanner}
         {viewToolbar}
         {actionsPanel}
-        <CrewSuggestionStrip />
 
         <div role="tabpanel" id="picks-view-panel" aria-labelledby={`picks-tab-${view}`}>
         {view === 'myday' && (
@@ -558,7 +560,6 @@ function PicksViewInner() {
 
         <MarkedNoSet />
         {!(trimmedSearch && rows.length === 0) && <PickConflicts groups={conflictGroups} />}
-        <RateNightBanner />
 
         {rows.length === 0 && (
           <EmptyState
@@ -635,6 +636,11 @@ function PicksViewInner() {
         )}
         </div>
         <OfflineReadinessCard festivalId={currentFestival.id} className="mt-3" />
+        {/* These load after the page paints, so they sit last, below everything they could push down. */}
+        <div className="mt-3 empty:hidden">
+          {view === 'plan' && <RateNightBanner />}
+          <CrewSuggestionStrip />
+        </div>
       </div>
     </RefreshableView>
   );

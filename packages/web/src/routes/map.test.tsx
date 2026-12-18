@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   user: null as unknown,
   crew: null as unknown,
   otherFestival: null as string | null,
+  crewStatus: 'ready' as string,
   useQuery: vi.fn(),
   useActiveCrew: vi.fn(),
   crewMapProps: vi.fn(),
@@ -42,9 +43,9 @@ vi.mock('@festie/shared/stores', () => {
 });
 
 vi.mock('@festie/shared/hooks', () => ({
-  useMapCrew: () => {
+  useFestivalCrew: () => {
     h.useActiveCrew();
-    return { crew: h.crew, otherFestivalName: h.otherFestival };
+    return { crew: h.crew, otherFestivalName: h.otherFestival, status: h.crewStatus };
   },
 }));
 
@@ -91,6 +92,7 @@ beforeEach(() => {
   h.user = null;
   h.crew = null;
   h.otherFestival = null;
+  h.crewStatus = 'ready';
   h.search = {};
   h.error = null;
   h.loading = false;
@@ -126,6 +128,22 @@ describe('MapView', () => {
       to: '/crew',
       search: { tab: 'find', mpLat: 28.5, mpLng: -81.4, mpLabel: 'Meet at Mainstage', mpLocation: 'Mainstage', mpStage: 'Mainstage' },
     });
+  });
+
+  it('holds the crew rows and hides the join hint while a signed-in user\'s crew loads', () => {
+    h.user = { id: 'u1' };
+    h.crewStatus = 'loading';
+    const { container } = render(<MapView />);
+    expect(screen.queryByText(/Join a crew/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add a meeting point' })).not.toBeInTheDocument();
+    expect(container.querySelector('.map-page > div[aria-hidden="true"].min-h-11')).not.toBeNull();
+  });
+
+  it('shows the join hint once the crew answers with none', () => {
+    h.user = { id: 'u1' };
+    render(<MapView />);
+    expect(screen.getByText(/Join a crew/)).toBeInTheDocument();
+    expect(document.querySelector('.map-page > div[aria-hidden="true"].min-h-11')).toBeNull();
   });
 
   it('shows the empty state when no festival is selected', () => {

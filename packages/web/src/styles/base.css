@@ -207,6 +207,15 @@ input[type='reset'] {
    it loads after base.css and is authoritative, so the duplicate webkit/
    Firefox rules that used to live here were removed to end the 6px↔8px drift. */
 
+/* Theme flip: applyTheme (lib/theme.ts) sets this class for the frame of the flip, so colors change at once instead of each
+   element starting its own transition. Animations keep running. */
+:root.theme-flip,
+:root.theme-flip *,
+:root.theme-flip *::before,
+:root.theme-flip *::after {
+  transition: none !important;
+}
+
 /* Selection */
 ::selection {
   background-color: var(--color-aqua-a25);

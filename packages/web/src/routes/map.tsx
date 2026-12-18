@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@festie/shared';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
-import { useMapCrew } from '@festie/shared/hooks';
+import { useFestivalCrew } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { Map as MapIcon } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
@@ -43,9 +43,11 @@ function MapViewInner() {
   );
   const user = useAuthStore((s) => s.user);
   // The crew for the selected festival; also joins the crew room on a hard load of /map.
-  const { crew: mapCrew, otherFestivalName } = useMapCrew();
+  const { crew: mapCrew, otherFestivalName, status: crewStatus } = useFestivalCrew();
   const crewId = user && mapCrew ? mapCrew.id : '';
   const hasCrew = crewId !== '';
+  // Until the crew answers, the rows that depend on it hold their place so the map does not move when they arrive.
+  const crewPending = !!user && crewStatus === 'loading';
 
   const peersMap = useLiveLocationStore((s) => s.peers);
   const activeSosList = useLiveLocationStore((s) => s.activeSosList);
@@ -122,10 +124,10 @@ function MapViewInner() {
           <p className="truncate text-sm text-text-secondary">{hasCrew ? mapCrew?.name : currentFestival.name}</p>
         )}
       </div>
-      {/* So a user offline can see how stale the shown pins are, as on mobile. Guests get the offline chip too. */}
+      {/* So a user offline can see how stale the shown pins are, as on mobile. Guests get the offline chip too. The crew chip comes last: it arrives late and would push the offline chip aside. */}
       <div className="flex flex-wrap items-center gap-2">
-        {hasCrew && <FreshnessChip surface="crew" />}
         <OfflineStatusChip />
+        {hasCrew && <FreshnessChip surface="crew" />}
       </div>
       <Suspense
         fallback={
@@ -158,6 +160,7 @@ function MapViewInner() {
           Add a meeting point
         </Link>
       )}
+      {crewPending && <div aria-hidden="true" className="min-h-11 shrink-0" />}
       {hasCrew && pointsFailed && points.length > 0 && (
         <p className="text-sm text-text-muted">{COPY.meetingPoint.showingSaved}</p>
       )}
@@ -169,7 +172,7 @@ function MapViewInner() {
           </button>
         </div>
       )}
-      {!hasCrew && (
+      {!hasCrew && !crewPending && (
         <p className="text-center text-sm text-text-muted">
           {mapCrewHintCopy(!!user, otherFestivalName)}{' '}
           {!user ? (

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, within, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS } from '@festie/shared/constants';
 
@@ -84,6 +84,31 @@ import AccountPage from './account';
 
 const mockLogout = vi.fn().mockResolvedValue(undefined);
 
+// Sections below the first screen mount when they come near the viewport. This stub reports every observed element as
+// near at once (`auto`), or holds them until a test calls `reveal`.
+const observed: Array<{ callback: IntersectionObserverCallback; target: Element; options?: IntersectionObserverInit }> = [];
+let autoIntersect = true;
+class FakeIntersectionObserver {
+  constructor(
+    private callback: IntersectionObserverCallback,
+    private options?: IntersectionObserverInit,
+  ) {}
+  observe(target: Element) {
+    if (autoIntersect) this.callback([{ isIntersecting: true, target } as IntersectionObserverEntry], this as never);
+    else observed.push({ callback: this.callback, target, options: this.options });
+  }
+  unobserve() {}
+  disconnect() {}
+}
+const realIntersectionObserver = window.IntersectionObserver;
+const setIntersectionObserver = (value: unknown) => {
+  (window as unknown as { IntersectionObserver: unknown }).IntersectionObserver = value;
+};
+function reveal(target: Element) {
+  const hit = observed.find((o) => o.target === target);
+  act(() => hit!.callback([{ isIntersecting: true, target } as IntersectionObserverEntry], {} as never));
+}
+
 function setStoreState(overrides: Record<string, unknown> = {}) {
   Object.keys(storeState).forEach((k) => delete storeState[k]);
   Object.assign(storeState, {
@@ -101,9 +126,15 @@ function setStoreState(overrides: Record<string, unknown> = {}) {
 
 describe('AccountPage', () => {
   beforeEach(() => {
+    setIntersectionObserver(FakeIntersectionObserver);
+    autoIntersect = true;
+    observed.length = 0;
     vi.clearAllMocks();
     useUIStore.setState({ offlineMode: false });
     setStoreState();
+  });
+  afterEach(() => {
+    setIntersectionObserver(realIntersectionObserver);
   });
 
   it('renders the identity card and the page title', () => {
@@ -291,5 +322,86 @@ describe('AccountPage', () => {
     useUIStore.setState({ offlineMode: true });
     rerender(<AccountPage />);
     expect(screen.getByRole('status')).toHaveTextContent(ACCOUNT_COPY.offlineNote);
+  });
+
+  describe('lazy sections', () => {
+    const lazyIds = ['notification-section', 'privacy-section', 'danger-zone', 'help-section', 'history-section', 'theme-section'];
+    const holders = () => Array.from(document.querySelectorAll('[aria-hidden="true"][style*="min-height"]'));
+
+    it('mounts the first screen at once and holds the sections below it until they are near', () => {
+      autoIntersect = false;
+      render(<AccountPage />);
+      for (const id of ['identity-card', 'profile-section', 'email-section', 'payment-handles-section']) {
+        expect(screen.getByTestId(id)).toBeInTheDocument();
+      }
+      for (const id of ['password-section', 'devices-section', ...lazyIds]) expect(screen.queryByTestId(id)).toBeNull();
+      // Section ids, headings and the rail do not wait.
+      for (const sec of ACCOUNT_SECTIONS.filter((x) => !('adminOnly' in x))) {
+        expect(document.getElementById(sec.id)).not.toBeNull();
+      }
+      expect(screen.getByRole('heading', { name: 'Help and legal' })).toBeInTheDocument();
+
+      const privacy = document.getElementById('privacy')!.querySelector('[aria-hidden="true"][style*="min-height"]')!;
+      reveal(privacy);
+      expect(screen.getByTestId('privacy-section')).toBeInTheDocument();
+      expect(screen.queryByTestId('danger-zone')).toBeNull();
+    });
+
+    it('mounts the deep-link target first and nothing else below the first screen', () => {
+      autoIntersect = false;
+      Element.prototype.scrollIntoView = vi.fn();
+      window.location.hash = '#danger';
+      try {
+        render(<AccountPage />);
+        expect(screen.getByTestId('danger-zone')).toBeInTheDocument();
+        expect(screen.queryByTestId('notification-section')).toBeNull();
+        expect(screen.queryByTestId('privacy-section')).toBeNull();
+      } finally {
+        window.location.hash = '';
+      }
+    });
+
+    it('mounts the sign-in group for #sign-in', () => {
+      autoIntersect = false;
+      Element.prototype.scrollIntoView = vi.fn();
+      window.location.hash = '#sign-in';
+      try {
+        render(<AccountPage />);
+        expect(screen.getByTestId('password-section')).toBeInTheDocument();
+        expect(screen.queryByTestId('danger-zone')).toBeNull();
+      } finally {
+        window.location.hash = '';
+      }
+    });
+
+    it('mounts every section before a rail jump scrolls, so no section above the target mounts during the scroll', async () => {
+      autoIntersect = false;
+      const scrollIntoView = vi.fn(() => {
+        for (const id of lazyIds) expect(screen.getByTestId(id)).toBeInTheDocument();
+      });
+      Element.prototype.scrollIntoView = scrollIntoView;
+      render(<AccountPage />);
+      expect(holders().length).toBeGreaterThan(0);
+      const rail = screen.getByRole('navigation', { name: 'Account sections' });
+      await userEvent.click(within(rail).getByRole('link', { name: 'Danger zone' }));
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(holders()).toHaveLength(0);
+    });
+
+    it('observes against the scrolling ancestor, because a viewport root ignores the margin once an ancestor clips the section', () => {
+      autoIntersect = false;
+      const scroller = document.body.appendChild(document.createElement('main'));
+      scroller.style.overflowY = 'auto';
+      render(<AccountPage />, { container: scroller.appendChild(document.createElement('div')) });
+      const holder = scroller.querySelector('#danger [aria-hidden="true"][style*="min-height"]')!;
+      expect(observed.find((o) => o.target === holder)?.options?.root).toBe(scroller);
+      scroller.remove();
+    });
+
+    it('mounts everything at once when IntersectionObserver is missing', () => {
+      setIntersectionObserver(undefined);
+      render(<AccountPage />);
+      for (const id of lazyIds) expect(screen.getByTestId(id)).toBeInTheDocument();
+    });
   });
 });

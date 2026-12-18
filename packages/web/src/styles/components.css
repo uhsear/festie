@@ -78,11 +78,12 @@
   }
 }
 
-/* Auth breathing circle */
+/* Auth breathing circle. Fixed on the viewport centre, not the box: the box grows when the form and its footer
+   render, and a circle centred on it moved with them (CLS 0.18). */
 .auth-screen::before {
   content: '';
-  position: absolute;
-  top: 50%;
+  position: fixed;
+  top: 50dvh;
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(500px, 80vw);
@@ -411,6 +412,32 @@ button[aria-label='Back to app'] {
 }
 .festie-map-canvas .maplibregl-ctrl-attrib.maplibregl-compact,
 .festie-map-canvas .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+/* On phones the map page drops the shell padding (pages.css), but only once its chunk has mounted. Until then the shell kept
+   the padding, and the jump to full width moved the whole page (CLS 0.03). The Map tab being current says the same
+   from the first paint. */
+@media (max-width: 639px) {
+  body:has(nav[aria-label='Primary'] a[href='/map'][aria-current='page']) #main-content {
+    padding-inline: 0;
+  }
+}
+
+/* MapLibre opens the credit until the map loads, then CrewMap collapses it behind the (i) button. The open box was wider
+   than the button, so the collapse moved it (CLS 0.02). The box keeps the button's size in both states and the open text
+   hangs to its left, so collapsing only removes the text. */
+.festie-map-canvas .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 2px 24px 2px 0;
+}
+.festie-map-canvas .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+  position: absolute;
+  right: 100%;
+  bottom: 0;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 6rem));
+  padding: 2px 8px;
+  border-radius: 12px;
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
 }

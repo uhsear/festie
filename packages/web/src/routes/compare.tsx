@@ -37,6 +37,33 @@ const GRID_MIN_HEIGHT = 240;
 const SORT_BUTTON =
   'min-h-11 px-3 rounded-full border text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
+// A row of the grid is about this tall, so the placeholder fills the screen the way the grid will.
+const SKELETON_ROW_HEIGHT = 'h-[8.5rem]';
+
+/** The page's frame while the crew or its picks load: the real page replaces it without moving anything below. */
+function CompareSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-busy="true" className="compare-page pb-24">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden="true" className="max-w-6xl mx-auto">
+        <div className="pb-2">
+          <div className="skeleton-shimmer h-7 w-48 rounded" />
+          <div className="skeleton-shimmer mt-2 h-4 w-64 max-w-full rounded" />
+        </div>
+        <div className="mt-2 flex items-center gap-2">
+          <div className="skeleton-shimmer h-11 w-20 rounded-full" />
+          <div className="skeleton-shimmer h-11 w-32 rounded-full" />
+        </div>
+        <div className="mt-2">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className={cn('skeleton-shimmer mb-px rounded', SKELETON_ROW_HEIGHT)} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CompareViewInner() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
@@ -100,13 +127,7 @@ function CompareViewInner() {
 
   if (!user) return <GuestTeaser mode="crew" />;
 
-  if (status === 'loading') {
-    return (
-      <div className="max-w-2xl mx-auto py-8 text-center text-sm text-text-secondary" role="status">
-        Loading your crew…
-      </div>
-    );
-  }
+  if (status === 'loading') return <CompareSkeleton label="Loading your crew…" />;
 
   if (status === 'error') {
     return (
@@ -150,13 +171,7 @@ function CompareViewInner() {
     );
   }
 
-  if (loading) {
-    return (
-      <div className="max-w-2xl mx-auto py-8 text-center text-sm text-text-secondary" role="status">
-        Loading crew picks…
-      </div>
-    );
-  }
+  if (loading) return <CompareSkeleton label="Loading crew picks…" />;
 
   // With everyone else Not going, keep the screen so the day selector can reach another day.
   if (alone) {
