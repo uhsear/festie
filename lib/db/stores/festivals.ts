@@ -424,6 +424,12 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
       return buildFestivalRecords();
     },
 
+    /** The number of festivals readAll returns, without building them. */
+    async count(): Promise<number> {
+      const { rows } = await pool.query('SELECT count(*)::int AS n FROM festivals WHERE deleted_at IS NULL');
+      return rows[0].n;
+    },
+
     async softDelete(festivalId: string) {
       await pool.query('UPDATE festivals SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL', [festivalId]);
     },

@@ -50,9 +50,6 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
     express,
     config,
     log,
-    getUsers,
-    getProfiles,
-    getFestivals,
     setNoStore,
     sendSuccess,
     sendError,
@@ -82,8 +79,8 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   // One place adds the display fields to audit rows, so the audit list and the
   // user detail page show the same actor names. An unknown actor falls back to its id.
   const enrichAuditEntries = async (rows: any[]) => {
-    const users = await getUsers();
-    const usernameById = new Map<string, string>(users.map((u: any) => [u.id, u.username]));
+    const actorIds = [...new Set<string>(rows.map((r: any) => r.actorId).filter(Boolean))];
+    const users: Map<string, any> = await stores.users.getByIds(actorIds);
     // A row about an organization carries its id only; the admin reads the name.
     const organizationIds = [
       ...new Set<string>(rows.filter((r: any) => r.targetType === 'organization' && r.targetId && !r.details?.name).map((r: any) => r.targetId)),
@@ -91,7 +88,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
     const organizationNames = organizationIds.length > 0 ? await stores.organizations.namesByIds(organizationIds) : new Map<string, string>();
     return rows.map((row: any) => ({
       ...row,
-      actorUsername: usernameById.get(row.actorId) || row.actorId,
+      actorUsername: users.get(row.actorId)?.username || row.actorId,
       // The generic middleware writes targetType 'unknown' for routes it cannot name; a label would just say "unknown".
       targetLabel:
         row.targetType === 'unknown'
@@ -143,24 +140,16 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
           }
         : null;
 
-      const [users, festivals, profiles, recentActivity] = await Promise.all([
-        getUsers(),
-        getFestivals(),
-        getProfiles(),
+      const [userCount, festivalCount, profileCounts, recentActivity] = await Promise.all([
+        stores.users.count(),
+        stores.festivals.count(),
+        stores.profiles.countAll(),
         stores.auditLog.query({ limit: 20, actorType: 'admin' }).then(({ rows }: any) => rows),
       ]);
 
-      // Build username map from users for activity resolution
-      const userMap = new Map();
-      for (const user of users) {
-        userMap.set(user.id, user.username);
-      }
-
-      // Count total picks across all profiles
-      let totalPicks = 0;
-      for (const profile of profiles) {
-        totalPicks += Object.keys(profile.picks || {}).length;
-      }
+      // Only the people in the last 20 rows need a name.
+      const actorIds = [...new Set<string>(recentActivity.map((a: any) => a.actorId).filter(Boolean))];
+      const userMap: Map<string, any> = await stores.users.getByIds(actorIds);
 
       // Resolve actorId to username for each activity entry
       const enrichedActivity = recentActivity.map((a: any) => ({
@@ -168,7 +157,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
         action: a.action,
         actorType: a.actorType,
         actorId: a.actorId,
-        actorUsername: userMap.get(a.actorId) || a.actorId,
+        actorUsername: userMap.get(a.actorId)?.username || a.actorId,
         targetType: a.targetType,
         targetId: a.targetId,
         details: a.details,
@@ -186,10 +175,10 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
 
       return sendSuccess(res, {
         stats: {
-          users: users.length,
-          festivals: festivals.length,
-          profiles: profiles.length,
-          picks: totalPicks,
+          users: userCount,
+          festivals: festivalCount,
+          profiles: profileCounts.profiles,
+          picks: profileCounts.picks,
         },
         health: {
           uptime: Math.round(process.uptime()),

@@ -523,6 +523,50 @@ export default function createProfilesStore(pool: Pool, utils: any) {
       return parseInt(rows[0]?.count ?? 0, 10);
     },
 
+    /** Live profiles and the picks on them, for the admin dashboard. A pick row is one pick. */
+    async countAll(): Promise<{ profiles: number; picks: number }> {
+      const { rows } = await pool.query(
+        `SELECT
+           (SELECT count(*)::int FROM festival_profiles WHERE deleted_at IS NULL) AS profiles,
+           (SELECT count(*)::int FROM festival_profile_picks p JOIN festival_profiles fp ON fp.id = p.profile_id WHERE fp.deleted_at IS NULL) AS picks`,
+      );
+      return rows[0];
+    },
+
+    /** Profile and pick counts per user for the given ids; a user with no profile has no entry. */
+    async countsByUserIds(userIds: string[]): Promise<Map<string, { profileCount: number; totalPicks: number }>> {
+      if (userIds.length === 0) return new Map();
+      const { rows } = await pool.query(
+        `
+  SELECT
+    fp.user_id AS "userId",
+    count(*)::int AS "profileCount",
+    coalesce(
+      sum(
+        (
+          SELECT
+            count(*)
+          FROM
+            festival_profile_picks p
+          WHERE
+            p.profile_id = fp.id
+        )
+      ),
+      0
+    )::int AS "totalPicks"
+  FROM
+    festival_profiles fp
+  WHERE
+    fp.user_id = ANY ($1::text[])
+    AND fp.deleted_at IS NULL
+  GROUP BY
+    fp.user_id
+`,
+        [userIds],
+      );
+      return new Map(rows.map((r: any) => [r.userId, { profileCount: r.profileCount, totalPicks: r.totalPicks }]));
+    },
+
     async claimOrphanProfiles(userId: string, name: string) {
       const { rowCount } = await pool.query(
         'UPDATE festival_profiles SET user_id = $1, updated_at = NOW() WHERE user_id IS NULL AND LOWER(name) = LOWER($2) AND deleted_at IS NULL',
