@@ -310,7 +310,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       const id = getActiveCrewId();
       if (id) {
         if (!useModerationStore.getState().loaded) void loadBlocks();
-        socket.emit('join:crew', { _v: 1, crewId: id }, () => {});
+        socket.emit('join:crew', { _v: 1, crewId: id, profileDelta: true }, () => {});
         sink.onSosResync?.(id);
         if (connectedBefore) {
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') resyncPending = true;
@@ -328,7 +328,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     socket.on('connect', handleConnect);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisible);
     if (joinRoom && joinId && socket.connected) {
-      socket.emit('join:crew', { _v: 1, crewId: joinId }, () => {});
+      socket.emit('join:crew', { _v: 1, crewId: joinId, profileDelta: true }, () => {});
     }
 
     // ── Cleanup ─────────────────────────────────────────────────────────────

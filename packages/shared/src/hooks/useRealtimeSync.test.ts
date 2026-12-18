@@ -250,6 +250,23 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(loadProfiles).not.toHaveBeenCalled();
   });
 
+  it('hands a delta payload to the store, which decides whether it applies', () => {
+    mount();
+    const delta = { profileId: 'p1', picksDelta: { set: { s2: 'maybe' }, remove: ['s1'] }, prevUpdatedAt: 'u1', picksCount: 1, updatedAt: 'u2', interestsChanged: false };
+    socket.fire('profile:updated', delta);
+    expect(applyProfilePatch).toHaveBeenCalledWith({ ...delta, picks: undefined });
+    flush();
+    expect(loadProfiles).not.toHaveBeenCalled();
+  });
+
+  it('reloads when the store refuses a delta, as for a count mismatch', () => {
+    applyProfilePatch.mockReturnValue(false);
+    mount();
+    socket.fire('profile:updated', { profileId: 'p1', picksDelta: { set: {}, remove: [] }, picksCount: 9 });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledTimes(1);
+  });
+
   it('falls back to one debounced profile reload when the patch cannot apply', () => {
     applyProfilePatch.mockReturnValue(false);
     mount();

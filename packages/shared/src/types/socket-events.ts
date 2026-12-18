@@ -24,6 +24,15 @@ export interface ProfileUpdatedPayload extends VersionedPayload {
   name?: string;
   avatarUrl?: string;
   picks?: Record<string, Priority>;
+  /**
+   * Sent instead of `picks` to sockets that joined the crew with `profileDelta: true`: the sets this change
+   * added or re-prioritised, and the sets it dropped. The server may still send the full `picks` map instead.
+   */
+  picksDelta?: { set: Record<string, Priority>; remove: string[] };
+  /** With `picksDelta`: the profile's `updatedAt` before the change. A client holding another version reloads. */
+  prevUpdatedAt?: string;
+  /** With `picksDelta`: how many picks the profile has after the change. A client that counts another number reloads. */
+  picksCount?: number;
   /** An interest mark changed or converted. The marks themselves never travel: they are private to their owner. */
   interestsChanged?: boolean;
   updatedAt?: string;

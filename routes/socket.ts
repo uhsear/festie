@@ -55,7 +55,7 @@ import {
 import { noteBatteryLevel } from '../lib/battery-low.js';
 import type { LocationPeerStoppedReason } from '../packages/shared/src/types/socket-events.js';
 import type { AppConfig } from '../lib/config.js';
-import type { SocketEmitter } from '../lib/emitter.js';
+import { crewDeltaRoom, type SocketEmitter } from '../lib/emitter.js';
 import type { createLogger } from '../lib/logger.js';
 import { presenceDeltaRoom, resetCrewMembershipCache } from '../lib/presence.js';
 import type { createPresenceManager, PresenceIo, RealtimeSocket } from '../lib/presence.js';
@@ -130,6 +130,7 @@ const joinCrewEventSchema = z
   .object({
     _v: z.number().int().min(1).default(1),
     crewId: z.string().min(1).max(100),
+    profileDelta: z.boolean().optional().default(false),
   })
   .strip();
 
@@ -394,13 +395,13 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     });
 
     // ── Crew Room Management ──────────────────────────────────────────
-    socket.on('join:crew', async (data: { _v?: number; crewId?: string } = {}, ack?: Ack) => {
+    socket.on('join:crew', async (data: { _v?: number; crewId?: string; profileDelta?: boolean } = {}, ack?: Ack) => {
       const respond = withAckTimeout(typeof ack === 'function' ? ack : null, log, connectionId);
       try {
-        const validation = joinCrewEventSchema.safeParse({ _v: data?._v || 1, crewId: data?.crewId || '' });
+        const validation = joinCrewEventSchema.safeParse({ _v: data?._v || 1, crewId: data?.crewId || '', profileDelta: data?.profileDelta === true });
         if (!validation.success) return respond({ ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH' });
 
-        const { crewId } = validation.data;
+        const { crewId, profileDelta } = validation.data;
         const sessionToken =
           socket.data?.userSessionToken || resolveSocketToken(socket, null, config.USER_SESSION_COOKIE);
         const session = await validateUserSession(sessionToken);
@@ -427,9 +428,13 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         const prevCrewId = socket.data?.crewId;
         if (prevCrewId && prevCrewId !== crewId) {
           socket.leave(`crew:${prevCrewId}`);
+          socket.leave(crewDeltaRoom(prevCrewId));
         }
 
         socket.join(`crew:${crewId}`);
+        // Per socket, never per user: a shipped build on the same account never sends the flag and keeps getting full maps.
+        // A later join without the flag (the live-location publisher re-joins) keeps the room, so it never undoes the flag.
+        if (profileDelta) socket.join(crewDeltaRoom(crewId));
         // The user room lets a crew broadcast leave this socket out (emitter.toCrew exceptUserIds).
         socket.join(`user:${session.userId}`);
         socket.data.crewId = crewId;
@@ -482,6 +487,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         }
 
         socket.leave(`crew:${crewId}`);
+        socket.leave(crewDeltaRoom(crewId));
         if (socket.data?.crewId === crewId) delete socket.data.crewId;
         // Reset the streaming-path membership cache so a future re-join re-checks.
         resetCrewMembershipCache(socket.data);
@@ -645,6 +651,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
             });
             delete socket.data.sharingCrewId;
             socket.leave('crew:' + crewId);
+            socket.leave(crewDeltaRoom(crewId));
             if (socket.data?.crewId === crewId) delete socket.data.crewId;
             unregisterSharingSocket(redis, userId, socket.id).catch((err: Error) =>
           log.warn('unregisterSharingSocket failed', { error: err.message, socketId: socket.id }),

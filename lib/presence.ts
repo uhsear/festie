@@ -65,10 +65,13 @@ export function resetCrewMembershipCache(data: SocketData) {
   delete data.crewMembershipUpdateCount;
 }
 
+/** Per-socket room for crew sockets that joined with `profileDelta: true`: they get pick deltas, not full maps. */
+export const crewDeltaRoom = (crewId: string) => `crew-delta:${crewId}`;
+
 const CREW_EVICTION_TIMEOUT_MS = 3_000;
 
 /**
- * Force sockets out of `crew:${crewId}` on every instance behind the adapter and clear their
+ * Force sockets out of `crew:${crewId}` and `crew-delta:${crewId}` (pick deltas must stop with the crew feed) on every instance behind the adapter and clear their
  * sharing stamps. With `userId`, only that user's sockets leave and each is told
  * `crew:access-revoked`; without it every socket leaves (the caller emits `crew:deleted`).
  * `s.data.crewId` is kept on purpose so a stray location:share is rejected NOT_A_MEMBER.
@@ -89,6 +92,7 @@ export async function evictCrewRoomSockets(io: CrewEvictionIo, crewId: string, u
     if (userId || s.data?.sharingCrewId === crewId) delete s.data.sharingCrewId;
     resetCrewMembershipCache(s.data);
     s.leave(room);
+    s.leave(crewDeltaRoom(crewId));
   }
 }
 
