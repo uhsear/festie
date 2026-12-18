@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { illustrationAccent, illustrationDataUri, illustrationSlot, illustrationSvg, type IllustrationName } from './index';
 import * as svgs from './svgs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const PEEPS: IllustrationName[] = ['noPicks', 'noCrew', 'emptyList'];
 const TRAILS: IllustrationName[] = ['offline', 'loadError', 'notFound'];
@@ -81,5 +83,11 @@ describe('illustrations', () => {
       expect(grey).not.toContain('currentAccent');
       expect(grey).not.toMatch(/#(?!999999)[0-9a-f]{6}/i);
     });
+  });
+
+  it('keeps the metadata module free of the svg templates so web can load it on first paint', () => {
+    const meta = readFileSync(join(__dirname, 'meta.ts'), 'utf8');
+    expect(meta).not.toMatch(/from\s+['"]\.\/svgs['"]/);
+    expect(meta).not.toContain('<svg');
   });
 });

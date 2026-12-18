@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { illustrationAccent, illustrationDataUri, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations';
+import { illustrationAccent, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations/meta';
 import { AlertCircle, Compass, Heart, Inbox, Users, WifiOff, type LucideIcon } from 'lucide-react';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
 import Button from './Button';
@@ -17,6 +17,56 @@ const FALLBACK_ICON: Record<IllustrationName, LucideIcon> = {
   loadError: AlertCircle,
   notFound: Compass,
 };
+
+type IllustrationModule = typeof import('@festie/shared/illustrations');
+let illustrationModule: IllustrationModule | undefined;
+let illustrationLoad: Promise<IllustrationModule> | undefined;
+
+// The art lives in its own lazy chunk so the six SVGs stay out of the first-paint chunk. The service worker
+// precaches it, so offline states still draw it once the worker is installed.
+function loadIllustrations(): Promise<IllustrationModule> {
+  illustrationLoad ??= import('@festie/shared/illustrations').then(
+    (m) => (illustrationModule = m),
+    (err: unknown) => {
+      illustrationLoad = undefined; // let the next mount retry
+      throw err;
+    },
+  );
+  return illustrationLoad;
+}
+
+/** Reserves the shared slot at once, so the art arriving later shifts nothing. Stays empty if the chunk cannot load. */
+function Illustration({ name, ink, accent }: { name: IllustrationName; ink: string; accent: string }) {
+  const [mod, setMod] = useState(illustrationModule);
+  useEffect(() => {
+    if (mod) return;
+    let live = true;
+    loadIllustrations().then(
+      (m) => live && setMod(m),
+      () => undefined, // cold offline first visit: the title and description still render
+    );
+    return () => {
+      live = false;
+    };
+  }, [mod]);
+  return (
+    <div
+      aria-hidden="true"
+      style={{ width: illustrationSlot.width, height: illustrationSlot.height }}
+      className="empty-state-illustration"
+    >
+      {mod && (
+        <img
+          alt=""
+          src={mod.illustrationDataUri(name, ink, accent)}
+          width={illustrationSlot.width}
+          height={illustrationSlot.height}
+          className="h-full w-full object-contain"
+        />
+      )}
+    </div>
+  );
+}
 
 interface EmptyStateProps {
   icon?: React.ReactNode;
@@ -78,13 +128,7 @@ export default function EmptyState({
           <GhostRow kind={ghostRow} />
         ) : illustration && !compact ? (
           <>
-            <img
-              alt=""
-              aria-hidden="true"
-              src={illustrationDataUri(illustration, ink, accent)}
-              style={{ width: illustrationSlot.width, height: illustrationSlot.height }}
-              className="empty-state-illustration object-contain"
-            />
+            <Illustration name={illustration} ink={ink} accent={accent} />
             <div className="empty-state-fallback-icon justify-center" aria-hidden="true">
               <div className="text-text-secondary [&_svg]:w-12 [&_svg]:h-12">
                 {icon ?? React.createElement(FALLBACK_ICON[illustration])}
