@@ -144,12 +144,21 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
   // started before an invalidation is never shared with a caller after it, because the data may predate the write.
   let _festivalRebuild: { version: number; promise: Promise<Map<any, any>> } | null = null;
 
+  const sameFestivals = (a: Map<any, any>, b: Map<any, any>) =>
+    JSON.stringify([...a.values()]) === JSON.stringify([...b.values()]);
+
   async function buildFestivalMap(version: number) {
     const festivals = await getFestivals();
     const built = new Map<any, any>(festivals.map((festival: any) => [festival.id, festival]));
     // A rebuild that raced an invalidation (an artist edit that committed meanwhile) is returned to its
     // callers but not kept, so it cannot pin stale data.
     if (version !== _festivalDataVersion) return built;
+    // Unchanged data keeps the old Map object: routes/festival-reads.ts compares the Map by identity and
+    // would otherwise rebuild its list on the first request after every refresh.
+    if (_festivalMapCache && _festivalMapCacheVersion === version && sameFestivals(_festivalMapCache, built)) {
+      _festivalMapCacheAt = Date.now();
+      return _festivalMapCache;
+    }
     _festivalMapCache = built;
     _festivalMapCacheVersion = version;
     _festivalMapCacheAt = Date.now();

@@ -306,6 +306,21 @@ describe('cache: festival map rebuilds', () => {
     assert.equal(await cache.getFestivalMap(), fresh, 'the refreshed map is cached for a full TTL');
   });
 
+  it('keeps the same Map object when a refresh finds the data unchanged', async () => {
+    mock.timers.enable({ apis: ['Date'], now: 0 });
+    const src = makeGatedStores();
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: noopLog });
+    const first = await cache.getFestivalMap();
+    mock.timers.tick(TTL_MS + 1);
+    assert.equal(await cache.getFestivalMap(), first);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(src.reads, 2);
+    assert.equal(await cache.getFestivalMap(), first, 'identity kept, so the festival list cache stays valid');
+    mock.timers.tick(TTL_MS - 1);
+    await cache.getFestivalMap();
+    assert.equal(src.reads, 2, 'the refresh restarted the TTL');
+  });
+
   it('rebuilds in line when the map is older than the stale grace', async () => {
     mock.timers.enable({ apis: ['Date'], now: 0 });
     const src = makeGatedStores();
