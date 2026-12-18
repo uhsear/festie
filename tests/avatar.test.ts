@@ -58,16 +58,18 @@ describe('avatar: ensureAvatarDir', () => {
     assert.ok(fs.existsSync(dirPath));
   });
 
-  it('cleans up .tmp files on ensureAvatarDir call', () => {
+  it('sweeps stale .tmp files once when the helpers are built, then leaves in-flight ones alone', () => {
     const sendError = makeSendError();
     const config = makeConfig();
-    const helpers = createAvatarHelpers({ config, sendError, ErrorCodes });
-    const dirPath = helpers.avatarDirPath();
-    // Create a stale .tmp file
+    const dirPath = path.join(tmpDir, 'uploads', 'avatars');
+    fs.mkdirSync(dirPath, { recursive: true });
     fs.writeFileSync(path.join(dirPath, 'stale.tmp'), 'data');
+    const helpers = createAvatarHelpers({ config, sendError, ErrorCodes });
+    assert.deepEqual(fs.readdirSync(dirPath).filter((f: string) => f.endsWith('.tmp')), []);
+    // A concurrent upload's temp file must survive another ensureAvatarDir call.
+    fs.writeFileSync(path.join(dirPath, 'inflight.tmp'), 'data');
     helpers.ensureAvatarDir();
-    const remaining = fs.readdirSync(dirPath).filter((f: string) => f.endsWith('.tmp'));
-    assert.equal(remaining.length, 0);
+    assert.deepEqual(fs.readdirSync(dirPath).filter((f: string) => f.endsWith('.tmp')), ['inflight.tmp']);
   });
 });
 

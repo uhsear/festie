@@ -478,6 +478,22 @@ describe('buildExportHtml', () => {
     assert.ok(html.includes('A&amp;B'));
   });
 
+  test('keeps `$` sequences in names literal and never substitutes a name that spells a placeholder', () => {
+    const fest = makeFestival({
+      name: 'Fest $& $$ $1',
+      days: [{
+        label: 'D1', date: '2026-06-05',
+        sets: [{ id: 's-dollar', artist: 'DJ $$ $& $` $\'', stageId: 'main', startTime: '10:00', endTime: '11:00' }],
+      }],
+    });
+    const mine = makeProfile({ name: 'Me', picks: { 's-dollar': 'must' } });
+    const mate = makeProfile({ id: 'p-mate', name: 'Mate $& __EXPORTED_AT__', userId: 'u-mate', picks: { 's-dollar': 'must' } });
+    const html = exportUtils.buildExportHtml(TEMPLATE, fest, mine, [mine, mate], '2026-06-05T10:30:00');
+    assert.ok(html.includes('<title>Fest $&amp; $$ $1</title>'), 'festival name keeps $&, $$ and $1');
+    assert.ok(html.includes('DJ $$ $&amp; $&#96; $&#39;'), 'artist name keeps its $ sequences');
+    assert.ok(html.includes('Mate $&amp; __EXPORTED_AT__'), 'a name that spells a placeholder stays literal');
+  });
+
   test('renders empty-state when profile has no picks', () => {
     const fest = makeFestival();
     const profile = makeProfile();

@@ -28,6 +28,24 @@ describe('avatarStorage.ensureDir', () => {
     assert.deepEqual(fs.readdirSync(root), ['x.webp']);
   });
 
+  it('sweeps a directory once per process: a later call keeps an in-flight temp file', () => {
+    fs.writeFileSync(path.join(root, 'old.webp.tmp'), 'x');
+    avatarStorage.ensureDir(root);
+    assert.deepEqual(fs.readdirSync(root), []);
+    fs.writeFileSync(path.join(root, 'inflight.webp.tmp'), 'x');
+    avatarStorage.ensureDir(root);
+    assert.deepEqual(fs.readdirSync(root), ['inflight.webp.tmp']);
+  });
+
+  it('retries the sweep after one failed on a .tmp directory', () => {
+    fs.mkdirSync(path.join(root, 'd.tmp'));
+    assert.throws(() => avatarStorage.ensureDir(root));
+    fs.rmdirSync(path.join(root, 'd.tmp'));
+    fs.writeFileSync(path.join(root, 'x.webp.tmp'), 'x');
+    avatarStorage.ensureDir(root);
+    assert.deepEqual(fs.readdirSync(root), []);
+  });
+
   it('throws on a .tmp directory, as before', () => {
     fs.mkdirSync(path.join(root, 'd.tmp'));
     assert.throws(() => avatarStorage.ensureDir(root));

@@ -1801,22 +1801,26 @@ describe('routes/calendar-sync', () => {
             user_id: 'user-1',
           })),
         },
+        // The feed reads the festival through the cached deps.getFestivalById, never the store.
         festivals: {
-          getById: mock.fn(async () => ({
-            id: 'fest-1',
-            name: 'Test Fest',
-            location: 'Miami',
-            stages: [{ id: 'stage-1', name: 'Main Stage' }],
-            days: [
-              {
-                label: 'Day 1',
-                date: '2026-06-01',
-                sets: [{ id: 'set-a', artist: 'DJ Test', stageId: 'stage-1', startTime: '14:00', endTime: '15:30' }],
-              },
-            ],
-          })),
+          getById: mock.fn(async () => {
+            throw new Error('the feed must not read the festival from the store');
+          }),
         },
       },
+      getFestivalById: mock.fn(async () => ({
+        id: 'fest-1',
+        name: 'Test Fest',
+        location: 'Miami',
+        stages: [{ id: 'stage-1', name: 'Main Stage' }],
+        days: [
+          {
+            label: 'Day 1',
+            date: '2026-06-01',
+            sets: [{ id: 'set-a', artist: 'DJ Test', stageId: 'stage-1', startTime: '14:00', endTime: '15:30' }],
+          },
+        ],
+      })),
       ...overrides,
     });
   }
@@ -1862,7 +1866,7 @@ describe('routes/calendar-sync', () => {
   test('GET /cal/:token.ics — SEQUENCE is stable between polls and follows the edit time', async () => {
     const deps = buildCalDeps();
     const edited = '2026-11-01T12:00:00.000Z';
-    deps.stores.festivals.getById = mock.fn(async () => ({ ...(await (buildCalDeps().stores.festivals.getById as any)()), updatedAt: edited }));
+    deps.getFestivalById = mock.fn(async () => ({ ...(await (buildCalDeps().getFestivalById as any)()), updatedAt: edited }));
     const { createCalendarFeedRoute } = await import('../routes/calendar-sync.js');
     const app = mountApp(createCalendarFeedRoute(deps));
 
@@ -1875,13 +1879,36 @@ describe('routes/calendar-sync', () => {
 
   test('GET /cal/:token.ics — SEQUENCE stays above the old minute-based values when no edit time is known', async () => {
     const deps = buildCalDeps();
-    const base = await (buildCalDeps().stores.festivals.getById as any)();
-    deps.stores.festivals.getById = mock.fn(async () => ({ ...base, updatedAt: undefined }));
+    const base = await (buildCalDeps().getFestivalById as any)();
+    deps.getFestivalById = mock.fn(async () => ({ ...base, updatedAt: undefined }));
     const { createCalendarFeedRoute } = await import('../routes/calendar-sync.js');
     const app = mountApp(createCalendarFeedRoute(deps));
 
     const res = await request(app).get('/cal/cal-tok-1.ics').expect(200);
     assert.match(res.text, /SEQUENCE:10000\r\n/);
+  });
+
+  test('GET /cal/:token.ics — an edited set shows in the next feed, and the festival comes from the cache', async () => {
+    const deps = buildCalDeps();
+    const festival: any = await (buildCalDeps().getFestivalById as any)();
+    deps.getFestivalById = mock.fn(async () => festival);
+    const { createCalendarFeedRoute } = await import('../routes/calendar-sync.js');
+    const app = mountApp(createCalendarFeedRoute(deps));
+
+    const before = await request(app).get('/cal/cal-tok-1.ics').expect(200);
+    assert.match(before.text, /DJ Test/);
+    festival.days[0].sets[0].artist = 'DJ Renamed';
+    const after = await request(app).get('/cal/cal-tok-1.ics').expect(200);
+    assert.match(after.text, /DJ Renamed/);
+    assert.doesNotMatch(after.text, /DJ Test/);
+    assert.equal(deps.getFestivalById.mock.calls.length, 2);
+    assert.equal(deps.stores.festivals.getById.mock.calls.length, 0);
+  });
+
+  test('GET /cal/:token.ics — 404 when the festival is gone', async () => {
+    const deps = buildCalDeps({ getFestivalById: mock.fn(async () => null) });
+    const { createCalendarFeedRoute } = await import('../routes/calendar-sync.js');
+    await request(mountApp(createCalendarFeedRoute(deps))).get('/cal/cal-tok-1.ics').expect(404);
   });
 
   test('GET /cal/:token.ics — 404 when token not found', async () => {

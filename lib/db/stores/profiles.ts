@@ -105,11 +105,26 @@ export default function createProfilesStore(pool: Pool, utils: any) {
     async pickCountsByFestival(festivalId: string, excludeUserId: string): Promise<Record<string, number>> {
       const result = await pool.query(
         `
-        SELECT p.set_id AS "setId", count(*)::int AS n
-        FROM festival_profile_picks p
-        JOIN festival_profiles fp ON fp.id = p.profile_id
-        WHERE fp.festival_id = $1 AND fp.deleted_at IS NULL AND fp.user_id IS DISTINCT FROM $2
-        GROUP BY p.set_id
+        SELECT
+          p.set_id AS "setId",
+          count(*)::int AS n
+        FROM
+          festival_profile_picks p
+        WHERE
+          p.profile_id = ANY (
+            ARRAY(
+              SELECT
+                id
+              FROM
+                festival_profiles
+              WHERE
+                festival_id = $1
+                AND deleted_at IS NULL
+                AND user_id IS DISTINCT FROM $2
+            )
+          )
+        GROUP BY
+          p.set_id
       `,
         [festivalId, excludeUserId],
       );
@@ -523,12 +538,18 @@ export default function createProfilesStore(pool: Pool, utils: any) {
       return parseInt(rows[0]?.count ?? 0, 10);
     },
 
-    /** Live profiles and the picks on them, for the admin dashboard. A pick row is one pick. */
+    /**
+     * Live profiles and the picks on them, for the admin dashboard. A pick row is one pick. Every pick has a profile
+     * (profile_id is NOT NULL and a cascading FK), so live picks are all picks minus those on soft-deleted profiles.
+     */
     async countAll(): Promise<{ profiles: number; picks: number }> {
       const { rows } = await pool.query(
         `SELECT
            (SELECT count(*)::int FROM festival_profiles WHERE deleted_at IS NULL) AS profiles,
-           (SELECT count(*)::int FROM festival_profile_picks p JOIN festival_profiles fp ON fp.id = p.profile_id WHERE fp.deleted_at IS NULL) AS picks`,
+           (
+             (SELECT count(*) FROM festival_profile_picks)
+             - (SELECT count(*) FROM festival_profile_picks p JOIN festival_profiles fp ON fp.id = p.profile_id WHERE fp.deleted_at IS NOT NULL)
+           )::int AS picks`,
       );
       return rows[0];
     },
