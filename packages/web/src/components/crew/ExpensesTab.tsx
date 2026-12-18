@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchCrewExpenses, fetchCrewSettlementPlan, createCrewExpense, deleteCrewExpense } from '@festie/shared/services';
+import {
+  fetchCrewExpenses,
+  fetchCrewSettlementPlan,
+  createCrewExpense,
+  deleteCrewExpense,
+  expenseFromCreate,
+} from '@festie/shared/services';
 import { useCrewStore } from '@festie/shared/stores';
 import { remindedUserIdsToday } from '@festie/shared/utils/crewManage';
 import type {
@@ -47,7 +53,14 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import { DollarSign, Plus } from 'lucide-react';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
-import { invalidateCrewMoney } from '../../lib/queryPersist';
+import {
+  dropInFlightRow,
+  insertInFlightRow,
+  invalidateCrewBalances,
+  invalidateCrewMoney,
+  settleInFlightRow,
+} from '../../lib/queryPersist';
+import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import Select from '../ui/Select';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -147,37 +160,48 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     return (m && (m.name || m.username)) || 'Someone';
   };
 
+  const expenseRow = (id: string, payload: CreateCrewExpenseRequest): RawExpense => ({
+    id,
+    crew_id: crewId,
+    paid_by: payload.paidBy ?? currentUserId,
+    created_by: currentUserId,
+    split_amounts: payload.shares ? Object.fromEntries(payload.shares.map((sh) => [sh.userId, sh.cents])) : null,
+    paid_by_name: memberName(payload.paidBy ?? currentUserId),
+    description: payload.description,
+    amount: payload.amount,
+    split_with: payload.splitWith,
+    category: payload.category,
+    planned: payload.planned === true,
+    created_at: new Date().toISOString(),
+  });
+
   const addExpense = useMutation({
     mutationFn: (payload: CreateCrewExpenseRequest) => createCrewExpense(crewId, payload),
-    onSuccess: (result, payload) => {
+    // Show the expense and close the form at once; the POST answer swaps in the real row under the same key.
+    onMutate: (payload) => {
+      const placeholder = insertInFlightRow<RawExpense>(qc, 'expenses', crewId, (id) => expenseRow(id, payload));
+      setShowForm(false);
+      return { placeholder };
+    },
+    onSuccess: (result, payload, ctx) => {
       const outcome = writeOutcomeOf(result);
       if (outcome === 'queued') {
         // Saved to the offline queue, not the server: show the row now with a
         // "Not sent yet" marker. Balances are left alone until the server
         // computes them; the next online refetch replaces the placeholder.
-        const placeholder: RawExpense = {
-          id: (result as { id: string }).id,
-          crew_id: crewId,
-          paid_by: payload.paidBy ?? currentUserId,
-          created_by: currentUserId,
-          split_amounts: payload.shares ? Object.fromEntries(payload.shares.map((sh) => [sh.userId, sh.cents])) : null,
-          paid_by_name: memberName(payload.paidBy ?? currentUserId),
-          description: payload.description,
-          amount: payload.amount,
-          split_with: payload.splitWith,
-          category: payload.category,
-          planned: payload.planned === true,
-          created_at: new Date().toISOString(),
-          _optimistic: true,
-        };
-        qc.setQueryData<RawExpense[]>(['expenses', crewId], (old = []) => [placeholder, ...old]);
+        const queued = { ...expenseRow((result as { id: string }).id, payload), _optimistic: true };
+        settleInFlightRow(qc, 'expenses', crewId, ctx.placeholder.id, queued);
       } else {
-        invalidateCrewMoney(qc, crewId);
+        settleInFlightRow(qc, 'expenses', crewId, ctx.placeholder.id, expenseFromCreate(result as RawExpense, ctx.placeholder));
+        // The list now holds the new row; only the plan and balances need the server's math.
+        invalidateCrewBalances(qc, crewId);
       }
       toast(writeOutcomeMessage(outcome, 'Expense added'), outcome === 'queued' ? 'info' : 'success');
-      setShowForm(false);
     },
-    onError: (e) => toastError(e, "Couldn't add expense. Try again."),
+    onError: (e, _payload, ctx) => {
+      if (ctx) dropInFlightRow(qc, 'expenses', crewId, ctx.placeholder.id);
+      toastError(e, "Couldn't add expense. Try again.");
+    },
   });
 
   const invalidateMoney = () => {
@@ -563,7 +587,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
             const mayRemove = e.paid_by === currentUserId || e.created_by === currentUserId || isOwner;
             return (
               <ExpenseItem
-                key={e.id}
+                key={rowKey(e)}
                 index={i}
                 id={e.id}
                 description={e.description}
@@ -579,9 +603,9 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
                   expenseShareLine(e, currentUserId, memberIds, currency)
                 }
                 trailLine={expenseTrailLine(e, members)}
-                canEdit={!readOnly && !e._optimistic}
+                canEdit={!readOnly && !e._optimistic && !isInFlight(e)}
                 onEdit={() => setEditTarget(e)}
-                canRemove={!readOnly && !e._optimistic && mayRemove}
+                canRemove={!readOnly && !e._optimistic && !isInFlight(e) && mayRemove}
                 onRemove={() => setRemoveTarget(e)}
                 isRemoving={removeExpense.isPending}
               />

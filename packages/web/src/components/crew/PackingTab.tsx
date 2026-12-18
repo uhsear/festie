@@ -25,6 +25,7 @@ import { useRevealForm } from '../../hooks/useRevealForm';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 
 const PACKING_LOAD_FAILED = 'Something went wrong loading the packing list.';
 
@@ -61,7 +62,6 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
 
   const [showForm, setShowForm] = useState(false);
   const [label, setLabel] = useState('');
-  const [createBusy, setCreateBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState('');
@@ -109,21 +109,22 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
     setShowForm(false);
   }
 
-  async function submit(e: React.FormEvent) {
+  // The store puts the row in the list before the POST, so the form closes at once. A failed add hands the label back.
+  function submit(e: React.FormEvent) {
     e.preventDefault();
     const l = label.trim();
-    if (!l || createBusy) return;
-    setCreateBusy(true);
-    try {
-      const item = await createPackingItem(crewId, { label: l });
-      const queued = isPending(item);
-      toast(writeOutcomeMessage(queued ? 'queued' : 'sent', 'Item added'), queued ? 'info' : 'success');
-      reset();
-    } catch (err) {
-      toastError(err, "Couldn't add item. Try again.");
-    } finally {
-      setCreateBusy(false);
-    }
+    if (!l) return;
+    reset();
+    createPackingItem(crewId, { label: l })
+      .then((item) => {
+        const queued = isPending(item);
+        toast(writeOutcomeMessage(queued ? 'queued' : 'sent', 'Item added'), queued ? 'info' : 'success');
+      })
+      .catch((err) => {
+        setLabel(l);
+        setShowForm(true);
+        toastError(err, "Couldn't add item. Try again.");
+      });
   }
 
   async function patchItem(itemId: string, request: Parameters<typeof updatePackingItem>[2]) {
@@ -196,7 +197,6 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
           <Button
             type="submit"
             variant="primary"
-            isLoading={createBusy}
             className="w-full min-h-11"
             disabled={!label.trim()}
             aria-describedby={label.trim() ? undefined : 'packing-submit-hint'}
@@ -260,13 +260,15 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
         <ul className="space-y-2">
           {visibleItems.map((item) => {
             const claim = packingClaim(item, currentUserId, isOwner);
-            const busy = busyId === item.id;
+            // A create still in flight has no server id yet, so it cannot be changed until the answer lands.
+            const inFlight = isInFlight(item);
+            const busy = busyId === item.id || inFlight;
             // A queued create has no server id yet, so it cannot be removed.
-            const canRemove = !readOnly && !isPending(item) && (item.created_by === currentUserId || isOwner);
+            const canRemove = !readOnly && !isPending(item) && !inFlight && (item.created_by === currentUserId || isOwner);
             const claimerId = claim.state === 'mine' ? currentUserId : claim.state === 'theirs' ? claim.userId : null;
             const packed = claim.state !== 'open' && claim.packed;
             return (
-              <li key={item.id} className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-card border border-border">
+              <li key={rowKey(item)} className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-card border border-border">
                 <div className="min-w-0 flex-1 space-y-1">
                   {readOnly ? (
                     <p className="flex items-center gap-1.5 text-sm text-text-primary">
@@ -306,6 +308,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
                       id={`rename-packing-${item.id}`}
                       type="button"
                       onClick={() => startEdit(item.id, item.label)}
+                      disabled={inFlight}
                       aria-label={`Rename ${item.label}${packed ? ' (packed)' : ''}`}
                       className="flex items-center gap-1.5 max-w-full text-left text-sm text-text-primary min-h-11"
                     >

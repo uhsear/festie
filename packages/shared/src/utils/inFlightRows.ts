@@ -1,0 +1,162 @@
+/**
+ * In-flight rows: placeholders for crew creates whose POST is still in the air.
+ *
+ * A create inserts a row with a client id at once, so the list shows it in the
+ * same frame as the tap. When the POST answers, the real row takes its place at
+ * the same index under the same React key (see `rowKey`), so nothing remounts or
+ * shifts. A failed POST removes the row again.
+ *
+ * This is NOT the offline `_optimistic` row. That one means "queued, not sent
+ * yet", renders the "Not sent yet" marker and is dropped by `dropOptimistic`.
+ * An in-flight row carries `_inFlight` instead and shows no marker, because the
+ * request is live. A queued result converts the placeholder into the
+ * `_optimistic` row in place.
+ *
+ * Every live placeholder is also kept in a registry, so a list reload that
+ * lands while the POST is open (a socket echo, a window focus) cannot drop it.
+ */
+
+type Row = { id: string };
+
+export interface InFlightFields {
+  _inFlight?: true;
+}
+
+export type ListKind = 'polls' | 'expenses' | 'meeting-points' | 'packing';
+
+/** Where a new row sits in a list, matching the server's ORDER BY for that list. */
+export type Placer<T> = (list: readonly T[], row: T) => T[];
+
+export const inFlightListKey = (kind: ListKind, crewId: string): string => `${kind}:${crewId}`;
+
+export const isInFlight = (row: unknown): boolean => (row as InFlightFields | null | undefined)?._inFlight === true;
+
+/** A copy of the row without the in-flight flag. */
+export function withoutFlag<T>(row: T): T {
+  const { _inFlight: _flag, ...rest } = row as T & InFlightFields;
+  return rest as T;
+}
+
+// ── Registry ───────────────────────────────────────────────────────────────
+
+const live = new Map<string, Map<string, Row>>();
+const waiters = new Map<string, Array<() => void>>();
+
+let sequence = 0;
+const newId = (): string =>
+  `inflight-${Date.now().toString(36)}-${(sequence++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+/** Build a placeholder with a fresh client id, mark it in flight and register it. */
+export function beginInFlight<T extends Row>(listKey: string, build: (id: string) => T): T {
+  const row = { ...build(newId()), _inFlight: true } as T;
+  let rows = live.get(listKey);
+  if (!rows) live.set(listKey, (rows = new Map()));
+  rows.set(row.id, row);
+  return row;
+}
+
+/** Drop the placeholder from the registry (the POST settled either way). */
+export function endInFlight(listKey: string, id: string): void {
+  const rows = live.get(listKey);
+  if (!rows?.delete(id)) return;
+  if (rows.size > 0) return;
+  live.delete(listKey);
+  for (const wake of waiters.get(listKey) ?? []) wake();
+  waiters.delete(listKey);
+}
+
+export const hasInFlight = (listKey: string): boolean => live.has(listKey);
+
+/**
+ * Resolves once no create is open on the list, or after `capMs`. Lets a socket
+ * echo wait for the author's own POST before it decides whether to reload.
+ */
+export function whenInFlightSettled(listKey: string, capMs = 2000): Promise<void> {
+  if (!live.has(listKey)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, capMs);
+    const list = waiters.get(listKey) ?? [];
+    list.push(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+    waiters.set(listKey, list);
+  });
+}
+
+// ── Stable keys ────────────────────────────────────────────────────────────
+
+const MAX_KEYS = 500;
+const keyById = new Map<string, string>();
+
+/** The real (or queued) row now answers to the placeholder's key, so React keeps the element. */
+function rememberKey(id: string, key: string): void {
+  if (id === key) return;
+  keyById.set(id, keyById.get(key) ?? key);
+  if (keyById.size > MAX_KEYS) keyById.delete(keyById.keys().next().value as string);
+}
+
+/** React key for a list row. Stable across the placeholder, queued and server states of one create. */
+export const rowKey = (row: Row): string => keyById.get(row.id) ?? row.id;
+
+// ── List edits ─────────────────────────────────────────────────────────────
+
+export const placeFirst = <T>(list: readonly T[], row: T): T[] => [row, ...list];
+
+/** Server order: unclaimed first, then claimed, each by created_at ASC. A new row is the newest of its group. */
+export function placePacking<T extends { claimed: boolean }>(list: readonly T[], row: T): T[] {
+  let at = list.length;
+  if (!row.claimed) {
+    const firstClaimed = list.findIndex((item) => item.claimed);
+    if (firstClaimed >= 0) at = firstClaimed;
+  }
+  return [...list.slice(0, at), row, ...list.slice(at)];
+}
+
+const MEETING_POINT_RANK: Record<string, number> = { emergency: 0, 'pre-show': 1, during: 2, 'post-show': 3, 'post-event': 4 };
+
+/** Server order: type rank, then meet_at (untimed last), then created_at ASC. A new row is the newest of its ties. */
+export function placeMeetingPoint<T extends { type?: string | null; meet_at?: string | null }>(
+  list: readonly T[],
+  row: T,
+): T[] {
+  const rank = (p: T) => MEETING_POINT_RANK[p.type ?? ''] ?? 5;
+  const time = (p: T) => (p.meet_at ? Date.parse(p.meet_at) : Number.POSITIVE_INFINITY);
+  const at = list.findIndex((p) => rank(p) > rank(row) || (rank(p) === rank(row) && time(p) > time(row)));
+  return at < 0 ? [...list, row] : [...list.slice(0, at), row, ...list.slice(at)];
+}
+
+/**
+ * Put `next` where the row `id` sits (same index, same key). When `id` is gone
+ * (a reload dropped it) `next` goes where `place` says, unless the list already
+ * holds it (a reload landed after the server created the row).
+ */
+export function settleRow<T extends Row>(list: readonly T[] | undefined, id: string, next: T, place: Placer<T>): T[] {
+  const base = list ?? [];
+  rememberKey(next.id, id);
+  const at = base.findIndex((r) => r.id === id);
+  const others = base.filter((r) => r.id !== id);
+  if (others.some((r) => r.id === next.id)) return others;
+  if (at < 0) return place(others, next);
+  return [...others.slice(0, at), next, ...others.slice(at)];
+}
+
+export function removeRow<T extends Row>(list: readonly T[] | undefined, id: string): T[] {
+  return (list ?? []).filter((r) => r.id !== id);
+}
+
+/** Re-add live placeholders a reload dropped. Returns `list` itself when nothing is missing. */
+export function mergeInFlight<T extends Row>(listKey: string, list: T[], place: Placer<T>): T[] {
+  const rows = live.get(listKey);
+  if (!rows) return list;
+  let merged = list;
+  for (const row of rows.values()) {
+    if (!merged.some((r) => r.id === row.id)) merged = place(merged, row as T);
+  }
+  return merged;
+}
+
+/** The list without placeholders, for persistence. Returns `list` itself when it holds none. */
+export function withoutInFlight<T>(list: readonly T[]): readonly T[] {
+  return list.some(isInFlight) ? list.filter((r) => !isInFlight(r)) : list;
+}

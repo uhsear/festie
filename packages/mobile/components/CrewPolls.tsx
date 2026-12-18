@@ -27,6 +27,7 @@ import {
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
+import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useFormShown } from '../hooks/useFormShown';
@@ -101,7 +102,6 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   // The last question we generated, so a slot change replaces it without clobbering the user's own text.
   const [autoQuestion, setAutoQuestion] = useState<string | null>(null);
   const [options, setOptions] = useState<string[]>(['', '']);
-  const [createBusy, setCreateBusy] = useState(false);
   const [endChoice, setEndChoice] = useState<PollEndChoice>('none');
   const [multiAnswer, setMultiAnswer] = useState(false);
   const [decidedOpen, setDecidedOpen] = useState(false);
@@ -174,40 +174,51 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
     setMeetHint(false);
   };
 
-  const handleCreateSchedule = async () => {
-    if (!canCreateSchedule || createBusy) return;
-    setCreateBusy(true);
-    try {
-      const opts = chosenSets.map((set) => artistDisplayName(set));
-      const setRefs: (PollSetRef | null)[] = chosenSets.map((set) => {
-        const bounds = getSetTimeBounds(set, days, timeZone);
-        return {
-          setId: set.id,
-          label: artistDisplayName(set),
-          stageReference: stageName(set.stageId) ?? set.stageName ?? null,
-          meetAt: bounds ? new Date(bounds.startMs).toISOString() : null,
-        };
-      });
-      const setStartMs = setRefs.reduce<number | null>((min, r) => {
-        const ms = r?.meetAt ? Date.parse(r.meetAt) : NaN;
-        return Number.isNaN(ms) ? min : min === null ? ms : Math.min(min, ms);
-      }, null);
-      // eslint-disable-next-line react-hooks/purity -- runs in a submit handler, not during render
-      const closesAt = pollClosesAt(endChoice, Date.now(), setStartMs);
-      const created = await createPoll(
-        crewId,
-        { question: question.trim(), options: opts, closesAt, multiAnswer },
-        setRefs,
-      );
-      // Queued offline: the card shows "Not sent yet"; never celebrate it as sent.
-      if (isPending(created)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
-      else haptics.success();
-      reset();
-    } catch {
-      // Error surfaced via the crew store.
-    } finally {
-      setCreateBusy(false);
-    }
+  // The store shows the poll before the POST answers, so the form closes at once and the answer settles in
+  // the background. A failed create (the store surfaces the error) hands the typed poll back.
+  const formSnapshot = () => ({ question, autoQuestion, options, showForm, showSchedule, slotKey, picked, endChoice, multiAnswer, meetHint });
+  const restoreForm = (f: ReturnType<typeof formSnapshot>) => {
+    setQuestion(f.question);
+    setAutoQuestion(f.autoQuestion);
+    setOptions(f.options);
+    setShowForm(f.showForm);
+    setShowSchedule(f.showSchedule);
+    setSlotKey(f.slotKey);
+    setPicked(f.picked);
+    setEndChoice(f.endChoice);
+    setMultiAnswer(f.multiAnswer);
+    setMeetHint(f.meetHint);
+  };
+  const announceCreated = (created: CrewPoll) => {
+    // Queued offline: the card shows "Not sent yet"; never celebrate it as sent.
+    if (isPending(created)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
+    else haptics.success();
+  };
+
+  const handleCreateSchedule = () => {
+    if (!canCreateSchedule) return;
+    const opts = chosenSets.map((set) => artistDisplayName(set));
+    const setRefs: (PollSetRef | null)[] = chosenSets.map((set) => {
+      const bounds = getSetTimeBounds(set, days, timeZone);
+      return {
+        setId: set.id,
+        label: artistDisplayName(set),
+        stageReference: stageName(set.stageId) ?? set.stageName ?? null,
+        meetAt: bounds ? new Date(bounds.startMs).toISOString() : null,
+      };
+    });
+    const setStartMs = setRefs.reduce<number | null>((min, r) => {
+      const ms = r?.meetAt ? Date.parse(r.meetAt) : NaN;
+      return Number.isNaN(ms) ? min : min === null ? ms : Math.min(min, ms);
+    }, null);
+    // eslint-disable-next-line react-hooks/purity -- runs in a submit handler, not during render
+    const closesAt = pollClosesAt(endChoice, Date.now(), setStartMs);
+    const snapshot = formSnapshot();
+    const request = { question: question.trim(), options: opts, closesAt, multiAnswer };
+    reset();
+    createPoll(crewId, request, setRefs)
+      .then(announceCreated)
+      .catch(() => restoreForm(snapshot)); // Error surfaced via the crew store.
   };
 
   const updateOption = (i: number, value: string) =>
@@ -216,26 +227,16 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   const removeOption = (i: number) =>
     setOptions((prev) => (prev.length > 2 ? prev.filter((_, idx) => idx !== i) : prev));
 
-  const handleCreate = async () => {
+  const handleCreate = () => {
     const q = question.trim();
     const opts = options.map((o) => o.trim()).filter(Boolean);
-    if (!q || opts.length < 2 || opts.length > 4 || createBusy) return;
-    setCreateBusy(true);
-    try {
-      const created = await createPoll(crewId, {
-        question: q,
-        options: opts,
-        closesAt: pollClosesAt(endChoice, Date.now()),
-        multiAnswer,
-      });
-      if (isPending(created)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
-      else haptics.success();
-      reset();
-    } catch {
-      // Error surfaced via the crew store.
-    } finally {
-      setCreateBusy(false);
-    }
+    if (!q || opts.length < 2 || opts.length > 4) return;
+    const snapshot = formSnapshot();
+    const request = { question: q, options: opts, closesAt: pollClosesAt(endChoice, Date.now()), multiAnswer };
+    reset();
+    createPoll(crewId, request)
+      .then(announceCreated)
+      .catch(() => restoreForm(snapshot)); // Error surfaced via the crew store.
   };
 
   const handleVote = async (poll: CrewPoll, optionIndex: number) => {
@@ -323,15 +324,15 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   const { open, decided } = splitPolls(polls);
   const renderCard = (poll: CrewPoll) => (
     <CrewPollCard
-      key={poll.id}
+      key={rowKey(poll)}
       poll={poll}
       currentUserId={currentUserId}
-      canEnd={!readOnly && (poll.created_by === currentUserId || isOwner)}
+      canEnd={!readOnly && !isInFlight(poll) && (poll.created_by === currentUserId || isOwner)}
       readOnly={readOnly}
       members={members}
       timeZone={timeZone}
       picks={picks}
-      voting={votingPollIds.has(poll.id)}
+      voting={votingPollIds.has(poll.id) || isInFlight(poll)}
       onVote={(i) => handleVote(poll, i)}
       onEnd={() => handleClose(poll)}
       onNudge={() => handleNudge(poll.id)}
@@ -508,9 +509,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
               {endChips(POLL_END_CHOICES)}
               {multiAnswerRow}
               <Button
-                label={createBusy ? 'Creating…' : 'Create schedule poll'}
+                label="Create schedule poll"
                 onPress={handleCreateSchedule}
-                disabled={createBusy || !canCreateSchedule}
+                disabled={!canCreateSchedule}
                 accessibilityLabel="Create schedule poll"
                 accessibilityHint={canCreateSchedule ? undefined : crewFormCopy.poll.needsScheduleFields}
               />
@@ -599,9 +600,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
           {endChips(POLL_END_CHOICES.filter((c) => c.id !== 'setStart'))}
           {multiAnswerRow}
           <Button
-            label={createBusy ? 'Creating…' : 'Create'}
+            label="Create"
             onPress={handleCreate}
-            disabled={createBusy || !canCreate}
+            disabled={!canCreate}
             accessibilityLabel="Create poll"
             accessibilityHint={canCreate ? undefined : crewFormCopy.poll.needsFields}
           />

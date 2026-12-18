@@ -25,6 +25,7 @@ import AppPressable from './AppPressable';
 import EmptyState from './EmptyState';
 import Button from './Button';
 import CrewSyncMarker from './CrewSyncMarker';
+import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import Avatar from './Avatar';
 import TextField from './TextField';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
@@ -73,7 +74,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
   const [showForm, setShowForm] = useState(false);
   const onFormLayout = useFormShown(showForm, onFormShown);
   const [label, setLabel] = useState('');
-  const [createBusy, setCreateBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -84,21 +84,22 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
     setShowForm(false);
   };
 
-  const handleCreate = async () => {
+  // The store shows the item before the POST answers, so the form closes at once and the answer settles in
+  // the background. A failed add (the store surfaces the error) hands the label back.
+  const handleCreate = () => {
     const l = label.trim();
-    if (!l || createBusy) return;
-    setCreateBusy(true);
-    try {
-      const created = await createPackingItem(crewId, { label: l });
-      // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
-      if (isPending(created)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
-      else haptics.success();
-      reset();
-    } catch {
-      // Error surfaced via the crew store.
-    } finally {
-      setCreateBusy(false);
-    }
+    if (!l) return;
+    reset();
+    createPackingItem(crewId, { label: l })
+      .then((created) => {
+        // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
+        if (isPending(created)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
+        else haptics.success();
+      })
+      .catch(() => {
+        setLabel(l);
+        setShowForm(true);
+      });
   };
 
   const handleUpdate = async (item: CrewPackingItem, patch: Parameters<typeof updatePackingItem>[2]) => {
@@ -158,6 +159,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
 
   // A stray long-press must not drop an item from a shared list: confirm first.
   const confirmDelete = (item: CrewPackingItem) => {
+    if (isInFlight(item)) return;
     haptics.warning();
     Alert.alert('Remove item', `Remove "${item.label}" from the packing list?`, [
       { text: 'Cancel', style: 'cancel' },
@@ -199,8 +201,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           />
           <Button
             label="Add"
-            loading={createBusy}
-            loadingLabel="Adding…"
             disabled={!canCreate}
             onPress={handleCreate}
             accessibilityLabel="Add packing item"
@@ -259,7 +259,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
       ) : (
         visibleItems.map((item) => {
           const claim = packingClaim(item, currentUserId, isOwner);
-          const pending = isPending(item);
+          // A create still in flight has no server id yet, so its actions wait for the answer.
+          const pending = isPending(item) || isInFlight(item);
           // A queued create has no server id yet, so it cannot be removed.
           const canRemove = !readOnly && !isPending(item) && (item.created_by === currentUserId || isOwner);
           // DC8: items fade/reflow in and out as the crew adds/claims/removes
@@ -294,7 +295,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
               }
             : { style: styles.itemRow };
           return (
-            <RowContainer key={item.id} {...pressProps} {...motionProps}>
+            <RowContainer key={rowKey(item)} {...pressProps} {...motionProps}>
               <View style={styles.itemBody}>
                 {editingId === item.id ? (
                   <View style={styles.editRow}>
@@ -419,7 +420,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
               {canRemove ? (
                 <AppPressable
                   onPress={() => handleDelete(item)}
-                  disabled={busyId === item.id}
+                  disabled={busyId === item.id || isInFlight(item)}
                   style={styles.iconButton}
                   activeOpacity={0.7}
                   accessibilityRole="button"

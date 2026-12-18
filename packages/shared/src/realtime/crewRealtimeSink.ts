@@ -68,7 +68,8 @@ export interface CrewRealtimeSink {
   /**
    * Poll-created carries no full poll shape; the authoritative reload happens
    * in the hook's debounced path. `partial` carries the raw event fields for
-   * sinks that want an optimistic insert.
+   * sinks that want an optimistic insert. `pollIds` lists every poll the debounced
+   * window covers; it is absent when the sink cannot vouch for the whole window.
    */
   onPollCreated: (
     crewId: string,
@@ -78,10 +79,12 @@ export interface CrewRealtimeSink {
       options: string[];
       createdBy: string;
     },
+    pollIds?: string[],
   ) => void;
   onPollVoted: (crewId: string, pollId: string, userId: string, optionIndexes: number[]) => void;
   onPollClosed: (crewId: string, pollId: string) => void;
-  onExpensesChanged: (crewId: string) => void;
+  /** `addedIds` is set only when every event in the debounced window was a `crew:expense-added` with an id. */
+  onExpensesChanged: (crewId: string, addedIds?: string[]) => void;
   onPackingChanged: (crewId: string) => void;
   onRidesChanged: (crewId: string) => void;
   onActivityLogged: (crewId: string) => void;

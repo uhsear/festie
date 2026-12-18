@@ -38,6 +38,7 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
+import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 
 // F4: capture the device's current GPS position via expo-location to fill
@@ -331,15 +332,46 @@ export default function CrewMeetingPoints({
   const canCreate = !!label.trim() && !!location.trim() && (dayIndex === null || !!time) && (freeDate === null || !!time) && !pastTime;
 
   // The keyboard path and the Add button share the canCreate gate.
+  // A new point shows before the POST answers (the store inserts it), so its form closes at once and the
+  // answer settles in the background. A failed add (the store surfaces the error) hands the form back.
+  const createAtOnce = (request: Parameters<typeof createMeetingPoint>[1]) => {
+    const snapshot = { label, location, stageRef, type, recursDaily, dayIndex, freeDate, time, timeTouched, coords };
+    reset();
+    createMeetingPoint(crewId, request)
+      .then((saved) => {
+        // Queued offline: the row shows "Not sent yet"; say so to screen readers too.
+        if (isPending(saved)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
+      })
+      .catch(() => {
+        setLabel(snapshot.label);
+        setLocation(snapshot.location);
+        setStageRef(snapshot.stageRef);
+        setType(snapshot.type);
+        setRecursDaily(snapshot.recursDaily);
+        setDayIndex(snapshot.dayIndex);
+        setFreeDate(snapshot.freeDate);
+        setTime(snapshot.time);
+        setTimeTouched(snapshot.timeTouched);
+        setCoords(snapshot.coords);
+        setShowForm(true);
+      });
+  };
+
   const handleCreate = async () => {
     if (!canCreate || createBusy) return;
+    const stageReference = stageRef.trim() || null;
+    // F4: send captured coords, or null to clear them on edit.
+    const latitude = coords ? coords.lat : null;
+    const longitude = coords ? coords.lng : null;
+    const timeFields = { meetAt, recursDaily: meetAt ? recursDaily : false };
+    const createRequest = { label: label.trim(), location: location.trim(), type, stageReference, latitude, longitude, ...timeFields };
+    // The standalone form (Map tab) closes its screen on reset, so it keeps waiting for the answer.
+    if (!editingId && !formOnly) {
+      createAtOnce(createRequest);
+      return;
+    }
     setCreateBusy(true);
     try {
-      const stageReference = stageRef.trim() || null;
-      // F4: send captured coords, or null to clear them on edit.
-      const latitude = coords ? coords.lat : null;
-      const longitude = coords ? coords.lng : null;
-      const timeFields = { meetAt, recursDaily: meetAt ? recursDaily : false };
       let saved: CrewMeetingPoint;
       if (editingId) {
         saved = await updateMeetingPoint(crewId, editingId, {
@@ -352,15 +384,7 @@ export default function CrewMeetingPoints({
           ...(timeTouched ? timeFields : {}),
         });
       } else {
-        saved = await createMeetingPoint(crewId, {
-          label: label.trim(),
-          location: location.trim(),
-          type,
-          stageReference,
-          latitude,
-          longitude,
-          ...timeFields,
-        });
+        saved = await createMeetingPoint(crewId, createRequest);
       }
       // Queued offline: the row shows "Not sent yet"; say so to screen readers too.
       if (isPending(saved)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
@@ -403,7 +427,7 @@ export default function CrewMeetingPoints({
     const editLine = meetingPointEditLine(point, { timeZone, now: new Date() });
     return (
       <View
-        key={point.id}
+        key={rowKey(point)}
         style={[
           styles.pointRow,
           stackActions && styles.pointRowStacked,
@@ -451,6 +475,7 @@ export default function CrewMeetingPoints({
               {readOnly ? null : (
               <AppPressable
                 onPress={() => toggleComing(point, !comingMine)}
+                disabled={isInFlight(point)}
                 style={[styles.comingButton, comingMine && styles.comingButtonOn]}
                 activeOpacity={0.7}
                 accessibilityRole="button"
@@ -497,6 +522,7 @@ export default function CrewMeetingPoints({
             <>
               <AppPressable
                 onPress={() => startEdit(point)}
+                disabled={isInFlight(point)}
                 style={styles.iconButton}
                 activeOpacity={0.7}
                 accessibilityRole="button"
@@ -506,6 +532,7 @@ export default function CrewMeetingPoints({
               </AppPressable>
               <AppPressable
                 onPress={() => handleRemove(point)}
+                disabled={isInFlight(point)}
                 style={styles.iconButton}
                 activeOpacity={0.7}
                 accessibilityRole="button"
