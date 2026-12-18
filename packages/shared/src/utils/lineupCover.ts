@@ -60,6 +60,20 @@ function setNames(set: CoverSet, separator: string): string[] {
     .filter(Boolean);
 }
 
+// Editor and store sets are replaced on edit, never mutated, so a set object and separator fix its key.
+const setKeyCache = new WeakMap<CoverSet, Map<string, string>>();
+
+function setKey(set: CoverSet, separator: string): string {
+  let bySeparator = setKeyCache.get(set);
+  if (!bySeparator) setKeyCache.set(set, (bySeparator = new Map()));
+  let key = bySeparator.get(separator);
+  if (key === undefined) {
+    key = lineupEntryKey({ artists: setNames(set, separator).map((name) => ({ name })) });
+    bySeparator.set(separator, key);
+  }
+  return key;
+}
+
 /**
  * Which sets cover each entry, keyed by entry id. A set covers an entry when both name-key sets are
  * equal (not a subset), or when its id is in the entry's linkedSetIds. A cancelled entry is never
@@ -70,12 +84,14 @@ export function coverLineup(
   days: CoverDay[],
   separator: string,
 ): Record<string, LineupCover> {
+  // No entry reads the day scan, so skip the per-set key work for a festival without an announced lineup.
+  if (lineup.length === 0) return {};
   const setsByKey = new Map<string, string[]>();
   const existingIds = new Set<string>();
   for (const day of days) {
     for (const set of day.sets ?? []) {
       existingIds.add(set.id);
-      const key = lineupEntryKey({ artists: setNames(set, separator).map((name) => ({ name })) });
+      const key = setKey(set, separator);
       if (key) setsByKey.set(key, [...(setsByKey.get(key) ?? []), set.id]);
     }
   }
