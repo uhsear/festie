@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Pencil } from 'lucide-react';
 import { useCrewStore } from '@festie/shared/stores';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalStore } from '@festie/shared/stores';
@@ -24,7 +23,7 @@ import CrewTabBar from '../components/crew/CrewTabBar';
 import CrewTabContent from '../components/crew/CrewTabContent';
 import CreateCrewDialog from '../components/crew/CreateCrewDialog';
 import HandOverDialog from '../components/crew/HandOverDialog';
-import IconButton from '../components/ui/IconButton';
+import RenameCrewDialog from '../components/crew/RenameCrewDialog';
 import GuestTeaser from '../components/features/GuestTeaser';
 import { useCrewAdmin } from '../components/crew/useCrewAdmin';
 import { useToast } from '../lib/toastContext';
@@ -75,7 +74,6 @@ function CrewViewInner() {
   const offlineMode = useUIStore((state) => state.offlineMode);
   const activeCrew = useCrewStore((state) => state.activeCrew);
   const selectCrew = useCrewStore((state) => state.selectCrew);
-  const updateCrew = useCrewStore((state) => state.updateCrew);
   const handOverAndLeave = useCrewStore((state) => state.handOverAndLeave);
   const leaveCrew = useCrewStore((state) => state.leaveCrew);
   const deleteCrew = useCrewStore((state) => state.deleteCrew);
@@ -102,8 +100,6 @@ function CrewViewInner() {
   );
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [renameError, setRenameError] = useState<string | undefined>();
   const [joinOpen, setJoinOpen] = useState(false);
   // The Join-with-code button, so focus returns to it after the prompt hands off to the invite sheet.
   const joinOpenerRef = useRef<HTMLElement | null>(null);
@@ -266,19 +262,6 @@ function CrewViewInner() {
     }
   };
 
-  const submitRename = async (name: string) => {
-    if (!activeCrew) return;
-    setRenameError(undefined);
-    try {
-      await updateCrew(activeCrew.id, { name });
-      toast(crewCopy.renamed, 'success');
-      setRenameOpen(false);
-    } catch (e) {
-      setRenameError(mapErrorToUserMessage(e, "Couldn't rename crew. Try again."));
-      toastError(e, "Couldn't rename crew. Try again.");
-    }
-  };
-
   const handleTransferOwnership = (member: CrewMember) => {
     if (!activeCrew) return;
     setTransferTarget(member);
@@ -350,10 +333,7 @@ function CrewViewInner() {
           selector={selector}
           action={
             isOwner && !readOnly && (
-              <IconButton label="Rename crew" icon={<Pencil className="w-4 h-4" />} onClick={() => {
-                  setRenameError(undefined);
-                  setRenameOpen(true);
-                }} />
+              <RenameCrewDialog crewId={activeCrew.id} crewName={activeCrew.name} />
             )
           }
         />
@@ -522,18 +502,6 @@ function CrewViewInner() {
         title={`Add a member to ${activeCrew?.name ?? 'this crew'}`}
         existingUserIds={members.map((m) => m.userId)}
         onPick={submitForceAdd}
-      />
-      <PromptDialog
-        open={renameOpen}
-        onOpenChange={setRenameOpen}
-        title="Rename crew"
-        description="Everyone in the crew sees the new name."
-        defaultValue={activeCrew?.name ?? ''}
-        confirmLabel="Save"
-        maxLength={60}
-        error={renameError}
-        onInputChange={() => setRenameError(undefined)}
-        onConfirm={submitRename}
       />
       <HandOverDialog
         open={handOverOpen}

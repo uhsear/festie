@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { useActiveCrew, useFestivalCrew, useMapCrew } from '../useActiveCrew';
+import { useActiveCrew, useFestivalCrew, useMapCrew, resetCrewRevalidation } from '../useActiveCrew';
 import { useCrewStore } from '../../stores/crewStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
@@ -25,6 +25,7 @@ let loadCrews: ReturnType<typeof vi.fn>;
 let selectFestival: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  resetCrewRevalidation();
   selectCrew = vi.fn().mockResolvedValue(undefined);
   loadCrews = vi.fn().mockResolvedValue(undefined);
   selectFestival = vi.fn().mockResolvedValue(undefined);
@@ -99,6 +100,69 @@ describe('useActiveCrew', () => {
     await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c1'));
     rerender();
     expect(selectCrew).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refetch an active crew on a remount within the TTL, and does after it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1') });
+      const first = renderHook(() => useActiveCrew());
+      expect(selectCrew).toHaveBeenCalledTimes(1);
+      first.unmount();
+      vi.setSystemTime(Date.now() + 59_000);
+      const second = renderHook(() => useActiveCrew());
+      expect(selectCrew).toHaveBeenCalledTimes(1);
+      second.unmount();
+      vi.setSystemTime(Date.now() + 2_000);
+      renderHook(() => useActiveCrew());
+      expect(selectCrew).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tracks the TTL per crew', async () => {
+    useCrewStore.setState({ crews: [crew('c1'), crew('c2')], activeCrew: crew('c1') });
+    renderHook(() => useActiveCrew());
+    expect(selectCrew).toHaveBeenCalledWith('c1');
+    act(() => useCrewStore.setState({ activeCrew: crew('c2') }));
+    expect(selectCrew).toHaveBeenCalledWith('c2');
+    expect(selectCrew).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries on the next mount after a failed revalidation', async () => {
+    useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1') });
+    selectCrew.mockRejectedValueOnce(new Error('boom'));
+    const first = renderHook(() => useActiveCrew());
+    await waitFor(() => expect(first.result.current.error).not.toBeNull());
+    first.unmount();
+    renderHook(() => useActiveCrew());
+    expect(selectCrew).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not refetch the crew it just auto-selected once that crew is active', async () => {
+    useCrewStore.setState({ crews: [crew('c1')] });
+    renderHook(() => useActiveCrew());
+    await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c1'));
+    act(() => useCrewStore.setState({ activeCrew: crew('c1') }));
+    expect(selectCrew).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the revalidation when another caller of selectCrew just fetched this session, not when the copy is persisted', () => {
+    useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1'), _cachedCrewId: 'c1', _cachedAt: Date.now() } as never);
+    renderHook(() => useActiveCrew()).unmount();
+    expect(selectCrew).not.toHaveBeenCalled();
+    useCrewStore.setState({ _cachedAt: 1 } as never);
+    renderHook(() => useActiveCrew());
+    expect(selectCrew).toHaveBeenCalledTimes(1);
+  });
+
+  it('retry() always refetches, inside the TTL too', async () => {
+    useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1') });
+    const { result } = renderHook(() => useActiveCrew());
+    expect(selectCrew).toHaveBeenCalledTimes(1);
+    act(() => result.current.retry());
+    expect(selectCrew).toHaveBeenCalledTimes(2);
   });
 
   it('does not override a pending select of another crew with crews[0]', async () => {
