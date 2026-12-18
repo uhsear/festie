@@ -275,3 +275,27 @@ button {
 .lucide {
   stroke-width: var(--icon-stroke, 1.75);
 }
+
+/*
+ * Opening a Radix Dialog or vaul sheet writes two inherited properties on <body> in one frame:
+ * --removed-body-scroll-bar-size (react-remove-scroll) and pointer-events (DismissableLayer). Each
+ * write restyles the whole document, 449 to 635 elements on the crew page. Both overrides are needed
+ * together: either one alone leaves the full recalc.
+ * @property with inherits:false makes the scroll-bar variable local to <body>. Nothing in the app reads it
+ * (no right-scroll-bar-position or width-before-scroll-bar classes), so layout does not change.
+ */
+@property --removed-body-scroll-bar-size {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/*
+ * Safe because every modal draws a full-viewport overlay (Dialog and Sheet overlays are fixed inset-0), so
+ * taps outside the panel still land on the overlay and dismiss it. The page behind stays unreachable by
+ * pointer. Radix still sets aria-hidden on the background. The only modal={false} sheet draws no overlay and
+ * sets no scroll lock, so this selector never matches while it is open.
+ */
+body[data-scroll-locked] {
+  pointer-events: auto !important;
+}
