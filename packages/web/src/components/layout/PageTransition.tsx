@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLocation } from '@tanstack/react-router';
+import { useRouterState } from '@tanstack/react-router';
 
 interface PageTransitionProps {
   children: React.ReactNode;
@@ -19,8 +19,10 @@ interface PageTransitionProps {
  * and the global prefers-reduced-motion block in animations.css collapses it.
  */
 export default function PageTransition({ children }: PageTransitionProps) {
-  const location = useLocation();
-  const key = location.pathname;
+  // Leaf match id, not pathname: the pathname changes when navigation starts, while the
+  // outlet still holds the old match, so a pathname key remounts the old page in a new wrapper.
+  // Never use resolvedLocation: it lags matches by one commit and double-mounts the new view.
+  const key = useRouterState({ select: (s) => s.matches[s.matches.length - 1]?.id });
 
   return (
     <div key={key} className="page-fade-in h-full flex flex-col min-h-0">
