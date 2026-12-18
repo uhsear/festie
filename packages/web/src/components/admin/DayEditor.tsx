@@ -1,3 +1,4 @@
+import { startTransition, useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import Checkbox from '../ui/Checkbox';
 import { cn } from '../../lib/utils';
@@ -20,14 +21,15 @@ interface DayEditorProps {
   /** Picks and reminders per set id; undefined until loaded (then no row shows). */
   engagement?: SetEngagementMap;
   isExpanded: boolean;
-  onToggleExpand: () => void;
-  onLabelChange: (value: string) => void;
-  onDateChange: (value: string) => void;
-  onRemoveDay: () => void;
-  onAddSet: () => void;
-  onRemoveSet: (setId: string) => void;
-  onSetField: (setId: string, field: string, value: string | null) => void;
-  onSetArtists: (setId: string, artists: Artist[]) => void;
+  /** Day handlers take the day id first, so the parent can pass one stable function to every day. */
+  onToggleExpand: (dayId: string) => void;
+  onLabelChange: (dayId: string, value: string) => void;
+  onDateChange: (dayId: string, value: string) => void;
+  onRemoveDay: (dayId: string) => void;
+  onAddSet: (dayId: string) => void;
+  onRemoveSet: (dayId: string, setId: string) => void;
+  onSetField: (dayId: string, setId: string, field: string, value: string | null) => void;
+  onSetArtists: (dayId: string, setId: string, artists: Artist[]) => void;
   /** Day-level messages. */
   issues?: string[];
   /** Set-level messages by `set:{id}`. */
@@ -45,8 +47,13 @@ interface DayEditorProps {
   organizer?: boolean;
 }
 
+// Shared empties keep a row's props equal between renders, so SetEditor's memo can skip it.
+const NO_MESSAGES: string[] = [];
+const FIRST_ROWS = 12;
+
 /**
  * One day row with expand/collapse toggle and the sets list for that day.
+ * A long day paints its first rows at once and mounts the rest in a transition, so the expand tap answers fast.
  */
 export default function DayEditor({
   day,
@@ -77,6 +84,15 @@ export default function DayEditor({
   const setCount = (day.sets || []).length;
   const shown = visibleSets ?? day.sets ?? [];
   const allShownSelected = shown.length > 0 && shown.every((s) => selected?.has(s.id));
+  const [allRows, setAllRows] = useState(false);
+  useEffect(() => {
+    if (!isExpanded) setAllRows(false);
+    else if (!allRows && shown.length > FIRST_ROWS) startTransition(() => setAllRows(true));
+  }, [isExpanded, allRows, shown.length]);
+  const dayId = day.id;
+  const rowSetArtists = useCallback((artists: Artist[], setId: string) => onSetArtists(dayId, setId, artists), [onSetArtists, dayId]);
+  const rowField = useCallback((field: string, value: string | null, setId: string) => onSetField(dayId, setId, field, value), [onSetField, dayId]);
+  const rowRemove = useCallback((setId: string) => onRemoveSet(dayId, setId), [onRemoveSet, dayId]);
 
   return (
     <div className="rounded-xl bg-bg-primary/40 border border-glass-border">
@@ -84,7 +100,7 @@ export default function DayEditor({
       <div className="flex flex-wrap gap-2 items-center p-3">
         <button
           type="button"
-          onClick={onToggleExpand}
+          onClick={() => onToggleExpand(dayId)}
           className="inline-flex items-center justify-center rounded bg-bg-card text-text-secondary hover:text-text-primary transition-colors min-h-11 min-w-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${day.label || 'day'}`}
           aria-expanded={isExpanded}
@@ -101,7 +117,7 @@ export default function DayEditor({
           placeholder="Day label"
           aria-label={`Day label for ${day.label || 'this day'}`}
           value={day.label}
-          onChange={(e) => onLabelChange(e.target.value)}
+          onChange={(e) => onLabelChange(dayId, e.target.value)}
           className={cn(inputBase, 'flex-1 min-w-0 min-h-11')}
         />
         <div className="basis-full md:basis-auto flex flex-wrap items-center gap-2">
@@ -109,14 +125,14 @@ export default function DayEditor({
             type="date"
             aria-label={`Day date for ${day.label || 'this day'}`}
             value={day.date}
-            onChange={(e) => onDateChange(e.target.value)}
+            onChange={(e) => onDateChange(dayId, e.target.value)}
             className={cn(inputBase, 'w-auto min-h-11')}
           />
           <span className="text-xs text-text-muted whitespace-nowrap">
             {setCount} {setCount === 1 ? 'artist' : 'artists'}
           </span>
           <button
-            onClick={onRemoveDay}
+            onClick={() => onRemoveDay(dayId)}
             aria-label={`Remove ${day.label || 'day'}`}
             className="px-2 py-2 min-h-11 shrink-0 rounded-xl bg-accent-coral/20 text-text-danger hover:bg-accent-coral/30 transition-colors text-sm"
           >
@@ -163,31 +179,33 @@ export default function DayEditor({
                 <div className="hidden md:block">End</div>
                 <div className="hidden md:block"></div>
               </div>
-              {shown.map((s) => (
-                <SetEditor
-                  key={s.id}
-                  selected={selected?.has(s.id) ?? false}
-                  onToggleSelect={() => onToggleSelect?.(s.id)}
-                  issues={issueMap?.get(`set:${s.id}`) ?? []}
-                  issueFields={issueFields?.get(s.id) ?? []}
-                  status={newSetIds?.has(s.id) ? 'new' : changedSetIds?.has(s.id) ? 'changed' : null}
-                  set={s}
-                  dayLabel={day.label}
-                  stages={stages}
-                  separator={separator}
-                  organizer={organizer}
-                  onSetArtists={(artists) => onSetArtists(s.id, artists)}
-                  engagement={engagement?.[s.id]}
-                  showEngagement={engagement !== undefined}
-                  onField={(field, value) => onSetField(s.id, field, value)}
-                  onRemove={() => onRemoveSet(s.id)}
-                />
-              ))}
+              {shown.map((s, i) =>
+                allRows || i < FIRST_ROWS || issueMap?.has(`set:${s.id}`) ? (
+                  <SetEditor
+                    key={s.id}
+                    selected={selected?.has(s.id) ?? false}
+                    onToggleSelect={onToggleSelect}
+                    issues={issueMap?.get(`set:${s.id}`) ?? NO_MESSAGES}
+                    issueFields={issueFields?.get(s.id) ?? NO_MESSAGES}
+                    status={newSetIds?.has(s.id) ? 'new' : changedSetIds?.has(s.id) ? 'changed' : null}
+                    set={s}
+                    dayLabel={day.label}
+                    stages={stages}
+                    separator={separator}
+                    organizer={organizer}
+                    onSetArtists={rowSetArtists}
+                    engagement={engagement?.[s.id]}
+                    showEngagement={engagement !== undefined}
+                    onField={rowField}
+                    onRemove={rowRemove}
+                  />
+                ) : null,
+              )}
             </div>
           )}
           <button
             type="button"
-            onClick={onAddSet}
+            onClick={() => onAddSet(dayId)}
             className="mt-2 px-3 py-1.5 min-h-11 min-w-11 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
           >
             <span className="inline-flex items-center gap-1.5">
