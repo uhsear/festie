@@ -82,6 +82,15 @@ describe('PicksPlanRow', () => {
     ).toBeInTheDocument();
   });
 
+  it('lets the browser skip off-screen rows while keeping them in the accessibility tree', () => {
+    render(<PicksPlanRow set={set} hasClash={false} />);
+    const row = screen.getByTestId('picks-plan-row');
+    expect(row).toHaveClass('[content-visibility:auto]');
+    expect(row.className).toMatch(/\[contain-intrinsic-size:auto_\d+px\]/);
+    expect(row).not.toHaveAttribute('hidden');
+    expect(row).not.toHaveAttribute('aria-hidden');
+  });
+
   it('disables the priority buttons for an archived festival', () => {
     readOnly.value = true;
     render(<PicksPlanRow set={set} hasClash={false} />);
