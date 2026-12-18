@@ -30,6 +30,9 @@ vi.mock('../lib/toastContext', () => ({
 
 vi.mock('../components/auth/ProviderButtons', () => ({ default: () => null }));
 
+const mockHandoff = vi.hoisted(() => ({ prefetchFestivalList: vi.fn(), startSignedInHandoff: vi.fn() }));
+vi.mock('../hooks/useFestivalLoader', () => mockHandoff);
+
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -198,6 +201,60 @@ describe('LoginPage', () => {
   it('goes to /cards after sign-in without a next path', async () => {
     await submitLogin();
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
+  });
+
+  it('starts the festival and crew handoff once login succeeds, before it navigates', async () => {
+    const order: string[] = [];
+    mockHandoff.startSignedInHandoff.mockImplementationOnce(() => order.push('handoff'));
+    mockNavigate.mockImplementationOnce(async () => {
+      order.push('navigate');
+    });
+    await submitLogin();
+    expect(order).toEqual(['handoff', 'navigate']);
+  });
+
+  it('does not start the handoff when login fails', async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      login: vi.fn().mockRejectedValue(new Error('Invalid username or password')),
+      register: vi.fn(),
+      logout: vi.fn(),
+      forgotPassword: vi.fn(),
+      changePassword: vi.fn(),
+      uploadAvatar: vi.fn(),
+      removeAvatar: vi.fn(),
+      signInWithProvider: vi.fn(),
+      completeProviderSignup: vi.fn(),
+      isLoading: false,
+      error: null,
+    });
+    const user = userEvent.setup();
+    render(<LoginPage />);
+    await user.type(screen.getByLabelText('Username or email'), 'alice');
+    await user.type(screen.getByLabelText('Password'), 'wrong-pass');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('alert');
+    expect(mockHandoff.startSignedInHandoff).not.toHaveBeenCalled();
+  });
+
+  describe('festival list prefetch', () => {
+    it('does not run on load, so nothing is requested ahead of the load event', () => {
+      render(<LoginPage />);
+      expect(mockHandoff.prefetchFestivalList).not.toHaveBeenCalled();
+    });
+
+    it('starts when the visitor focuses the username field', async () => {
+      const user = userEvent.setup();
+      render(<LoginPage />);
+      await user.click(screen.getByLabelText('Username or email'));
+      expect(mockHandoff.prefetchFestivalList).toHaveBeenCalled();
+    });
+
+    it('starts when the visitor focuses the password field first', async () => {
+      const user = userEvent.setup();
+      render(<LoginPage />);
+      await user.click(screen.getByLabelText('Password'));
+      expect(mockHandoff.prefetchFestivalList).toHaveBeenCalled();
+    });
   });
 
   it('shows the server error thrown by login, not the stale hook error', async () => {

@@ -5,6 +5,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
 import { useToast } from '../lib/toastContext';
+import { prefetchFestivalList, startSignedInHandoff } from '../hooks/useFestivalLoader';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -70,6 +71,8 @@ function LoginPageInner() {
     try {
       const result = await login({ username, password });
       if (result?.reactivated) toast(ACCOUNT_REACTIVATED_MESSAGE, 'success');
+      // The festival and crews load while the next route loads, not after it renders.
+      startSignedInHandoff();
       await (next ? navigate({ href: next }) : navigate({ to: '/cards' }));
     } catch (err) {
       // Read the thrown error, not the hook's `error`: that value comes from the
@@ -131,6 +134,9 @@ function LoginPageInner() {
             spellCheck={false}
             aria-required="true"
             maxLength={254}
+            // A visitor with no remembered festival waits on the festival list after sign-in, so ask for it as
+            // soon as they start typing. Doing it on load would put a request ahead of the load event.
+            onFocus={prefetchFestivalList}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             readOnly={isLoading}
@@ -146,6 +152,7 @@ function LoginPageInner() {
             name="password"
             autoComplete="current-password"
             aria-required="true"
+            onFocus={prefetchFestivalList}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             readOnly={isLoading}

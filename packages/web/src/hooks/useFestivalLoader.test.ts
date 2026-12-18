@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
   checkSession: vi.fn(async () => {}),
   joinByCode: vi.fn(async () => {}),
   loadFestivals: vi.fn(async () => {}),
+  loadCrews: vi.fn(async () => {}),
+  apiGet: vi.fn(async (_path: string): Promise<unknown> => []),
   selectFestival: vi.fn(async (_id: string) => {}),
   festivals: [] as { id: string; name?: string }[],
   state: {
@@ -18,6 +20,10 @@ const h = vi.hoisted(() => ({
     // What the festival store has persisted; getState() reads it.
     cachedFestival: null as unknown,
     currentFestivalId: null as string | null,
+    cachedFestivalId: null as string | null,
+    isAdmin: false,
+    guestPicks: {} as Record<string, unknown>,
+    guestInterests: {} as Record<string, unknown>,
     isLoading: false,
   },
 }));
@@ -25,7 +31,11 @@ const h = vi.hoisted(() => ({
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 vi.mock('@festie/shared', () => {
-  const authState = () => ({ user: h.state.user, sessionChecked: h.state.sessionChecked, checkSession: h.checkSession });
+  const authState = () => ({
+    user: h.state.user,
+    isAdmin: h.state.isAdmin,
+    sessionChecked: h.state.sessionChecked, checkSession: h.checkSession,
+  });
   // useAuthStore is both a selector-hook and carries getState()/persist statics.
   const useAuthStore = Object.assign((sel: (s: ReturnType<typeof authState>) => unknown) => sel(authState()), {
     getState: authState,
@@ -57,6 +67,10 @@ vi.mock('@festie/shared/stores', () => {
       festivals: h.festivals as unknown[],
       currentFestival: h.state.cachedFestival,
       currentFestivalId: h.state.currentFestivalId,
+      _cachedFestivalId: h.state.cachedFestivalId,
+      guestPicks: h.state.guestPicks,
+      guestInterests: h.state.guestInterests,
+      selectFestival: h.selectFestival,
       isLoading: h.state.isLoading,
     }),
   });
@@ -64,13 +78,17 @@ vi.mock('@festie/shared/stores', () => {
 });
 
 vi.mock('@festie/shared/stores/crewStore', () => ({
-  useCrewStore: (sel: (s: Record<string, unknown>) => unknown) =>
-    sel({ loadCrews: vi.fn(async () => {}), joinByCode: h.joinByCode }),
+  useCrewStore: Object.assign(
+    (sel: (s: Record<string, unknown>) => unknown) => sel({ loadCrews: h.loadCrews, joinByCode: h.joinByCode }),
+    { getState: () => ({ loadCrews: h.loadCrews }) },
+  ),
 }));
+
+vi.mock('@festie/shared/services/api', () => ({ api: { get: h.apiGet } }));
 
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
 
-import { useFestivalLoader, readSignupRef } from './useFestivalLoader';
+import { useFestivalLoader, readSignupRef, prefetchFestivalList, startSignedInHandoff } from './useFestivalLoader';
 
 describe('useFestivalLoader session probe', () => {
   beforeEach(() => {
@@ -502,5 +520,274 @@ describe('useFestivalLoader history state', () => {
     expect(window.location.search).toBe('');
     expect(window.history.state).toEqual({ __TSR_index: 3 });
     h.festivals = [];
+  });
+});
+
+// The public festival list is kept for minutes, so each test starts on a clock past the last test's list.
+let clock = Date.now();
+function startFreshClock() {
+  clock += 10 * 60_000;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(clock);
+}
+
+describe('useFestivalLoader shared loads', () => {
+  const festival = (id: string, startDate = '2027-03-01') => ({ id, name: id, startDate, endDate: startDate });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.state.user = { id: 'u1' };
+    h.state.hydrated = true;
+    h.state.currentFestival = null;
+    h.state.cachedFestival = null;
+    h.state.currentFestivalId = null;
+    h.state.cachedFestivalId = null;
+    h.state.isAdmin = false;
+    h.state.guestPicks = {};
+    h.state.guestInterests = {};
+    h.state.isLoading = false;
+    h.festivals = [];
+    h.apiGet.mockResolvedValue([]);
+    window.history.pushState({}, '', '/');
+    startFreshClock();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    h.state.user = null;
+    h.state.currentFestival = null;
+    h.state.cachedFestival = null;
+    h.state.currentFestivalId = null;
+    h.state.cachedFestivalId = null;
+    h.festivals = [];
+  });
+
+  it('asks for the same festival once when the boot effects both want it', async () => {
+    // A new sign-in: the list effect picks the default while the profile effect sees the id it just set.
+    let finish: () => void = () => {};
+    h.selectFestival.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    h.festivals = [festival('dup-a')];
+    h.state.currentFestival = { id: 'dup-a' };
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(1);
+    expect(h.selectFestival).toHaveBeenCalledWith('dup-a');
+    finish();
+  });
+
+  it('loads the crews once for the handoff and the shell that follows', async () => {
+    let finish: () => void = () => {};
+    h.loadCrews.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    startSignedInHandoff();
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.loadCrews).toHaveBeenCalledTimes(1);
+    finish();
+  });
+
+  it('does not reload a festival the handoff just loaded', async () => {
+    h.state.currentFestivalId = 'done-a';
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(1);
+    // The festival is now in the store, as after a real select.
+    h.state.currentFestival = { id: 'done-a' };
+    h.state.cachedFestival = { id: 'done-a' };
+    h.state.cachedFestivalId = 'done-a';
+    h.festivals = [festival('done-a')];
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads it again when the store no longer holds it (logout in between)', async () => {
+    h.state.currentFestivalId = 'gone-a';
+    startSignedInHandoff();
+    await act(async () => {});
+    h.state.currentFestival = { id: 'gone-a' }; // the effect wants it, the store cached nothing
+    h.festivals = [festival('gone-a')];
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads it again once a failed load has settled', async () => {
+    h.state.currentFestivalId = 'fail-a';
+    h.selectFestival.mockRejectedValueOnce(new Error('boom'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    startSignedInHandoff();
+    await act(async () => {});
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+});
+
+describe('startSignedInHandoff', () => {
+  const festival = (id: string, startDate = '2027-03-01') => ({ id, name: id, startDate, endDate: startDate });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.state.user = { id: 'u2' };
+    h.state.currentFestival = null;
+    h.state.cachedFestival = null;
+    h.state.currentFestivalId = null;
+    h.state.cachedFestivalId = null;
+    h.state.isAdmin = false;
+    h.state.guestPicks = {};
+    h.state.guestInterests = {};
+    h.festivals = [];
+    h.apiGet.mockResolvedValue([festival('later', '2027-09-01'), festival('sooner', '2027-03-01')]);
+    window.history.pushState({}, '', '/');
+    startFreshClock();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    h.state.user = null;
+    h.state.currentFestivalId = null;
+    h.state.guestPicks = {};
+    h.state.guestInterests = {};
+    window.history.pushState({}, '', '/');
+  });
+
+  it('does nothing without a signed-in user', async () => {
+    h.state.user = null;
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.loadCrews).not.toHaveBeenCalled();
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('loads the crews and the remembered festival without waiting for the shell', async () => {
+    h.state.currentFestivalId = 'remembered';
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.loadCrews).toHaveBeenCalledTimes(1);
+    expect(h.selectFestival).toHaveBeenCalledWith('remembered');
+    expect(h.apiGet).not.toHaveBeenCalled();
+  });
+
+  it('opens the default festival from the public list when none is remembered', async () => {
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.apiGet).toHaveBeenCalledWith('/festivals');
+    expect(h.selectFestival).toHaveBeenCalledTimes(1);
+    expect(h.selectFestival).toHaveBeenCalledWith('sooner');
+  });
+
+  it('uses the list the idle prefetch already loaded', async () => {
+    prefetchFestivalList();
+    await act(async () => {});
+    startSignedInHandoff();
+    // In the same call, not a promise tick later: the shell's renders would queue ahead of a tick.
+    expect(h.selectFestival).toHaveBeenCalledWith('sooner');
+    expect(h.apiGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the list again once it is old', async () => {
+    prefetchFestivalList();
+    await act(async () => {});
+    vi.setSystemTime(clock + 6 * 60_000);
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.apiGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the guest-pick merge order: leaves the festival to the shell when picks wait to merge', async () => {
+    h.state.currentFestivalId = 'with-picks';
+    h.state.guestPicks = { 'with-picks': { s1: 'must-see' } };
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.selectFestival).not.toHaveBeenCalled();
+    expect(h.apiGet).not.toHaveBeenCalled();
+    expect(h.loadCrews).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the festival to the shell when marks wait to merge', async () => {
+    h.state.currentFestivalId = 'with-marks';
+    h.state.guestInterests = { 'with-marks': { a1: { state: 'open' } } };
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('leaves a ?festival= deep link to the shell', async () => {
+    window.history.pushState({}, '', '/cards?festival=linked');
+    h.state.currentFestivalId = 'remembered-b';
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.selectFestival).not.toHaveBeenCalled();
+    expect(h.loadCrews).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an admin to the shell, whose list includes unpublished festivals', async () => {
+    h.state.isAdmin = true;
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.apiGet).not.toHaveBeenCalled();
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('does not pick when the visitor chose a festival while the list loaded', async () => {
+    let resolveList: (v: unknown) => void = () => {};
+    h.apiGet.mockImplementationOnce(() => new Promise((resolve) => (resolveList = resolve)));
+    startSignedInHandoff();
+    h.state.currentFestivalId = 'chosen';
+    resolveList([festival('sooner')]);
+    await act(async () => {});
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('survives a list that fails to load', async () => {
+    h.apiGet.mockRejectedValueOnce(new Error('offline'));
+    startSignedInHandoff();
+    await act(async () => {});
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+});
+
+describe('prefetchFestivalList', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.state.currentFestivalId = null;
+    h.apiGet.mockResolvedValue([]);
+    window.history.pushState({}, '', '/login');
+    startFreshClock();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    h.state.currentFestivalId = null;
+    window.history.pushState({}, '', '/');
+  });
+
+  it('reads the list once, however often it is called', async () => {
+    prefetchFestivalList();
+    prefetchFestivalList();
+    await act(async () => {});
+    expect(h.apiGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the request when a festival is remembered', () => {
+    h.state.currentFestivalId = 'remembered';
+    prefetchFestivalList();
+    expect(h.apiGet).not.toHaveBeenCalled();
+  });
+
+  it('skips the request for a deep link', () => {
+    window.history.pushState({}, '', '/login?festival=linked');
+    prefetchFestivalList();
+    expect(h.apiGet).not.toHaveBeenCalled();
+  });
+
+  it('tries again after a failed read', async () => {
+    h.apiGet.mockRejectedValueOnce(new Error('offline'));
+    prefetchFestivalList();
+    await act(async () => {});
+    prefetchFestivalList();
+    await act(async () => {});
+    expect(h.apiGet).toHaveBeenCalledTimes(2);
   });
 });
