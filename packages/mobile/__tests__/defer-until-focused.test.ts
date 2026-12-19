@@ -7,7 +7,7 @@ const read = (file: string) => readFileSync(join(__dirname, '..', file), 'utf8')
 // Native tabs mount every screen at launch. These tabs wait for a first focus (Map) or a post-launch warm-up
 // (the rest, whose effects must not wait for a visit) so a cold start builds only the visible tab.
 const TABS = [
-  { file: 'app/(tabs)/map.tsx', screen: 'MapScreen', warmUp: false },
+  { file: 'app/(tabs)/map.tsx', screen: 'MapScreen', warmUp: 'gated' },
   { file: 'app/(tabs)/crew.tsx', screen: 'CrewScreen', warmUp: 'signedIn' },
   { file: 'app/(tabs)/picks.tsx', screen: 'PicksScreen', warmUp: true },
   { file: 'app/(tabs)/account.tsx', screen: 'AccountScreen', warmUp: 'signedIn' },
@@ -20,10 +20,16 @@ describe('deferred tab screens', () => {
     expect(src).toMatch(new RegExp(`\\nfunction ${screen}\\(\\)`));
     expect(src).not.toMatch(new RegExp(`export default function ${screen}\\b`));
     const wrapper = src.slice(src.indexOf('export default function'));
-    const open = warmUp === 'signedIn' ? '<DeferUntilFocused warmUp={signedIn}>' : warmUp ? '<DeferUntilFocused warmUp>' : '<DeferUntilFocused>';
+    const open = warmUp === 'gated' ? '<DeferUntilFocused warmUp={warmUp}>' : warmUp === 'signedIn' ? '<DeferUntilFocused warmUp={signedIn}>' : warmUp ? '<DeferUntilFocused warmUp>' : '<DeferUntilFocused>';
     expect(wrapper).toContain(open);
     if (warmUp === 'signedIn') expect(wrapper).toContain('useAuthStore((s) => !!s.user)');
     expect(wrapper).toContain(`<${screen} />`);
+  });
+
+  it('gates the Map warm-up on the shared gate hook, not on sign-in alone', () => {
+    const src = read('app/(tabs)/map.tsx');
+    const wrapper = src.slice(src.indexOf('export default function MapTab'));
+    expect(wrapper).toContain('const warmUp = useMapWarmGate();');
   });
 
   it('keeps the stale-peer sweep running from launch, outside the deferred Map screen', () => {
