@@ -5,7 +5,7 @@
 const GIB = 1024 ** 3;
 const MIN_RAM_BYTES = { android: 5 * GIB, ios: 3.5 * GIB } as const;
 
-/** Device RAM check shared by the full warm and the press-in warm. Unknown RAM or platform means no. */
+/** Device RAM check for the full warm. Unknown RAM or platform means no. */
 export function ramAllowsWarm(totalMemory: number | null | undefined, os: string): boolean {
   if (os !== 'android' && os !== 'ios') return false;
   return typeof totalMemory === 'number' && totalMemory >= MIN_RAM_BYTES[os];
