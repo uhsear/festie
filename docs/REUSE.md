@@ -188,6 +188,9 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `detectConflicts / clashBadgeBySetId` | `packages/shared/src/utils/conflicts.ts:28` | Finds overlapping picked sets on the same day, with must-vs-must flag and per-set badges. | `packages/web/src/routes/cards.tsx:12` |
+| `clashingSets` | `packages/shared/src/utils/conflicts.ts:92` | The picked sets that overlap one set. The caller chooses the picks: `selectMyPicks` includes a guest's. | `packages/mobile/app/set/[setId].tsx` |
+| `useSetCrew` | `packages/shared/src/hooks/useSetCrew.ts` | Who else picked a set and the crew notes on it, limited to the open crew and without blocked members. | `packages/web/src/components/features/useDetailPanelData.ts` |
+| `ensureSetFestivalLoaded` | `packages/shared/src/services/setFestival.ts` | Finds the festival of a linked set and selects it unless it is fully loaded. The caller passes the select. | `packages/web/src/routes/set.tsx` |
 | `buildPickConflicts / buildCrewSplits` | `packages/shared/src/utils/pickConflicts.ts:114` | Groups overlapping picks and finds tight changes; crew version lists who splits up. | `packages/web/src/components/features/PickConflicts.tsx:11` |
 | `overlappingClashes` | `lib/helpers/pick-clashes.ts:22` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts:251` |
 | `stageOverlapWarnings` | `lib/helpers/validation.ts:292` | Messages for sets that overlap on one stage when a festival is saved. | `lib/helpers/validation.ts:292` |

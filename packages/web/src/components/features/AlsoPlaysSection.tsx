@@ -49,16 +49,15 @@ export default function AlsoPlaysSection({ set }: { set: FestivalSet }) {
         {slots.map((slot) => {
           const stage = getStageName(slot.set.stageId) ?? slot.set.stageName ?? '';
           const slotPicked = !!getMyPick(slot.set.id);
-          const line = COPY.alsoPlays.row(slot.when);
           return (
             <li key={slot.set.id} className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setDetailSet(slot.set)}
-                aria-label={`${line}${stage ? `, ${stage}` : ''}. Open this set.`}
+                aria-label={`${COPY.alsoPlays.row(slot.when)}${stage ? `, ${stage}` : ''}. Open this set.`}
                 className="min-h-[44px] flex-1 rounded-lg px-3 py-2 text-left cursor-pointer hover:bg-bg-input focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
               >
-                <span className="block text-sm font-semibold text-text-primary">{line}</span>
+                <span className="block text-sm font-semibold text-text-primary">{slot.when}</span>
                 {stage && <span className="block text-xs text-text-muted">{stage}</span>}
               </button>
               {canPick && myPick && !slotPicked && (

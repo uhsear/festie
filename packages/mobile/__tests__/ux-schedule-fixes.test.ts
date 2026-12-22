@@ -51,8 +51,9 @@ describe('Set deep link', () => {
 
   it('tells a network error from a missing set and can retry', () => {
     expect(src).toContain('classifySetLinkError(err)');
-    expect(src).toContain("SET_SHEET_COPY.setLink[resolveOffline ? 'offline' : 'error']");
-    expect(src).toContain("resolveOffline ? 'offline' : 'loadError'");
+    expect(src).toContain('title={SET_SHEET_COPY.setLink[resolveFailure].title}');
+    expect(src).toContain('message={SET_SHEET_COPY.setLink[resolveFailure].message}');
+    expect(src).toContain("resolveFailure === 'offline' ? 'offline' : 'loadError'");
     expect(src).toMatch(/resolveTried\.current = false;[\s\S]*setResolveAttempt\(\(n\) => n \+ 1\)/);
     expect(src).toContain('resolveAttempt]');
     expect(src).toContain('title={SET_SHEET_COPY.setLink.gone.title}');

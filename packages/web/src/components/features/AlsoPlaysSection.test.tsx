@@ -61,7 +61,7 @@ describe('AlsoPlaysSection', () => {
   it('shows the row text and the stage, and opens the other slot on press', async () => {
     const user = userEvent.setup();
     render(<AlsoPlaysSection set={makeSet('s1')} />);
-    expect(screen.getByText('Also plays Sat 9:00 PM')).toBeInTheDocument();
+    expect(screen.getByText('Sat 9:00 PM')).toBeInTheDocument();
     expect(screen.getByText('Sahara')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Also plays Sat 9:00 PM, Sahara. Open this set.' }));
     expect(setDetailSet).toHaveBeenCalledWith(slot.set);

@@ -88,7 +88,19 @@ export function hasConflict(setId: string, sets: FestivalSet[], getMyPick: GetMy
   return conflictIds.has(setId);
 }
 
-/** The clash badge for one set: the other set it clashes with most, and the label to show. */
+/** The picked sets that overlap `setId`. Empty when that set is not picked itself. */
+export function clashingSets(
+  sets: FestivalSet[],
+  picks: Record<string, Priority> | null | undefined,
+  setId: string,
+): FestivalSet[] {
+  if (!picks) return [];
+  return detectConflicts(sets, (id) => picks[id])
+    .filter((c) => c.setA.id === setId || c.setB.id === setId)
+    .map((c) => (c.setA.id === setId ? c.setB : c.setA));
+}
+
+/** The clash badge for one set:the other set it clashes with most, and the label to show. */
 interface ClashBadge {
   otherSetId: string;
   otherName: string;

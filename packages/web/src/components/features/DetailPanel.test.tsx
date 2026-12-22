@@ -88,9 +88,6 @@ vi.mock('./useDetailPanelData', () => ({
     whoTotal: 0,
     savePick: mockSavePick,
     saveReminder: mockSaveReminder,
-    saveNote: mockSaveNote,
-    getOtherPicks: vi.fn(() => []),
-    getStageName: vi.fn(() => 'Main Stage'),
   })),
 }));
 
@@ -233,9 +230,6 @@ function defaultDetailData() {
     whoTotal: 0,
     savePick: mockSavePick,
     saveReminder: mockSaveReminder,
-    saveNote: mockSaveNote,
-    getOtherPicks: vi.fn(() => []) as ReturnType<typeof useDetailPanelData>['getOtherPicks'],
-    getStageName: vi.fn(() => 'Main Stage') as ReturnType<typeof useDetailPanelData>['getStageName'],
   };
 }
 
