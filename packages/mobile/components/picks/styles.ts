@@ -19,6 +19,7 @@ export const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[2],
   },
   offlineCard: {
+    marginTop: t.spacing[3],
     marginBottom: t.spacing[3],
   },
   calendarButton: {

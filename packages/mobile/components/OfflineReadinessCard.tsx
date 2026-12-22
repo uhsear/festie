@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import AppPressable from './AppPressable';
+import Button from './Button';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -202,29 +203,19 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.muted} />
         </AppPressable>
       </View>
-      <AppPressable
+      <Button
+        label={offlineActionLabel(summary, offlineMode)}
+        size="sm"
+        variant="secondary"
         onPress={download}
         disabled={isDownloading || offlineMode}
-        accessibilityRole="button"
+        loading={isDownloading}
+        loadingLabel={offlineActionLabel(summary, offlineMode)}
         accessibilityLabel={
-          isDownloading
-            ? 'Downloading'
-            : offlineMode
-              ? 'Connect to download'
-              : summary.hasDownloaded
-                ? 'Update offline cache'
-                : 'Download for offline'
+          offlineMode ? 'Connect to download' : summary.hasDownloaded ? 'Update offline cache' : 'Download for offline'
         }
-        accessibilityState={{ busy: isDownloading, disabled: isDownloading || offlineMode }}
-        style={[styles.button, styles.buttonRow, (isDownloading || offlineMode) && styles.buttonBusy]}
-        activeOpacity={0.8}
-      >
-        <View style={styles.buttonBg} pointerEvents="none" />
-        {/* Trailing NBSP absorbs Fabric's single-line under-measure (see OfflineStatusChip). */}
-        <Text style={styles.buttonText} textBreakStrategy="simple">
-          {offlineActionLabel(summary, offlineMode) + ' '}
-        </Text>
-      </AppPressable>
+        style={styles.buttonRow}
+      />
 
       {mapMessage ? (
         <Text style={styles.notice} accessibilityRole="alert">
@@ -299,36 +290,10 @@ const useCardStyles = makeStyles((t) => ({
     marginTop: t.spacing[3],
     color: t.colors.text.secondary,
   },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    flexShrink: 0,
-    minHeight: 44,
-  },
-  // Bg lives on an absolutely-positioned sibling so the Text is never clipped to the rounded bounds.
-  buttonBg: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: t.radii.sm,
-    backgroundColor: t.colors.accent.aqua,
-  },
   // Own row under the status text: beside it the label ellipsized mid-count on narrow screens and at large text.
   buttonRow: {
     alignSelf: 'stretch',
     marginTop: t.spacing[3],
-  },
-  buttonBusy: {
-    opacity: 0.7,
-  },
-  buttonText: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.onLightAccent,
   },
   chevron: {
     width: 44,
