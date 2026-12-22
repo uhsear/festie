@@ -107,7 +107,7 @@ describe('scripts/backup-pg.sh encryption and retention', { skip }, () => {
     const fromFile = run();
     assert.equal(fromFile.status, 0, fromFile.stdout + fromFile.stderr);
     assert.equal(pgDumpPassword(), `pg_dump ${AWKWARD_PASSWORD}`);
-    assert.ok(!(fromFile.stdout + fromFile.stderr).includes(AWKWARD_PASSWORD));
+    for (const p of [AWKWARD_PASSWORD, encodeURIComponent(AWKWARD_PASSWORD)]) assert.ok(!(fromFile.stdout + fromFile.stderr).includes(p));
 
     env.DATABASE_URL = urlWithPassword('from-environment');
     assert.equal(run().status, 0);

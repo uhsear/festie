@@ -91,6 +91,10 @@ export DB_USER DB_HOST DB_PORT DB_NAME PGPASSWORD
 # The wrapper drops this database at exit, so it may only touch drill names.
 [[ "$RESTORE_DB" == festie_drill_* ]] || die "Restore DB name '${RESTORE_DB}' must start with festie_drill_"
 
+for cmd in git gpg pg_restore psql createdb dropdb node curl; do
+  command -v "$cmd" >/dev/null 2>&1 || die "$cmd not found in PATH"
+done
+
 [ -f "$FESTIE_ENV_FILE" ] || die "Production .env not found at $FESTIE_ENV_FILE -- cannot prove the container password differs from production's"
 PROD_DATABASE_URL="$(env_value DATABASE_URL "$FESTIE_ENV_FILE")"
 [ -n "$PROD_DATABASE_URL" ] || die "DATABASE_URL not set in $FESTIE_ENV_FILE -- cannot prove the container password differs from production's"
@@ -101,10 +105,6 @@ unset PROD_DATABASE_URL
 BACKUP_GPG_PASSPHRASE="$(env_value BACKUP_GPG_PASSPHRASE "$FESTIE_ENV_FILE")"
 [ -n "$BACKUP_GPG_PASSPHRASE" ] || die "BACKUP_GPG_PASSPHRASE not set in $FESTIE_ENV_FILE"
 unset PROD_PASSWORD
-
-for cmd in git gpg pg_restore psql createdb dropdb node curl; do
-  command -v "$cmd" >/dev/null 2>&1 || die "$cmd not found in PATH"
-done
 
 log "Drill target: host=${DB_HOST} port=${DB_PORT} admin_db=${DB_NAME} restore_db=${RESTORE_DB}"
 

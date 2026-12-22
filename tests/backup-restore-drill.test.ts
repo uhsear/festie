@@ -244,7 +244,7 @@ describe('scripts/backup-restore-drill.sh', { skip }, () => {
     const r = run();
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stderr, /equals the production database password/);
-    assert.ok(!(r.stdout + r.stderr).includes(AWKWARD_PASSWORD), 'the password is never logged');
+    for (const p of [AWKWARD_PASSWORD, encodeURIComponent(AWKWARD_PASSWORD)]) assert.ok(!(r.stdout + r.stderr).includes(p), 'the password is never logged');
     assert.deepEqual(dbCommands(), []);
   });
 

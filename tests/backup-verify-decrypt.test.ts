@@ -88,7 +88,7 @@ describe('scripts/backup-verify-restore.sh on encrypted dumps', { skip }, () => 
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const passwords = readFileSync(`${env.STUB_LOG}.pw`, 'utf8').split('\n').filter(Boolean);
     assert.ok(passwords.includes(`createdb ${AWKWARD_PASSWORD}`));
-    assert.ok(!(r.stdout + r.stderr).includes(AWKWARD_PASSWORD), 'the password is never logged');
+    for (const p of [AWKWARD_PASSWORD, encodeURIComponent(AWKWARD_PASSWORD)]) assert.ok(!(r.stdout + r.stderr).includes(p), 'the password is never logged');
   });
 
   it('backup-verify-restore.sh accepts a given .gpg file and refuses to run without the passphrase', () => {
