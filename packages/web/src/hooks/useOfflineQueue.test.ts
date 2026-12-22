@@ -887,9 +887,9 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     const rate = { clientId: 'rate-s1', type: 'api' as const, url: '/ratings/s1' };
     await act(async () => {
       await queue().queueMutation({ ...rate, method: 'POST', body: { rating: 4, note: 'best drop' } });
-      await queue().queueMutation({ ...rate, method: 'POST', body: { rating: 5 }, idempotencyKey: 'key-5' });
+      await queue().queueMutation({ ...rate, method: 'POST', body: { rating: 5 }, idempotencyKey: 'key-5', maybeSent: true });
     });
-    expect(stored()).toEqual([expect.objectContaining({ body: { rating: 5, note: 'best drop' }, idempotencyKey: 'key-5' })]);
+    expect(stored()).toEqual([expect.objectContaining({ body: { rating: 5, note: 'best drop' }, idempotencyKey: 'key-5:note' })]);
 
     await act(async () => void (await queue().queueMutation({ ...rate, method: 'DELETE' })));
     expect(stored()).toEqual([expect.objectContaining({ method: 'DELETE' })]);

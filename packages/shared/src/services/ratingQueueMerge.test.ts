@@ -11,6 +11,12 @@ describe('keepQueuedNote', () => {
     expect(queued.body).toEqual({ rating: 4, note: 'best drop' });
   });
 
+  it('gives the merged write its own key, because the server may have cached a response under the old one', () => {
+    const next = { method: 'POST', url: '/ratings/s1', body: { rating: 5 }, idempotencyKey: 'key-5' };
+    expect(keepQueuedNote(next, queued).idempotencyKey).toBe('key-5:note');
+    expect(keepQueuedNote(next, undefined).idempotencyKey).toBe('key-5');
+  });
+
   it("carries a queued '' too, so a cleared note stays cleared", () => {
     const next = { method: 'POST', url: '/ratings/s1', body: { rating: 5 } };
     expect(keepQueuedNote(next, { ...queued, body: { rating: 4, note: '' } }).body).toEqual({ rating: 5, note: '' });

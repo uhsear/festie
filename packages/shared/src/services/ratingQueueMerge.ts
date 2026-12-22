@@ -1,4 +1,4 @@
-interface QueuedWrite { method?: string; url?: string; body?: unknown }
+interface QueuedWrite { method?: string; url?: string; body?: unknown; idempotencyKey?: string }
 
 const RATING_URL = /^\/ratings\/[^/]+$/;
 
@@ -12,5 +12,7 @@ export function keepQueuedNote<T extends QueuedWrite>(next: T, queued: QueuedWri
   if (next.method !== 'POST' || queued?.method !== 'POST') return next;
   if (!next.url || next.url !== queued.url || !RATING_URL.test(next.url)) return next;
   if (hasNote(next.body) || !hasNote(queued.body)) return next;
-  return { ...next, body: { ...(next.body as object), note: queued.body.note } };
+  const merged = { ...next, body: { ...(next.body as object), note: queued.body.note } };
+  // `next` may have reached the server without the note. Its key would then replay that cached response.
+  return next.idempotencyKey ? { ...merged, idempotencyKey: `${next.idempotencyKey}:note` } : merged;
 }
