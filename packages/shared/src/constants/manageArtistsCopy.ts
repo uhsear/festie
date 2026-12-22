@@ -1,4 +1,4 @@
-// The words of the mobile organizer Artists screen. They match the web ManageArtists screen.
+// The words of the organizer Artists screen, shared by web ManageArtists and mobile app/manage/artists.
 export const MANAGE_ARTISTS_COPY = {
   title: 'Artists',
   loading: 'Loading your organization…',

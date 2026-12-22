@@ -23,6 +23,7 @@ import {
 } from '@festie/shared/constants/manageTeamCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import AppPressable from '../../components/AppPressable';
+import Button from '../../components/Button';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import TextField from '../../components/TextField';
@@ -204,10 +205,12 @@ export default function ManageTeamScreen() {
                     {COPY.roleNotChanged(TEAM_ROLE_LABEL[m.role])}
                   </Text>
                 ) : null}
-                <AppPressable
-                  style={styles.button}
+                <Button
+                  label={COPY.remove}
+                  variant="dangerOutline"
+                  size="sm"
+                  style={styles.start}
                   disabled={busy}
-                  accessibilityRole="button"
                   accessibilityLabel={COPY.removeA11y(label)}
                   onPress={() =>
                     setPending({
@@ -217,9 +220,7 @@ export default function ManageTeamScreen() {
                       run: () => removeManageMember(orgId0, m.userId),
                     })
                   }
-                >
-                  <Text style={styles.buttonText}>{COPY.remove}</Text>
-                </AppPressable>
+                />
               </>
             ) : null}
           </View>
@@ -238,10 +239,12 @@ export default function ManageTeamScreen() {
                 {COPY.invitationRole(p.role)}. {COPY.invitationAddedBy(p.addedBy)} {p.expired ? COPY.invitationExpired : COPY.invitationLive}
               </Text>
               {canChangeTeamMember(canManage, p.role) ? (
-                <AppPressable
-                  style={styles.button}
+                <Button
+                  label={COPY.remove}
+                  variant="dangerOutline"
+                  size="sm"
+                  style={styles.start}
                   disabled={busy}
-                  accessibilityRole="button"
                   accessibilityLabel={COPY.removeInvitationA11y(p.email)}
                   onPress={() =>
                     setPending({
@@ -251,9 +254,7 @@ export default function ManageTeamScreen() {
                       run: () => removeManageInvitation(orgId0, p.email),
                     })
                   }
-                >
-                  <Text style={styles.buttonText}>{COPY.remove}</Text>
-                </AppPressable>
+                />
               ) : null}
             </View>
           ))}
@@ -277,15 +278,7 @@ export default function ManageTeamScreen() {
             error={emailInvalid ? COPY.emailInvalid : undefined}
           />
           <ModalSelect label={COPY.roleLabel} value={role} options={ROLE_OPTIONS} onSelect={(v) => setRole(v as OrgRole)} />
-          <AppPressable
-            style={[styles.button, styles.buttonActive]}
-            disabled={busy || !email.trim()}
-            accessibilityRole="button"
-            accessibilityLabel={COPY.addMember}
-            onPress={() => void addMember()}
-          >
-            <Text style={styles.buttonText}>{COPY.addMember}</Text>
-          </AppPressable>
+          <Button label={COPY.addMember} disabled={busy || !email.trim()} onPress={() => void addMember()} />
         </View>
       ) : null}
       {isOwner && detail.status === 'pending' ? <Text style={styles.meta}>{COPY.pendingApproval}</Text> : null}
@@ -326,6 +319,6 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
   },
-  buttonActive: { backgroundColor: t.colors.bg.card },
   buttonText: { ...typeStyle('body', 600), color: t.colors.text.primary },
+  start: { alignSelf: 'flex-start' },
 }));

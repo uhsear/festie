@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ORGANIZER_COPY } from '@festie/shared/constants/organizerCopy';
-import { describeEngagementCount, organizerFestivalStatus } from '@festie/shared/services/organizer';
+import { describeEngagementCount, organizerFestivalStatus, rankEngagementSets } from '@festie/shared/services/organizer';
 
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 const home = read('app/manage/index.tsx');
@@ -23,7 +23,7 @@ describe('organizer home R8: QR code', () => {
   it('opens the sheet only for a live public link', () => {
     expect(home).toContain('COPY.qrA11y(festival.name)');
     expect(home).toContain('setQr({ name: festival.name, link })');
-    expect(home).toMatch(/\{link \? \(\s*<AppPressable[^>]*\n?[^>]*accessibilityLabel=\{COPY\.qrA11y/);
+    expect(home).toMatch(/\{link \? \(\s*<Button[^>]*\n?[^>]*accessibilityLabel=\{COPY\.qrA11y/);
   });
   it('the sheet draws the link and shares it through nativeSharePayload', () => {
     expect(qr).toContain('<QRCode value={link}');
@@ -40,9 +40,15 @@ describe('organizer home R8: interest', () => {
     expect(home).toContain("pathname: '/manage/interest', params: { id: festival.id, name: festival.name }");
   });
   it('the screen ports the web ManageInterest pieces', () => {
-    for (const piece of ['fetchManageEngagement', 'describeEngagementCount', 'formatFestivalDate', 'formatTime', 'LoadingState', 'LoadErrorState', 'RETRY_LABEL', 'EmptyState']) {
+    for (const piece of ['fetchManageEngagement', 'describeEngagementCount', 'rankEngagementSets', 'LoadingState', 'LoadErrorState', 'RETRY_LABEL', 'EmptyState']) {
       expect(interest).toContain(piece);
     }
+  });
+  it('names each set by its day or date, stage and clock time', () => {
+    const sets = { s1: { picks: 9, reminders: 5 }, s2: { picks: 8, reminders: 5 } };
+    const days = [{ date: '2026-07-04', sets: [{ id: 's1', artist: 'DJ', stageId: 'st1', startTime: '21:00' }, { id: 's2', artist: 'DJ', stageId: 'st2', startTime: '21:00' }] }];
+    const stages = [{ id: 'st1', name: 'Main' }, { id: 'st2', name: 'Forest' }];
+    expect(rankEngagementSets(sets, days, stages).map((row) => row.detail)).toEqual(['Jul 4, 2026 · Main · 9:00 PM', 'Jul 4, 2026 · Forest · 9:00 PM']);
   });
   it('hides counts under the floor', () => {
     expect(describeEngagementCount(null, 5)).toBe('fewer than 5');
@@ -82,7 +88,7 @@ describe('organizer home: section links and search', () => {
     expect(home).toContain("router.push({ pathname: '/manage/profile', params: { orgId: current.id } })");
   });
   it('shows Activity only to an owner, passing the role', () => {
-    expect(home).toMatch(/current\.role === 'owner' \? \(\s*<AppPressable[\s\S]*?\/manage\/activity', params: \{ orgId: current\.id, role: current\.role \}/);
+    expect(home).toMatch(/current\.role === 'owner' \? \(\s*<Button[\s\S]*?\/manage\/activity', params: \{ orgId: current\.id, role: current\.role \}/);
   });
   it('shows a raw search field above 8 festivals like web, capped at 100 characters', () => {
     expect(home).toContain('const SEARCH_FROM = 8');

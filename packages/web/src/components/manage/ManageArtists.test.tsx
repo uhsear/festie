@@ -136,6 +136,27 @@ describe('ManageArtists', () => {
     await waitFor(() => expect(mockPatch).toHaveBeenLastCalledWith('/manage/artists/a1', expect.objectContaining({ expectedUpdatedAt: '2026-12-05T00:00:00.000Z' })));
   });
 
+  it('leaves a field the other person changed out of the retry when this draft never touched it', async () => {
+    mockPatch.mockRejectedValue(new ApiClientError('conflict', 409, 'ARTIST_CHANGED', null, false, { artist: { ...artist, label: 'NL', updatedAt: '2026-12-05T00:00:00.000Z' } }));
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    const name = within(screen.getByRole('form', { name: /^Edit/ })).getByLabelText(/^Name/);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'AVELLO');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByLabelText('Note that tells same-name artists apart')).toHaveValue('NL'));
+    expect(name).toHaveValue('AVELLO');
+    mockPatch.mockResolvedValue({ status: 'saved', festivalsUpdated: 1 });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenLastCalledWith('/manage/artists/a1', {
+        expectedUpdatedAt: '2026-12-05T00:00:00.000Z',
+        changes: { name: 'AVELLO' },
+        organizationId: 'org-a',
+      }),
+    );
+  });
+
   it('shows the label on its own line so same-name artists differ', async () => {
     mockGet.mockImplementation(async (path: string) => (path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [{ ...artist, label: 'NL' }] }));
     render(org());

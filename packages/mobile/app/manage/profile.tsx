@@ -3,7 +3,14 @@ import { View, Text, ScrollView } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { fetchManageOrganization, updateManageOrganization, type ManageOrganizationDetail } from '@festie/shared/services/organizer';
+import {
+  fetchManageOrganization,
+  profileErrors,
+  profileFormFrom,
+  profilePatch,
+  updateManageOrganization,
+  type ManageOrganizationDetail,
+} from '@festie/shared/services/organizer';
 import { MANAGE_PROFILE_COPY as COPY } from '@festie/shared/constants/manageActivityCopy';
 import { useUIStore } from '@festie/shared/stores';
 import { useUnsavedGuard } from '../../components/admin/useUnsavedGuard';
@@ -20,38 +27,23 @@ import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 const SCREEN_OPTIONS = { title: COPY.title, headerShown: true } as const;
 
-const validWebsite = (value: string) => {
-  try {
-    return /^https?:$/.test(new URL(value).protocol);
-  } catch {
-    return false;
-  }
-};
-const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
-
-const profileErrors = (v: { name: string; displayName: string; contactEmail: string; website: string }, nameLocked: boolean) => ({
-  name: !nameLocked && v.name.trim().length < 2 ? COPY.errors.name : '',
-  displayName: v.displayName.trim() !== '' && v.displayName.trim().length < 2 ? COPY.errors.displayName : '',
-  contactEmail: v.contactEmail.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contactEmail.trim()) ? COPY.errors.contactEmail : '',
-  website: v.website.trim() !== '' && !validWebsite(v.website.trim()) ? COPY.errors.website : '',
-});
-
 function ProfileForm({ organization, onSaved }: { organization: ManageOrganizationDetail; onSaved: () => Promise<void> }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const canEdit = organization.role === 'owner' && organization.status !== 'suspended';
   const nameLocked = organization.verified;
-  const [name, setName] = useState(organization.name);
-  const [displayName, setDisplayName] = useState(organization.displayName ?? '');
-  const [contactEmail, setContactEmail] = useState(organization.contactEmail ?? '');
-  const [website, setWebsite] = useState(organization.website ?? '');
+  const server = profileFormFrom(organization);
+  const [name, setName] = useState(server.name);
+  const [displayName, setDisplayName] = useState(server.displayName);
+  const [contactEmail, setContactEmail] = useState(server.contactEmail);
+  const [website, setWebsite] = useState(server.website);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
 
   // A refetch can bring values another owner saved. Take them while the form is untouched; keep the typed draft otherwise.
-  const server = { name: organization.name, displayName: organization.displayName ?? '', contactEmail: organization.contactEmail ?? '', website: organization.website ?? '' };
+  const form = { name, displayName, contactEmail, website };
   const serverKey = JSON.stringify(server);
-  const formKey = JSON.stringify({ name, displayName, contactEmail, website });
+  const formKey = JSON.stringify(form);
   const [base, setBase] = useState(serverKey);
   const applyServer = () => {
     setName(server.name);
@@ -65,7 +57,7 @@ function ProfileForm({ organization, onSaved }: { organization: ManageOrganizati
   const dirty = canEdit && formKey !== serverKey;
   const { leaveDialog } = useUnsavedGuard(dirty);
 
-  const errors = profileErrors({ name, displayName, contactEmail, website }, nameLocked);
+  const errors = profileErrors(form, nameLocked);
   const hasErrors = Object.values(errors).some(Boolean);
   const shown = (field: keyof typeof errors) => (tried ? errors[field] : '');
 
@@ -74,13 +66,7 @@ function ProfileForm({ organization, onSaved }: { organization: ManageOrganizati
     if (hasErrors) return;
     setBusy(true);
     try {
-      await updateManageOrganization(organization.id, {
-        // A locked name stays out of the save: support may have renamed it since this page loaded.
-        ...(nameLocked ? {} : { name: name.trim() }),
-        displayName: orNull(displayName),
-        contactEmail: orNull(contactEmail),
-        website: orNull(website),
-      });
+      await updateManageOrganization(organization.id, profilePatch(form, nameLocked));
       // Show what was saved: the server keeps the trimmed text, so a padded draft would read as someone else's change.
       if (!nameLocked) setName(name.trim());
       setDisplayName(displayName.trim());

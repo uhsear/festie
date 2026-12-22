@@ -3,13 +3,14 @@ import { View, Text, ScrollView } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { artistTitle, changedArtistFrom, type AdminArtistRow } from '@festie/shared/services/adminArtists';
+import { artistDraftChanges, artistTitle, changedArtistFrom, rebaseArtistDraft, type AdminArtistRow } from '@festie/shared/services/adminArtists';
 import { describeSuggestedChanges } from '@festie/shared/services/adminArtistSuggestions';
 import {
   canEditOrgFestival,
   createManageArtist,
   fetchManageArtistSuggestions,
   fetchManageMe,
+  isWebAddress,
   searchManageArtists,
   updateManageArtist,
   type ManageArtistSuggestion,
@@ -17,8 +18,8 @@ import {
 } from '@festie/shared/services/organizer';
 import { MANAGE_ARTISTS_COPY as COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
-import AppPressable from '../../components/AppPressable';
+import { platformLabel } from '@festie/shared/utils';
+import Button from '../../components/Button';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import { LabeledTextInput } from '../../components/admin/AdminFields';
@@ -38,9 +39,6 @@ const SCREEN_OPTIONS = { title: COPY.title, headerShown: true } as const;
 const SEARCH_DELAY_MS = 300;
 const SEARCH_LIMIT = 20; // the server's default page (routes/manage-artists.ts)
 const SUGGESTIONS_SHOWN = 10;
-
-// https only, like the server's link check: a bare "javascript:" or "ftp:" address is refused before it is sent.
-const validLink = (value: string) => isSafeExternalUrl(value);
 
 const day = (iso: string) => {
   const ms = Date.parse(iso);
@@ -136,12 +134,8 @@ export default function ManageArtistsScreen() {
   const save = async () => {
     if (!editing || !organization) return;
     setEditTried(true);
-    if (!draft.name.trim() || (draft.addLink.trim() && !validLink(draft.addLink.trim()))) return;
-    const changes = {
-      ...(draft.name.trim() !== editing.name && { name: draft.name.trim() }),
-      ...(draft.label.trim() !== editing.label && { label: draft.label.trim() }),
-      ...(draft.addLink.trim() && { addLink: draft.addLink.trim() }),
-    };
+    if (!draft.name.trim() || (draft.addLink.trim() && !isWebAddress(draft.addLink.trim()))) return;
+    const changes = artistDraftChanges(editing, { ...draft, removed: [] });
     if (Object.keys(changes).length === 0) return setNote({ text: COPY.nothingChanged });
     setBusy(true);
     setNote(null);
@@ -154,8 +148,9 @@ export default function ManageArtistsScreen() {
       if ((error as { code?: string })?.code === 'ARTIST_CHANGED') {
         const fresh = changedArtistFrom(error);
         if (fresh) {
-          // Keep the draft and reopen on the current row, so the typed changes are not lost.
+          // Keep the typed changes and reopen on the current row, so they are not lost.
           setNote({ text: COPY.changedByOther, error: true });
+          setDraft((current) => rebaseArtistDraft(current, editing, fresh));
           setEditing({ ...editing, ...fresh });
         } else {
           setNote({ text: mapErrorToUserMessage(error, COPY.saveReload), error: true });
@@ -173,7 +168,7 @@ export default function ManageArtistsScreen() {
   const create = async () => {
     if (!organization) return;
     setCreateTried(true);
-    if (!newName.trim() || (newLink.trim() && !validLink(newLink.trim()))) return;
+    if (!newName.trim() || (newLink.trim() && !isWebAddress(newLink.trim()))) return;
     setBusy(true);
     setNote(null);
     try {
@@ -218,7 +213,7 @@ export default function ManageArtistsScreen() {
   const suspended = organization.status === 'suspended';
   const canWrite = canEditOrgFestival(organization.role) && !suspended;
   const nameError = (tried: boolean, value: string) => (tried && !value.trim() ? COPY.nameError : null);
-  const linkError = (tried: boolean, value: string) => (tried && value.trim() && !validLink(value.trim()) ? COPY.linkError : null);
+  const linkError = (tried: boolean, value: string) => (tried && value.trim() && !isWebAddress(value.trim()) ? COPY.linkError : null);
   const visibleSuggestions = showAll ? (suggestions ?? []) : (suggestions ?? []).slice(0, SUGGESTIONS_SHOWN);
 
   return shell(
@@ -252,9 +247,7 @@ export default function ManageArtistsScreen() {
               {artist.linkCount === 0 ? COPY.noLinks : `${Object.keys(artist.links).map(platformLabel).join(', ')}.`}
             </Text>
             {canWrite && editing?.id !== artist.id ? (
-              <AppPressable style={styles.button} accessibilityRole="button" accessibilityLabel={COPY.editA11y(artistTitle(artist))} onPress={() => startEdit(artist)}>
-                <Text style={styles.buttonText}>{COPY.edit}</Text>
-              </AppPressable>
+              <Button label={COPY.edit} variant="secondary" size="sm" style={styles.start} accessibilityLabel={COPY.editA11y(artistTitle(artist))} onPress={() => startEdit(artist)} />
             ) : null}
             {editing?.id === artist.id ? (
               <View style={styles.form}>
@@ -272,12 +265,8 @@ export default function ManageArtistsScreen() {
                 />
                 <Text style={styles.meta}>{COPY.reviewNote}</Text>
                 <View style={styles.actions}>
-                  <AppPressable style={[styles.button, busy ? styles.disabled : null]} disabled={busy} accessibilityRole="button" accessibilityState={{ busy, disabled: busy }} onPress={() => void save()}>
-                    <Text style={styles.buttonText}>{busy ? COPY.saving : COPY.save}</Text>
-                  </AppPressable>
-                  <AppPressable style={styles.button} accessibilityRole="button" onPress={() => setEditing(null)}>
-                    <Text style={styles.buttonText}>{COPY.cancel}</Text>
-                  </AppPressable>
+                  <Button label={COPY.save} loadingLabel={COPY.saving} loading={busy} size="sm" onPress={() => void save()} />
+                  <Button label={COPY.cancel} variant="secondary" size="sm" onPress={() => setEditing(null)} />
                 </View>
               </View>
             ) : null}
@@ -300,15 +289,7 @@ export default function ManageArtistsScreen() {
         editable={canWrite}
         error={linkError(createTried, newLink)}
       />
-      <AppPressable
-        style={[styles.button, !canWrite || busy || !newName.trim() ? styles.disabled : null]}
-        disabled={!canWrite || busy || !newName.trim()}
-        accessibilityRole="button"
-        accessibilityState={{ busy, disabled: !canWrite || busy || !newName.trim() }}
-        onPress={() => void create()}
-      >
-        <Text style={styles.buttonText}>{busy ? COPY.creating : COPY.create}</Text>
-      </AppPressable>
+      <Button label={COPY.create} loadingLabel={COPY.creating} loading={busy} disabled={!canWrite || !newName.trim()} onPress={() => void create()} />
 
       <Text style={styles.heading} accessibilityRole="header">{COPY.suggestionsHeading}</Text>
       {suggestionsError ? (
@@ -334,9 +315,7 @@ export default function ManageArtistsScreen() {
         ))
       )}
       {!showAll && (suggestions?.length ?? 0) > SUGGESTIONS_SHOWN ? (
-        <AppPressable style={styles.button} accessibilityRole="button" onPress={() => setShowAll(true)}>
-          <Text style={styles.buttonText}>{COPY.showMore((suggestions?.length ?? 0) - SUGGESTIONS_SHOWN)}</Text>
-        </AppPressable>
+        <Button label={COPY.showMore((suggestions?.length ?? 0) - SUGGESTIONS_SHOWN)} variant="secondary" size="sm" style={styles.start} onPress={() => setShowAll(true)} />
       ) : null}
       {leaveDialog}
     </ScrollView>,
@@ -354,16 +333,5 @@ const useStyles = makeStyles((t) => ({
   error: { ...typeStyle('caption', 600), color: t.colors.text.danger },
   form: { gap: t.spacing[3] },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
-  button: {
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: t.spacing[4],
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-  },
-  buttonText: { ...typeStyle('body', 600), color: t.colors.text.primary },
-  disabled: { opacity: 0.5 },
+  start: { alignSelf: 'flex-start' },
 }));
