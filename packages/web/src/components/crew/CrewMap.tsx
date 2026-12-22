@@ -237,13 +237,33 @@ export default function CrewMap({
   const [pendingNearest, setPendingNearest] = useState<AmenityType | null>(null);
   const [nearestNotice, setNearestNotice] = useState<{ kind: 'missing'; type: AmenityType } | null>(null);
 
+  // The card, the way bar and the location notice remove the button that was pressed. Remember the
+  // marker that opened the first two, and hand focus back so it does not fall to the page body.
+  // preventScroll: a marker panned out of view must not scroll the clipped map.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const rememberOpener = useCallback(() => {
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+  }, []);
+  const focusBack = useCallback(() => {
+    const opener = openerRef.current;
+    (opener?.isConnected ? opener : containerRef.current)?.focus({ preventScroll: true });
+  }, []);
+  const focusLocate = useCallback(() => {
+    (locateButtonRef.current ?? containerRef.current)?.focus({ preventScroll: true });
+  }, []);
+
   // Select (or toggle off) a pursue target. Stable identity so the marker
   // effects don't re-run just because this changed.
   const selectPursue = useCallback((next: PursueTarget) => {
+    rememberOpener();
     setPursue((prev) => (prev && prev.id === next.id ? null : next));
     setPlace(null);
-  }, []);
-  const clearPursue = useCallback(() => setPursue(null), []);
+  }, [rememberOpener]);
+  const clearPursue = useCallback(() => {
+    setPursue(null);
+    focusBack();
+  }, [focusBack]);
 
   // Browser geolocation watch — the user's own GPS fix for pursue / nearest-X.
   const { selfCoord, accuracyM, geoState, enableLocation, retryLocation } = useGeolocationWatch();
@@ -451,21 +471,17 @@ export default function CrewMap({
     setAwaitingSelf(false);
   }, []);
 
-  // Tapping a marker opens its place card. Remember the marker so closing the card
-  // can return focus to it.
-  const openerRef = useRef<HTMLElement | null>(null);
+  // Tapping a marker opens its place card.
   const selectPlace = useCallback((pin: Pin) => {
-    const active = document.activeElement;
-    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    rememberOpener();
     setPlace(placeFromPin(pin));
     setPursue(null);
     cancelSelfFly();
-  }, [cancelSelfFly]);
+  }, [cancelSelfFly, rememberOpener]);
   const closePlace = useCallback(() => {
     setPlace(null);
-    const opener = openerRef.current;
-    (opener?.isConnected ? opener : containerRef.current)?.focus();
-  }, []);
+    focusBack();
+  }, [focusBack]);
 
   // "Nearest X": find the closest amenity of a category to self and show the way.
   // Searches the FULL amenity set (ignores filter visibility) so "nearest medical"
@@ -486,6 +502,7 @@ export default function CrewMap({
         return;
       }
       cancelSelfFly();
+      openerRef.current = null; // no marker opened this bar
       setPursue(nearestTarget(step));
       setPlace(null);
       setNearestNotice(null);
@@ -518,10 +535,11 @@ export default function CrewMap({
   }, [selfCoord, accuracyM]);
   const showFestival = useCallback(() => {
     setFarNoticeM(null);
+    focusLocate();
     const { bounds, center: venue } = cameraRef.current;
     if (bounds) mapRef.current?.fitBounds(bounds, { padding: 56, maxZoom: 17, duration: cameraDuration() });
     else if (venue) mapRef.current?.flyTo({ center: [venue.longitude, venue.latitude], zoom: 15, duration: cameraDuration() });
-  }, []);
+  }, [focusLocate]);
   const showMyLocation = useCallback(() => {
     if (selfCoord) {
       flyToSelf(selfCoord);
@@ -961,7 +979,14 @@ export default function CrewMap({
               geoState === 'denied' || geoState === 'unavailable' ? (
                 <>
                   <span>{locationPromptCopy(geoState)}</span>
-                  <button type="button" onClick={retryLocation} className="min-h-11 text-accent-aqua underline">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      retryLocation();
+                      focusLocate();
+                    }}
+                    className="min-h-11 text-accent-aqua underline"
+                  >
                     {MAP_COPY.tryAgain}
                   </button>
                   <button
@@ -969,6 +994,7 @@ export default function CrewMap({
                     onClick={() => {
                       cancelSelfFly();
                       setPendingNearest(null);
+                      focusLocate();
                     }}
                     aria-label={MAP_COPY.dismiss}
                     className="inline-flex h-11 w-11 items-center justify-center text-text-muted"
@@ -987,7 +1013,10 @@ export default function CrewMap({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFarNoticeM(null)}
+                  onClick={() => {
+                    setFarNoticeM(null);
+                    focusLocate();
+                  }}
                   aria-label={MAP_COPY.dismiss}
                   className="inline-flex h-11 w-11 items-center justify-center text-text-muted"
                 >
@@ -1007,7 +1036,7 @@ export default function CrewMap({
             onShowWay={() => {
               cancelSelfFly();
               setPursue(placeTarget(place));
-              setPlace(null);
+              closePlace();
             }}
             onSetMeetingPoint={onSetMeetingPoint}
             onLocate={locate}

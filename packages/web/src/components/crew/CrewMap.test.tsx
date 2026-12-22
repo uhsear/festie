@@ -714,6 +714,85 @@ describe('CrewMap place card and Nearest', () => {
   });
 });
 
+describe('CrewMap focus when a control removes itself', () => {
+  beforeEach(stubGeolocation);
+  afterEach(() => markerElements.forEach((el) => el.remove()));
+
+  // The Marker stub never attaches its element, so put it in the page as MapLibre would.
+  function openMarker(className: string) {
+    const el = markerElements.find((m) => m.classList.contains(className))!;
+    document.body.append(el);
+    el.focus();
+    fireEvent.click(el);
+    return el;
+  }
+  const canvas = () => screen.getByRole('region', { name: /map/i });
+
+  it('returns to the marker after Show the way and after the way bar closes', async () => {
+    await renderReadyMap();
+    const marker = openMarker('festie-map-marker');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the way' }));
+    expect(marker).toHaveFocus();
+    const stop = screen.getByRole('button', { name: 'Stop showing the way' });
+    stop.focus();
+    fireEvent.click(stop);
+    expect(marker).toHaveFocus();
+  });
+
+  it('returns to the crew marker that opened the way bar, or to the map once that marker is gone', async () => {
+    const peers = [{ crewId: 'c1', userId: 'u1', username: 'Dana', lat: 41.88, lng: -87.62, capturedAt: 'x', serverAt: 'x' }];
+    const view = await renderReadyMap({ peers });
+    const marker = openMarker('festie-peer-marker');
+    let stop = screen.getByRole('button', { name: 'Stop showing the way' });
+    stop.focus();
+    fireEvent.click(stop);
+    expect(marker).toHaveFocus();
+
+    fireEvent.click(marker);
+    view.rerender(<CrewMap meetingPoints={[]} festival={FESTIVAL} peers={[]} />);
+    marker.remove();
+    stop = screen.getByRole('button', { name: 'Stop showing the way' });
+    stop.focus();
+    fireEvent.click(stop);
+    expect(canvas()).toHaveFocus();
+  });
+
+  it('goes to the map, not to an older marker, after a Nearest way bar closes', async () => {
+    extractAmenityPins.mockReturnValue([amenity('a1', 'water', 'Water')]);
+    await renderReadyMap();
+    openMarker('festie-map-marker');
+    fireEvent.click(screen.getByRole('button', { name: 'Show my location' }));
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 41.88, longitude: -87.62, accuracy: 20 } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show the way to the nearest water' }));
+    const stop = screen.getByRole('button', { name: 'Stop showing the way' });
+    stop.focus();
+    fireEvent.click(stop);
+    expect(canvas()).toHaveFocus();
+  });
+
+  it.each(['Show festival', 'Dismiss'])('%s on the far-away notice moves focus to Show my location', async (name) => {
+    await renderReadyMap();
+    const locate = screen.getByRole('button', { name: 'Show my location' });
+    fireEvent.click(locate);
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
+    const button = screen.getByRole('button', { name });
+    button.focus();
+    fireEvent.click(button);
+    expect(locate).toHaveFocus();
+  });
+
+  it.each(['Try again', 'Dismiss'])('%s on a failed location moves focus to Show my location', async (name) => {
+    await renderReadyMap();
+    const locate = screen.getByRole('button', { name: 'Show my location' });
+    fireEvent.click(locate);
+    act(() => watchPosition.mock.calls[0]![1]({ code: 1 }));
+    const button = screen.getByRole('button', { name });
+    button.focus();
+    fireEvent.click(button);
+    expect(locate).toHaveFocus();
+  });
+});
+
 describe('useStageMarkers place selection', () => {
   class FakeMarker {
     element: HTMLElement;
