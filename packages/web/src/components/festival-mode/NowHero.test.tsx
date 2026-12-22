@@ -219,6 +219,13 @@ describe('NowHero lead object', () => {
     // The nowrap phrase sits inside the shrinkable meta group, not in the fixed countdown column.
     expect(until.parentElement).toHaveClass('min-w-0');
     expect(until.parentElement).not.toHaveClass('whitespace-nowrap');
+    expect(until).not.toHaveClass('mr-2');
+  });
+
+  it('puts the gap before the priority mark on the time, so a wrapped mark starts at the text edge', () => {
+    render(<NowHero {...props} selection={liveSel(NOW + 30 * 60_000, 'must')} />);
+    expect(screen.getByTestId('fm-until')).toHaveClass('mr-2');
+    expect(screen.getByText('Must')).not.toHaveClass('ml-2');
   });
 
   it('turns the countdown to the danger red, not amber, in the last ten minutes of a set', () => {

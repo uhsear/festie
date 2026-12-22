@@ -41,7 +41,6 @@ import {
   scheduleEmptyCopy,
   scheduleEmptyReason,
   scheduleResultsSummary,
-  toggleStageFilter,
   buildGridCrewAvatarsBySet,
   type GridCrewProfile,
   searchEmptyCopy,
@@ -79,6 +78,7 @@ import OtherDayMatches from '../components/OtherDayMatches';
 import ScheduleDayChips from '../components/ScheduleDayChips';
 import ScheduleResultsRow from '../components/ScheduleResultsRow';
 import EndFade, { FadeScrollRow } from '../components/EndFade';
+import StageChips from '../components/schedule/StageChips';
 import { useStyles as useScheduleStyles } from '../components/schedule/styles';
 
 // Vertical scale comes from the shared GRID_ZOOM_LEVELS (px per minute, three
@@ -168,6 +168,7 @@ export default function GridScreen() {
   const setActiveGenres = useFestivalStore((s) => s.setActiveGenres);
   const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
   const setSearchQuery = useFestivalStore((s) => s.setSearchQuery);
+  const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
   const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
   const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
   const interestMarks = useFestivalDataStore(selectMyInterests);
@@ -394,18 +395,16 @@ export default function GridScreen() {
     );
   }
   const stageFilterActive = isStageFilterActive(activeStages, stages.length);
-  const filterNarrows =
-    searchQuery.trim() !== '' || (onlyMine && hasAnyPickOrMark(picks, interestMarks)) ||
-    stageFilterActive ||
-    activeGenres.length > 0 ||
-    viewAs.target !== null;
-  const clearAllFilters = () => {
-    setSearchQuery('');
-    setOnlyMine(false);
-    setActiveStages([]);
-    setActiveGenres([]);
-    viewAs.clear();
-  };
+  const hasAnyPick = hasAnyPickOrMark(picks, interestMarks);
+  // Which filter narrows the day; 'day' means none does.
+  const reason = scheduleEmptyReason({
+    query: searchQuery,
+    onlyMine,
+    hasAnyPick,
+    stageFilterActive,
+    genreFilterActive: activeGenres.length > 0,
+    viewAsName: viewAs.target?.name,
+  });
   const otherDayGroups = searchQuery.trim() ? searchOtherDays(allSets, searchQuery, selectedDay, stages) : [];
   // The bottom panel takes grid height, so it opens only when the lineup block has rows to show.
   const lineupHasRows =
@@ -424,16 +423,17 @@ export default function GridScreen() {
       onSelectDay={setSelectedDay}
     />
   );
-  const resultsRow = filterNarrows ? (
+  const resultsRow = reason !== 'day' ? (
     <ScheduleResultsRow
       summary={scheduleResultsSummary({
-        count: timedSets.length,
-        onlyMine: onlyMine && hasAnyPickOrMark(picks, interestMarks),
+        count: timedSets.length + untimedSets.length,
+        onlyMine: onlyMine && hasAnyPick,
         activeStageCount: stageFilterActive ? activeStages.length : 0,
         activeGenreCount: activeGenres.length,
         viewAsName: viewAs.target?.name,
+        tbaCount: untimedSets.length,
       })}
-      onClearAll={clearAllFilters}
+      onClearAll={() => clearScheduleFilters()}
       hPad={t.spacing[4]}
     />
   ) : null;
@@ -484,27 +484,13 @@ export default function GridScreen() {
         </View>
       );
     }
-    const reason = scheduleEmptyReason({
-      query: searchQuery,
-      onlyMine,
-      hasAnyPick: hasAnyPickOrMark(picks, interestMarks),
-      stageFilterActive,
-      genreFilterActive: activeGenres.length > 0,
-      viewAsName: viewAs.target?.name,
-    });
     let empty: { title: string; message: string; actionLabel?: string; onAction?: () => void };
     if (reason === 'search') {
       const daySets = getCurrentDaySets().filter((s) => s.startTime && s.endTime);
       const hidden = searchHiddenByFilters(daySets, searchQuery, stages);
-      const clearFilters = () => {
-        setOnlyMine(false);
-        setActiveStages([]);
-        setActiveGenres([]);
-        viewAs.clear();
-      };
       empty = {
         ...searchEmptyCopy(searchQuery, dayLabel, otherDayGroups.length > 0, hidden),
-        onAction: hidden ? clearFilters : () => setSearchQuery(''),
+        onAction: hidden ? () => clearScheduleFilters({ keepSearch: true }) : () => setSearchQuery(''),
       };
     } else if (reason === 'viewAs') {
       empty = { ...scheduleEmptyCopy('viewAs', dayLabel, viewAs.target?.name), onAction: viewAs.clear };
@@ -774,10 +760,17 @@ export default function GridScreen() {
         <FreshnessChip surface="schedule" />
       </View>
 
-      {/* Sticky chrome: the stage header row and the time gutter are separate,
-          non-interactive ScrollViews whose offsets follow the body below, so
-          stage names and hour labels stay on screen on both axes. */}
       <ScheduleDayChips hPad={t.spacing[4]} />
+      {stages.length > 1 ? (
+        <FadeScrollRow contentContainerStyle={[scheduleStyles.filterContent, { paddingHorizontal: t.spacing[4] }]}>
+          <StageChips
+            stages={stages}
+            activeStages={activeStages}
+            setActiveStages={setActiveStages}
+            resolveStageColor={resolveStageColor}
+          />
+        </FadeScrollRow>
+      ) : null}
       {resultsRow}
       {/* The how-to line teaches a first-timer; once a set is picked it only pushes the grid down. */}
       {picked === 0 ? (
@@ -788,6 +781,9 @@ export default function GridScreen() {
           </Text>
         </View>
       ) : null}
+      {/* Sticky chrome: the stage header row and the time gutter are separate,
+          non-interactive ScrollViews whose offsets follow the body below, so
+          stage names and hour labels stay on screen on both axes. */}
       <View style={[styles.headerBar, { height: headerH }]}>
         <View style={[styles.corner, { width: gutterW }]} />
         <ScrollView
@@ -811,33 +807,6 @@ export default function GridScreen() {
         {/* More stage columns sit off to the right; the hint row goes once a set is picked, the fade stays. */}
         <EndFade visible={firstCol + Math.ceil((windowW - gutterW) / colW) < visibleStages.length} chevron />
       </View>
-      {stages.length > 1 ? (
-        <FadeScrollRow contentContainerStyle={[scheduleStyles.filterContent, { paddingHorizontal: t.spacing[4] }]}>
-          {stages.map((st) => {
-            const on = activeStages.includes(st.id);
-            return (
-              <AppPressable
-                key={st.id}
-                style={scheduleStyles.stageChip}
-                onPress={() => setActiveStages(toggleStageFilter(activeStages, stages.map((x) => x.id), st.id))}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={st.name}
-              >
-                <View style={[scheduleStyles.stageChipBg, on && scheduleStyles.filterChipActiveTinted]} pointerEvents="none" />
-                <View style={[scheduleStyles.stageDotSmall, { backgroundColor: resolveStageColor(st.id) }]} />
-                <Text
-                  style={[scheduleStyles.filterChipText, on && scheduleStyles.filterChipTextTinted]}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                >
-                  {st.name}
-                </Text>
-              </AppPressable>
-            );
-          })}
-        </FadeScrollRow>
-      ) : null}
       <View style={styles.bodyRow}>
         <ScrollView
           ref={gutterScrollRef}

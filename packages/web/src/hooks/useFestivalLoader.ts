@@ -381,9 +381,10 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
     stripJoinCrewParam();
   };
 
-  // Re-fetch festival profiles on login once a festival is selected
+  // Re-fetch festival profiles on login once a festival is selected. A select made straight on the store (the
+  // picker, a crew invite) already fetched them for this user, so its new id does not load the festival again.
   useEffect(() => {
-    if (userId && currentFestivalId && !holdFestivals) {
+    if (userId && currentFestivalId && !holdFestivals && selectedViewerFor(currentFestivalId) !== userId) {
       shareSelect(selectFestival, currentFestivalId).catch((err) => console.warn('Festival select failed', err));
     }
   }, [userId, currentFestivalId, selectFestival, holdFestivals]);

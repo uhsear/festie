@@ -70,13 +70,23 @@ describe('T17 mobile Grid (source-level guards)', () => {
   });
 
   it('stage chips paint their pill on a background sibling, so Android cannot clip the label', () => {
-    const controls = read('components/schedule/ScheduleControls.tsx');
-    expect(controls.match(/<View style=\{\[styles\.stageChipBg, /g)).toHaveLength(2);
-    expect(controls.match(/style=\{styles\.stageChip\}/g)).toHaveLength(2);
+    const chips = read('components/schedule/StageChips.tsx');
+    expect(chips.match(/<View style=\{\[styles\.stageChipBg, /g)).toHaveLength(2);
+    expect(chips.match(/style=\{styles\.stageChip\}/g)).toHaveLength(2);
     const styles = read('components/schedule/styles.ts');
     const chip = styles.slice(styles.indexOf('stageChip: {'), styles.indexOf('stageChipBg: {'));
     expect(chip).not.toContain('borderRadius');
     expect(chip).not.toContain('backgroundColor');
+  });
+
+  it('the schedule tab and the grid share one set of stage chips, with All stages and a selection haptic', () => {
+    for (const file of ['components/schedule/ScheduleControls.tsx', 'app/grid.tsx']) {
+      expect(read(file)).toContain('<StageChips');
+      expect(read(file)).not.toContain('toggleStageFilter');
+    }
+    const chips = read('components/schedule/StageChips.tsx');
+    expect(chips).toContain('accessibilityState={{ selected: activeStages.length === 0 }}');
+    expect(chips.match(/haptics\.select\(\);/g)).toHaveLength(2);
   });
 
   it('grid time gutter widens at large text so "12PM" keeps clear of the screen edge', () => {

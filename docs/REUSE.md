@@ -154,7 +154,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `formatTime` | `packages/shared/src/utils/format.ts:113` | Turns an HH:MM string into a 12-hour label for the UI. | `packages/web/src/components/account/NotificationSection.tsx:5` |
-| `formatClock12 (backend)` | `lib/time-zone.ts:82` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts:18` |
+| `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts:18` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts:132` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx:7` |
 
@@ -164,13 +164,13 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `resolveFestivalTimeZone` | `packages/shared/src/utils/festivalTime.ts:42` | Returns the festival valid IANA zone or undefined for device-local. | `packages/web/src/components/crew/ActivityTab.tsx:39` |
 | `zonedWallTimeToMs (shared)` | `packages/shared/src/utils/setStatus.ts:142` | DST-safe epoch ms for a date string and time in an IANA zone. | `packages/shared/src/utils/offlineReminder.ts:73` |
-| `zonedWallTimeToMs (backend)` | `lib/time-zone.ts:25` | Backend mirror taking year, month, day, hour, minute, zone; returns NaN on bad input. No parity test yet. | `lib/reminder-scheduler.ts:125` |
+| `zonedWallTimeToMs (backend)` | `lib/time-zone.ts` | Wrapper of the shared function taking year, month, day, hour, minute, zone; returns NaN on bad input. | `lib/festival-archive.ts` |
 | `festivalStartMinutes / setMinuteRange` | `packages/shared/src/utils/setStatus.ts:13` | Minutes from the logical day midnight; starts before 06:00 count as after midnight and ends roll forward. | `packages/web/src/components/features/TimelineGrid.tsx:4` |
 | `FESTIVAL_DAY_START_HOUR / startsAfterMidnight` | `packages/shared/src/utils/setStatus.ts:6` | The 06:00 day boundary constant and an after-midnight test for a start time. | `packages/web/src/components/admin/SetEditor.tsx:19` |
-| `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts:59` | Backend mirror, parity-tested against shared in tests/time-zone.test.ts. | `lib/festival-page.ts:76` |
+| `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts` | Server re-export of the shared functions. | `lib/festival-page.ts` |
 | `getSetTimeBounds / isSetScheduled / isAfterMidnight` | `packages/shared/src/utils/setStatus.ts:184` | Epoch bounds for a set from its day and zone; checks the set dayIndex is a real day. | `packages/web/src/components/crew/SchedulePollComposer.tsx:8` |
 | `logicalDayIndexAt` | `packages/shared/src/utils/dayOf.ts:75` | Index of the logical festival day that holds a given instant in the festival zone. | `packages/web/src/components/layout/SubHeader.tsx:18` |
-| `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts:63` | Set start epoch in the festival zone with the 06:00 next-day rule. | `lib/reminder-scheduler.ts:115` |
+| `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts` | Set start epoch for reminders: reads a stored day and time, then calls getSetTimeBounds. | `lib/reminder-scheduler.ts` |
 
 ## Show set or festival status
 
@@ -181,18 +181,24 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `useSetStatus / getStageName` | `packages/web/src/hooks/useSetStatus.ts, packages/shared/src/hooks/useFestival.ts:67` | Live/upcoming/past set state; stage name lookup (returns undefined when unknown). | `packages/web/src/components/features/SetCard.tsx:8` |
 | `festivalStatus / isFestivalOver / festivalPhase / hasSetStarted` | `packages/shared/src/utils/festivalTime.ts:92` | Festival-level upcoming/ongoing/past state and whether a given set has started. | `packages/web/src/components/layout/SubHeader.tsx:154` |
 | `useNow` | `packages/mobile/hooks/useNow.ts` | One shared interval clock that snaps to real time on app foreground. Use it instead of per-component setInterval. | `packages/mobile/hooks/useSetStatus.ts:15` |
-| `useNowNext` | `packages/mobile/hooks/useNowNext.ts` | Current and upcoming picked sets, using shared getSetTimeBounds (rollover-safe). | `packages/mobile/components/NowNextStrip.tsx:45` |
+| `selectNowNext` | `packages/shared/src/utils/dayOf.ts:133` | Current and upcoming picked sets plus the festival phase. Pass `picks ?? {}` for a signed-in viewer, because no picks means the whole lineup. | `packages/mobile/components/NowNextStrip.tsx:51` |
+| `useWrapUpBalance / refreshDayOf` | `packages/shared/src/hooks/useDayOf.ts:148` | The crew wrap-up balance with its load state, and the pull-to-refresh of the Now & Next page. | `packages/web/src/routes/festival-mode.tsx:82` |
 | `signalStateFor / signalAgeNumeral / FreshnessChip` | `packages/shared/src/utils/signalState.ts` | Maps cache age and offline mode to the signal state (live, aging, stale, offline; 5 and 60 minute thresholds) and the age numeral. Web draws it with `SignalDot`. | `packages/mobile/components/FreshnessChip.tsx:54` |
 | `shared time and set maths` | `packages/shared/src/utils/festivalTime.ts` | getSetTimeBounds, getSetStatus, resolveFestivalTimeZone, timeAgo and related helpers. The one place for time rules. | `packages/mobile/components/CrewPolls.tsx:432` |
+| `clearScheduleFilters / scheduleEmptyReason` | `packages/shared/src/stores/festivalUIStore.ts, packages/shared/src/utils/scheduleFilters.ts` | Resets every schedule filter in one write (keepSearch keeps the search text), and names the filter that narrows the day ('day' means none). Add a new filter to both. | `packages/web/src/components/layout/ScheduleResultsRow.tsx` |
 
 ## Pick a set or detect clashes
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `detectConflicts / clashBadgeBySetId` | `packages/shared/src/utils/conflicts.ts:28` | Finds overlapping picked sets on the same day, with must-vs-must flag and per-set badges. | `packages/web/src/routes/cards.tsx:12` |
+| `clashingSets` | `packages/shared/src/utils/conflicts.ts:92` | The picked sets that overlap one set. The caller chooses the picks: `selectMyPicks` includes a guest's. | `packages/mobile/app/set/[setId].tsx` |
+| `useSetCrew` | `packages/shared/src/hooks/useSetCrew.ts` | Who else picked a set and the crew notes on it, limited to the open crew and without blocked members. | `packages/web/src/components/features/useDetailPanelData.ts` |
+| `ensureSetFestivalLoaded` | `packages/shared/src/services/setFestival.ts` | Finds the festival of a linked set and selects it unless it is fully loaded. The caller passes the select. | `packages/web/src/routes/set.tsx` |
 | `buildPickConflicts / buildCrewSplits` | `packages/shared/src/utils/pickConflicts.ts:114` | Groups overlapping picks and finds tight changes; crew version lists who splits up. | `packages/web/src/components/features/PickConflicts.tsx:11` |
 | `overlappingClashes` | `lib/helpers/pick-clashes.ts:22` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts:251` |
 | `stageOverlapWarnings` | `lib/helpers/validation.ts:292` | Messages for sets that overlap on one stage when a festival is saved. | `lib/helpers/validation.ts:292` |
+| `setSearchMatcher / setMatchesSearch` | `packages/shared/src/utils/setSearch.ts` | Artist, B2B and stage search for sets. Build setSearchMatcher once to filter a list; setMatchesSearch tests a single set. | `packages/shared/src/utils/scheduleFilters.ts` |
 | `PRIORITY_WEIGHT / PRIORITY_RANK` | `packages/shared/src/utils/crewNudges.ts:30` | Numeric order must > want-to-see > maybe (3/2/1 weight, 0/1/2 rank). Also exported from constants/index.ts. Reuse these instead of a new table. | `packages/mobile/components/SetCardMobile.tsx:18` |
 | `PRIORITY_SYMBOLS` | `packages/shared/src/constants/config.ts:14` | The one icon key, long and short label and colour token per priority. | `packages/web/src/components/features/SetCard.tsx` |
 | `PRIORITY_LABEL / PRIORITY_OPTIONS / PRIORITY_LABELS` | `packages/shared/src/constants/config.ts:28` | Short label, ordered option list with sort, and full labels. | `packages/mobile/app/friend-picks.tsx` |
@@ -231,10 +237,12 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 ## Keep a backend copy of a shared rule in sync
 
+Import the shared file by relative path when its own imports are type-only or relative (`lib/lineup.ts`, `lib/time-zone.ts`). Keep a copy only when that is not possible.
+
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `parity tests` | `tests/time-zone.test.ts` | Pattern: import the shared file by relative path via tsx register and compare outputs (also tests/ics-parity.test.ts, tests/constants-parity.test.ts, tests/invite-copy-parity.test.ts). | `tests/time-zone.test.ts` |
-| `coverLineup / lineupNameKey / entryDayIndex` | `packages/shared/src/utils/lineupCover.ts:68` | Client cover rule; backend copy in lib/lineup.ts:197 shares tests/fixtures/lineup-cover.json. | `lib/lineup.ts:229` |
+| `parity tests` | `tests/ics-parity.test.ts` | Pattern: import the shared file by relative path via tsx register and compare outputs (also tests/constants-parity.test.ts, tests/invite-copy-parity.test.ts). | `tests/ics-parity.test.ts` |
+| `coverLineup / lineupNameKey / planInterestConversion` | `packages/shared/src/utils/lineupCover.ts` | Lineup name keys and cover rule (conversion rule in `guestPicks.ts`). The server imports them through `lib/lineup.ts`. | `lib/festival-page.ts` |
 
 ## Add a web route or screen
 
@@ -340,6 +348,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `sanitizeAmountInput / parseHomeBaseTime` | `packages/shared/src/utils/expenseView.ts:25` | Input sanitising and validation for money and clock text fields. parseHomeBaseTime is in lib/homeBaseTime.ts. | `packages/mobile/components/CrewHomeBase.tsx:57` |
 | `Sheet pattern (to be BottomSheet)` | `packages/mobile/components/FestivalChoiceSheet.tsx` | The reference bottom sheet: Modal slide, shade[9] backdrop, paddingBottom spacing[5]+insets.bottom. Copy this shape until a shared BottomSheet exists. Prefer `SheetShell` (`packages/mobile/components/SheetShell.tsx`): scrim, grabber as the one named Close, safe-area padding and the toast host; the OfflineBanner review sheet uses it. | `packages/mobile/components/FestivalChoiceSheet.tsx` |
 | `FadeScrollRow / EndFade / useScrollMore` | `packages/mobile/components/EndFade.tsx` | Horizontal ScrollView with a fade and chevron on each side with hidden content. Use EndFade with useScrollMore when the row needs its own ScrollView ref. | `packages/mobile/components/schedule/ScheduleControls.tsx` |
+| `StageChips` | `packages/mobile/components/schedule/StageChips.tsx` | "All stages" plus one filter chip per stage, with the selection haptic. Put it inside a FadeScrollRow. | `packages/mobile/app/grid.tsx` |
 | `ConfirmDialog` | `packages/mobile/components/admin/ConfirmDialog.tsx` | Centred confirm or cancel dialog on core Modal, with a sibling backdrop for a11y. | `packages/mobile/app/admin/users.tsx:507` |
 | `useReauthPrompt / ReauthDialog` | `packages/mobile/components/admin/ReauthDialog.tsx` | Re-authentication prompt. useReauthPrompt() returns ask() and a reauthDialog node to render once. | `packages/mobile/components/AccountDangerSection.tsx:66` |
 

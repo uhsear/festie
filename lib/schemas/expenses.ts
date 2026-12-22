@@ -4,9 +4,8 @@
 import { z } from 'zod';
 
 // ── Expense schemas ─────────────────────────────────────────────
-// Keep in sync with CREW_CURRENCIES in packages/shared/src/constants/config.ts
-// (the backend cannot import @festie/shared, see lib/time-zone.ts). USD is the
-// only currency for new writes (FND-082); crews that already store another
+// Keep in sync with CREW_CURRENCIES in packages/shared/src/constants/config.ts.
+// USD is the only currency for new writes (FND-082); crews that already store another
 // code keep it, and every read path still accepts any string.
 export const CREW_CURRENCIES = ['USD'] as const;
 

@@ -157,6 +157,7 @@ export default function TimelineScreen() {
   const setActiveGenres = useFestivalStore((s) => s.setActiveGenres);
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
+  const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
   const scheduleView = useFestivalStore((s) => s.scheduleView);
   const setScheduleView = useFestivalStore((s) => s.setScheduleView);
   const hiddenDays = useFestivalStore((s) => s.hiddenDays);
@@ -488,9 +489,6 @@ export default function TimelineScreen() {
   const timesOff = timeBounds !== null && gridTimesOff(timeBounds.totalSlots);
   const hasTimeline = timeBounds !== null && visibleStages.length > 0 && !timesOff;
 
-  // Stage chips are tap-to-show-only, the same model as web (shared toggleStageFilter).
-  const allStageIds = useMemo(() => stages.map((st) => st.id), [stages]);
-
   const handlePickChange = useCallback(
     (setId: string, priority: Priority | null) => {
       if (!currentFestival) return;
@@ -513,12 +511,8 @@ export default function TimelineScreen() {
   const viewAs = useViewAs();
   const clearAllFilters = useCallback(() => {
     haptics.select();
-    setSearchQuery('');
-    setOnlyMine(false);
-    setActiveStages([]);
-    setActiveGenres([]);
-    viewAs.clear();
-  }, [haptics, setSearchQuery, setOnlyMine, setActiveStages, setActiveGenres, viewAs]);
+    clearScheduleFilters();
+  }, [haptics, clearScheduleFilters]);
 
   // Cards scroll tracking: reveal the scroll-to-top FAB once the user is well
   // past the fold. Guarded so the setState only fires on an actual transition.
@@ -730,15 +724,7 @@ export default function TimelineScreen() {
         message={searchCopy.message}
         action={
           searchHidden
-            ? {
-                label: searchCopy.actionLabel,
-                onPress: () => {
-                  setOnlyMine(false);
-                  setActiveStages([]);
-                  setActiveGenres([]);
-                  viewAs.clear();
-                },
-              }
+            ? { label: searchCopy.actionLabel, onPress: () => clearScheduleFilters({ keepSearch: true }) }
             : { label: searchCopy.actionLabel, onPress: () => setSearchQuery('') }
         }
       />
@@ -876,9 +862,9 @@ export default function TimelineScreen() {
   const filtersActive = mineActive || stageFilterActive || genreFilterActive;
   const searchOpen = showSearch || searchQuery.length > 0;
   const filtersOpen = showFilters || filtersActive;
-  // Any narrowing in effect (search OR my-picks OR a stage subset) — gates the
-  // results-summary + Clear-all chip.
-  const anyFilterActive = searchQuery.trim() !== '' || filtersActive || viewAs.target !== null;
+  // Any narrowing in effect ('day' means none) — gates the results-summary +
+  // Clear-all chip.
+  const anyFilterActive = emptyReason !== 'day';
 
   // Schedule controls (Now & Next, phase actions, search, day + stage filters).
   // In Cards view these ride in the FlatList's ListHeaderComponent so the WHOLE
@@ -891,7 +877,6 @@ export default function TimelineScreen() {
     <ScheduleControls
       activeGenres={activeGenres}
       activeStages={activeStages}
-      allStageIds={allStageIds}
       anyFilterActive={anyFilterActive}
       canFilterMine={canFilterMine}
       clearAllFilters={clearAllFilters}

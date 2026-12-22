@@ -15,7 +15,9 @@
 
 import { isLeader } from './process-role.js';
 import { appLink } from './notifications/links.js';
-import { FESTIVAL_DAY_START_HOUR, formatClock12, zonedWallTimeToMs } from './time-zone.js';
+import { formatClock12 } from './time-zone.js';
+import { resolveFestivalTimeZone } from '../packages/shared/src/utils/festivalTime';
+import { getSetTimeBounds } from '../packages/shared/src/utils/setStatus';
 
 // Sends in flight at once. Each is a few short queries plus the provider call, so this stays at PG_POOL_MAX (20).
 const REMINDER_SEND_CONCURRENCY = 20;
@@ -51,8 +53,8 @@ function mergeMustSeeLeads(
   return { ...mustSeeMap, ...reminders };
 }
 
-// Mirrors reminderTitle in packages/mobile/hooks/useLocalReminders.ts (the backend cannot import
-// @festie/shared); tests/reminder-title-parity.test.ts guards drift.
+// Mirrors reminderTitle in packages/mobile/hooks/useLocalReminders.ts (the server does not import
+// from packages/mobile); tests/reminder-title-parity.test.ts guards drift.
 function reminderPushTitle(artistName: string, minutesBefore: number): string {
   if (minutesBefore <= 0) return `${artistName} starts now`;
   return `${artistName} in ${minutesBefore === 60 ? '1 hour' : `${minutesBefore} min`}`;
@@ -108,8 +110,7 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
    * `timeZone` (optional IANA id): when supplied the wall-clock is anchored in
    * the FESTIVAL's zone (DST-correct, absolute epoch-ms) so reminders fire at the
    * right real-world instant for attendees whose device is in another zone. When
-   * absent — or invalid — falls back to the bare local parse (the exact prior
-   * behavior), so zone-less festivals are unchanged.
+   * absent or invalid, the wall-clock is read in the server's local time.
    *
    * A start before 06:00 belongs to the previous logical day, so it lands on the
    * next calendar day after `dayDate`.
@@ -119,20 +120,9 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
     const dateStr = typeof dayDate === 'object' ? dayDate.toISOString().slice(0, 10) : String(dayDate).slice(0, 10);
     const [h, m] = startTime.split(':').map(Number);
     if (isNaN(h) || isNaN(m)) return null;
-    const dayShift = h < FESTIVAL_DAY_START_HOUR ? 1 : 0;
-
-    if (timeZone) {
-      // Anchor the wall-clock in the festival's zone (absolute epoch-ms).
-      const [y, mo, d] = dateStr.split('-').map(Number);
-      const ms = zonedWallTimeToMs(y, mo, d + dayShift, h, m, timeZone);
-      if (!isNaN(ms)) return ms;
-      // Invalid zone → fall through to the bare-local parse below.
-    }
-
-    const dt = new Date(`${dateStr}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`);
-    if (isNaN(dt.getTime())) return null;
-    if (dayShift) dt.setDate(dt.getDate() + 1);
-    return dt.getTime();
+    // Pass the parsed numbers: shared throws on the empty part that Number() reads as 0 (':30').
+    const set = { startTime: `${h}:${m}`, endTime: '', date: dateStr };
+    return getSetTimeBounds(set, [], resolveFestivalTimeZone({ timeZone }))?.startMs ?? null;
   }
 
   async function processProfileReminders(

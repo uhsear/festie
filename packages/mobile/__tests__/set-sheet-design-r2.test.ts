@@ -5,9 +5,9 @@ describe('set sheet design sweep round 2', () => {
   const src = read('app/set/[setId].tsx');
 
   it('offers a retry for a non-404 resolve failure and keeps "not found" for 404', () => {
-    expect(src).toContain('setResolveError(true)');
-    expect(src).toContain("kind === 'error'");
-    expect(src).toContain('resolveOffline || resolveError');
+    expect(src).toContain('setResolveFailure(classifySetLinkError(err))');
+    expect(src).toContain("setResolveFailure('gone')");
+    expect(src).toContain("if (resolveFailure !== 'gone')");
     expect(src).toContain('message={SET_SHEET_COPY.setLink.gone.message}');
     expect(src).not.toContain("This set isn't loaded");
   });

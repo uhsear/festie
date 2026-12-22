@@ -16,7 +16,7 @@ function renderCell(
   id: string,
   topSlot: number,
   spanSlots: number,
-  myPick: 'want-to-see' | null = null,
+  myPick: 'must' | 'want-to-see' | null = null,
   extra: { clash?: ClashMark; compact?: boolean; tabbable?: boolean; canPick?: boolean; crew?: GridCrewAvatars; columnIndex?: number } = {},
 ) {
   const onNavKey = vi.fn();
@@ -128,6 +128,13 @@ describe('TimelineGridCell block placement', () => {
     const btn = el.querySelector<HTMLElement>('button[aria-pressed="true"]')!;
     expect(btn.className).toContain('--text-on-light-accent');
     expect(btn.getAttribute('aria-label')).not.toContain('(selected)');
+  });
+
+  it('draws an active must pick button as a coral outline, never a coral fill', () => {
+    const must = renderCell('a', 0, 4, 'must').querySelector('.tl-pick-row button[aria-pressed="true"]')!;
+    expect(must.className).toContain('border-priority-must');
+    expect(must.className).not.toContain('bg-[var(--color-accent-coral');
+    expect(must.querySelector('svg')?.getAttribute('class')).toContain('text-priority-must');
   });
 
   it('names each pick button after its set, so a screen reader can tell them apart', () => {

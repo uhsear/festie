@@ -65,7 +65,9 @@
       "terser": ">=5.51.3",
       "css-what": "^8.1.0",
       "glob@14": "^14.0.6",
-      "minimatch@11": "^11.0.10"
+      "minimatch@11": "^11.0.10",
+      "http-cache-semantics": "^4.3.0",
+      "plist": "^5.0.1"
     }
   },
   "devDependencies": {

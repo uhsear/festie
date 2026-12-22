@@ -29,10 +29,21 @@ describe('colour roles (DP-29)', () => {
   });
 
   it('live sites read the live group, not coral', () => {
-    for (const file of ['components/LiveBadge.tsx', 'components/LiveDot.tsx', 'components/NowNextStrip.tsx']) {
+    for (const file of ['components/LiveBadge.tsx', 'components/LiveDot.tsx', 'components/NowNextStrip.tsx', 'components/SetCardMobile.tsx']) {
       expect(read(file), file).not.toContain('accent.coral');
     }
     expect(read('components/LiveBadge.tsx')).toContain('colors.live.fill');
+    expect(read('components/SetCardMobile.tsx')).toMatch(/cardLive: \{[^}]*colors\.live\.fill/);
+  });
+
+  it('the timeline next-pick countdown is not coral', () => {
+    expect(read('components/TimelineView.tsx')).not.toContain('accent.coral');
+  });
+
+  it('an active must pick on a TBA card is an outline, not a fill', () => {
+    const src = read('components/TBASection.tsx');
+    expect(src).toContain('active && { borderColor: accent }');
+    expect(src).toContain('active && !outline && { backgroundColor: accent }');
   });
 
   it('the posters read the shared priority map', () => {

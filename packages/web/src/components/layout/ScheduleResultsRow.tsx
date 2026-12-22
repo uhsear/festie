@@ -2,7 +2,7 @@ import { useLocation } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival, useViewAs } from '@festie/shared/hooks';
 import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
-import { hasAnyPickOrMark, isStageFilterActive, scheduleResultsSummary } from '@festie/shared/utils';
+import { hasAnyPickOrMark, isStageFilterActive, scheduleEmptyReason, scheduleResultsSummary } from '@festie/shared/utils';
 import { useNow } from '../../hooks/useSetStatus';
 import { cn } from '../../lib/utils';
 
@@ -16,25 +16,31 @@ export default function ScheduleResultsRow() {
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const picks = useFestivalStore((s) => s.currentProfile?.picks);
   const marks = useFestivalStore((s) => s.currentProfile?.interests);
-  const setSearchQuery = useFestivalStore((s) => s.setSearchQuery);
-  const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
-  const setActiveStages = useFestivalStore((s) => s.setActiveStages);
-  const setActiveGenres = useFestivalStore((s) => s.setActiveGenres);
+  const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
   const { getFilteredSets } = useFestival();
-  const { target, clear } = useViewAs();
+  const { target } = useViewAs();
   // Cards also lists the acts with no set yet, each as a set card, so the count includes them.
   const entryCards = useUnscheduledCards(useAnnouncedLineup(useNow()));
 
-  const mineActive = onlyMine && hasAnyPickOrMark(picks, marks);
+  const hasAnyPick = hasAnyPickOrMark(picks, marks);
   const stageActive = isStageFilterActive(activeStages, stages.length);
-  if (searchQuery.trim() === '' && !mineActive && !stageActive && activeGenres.length === 0 && !target) return null;
+  const reason = scheduleEmptyReason({
+    query: searchQuery,
+    onlyMine,
+    hasAnyPick,
+    stageFilterActive: stageActive,
+    genreFilterActive: activeGenres.length > 0,
+    viewAsName: target?.name,
+  });
+  // 'day' means no filter narrows the list.
+  if (reason === 'day') return null;
 
   const sets = getFilteredSets();
   const timedView = pathname === '/timeline' || pathname === '/grid';
   const tbaCount = timedView ? sets.filter((s) => !s.startTime || !s.endTime).length : undefined;
   const summary = scheduleResultsSummary({
     count: sets.length + (timedView ? 0 : entryCards.length),
-    onlyMine: mineActive,
+    onlyMine: onlyMine && hasAnyPick,
     activeStageCount: stageActive ? activeStages.length : 0,
     activeGenreCount: activeGenres.length,
     tbaCount,
@@ -47,13 +53,7 @@ export default function ScheduleResultsRow() {
       <button
         type="button"
         aria-label="Clear all filters"
-        onClick={() => {
-          setSearchQuery('');
-          setOnlyMine(false);
-          setActiveStages([]);
-          setActiveGenres([]);
-          clear();
-        }}
+        onClick={() => clearScheduleFilters()}
         className={cn(
           'min-h-[44px] px-2 cursor-pointer font-semibold text-accent-aqua',
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',

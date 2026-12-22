@@ -40,6 +40,10 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
 
   // ── Cache invalidation bus ─────────────────────────────────────────
   let _festivalMapCache: Map<any, any> | null = null;
+  // The cached map as a string, kept from the last compare; null until a refresh compares, and whenever the map
+  // is dropped. It describes the map as built, so nothing may mutate a cached record: the next refresh would
+  // not see the difference and would keep the mutated map until the next write.
+  let _festivalMapJson: string | null = null;
 
   const cacheBus = redis ? createCacheInvalidationBus(redis, {
     log,
@@ -51,6 +55,7 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
     onInvalidateFestivals() {
       _festivalDataVersion += 1;
       _festivalMapCache = null;
+      _festivalMapJson = null;
       log.debug('cache-bus: festival cache invalidated by peer worker');
     },
   }) : null;
@@ -144,8 +149,7 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
   // started before an invalidation is never shared with a caller after it, because the data may predate the write.
   let _festivalRebuild: { version: number; promise: Promise<Map<any, any>> } | null = null;
 
-  const sameFestivals = (a: Map<any, any>, b: Map<any, any>) =>
-    JSON.stringify([...a.values()]) === JSON.stringify([...b.values()]);
+  const serialiseFestivals = (map: Map<any, any>) => JSON.stringify([...map.values()]);
 
   async function buildFestivalMap(version: number) {
     const festivals = await getFestivals();
@@ -155,11 +159,17 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
     if (version !== _festivalDataVersion) return built;
     // Unchanged data keeps the old Map object: routes/festival-reads.ts compares the Map by identity and
     // would otherwise rebuild its list on the first request after every refresh.
-    if (_festivalMapCache && _festivalMapCacheVersion === version && sameFestivals(_festivalMapCache, built)) {
-      _festivalMapCacheAt = Date.now();
-      return _festivalMapCache;
+    let builtJson: string | null = null;
+    if (_festivalMapCache && _festivalMapCacheVersion === version) {
+      builtJson = serialiseFestivals(built);
+      _festivalMapJson ??= serialiseFestivals(_festivalMapCache);
+      if (_festivalMapJson === builtJson) {
+        _festivalMapCacheAt = Date.now();
+        return _festivalMapCache;
+      }
     }
     _festivalMapCache = built;
+    _festivalMapJson = builtJson;
     _festivalMapCacheVersion = version;
     _festivalMapCacheAt = Date.now();
     return built;
@@ -203,6 +213,7 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
   function invalidateFestivalCache() {
     _festivalDataVersion += 1;
     _festivalMapCache = null;
+    _festivalMapJson = null;
     if (cacheBus) cacheBus.publishFestivalInvalidation();
   }
 

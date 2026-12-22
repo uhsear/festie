@@ -56,3 +56,24 @@ describe('useDetailPanelData whoTitle', () => {
     expect(result.current.whoTitle).toBe('5 going');
   });
 });
+
+describe('useDetailPanelData conflicts', () => {
+  const overlapping = { ...set, id: 'set-2', artist: 'Beta', startTime: '10:30', endTime: '11:30' } as FestivalSet;
+  const picks: Profile['picks'] = { 'set-1': 'must', 'set-2': 'maybe' };
+
+  beforeEach(() => {
+    useFestivalStore.setState({ currentFestivalId: 'f1', allProfiles: [], sets: [set, overlapping], guestPicks: {} });
+  });
+
+  it('lists the other picked sets that overlap this one', () => {
+    useFestivalStore.setState({ currentProfile: { ...me, picks } });
+    const { result } = renderHook(() => useDetailPanelData(set));
+    expect(result.current.conflicts.map((s) => s.id)).toEqual(['set-2']);
+  });
+
+  it('lists none for a guest, whose picks live on the device', () => {
+    useFestivalStore.setState({ currentProfile: null, guestPicks: { f1: picks } });
+    const { result } = renderHook(() => useDetailPanelData(set));
+    expect(result.current.conflicts).toEqual([]);
+  });
+});

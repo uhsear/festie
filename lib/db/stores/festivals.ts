@@ -829,6 +829,7 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
         }
         const prepared = await options.beforeChildren?.(client, fields);
         const days = prepared?.days ?? fields.days;
+        const children = collectFestivalChildren(festivalId, { stages: fields.stages, days });
         if (prepared?.lineup !== undefined) {
           await client.query('UPDATE festivals SET lineup = $2::jsonb WHERE id = $1', [
             festivalId,
@@ -840,21 +841,11 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
         // CASCADE, so deleting a stage row would delete (or, with picks, fail on) its sets.
         const stageIds: string[] = (fields.stages || []).map((stage) => stage.id);
         if (fields.stages !== undefined) {
-          const stageRows = (fields.stages || []).map((stage, sortOrder) => [
-            festivalId,
-            stage.id,
-            stage.name,
-            stage.color,
-            sortOrder,
-            stage.latitude ?? null,
-            stage.longitude ?? null,
-          ]);
-          await upsertStagesBatch(client, stageRows);
+          await upsertStagesBatch(client, children.stageRows);
         }
 
         // Update days and sets if provided (batch insert with pick/rating preservation)
         if (days !== undefined) {
-          const children = collectFestivalChildren(festivalId, { days });
           await replaceChildRows(client, festivalId, children);
         }
 

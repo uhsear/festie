@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { CrewDayOf } from '@festie/shared/hooks';
 
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
@@ -9,15 +9,9 @@ vi.mock('@tanstack/react-router', () => ({
 
 let state: Record<string, unknown> = {};
 let authUser: { id: string } | null = null;
-let balances: Array<{ userId: string; username: string; balance: number }> = [];
-const mockLoadExpenses = vi.fn().mockResolvedValue(undefined);
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (selector: (s: Record<string, unknown>) => unknown) => selector(state),
   useAuthStore: (selector: (s: { user: unknown }) => unknown) => selector({ user: authUser }),
-  useCrewStore: Object.assign(
-    (selector: (s: Record<string, unknown>) => unknown) => selector({ expenseBalances: balances }),
-    { getState: () => ({ loadExpenses: mockLoadExpenses }) },
-  ),
 }));
 vi.mock('../components/crew/ReformCrewButton', () => ({ default: () => <div data-testid="reform-crew" /> }));
 vi.mock('@festie/shared/stores/uiStore', () => ({
@@ -25,9 +19,13 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
 }));
 
 let crewDayOf: CrewDayOf = { crew: null, whereabouts: [], meet: null, crewStatus: 'ready', retryCrews: vi.fn() };
+// When each state applies is tested in shared useDayOf.test.ts.
+let wrapUp: { balance: number | null; balanceLoad: 'loading' | 'failed' | 'ready' } = { balance: null, balanceLoad: 'loading' };
+const mockWrapUpBalance = vi.fn((..._args: unknown[]) => wrapUp);
 vi.mock('@festie/shared/hooks', () => ({
   useFestival: () => ({ getStageName: () => 'Main Stage', getStageColor: () => '#112233' }),
   useCrewDayOf: () => crewDayOf,
+  useWrapUpBalance: (...args: unknown[]) => mockWrapUpBalance(...args),
   useCrewPickLine: () => () => null,
 }));
 
@@ -88,7 +86,7 @@ describe('FestivalModeView (Now surface)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-06-12T17:30:00Z'));
     crewDayOf = { crew: null, whereabouts: [], meet: null, crewStatus: 'ready', retryCrews: vi.fn() };
-    balances = [];
+    wrapUp = { balance: null, balanceLoad: 'loading' };
   });
   afterEach(() => vi.useRealTimers());
 
@@ -253,7 +251,7 @@ describe('FestivalModeView (Now surface)', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find' } });
   });
 
-  it('after the festival: swaps the crew list for a wrap-up with the balance and Settle up', async () => {
+  it('after the festival: swaps the crew list for a wrap-up with the balance and Settle up', () => {
     vi.setSystemTime(new Date('2026-06-14T12:00:00Z'));
     setup({ user: true, picks: { s1: 'must' } });
     crewDayOf = {
@@ -263,14 +261,13 @@ describe('FestivalModeView (Now surface)', () => {
       crewStatus: 'ready',
       retryCrews: vi.fn(),
     };
-    balances = [{ userId: 'me', username: 'me', balance: -24 }];
+    wrapUp = { balance: -24, balanceLoad: 'ready' };
     render(<FestivalModeView />);
-    await act(async () => {});
     expect(screen.getByText('Crew Wrap with Night Owls')).toBeInTheDocument();
     expect(screen.getByText('You owe $24.00')).toBeInTheDocument();
     expect(screen.queryByTestId('fm-crew')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fm-meet')).not.toBeInTheDocument();
-    expect(mockLoadExpenses).toHaveBeenCalledWith('c1');
+    expect(mockWrapUpBalance).toHaveBeenLastCalledWith('c1', true, 'me');
     fireEvent.click(screen.getByRole('button', { name: 'Settle up' }));
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'money' } });
   });
@@ -288,24 +285,21 @@ describe('FestivalModeView (Now surface)', () => {
       };
     };
 
-    it('does not claim "all settled up" while the balances are still loading', async () => {
+    it('does not claim "all settled up" while the balances are still loading', () => {
       wrapUpSetup();
-      let resolve!: () => void;
-      mockLoadExpenses.mockReturnValueOnce(new Promise<void>((r) => (resolve = r)));
-      render(<FestivalModeView />);
+      const { rerender } = render(<FestivalModeView />);
       expect(screen.getByText('Checking your balance')).toBeInTheDocument();
       expect(screen.queryByText("You're all settled up")).toBeNull();
       expect(screen.getByRole('button', { name: 'See expenses' })).toBeInTheDocument();
-      resolve();
-      await act(async () => {});
+      wrapUp = { balance: 0, balanceLoad: 'ready' };
+      rerender(<FestivalModeView />);
       expect(screen.getByText("You're all settled up")).toBeInTheDocument();
     });
 
-    it('says the balance could not load when the fetch fails', async () => {
+    it('says the balance could not load when the fetch fails', () => {
       wrapUpSetup();
-      mockLoadExpenses.mockRejectedValueOnce(new Error('offline'));
+      wrapUp = { balance: null, balanceLoad: 'failed' };
       render(<FestivalModeView />);
-      await act(async () => {});
       expect(screen.getByText("Couldn't load your balance. Open expenses to check.")).toBeInTheDocument();
       expect(screen.queryByText("You're all settled up")).toBeNull();
     });

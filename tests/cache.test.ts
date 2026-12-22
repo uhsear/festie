@@ -321,6 +321,56 @@ describe('cache: festival map rebuilds', () => {
     assert.equal(src.reads, 2, 'the refresh restarted the TTL');
   });
 
+  it('serialises only the new build on a refresh after the first compare', async () => {
+    mock.timers.enable({ apis: ['Date'], now: 0 });
+    const src = makeGatedStores();
+    let serialised = 0;
+    src.setRows([{ id: 'f1', name: 'v1', toJSON() { serialised += 1; return { id: this.id, name: this.name }; } }]);
+    const cache = createCacheHelpers({ stores: src.stores, redis: null, log: noopLog });
+    const first = await cache.getFestivalMap();
+    const refresh = async () => {
+      mock.timers.tick(TTL_MS + 1);
+      await cache.getFestivalMap();
+      await new Promise((resolve) => setImmediate(resolve));
+      return cache.getFestivalMap();
+    };
+    assert.equal(await refresh(), first);
+    assert.equal(serialised, 2, 'the first compare has no kept string');
+    assert.equal(await refresh(), first);
+    assert.equal(await refresh(), first);
+    assert.equal(serialised, 4);
+  });
+
+  for (const via of ['a local write', 'a peer worker']) {
+    it(`compares with the map built after an invalidation by ${via}, not the one before it`, async () => {
+      mock.timers.enable({ apis: ['Date'], now: 0 });
+      let onMessage: ((channel: string, message: string) => void) | undefined;
+      const redis = {
+        duplicate: () => ({ on: (_event: string, handler: any) => { onMessage = handler; }, subscribe() {} }),
+        publish: async () => 1,
+      };
+      const src = makeGatedStores();
+      const cache = createCacheHelpers({ stores: src.stores, redis, log: noopLog });
+      const refresh = async () => {
+        mock.timers.tick(TTL_MS + 1);
+        await cache.getFestivalMap();
+        await new Promise((resolve) => setImmediate(resolve));
+        return cache.getFestivalMap();
+      };
+      await cache.getFestivalMap();
+      await refresh();
+      src.setRows([{ id: 'f1', name: 'v2' }]);
+      if (via === 'a local write') cache.invalidateFestivalCache();
+      else onMessage?.('cache:invalidate:festivals', '1');
+      const second = await cache.getFestivalMap();
+      assert.equal(await refresh(), second, 'unchanged data keeps the new map');
+      src.setRows([{ id: 'f1', name: 'v1' }]);
+      assert.equal((await refresh()).get('f1').name, 'v1', 'a return to the old data is seen as a change');
+      src.setRows([{ id: 'f1', name: 'v3' }]);
+      assert.equal((await refresh()).get('f1').name, 'v3');
+    });
+  }
+
   it('rebuilds in line when the map is older than the stale grace', async () => {
     mock.timers.enable({ apis: ['Date'], now: 0 });
     const src = makeGatedStores();
