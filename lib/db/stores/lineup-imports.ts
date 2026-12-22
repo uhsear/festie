@@ -3,8 +3,8 @@
 
 /**
  * Lineup import records: commit an import plan, list import history, undo the newest import.
- * Each import keeps the ids it created and the before/after values of the sets it changed,
- * because the festival editor save rewrites every festival_sets row.
+ * Each import keeps the ids it created, the values it wrote to new sets and the before/after values of the
+ * sets it changed, because the festival editor save rewrites every festival_sets row.
  */
 
 import crypto from 'crypto';
@@ -366,9 +366,48 @@ async function removeConversionPicks(client: any, festivalId: string, setIds: st
   return changedProfileIds;
 }
 
-/** Deletes the created sets nobody picked, noted, rated or set a reminder on. */
-async function removeCreatedSets(client: any, festivalId: string, setIds: string[], result: UndoResult) {
-  if (setIds.length === 0) return [];
+/** The stored rows of these sets, by set id, with the columns `isUntouched` compares. */
+async function readSets(client: any, festivalId: string, setIds: string[]): Promise<Map<string, any>> {
+  const { rows } = await client.query(
+    'SELECT id, stage_id, start_time, end_time, artist, artists, link_url, display_name, day_index FROM festival_sets WHERE id = ANY($1::text[]) AND festival_id = $2',
+    [setIds, festivalId],
+  );
+  return new Map(rows.map((row: any) => [row.id, row]));
+}
+
+/** True when nobody edited the set after the import wrote `after`. Without a dayIndex the day is not compared. */
+function isUntouched(cur: any, after: any, dayIndex?: number): boolean {
+  // An artist edit rewrites the flat name and link of every set that lists the artist. Those sets
+  // still list the same artist ids, so the rewrite is not a hand edit of the set.
+  const idsOf = (list: any) => (Array.isArray(list) ? list.map((a: any) => a?.id ?? '') : []);
+  const sameArtistIds = idsOf(cur.artists).length > 0 && idsOf(cur.artists).join() === idsOf(after.artists).join() && !idsOf(cur.artists).includes('');
+  // Records from before display names carry no displayName, so that column is not compared for them.
+  return (
+    sameText(cur.stage_id, after.stageId) &&
+    sameText(cur.start_time, after.startTime) &&
+    sameText(cur.end_time, after.endTime) &&
+    ((sameText(cur.artist, after.artist) && sameText(cur.link_url, after.linkUrl)) || sameArtistIds) &&
+    (after.displayName === undefined || sameText(cur.display_name, after.displayName)) &&
+    (dayIndex === undefined || cur.day_index === dayIndex)
+  );
+}
+
+/**
+ * Deletes the created sets nobody edited, picked, noted, rated or set a reminder on. `created` holds what the import
+ * wrote per set. An older import has no such items, so its edited sets cannot be told apart and are deleted.
+ */
+async function removeCreatedSets(client: any, festivalId: string, createdIds: string[], created: any[], result: UndoResult) {
+  if (createdIds.length === 0) return [];
+  const currentById = await readSets(client, festivalId, created.map((c) => c.id));
+  const edited = new Set<string>();
+  for (const c of created) {
+    const cur = currentById.get(c.id);
+    if (!cur || isUntouched(cur, c.after, c.dayIndex)) continue;
+    edited.add(c.id);
+    result.kept.push({ setId: c.id, artist: cur.artist, reason: 'edited' });
+  }
+  // An edited set stays, so its automatic picks stay too: leave it out before the picks are taken back.
+  const setIds = createdIds.filter((id) => !edited.has(id));
   const changedProfileIds = await removeConversionPicks(client, festivalId, setIds, result);
   const { rows } = await client.query(
     `
@@ -444,28 +483,15 @@ async function restoreUpdatedSets(
 ) {
   const restoredIds: string[] = [];
   const restores: SetWrite[] = [];
-  const { rows: currentRows } = await client.query(
-    'SELECT id, stage_id, start_time, end_time, artist, artists, link_url, display_name, day_index FROM festival_sets WHERE id = ANY($1::text[]) AND festival_id = $2',
-    [updated.map((u) => u.id), festivalId],
-  );
-  const currentById = new Map<string, any>(currentRows.map((row: any) => [row.id, row]));
+  const currentById = await readSets(client, festivalId, updated.map((u) => u.id));
+  const { rows: stageRows } = await client.query('SELECT id FROM festival_stages WHERE festival_id = $1', [festivalId]);
+  const stageIds = new Set<string>(stageRows.map((row: any) => row.id));
   for (const u of updated) {
     const cur = currentById.get(u.id);
     const move: DayMove | undefined = u.dayMove;
-    // An artist edit rewrites the flat name and link of every set that lists the artist. Those sets
-    // still list the same artist ids, so the rewrite is not a hand edit of the set.
-    const idsOf = (list: any) => (Array.isArray(list) ? list.map((a: any) => a?.id ?? '') : []);
-    const sameArtistIds = idsOf(cur?.artists).length > 0 && idsOf(cur?.artists).join() === idsOf(u.after.artists).join() && !idsOf(cur?.artists).includes('');
-    // Records from before display names carry no displayName, so that column is not compared for them.
-    const untouched =
-      cur &&
-      sameText(cur.stage_id, u.after.stageId) &&
-      sameText(cur.start_time, u.after.startTime) &&
-      sameText(cur.end_time, u.after.endTime) &&
-      ((sameText(cur.artist, u.after.artist) && sameText(cur.link_url, u.after.linkUrl)) || sameArtistIds) &&
-      (u.after.displayName === undefined || sameText(cur.display_name, u.after.displayName)) &&
-      (!move || cur.day_index === move.to);
-    if (!untouched || (move && !(await dayExists(client, festivalId, move.from)))) {
+    const untouched = cur && isUntouched(cur, u.after, move?.to);
+    // A set whose old stage or day was deleted has no place to go back to.
+    if (!untouched || !stageIds.has(u.before.stageId) || (move && !(await dayExists(client, festivalId, move.from)))) {
       result.kept.push({ setId: u.id, artist: cur?.artist ?? u.after.artist, reason: 'edited' });
       continue;
     }
@@ -708,8 +734,10 @@ export function createLineupImportsStore(pool: Pool, { festivals }: { festivals:
             writes.newStages.map((s) => s.id),
             writes.newDays.map((d) => d.dayIndex),
             // Announced entries share the column: an item with kind "entry" has before null for an added entry.
+            // An item with kind "created" holds what the import wrote to a new set, so undo can tell a later edit.
             JSON.stringify([
               ...writes.updates.map((u) => ({ id: u.setId, before: u.before, after: u.after, ...(u.dayMove ? { dayMove: u.dayMove } : {}) })),
+              ...writes.inserts.map(({ index: _index, id, dayIndex, ...after }) => ({ kind: 'created', id, before: null, after, dayIndex })),
               ...writes.announced.inserts.map((i) => ({ kind: 'entry', id: i.entry.id, before: null, after: i.entry })),
               ...writes.announced.updates.map((u) => ({ kind: 'entry', id: u.id, before: u.before, after: u.after })),
             ]),
@@ -874,8 +902,9 @@ export function createLineupImportsStore(pool: Pool, { festivals }: { festivals:
           kept: [],
         };
         const items: any[] = record.updated_sets || [];
-        const changedProfileIds = await removeCreatedSets(client, festivalId, record.created_set_ids, result);
-        await restoreUpdatedSets(client, festivalId, items.filter((i) => i.kind !== 'entry'), result, markContext(locked));
+        const created = items.filter((i) => i.kind === 'created');
+        const changedProfileIds = await removeCreatedSets(client, festivalId, record.created_set_ids, created, result);
+        await restoreUpdatedSets(client, festivalId, items.filter((i) => !i.kind), result, markContext(locked));
         await restoreAnnouncedEntries(client, festivalId, items.filter((i) => i.kind === 'entry'), result);
         await removeCreatedStagesAndDays(client, festivalId, record, result);
         await client.query('UPDATE lineup_imports SET undone_at = NOW(), undo_summary = $2 WHERE id = $1', [

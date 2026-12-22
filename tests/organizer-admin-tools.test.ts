@@ -129,6 +129,10 @@ describe('admin tools of the organizer platform', { skip }, () => {
   test('the review queue says what each held alert changes, and leaves out a set moved back', async () => {
     const { server, adminToken } = await boot();
     const slot = (startTime: string) => JSON.stringify({ dayKey: '2027-03-06', dayLabel: 'Saturday', startTime, endTime: null, stageId: 'm', stageName: 'Main' });
+    // The queue reads the current slot, so the moved set is on the schedule at its new time.
+    await o.sql(server, "INSERT INTO festival_stages (festival_id, id, name, color, sort_order) VALUES ('f-a-live', 'm', 'Main', '#ff3366', 0)");
+    await o.sql(server, "INSERT INTO festival_days (festival_id, day_index, label, date) VALUES ('f-a-live', 0, 'Saturday', '2027-03-06')");
+    await o.sql(server, "INSERT INTO festival_sets (id, festival_id, day_index, artist, stage_id, start_time, sort_order) VALUES ('s1', 'f-a-live', 0, 'Kai Wave', 'm', '21:00', 0)");
     await o.sql(
       server,
       `INSERT INTO festival_held_schedule_changes (festival_id, set_id, kind, artist, before_slot, after_slot, picker_ids)

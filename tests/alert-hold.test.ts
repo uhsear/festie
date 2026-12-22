@@ -16,7 +16,7 @@ import { Pool } from 'pg';
 import createFestivalsRoutes from '../routes/festivals.js';
 import createLineupImportRoute from '../routes/lineup-import.js';
 import { deliverScheduleAlert, isOrganizerRequest } from '../lib/alert-hold.js';
-import { createFestivalReviewStore, heldRowsToAlert } from '../lib/db/stores/festival-review.js';
+import { createFestivalReviewStore, heldRowsToAlert, reconcileHeldAlert } from '../lib/db/stores/festival-review.js';
 import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
 
 const pass = () => (req: any, _res: any, next: any) => {
@@ -405,6 +405,30 @@ describe('the gate itself', () => {
     assert.deepEqual([...rebuilt.interestedByEntry!], [['e1', ['u3']]]);
     assert.deepEqual((rebuilt.changes[2] as any).setIds, ['s9']);
   });
+
+  test('a held alert follows the festival as it is now', () => {
+    // Slots from jsonb do not keep the key order that the schedule diff builds.
+    const slot = (startTime: string | null) => ({ endTime: null, stageId: 'main', dayKey: '2026-06-05', dayLabel: 'Fri', stageName: 'Main', startTime });
+    const change = { kind: 'moved' as const, setId: 's1', artist: 'A', before: slot('20:00'), after: slot('21:00') };
+    const removed = { kind: 'removed' as const, setId: 's1', artist: 'A' };
+    const cancelled = { kind: 'entry_cancelled' as const, entryId: 'e1', artist: 'Mira' };
+    const held = (one: any) => ({ changes: [one], pickersBySet: new Map([['s1', ['u1']]]), interestedByEntry: new Map([['e1', ['u2']]]) });
+    const festival = (startTime: string | null) => ({
+      stages,
+      days: [{ label: 'Fri', date: '2026-06-05', sets: [{ id: 's1', artist: 'A', stageId: 'main', startTime, endTime: null }] }],
+    });
+    const now = (one: any, current: any) => reconcileHeldAlert(held(one), current)?.changes ?? null;
+
+    assert.deepEqual(now(change, festival('22:00')), [{ ...change, after: slot('22:00') }]);
+    assert.deepEqual(now(change, festival(null)), [{ ...change, after: slot(null) }], 'a cleared time reads as to be announced');
+    assert.equal(now(change, festival('20:00')), null, 'the set is back in its first slot');
+    assert.deepEqual(now(change, { id: 'f' }), [removed], 'the set is gone');
+    assert.deepEqual(now(removed, { id: 'f' }), [removed]);
+    assert.equal(now(removed, festival('20:00')), null, 'the set is back');
+    assert.deepEqual(now(cancelled, { lineup: [{ id: 'e1', status: 'cancelled' }] }), [cancelled]);
+    assert.deepEqual(now(cancelled, { lineup: [] }), [cancelled], 'a cancelled act that left the list is still off the lineup');
+    assert.equal(now(cancelled, { lineup: [{ id: 'e1', status: 'announced' }] }), null);
+  });
 });
 
 // ── the store, on a database ───────────────────────────────────────────────
@@ -433,7 +457,8 @@ describe('held changes in the database', { skip }, () => {
     await store.hold(festivalId, { changes: [moved('s1', '20:00', '21:00'), moved('s2', '20:00', '21:00')], pickersBySet: new Map([['s1', ['u1']], ['s2', ['u2']]]) });
     await store.hold(festivalId, { changes: [moved('s1', '21:00', '22:00'), moved('s2', '21:00', '20:00')], pickersBySet: new Map([['s1', ['u3']], ['s2', ['u2']]]) });
     const [queued] = await store.listHeld();
-    assert.deepEqual([queued.festivalId, queued.changes, queued.people, queued.organizationId], [festivalId, 2, 3, null]);
+    const pickers = new Set(queued.heldRows.flatMap((row: any) => row.picker_ids));
+    assert.deepEqual([queued.festivalId, queued.heldRows.length, pickers.size, queued.organizationId], [festivalId, 2, 3, null]);
 
     const { rows, alert } = await store.claimHeld(festivalId);
     assert.equal(rows, 2);

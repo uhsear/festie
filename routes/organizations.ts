@@ -12,6 +12,7 @@
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { CAP_REACHED } from '../lib/response.js';
+import { heldAlertPeople, heldQueueGroup, reconcileHeldAlert } from '../lib/db/stores/festival-review.js';
 import { OrganizationError } from '../lib/db/stores/organizations.js';
 import { sendOrganizationMemberEmail, sendOrganizationStatusEmail } from '../lib/email.js';
 
@@ -85,11 +86,14 @@ export default function createOrganizationsRoutes(deps: any) {
   router.get('/review-queue', rateLimit(60, 'admin-review-queue'), async (_req: any, res: any) => {
     try {
       setNoStore(res);
-      const [requests, held, recentEdits] = await Promise.all([
+      const [requests, heldGroups, recentEdits] = await Promise.all([
         stores.festivalReview.reviewQueue(),
         stores.festivalReview.listHeld(),
         stores.festivalReview.recentOrganizerEdits(),
       ]);
+      // One festival at a time, so a long queue does not take every pool connection.
+      const held = [];
+      for (const group of heldGroups) held.push(heldQueueGroup(group, await stores.festivals.getById(group.festivalId)));
       return sendSuccess(res, { requests, held, recentEdits });
     } catch (error) {
       return fail(res, error, 'load the review queue');
@@ -104,11 +108,13 @@ export default function createOrganizationsRoutes(deps: any) {
     async (req: any, res: any) => {
       try {
         const festivalId = req.festivalId;
-        const { rows, alert } = await stores.festivalReview.claimHeld(festivalId);
+        const { rows, alert: claimed } = await stores.festivalReview.claimHeld(festivalId);
         if (rows === 0) return sendError(res, 404, 'No alerts are held for this festival.', ErrorCodes.NOT_FOUND);
-        const people = new Set<string>([...(alert?.pickersBySet.values() ?? []), ...(alert?.interestedByEntry?.values() ?? [])].flat());
-        const festival = alert ? await stores.festivals.getById(festivalId) : null;
-        if (alert && festival) {
+        const festival = claimed ? await stores.festivals.getById(festivalId) : null;
+        const alert = reconcileHeldAlert(claimed, festival);
+        const released = alert?.changes.length ?? 0;
+        const people = alert ? heldAlertPeople(alert) : 0;
+        if (alert) {
           // The rows were deleted to claim them, so a send that failed as a whole puts them back for another try.
           const result = await emitter.scheduleChanged({ festival, ...alert });
           if (result?.ok === false) {
@@ -120,9 +126,9 @@ export default function createOrganizationsRoutes(deps: any) {
           action: AUDIT_ACTIONS.FESTIVAL_ALERT_RELEASED,
           targetType: 'festival',
           targetId: festivalId,
-          details: { held: rows, sent: festival && alert ? alert.changes.length : 0, people: festival ? people.size : 0 },
+          details: { held: rows, sent: released, people },
         });
-        return sendSuccess(res, { released: festival && alert ? alert.changes.length : 0, people: festival ? people.size : 0 });
+        return sendSuccess(res, { released, people });
       } catch (error) {
         return fail(res, error, 'send the held alerts');
       }
