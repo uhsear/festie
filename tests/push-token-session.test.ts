@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { after, afterEach, describe, test } from 'node:test';
 import { assert, DEFAULT_PASSWORD, Pool, TEST_DATABASE_URL, startServer, registerUser, loginUser } from './_integration-helpers';
 import createNotificationsStore from '../lib/db/stores/notifications';
@@ -27,7 +28,7 @@ const as = (server: TestServer, method: 'get' | 'post' | 'delete', path: string,
   server.request[method](`/api/v1${path}`).set('x-user-token', token);
 
 const enablePush = (server: TestServer, session: string, token: string, extra: object = {}) =>
-  as(server, 'post', '/notifications/token', session).send({ token, platform: 'android', ...extra });
+  as(server, 'post', '/notifications/token', session).send({ token, platform: 'android', linkSession: true, ...extra });
 
 async function reachable(userId: string): Promise<string[]> {
   const one = (await deviceTokens.listByUser(userId)).map((d: any) => d.token).sort();
@@ -35,8 +36,6 @@ async function reachable(userId: string): Promise<string[]> {
   assert.deepEqual(many, one, 'both send paths see the same phones');
   return one;
 }
-
-const unlink = (token: string) => pool.query('UPDATE device_tokens SET session_token = NULL WHERE token = $1', [token]);
 
 describe('Push tokens follow their session (DB)', { concurrency: 1 }, () => {
   const endings: Record<string, (server: TestServer, phone: any, laptop: any) => Promise<unknown>> = {
@@ -102,36 +101,85 @@ describe('Push tokens follow their session (DB)', { concurrency: 1 }, () => {
     assert.deepEqual(await reachable(phone.user.id), []);
   });
 
-  test('a token from before the link stays live until the user has no session, then stays dead', async () => {
+  test('a phone on an app that cannot register again at sign-in never loses its alerts for good', async () => {
     const server = await boot();
     const phone = await registerUser(server, 'alice');
-    const laptop = await loginUser(server, 'alice');
-    await enablePush(server, phone.token, PHONE).expect(200);
-    await unlink(PHONE);
-
-    await as(server, 'post', '/auth/change-password', laptop.token)
-      .send({ currentPassword: DEFAULT_PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD })
-      .expect(200);
-    assert.deepEqual(await reachable(phone.user.id), [PHONE], 'which phone it is cannot be told, so it keeps its alerts');
+    const bob = await registerUser(server, 'bob');
+    await enablePush(server, phone.token, PHONE, { linkSession: undefined }).expect(200);
 
     await createSessionsStore(pool, {}).deleteUserSessions(phone.user.id);
+    assert.deepEqual(await reachable(phone.user.id), [], 'signed out everywhere: silent');
+    await deviceTokens.deleteExpired();
+
+    const again = await loginUser(server, 'alice');
+    assert.deepEqual(await reachable(phone.user.id), [PHONE], 'its switch still shows on, so a sign-in wakes it');
+
+    await as(server, 'post', '/auth/logout', again.token).expect(200);
+    await enablePush(server, bob.token, PHONE).expect(200);
     assert.deepEqual(await reachable(phone.user.id), []);
-    await loginUser(server, 'alice', NEW_PASSWORD);
-    assert.deepEqual(await reachable(phone.user.id), [], 'a new sign-in does not wake it');
   });
 
-  test('registering again links an old token, and the cleanup removes only dead ones', async () => {
+  test('a phone that signs in again and registers gets its alerts back', async () => {
     const server = await boot();
     const phone = await registerUser(server, 'alice');
+    await enablePush(server, phone.token, PHONE).expect(200);
+    await createSessionsStore(pool, {}).deleteUserSessions(phone.user.id);
+    const again = await loginUser(server, 'alice');
+    assert.deepEqual(await reachable(phone.user.id), []);
+    await enablePush(server, again.token, PHONE).expect(200);
+    assert.deepEqual(await reachable(phone.user.id), [PHONE]);
+  });
+
+  test('a browser is always linked, and the cleanup removes only dead tokens', async () => {
+    const server = await boot();
+    const browser = await registerUser(server, 'alice');
     const laptop = await loginUser(server, 'alice');
-    await enablePush(server, phone.token, PHONE).expect(200);
-    await unlink(PHONE);
-    await enablePush(server, phone.token, PHONE).expect(200);
+    const browserPair = crypto.createECDH('prime256v1');
+    browserPair.generateKeys();
+    const subscription = JSON.stringify({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+      keys: { p256dh: browserPair.getPublicKey('base64url'), auth: crypto.randomBytes(16).toString('base64url') },
+    });
+    await as(server, 'post', '/notifications/token', browser.token)
+      .send({ token: subscription, platform: 'web' })
+      .expect(200);
     await enablePush(server, laptop.token, OTHER).expect(200);
-    await as(server, 'post', '/auth/logout', phone.token).expect(200);
+    await as(server, 'post', '/auth/logout', browser.token).expect(200);
 
     assert.equal(await deviceTokens.deleteExpired(), 1);
-    const { rows } = await pool.query('SELECT token FROM device_tokens WHERE user_id = $1', [phone.user.id]);
+    const { rows } = await pool.query('SELECT token FROM device_tokens WHERE user_id = $1', [browser.user.id]);
     assert.deepEqual(rows, [{ token: OTHER }]);
+  });
+
+  test('the store itself refuses to take a token from a live session of another user', async () => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    const bob = await registerUser(server, 'bob');
+    await enablePush(server, phone.token, PHONE).expect(200);
+    assert.equal(
+      await deviceTokens.register({ id: 'steal', userId: bob.user.id, token: PHONE, platform: 'android' }),
+      false,
+    );
+    assert.deepEqual(await reachable(phone.user.id), [PHONE]);
+  });
+
+  test('a password change that fails halfway still ends the old session', async () => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    await pool.query(
+      "CREATE FUNCTION test_refuse() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$ LANGUAGE plpgsql",
+    );
+    await pool.query(
+      'CREATE TRIGGER test_refuse BEFORE UPDATE ON refresh_tokens FOR EACH ROW EXECUTE FUNCTION test_refuse()',
+    );
+    try {
+      await as(server, 'post', '/auth/change-password', phone.token)
+        .send({ currentPassword: DEFAULT_PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD })
+        .expect(500);
+    } finally {
+      await pool.query('DROP TRIGGER test_refuse ON refresh_tokens');
+      await pool.query('DROP FUNCTION test_refuse()');
+    }
+    await as(server, 'get', '/auth/me', phone.token).expect(401);
   });
 });

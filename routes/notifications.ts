@@ -66,7 +66,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
   // effective cap by the worker count).
   router.post('/token', userAuth, rl(5, 'notif-token-reg'), validate(schemas.pushToken), async (req: any, res: any) => {
     try {
-      const { token, platform, deviceName, localRemindersFestivalId, localRemindersCoversUntil } = req.validatedBody;
+      const { token, platform, deviceName, localRemindersFestivalId, localRemindersCoversUntil, linkSession } = req.validatedBody;
       if (!token || typeof token !== 'string' || token.length < TOKEN_MIN_LENGTH || token.length > TOKEN_MAX_LENGTH) {
         return sendError(res, 400, 'Invalid push token', ErrorCodes.INVALID_INPUT);
       }
@@ -108,7 +108,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
       }
 
       const id = createOpaqueId('dtoken');
-      await stores.deviceTokens.register({
+      const registered = await stores.deviceTokens.register({
         id,
         userId: req.user.userId,
         token,
@@ -117,8 +117,9 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         localRemindersFestivalId: localRemindersFestivalId ?? null,
         localRemindersCoversUntil: localRemindersCoversUntil ?? null,
         localRemindersPresent: localRemindersFestivalId !== undefined,
-        sessionToken: hashSessionToken(req.userToken),
+        sessionToken: linkSession || cleanPlatform === 'web' ? hashSessionToken(req.userToken) : null,
       });
+      if (registered === false) return sendError(res, 400, 'Invalid push token', ErrorCodes.INVALID_INPUT);
       log.info('device token registered', { userId: req.user.userId, platform: cleanPlatform, ip: getRequestIp(req) });
       return sendSuccess(res, { success: true, id });
     } catch (error: any) {

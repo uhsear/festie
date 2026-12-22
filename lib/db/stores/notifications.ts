@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 
-// A push token is live only while the session that registered it exists. An unlinked row (written before
-// migration 134) stays live while its user has any session.
+// A push token is live only while the session that registered it exists. An unlinked row (an app that cannot
+// register again at sign-in, see migration 134) is live while its user has any session.
 const LIVE_SESSION = `EXISTS (
           SELECT 1 FROM user_sessions s
           WHERE s.user_id = device_tokens.user_id
@@ -10,11 +10,12 @@ const LIVE_SESSION = `EXISTS (
 
 export default function createNotificationsStore(pool: Pool, _utils: any) {
   const deviceTokens = {
+    /** False when a live session of another user holds the token; nothing is written then. */
     async register({ id, userId, token, platform, deviceName, localRemindersFestivalId, localRemindersCoversUntil, localRemindersPresent, sessionToken }: any) {
       const now = new Date().toISOString();
       const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 
-      await pool.query(
+      const result = await pool.query(
         `
         INSERT INTO device_tokens (id, user_id, token, platform, device_name, created_at, last_used_at, expires_at, local_reminders_festival_id, local_reminders_covers_until, session_token)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12)
@@ -27,6 +28,7 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
           session_token = EXCLUDED.session_token,
           local_reminders_festival_id = CASE WHEN $10 OR device_tokens.user_id <> EXCLUDED.user_id THEN EXCLUDED.local_reminders_festival_id ELSE device_tokens.local_reminders_festival_id END,
           local_reminders_covers_until = CASE WHEN $10 OR device_tokens.user_id <> EXCLUDED.user_id THEN EXCLUDED.local_reminders_covers_until ELSE device_tokens.local_reminders_covers_until END
+        WHERE device_tokens.user_id = EXCLUDED.user_id OR device_tokens.expires_at <= NOW() OR NOT ${LIVE_SESSION}
       `,
         [
           id,
@@ -43,6 +45,7 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
           sessionToken ?? null,
         ],
       );
+      return result.rowCount !== 0;
     },
 
     async getTokenOwner(token: string) {
@@ -97,7 +100,7 @@ export default function createNotificationsStore(pool: Pool, _utils: any) {
 
     async deleteExpired() {
       const result = await pool.query(
-        `DELETE FROM device_tokens WHERE expires_at < NOW() OR last_used_at < NOW() - INTERVAL '60 days' OR NOT ${LIVE_SESSION}`,
+        `DELETE FROM device_tokens WHERE expires_at < NOW() OR last_used_at < NOW() - INTERVAL '60 days' OR (session_token IS NOT NULL AND NOT ${LIVE_SESSION})`,
       );
       return result.rowCount ?? 0;
     },

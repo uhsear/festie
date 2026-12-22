@@ -167,10 +167,6 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
             [userId, exceptToken],
           )
         : await pool.query('DELETE FROM user_sessions WHERE user_id = $1 RETURNING token, last_access', [userId]);
-      // Every phone is signed out. An unlinked push token (before migration 134) would come back to life at the next sign-in.
-      if (!exceptToken) {
-        await pool.query('DELETE FROM device_tokens WHERE user_id = $1 AND session_token IS NULL', [userId]);
-      }
       return result.rows
         .sort((a: any, b: any) => +new Date(a.last_access) - +new Date(b.last_access) || (a.token < b.token ? -1 : 1))
         .map((session: any) => session.token);

@@ -5,6 +5,7 @@ import * as Device from 'expo-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import { api, isApiClientError, mapErrorToUserMessage } from '@festie/shared/services';
+import { isTransientAuthError, useAuthStore } from '@festie/shared/stores/authStore';
 import { createSendGuard, isRateLimited } from '../lib/pushSendGuard';
 
 const TOKEN_KEY = 'festie-push-token';
@@ -35,6 +36,7 @@ export async function reportLocalRemindersFestival(festivalId: string | null, co
       await api.post('/notifications/token', {
         token,
         platform: Platform.OS,
+        linkSession: true,
         localRemindersFestivalId: festivalId,
         localRemindersCoversUntil: cutoff,
       });
@@ -55,20 +57,44 @@ export async function reregisterRotatedToken(newToken: string): Promise<void> {
   try {
     const cached = await AsyncStorage.getItem(TOKEN_KEY);
     if (!cached || cached === newToken) return;
-    // Carry the covered festival over so the new server row keeps skipping duplicate pushes.
-    const localFestivalId = (await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY)) || undefined;
-    const coversUntil = Number(await AsyncStorage.getItem(LOCAL_COVERS_KEY));
-    await api.post('/notifications/token', {
-      token: newToken,
-      platform: Platform.OS,
-      deviceName: Device.deviceName ?? undefined,
-      localRemindersFestivalId: localFestivalId,
-      localRemindersCoversUntil: localFestivalId && coversUntil > 0 ? coversUntil : undefined,
-    });
-    await AsyncStorage.setItem(TOKEN_KEY, newToken);
+    await postPushToken(newToken);
   } catch (e) {
     Sentry.captureException(e);
   }
+}
+
+/**
+ * Tie this phone's push token to the current session. The server stops pushes when the session that
+ * registered the token ends, so every sign-in and every launch must register it again. No-op when
+ * notifications are off on this phone.
+ */
+export async function relinkPushToken(): Promise<void> {
+  try {
+    const [perm, cached] = await Promise.all([Notifications.getPermissionsAsync(), AsyncStorage.getItem(TOKEN_KEY)]);
+    if (perm.status !== 'granted' || !cached) return;
+    const { data } = await Notifications.getDevicePushTokenAsync();
+    await postPushToken(String(data));
+  } catch (e) {
+    // Another account on this phone still holds the token: show notifications as off instead of silently getting none.
+    if (isApiClientError(e) && e.status === 400) await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+    else if (!isTransientAuthError(e)) Sentry.captureException(e);
+  }
+}
+
+async function postPushToken(newToken: string): Promise<void> {
+  // Carry the covered festival over so the new server row keeps skipping duplicate pushes.
+  const localFestivalId = (await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY)) || undefined;
+  const coversUntil = Number(await AsyncStorage.getItem(LOCAL_COVERS_KEY));
+  await api.post('/notifications/token', {
+    token: newToken,
+    platform: Platform.OS,
+    linkSession: true,
+    deviceName: Device.deviceName ?? undefined,
+    localRemindersFestivalId: localFestivalId,
+    localRemindersCoversUntil: localFestivalId && coversUntil > 0 ? coversUntil : undefined,
+  });
+  // A sign-out while the request was out has cleared the token: leave notifications off.
+  if (await AsyncStorage.getItem(TOKEN_KEY)) await AsyncStorage.setItem(TOKEN_KEY, newToken);
 }
 
 /**
@@ -180,20 +206,19 @@ export async function ensureAndroidChannels(): Promise<void> {
 
 /**
  * Keep the server's push token current. Mount once at the app root: the
- * listener catches rotations while the app runs, and the startup check catches
- * rotations that happened while it was closed.
+ * listener catches rotations while the app runs, and the relink on each checked
+ * session catches new sign-ins and rotations that happened while it was closed.
  */
 export function usePushTokenRotation(): void {
+  const session = useAuthStore((s) => (s.sessionChecked ? s.userToken : null));
+  useEffect(() => {
+    if (session) void relinkPushToken();
+  }, [session]);
+
   useEffect(() => {
     const sub = Notifications.addPushTokenListener((t) => {
       void reregisterRotatedToken(String(t.data));
     });
-    (async () => {
-      const [perm, cached] = await Promise.all([Notifications.getPermissionsAsync(), AsyncStorage.getItem(TOKEN_KEY)]);
-      if (perm.status !== 'granted' || !cached) return;
-      const { data } = await Notifications.getDevicePushTokenAsync();
-      await reregisterRotatedToken(String(data));
-    })().catch((e) => Sentry.captureException(e));
     return () => sub.remove();
   }, []);
 }
@@ -277,6 +302,7 @@ export function useMobilePush(): MobilePush {
       await api.post('/notifications/token', {
         token,
         platform: Platform.OS,
+        linkSession: true,
         deviceName: Device.deviceName ?? undefined,
       });
       await AsyncStorage.setItem(TOKEN_KEY, token);
