@@ -64,9 +64,9 @@ async function getToken(clientId: any, clientSecret: any) {
 /**
  * Strip booking-noise from an artist name so it matches a Spotify profile:
  * "(DJ Set)", "(Live)", "(VIP)", trailing "- Live"/"VIP" style suffixes.
- * Exported so the lineup import / backfill normalize names consistently.
+ * @public Reached by tests through a dynamic import with a query string, which knip cannot follow.
  */
-function cleanArtistName(name: any) {
+export function cleanArtistName(name: any) {
   if (!name) return '';
   return String(name)
     .replace(/\((?:dj\s*set|live|vip|acoustic|sunset set)\)/gi, '')
@@ -242,4 +242,4 @@ async function getArtistsByIds(ids: string[], clientId: any, clientSecret: any, 
   return bulkSearchArtists(ids, clientId, clientSecret, { concurrency, log, search });
 }
 
-export { searchArtist, bulkSearchArtists, bulkSearchCandidates, getArtistsByIds, getToken, cleanArtistName };
+export { searchArtist, bulkSearchArtists, bulkSearchCandidates, getArtistsByIds, getToken };

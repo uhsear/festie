@@ -132,29 +132,6 @@ export const artistSpotifyRefreshSchema = z.object({ festivalId: identifier });
 // The stale-data refresh reads every artist older than 30 days; `limit` caps one run (default 1000).
 export const artistSpotifyRefreshStaleSchema = z.object({ limit: z.number().int().min(1).max(1000).optional() });
 
-// Spotify backfill body. All optional: old mobile bundles post no body.
-export const spotifyBackfillSchema = z
-  .object({
-    // `force` is gone: a guess never overwrites a link. An old client that sends it is ignored (keys are stripped).
-    skipSearch: z.boolean().optional(),
-    // Artist name -> verified link, preferred over search.
-    overrides: z
-      .record(
-        z.string().trim().min(1).max(200),
-        // url() alone accepts javascript: and data: links.
-        z
-          .string()
-          .url()
-          .max(500)
-          .refine((u) => u.startsWith('https://'), 'Must be an https URL'),
-      )
-      .refine((o) => Object.keys(o).length <= 500, 'At most 500 overrides')
-      .optional(),
-    // Limits the run to these sets.
-    setIds: z.array(identifier).max(500).optional(),
-  })
-  .default({});
-
 // ── Artist review queue (admin) ──────────────────────────────────
 // A researched batch of link, merge and rename proposals. Every URL is https, so no javascript: or data: link
 // reaches the page. A Spotify candidate must sit on open.spotify.com; the artist-link rules check its shape on approval.

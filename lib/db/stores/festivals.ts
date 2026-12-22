@@ -2,7 +2,6 @@ import type { Pool, PoolClient } from 'pg';
 import { withTransaction, withTransactionRetry } from '../connection';
 import { planMoveMarks } from '../../set-moves';
 import { cleanLineupLinks } from '../../lineup';
-import { lockFestivalAny } from './festival-lock';
 import type createUtils from '../utils';
 
 type FestivalUtils = Pick<ReturnType<typeof createUtils>, 'buildFestivalRecords'>;
@@ -937,63 +936,6 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
         [festivalId],
       );
       return result.rows[0] ?? null;
-    },
-
-    /** Sets that have no link, or a B2B set where only some artists are linked; optionally limited to `setIds`. */
-    async findSetsMissingSpotify(festivalId: string, setIds?: string[]) {
-      const setFilter = setIds ? ' AND id = ANY($2::text[])' : '';
-      // link_url holds the first linked artist, so it alone hides the others.
-      const missingLink = `(link_url IS NULL OR link_url = '' OR EXISTS (
-          SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(artists) = 'array' THEN artists ELSE '[]'::jsonb END) a
-          WHERE COALESCE(a->'links'->>'spotify', '') = ''))`;
-      const { rows } = await pool.query(
-        `SELECT id, artist, artists FROM festival_sets WHERE festival_id = $1 AND ${missingLink}${setFilter}`,
-        setIds ? [festivalId, setIds] : [festivalId],
-      );
-      return rows;
-    },
-
-    /**
-     * Run `fn` in a transaction that holds the festival lock, soft-deleted festivals included.
-     * Returns `missing` when the festival is gone or soft-deleted, without calling `fn`.
-     */
-    async inLockedTransaction<T>(
-      festivalId: string,
-      fn: (client: any) => Promise<T>,
-    ): Promise<{ missing: true } | { missing: false; value: T }> {
-      return withTransactionRetry(pool, async (client: any) => {
-        const locked = await lockFestivalAny(client, festivalId);
-        if (!locked || locked.deleted_at) return { missing: true };
-        return { missing: false, value: await fn(client) };
-      });
-    },
-
-    /** Lock the named sets of a festival and return their current artists. Call inside inLockedTransaction. */
-    async lockSetArtists(client: any, festivalId: string, setIds: string[]) {
-      const { rows } = await client.query(
-        'SELECT id, artists FROM festival_sets WHERE festival_id = $1 AND id = ANY($2::text[]) FOR UPDATE',
-        [festivalId, setIds],
-      );
-      return rows;
-    },
-
-    /** Lock artist rows in id order, so two writers never lock them in opposite orders. */
-    async lockArtistRows(client: any, artistIds: string[]) {
-      await client.query('SELECT id FROM artists WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE', [artistIds]);
-    },
-
-    /** Write a set's artists. A null `firstSpotify` keeps the stored link_url. */
-    async writeSetArtists(client: any, setId: string, artists: any[], firstSpotify: string | null) {
-      await client.query('UPDATE festival_sets SET artists = $1, link_url = COALESCE($2, link_url) WHERE id = $3', [
-        JSON.stringify(artists),
-        firstSpotify,
-        setId,
-      ]);
-    },
-
-    /** Bump the festival timestamps so the list and detail caches, keyed on updated_at, invalidate. */
-    async touch(client: any, festivalId: string) {
-      await client.query('UPDATE festivals SET updated_at = NOW(), edited_at = NOW() WHERE id = $1', [festivalId]);
     },
   };
 

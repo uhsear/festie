@@ -27,7 +27,6 @@
  * This keeps validation rules centralized and ensures consistency.
  */
 
-import { sanitizeLinkRecord } from './helpers';
 import { changePasswordSchema, loginSchema, oauthCompleteSchema, identityProviderParams, oauthProviderParams, oauthSignInSchema, registerSchema, setPasswordSchema } from './schemas/auth';
 import { botPicksQuerySchema } from './schemas/bot';
 import { discordCallbackQuerySchema, discordLinkTicketSchema, discordRedeemSchema, discordStartQuerySchema } from './schemas/oauth-discord';
@@ -36,20 +35,19 @@ import { accountDeleteSchema, deleteTokenSchema, displayNameChangeSchema, forgot
 import { festivalAnnouncementSchema, festivalCreateSchema, festivalMapConfigSchema, festivalUpdateSchema, timeReleaseSendSchema } from './schemas/festival';
 import { organizationCreateSchema, organizationFestivalParams, organizationIdParams, organizationListQuery, organizationMemberAddSchema, organizationMemberParams, organizationMemberRoleSchema, organizationPendingParams, organizationProfileSchema, organizationStatusSchema, organizationTransferSchema, organizationVerifiedSchema, organizerAuditQuery, organizerFestivalCreateSchema, heldAlertParams, publishDeclineSchema } from './schemas/organization';
 import { crewAddMemberSchema, crewCreateSchema, crewDaysSchema, crewInviteCodeParams, crewJoinSchema, crewReformSchema, crewTransferSchema, crewUpdateSchema, meetingPointComingSchema, meetingPointCreateSchema, meetingPointUpdateSchema } from './schemas/crew';
-import { artistBackfillSchema, artistReviewApproveSchema, artistReviewImportSchema, artistReviewListQuerySchema, artistReviewRejectSchema, artistCreateSchema, artistListQuerySchema, artistMatchSchema, artistMergeSchema, artistSpotifyCandidatesSchema, artistSpotifyPicksSchema, artistSpotifyRefreshSchema, artistSpotifyRefreshStaleSchema, artistSuggestionDecisionSchema, artistSuggestionListQuerySchema, artistUpdateSchema, organizerArtistCreateSchema, organizerArtistListQuerySchema, organizerArtistUpdateSchema, policyNoticeSchema, spotifyBackfillSchema } from './schemas/artist';
+import { artistBackfillSchema, artistReviewApproveSchema, artistReviewImportSchema, artistReviewListQuerySchema, artistReviewRejectSchema, artistCreateSchema, artistListQuerySchema, artistMatchSchema, artistMergeSchema, artistSpotifyCandidatesSchema, artistSpotifyPicksSchema, artistSpotifyRefreshSchema, artistSpotifyRefreshStaleSchema, artistSuggestionDecisionSchema, artistSuggestionListQuerySchema, artistUpdateSchema, organizerArtistCreateSchema, organizerArtistListQuerySchema, organizerArtistUpdateSchema, policyNoticeSchema } from './schemas/artist';
 import { caughtUpdateSchema, checkinStartSchema, crewHomeBaseSchema, crewPhotoAlbumSchema, crewStatusSchema, liveLocationFixSchema, locationShareSchema, locationStopSchema, locationSyncSchema, locationUpdateSchema, packingBatchSchema, packingCreateSchema, packingUpdateSchema, pollCreateSchema, pollVoteSchema, ratingCreateSchema, refreshTokenSchema, rideCreateSchema, rideUpdateSchema, sosClearSchema, sosLocationSchema, sosRaiseSchema, sosSeenSchema, wrapQuery } from './schemas/crew-activity';
 import { adminReportListQuery, adminReportResolveSchema, blockCreateSchema, blockUserParams, reportCreateSchema, reportIdParams, setReportCreateSchema } from './schemas/moderation';
 import { expenseConfirmSchema, expenseCreateSchema, expenseCurrencySchema, expenseRemindSchema } from './schemas/expenses';
 import { adminAddRoleSchema, adminAnalyticsQuery, adminAuditQuery, adminBulkArchiveSchema, adminBulkDeactivateSchema, adminRefCountsQuery, adminUserSearchQuery, crewListQuery, crewUserSearchQuery, expenseSettleFullSchema, festivalDeleteQuery, festivalDepthQuery, paginationQuery } from './schemas/query';
 import { alsoPickedParams, crewIdExpenseIdParams, crewIdFestivalIdParams, crewIdItemIdParams, crewIdMpIdParams, crewIdParams, crewIdPollIdParams, crewIdUserIdParams, festivalIdParams, genericIdParams, idRoleParams, idUserIdParams, profileIdParams, setIdParams } from './schemas/params';
 
-export { sanitizeLinkRecord };
 export { registerSchema, loginSchema } from './schemas/auth';
 export { pushTokenSchema, displayNameChangeSchema, paymentHandlesSchema, publicScheduleSchema, discordSharingSchema, accountDeleteSchema, updateEmailSchema } from './schemas/account';
 export { festivalMapConfigSchema, lineupImportRequestSchema, festivalAnnouncementSchema, timeReleaseSendSchema } from './schemas/festival';
 export type { LineupImportRowInput } from './schemas/festival';
 export { crewCreateSchema, crewUpdateSchema, crewInviteCodeParams, meetingPointCreateSchema, meetingPointUpdateSchema, meetingPointComingSchema, crewDaysSchema } from './schemas/crew';
-export { artistBackfillSchema, policyNoticeSchema, spotifyBackfillSchema } from './schemas/artist';
+export { artistBackfillSchema, policyNoticeSchema } from './schemas/artist';
 export { installEventSchema, webVitalsBeaconSchema } from './schemas/beacons';
 export { validate, validateQuery, validateParams } from './schemas/middleware';
 export { artistDisplayName, normalizeSetArtists, resolveSetArtists, normalizePickPayload, normalizeNotePayload, normalizeReminderPayload, sanitizeFestivalPayload } from './schemas/payload-normalizers';
@@ -140,7 +138,6 @@ export const schemas = {
   artistSpotifyPicks: artistSpotifyPicksSchema,
   artistSpotifyRefresh: artistSpotifyRefreshSchema,
   artistSpotifyRefreshStale: artistSpotifyRefreshStaleSchema,
-  spotifyBackfill: spotifyBackfillSchema,
   festivalAnnouncement: festivalAnnouncementSchema,
   timeReleaseSend: timeReleaseSendSchema,
   crewHomeBase: crewHomeBaseSchema,

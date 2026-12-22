@@ -70,7 +70,7 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
             </button>
             <div>
               <h1 className="type-heading text-text-primary">{title}</h1>
-              {description && <p className="text-xs text-text-muted mt-0.5">{description}</p>}
+              {description && <p className="hidden md:block text-xs text-text-muted mt-0.5">{description}</p>}
             </div>
           </div>
           {headerAction}

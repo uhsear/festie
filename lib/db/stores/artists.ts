@@ -1158,20 +1158,10 @@ export function createArtistsStore(pool: Pool) {
       }).length;
     },
 
-    /** Ids of the artists in `ids` that sit on a festival other than `festivalId`, archived ones included. */
-    async sharedElsewhere(
-      festivalId: string,
-      ids: string[],
-      db: { query: Pool['query'] } = pool,
-    ): Promise<Set<string>> {
-      const uses = await artistUses(db, ids);
-      return new Set(ids.filter((id) => (uses.get(id) ?? []).some((u) => u.festivalId !== festivalId)));
-    },
-
     /**
-     * Fills empty fields of artists, inside the caller's transaction. Used by pickSpotify and by the old
-     * "Find missing links" route (artists that sit on one festival only), so the caller rewrites the other copies (see rewriteCopies). A Spotify id that another
-     * artist holds is left out and reported. Never overwrites a link.
+     * Fills empty fields of artists, inside the caller's transaction, so the caller rewrites the other
+     * copies (see rewriteCopies). A Spotify id that another artist holds is left out and reported.
+     * Never overwrites a link.
      */
     async fillEmpty(
       client: PoolClient,

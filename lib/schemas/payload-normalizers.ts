@@ -138,7 +138,7 @@ function _findArtist<T extends ArtistPayload>(list: T[], name: string): T | unde
   return list.find((a) => typeof a?.name === 'string' && a.name.trim().toLowerCase() === key);
 }
 
-// photo and genres are server-owned (lineup import and the Spotify backfill
+// photo and genres are server-owned (lineup import and the artist records
 // write them); clients never send them, so they are copied from the stored set.
 function _storedArtistExtras(stored: ArtistPayload | undefined): Pick<SavedArtist, 'photo' | 'genres'> {
   const extras: Pick<SavedArtist, 'photo' | 'genres'> = {};

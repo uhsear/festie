@@ -114,18 +114,6 @@ describe('syncArtistCopies', { skip, concurrency: 1 }, () => {
 });
 
 describe('the Spotify fill and the artist row', { skip, concurrency: 1 }, () => {
-  test('an artist on an archived festival counts as shared, so a fill leaves it alone', async () => {
-    const artist = await createArtist(app, { name: 'Fill Shared' });
-    const element = { id: artist.id, name: 'Fill Shared', links: {} };
-    await withPool(async (pool) => {
-      await seedFestival(pool, { id: 'fest-fill-live', sets: [{ id: 'fill-s1', artist: 'Fill Shared', artists: [element] }] });
-      await seedFestival(pool, { id: 'fest-fill-old', deleted: true, sets: [{ id: 'fill-s2', artist: 'Fill Shared', artists: [element] }] });
-      const store = createArtistsStore(pool);
-      assert.deepEqual([...(await store.sharedElsewhere('fest-fill-live', [artist.id]))], [artist.id]);
-      assert.deepEqual([...(await store.sharedElsewhere('fest-fill-old', [artist.id]))], [artist.id]);
-    });
-  });
-
   test('a fill that adds nothing leaves updated_at alone, so an open Artists screen gets no false 409', async () => {
     const artist = await createArtist(app, { name: 'Fill Nothing', link: spotifyArtist('2ZxCvBnMqWeRtYuIoPaSdF') });
     await withPool(async (pool) => {
