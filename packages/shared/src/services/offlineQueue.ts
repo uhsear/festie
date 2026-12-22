@@ -321,6 +321,9 @@ export async function clearPersistedFailed(): Promise<void> {
   }
 }
 
+/** Counts sign-outs, so a drain that was running stops and leaves the next session's queue and stores alone. */
+let _clears = 0;
+
 /**
  * Drop every pending mutation. Called on logout so a previous user's unsynced
  * writes can never replay under the next user's session on a shared device.
@@ -328,6 +331,7 @@ export async function clearPersistedFailed(): Promise<void> {
  * can't resurrect a half-cleared queue, and the pending count resets to 0.
  */
 export async function clearQueue(): Promise<void> {
+  _clears += 1;
   await withQueueLock(async () => {
     await writeQueue([]);
     await Promise.resolve(getStorage().removeItem(OFFLINE_QUEUE_CORRUPT_KEY));
@@ -525,6 +529,8 @@ export async function drainQueue(): Promise<DrainResult> {
   if (_draining) return { busy: true, deferredUntil: null };
   if (isOffline()) return { busy: false, deferredUntil: null };
   _draining = true;
+  const clearsAtStart = _clears;
+  const cleared = () => _clears !== clearsAtStart;
   let deferredUntil: number | null = null;
   const defer = (at: number) => {
     deferredUntil = deferredUntil === null ? at : Math.min(deferredUntil, at);
@@ -538,8 +544,10 @@ export async function drainQueue(): Promise<DrainResult> {
     // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
     const archivedParents = new Map<string, string | undefined>();
     for (const queued of snapshot) {
-      // Re-read: an earlier entry's temp-id remap may have rewritten this one since the snapshot.
-      const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId) ?? queued;
+      // Re-read: since the snapshot, a temp-id remap or a newer edit may have rewritten this one, or a dismiss removed it.
+      const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId);
+      if (cleared()) break;
+      if (!m) continue;
       const archivedChild = archivedChildOf(m, archivedParents);
       if (archivedChild) {
         await removeSent(m);
@@ -556,6 +564,7 @@ export async function drainQueue(): Promise<DrainResult> {
       if (referencesClientId(m, unsent)) continue;
       try {
         const serverResponse = await replay(m);
+        if (cleared()) break;
         await removeSent(m);
         if (m.method === 'POST') {
           for (const reconcile of _createReconcilers) {
@@ -590,7 +599,7 @@ export async function drainQueue(): Promise<DrainResult> {
           }
         }
       } catch (err) {
-        if (isOffline()) break;
+        if (isOffline() || cleared()) break;
         const outcome = classifyReplayFailure(err, m);
         if (outcome === 'rate-limited') {
           // Transient: wait out Retry-After, no retry consumed (7-day age-out still bounds it).
@@ -639,7 +648,7 @@ export async function drainQueue(): Promise<DrainResult> {
         }
       }
     }
-    await noticeArchivedDrops(archivedDrops);
+    if (!cleared()) await noticeArchivedDrops(archivedDrops);
   } finally {
     _draining = false; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
   }

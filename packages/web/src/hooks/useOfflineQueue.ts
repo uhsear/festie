@@ -1,4 +1,5 @@
 import { useEffect, useCallback, useState } from 'react';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import {
   isQueueEntryExpired,
@@ -67,6 +68,8 @@ interface UseOfflineQueueReturn {
 
 let _db: IDBDatabase | null = null;
 let _processing = false;
+/** Counts wipes, so a drain that was running stops and leaves the next session's queue and lists alone. */
+let _wipes = 0;
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -370,6 +373,7 @@ async function pruneStaleEntries(): Promise<void> {
  * queued mutations are never replayed under a different account.
  */
 export async function clearOfflineQueue(): Promise<void> {
+  _wipes += 1;
   try {
     await openDB();
     const { tx, store } = openTx('readwrite');
@@ -518,13 +522,15 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
     ): Promise<DrainResult> => {
       if (_processing) return { busy: true, deferredUntil: null };
       _processing = true;
+      const wipesAtStart = _wipes;
+      const wiped = () => _wipes !== wipesAtStart;
       let deferredUntil: number | null = null;
 
       try {
         const mutations = await getAll();
         const pending = mutations.filter((m) => m.status === 'pending').sort((a, b) => a.createdAt - b.createdAt);
-        // Parent clientId -> real id for creates replayed in this pass. The snapshot
-        // above predates the storage rewrite, so its children are patched here too.
+        // Parent clientId -> real id for creates replayed in this pass. A child edited after the
+        // storage rewrite can still carry the temp id, so it is patched here too.
         const realIds = new Map<string, string>();
         // Entries left queued after a transient or rate-limited failure. Children that still
         // carry their temp id are held for the next drain: sent now they would 404 permanently.
@@ -533,7 +539,11 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
         const archivedParents = new Map<string, string | undefined>();
 
-        for (const mutation of pending) {
+        for (const queued of pending) {
+          // Re-read: the waits below are long enough for an edit, a dismiss or a sign-out.
+          const mutation = await getPending(queued.clientId);
+          if (wiped()) break;
+          if (!mutation) continue;
           const archivedChild = archivedChildOf(mutation, archivedParents);
           if (archivedChild) {
             await removeSent(mutation);
@@ -559,6 +569,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
                 // duplicate instead of double-writing (e.g. two expense POSTs).
                 idempotencyKey: mutation.idempotencyKey ?? mutation.clientId,
               });
+              if (wiped()) break;
               await removeSent(mutation);
               if ((mutation.method || 'POST').toUpperCase() === 'POST') {
                 const realId = extractRealId(result);
@@ -600,6 +611,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               await removeSent(mutation);
             }
           } catch (err: unknown) {
+            // Another account may be signed in now: this write is not theirs to see or retry.
+            if (wiped() && useAuthStore.getState().user) break;
             // Dead network: keep the entry untouched (same clientId, so the same
             // Idempotency-Key next time; same retries and createdAt, so MAX_RETRIES
             // and the 7-day prune still apply) and stop. The next good response drains. An edge 5xx
@@ -653,8 +666,10 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one.
               const definite = typeof status === 'number' && status >= 400 && status < 500;
               // Not when a newer edit replaced this version meanwhile: Try again would send the old value over it.
+              // A wipe with nobody signed in is this write's own 401 ending the session, and main.tsx keeps the
+              // failed list for the owner then.
               const current = await getPending(mutation.clientId);
-              if (current && isSameVersion(current, mutation)) {
+              if (wiped() || (current && isSameVersion(current, mutation))) {
                 try {
                   surfaceFailedSync({
                     clientId: mutation.clientId,
@@ -683,7 +698,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             }
           }
         }
-        await noticeArchivedDrops(archivedDrops, (message) => toast(message, 'warning'));
+        if (!wiped()) await noticeArchivedDrops(archivedDrops, (message) => toast(message, 'warning'));
       } catch (err) {
         console.error('Queue processing error:', err);
       } finally {

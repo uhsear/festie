@@ -345,3 +345,76 @@ describe('api offline interception', () => {
     });
   });
 });
+
+/** The real api and the real native queue together, against a stubbed fetch. */
+async function loadRealQueue() {
+  vi.doUnmock('../offlineQueue');
+  vi.resetModules();
+  const { api: realApi, configureApi, setAuthToken } = await import('../api');
+  const queue = await import('../offlineQueue');
+  const { useUIStore: ui } = await import('../../stores/uiStore');
+  const { resetAllStores } = await import('../../stores/resetStores');
+  configureApi({ authMode: 'bearer' });
+  await queue.clearQueue();
+  ui.setState({ offlineMode: false, pendingSync: 0, failedSync: [] });
+  return { api: realApi, setAuthToken, queue, ui, resetAllStores };
+}
+
+/** A fetch that records each request and lets a test hold one of them. */
+function recordingFetch() {
+  const sent: { method: string; path: string; body: unknown; token: string | undefined }[] = [];
+  let release: ((r: Response) => void) | null = null;
+  let holdNext = false;
+  const ok = () => okResponse({ data: { ok: true }, error: null });
+  vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string; headers: Record<string, string> }) => {
+    sent.push({
+      method: init.method,
+      path: url.replace(/^.*\/api\/v1/, ''),
+      body: init.body ? JSON.parse(init.body) : undefined,
+      token: init.headers.Authorization,
+    });
+    if (!holdNext) return ok();
+    holdNext = false;
+    return new Promise<Response>((resolve) => (release = resolve));
+  });
+  return {
+    sent,
+    holdNext: () => {
+      holdNext = true;
+    },
+    held: () => vi.waitFor(() => expect(release).not.toBeNull()),
+    release: (r: Response = ok()) => {
+      release!(r);
+      release = null;
+    },
+  };
+}
+
+describe('sign-out while a drain is running (account isolation)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('never sends the first account\'s queued writes with the next account\'s token', async () => {
+    const { api: realApi, setAuthToken, queue, ui, resetAllStores } = await loadRealQueue();
+    const net = recordingFetch();
+    setAuthToken('A');
+    ui.setState({ offlineMode: true });
+    await realApi.post('/ratings/s1', { rating: 1 }, { clientId: 'rate-s1' });
+    await realApi.post('/ratings/s2', { rating: 1 }, { clientId: 'rate-s2' });
+    ui.setState({ offlineMode: false });
+    net.holdNext();
+    const drain = queue.drainQueue();
+    await net.held();
+
+    setAuthToken(null);
+    resetAllStores();
+    await vi.waitFor(async () => expect(await queue.readQueueRaw()).toEqual([]));
+    setAuthToken('B');
+    net.release();
+    await drain;
+
+    expect(net.sent.map((r) => [r.path, r.token])).toEqual([['/ratings/s1', 'Bearer A']]);
+    expect(ui.getState().failedSync).toEqual([]);
+  });
+});

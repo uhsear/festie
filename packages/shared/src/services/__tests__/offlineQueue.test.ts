@@ -611,6 +611,50 @@ describe('offlineQueue', () => {
     });
   });
 
+  describe('the queue is cleared or an entry dismissed during a drain', () => {
+    async function drainTwoAndHoldTheFirst() {
+      const t = Date.now();
+      seed([makeMutation({ clientId: 'a', createdAt: t }), makeMutation({ clientId: 'b', url: '/profiles/p2', createdAt: t + 1 })]);
+      const put = holdNextPut();
+      const drain = drainQueue();
+      await put.sent();
+      return { put, drain };
+    }
+
+    it('sends nothing more and records no failure after a sign-out', async () => {
+      const { put, drain } = await drainTwoAndHoldTheFirst();
+      await clearQueue();
+      put.reject(new ApiClientError('Authentication required', 401));
+      await drain;
+      await flush();
+
+      expect(api.put).toHaveBeenCalledTimes(1);
+      expect(useUIStore.getState().failedSync).toEqual([]);
+      expect(getStorage().getItem(FAILED_KEY)).toBeNull();
+    });
+
+    it('does not reconcile a create that succeeds after a sign-out', async () => {
+      seed([makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/polls' })]);
+      vi.mocked(api.post).mockImplementationOnce(async () => {
+        await clearQueue();
+        return { id: 'real1' };
+      });
+      const reconcile = vi.fn();
+      registerCreateReconciler(reconcile);
+      await drainQueue();
+      registerCreateReconciler(null);
+      expect(reconcile).not.toHaveBeenCalled();
+    });
+
+    it('skips an entry that left the queue before its turn', async () => {
+      const { put, drain } = await drainTwoAndHoldTheFirst();
+      seed(readPersisted().filter((q) => q.clientId !== 'b'));
+      put.resolve();
+      await drain;
+      expect(api.put).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('7-day prune', () => {
     it('keeps day-old entries and drops those older than 7 days on read and updates the count', async () => {
       const old = Date.now() - 8 * 24 * 60 * 60 * 1000;

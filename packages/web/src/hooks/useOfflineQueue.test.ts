@@ -702,6 +702,61 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     // Try again on the old version would overwrite the newer edit, so it is not listed.
     expect(ui.failedSync).toEqual([]);
   });
+
+  describe('the queue is wiped or an entry removed during a drain', () => {
+    const rate = (set: string) => ({ clientId: `rate-${set}`, idempotencyKey: `k-${set}`, type: 'api' as const, url: `/ratings/${set}`, method: 'POST', body: { rating: 1 } });
+
+    /** Two writes of account A, the first in flight. `end` runs before it is answered. */
+    async function drainWhile(end: (clearOfflineQueue: () => Promise<void>, queue: ReturnType<typeof useOfflineQueue>) => Promise<void>, status?: number) {
+      const { queue, stored, clearOfflineQueue: wipe } = await mountQueue(backend);
+      const { apiFn, sent, settle } = holdFirstCall();
+      const onSent = vi.fn();
+      await act(async () => {
+        await queue().queueMutation(rate('s1'));
+        await queue().queueMutation(rate('s2'));
+        const drain = queue().processQueue(apiFn, undefined, onSent);
+        await sent();
+        await end(wipe, queue());
+        if (status) settle().reject(Object.assign(new Error('Authentication required'), { status }));
+        else settle().resolve({ id: 'r1' });
+        await drain;
+      });
+      return { apiFn, onSent, stored };
+    }
+
+    const signIn = async (user: { id: string } | null) =>
+      (await import('@festie/shared/stores/authStore')).useAuthStore.setState({ user: user as never });
+
+    it('sends nothing more of the first account once another one signed in, and lists no failure for it', async () => {
+      const bWrite = { ...rate('s2'), idempotencyKey: 'k-b', body: { rating: 5 } };
+      const { apiFn, onSent, stored } = await drainWhile(async (wipe, queue) => {
+        await wipe();
+        await signIn({ id: 'B' });
+        await queue.queueMutation(bWrite);
+      }, 401);
+      expect(apiFn).toHaveBeenCalledTimes(1);
+      expect(onSent).not.toHaveBeenCalled();
+      expect(ui.failedSync).toEqual([]);
+      expect(stored()).toEqual([expect.objectContaining({ idempotencyKey: 'k-b' })]);
+    });
+
+    it('keeps the write whose own 401 ended the session, so its owner can retry after signing back in', async () => {
+      const { apiFn } = await drainWhile(async (wipe) => {
+        await signIn(null);
+        await wipe();
+      }, 401);
+      expect(apiFn).toHaveBeenCalledTimes(1);
+      expect(ui.failedSync.map((f) => f.clientId)).toEqual(['rate-s1']);
+    });
+
+    it('sends the current version of an entry that was edited while it waited its turn', async () => {
+      const { apiFn, stored } = await drainWhile(async (_wipe, queue) => {
+        await queue.queueMutation({ ...rate('s2'), idempotencyKey: 'k-new', body: { rating: 4 } });
+      });
+      expect(apiFn.mock.calls.map((c) => c[1].body)).toEqual([{ rating: 1 }, { rating: 4 }]);
+      expect(stored()).toEqual([]);
+    });
+  });
 });
 
 describe('useOfflineQueue — cross-tab drain lock', () => {
