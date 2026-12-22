@@ -253,6 +253,43 @@ describe('held alerts: the review queue, release and discard', { skip }, () => {
     assert.equal((await o.sql(server, 'SELECT 1 FROM festival_held_schedule_changes')).rowCount, 0);
     assert.equal((await auditRows(server, 'festival.alert_discarded', 'f-b')).length, 1);
   });
+
+  test('a later admin save changes what the held alert says, and a set put back sends nothing', async () => {
+    const { server, users, adminToken } = await boot();
+    const admin = o.as(server, adminToken);
+    const at = (startTime: string, endTime: string) => ({
+      timeZone: 'America/New_York',
+      expectedUpdatedAt: FAR_FUTURE,
+      stages: [{ id: 'main', name: 'Main' }],
+      days: [{ label: 'Friday', date: '2027-06-04', sets: [{ id: 'set-held', artist: 'Alpha', stageId: 'main', startTime, endTime }] }],
+    });
+    const save = async (caller: any, base: string, body: unknown) => {
+      const res = await caller.put(`${base}/f-a-live`, body);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return res.body.data.scheduleNotice;
+    };
+    const memberMoves = async () => assert.equal((await save(o.as(server, users.editorA.token), MANAGE, at('21:00', '22:00'))).held, true);
+    const queued = async () => (await admin.get(`${QUEUE}/review-queue`)).body.data.held[0];
+    const release = async () => (await admin.post(`${QUEUE}/held-alerts/f-a-live/release`)).body.data;
+
+    await save(admin, ADMIN, at('20:00', '21:00'));
+    const profile = await h.joinFestivalProfile(server, users.stranger.token, 'f-a-live');
+    await o.sql(server, "INSERT INTO festival_profile_picks (profile_id, set_id) VALUES ($1, 'set-held')", [profile.id]);
+
+    await memberMoves();
+    await save(admin, ADMIN, at('22:00', '23:00'));
+    const stale = await queued();
+    assert.deepEqual(stale.items.map((i: any) => [i.kind, i.before.startTime, i.after.startTime]), [['moved', '20:00', '22:00']]);
+    assert.deepEqual([stale.changes, stale.people], [1, 1]);
+    assert.deepEqual(await release(), { released: 1, people: 1 });
+
+    await save(admin, ADMIN, at('20:00', '21:00'));
+    await memberMoves();
+    await save(admin, ADMIN, at('20:00', '21:00'));
+    const back = await queued();
+    assert.deepEqual([back.changes, back.people, back.items], [0, 0, []]);
+    assert.deepEqual(await release(), { released: 0, people: 0 });
+  });
 });
 
 describe('which routes that send to attendees an organizer reaches', { skip }, () => {

@@ -11,7 +11,7 @@
 
 import type { Pool } from 'pg';
 import { withTransaction } from '../connection.js';
-import type { ScheduleChange } from '../../schedule-diff.js';
+import { indexSets, slotMoved, type ScheduleChange } from '../../schedule-diff.js';
 
 const ENTRY_PREFIX = 'entry:';
 
@@ -54,6 +54,51 @@ export function heldRowsToAlert(rows: HeldRow[]): HeldAlert | null {
     }
   }
   return alert.changes.length > 0 ? alert : null;
+}
+
+/**
+ * The held alert as it reads against the festival now, because a later save may have sent directly or stayed silent and
+ * left the held slots old. A moved set takes its current slot, or reads as removed when it is gone. A set or act that is
+ * back drops out. Returns null when nothing is left to send.
+ */
+export function reconcileHeldAlert(alert: HeldAlert | null, festival: any): HeldAlert | null {
+  if (!alert || !festival) return null;
+  const sets = indexSets(festival);
+  const entryStatus = new Map<string, string>((festival.lineup || []).map((entry: any) => [entry.id, entry.status]));
+  const changes = alert.changes.flatMap((change): ScheduleChange[] => {
+    // An act that left the announced list is still off the lineup, so only a listed act can be back.
+    if (change.kind === 'entry_cancelled') return (entryStatus.get(change.entryId) ?? 'cancelled') === 'cancelled' ? [change] : [];
+    const current = sets.get(change.setId);
+    if (change.kind === 'removed') return current ? [] : [change];
+    if (!current) return [{ kind: 'removed', setId: change.setId, artist: change.artist }];
+    return slotMoved(change.before, current.slot) ? [{ ...change, artist: current.artist || change.artist, after: current.slot }] : [];
+  });
+  return changes.length > 0 ? { ...alert, changes } : null;
+}
+
+/** How many people the alert would tell. */
+export function heldAlertPeople({ changes, pickersBySet, interestedByEntry }: HeldAlert): number {
+  const ids = changes.flatMap((change) =>
+    (change.kind === 'entry_cancelled' ? interestedByEntry?.get(change.entryId) : pickersBySet.get(change.setId)) ?? [],
+  );
+  return new Set(ids).size;
+}
+
+/** One festival of the review queue, with the changes and people that Send alert would tell now. */
+export function heldQueueGroup({ heldRows, ...group }: { heldRows: HeldRow[]; festivalId: string }, festival: any) {
+  const alert = reconcileHeldAlert(heldRowsToAlert(heldRows), festival);
+  const changes = alert?.changes ?? [];
+  return {
+    ...group,
+    changes: changes.length,
+    people: alert ? heldAlertPeople(alert) : 0,
+    items: changes.map((change) => ({
+      kind: change.kind,
+      artist: change.artist,
+      before: change.kind === 'moved' ? change.before : null,
+      after: change.kind === 'moved' ? change.after : null,
+    })),
+  };
 }
 
 export function createFestivalReviewStore(pool: Pool) {
@@ -324,6 +369,7 @@ export function createFestivalReviewStore(pool: Pool) {
       return Math.max(0, cap - rows[0].n);
     },
 
+    /** The held rows per festival, as stored. heldQueueGroup turns each into what Send alert would tell people now. */
     async listHeld() {
       const { rows } = await pool.query(
         `
@@ -342,21 +388,12 @@ export function createFestivalReviewStore(pool: Pool) {
       WHERE
         h2.festival_id = h.festival_id
     ) AS "people",
-    -- What each held change is, so the admin sees what Send alert would tell people. A set moved back to its
-    -- old slot is left out: Send alert does not send it either.
-    COALESCE(
-      jsonb_agg(
-        jsonb_build_object('kind', h.kind, 'artist', h.artist, 'before', h.before_slot, 'after', h.after_slot)
-        ORDER BY
-          h.artist,
-          h.set_id
-      ) FILTER (
-        WHERE
-          h.kind <> 'moved'
-          OR h.before_slot IS DISTINCT FROM h.after_slot
-      ),
-      '[]'::jsonb
-    ) AS "items",
+    jsonb_agg(
+      to_jsonb(h)
+      ORDER BY
+        h.artist,
+        h.set_id
+    ) AS "heldRows",
     MAX(h.updated_at) AS "updatedAt"
   FROM
     festival_held_schedule_changes h

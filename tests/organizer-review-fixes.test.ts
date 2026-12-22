@@ -37,11 +37,16 @@ const ErrorCodes = {
 };
 
 describe('admin organization routes with mocked deps', () => {
-  function build({ scheduleChanged = mock.fn(async (_arg: unknown) => ({ ok: true })), priorStatus = 'active' } = {}) {
+  function build({
+    scheduleChanged = mock.fn(async (_arg: unknown) => ({ ok: true })),
+    priorStatus = 'active',
+    changes = [{ kind: 'removed', setId: 's1', artist: 'A' }] as unknown[],
+    schedule = {},
+  } = {}) {
     const sendStatus = mock.fn(async (_arg: any) => true);
     const hold = mock.fn(async (_id: string, _alert: unknown) => ({ held: 1, people: 1 }));
     const send = mock.fn(async (_arg: any) => true);
-    const alert = { changes: [{ kind: 'removed', setId: 's1', artist: 'A' }], pickersBySet: new Map([['s1', ['u1']]]) };
+    const alert = { changes, pickersBySet: new Map([['s1', ['u1']]]) };
     const deps: any = {
       express,
       log,
@@ -54,7 +59,7 @@ describe('admin organization routes with mocked deps', () => {
           setStatus: async (id: string, status: string) => ({ id, name: 'Org A', status }),
           ownerEmails: async () => ['one@example.com', 'two@example.com'],
         },
-        festivals: { getById: async (id: string) => ({ id, name: 'Fest' }) },
+        festivals: { getById: async (id: string) => ({ id, name: 'Fest', ...schedule }) },
         festivalReview: { claimHeld: async () => ({ rows: 1, alert }), hold },
         auditLog: { insert: async () => {} },
       },
@@ -137,6 +142,24 @@ describe('admin organization routes with mocked deps', () => {
     assert.match(res.body.error.message, /held again/);
     assert.equal(hold.mock.callCount(), 1);
     assert.deepEqual(hold.mock.calls[0]!.arguments, ['f-1', alert]);
+  });
+
+  test('releasing a held alert sends the current slot of the set, and nothing when the set is back in its first slot', async () => {
+    const slot = (startTime: string) => ({ dayKey: '2026-06-05', dayLabel: 'Fri', startTime, endTime: null, stageId: 'main', stageName: 'Main' });
+    const changes = [{ kind: 'moved', setId: 's1', artist: 'A', before: slot('20:00'), after: slot('21:00') }];
+    const schedule = (startTime: string) => ({
+      stages: [{ id: 'main', name: 'Main' }],
+      days: [{ label: 'Fri', date: '2026-06-05', sets: [{ id: 's1', artist: 'A', stageId: 'main', startTime, endTime: null }] }],
+    });
+    const later = build({ changes, schedule: schedule('22:00') });
+    const sent = await request(later.app).post('/orgs/held-alerts/f-1/release').expect(200);
+    assert.deepEqual(sent.body.data, { released: 1, people: 1 });
+    assert.deepEqual((later.scheduleChanged.mock.calls[0]!.arguments[0] as any).changes, [{ ...changes[0], after: slot('22:00') }]);
+
+    const back = build({ changes, schedule: schedule('20:00') });
+    const none = await request(back.app).post('/orgs/held-alerts/f-1/release').expect(200);
+    assert.deepEqual(none.body.data, { released: 0, people: 0 });
+    assert.equal(back.scheduleChanged.mock.callCount(), 0);
   });
 
   test('releasing held alerts that went out holds nothing back', async () => {

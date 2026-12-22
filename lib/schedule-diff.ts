@@ -31,7 +31,7 @@ export type SchedulePush = { userId: string; title: string; body: string; setId?
 
 type IndexedSet = { artist: string; slot: SetSlot };
 
-function indexSets(festival: any): Map<string, IndexedSet> {
+export function indexSets(festival: any): Map<string, IndexedSet> {
   const stageNames = new Map<string, string>();
   for (const stage of festival?.stages || []) stageNames.set(stage.id, stage.name);
   const sets = new Map<string, IndexedSet>();
@@ -55,6 +55,17 @@ function indexSets(festival: any): Map<string, IndexedSet> {
   return sets;
 }
 
+export function slotMoved(before: SetSlot, after: SetSlot): boolean {
+  return (
+    (before.dayKey !== after.dayKey ||
+      before.stageId !== after.stageId ||
+      before.startTime !== after.startTime ||
+      before.endTime !== after.endTime) &&
+    // A change the alert cannot describe ("Now Fri 10 PM. Was Fri 10 PM.") alerts nobody.
+    formatSlot(before, true) !== formatSlot(after, true)
+  );
+}
+
 /** `before` is the stored festival, `after` the sanitized payload. A day is identified by its date, then its label, then its position. */
 export function diffPickedSchedule(before: any, after: any): SetChange[] {
   const beforeSets = indexSets(before);
@@ -66,14 +77,7 @@ export function diffPickedSchedule(before: any, after: any): SetChange[] {
       changes.push({ kind: 'removed', setId, artist: old.artist });
       continue;
     }
-    if (
-      (old.slot.dayKey !== next.slot.dayKey ||
-        old.slot.stageId !== next.slot.stageId ||
-        old.slot.startTime !== next.slot.startTime ||
-        old.slot.endTime !== next.slot.endTime) &&
-      // A change the alert cannot describe ("Now Fri 10 PM. Was Fri 10 PM.") alerts nobody.
-      formatSlot(old.slot, true) !== formatSlot(next.slot, true)
-    ) {
+    if (slotMoved(old.slot, next.slot)) {
       changes.push({ kind: 'moved', setId, artist: next.artist || old.artist, before: old.slot, after: next.slot });
     }
   }

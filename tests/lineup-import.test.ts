@@ -809,6 +809,67 @@ describe('lineup-import P6: day moves, display names, links', { skip }, () => {
     assert.deepEqual(undo.body.data.kept.map((k: { reason: string }) => k.reason), ['edited']);
   });
 
+  test('undo keeps a created set that got a time or another day by hand, with its automatic pick, and removes the untouched one', async () => {
+    const { server, admin } = await adminServer();
+    const rows = ['DJ Timed', 'DJ Moved', 'DJ Untouched'].map((artist, i) => ({ row: i + 2, artist, stage: 'Main Stage', day: 'Friday' }));
+    const created = await postImport(server, admin, FEST_ID, { rows, skipSpotify: true }).expect(200);
+    const [timedId, movedId, untouchedId] = created.body.data.result.rows.map((r: { setId: string }) => r.setId);
+    const picker = (await registerUser(server, 'converted')).user.id;
+    const marks = { e1: { state: 'converted', sets: [timedId, untouchedId], added: [timedId, untouchedId] } };
+    await withPool(async (pool) => {
+      await pool.query(`UPDATE festival_sets SET start_time = '21:00', end_time = '22:00' WHERE id = $1`, [timedId]);
+      await pool.query(`UPDATE festival_sets SET day_index = 1 WHERE id = $1`, [movedId]);
+      await pool.query(`INSERT INTO festival_profiles (id, festival_id, user_id, name, interests_json) VALUES ($1, $2, $3, 'c', $4::jsonb)`, [`conv-${RUN_ID}`, FEST_ID, picker, JSON.stringify(marks)]);
+      await pool.query(`INSERT INTO festival_profile_picks (profile_id, set_id, priority) SELECT $1, unnest($2::text[]), 'want-to-see'`, [`conv-${RUN_ID}`, [timedId, untouchedId]]);
+    });
+
+    const undo = await undoImport(server, admin, FEST_ID, created.body.data.result.importId).expect(200);
+    assert.equal(undo.body.data.removed, 1);
+    assert.equal(undo.body.data.restored, 0);
+    assert.equal(undo.body.data.autoPicksRemoved, 1);
+    const kept = undo.body.data.kept.map((k: { artist: string; reason: string }) => [k.artist, k.reason]).sort();
+    assert.deepEqual(kept, [['DJ Moved', 'edited'], ['DJ Timed', 'edited']]);
+    await withPool(async (pool) => {
+      const sets = await pool.query(`SELECT artist, day_index, start_time FROM festival_sets WHERE festival_id = $1 ORDER BY artist`, [FEST_ID]);
+      assert.deepEqual(sets.rows, [{ artist: 'DJ Moved', day_index: 1, start_time: null }, { artist: 'DJ Timed', day_index: 0, start_time: '21:00' }]);
+      const picks = await pool.query(`SELECT set_id FROM festival_profile_picks WHERE profile_id = $1`, [`conv-${RUN_ID}`]);
+      assert.deepEqual(picks.rows, [{ set_id: timedId }]);
+    });
+  });
+
+  test('undo of an import saved before created sets kept their values still removes an edited set, and one deleted by hand is not reported', async () => {
+    const { server, admin } = await adminServer();
+    const beta = { ...alpha, row: 3, artist: 'DJ Beta', stage: 'Forest' };
+    const older = await postImport(server, admin, FEST_ID, { rows: [alpha], skipSpotify: true }).expect(200);
+    await withPool(async (pool) => {
+      await pool.query(`UPDATE lineup_imports SET updated_sets = '[]'::jsonb WHERE id = $1`, [older.body.data.result.importId]);
+      await pool.query(`UPDATE festival_sets SET start_time = '21:00' WHERE festival_id = $1`, [FEST_ID]);
+    });
+    const newer = await postImport(server, admin, FEST_ID, { rows: [beta], skipSpotify: true }).expect(200);
+    await withPool((pool) => pool.query(`DELETE FROM festival_sets WHERE id = $1`, [newer.body.data.result.rows[0].setId]));
+
+    const undoNewer = await undoImport(server, admin, FEST_ID, newer.body.data.result.importId).expect(200);
+    assert.deepEqual([undoNewer.body.data.removed, undoNewer.body.data.kept], [0, []]);
+    const undoOlder = await undoImport(server, admin, FEST_ID, older.body.data.result.importId).expect(200);
+    assert.deepEqual([undoOlder.body.data.removed, undoOlder.body.data.kept], [1, []]);
+  });
+
+  test('undo keeps a set whose old stage was deleted, and the older import can then be undone', async () => {
+    const { server, admin } = await adminServer();
+    const first = await postImport(server, admin, FEST_ID, { rows: [{ ...alpha, stage: 'Old Dome' }], createMissing: true, skipSpotify: true }).expect(200);
+    const setId = first.body.data.result.rows[0].setId;
+    const second = await postImport(server, admin, FEST_ID, { rows: [{ ...alpha, setId, stage: 'Forest' }], updateExisting: true, skipSpotify: true }).expect(200);
+    assert.equal(second.body.data.result.rows[0].status, 'updated');
+    await withPool((pool) => pool.query(`DELETE FROM festival_stages WHERE festival_id = $1 AND name = 'Old Dome'`, [FEST_ID]));
+
+    const undo = await undoImport(server, admin, FEST_ID, second.body.data.result.importId).expect(200);
+    assert.equal(undo.body.data.restored, 0);
+    assert.deepEqual(undo.body.data.kept, [{ setId, artist: 'DJ Alpha', reason: 'edited' }]);
+    const records = await withPool((pool) => pool.query(`SELECT undone_at FROM lineup_imports WHERE id = $1`, [second.body.data.result.importId]));
+    assert.ok(records.rows[0].undone_at);
+    await undoImport(server, admin, FEST_ID, first.body.data.result.importId).expect(200);
+  });
+
   test('several updated sets on a published festival: fields, move marks, day moves and sort order, and undo', async () => {
     const { server, admin } = await adminServer();
     const set = (row: number, artist: string, day: string, startTime: string, endTime: string) => ({ row, artist, stage: 'Main Stage', day, startTime, endTime });
