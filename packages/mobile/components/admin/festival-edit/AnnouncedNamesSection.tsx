@@ -315,7 +315,7 @@ export default function AnnouncedNamesSection({
     });
   };
 
-  /** Adds a set with the act's artists and no times to the chosen day. The next Save writes it. */
+  /** Adds a set with the act's artists and poster name and no times to the chosen day. The next Save writes it. */
   const copyToDay = (index: number, dayIndex: number, stageId: string) => {
     onChange(lineup, copyActToDay(days, dayIndex, lineup[index]!, stageId, sep, newSetId()));
     setUnsaved(true);

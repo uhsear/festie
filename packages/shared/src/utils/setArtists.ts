@@ -1,4 +1,4 @@
-import type { Artist } from '../types/domain';
+import type { Artist, LineupEntry } from '../types/domain';
 
 export function artistNamesOf(set: { artist?: string; artists?: Artist[] }): string[] {
   if (set.artists?.length) return set.artists.map((a) => a.name);
@@ -26,4 +26,22 @@ export function joinArtistNames(names: string[], separator = 'b2b'): string {
     .map((n) => n.trim())
     .filter(Boolean)
     .join(` ${separator.trim() || 'b2b'} `);
+}
+
+/** The set that "Copy to day" adds: the act's artists and poster name, and no times. */
+export function setFromLineupEntry(
+  entry: Pick<LineupEntry, 'artists' | 'displayName'>,
+  id: string,
+  stageId: string,
+  separator?: string,
+) {
+  return {
+    id,
+    artist: joinArtistNames(entry.artists.map((a) => a.name), separator),
+    stageId,
+    startTime: '',
+    endTime: '',
+    artists: entry.artists.map((a) => ({ ...a })),
+    ...(entry.displayName ? { displayName: entry.displayName } : {}),
+  };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { artistNamesOf, withArtistNames, joinArtistNames } from './setArtists';
+import { artistNamesOf, withArtistNames, joinArtistNames, setFromLineupEntry } from './setArtists';
 
 describe('setArtists', () => {
   it('artistNamesOf prefers artists, then artist, then a blank entry', () => {
@@ -40,5 +40,21 @@ describe('setArtists', () => {
   it('joinArtistNames uses the separator', () => {
     expect(joinArtistNames(['Kai', 'Mira'])).toBe('Kai b2b Mira');
     expect(joinArtistNames(['Kai', '', 'Mira'], 'vs')).toBe('Kai vs Mira');
+  });
+
+  it('setFromLineupEntry copies the artists and the poster name, without times', () => {
+    const artists = [{ id: 'art-1', name: 'Kai', links: {} }, { name: 'Mira', links: {} }];
+    const set = setFromLineupEntry({ artists, displayName: 'Kai and Mira (live)' }, 'set-1', 'st-1', 'vs');
+    expect(set).toEqual({
+      id: 'set-1',
+      artist: 'Kai vs Mira',
+      stageId: 'st-1',
+      startTime: '',
+      endTime: '',
+      artists,
+      displayName: 'Kai and Mira (live)',
+    });
+    expect(set.artists[0]).not.toBe(artists[0]);
+    expect(setFromLineupEntry({ artists, displayName: null }, 'set-1', 'st-1')).not.toHaveProperty('displayName');
   });
 });

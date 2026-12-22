@@ -16,7 +16,7 @@
 
 import { ANNOUNCED_NAMES_COPY } from '@festie/shared/constants/announcedNamesCopy';
 import type { Artist, FestivalMapConfig } from '@festie/shared/types';
-import { countFestivalChanges, joinArtistNames, shiftSetTimes, sortLineup, withArtistNames } from '@festie/shared/utils';
+import { countFestivalChanges, joinArtistNames, setFromLineupEntry, shiftSetTimes, sortLineup, withArtistNames } from '@festie/shared/utils';
 import type { EditableFestival, LineupDraft } from '@festie/shared/utils';
 
 export interface StageRow {
@@ -43,6 +43,8 @@ export interface SetRow {
   linkUrl: string;
   /** Per-artist entries (B2B sets hold up to 8). Empty for a set not yet given structured artists. */
   artists: Artist[];
+  /** The poster name, on a set that Copy to day added. A loaded set leaves it out, so a save keeps the stored name. */
+  displayName?: string;
 }
 
 export interface DayRow {
@@ -256,15 +258,7 @@ export function removeSetsById(days: DayRow[], setIds: ReadonlySet<string>): Day
 
 /** A set with the act's artists and poster name and no times, first in day `dayIndex`. The next Save writes it. */
 export function copyActToDay(days: DayRow[], dayIndex: number, entry: LineupDraft, stageId: string, separator: string, setId: string): DayRow[] {
-  const set: SetRow = {
-    id: setId,
-    artist: joinArtistNames(entry.artists.map((a) => a.name), separator),
-    stageId,
-    startTime: '',
-    endTime: '',
-    linkUrl: '',
-    artists: entry.artists.map((a) => ({ ...a })),
-  };
+  const set: SetRow = { ...setFromLineupEntry(entry, setId, stageId, separator), linkUrl: '' };
   return days.map((d, i) => (i === dayIndex ? { ...d, sets: [set, ...d.sets] } : d));
 }
 
