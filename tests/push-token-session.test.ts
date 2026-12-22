@@ -160,6 +160,21 @@ describe('Push tokens follow their session (DB)', { concurrency: 1 }, () => {
     });
   }
 
+  test('after a run-out, the next sign-in on the phone links it again, so signing out stops its alerts', async () => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    await enablePush(server, phone.token, PHONE, { localRemindersFestivalId: 'fest-1' }).expect(200);
+    await runOut(phone.user.id);
+    await cleanUp();
+    const [kept] = await deviceTokens.listByUser(phone.user.id);
+    assert.equal(kept.localRemindersFestivalId, null, 'the server sends the set reminders again');
+
+    const again = await loginUser(server, 'alice');
+    await enablePush(server, again.token, PHONE).expect(200);
+    await as(server, 'post', '/auth/logout', again.token).expect(200);
+    assert.deepEqual(await reachable(phone.user.id), []);
+  });
+
   test('signing out the other devices stops a phone whose session had run out', async () => {
     const server = await boot();
     const phone = await registerUser(server, 'alice');

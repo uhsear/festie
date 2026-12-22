@@ -41,7 +41,10 @@ async function deleteLapsedSessions(db: Pick<Pool, 'query'>, where: string, para
           session_token = CASE
             WHEN d.session_token IS NULL THEN 'expired-unlinked'
             ELSE 'expired'
-          END
+          END,
+          -- The phone drops its own reminders when it finds the session gone, so the server sends them again.
+          local_reminders_festival_id = NULL,
+          local_reminders_covers_until = NULL
         WHERE
           d.session_token IN (
             SELECT

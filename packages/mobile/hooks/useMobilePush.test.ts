@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { relinkPushToken, reportLocalRemindersFestival, useMobilePush, usePushTokenRotation } from './useMobilePush';
+import {
+  relinkPushToken,
+  reportLocalRemindersFestival,
+  reregisterRotatedToken,
+  resetRemindersOnForcedSignOut,
+  useMobilePush,
+  usePushTokenRotation,
+} from './useMobilePush';
 
 const h = vi.hoisted(() => ({
   store: new Map<string, string>(),
@@ -8,6 +15,7 @@ const h = vi.hoisted(() => ({
   deviceToken: vi.fn(),
   permission: 'granted',
   capture: vi.fn(),
+  cancelAll: vi.fn(),
   auth: { sessionChecked: true, userToken: 'session-1' as string | null },
   appState: new Set<(s: string) => void>(),
   slots: [] as any[],
@@ -49,6 +57,7 @@ vi.mock('expo-notifications', () => ({
   addPushTokenListener: () => ({ remove: () => {} }),
   getPermissionsAsync: async () => ({ status: h.permission, canAskAgain: true }),
   getDevicePushTokenAsync: h.deviceToken,
+  cancelAllScheduledNotificationsAsync: h.cancelAll,
 }));
 vi.mock('@sentry/react-native', () => ({ captureException: h.capture }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -56,6 +65,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
     getItem: async (k: string) => h.store.get(k) ?? null,
     setItem: async (k: string, v: string) => void h.store.set(k, v),
     removeItem: async (k: string) => void h.store.delete(k),
+    removeMany: async (ks: string[]) => ks.forEach((k) => h.store.delete(k)),
   },
 }));
 vi.mock('@festie/shared/services', () => ({
@@ -65,7 +75,7 @@ vi.mock('@festie/shared/services', () => ({
 }));
 vi.mock('@festie/shared/stores/authStore', async (importActual) => ({
   ...(await importActual<typeof import('@festie/shared/stores/authStore')>()),
-  useAuthStore: (select: (s: typeof h.auth) => unknown) => select(h.auth),
+  useAuthStore: Object.assign((select: (s: typeof h.auth) => unknown) => select(h.auth), { getState: () => h.auth }),
 }));
 
 const SAVED = 'festie-push-token';
@@ -155,6 +165,25 @@ describe('relinkPushToken', () => {
     release();
     await Promise.all([report, relink]);
     expect(h.post).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a session that ran out', () => {
+  it('keeps the token quiet while signed out, and the next sign-in ties the phone to that account', async () => {
+    h.store.set(SAVED, 'token-1');
+    h.store.set(FESTIVAL, 'fest-1');
+    h.auth.userToken = null;
+    await resetRemindersOnForcedSignOut();
+    expect(h.cancelAll).toHaveBeenCalled();
+    expect(h.store.has(FESTIVAL)).toBe(false);
+
+    await reregisterRotatedToken('token-2');
+    await reportLocalRemindersFestival('fest-1');
+    expect(h.post).not.toHaveBeenCalled();
+
+    h.auth.userToken = 'session-2';
+    expect(await relinkPushToken()).toBe(true);
+    expect(h.post).toHaveBeenCalledWith('/notifications/token', expect.objectContaining({ token: 'token-1', linkSession: true }));
   });
 });
 

@@ -20,6 +20,11 @@ const RELINK_RETRY_MS = 60_000;
 // Mounted useMobilePush instances, told to read the token again when a relink drops it.
 const tokenDroppedListeners = new Set<() => void>();
 
+/** The cached push token, or null when signed out: a session that ran out leaves the token cached. */
+async function signedInToken(): Promise<string | null> {
+  return useAuthStore.getState().userToken ? AsyncStorage.getItem(TOKEN_KEY) : null;
+}
+
 // A relink and a reminder report write the same server row. One at a time, each reading the stored keys
 // when its turn comes, so the older values never land last.
 let lastTokenPost: Promise<void> = Promise.resolve();
@@ -46,7 +51,7 @@ export async function reportLocalRemindersFestival(festivalId: string | null, co
 }
 
 async function postLocalReminders(festivalId: string | null, coversUntil: number | null): Promise<void> {
-  const token = await AsyncStorage.getItem(TOKEN_KEY);
+  const token = await signedInToken();
   if (!token) return;
   const reported = await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY);
   const reportedUntil = await AsyncStorage.getItem(LOCAL_COVERS_KEY);
@@ -72,7 +77,7 @@ async function postLocalReminders(festivalId: string | null, coversUntil: number
  */
 export async function reregisterRotatedToken(newToken: string): Promise<void> {
   try {
-    const cached = await AsyncStorage.getItem(TOKEN_KEY);
+    const cached = await signedInToken();
     if (!cached || cached === newToken) return;
     await afterLastTokenPost(() => postPushToken(newToken));
   } catch (e) {
@@ -107,7 +112,7 @@ export async function relinkPushToken(report = true): Promise<boolean> {
 
 async function postPushToken(newToken: string): Promise<void> {
   // Signed out while this waited its turn.
-  if (!(await AsyncStorage.getItem(TOKEN_KEY))) return;
+  if (!(await signedInToken())) return;
   // Carry the covered festival over so the new server row keeps skipping duplicate pushes.
   const localFestivalId = (await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY)) || undefined;
   const coversUntil = Number(await AsyncStorage.getItem(LOCAL_COVERS_KEY));
@@ -134,6 +139,20 @@ export async function unregisterPushOnSignOut(): Promise<void> {
     if (token) await api.delete('/notifications/token', { body: { token } }).catch(() => {});
     localRemindersGuard.reset();
     await AsyncStorage.removeMany([TOKEN_KEY, LOCAL_FESTIVAL_KEY, LOCAL_COVERS_KEY]);
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  } catch (e) {
+    Sentry.captureException(e);
+  }
+}
+
+/**
+ * The session ended without a tap on Sign out. If it only ran out, the server keeps this phone's alerts, so keep
+ * the token: the next sign-in ties the phone to that account. On-device reminders stop, as after any sign-out.
+ */
+export async function resetRemindersOnForcedSignOut(): Promise<void> {
+  try {
+    localRemindersGuard.reset();
+    await AsyncStorage.removeMany([LOCAL_FESTIVAL_KEY, LOCAL_COVERS_KEY]);
     await Notifications.cancelAllScheduledNotificationsAsync();
   } catch (e) {
     Sentry.captureException(e);

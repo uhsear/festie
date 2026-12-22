@@ -46,7 +46,7 @@ import { snoozeReminder, useLocalReminders } from '../hooks/useLocalReminders';
 import { useOngoingNotification } from '../hooks/useOngoingNotification';
 import { useStatusCardPref } from '../hooks/useStatusCardPref';
 import { useOtaUpdatePrompt } from '../hooks/useOtaUpdatePrompt';
-import { ensureAndroidChannels, unregisterPushOnSignOut, usePushTokenRotation } from '../hooks/useMobilePush';
+import { ensureAndroidChannels, resetRemindersOnForcedSignOut, usePushTokenRotation } from '../hooks/useMobilePush';
 import { headerTitleType, useTokens } from '../hooks/useTokens';
 import { onHydrated } from '../lib/hydrationGate';
 import { isAdminRouteBlocked, isGuestBlocked } from '../lib/authRoutes';
@@ -129,9 +129,7 @@ configureApi({
       // Rethrow so the caller sees a transient error (a drain holds the entry) instead of the 401.
       if (isTransientAuthError(err)) throw err;
       await useAuthStore.getState().logout();
-      // AFTER logout: with a dead session the token DELETE would 401 and re-enter
-      // this handler. The guest guard above returns false once userToken is null.
-      await unregisterPushOnSignOut();
+      await resetRemindersOnForcedSignOut();
       useUIStore.getState().showToast(COPY.session.signedOut);
       return false;
     }
