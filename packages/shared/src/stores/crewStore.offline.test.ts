@@ -273,6 +273,34 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       expect(readQueue()).toHaveLength(0);
     });
 
+    it('replaces the optimistic packing item with the real server item', async () => {
+      useUIStore.setState({ offlineMode: true });
+      await useCrewStore.getState().createPackingItem('crew-1', { label: 'Tent' });
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValue(envelope({ item: { id: 'real-item-id', crew_id: 'crew-1', label: 'Tent' } }));
+
+      await drainQueue();
+
+      expect(useCrewStore.getState().packingItems).toEqual([
+        { id: 'real-item-id', crew_id: 'crew-1', label: 'Tent', _optimistic: false },
+      ]);
+      expect(readQueue()).toHaveLength(0);
+    });
+
+    it('replaces the optimistic ride offer with the real server offer', async () => {
+      useUIStore.setState({ offlineMode: true });
+      await useCrewStore.getState().createRideOffer('crew-1', { seats: 3 });
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValue(envelope({ offer: { id: 'real-offer-id', crew_id: 'crew-1', seats: 3 } }));
+
+      await drainQueue();
+
+      expect(useCrewStore.getState().rideOffers).toEqual([
+        { id: 'real-offer-id', crew_id: 'crew-1', seats: 3, _optimistic: false },
+      ]);
+      expect(readQueue()).toHaveLength(0);
+    });
+
     it('removes the optimistic expense on replay (balances reconcile on next sync)', async () => {
       useUIStore.setState({ offlineMode: true });
       await useCrewStore.getState().addExpense('crew-1', {

@@ -1,4 +1,4 @@
-import { useCrewStore } from './crewStore';
+import { emptyCrewData, useCrewStore } from './crewStore';
 import { useUIStore } from './uiStore';
 import { useInboxStore } from './inboxStore';
 import { useFestivalDataStore, clearGuestUnpicked } from './festivalDataStore';
@@ -46,22 +46,13 @@ export function resetAllStores(): void {
     viewAsProfileId: null,
   });
   useCrewStore.setState({
+    ...emptyCrewData(),
     crews: [],
     activeCrew: null,
-    crewMembers: [],
-    crewOverlap: {},
-    polls: [],
-    meetingPoints: [],
-    packingItems: [],
-    rideOffers: [],
-    crewStatuses: [],
-    expenses: [],
-    expenseBalances: [],
-    settlements: [],
-    activity: [],
     remindedOn: {},
     crewLoading: false,
     error: null,
+    loadError: null,
     _cachedAt: null,
     _cachedCrewId: null,
   });
