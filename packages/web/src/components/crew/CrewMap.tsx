@@ -813,7 +813,7 @@ export default function CrewMap({
   const lastSeenCount = peers.filter((p) => isPeerStale(p.serverAt, nowMs)).length;
   const liveCount = peerCount - lastSeenCount;
   const countCopy = [
-    pins.length ? (pins.length === 1 ? '1 mapped point' : `${pins.length} mapped points`) : '',
+    pins.length ? (pins.length === 1 ? '1 mapped meeting point' : `${pins.length} mapped meeting points`) : '',
     stagePins.length ? (stagePins.length === 1 ? '1 stage' : `${stagePins.length} stages`) : '',
     amenityPins.length ? (amenityPins.length === 1 ? '1 amenity' : `${amenityPins.length} amenities`) : '',
     liveCount ? (liveCount === 1 ? '1 live crew member' : `${liveCount} live crew members`) : '',
@@ -878,7 +878,8 @@ export default function CrewMap({
       {basemapMissing && (
         <p role="status" className="text-xs text-text-secondary">
           {OFFLINE_MAP_COPY.basemapNotSaved}{' '}
-          <Link to="/picks" className="inline-flex min-h-11 items-center text-accent-aqua underline">
+          {/* -my-3 keeps the 44px target from opening a 44px line box. */}
+          <Link to="/picks" className="-my-3 inline-flex min-h-11 items-center text-accent-aqua underline">
             Open Picks
           </Link>
         </p>

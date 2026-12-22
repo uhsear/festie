@@ -230,7 +230,7 @@ describe('CrewMap', () => {
     expect(screen.queryByText('No mapped meeting points yet')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Crew map with meeting points')).toBeInTheDocument();
     // Single-pin count copy.
-    expect(screen.getByText(/1 mapped point/)).toBeInTheDocument();
+    expect(screen.getByText(/1 mapped meeting point/)).toBeInTheDocument();
   });
 
   it('sizes the canvas with h-72 by default and canvasClassName when given', () => {

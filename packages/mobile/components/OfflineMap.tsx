@@ -1918,7 +1918,6 @@ export default function OfflineMap({
           ) : null}
           {authoringMode === 'off' ? (
             <AppPressable
-              borderless
               testID="map-recenter-fab"
               style={[styles.recenterFab, { bottom: styles.recenterFab.bottom + fabInset }]}
               onPress={recenterToMe}
@@ -2407,7 +2406,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
+    // Aqua marks a switched-on filter in the same row; these are one-shot actions.
+    borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.elevated,
   },
   nearestChipText: {
