@@ -1045,7 +1045,7 @@ export default function FestivalEditScreen() {
   const bannerText =
     banner?.text ??
     (created === '1' ? (manage ? MANAGE_EDIT_COPY.createdBanner : 'Festival created as a draft. Only admins can see it.') : null);
-  const dirty = touched || changes.total > 0;
+  const dirty = changes.total > 0;
   // An unverified organization submits for review; a verified one publishes itself (web FestivalStatusPanel).
   const submitsForReview = manage && !org?.verified;
   const orgView = manage ? organizerFestivalStatus({ ...meta, published: !!meta?.publishedAt }) : null;

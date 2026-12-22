@@ -53,6 +53,8 @@ describe('festival editor, organizer scope', () => {
   it('locks Withdraw while the form has unsaved edits, because a withdraw reloads the form', () => {
     expect(card).toContain('disabled={organizer.busy || organizer.dirty}');
     expect(screen).toMatch(/busy,\s*dirty,/);
+    // Same count that enables Save: an edit that was undone must not lock Withdraw with nothing to save.
+    expect(screen).toContain('const dirty = changes.total > 0;');
   });
 
   it('shows the stale-save message of a 409', () => {
