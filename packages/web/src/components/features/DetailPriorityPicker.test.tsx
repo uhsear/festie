@@ -49,6 +49,12 @@ describe('DetailPriorityPicker', () => {
     expect(container.querySelector('svg.lucide-clock')).not.toBeInTheDocument();
   });
 
+  it('marks a failed pick red, not amber', () => {
+    mockUsePickSync.mockReturnValue({ sync: { state: 'failed', priority: 'must' }, retry: vi.fn() });
+    render(<DetailPriorityPicker {...defaultProps} myPick="must" />);
+    expect(screen.getByText(/Pick not saved\./)).toHaveClass('text-text-danger');
+  });
+
   it('shows Retry for a failed pick and calls retry', async () => {
     const retry = vi.fn();
     mockUsePickSync.mockReturnValue({ sync: { state: 'failed', priority: 'must' }, retry });

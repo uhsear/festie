@@ -19,7 +19,7 @@ interface Props {
 export function NoteStatusLine({ status, onRetry }: { status: NoteSaveStatus; onRetry?: () => void }) {
   const failed = status === 'failed';
   return (
-    <div role="status" aria-live="polite" className={failed ? 'text-xs mt-1 text-accent-amber' : 'text-xs mt-1 text-text-muted'}>
+    <div role="status" aria-live="polite" className={failed ? 'text-xs mt-1 text-text-danger' : 'text-xs mt-1 text-text-muted'}>
       {status === 'saving' && 'Saving…'}
       {status === 'saved' && 'Saved'}
       {status === 'queued' && QUEUED_WRITE_MESSAGE}

@@ -17,7 +17,7 @@ const RECOVERED_MS = 3000;
 /**
  * Banner surfacing the offline-sync state. Three states, in priority order:
  *
- *  1. FAILED  — failedSync.length > 0: an amber (delivery.failed) bar "{n} change(s)
+ *  1. FAILED  — failedSync.length > 0: a coral (delivery.failed) bar "{n} change(s)
  *     couldn't sync" (plus "You're offline, N waiting" when offline) with a button that opens
  *     the PendingSyncSheet to retry or dismiss each one. Highest priority because dropped writes are the thing
  *     the user most needs to know about.

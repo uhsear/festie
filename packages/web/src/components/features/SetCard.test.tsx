@@ -747,6 +747,17 @@ describe('SetCard', () => {
       expect(pickSyncMock.retry).toHaveBeenCalledTimes(1);
       expect(screen.getAllByRole('status').some((el) => /^Still not saved for /.test(el.textContent ?? ''))).toBe(true);
     });
+
+    it('marks a failed pick red and a retry in flight amber', async () => {
+      pickSyncMock.sync = { state: 'failed', priority: 'must' };
+      pickSyncMock.retry.mockReturnValueOnce(new Promise(() => {}));
+      render(<SetCard {...defaultProps} />);
+      const row = screen.getByText('Pick not saved.').parentElement;
+      expect(row).toHaveClass('text-text-danger');
+      await userEvent.click(screen.getByRole('button', { name: /^Try again: save your pick for / }));
+      expect(row).toHaveClass('text-accent-amber');
+      expect(row).not.toHaveClass('text-text-danger');
+    });
   });
 });
 

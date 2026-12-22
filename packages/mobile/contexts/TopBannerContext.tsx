@@ -5,9 +5,9 @@ const HeightContext = createContext(0);
 const SetHeightContext = createContext<(height: number) => void>(() => {});
 
 /**
- * Height of the root top overlay (OfflineBanner, SosBanner, AnnouncementBanner), status-bar
- * inset included, or 0 while no bar shows. The overlay floats over the screen, so a screen
- * header reads this to start below it instead of sitting under it.
+ * Height of the root top banner stack (OfflineBanner, SosBanner, AnnouncementBanner), status-bar
+ * inset included, or 0 while no bar shows. The stack sits in flow above the navigator; the root
+ * reads this to zero the navigator's top inset while a bar shows.
  */
 export function TopBannerProvider({ children }: { children: ReactNode }) {
   const [height, setHeight] = useState(0);

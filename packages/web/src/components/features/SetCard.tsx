@@ -450,7 +450,7 @@ function SetCard({
               : ''}
       </div>
       {showPicks && (pickSync?.state === 'failed' || retrying) && (
-        <div className="relative z-[2] mt-2 inline-flex items-center gap-2 text-xs font-medium text-accent-amber">
+        <div className={cn('relative z-[2] mt-2 inline-flex items-center gap-2 text-xs font-medium', retrying ? 'text-accent-amber' : 'text-text-danger')}>
           <AlertTriangle className="w-4 h-4" aria-hidden="true" />
           <span aria-hidden="true">{retrying ? 'Saving…' : 'Pick not saved.'}</span>
           <button

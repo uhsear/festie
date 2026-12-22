@@ -321,6 +321,11 @@ export const useStyles = makeStyles((t) => ({
     color: t.colors.accent.amber,
     flexShrink: 1,
   },
+  statusFailed: {
+    ...typeStyle('caption'),
+    color: t.colors.text.danger,
+    flexShrink: 1,
+  },
   statusAction: {
     minHeight: MIN_TARGET,
     minWidth: MIN_TARGET,

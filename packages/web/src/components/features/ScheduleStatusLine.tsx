@@ -22,7 +22,7 @@ const ICON: Record<SaveStatusKind, React.ComponentType<{ className?: string; 'ar
  * plus "Offline-ready" when offline) and the save state (Saving, Saved, Syncing, Offline, Not saved).
  * It keeps a fixed height, so nothing below shifts when "Saved" appears or clears.
  * The dot carries the signal state by shape (glow while live, none once stale or offline); a stale or
- * offline age reads as a bold numeral. Amber for offline and failed saves; coral stays reserved for danger and SOS.
+ * offline age reads as a bold numeral. Amber for offline, danger red for failed saves.
  */
 export default function ScheduleStatusLine({ showFreshness, className }: { showFreshness: boolean; className?: string }) {
   const status = useSaveStatus();
@@ -40,7 +40,6 @@ export default function ScheduleStatusLine({ showFreshness, className }: { showF
   const showAge = cachedAt != null && (signal === 'stale' || signal === 'offline');
   const Icon = status ? ICON[status.kind] : null;
   const spins = status?.kind === 'saving' || status?.kind === 'syncing';
-  const amber = status?.kind === 'offline' || status?.kind === 'failed';
 
   return (
     <span
@@ -66,7 +65,14 @@ export default function ScheduleStatusLine({ showFreshness, className }: { showF
       {/* Live region on the save state only; "Updated N ago" changes every minute and must not be announced. */}
       <span role="status" aria-live="polite" className="inline-flex items-center">
         {status && Icon && (
-          <span data-testid="save-status-chip" className={cn('inline-flex items-center gap-1', amber && 'text-accent-amber')}>
+          <span
+            data-testid="save-status-chip"
+            className={cn(
+              'inline-flex items-center gap-1',
+              status.kind === 'offline' && 'text-accent-amber',
+              status.kind === 'failed' && 'text-text-danger',
+            )}
+          >
             <Icon className={cn('w-4 h-4', spins && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
             {status.label}
           </span>

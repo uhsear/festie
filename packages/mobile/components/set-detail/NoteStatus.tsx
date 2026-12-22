@@ -28,7 +28,7 @@ export default function NoteStatus({
   if (status === 'failed') {
     return (
       <View style={styles.statusRow} accessibilityLiveRegion="polite">
-        <Text style={styles.statusWarn}>Not saved.</Text>
+        <Text style={styles.statusFailed}>Not saved.</Text>
         {onRetry ? (
           <AppPressable
             style={styles.statusAction}
