@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, CheckCircle, Info, AlertTriangle, X, RotateCcw } from 'lucide-react';
-import { useToast } from '../../lib/toastContext';
+import { useToast, useToasts } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 
 const OPEN_MODAL = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
@@ -27,7 +27,8 @@ function useOpenModal(active: boolean): HTMLElement | null {
 }
 
 export default function Toast() {
-  const { toasts, removeToast, pauseToast, resumeToast } = useToast();
+  const toasts = useToasts();
+  const { removeToast, pauseToast, resumeToast } = useToast();
   const modal = useOpenModal(toasts.length > 0);
 
   const getIcon = (type: string) => {

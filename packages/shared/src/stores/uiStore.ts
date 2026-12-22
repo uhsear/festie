@@ -2,6 +2,7 @@ import { create, StateCreator } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { getStorage } from '../platform/storage';
 import { FestivalSet, OnlineUser } from '../types';
+import { capToasts } from '../utils/capToasts';
 import type { CrewBadgeSeen } from '../utils/crewBadge';
 
 /** 'stage' is the dark default; 'daylight' is the high-contrast light theme for direct sun. */
@@ -201,7 +202,7 @@ const uiStore: StateCreator<UIStore> = (set, get) => ({
       durationMs: options?.durationMs ?? defaultToastDurationMs(kind, message),
       onUndo: options?.onUndo,
     };
-    set((state) => ({ toasts: [...state.toasts, toast].slice(-3) }));
+    set((state) => ({ toasts: capToasts(state.toasts, toast).list }));
     return id;
   },
 

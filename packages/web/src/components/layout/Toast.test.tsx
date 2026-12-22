@@ -5,19 +5,21 @@ import Toast from './Toast';
 import Dialog from '../ui/Dialog';
 import { ApiClientError } from '@festie/shared/services/api';
 
-// Test Toast in isolation by mocking useToast
+// Test Toast in isolation by mocking useToast and useToasts
 vi.mock('../../lib/toastContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/toastContext')>();
   return {
     ...actual,
     useToast: vi.fn(),
+    useToasts: vi.fn(),
   };
 });
 
-import { useToast, ToastProvider } from '../../lib/toastContext';
-const realUseToast = (await vi.importActual<typeof import('../../lib/toastContext')>('../../lib/toastContext'))
-  .useToast;
+import { useToast, useToasts, ToastProvider } from '../../lib/toastContext';
+const { useToast: realUseToast, useToasts: realUseToasts } =
+  await vi.importActual<typeof import('../../lib/toastContext')>('../../lib/toastContext');
 const mockUseToast = vi.mocked(useToast);
+const mockUseToasts = vi.mocked(useToasts);
 
 function setupMockToast(
   toasts: Array<{
@@ -28,8 +30,8 @@ function setupMockToast(
     leaving?: boolean;
   }>,
 ) {
+  mockUseToasts.mockReturnValue(toasts);
   mockUseToast.mockReturnValue({
-    toasts,
     toast: vi.fn(),
     toastUndo: vi.fn(),
     toastError: vi.fn(),
@@ -97,8 +99,8 @@ describe('Toast', () => {
 
   it('calls removeToast when close button is clicked', async () => {
     const removeMock = vi.fn();
+    mockUseToasts.mockReturnValue([{ id: 'toast-1', message: 'Bye', type: 'info' }]);
     mockUseToast.mockReturnValue({
-      toasts: [{ id: 'toast-1', message: 'Bye', type: 'info' }],
       toast: vi.fn(),
       toastUndo: vi.fn(),
       toastError: vi.fn(),
@@ -212,7 +214,8 @@ describe('Toast', () => {
 
 describe('toastError', () => {
   function Probe({ err }: { err: unknown }) {
-    const { toasts, toastError } = realUseToast();
+    const toasts = realUseToasts();
+    const { toastError } = realUseToast();
     return (
       <div>
         <button onClick={() => toastError(err, 'Fallback')}>go</button>
@@ -247,8 +250,10 @@ describe('toastError', () => {
 describe('toast exit', () => {
   it('plays the leave class, then unmounts after TOAST_EXIT_MS', async () => {
     mockUseToast.mockImplementation(realUseToast);
+    mockUseToasts.mockImplementation(realUseToasts);
     function Caller() {
-      const { toast, removeToast, toasts } = realUseToast();
+      const toasts = realUseToasts();
+      const { toast, removeToast } = realUseToast();
       return (
         <div>
           <button onClick={() => toast('Gone soon', 'info', 0)}>add</button>
@@ -276,6 +281,7 @@ const undoSpy = vi.fn();
 describe('ToastProvider live regions', () => {
   beforeEach(() => {
     mockUseToast.mockImplementation(realUseToast);
+    mockUseToasts.mockImplementation(realUseToasts);
   });
 
   function Caller() {
