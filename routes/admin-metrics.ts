@@ -7,10 +7,6 @@
 //
 //   GET /metrics                   — Prometheus text exposition (admin-auth)
 //   GET /internal/metrics-json     — localhost-only metrics JSON (cron use)
-//
-// The client-side Web-Vitals counters (`clientMetrics`, `clientMetricsBuckets`)
-// are optional `deps`; if absent, the client-perf block is skipped. No route feeds them
-// since POST /metrics/client was removed, so the block never emits in production.
 
 import { Router } from 'express';
 import { httpRouteStats } from '../lib/metrics.js';
@@ -19,17 +15,11 @@ import type { RouteDeps } from '../lib/types';
 export default function createAdminMetricsRoutes(deps: RouteDeps): { router: Router } {
   const {
     adminAuth, setNoStore, log,
-    getUsers: _getUsers, getFestivals, getProfiles, io, stores, state, pool,
+    io, stores, state, pool,
     sendSuccess, sendError, ErrorCodes,
   } = deps;
 
   const router = Router();
-
-  // Client-perf counters (nothing sets them in production since POST /metrics/client was removed).
-  // Optional — default to empty shapes so the exposition logic is safe when the
-  // health module hasn't been wired (e.g. isolated test harness).
-  const clientMetrics = deps.clientMetrics || { samples: 0, lcpSum: 0, fidSum: 0, clsSum: 0, renderMsSum: 0, renderCount: 0 };
-  const clientMetricsBuckets = deps.clientMetricsBuckets || { lcp_under_2500: 0, lcp_over_2500: 0, fid_under_100: 0, fid_over_100: 0, render_under_500: 0, render_over_500: 0 };
 
   // Prometheus-compatible metrics endpoint for monitoring tools
   router.get('/metrics', adminAuth, async (req: any, res: any) => {
@@ -58,10 +48,10 @@ export default function createAdminMetricsRoutes(deps: RouteDeps): { router: Rou
       `fp_users_total ${await stores.users.countActive()}`,
       '# HELP fp_festivals_total Total festivals',
       '# TYPE fp_festivals_total gauge',
-      `fp_festivals_total ${(await getFestivals()).length}`,
+      `fp_festivals_total ${await stores.festivals.count()}`,
       '# HELP fp_profiles_total Total profiles',
       '# TYPE fp_profiles_total gauge',
-      `fp_profiles_total ${(await getProfiles()).length}`,
+      `fp_profiles_total ${(await stores.profiles.countAll()).profiles}`,
       '# HELP fp_online_rooms Active festival rooms',
       '# TYPE fp_online_rooms gauge',
       `fp_online_rooms ${state.onlineUsers.size}`,
@@ -174,39 +164,6 @@ export default function createAdminMetricsRoutes(deps: RouteDeps): { router: Rou
           `fp_db_query_total{op="${safeOp}"} ${stats.count}`,
         );
       }
-    }
-
-    // Client-side Web Vitals + render performance
-    if (clientMetrics.samples > 0) {
-      const avgLcp = Math.round(clientMetrics.lcpSum / clientMetrics.samples);
-      const avgFid = Math.round(clientMetrics.fidSum / clientMetrics.samples);
-      const avgCls = Math.round(clientMetrics.clsSum / clientMetrics.samples * 1000) / 1000;
-      const avgRender = clientMetrics.renderCount > 0 ? Math.round(clientMetrics.renderMsSum / clientMetrics.samples) : 0;
-      lines.push(
-        '# HELP fp_client_lcp_avg_ms Average Largest Contentful Paint',
-        '# TYPE fp_client_lcp_avg_ms gauge',
-        `fp_client_lcp_avg_ms ${avgLcp}`,
-        '# HELP fp_client_fid_avg_ms Average First Input Delay',
-        '# TYPE fp_client_fid_avg_ms gauge',
-        `fp_client_fid_avg_ms ${avgFid}`,
-        '# HELP fp_client_cls_avg Average Cumulative Layout Shift',
-        '# TYPE fp_client_cls_avg gauge',
-        `fp_client_cls_avg ${avgCls}`,
-        '# HELP fp_client_render_avg_ms Average render() duration',
-        '# TYPE fp_client_render_avg_ms gauge',
-        `fp_client_render_avg_ms ${avgRender}`,
-        '# HELP fp_client_samples Total client metric samples',
-        '# TYPE fp_client_samples counter',
-        `fp_client_samples ${clientMetrics.samples}`,
-        '# HELP fp_client_lcp_slo LCP SLO bucket counts',
-        '# TYPE fp_client_lcp_slo counter',
-        `fp_client_lcp_slo{le="2500"} ${clientMetricsBuckets.lcp_under_2500}`,
-        `fp_client_lcp_slo{le="+Inf"} ${clientMetricsBuckets.lcp_under_2500 + clientMetricsBuckets.lcp_over_2500}`,
-        '# HELP fp_client_render_slo Render SLO bucket counts',
-        '# TYPE fp_client_render_slo counter',
-        `fp_client_render_slo{le="500"} ${clientMetricsBuckets.render_under_500}`,
-        `fp_client_render_slo{le="+Inf"} ${clientMetricsBuckets.render_under_500 + clientMetricsBuckets.render_over_500}`,
-      );
     }
 
     // Envelope exception (see lib/response.ts): Prometheus scrapers need the text format.

@@ -184,6 +184,18 @@ describe('POST /admin/artists/backfill', () => {
     assert.deepEqual({ status: JSON.parse(row.detailsJson).status, error: JSON.parse(row.detailsJson).error }, { status: 'failed', error: '42P01' });
   });
 
+  test('apply hits a deadlock: 503 with the runId and the stopped-part-way message', async () => {
+    const { post, state, artistBackfill } = await build();
+    state.recent = true;
+    artistBackfill.applyBackfillPlan.mock.mockImplementation(async () => {
+      throw Object.assign(new Error('deadlock detected'), { code: '40P01' });
+    });
+    const res = await post({ mode: 'run' }).expect(503);
+    assert.equal(res.body.error.code, 'SERVICE_UNAVAILABLE');
+    assert.match(res.body.error.message, /stopped part way/);
+    assert.match(res.body.error.runId, /^abr/);
+  });
+
   test('a failed unlock destroys the connection instead of pooling it', async () => {
     const { post, state, release } = await build({ unlockFails: true });
     state.recent = true;

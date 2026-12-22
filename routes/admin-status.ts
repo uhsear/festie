@@ -24,7 +24,7 @@ export default function createAdminStatusRoutes(deps: RouteDeps): { router: Rout
   const {
     express,
     adminAuth, setNoStore,
-    getUsers: _getUsers, getFestivals, getProfiles, io, stores, state, pool,
+    io, stores, state, pool,
     sendSuccess, sendError, ErrorCodes, log, config,
   } = deps;
 
@@ -82,8 +82,8 @@ export default function createAdminStatusRoutes(deps: RouteDeps): { router: Rout
       },
       connections: io.engine?.clientsCount || 0,
       users: await stores.users.countActive(),
-      festivals: (await getFestivals()).length,
-      profiles: (await getProfiles()).length,
+      festivals: await stores.festivals.count(),
+      profiles: (await stores.profiles.countAll()).profiles,
       onlineRooms: state.onlineUsers.size,
       rateLimits: {
         api: state.rateLimits.size,
@@ -142,8 +142,8 @@ export default function createAdminStatusRoutes(deps: RouteDeps): { router: Rout
         connections: io.engine?.clientsCount || 0,
         onlineUsers: state.onlineUsers.size,
         totalUsers: await stores.users.countActive(),
-        totalFestivals: (await getFestivals()).length,
-        totalProfiles: (await getProfiles()).length,
+        totalFestivals: await stores.festivals.count(),
+        totalProfiles: (await stores.profiles.countAll()).profiles,
         metrics: deps.metrics,
       });
 

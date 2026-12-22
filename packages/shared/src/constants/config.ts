@@ -98,8 +98,8 @@ export const CREW_ACTIVITY_LABELS: Record<string, string> = {
 
 /**
  * Currencies a crew can be set to. USD only for now (FND-082); a crew that
- * already stores another code keeps it and still displays correctly. Keep in sync with CREW_CURRENCIES in lib/schemas.ts (the backend
- * cannot import shared).
+ * already stores another code keeps it and still displays correctly. The server
+ * reads this list too (lib/schemas/expenses.ts).
  */
 export const CREW_CURRENCIES = ['USD'] as const;
 
@@ -526,11 +526,11 @@ export const SOCKET_RECONNECTION_CONFIG = {
   reconnectionAttempts: Infinity,
 };
 
-// Artists in one B2B set. Mirrors lib/constants.ts; tests/constants-parity.test.ts guards it.
+// Artists in one B2B set. The server enforces this value: lib/constants.ts re-exports it.
 export const MAX_ARTISTS_PER_SET = 8;
 
 // ── Crew limits ────────────────────────────────────────────────────────────
-// `lib/constants.ts` is the source. `tests/constants-parity.test.ts` guards this copy.
+// The server enforces these values: `lib/constants.ts` re-exports them.
 export const MAX_CREWS_PER_FESTIVAL = 3;
 export const MAX_OPEN_POLLS_PER_CREW = 3;
 export const DEFAULT_CREW_MAX_MEMBERS = 30;

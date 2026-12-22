@@ -2,12 +2,11 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { z } from 'zod';
+import { CREW_CURRENCIES } from '../../packages/shared/src/constants/config.js';
 
 // ── Expense schemas ─────────────────────────────────────────────
-// Keep in sync with CREW_CURRENCIES in packages/shared/src/constants/config.ts.
-// USD is the only currency for new writes (FND-082); crews that already store another
-// code keep it, and every read path still accepts any string.
-export const CREW_CURRENCIES = ['USD'] as const;
+// CREW_CURRENCIES limits new writes only: every read path still accepts any string.
+export { CREW_CURRENCIES };
 
 const expenseShareSchema = z.object({
   userId: z.string().min(1).max(100),

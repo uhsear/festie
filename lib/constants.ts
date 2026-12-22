@@ -19,16 +19,17 @@ export const REMINDER_MINUTE_VALUES = [5, 10, 15, 30, 60] as const;
 export const ALLOWED_AVATAR_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 export const ALLOWED_LINK_PLATFORMS = ['spotify', 'soundcloud', 'instagram', 'twitter', 'tiktok', 'facebook', 'website', 'youtube', 'apple_music'] as const;
-export const MAX_ARTISTS_PER_SET = 8;
 
 export const MEETING_POINT_TYPES = ['pre-show', 'during', 'post-show', 'post-event', 'emergency', 'general'] as const;
 export const MAX_MEETING_POINTS_PER_CREW = 20;
 
-// Crew limits. Mirrored in packages/shared/src/constants/config.ts so clients can
-// show them before submit; tests/constants-parity.test.ts guards the copy.
-export const MAX_CREWS_PER_FESTIVAL = 3;
-export const MAX_OPEN_POLLS_PER_CREW = 3;
-export const DEFAULT_CREW_MAX_MEMBERS = 30;
+// Limits the clients also show before submit.
+export {
+  DEFAULT_CREW_MAX_MEMBERS,
+  MAX_ARTISTS_PER_SET,
+  MAX_CREWS_PER_FESTIVAL,
+  MAX_OPEN_POLLS_PER_CREW,
+} from '../packages/shared/src/constants/config.js';
 
 // Co-pick privacy floor: a "people who picked this also picked" pair is shown
 // only when at least this many distinct, non-deleted users picked both sets.

@@ -16,7 +16,8 @@
 
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
-import { ArtistError, viewerArtist, type ArtistViewer } from '../lib/db/stores/artists.js';
+import { viewerArtist, type ArtistViewer } from '../lib/db/stores/artists.js';
+import { createArtistErrorSender } from '../lib/helpers/artist-error.js';
 import { mayWriteArtists } from '../lib/artist-viewer.js';
 
 type OrgRow = { id: string; role: 'owner' | 'editor' | 'viewer'; status: 'pending' | 'active' | 'suspended' };
@@ -59,13 +60,7 @@ export default function createManageArtistsRoutes(deps: any) {
     }
   };
 
-  function sendArtistError(res: any, error: unknown, what: string) {
-    if (error instanceof ArtistError) return sendError(res, error.status, error.message, ErrorCodes[error.code], error.details);
-    const code = (error as NodeJS.ErrnoException)?.code;
-    if (code === '40P01' || code === '40001') return sendError(res, 503, 'Festie is busy. Try again.', ErrorCodes.SERVICE_UNAVAILABLE);
-    log.error(what, { error: (error as Error)?.message });
-    return sendError(res, 500, `Failed to ${what}`, ErrorCodes.INTERNAL_ERROR);
-  }
+  const sendArtistError = createArtistErrorSender(log);
 
   // The artists a member may see, by name. The festival's own artists come with its payload.
   router.get('/', access(false), rateLimit(60, 'manage-artist-list'), validateQuery(schemas.organizerArtistListQuery), async (req: any, res: any) => {

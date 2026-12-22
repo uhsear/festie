@@ -14,6 +14,7 @@ import { coverLineup } from '../lib/lineup.js';
 import { resolveArtistRefs, type RefsResult } from '../lib/artist-refs.js';
 import { artistViewerOf } from '../lib/artist-viewer.js';
 import { organizerAudience } from '../lib/organizer-engagement.js';
+import { isRetryableTxError } from '../lib/db/connection.js';
 import { FestivalChangedError } from '../lib/db/stores/festivals.js';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
@@ -604,7 +605,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
             await staleDetails(req),
           );
         }
-        if ((error as NodeJS.ErrnoException)?.code === '40P01' || (error as NodeJS.ErrnoException)?.code === '40001') {
+        if (isRetryableTxError(error)) {
           return sendError(res, 503, 'Festie is busy. Try again.', ErrorCodes.SERVICE_UNAVAILABLE);
         }
         if (sendIdClash(res, error, isMemberReq(req))) return;
