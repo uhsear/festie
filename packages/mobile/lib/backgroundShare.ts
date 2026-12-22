@@ -130,6 +130,10 @@ function installBackgroundShare(): void {
     if (decision === 'skip') return;
     try {
       const { battery, lowPower } = intent.shareBattery ? await readBattery() : {};
+      // The user can stop, pause or replace the share while the battery read is pending.
+      const current = useLiveLocationStore.getState().shareIntent;
+      if (!current?.background || current.paused) return;
+      if (current.crewId !== intent.crewId || current.expiresAt !== intent.expiresAt) return;
       const { accuracy, heading, speed } = loc.coords;
       await postLiveFix(intent.crewId, {
         lat: next.lat,
