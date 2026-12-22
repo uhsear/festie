@@ -1,5 +1,3 @@
-import '@testing-library/jest-dom/vitest';
-
 // Stub localStorage for Zustand persist middleware
 const store: Record<string, string> = {};
 const localStorageMock: Storage = {

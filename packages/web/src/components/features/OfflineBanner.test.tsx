@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import OfflineBanner from './OfflineBanner';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -64,6 +64,10 @@ describe('OfflineBanner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('keeps an empty live region mounted when online with no pending sync and no failures', () => {
@@ -177,7 +181,8 @@ describe('OfflineBanner', () => {
     expect(before).not.toMatch(/\d/);
   });
 
-  it('announces "Back online" in the same live region when offline ends with nothing failed, then clears', async () => {
+  it('announces "Back online" in the same live region when offline ends with nothing failed, then clears', () => {
+    vi.useFakeTimers();
     setStoreState({ offlineMode: true, pendingSync: 2 });
     const { rerender } = render(<OfflineBanner />);
     const region = screen.getByRole('status');
@@ -185,7 +190,14 @@ describe('OfflineBanner', () => {
     rerender(<OfflineBanner />);
     expect(screen.getByRole('status')).toBe(region);
     expect(region).toHaveTextContent('Back online. All changes synced.');
-    await waitFor(() => expect(region).toBeEmptyDOMElement(), { timeout: 4000 });
+    act(() => {
+      vi.advanceTimersByTime(2999);
+    });
+    expect(region).toHaveTextContent('Back online. All changes synced.');
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(region).toBeEmptyDOMElement();
   });
 
   it('does not announce recovery on first render or when a failure remains', () => {
