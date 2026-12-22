@@ -12,10 +12,8 @@ import type { TestServer } from './_boot-server';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { afterEach, describe, test } from 'node:test';
-import { TEST_DATABASE_URL, skip, withPool } from './_test-schema';
+import { ADMIN_PASSWORD, skip, withPool } from './_test-schema';
 
-
-const ADMIN_PASSWORD = 'test-admin-password';
 const servers: TestServer[] = [];
 
 async function helpers() {

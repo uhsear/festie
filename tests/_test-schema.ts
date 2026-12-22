@@ -73,6 +73,8 @@ export async function loginAdmin(server: Pick<TestServer, 'request'>, username: 
         [username],
       ),
     );
+  } else if (registered.body?.error?.code !== 'ALREADY_EXISTS') {
+    throw new Error(`Could not register admin "${username}": ${registered.status} ${JSON.stringify(registered.body)}`);
   }
   const login = await server.request
     .post('/api/v1/auth/login')
