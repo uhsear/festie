@@ -14,6 +14,7 @@ import {
   extractZones,
   zonesGeoJSON,
   zoneLabels,
+  zoneCentroidPins,
   extractSiteplan,
   siteplanImageSource,
   amenityGlyph,
@@ -423,24 +424,12 @@ export default function OfflineMap({
 
   // Zone centroids feed the camera fallback as pseudo-pins so a zones-only
   // festival still centres on its grounds (explicit config bounds/center win).
-  const zoneCentroidPins = useMemo<Pin[]>(
-    () =>
-      zones
-        .filter((z) => z.centroid)
-        .map((z) => ({
-          id: `zone:${z.id}`,
-          kind: 'amenity' as const,
-          label: z.label || 'Zone',
-          latitude: z.centroid!.latitude,
-          longitude: z.centroid!.longitude,
-        })),
-    [zones],
-  );
+  const zonePins = useMemo(() => zoneCentroidPins(zones), [zones]);
 
   // Initial camera: festival map-config (bounds/center) → static pins → centroid.
   const staticPins = useMemo(
-    () => [...pins, ...stagePins, ...amenityPins, ...zoneCentroidPins],
-    [pins, stagePins, amenityPins, zoneCentroidPins],
+    () => [...pins, ...stagePins, ...amenityPins, ...zonePins],
+    [pins, stagePins, amenityPins, zonePins],
   );
   const camera = useMemo(() => pickFestivalCamera(festival, staticPins), [festival, staticPins]);
   const center = camera.center;

@@ -8,6 +8,7 @@ import {
   extractStagePins,
   extractAmenityPins,
   extractZones,
+  zoneCentroidPins,
   extractSiteplan,
   amenityGlyph,
   pickFestivalCamera,
@@ -327,22 +328,10 @@ export default function CrewMap({
   // Zone centroids feed the camera-fit fallback as pseudo-pins so a zones-only
   // festival still frames its grounds (pickFestivalCamera's explicit config
   // bounds/center still win when present).
-  const zoneCentroidPins = useMemo<Pin[]>(
-    () =>
-      zones
-        .filter((z) => z.centroid)
-        .map((z) => ({
-          id: `zone:${z.id}`,
-          kind: 'amenity' as const,
-          label: z.label || 'Zone',
-          latitude: z.centroid!.latitude,
-          longitude: z.centroid!.longitude,
-        })),
-    [zones],
-  );
+  const zonePins = useMemo(() => zoneCentroidPins(zones), [zones]);
   const staticPins = useMemo(
-    () => [...pins, ...stagePins, ...amenityPins, ...zoneCentroidPins],
-    [pins, stagePins, amenityPins, zoneCentroidPins],
+    () => [...pins, ...stagePins, ...amenityPins, ...zonePins],
+    [pins, stagePins, amenityPins, zonePins],
   );
   const camera = useMemo(() => pickFestivalCamera(festival, staticPins), [festival, staticPins]);
   const center = useMemo(() => {
