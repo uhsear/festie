@@ -92,6 +92,28 @@ describe('TBASection', () => {
     expect((container.firstElementChild as HTMLElement).className).toContain('max-md:mx-6');
   });
 
+  it('draws an active Must as a coral outline with a coral glyph, never a coral fill', () => {
+    render(
+      <TBASection
+        sets={[mk('a', 's1')]}
+        stages={stages}
+        getMyPick={() => 'must'}
+        getOtherPicks={() => []}
+        conflictIds={new Set()}
+        canPick
+        currentFestival={null}
+        getStageColor={() => '#ff3366'}
+        onSavePick={vi.fn()}
+        onOpenDetail={vi.fn()}
+      />,
+    );
+    const must = screen.getByRole('button', { name: /^Must See: / });
+    expect(must.className).toContain('border-priority-must');
+    expect(must.className).not.toContain('bg-[var(--color-accent-coral');
+    expect(must.className).not.toContain('border-[var(--color-border)]');
+    expect(must.querySelector('svg')?.getAttribute('class')).toContain('text-priority-must');
+  });
+
   it('heads a mixed day with an h2 and each stage lane with an h3, and names a pick without the raw token', () => {
     const { container } = render(
       <TBASection

@@ -91,10 +91,17 @@ function TBACard({
           {PRIORITY_BUTTONS.map((option) => {
             const active = myPick === option.value;
             const accent = priorityColor(t, option.value);
+            // A must pick is a coral outline with a filled glyph: filled coral is reserved for SOS.
+            const outline = option.value === 'must';
+            const activeInk = outline ? t.colors.text.primary : t.colors.text.onLightAccent;
             return (
               <AppPressable
                 key={option.value}
-                style={[styles.pickButton, active && { backgroundColor: accent, borderColor: accent }]}
+                style={[
+                  styles.pickButton,
+                  active && { borderColor: accent },
+                  active && !outline && { backgroundColor: accent },
+                ]}
                 onPress={() => onSavePick(set.id, active ? null : option.value)}
                 activeOpacity={0.7}
                 accessibilityRole="button"
@@ -104,10 +111,10 @@ function TBACard({
                 <Ionicons
                   name={option.icon}
                   size={t.iconSize.xs} // DC25: 13 is off-grid; snap to iconSize.xs (12).
-                  color={active ? t.colors.text.onLightAccent : t.colors.text.muted}
+                  color={active ? (outline ? accent : activeInk) : t.colors.text.muted}
                 />
                 <Text
-                  style={[styles.pickText, active && { color: t.colors.text.onLightAccent }]}
+                  style={[styles.pickText, active && { color: activeInk }]}
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                 >
                   {option.short}

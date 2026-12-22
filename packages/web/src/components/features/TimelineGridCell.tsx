@@ -303,7 +303,8 @@ function TimelineGridCell({
                       // Active priority states
                       active &&
                         p === 'must' &&
-                        'bg-[var(--color-accent-coral-strong)] text-[var(--color-text-on-accent)] border-[var(--color-accent-coral-strong)] opacity-100',
+                        // Filled coral is reserved for SOS.
+                        'text-text-primary border-priority-must opacity-100',
                       active &&
                         p === 'want-to-see' &&
                         'bg-[var(--color-priority-want)] text-[var(--text-on-light-accent)] border-[var(--color-priority-want)] opacity-100',
@@ -324,7 +325,7 @@ function TimelineGridCell({
                       onSavePick(set.id, active ? null : p);
                     }}
                   >
-                    <PriorityIcon priority={p} className="w-4 h-4" filled={active} />
+                    <PriorityIcon priority={p} className={cn('w-4 h-4', active && p === 'must' && 'text-priority-must')} filled={active} />
                   </button>
                 );
               })}

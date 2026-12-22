@@ -648,7 +648,7 @@ export default function TimelineView({
             accessibilityRole="text"
             accessibilityLabel={COPY.scheduleLabels.upNextA11y(nextPickLabel.eta, nextPickLabel.name)}
           >
-            <Ionicons name="musical-notes" size={t.iconSize.xs} color={t.colors.accent.coral} />
+            <Ionicons name="musical-notes" size={t.iconSize.xs} color={t.colors.text.secondary} />
             <Text style={styles.countdownText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {COPY.grid.upNextIn} <Text style={styles.countdownEta}>{nextPickLabel.eta}</Text> ·{' '}
               <Text style={styles.countdownName}>{nextPickLabel.name}</Text>
@@ -775,7 +775,7 @@ const useStyles = makeStyles((t) => ({
   // fontWeight over the weighted base family fake-bolds and clips on Android).
   countdownEta: {
     ...typeStyle('caption', 700),
-    color: t.colors.accent.coral,
+    color: t.colors.text.primary,
   },
   countdownName: {
     ...typeStyle('caption', 600),
