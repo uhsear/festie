@@ -76,7 +76,7 @@ function makeStores(users: any[] = [], profiles: any[] = [], membersByCrew: Reco
   const byId = new Map(users.map((u: any) => [u.id, u]));
   return {
     users: {
-      getByIds: mock.fn(async (ids: string[]) => new Map(ids.filter((id) => byId.has(id)).map((id) => [id, byId.get(id)]))),
+      getAvatarsByIds: mock.fn(async (ids: string[]) => new Map(ids.filter((id) => byId.has(id)).map((id) => [id, byId.get(id)]))),
     },
     profiles: {
       getByUserId: mock.fn(async (userId: string) => profiles.filter((p: any) => p.userId === userId)),
@@ -301,7 +301,7 @@ describe('presence: getPresenceList reads avatars in one batch', () => {
     avatarUrl: u.avatarKey ? `/avatar/${u.avatarKey}` : null,
   }));
 
-  it('in-memory path: one getByIds call, no getUserMap, same list as before', async () => {
+  it('in-memory path: one getAvatarsByIds call, no getUserMap, same list as before', async () => {
     const stores = makeStores(users);
     const getUserMap = mock.fn(async () => new Map());
     const pm = createPresenceManager(Object.assign(defaultDeps({ stores }), { getUserMap }));
@@ -310,20 +310,20 @@ describe('presence: getPresenceList reads avatars in one batch', () => {
     await pm.setSocketPresence('fest-1', 'user-3', 'name-3', 'sock-3b');
 
     const result = await pm.getPresenceList('fest-1');
-    assert.equal(stores.users.getByIds.mock.callCount(), 1);
+    assert.equal(stores.users.getAvatarsByIds.mock.callCount(), 1);
     assert.equal(getUserMap.mock.callCount(), 0);
-    assert.equal(stores.users.getByIds.mock.calls[0]!.arguments[0].length, 50);
+    assert.equal(stores.users.getAvatarsByIds.mock.calls[0]!.arguments[0].length, 50);
     assert.deepEqual(result, expected);
   });
 
-  it('redis path: one getByIds call with unique ids, same list as before', async () => {
+  it('redis path: one getAvatarsByIds call with unique ids, same list as before', async () => {
     const stores = makeStores(users);
     const rp = makeRedisPresence({
       getOnline: mock.fn(async () => users.map((u, i) => ({ userId: u.id, username: `name-${i}` }))),
     });
     const pm = createPresenceManager(defaultDeps({ stores, redisPresence: rp }));
     const result = await pm.getPresenceList('fest-1');
-    assert.equal(stores.users.getByIds.mock.callCount(), 1);
+    assert.equal(stores.users.getAvatarsByIds.mock.callCount(), 1);
     assert.deepEqual(result, expected);
   });
 

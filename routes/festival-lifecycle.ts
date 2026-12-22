@@ -62,13 +62,16 @@ export function registerFestivalLifecycleRoutes(
   async function evictFestivalCrewRooms(festivalId: string) {
     if (!io || typeof io.in !== 'function' || !stores.crews?.listByFestival) return;
     try {
-      const crews = await stores.crews.listByFestival(festivalId);
-      for (const crew of crews) {
-        const crewId = crew?.id;
-        if (!crewId) continue;
+      const crews: { id: string }[] = await stores.crews.listByFestival(festivalId);
+      const crewIds = crews.map((crew) => crew?.id).filter(Boolean);
+      // Together, not in turn: in a Redis outage every eviction waits for its timeout, and the HTTP delete waits for them all.
+      const evictions = await Promise.allSettled(crewIds.map(async (crewId) => {
         emitter.toCrew(crewId, 'crew:deleted', { crewId, festivalId });
         await evictCrewRoomSockets(io, crewId);
-      }
+      }));
+      evictions.forEach((result, i) => {
+        if (result.status === 'rejected') log.warn('festival crew room eviction failed', { error: result.reason?.message, festivalId, crewId: crewIds[i] });
+      });
     } catch (error) {
       log.warn('festival crew room eviction failed', { error: (error as NodeJS.ErrnoException)?.message, festivalId });
     }

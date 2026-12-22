@@ -166,6 +166,34 @@ describe('createUsersStore', () => {
     });
   });
 
+  // ── getAvatarsByIds ──────────────────────────────────────────────
+
+  describe('getAvatarsByIds', () => {
+    it('reads only the avatar columns and leaves out deleted users', async () => {
+      const row = { id: 'u1', avatarKey: 'k1', avatarVersion: 'v1' };
+      const pool = mockPool([{ rows: [row], rowCount: 1 }]);
+      const users = createUsersStore(pool, mockUtils);
+
+      const result = await users.getAvatarsByIds(['u1', 'u-deleted']);
+
+      assert.deepEqual([...result], [['u1', row]]);
+      assert.equal(pool.calls.length, 1);
+      assert.deepEqual(pool.calls[0].params, [['u1', 'u-deleted']]);
+      assert.equal(
+        norm(pool.calls[0].sql),
+        'SELECT id, avatar_key AS "avatarKey", avatar_version AS "avatarVersion" FROM users WHERE id = ANY($1) AND deleted_at IS NULL',
+      );
+    });
+
+    it('issues no query for an empty list', async () => {
+      const pool = mockPool([]);
+      const users = createUsersStore(pool, mockUtils);
+
+      assert.equal((await users.getAvatarsByIds([])).size, 0);
+      assert.equal(pool.calls.length, 0);
+    });
+  });
+
   // ── getByUsername / findDeletedByUsername ────────────────────────────────
 
   describe('getByUsername', () => {
