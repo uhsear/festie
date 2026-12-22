@@ -74,9 +74,9 @@ export default function CrewPlanTab({
   const keyboardInset = useKeyboardScrollInset(planScrollRef);
   const planSectionY = useRef<{ polls?: number; packing?: number; rides?: number }>({});
   const planIndex = [
-    { key: 'polls', testID: 'plan-index-polls', label: 'Polls', count: openPollCount },
-    { key: 'packing', testID: 'plan-index-packing', label: 'Packing', count: packingLeft },
-    { key: 'rides', testID: 'plan-index-rides', label: 'Rides', count: rideCount },
+    { key: 'polls', testID: 'plan-index-polls', label: 'Polls', count: openPollCount, suffix: 'open' },
+    { key: 'packing', testID: 'plan-index-packing', label: 'Packing', count: packingLeft, suffix: 'unclaimed' },
+    { key: 'rides', testID: 'plan-index-rides', label: 'Rides', count: rideCount, suffix: 'on the board' },
   ] as const;
   const jumpToPlanSection = (key: 'polls' | 'packing' | 'rides') =>
     planScrollRef.current?.scrollTo({
@@ -108,7 +108,7 @@ export default function CrewPlanTab({
     >
       {staleNote}
       <View style={styles.planIndexRow}>
-        {planIndex.map(({ key, testID, label, count }) => (
+        {planIndex.map(({ key, testID, label, count, suffix }) => (
           <AppPressable
             key={key}
             testID={testID}
@@ -116,7 +116,7 @@ export default function CrewPlanTab({
             onPress={() => jumpToPlanSection(key)}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel={count > 0 ? `Jump to ${label}, ${count} open` : `Jump to ${label}`}
+            accessibilityLabel={count > 0 ? `Jump to ${label}, ${count} ${suffix}` : `Jump to ${label}`}
           >
             <Text style={styles.overlapToggleText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
             {count > 0 ? (
@@ -225,11 +225,11 @@ export default function CrewPlanTab({
         onPress={() => router.push('/crew-compare')}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="Full compare grid"
+        accessibilityLabel="Compare schedules"
         accessibilityHint="Opens every member side by side"
       >
         <Ionicons name="grid-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        <Text style={styles.overlapToggleText}>Full compare grid</Text>
+        <Text style={styles.overlapToggleText}>Compare schedules</Text>
         <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
       </AppPressable>
 

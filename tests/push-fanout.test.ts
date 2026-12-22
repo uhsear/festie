@@ -432,7 +432,7 @@ describe('alert-hold: a platform admin save', () => {
 // ---------------------------------------------------------------------------
 
 describe('crew notifier: digest flush reads', () => {
-  function build({ blockedIdsByBlockers = true, prefs = {} as Record<string, any> } = {}) {
+  function build({ blockedIdsByBlockers = true, prefs = {} as Record<string, any>, prefsFail = false } = {}) {
     const members = Array.from({ length: 20 }, (_, i) => ({ userId: `u${i}` }));
     const calls = { getMany: 0, get: 0, blockedIdsByBlockers: 0, blockedIds: 0 };
     const blocks: Record<string, string[]> = { u5: ['u0'] };
@@ -441,7 +441,11 @@ describe('crew notifier: digest flush reads', () => {
       crews: { getById: async () => ({ id: 'c1', name: 'Crew' }), getMembers: async () => members },
       notificationPrefs: {
         get: async (id: string) => (calls.get++, prefs[id] ?? null),
-        getMany: async (ids: string[]) => (calls.getMany++, new Map(ids.map((id) => [id, prefs[id] ?? null]))),
+        getMany: async (ids: string[]) => {
+          calls.getMany++;
+          if (prefsFail) throw new Error('prefs down');
+          return new Map(ids.map((id) => [id, prefs[id] ?? null]));
+        },
       },
       moderation: {
         blockedIds: async (id: string) => (calls.blockedIds++, blocks[id] ?? []),
@@ -476,6 +480,27 @@ describe('crew notifier: digest flush reads', () => {
     await notifier.flushAll();
     assert.equal(calls.blockedIds, 20);
     assert.ok(!(send.mock.calls as any[]).some((c) => c.arguments[0].userId === 'u5'));
+  });
+
+  it('reads prefs once for an instant meeting-point push, in member order', async () => {
+    const { notifier, send, calls } = build({ prefs: { u3: { crewMeetingPoints: 0 } } });
+    await notifier.now({
+      crewId: 'c1',
+      actorId: 'u0',
+      kind: 'meeting-point',
+      key: 'mp:1',
+      text: 'Maya set a meeting point: Gate',
+      userIds: ['u4', 'u3', 'u2', 'u0'],
+    });
+    assert.equal(calls.getMany, 1);
+    assert.equal(calls.get, 0);
+    assert.deepEqual((send.mock.calls as any[]).map((c) => c.arguments[0].userId), ['u2', 'u4']);
+  });
+
+  it('still sends an instant meeting-point push when the prefs read fails', async () => {
+    const { notifier, send } = build({ prefsFail: true });
+    await notifier.now({ crewId: 'c1', actorId: 'u0', kind: 'meeting-point', key: 'mp:2', text: 'Maya set a meeting point: Gate', userIds: ['u4', 'u2', 'u0'] });
+    assert.deepEqual((send.mock.calls as any[]).map((c) => c.arguments[0].userId), ['u2', 'u4']);
   });
 });
 

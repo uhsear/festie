@@ -1,0 +1,107 @@
+import { describe, it, expect } from 'vitest';
+import { indexCrewDays } from './crewDays';
+import {
+  canSplitByDays,
+  checkSplit,
+  splitByDays,
+  splitDraft,
+  splitEvenly,
+  startUneven,
+  toggleSplitMember,
+} from './expenseSplitDraft';
+
+const ids = ['a', 'b', 'c'];
+// b attends 1 of 3 days, c attends none, a has not answered (counts as all 3).
+const days = indexCrewDays([
+  { userId: 'b', dayIndex: 0, answer: 'no' },
+  { userId: 'b', dayIndex: 1, answer: 'no' },
+  { userId: 'c', dayIndex: 0, answer: 'no' },
+  { userId: 'c', dayIndex: 1, answer: 'no' },
+  { userId: 'c', dayIndex: 2, answer: 'no' },
+]);
+
+describe('splitDraft', () => {
+  it('starts a new expense as an even split over everyone', () => {
+    expect(splitDraft(ids)).toEqual({ splitWith: ids, uneven: false, shareText: {}, removed: [] });
+  });
+
+  it('loads a row: drops former members and prefills the stored shares', () => {
+    expect(splitDraft(ids, { split_with: ['a', 'gone', 'b'], split_amounts: { a: 4000, b: 2005 } })).toEqual({
+      splitWith: ['a', 'b'],
+      uneven: true,
+      shareText: { a: '40.00', b: '20.05' },
+      removed: [],
+    });
+  });
+
+  it('loads a row with no stored shares as an even split', () => {
+    for (const split_amounts of [undefined, null, {}]) {
+      expect(splitDraft(ids, { split_with: ['a'], split_amounts })).toMatchObject({ uneven: false, shareText: {} });
+    }
+  });
+});
+
+describe('split draft steps', () => {
+  it('adds and removes a person', () => {
+    const without = toggleSplitMember(splitDraft(ids), 'b');
+    expect(without.splitWith).toEqual(['a', 'c']);
+    expect(toggleSplitMember(without, 'b').splitWith).toEqual(['a', 'c', 'b']);
+  });
+
+  it('starts uneven from the even shares, leftover cents first', () => {
+    const draft = startUneven(splitDraft(ids), 1000);
+    expect(draft.uneven).toBe(true);
+    expect(draft.shareText).toEqual({ a: '3.34', b: '3.33', c: '3.33' });
+  });
+
+  it('splits by days, takes out people who are not there, and forgets them on an even split', () => {
+    const byDays = splitByDays(startUneven(splitDraft(ids), 4000), 4000, days, 3);
+    expect(byDays).toEqual({
+      splitWith: ['a', 'b'],
+      uneven: true,
+      shareText: { a: '30.00', b: '10.00' },
+      removed: ['c'],
+    });
+    expect(splitEvenly(byDays)).toMatchObject({ splitWith: ['a', 'b'], uneven: false, removed: [] });
+  });
+
+  it('leaves the split alone when nobody in it attends', () => {
+    const draft = startUneven(splitDraft(['c']), 4000);
+    expect(splitByDays(draft, 4000, days, 3)).toBe(draft);
+  });
+});
+
+describe('canSplitByDays', () => {
+  it('needs an uneven split, an amount, festival days and at least one answer', () => {
+    const uneven = startUneven(splitDraft(ids), 4000);
+    expect(canSplitByDays(uneven, 4000, days, 3)).toBe(true);
+    expect(canSplitByDays(splitDraft(ids), 4000, days, 3)).toBe(false);
+    expect(canSplitByDays(uneven, 0, days, 3)).toBe(false);
+    expect(canSplitByDays(uneven, 4000, days, 0)).toBe(false);
+    expect(canSplitByDays(toggleSplitMember(toggleSplitMember(uneven, 'b'), 'c'), 4000, days, 3)).toBe(false);
+  });
+});
+
+describe('checkSplit', () => {
+  it('reads the typed shares in cents and accepts them when they add up', () => {
+    expect(checkSplit(startUneven(splitDraft(['a', 'b']), 1001), 1001)).toEqual({
+      shares: [
+        { userId: 'a', cents: 501 },
+        { userId: 'b', cents: 500 },
+      ],
+      assigned: 1001,
+      error: null,
+    });
+  });
+
+  it('explains shares that do not add up or are missing, in the crew currency', () => {
+    const draft = { ...splitDraft(['a', 'b']), uneven: true, shareText: { a: '10', b: '5' } };
+    expect(checkSplit(draft, 2000, 'EUR').error).toContain('€15.00');
+    expect(checkSplit({ ...draft, shareText: { a: '20' } }, 2000).error).toContain('above zero');
+  });
+
+  it('has no error for an even split or before an amount is typed', () => {
+    expect(checkSplit(splitDraft(ids), 2000).error).toBeNull();
+    expect(checkSplit(startUneven(splitDraft(ids), 0), 0).error).toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { generateUniqueInviteCode, inviteExpiryFor } from '../lib/invite-code.js';
-import { ensureFestivalProfile } from '../lib/festival-profile.js';
+import { ensureFestivalProfile, profileRefusal } from '../lib/festival-profile.js';
 import { logCrewActivity } from '../lib/db/stores/activity.js';
 import type { RouteDeps } from '../lib/types';
 
@@ -80,19 +80,9 @@ export default function createCrewInviteRoutes(deps: RouteDeps) {
       // Create the caller's profile in the crew's festival if it is missing.
       // Runs after the cap checks so a refused join leaves no stray profile.
       const profileResult = await ensureFestivalProfile(deps, req.user, crew.festivalId);
-      if (profileResult.error === 'festival-unavailable') {
-        return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-      }
-      if (profileResult.error === 'limit') {
-        return sendError(
-          res,
-          400,
-          'This festival has reached its member limit on Festie.',
-          ErrorCodes.MAX_LIMIT_REACHED,
-        );
-      }
-      if (profileResult.error === 'user-missing') {
-        return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
+      if (profileResult.error) {
+        const denied = profileRefusal(profileResult.error);
+        return sendError(res, denied.status, denied.message, denied.code);
       }
 
       // Pass the cap so the insert closes the count-then-insert race under a row

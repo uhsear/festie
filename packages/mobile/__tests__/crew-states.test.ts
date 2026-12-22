@@ -40,15 +40,21 @@ describe('crew tab states', () => {
 describe('crew stale-data note (design r6 R6gaps-69)', () => {
   it('shows one polite Retry row for stale data', () => {
     const src = read('app/(tabs)/crew.tsx');
-    expect(src).toContain("Couldn't refresh. Showing saved data.");
-    expect(src).toContain('label={RETRY_LABEL}');
-    expect(src).toContain('accessibilityLiveRegion="polite"');
+    expect(src).toContain("import StaleRow from '../../components/StaleRow';");
+    expect(src).toMatch(/<StaleRow\s+show\s/);
+    expect(src).toContain('style={styles.staleRow}');
+    const row = read('components/StaleRow.tsx');
+    expect(row).toContain('STATUS_ROW_COPY.staleRefresh');
+    expect(row).toContain('style={[s.row, style]}');
+    expect(row).toContain('label={RETRY_LABEL}');
+    expect(row).toContain('accessibilityLiveRegion="polite"');
     expect(src).not.toContain('Showing saved data. $');
   });
   it('keeps the stale row out of the pinned chrome and in each tab body', () => {
     const src = read('app/(tabs)/crew.tsx');
     const chrome = src.slice(src.indexOf('style={[styles.crewChrome'), src.indexOf('<CrewMembersTab'));
-    expect(chrome).not.toContain('Showing saved data');
+    expect(chrome).not.toContain('<StaleRow');
+    expect(chrome).not.toContain('{staleNote}');
     expect(chrome).toContain('accessibilityLiveRegion="assertive"');
     for (const tab of ['CrewMembersTab', 'CrewPlanTab', 'CrewFindTab', 'CrewMoneyTab']) {
       expect(src).toMatch(new RegExp(`<${tab}[^>]*staleNote=\\{staleNote\\}`));

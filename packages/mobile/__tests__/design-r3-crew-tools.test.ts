@@ -48,6 +48,13 @@ describe('expense form', () => {
     }
     expect(src.match(/<Text style=\{styles\.ledgerLabel\} accessibilityRole="header">/g)).toHaveLength(3);
   });
+
+  it('leads the Money tab with a primary Add expense button, like web', () => {
+    const add = src.search(/<Button\s+icon="add"\s+label="Add expense"/);
+    expect(add).toBeGreaterThan(-1);
+    expect(add).toBeLessThan(src.indexOf('Amounts in {currency}'));
+    expect(add).toBeLessThan(src.indexOf('Total spent</Text>'));
+  });
 });
 
 describe('visible form labels', () => {

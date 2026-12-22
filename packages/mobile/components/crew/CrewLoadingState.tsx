@@ -27,15 +27,10 @@ export default function CrewLoadingState({
     >
       <Skeleton height={44} radius={t.radii.default} />
       <View style={styles.skeletonList}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={styles.skeletonRow}>
-            <Skeleton width={40} height={40} radius={20} />
-            <View style={styles.skeletonRowBody}>
-              <Skeleton width="55%" height={14} radius={t.radii.xs} />
-              <Skeleton width="32%" height={10} radius={t.radii.xs} />
-            </View>
-          </View>
-        ))}
+        {/* faces row, check-in, Home Base */}
+        <Skeleton height={80} />
+        <Skeleton height={56} card />
+        <Skeleton height={96} card />
       </View>
     </View>
   </View>

@@ -50,29 +50,7 @@ export function createCrewRidesStore(pool: Pool) {
           data.departTime ?? null,
         ],
       );
-      const result = await pool.query(
-        `
-        SELECT
-          id,
-          crew_id,
-          created_by,
-          driver,
-          seats,
-          depart_from,
-          depart_at,
-          note,
-          direction,
-          depart_time,
-          created_at,
-          ${ridePassengerIds('crew_ride_offers')}
-        FROM
-          crew_ride_offers
-        WHERE
-          id = $1
-      `,
-        [data.id],
-      );
-      return result.rows[0] || null;
+      return crewRides.getById(data.id);
     },
 
     async listByCrew(crewId: string, viewerId?: string) {
@@ -129,29 +107,7 @@ export function createCrewRidesStore(pool: Pool) {
       if (sets.length === 0) return null;
       const q = buildUpdate('crew_ride_offers', sets, id);
       await pool.query(q.text, q.values);
-      const result = await pool.query(
-        `
-        SELECT
-          id,
-          crew_id,
-          created_by,
-          driver,
-          seats,
-          depart_from,
-          depart_at,
-          note,
-          direction,
-          depart_time,
-          created_at,
-          ${ridePassengerIds('crew_ride_offers')}
-        FROM
-          crew_ride_offers
-        WHERE
-          id = $1
-      `,
-        [id],
-      );
-      return result.rows[0] || null;
+      return crewRides.getById(id);
     },
 
     async delete(id: string) {

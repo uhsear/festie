@@ -116,6 +116,24 @@ describe('resetAllStores', () => {
     expect(state.error).toBeNull();
   });
 
+  it('clears every per-crew field so the next account does not inherit it', () => {
+    useCrewStore.setState({
+      crewDays: [{ userId: 'u2', dayIndex: 0, answer: 'no' }],
+      expenseCurrency: 'EUR',
+      activityNextCursor: 'cursor-1',
+      sectionStatus: { polls: 'loaded', meetingPoints: 'loaded', packing: 'loaded', rides: 'loaded', expenses: 'loaded' },
+      loadError: 'Failed to load crew',
+    });
+    resetAllStores();
+    expect(useCrewStore.getState()).toMatchObject({
+      crewDays: [],
+      expenseCurrency: 'USD',
+      activityNextCursor: null,
+      sectionStatus: { polls: 'idle', meetingPoints: 'idle', packing: 'idle', rides: 'idle', expenses: 'idle' },
+      loadError: null,
+    });
+  });
+
   it('resets uiStore to defaults (including failedSync)', () => {
     resetAllStores();
     const state = useUIStore.getState();

@@ -59,6 +59,18 @@ describe('MembersTab', () => {
     expect(chip.parentElement).toBe(rows[0]);
   });
 
+  it('wraps Manage and the safety menu together, so neither drops to a new line alone', () => {
+    useCrewStore.setState({ activeCrew: { id: 'c1' } as never });
+    const { container } = render(<MembersTab {...makeProps({ isOwner: true, currentUserId: 'u1' })} />);
+    const rows = container.querySelectorAll('.crew-member-row');
+    const actions = screen.getByRole('button', { name: 'Manage Bob' }).parentElement!;
+    expect(actions.parentElement).toBe(rows[1]);
+    expect(actions).toContainElement(rows[1]!.querySelector<HTMLElement>('[aria-haspopup="menu"]'));
+    expect(actions).toHaveClass('ml-auto', 'shrink-0');
+    // The signed-in user's own row has no actions, so no empty group adds a gap: avatar, name, Owner chip.
+    expect(rows[0]!.children).toHaveLength(3);
+  });
+
   it('lists the people before the Your days card', () => {
     useFestivalStore.setState({ currentFestival: { id: 'f1' } as never, days: [{ id: 'd0', festivalId: 'f1', date: '2026-11-06', label: 'Friday' }] as never });
     useCrewStore.setState({ activeCrew: { id: 'c1', festivalId: 'f1' } as never, crewDays: [] } as never);

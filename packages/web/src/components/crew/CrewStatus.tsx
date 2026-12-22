@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   useCrewStore,
   formatStaleness,
@@ -27,7 +27,7 @@ import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
-import { loadErrorMessage } from './loadErrorMessage';
+import { useCrewToolLoad } from './useCrewToolLoad';
 import Avatar from '../ui/Avatar';
 import {
   Navigation,
@@ -112,42 +112,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const { locating, getCurrentPosition } = useCurrentPosition();
   const [busy, setBusy] = useState(false);
-  // Local load state around crewStore's loadStatuses: the store's crewLoading/error
-  // aren't scoped per sub-resource (crewLoading never toggles for loadStatuses, and
-  // error is shared across every crew tab), so real isLoading/isError needs to be
-  // tracked here rather than pulled from the store.
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  // Bumped by Retry so the load effect (and its cancelled flag) handles the retry too.
-  const [reloadKey, setReloadKey] = useState(0);
-
-  // Load once per crew. Offline this resolves from the persisted read-cache.
-  useEffect(() => {
-    if (!crewId) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
-    loadStatuses(crewId)
-      .catch((err) => {
-        if (!cancelled) setLoadError(loadErrorMessage(err, STATUS_LOAD_FAILED));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [crewId, loadStatuses, reloadKey]);
-
-  // Offline, the load fails by design; reload on the offline-to-online edge instead of leaving the failure up.
-  const wasOffline = useRef(offlineMode);
-  useEffect(() => {
-    if (wasOffline.current && !offlineMode && loadError) setReloadKey((k) => k + 1);
-    wasOffline.current = offlineMode;
-  }, [offlineMode, loadError]);
+  const { loading, loadError, retry } = useCrewToolLoad(crewId, loadStatuses, STATUS_LOAD_FAILED);
 
   // Realtime crew:status-updated patching is wired centrally in
   // useRealtimeSync (it owns the single shared socket), so this component just
@@ -445,7 +410,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
           description={loadError}
           cta={{
             label: RETRY_LABEL,
-            onClick: () => setReloadKey((k) => k + 1),
+            onClick: retry,
           }}
         />
       ) : (

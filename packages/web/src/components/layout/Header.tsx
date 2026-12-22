@@ -182,7 +182,7 @@ export default function Header() {
                     (crewBadge.label === '' ? (
                       <span aria-hidden="true" className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
                     ) : (
-                      <CountBadge aria-hidden="true" className="absolute top-1 right-1">
+                      <CountBadge tone="solid" aria-hidden="true" className="absolute -top-1 -right-2 ring-2 ring-[var(--color-bg-primary)]">
                         {crewBadge.label}
                       </CountBadge>
                     ))}

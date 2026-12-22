@@ -47,15 +47,7 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
 
   const prefsAllow = (prefs: any, kind: Kind) => !prefs || PREF_KEYS[kind].every((k) => prefs[k] !== false && prefs[k] !== 0);
 
-  async function allows(userId: string, kind: Kind) {
-    try {
-      return prefsAllow(await stores.notificationPrefs?.get(userId), kind);
-    } catch {
-      return true;
-    }
-  }
-
-  /** Prefs per member in one read. A failed read returns none, so every member counts as allowing (as `allows` does). */
+  /** Prefs per member in one read. A failed read returns none, so every member counts as allowing; send() checks the opt-out again. */
   async function prefsFor(userIds: string[]): Promise<Map<string, any>> {
     try {
       if (stores.notificationPrefs?.getMany) return await stores.notificationPrefs.getMany(userIds);
@@ -184,11 +176,11 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
       else if (moved) body = item.text.slice(0, -3);
       const members = await stores.crews.getMembers(item.crewId);
       const only = item.userIds ? new Set(item.userIds) : null;
-      const recipients: string[] = [];
-      for (const m of members) {
-        if (only && !only.has(m.userId)) continue;
-        if (m.userId !== item.actorId && (await allows(m.userId, item.kind))) recipients.push(m.userId);
-      }
+      const candidates: string[] = members
+        .map((m: { userId: string }) => m.userId)
+        .filter((userId: string) => userId !== item.actorId && (!only || only.has(userId)));
+      const prefs = await prefsFor(candidates);
+      const recipients = candidates.filter((userId) => prefsAllow(prefs.get(userId), item.kind));
       await sendAll(recipients, (userId) => ({
         userId,
         actorId: item.actorId,

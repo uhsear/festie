@@ -47,6 +47,8 @@ const PILL_LINK =
   'inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-accent-aqua/70 text-[length:var(--font-size-14)] font-semibold text-accent-aqua hover:border-accent-aqua hover:text-text-primary transition-colors duration-(--duration-med) ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 // One title style for every card: no rule under it, one icon tint.
 const CARD_HEADER = 'border-b-0 pb-0 mb-2';
+// Sized here because without preflight an unsized h2 renders at the browser's 24px, as big as the page title.
+const CARD_TITLE = 'type-title text-text-primary';
 const CARD_ICON = 'w-5 h-5 text-text-secondary flex-shrink-0';
 
 // A plain click opens the set panel on this page; a modified click keeps the /set/:id link for a new tab.
@@ -192,7 +194,7 @@ function CrewPlanContent() {
         <section className="pb-4" aria-labelledby="plan-meetup-heading">
           <Card.Header className={CARD_HEADER}>
             <MapPin className={CARD_ICON} aria-hidden="true" />
-            <h2 id="plan-meetup-heading" className="font-semibold text-text-primary">Meet up</h2>
+            <h2 id="plan-meetup-heading" className={CARD_TITLE}>Meet up</h2>
           </Card.Header>
         <Card.Body>
           {meetingPoint ? (
@@ -230,7 +232,7 @@ function CrewPlanContent() {
         <section className="pt-4" aria-labelledby="plan-homebase-heading">
           <Card.Header className={CARD_HEADER}>
             <Home className={CARD_ICON} aria-hidden="true" />
-            <h2 id="plan-homebase-heading" className="font-semibold text-text-primary">{COPY.homeBase.name}</h2>
+            <h2 id="plan-homebase-heading" className={CARD_TITLE}>{COPY.homeBase.name}</h2>
           </Card.Header>
         <Card.Body>
           {crew.homeBaseLocation || crew.homeBaseTime ? (
@@ -265,7 +267,7 @@ function CrewPlanContent() {
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <Trophy className={CARD_ICON} aria-hidden="true" />
-            <h2 className="font-semibold text-text-primary">How the crew did</h2>
+            <h2 className={CARD_TITLE}>How the crew did</h2>
           </Card.Header>
           <Card.Body className="space-y-2">
             {howWeDid.length === 0 ? (
@@ -300,7 +302,7 @@ function CrewPlanContent() {
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <CalendarClock className={CARD_ICON} aria-hidden="true" />
-            <h2 className="font-semibold text-text-primary">Up next</h2>
+            <h2 className={CARD_TITLE}>Up next</h2>
           </Card.Header>
           <Card.Body className="space-y-4">
             {upNext.length === 0 ? (
@@ -406,7 +408,7 @@ function CrewPlanContent() {
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <Sparkles className={CARD_ICON} aria-hidden="true" />
-            <h2 className="font-semibold text-text-primary">Crew mix</h2>
+            <h2 className={CARD_TITLE}>Crew mix</h2>
           </Card.Header>
           <Card.Body>
             <ul className="list-none m-0 p-0 space-y-1">
@@ -435,7 +437,7 @@ function CrewPlanContent() {
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <Navigation className={CARD_ICON} aria-hidden="true" />
-            <h2 className="font-semibold text-text-primary">Where everyone is</h2>
+            <h2 className={CARD_TITLE}>Where everyone is</h2>
           </Card.Header>
           <Card.Body className="space-y-2">
             <ul className="list-none m-0 p-0 space-y-1">
@@ -464,7 +466,7 @@ function CrewPlanContent() {
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <Vote className={CARD_ICON} aria-hidden="true" />
-            <h2 className="font-semibold text-text-primary">Open polls</h2>
+            <h2 className={CARD_TITLE}>Open polls</h2>
           </Card.Header>
           <Card.Body className="space-y-2">
             <ul className="list-none m-0 p-0 space-y-1">

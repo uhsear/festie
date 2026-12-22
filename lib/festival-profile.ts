@@ -6,11 +6,33 @@
 // crew creates the profile in the crew's festival on the server, which serves
 // web, mobile and offline replays from one place.
 
+import { ErrorCodes } from './response.js';
+
 type EnsureFestivalProfileResult =
   | { profile: any; user: any; error?: undefined }
   | { error: 'limit' }
   | { error: 'user-missing' }
   | { error: 'festival-unavailable' };
+
+/** The reply when a crew create, reform or join cannot get a profile. POST /profiles words 'limit' differently. */
+export function profileRefusal(error: NonNullable<EnsureFestivalProfileResult['error']>): {
+  status: number;
+  code: string;
+  message: string;
+} {
+  switch (error) {
+    case 'festival-unavailable':
+      return { status: 404, code: ErrorCodes.NOT_FOUND, message: 'Festival not found' };
+    case 'limit':
+      return {
+        status: 400,
+        code: ErrorCodes.MAX_LIMIT_REACHED,
+        message: 'This festival has reached its member limit on Festie.',
+      };
+    case 'user-missing':
+      return { status: 404, code: ErrorCodes.NOT_FOUND, message: 'User not found' };
+  }
+}
 
 export async function ensureFestivalProfile(
   deps: any,

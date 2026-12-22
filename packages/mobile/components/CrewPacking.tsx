@@ -209,17 +209,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           {!canCreate ? <Text style={styles.templateHint}>{crewFormCopy.packing.needsFields}</Text> : null}
         </View>
       ) : (
-        <AppPressable
-          style={styles.toggle}
-          onPress={() => setShowForm(true)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Add packing item"
-        >
-          <Ionicons name="bag-add-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          <Text style={styles.toggleText}>Add packing item</Text>
-          <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </AppPressable>
+        <Button variant="secondary" icon="add" label="Add packing item" onPress={() => setShowForm(true)} />
       )}
 
       {visibleItems.length === 0 && status !== 'loaded' ? (
@@ -440,22 +430,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
 const useStyles = makeStyles((t) => ({
   container: {
     gap: t.spacing[3],
-  },
-  toggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  toggleText: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
   },
   formBox: {
     gap: t.spacing[2],

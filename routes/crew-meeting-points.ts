@@ -71,11 +71,12 @@ export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
           time,
           planB: updated?.homeBasePlanB ?? null,
         });
-        const activity = { crewId, userId: req.user.userId, type: 'home-base-updated', detail: location || null };
-        await stores.activity
-          .log(activity)
-          .then((id: unknown) => emitter.crewActivityLogged({ crewId, item: { id, ...activity } }))
-          .catch((err: Error) => log.warn('home-base-updated activity log failed', { crewId, error: err.message }));
+        await logCrewActivity(deps, {
+          crewId,
+          userId: req.user.userId,
+          type: 'home-base-updated',
+          detail: location || null,
+        });
         return sendSuccess(res, { crew: updated });
       } catch (err) {
         log.error('set home base failed', { error: (err as Error).message });
@@ -104,11 +105,12 @@ export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
         const photoAlbumUrl = body.photoAlbumUrl || null;
         const updated = await stores.crews.updatePhotoAlbum(crewId, { photoAlbumUrl });
         emitter.toCrew(crewId, 'crew:photo-album-updated', { crewId, photoAlbumUrl });
-        const activity = { crewId, userId: req.user.userId, type: 'photo-album-updated', detail: photoAlbumUrl };
-        await stores.activity
-          .log(activity)
-          .then((id: unknown) => emitter.crewActivityLogged({ crewId, item: { id, ...activity } }))
-          .catch((err: Error) => log.warn('photo-album-updated activity log failed', { crewId, error: err.message }));
+        await logCrewActivity(deps, {
+          crewId,
+          userId: req.user.userId,
+          type: 'photo-album-updated',
+          detail: photoAlbumUrl,
+        });
         return sendSuccess(res, { crew: updated });
       } catch (err) {
         log.error('set photo album failed', { error: (err as Error).message });

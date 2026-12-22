@@ -195,6 +195,21 @@ export function confirmPaidMessage(s: CrewSettlement, formattedAmount: string): 
   return `Did you pay ${s.toName} ${formattedAmount}? This records the payment for the whole crew. Only confirm once the money has gone through.`;
 }
 
+/** Toast after the payee answers whether a payment arrived. */
+export function paymentReceiptMessage(payer: string, received: boolean): string {
+  return received ? `Thanks. ${payer} can see you got it.` : `${payer} has been told it hasn't arrived.`;
+}
+
+/** Confirm copy for removing an expense. */
+export function removeExpenseConfirmMessage(description: string, formattedAmount: string): string {
+  return `Remove "${description}" (${formattedAmount})? Everyone's balance is recalculated without it.`;
+}
+
+/** Confirm copy for undoing a recorded payment. `payment` is the describePayment sentence. */
+export function undoPaymentConfirmMessage(payment: string): string {
+  return `${payment}. Undo it only if it was recorded by mistake. Balances go back to what they were before.`;
+}
+
 interface SettleUpFlow {
   options: PayOption[];
   /** Record the settlement. Call only after the user confirms they paid. */

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, formatTimeOrRaw, writeOutcomeOf, writeOutcomeMessage } from '@festie/shared';
+import { useMutation } from '@tanstack/react-query';
+import { formatTimeOrRaw, writeOutcomeMessage } from '@festie/shared';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import { X, Clock } from 'lucide-react';
@@ -16,8 +16,7 @@ interface Props {
   currentTime: string | null;
   isOwner: boolean;
   /** Called after a successful save so the parent can refresh active crew
-   *  state — we can't rely on React Query invalidation alone because
-   *  `activeCrew` lives in Zustand (crewStore), not the query cache. */
+   *  state — `activeCrew` lives in Zustand (crewStore), not the query cache. */
   onSaved?: () => void | Promise<void>;
 }
 
@@ -31,12 +30,12 @@ const HomeIcon = CONCEPT_ICON.homeBase;
 
 export default function HomeBaseCard({ crewId, currentLocation, currentTime, isOwner, onSaved }: Props) {
   const { toast, toastError } = useToast();
-  const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [loc, setLoc] = useState(currentLocation || '');
   const [time, setTime] = useState(currentTime && HHMM.test(currentTime) ? currentTime : '');
   const homeBasePlanB = useCrewStore((s) => (s.activeCrew?.id === crewId ? s.activeCrew.homeBasePlanB ?? null : null));
   const [planB, setPlanB] = useState(homeBasePlanB || '');
+  const updateHomeBase = useCrewStore((s) => s.updateHomeBase);
   const locationRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
@@ -57,11 +56,8 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
   }, [currentLocation, currentTime, homeBasePlanB]);
 
   const save = useMutation({
-    mutationFn: (payload: { location: string | null; time: string | null; planB: string | null }) => api.put(`/crews/${crewId}/home-base`, payload),
-    onSuccess: async (result, payload) => {
-      qc.invalidateQueries({ queryKey: ['crews'] });
-      qc.invalidateQueries({ queryKey: ['crew', crewId] });
-      const outcome = writeOutcomeOf(result);
+    mutationFn: (payload: { location: string | null; time: string | null; planB: string | null }) => updateHomeBase(crewId, payload),
+    onSuccess: async (outcome, payload) => {
       toast(writeOutcomeMessage(outcome, payload.location ? 'Home Base updated' : 'Home Base removed'), outcome === 'queued' ? 'info' : 'success');
       setEditing(false);
       try {
@@ -84,7 +80,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
     return (
       <div className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-text-primary flex items-center gap-2">
+          <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
             <HomeIcon className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
             {COPY.homeBase.set}
           </h3>
