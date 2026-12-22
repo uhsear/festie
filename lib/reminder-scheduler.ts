@@ -156,7 +156,7 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
         const result = await notify({
           userId: profile.userId,
           type: 'set_reminder',
-          title: reminderPushTitle(setInfo.artistName, minutesBefore as number),
+          title: reminderPushTitle(setInfo.artistName, minutesBefore),
           body: setInfo.stageName
             ? `${formatClock12(setInfo.startTime)} at ${setInfo.stageName}`
             : `Starts at ${formatClock12(setInfo.startTime)}`,
