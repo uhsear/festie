@@ -29,6 +29,7 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
 import { ConfirmDialog, LabeledTextInput, useNoticeScroll, useReauthPrompt } from '../../components/admin';
+import FilterChip from '../../components/admin/FilterChip';
 import NoticeBanner from '../../components/admin/NoticeBanner';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
@@ -506,17 +507,15 @@ export default function AdminOrganizationDetailScreen() {
           />
           <View style={styles.actions} accessibilityRole="radiogroup">
             {ROLES.map((r) => (
-              <AppPressable
+              <FilterChip
                 key={r.value}
-                style={[styles.chip, role === r.value && styles.chipActive]}
-                activeOpacity={0.7}
+                label={r.label}
+                active={role === r.value}
                 onPress={() => setRole(r.value)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: role === r.value }}
                 accessibilityLabel={`Role: ${r.label}`}
-              >
-                <Text style={[styles.chipText, role === r.value && styles.chipTextActive]}>{r.label}</Text>
-              </AppPressable>
+              />
             ))}
           </View>
           <Button
@@ -689,16 +688,4 @@ const useStyles = makeStyles((t) => ({
   memberName: { ...typeStyle('body'), color: t.colors.text.primary, flexShrink: 1 },
   removeBtn: { minHeight: 44 },
   festivalBody: { flex: 1, gap: t.spacing[1] },
-  chip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.primary,
-  },
-  chipActive: { borderColor: t.colors.accent.aqua },
-  chipText: { ...typeStyle('label'), color: t.colors.text.secondary },
-  chipTextActive: { color: t.colors.accent.aqua },
 }));

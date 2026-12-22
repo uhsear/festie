@@ -28,6 +28,8 @@ export default function FilterChip({ label, active, ...rest }: FilterChipProps) 
 const useStyles = makeStyles((t) => ({
   chip: {
     minHeight: 44,
+    // Shapes the Android press ripple like the pill.
+    borderRadius: t.radii.pill,
     paddingHorizontal: t.spacing[4],
     alignItems: 'center',
     justifyContent: 'center',
