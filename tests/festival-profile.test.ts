@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 
-import { ensureFestivalProfile } from '../lib/festival-profile';
+import { ensureFestivalProfile, profileRefusal } from '../lib/festival-profile';
 
 const REQ_USER = { userId: 'user-1', username: 'testuser' };
 const USER = { id: 'user-1', username: 'testuser' };
@@ -117,5 +117,17 @@ describe('ensureFestivalProfile', () => {
   it('returns user-missing when the user row is gone', async () => {
     const { deps } = makeDeps({ user: null });
     assert.deepEqual(await ensureFestivalProfile(deps, REQ_USER, 'fest-1'), { error: 'user-missing' });
+  });
+});
+
+describe('profileRefusal', () => {
+  it('gives crew create, reform and join the same reply for each error', () => {
+    assert.deepEqual(profileRefusal('festival-unavailable'), { status: 404, code: 'NOT_FOUND', message: 'Festival not found' });
+    assert.deepEqual(profileRefusal('limit'), {
+      status: 400,
+      code: 'MAX_LIMIT_REACHED',
+      message: 'This festival has reached its member limit on Festie.',
+    });
+    assert.deepEqual(profileRefusal('user-missing'), { status: 404, code: 'NOT_FOUND', message: 'User not found' });
   });
 });

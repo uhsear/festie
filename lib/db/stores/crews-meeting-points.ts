@@ -87,37 +87,7 @@ export function createMeetingPointsStore(pool: Pool) {
           data.recursDaily ?? false,
         ],
       );
-      const result = await pool.query(
-        `
-        SELECT
-          id,
-          crew_id,
-          created_by,
-          label,
-          location,
-          type,
-          meet_at,
-          stage_reference,
-          expires_at,
-          latitude,
-          longitude,
-          recurs_daily,
-          active,
-          created_at,
-          updated_at,
-          edited_by,
-          edited_at,
-          edit_was,
-          ${MP_COMING},
-          ${MP_EDITOR}
-        FROM
-          crew_meeting_points mp
-        WHERE
-          id = $1
-      `,
-        [data.id],
-      );
-      return result.rows[0] || null;
+      return meetingPoints.getById(data.id);
     },
 
     async listByCrew(crewId: string) {
@@ -201,37 +171,7 @@ export function createMeetingPointsStore(pool: Pool) {
       if (sets.length === 0) return null;
       const q = buildUpdate('crew_meeting_points', sets, id, { rawSets: ['updated_at = NOW()'] });
       await pool.query(q.text, q.values);
-      const result = await pool.query(
-        `
-        SELECT
-          id,
-          crew_id,
-          created_by,
-          label,
-          location,
-          type,
-          meet_at,
-          stage_reference,
-          expires_at,
-          latitude,
-          longitude,
-          recurs_daily,
-          active,
-          created_at,
-          updated_at,
-          edited_by,
-          edited_at,
-          edit_was,
-          ${MP_COMING},
-          ${MP_EDITOR}
-        FROM
-          crew_meeting_points mp
-        WHERE
-          id = $1
-      `,
-        [id],
-      );
-      return result.rows[0] || null;
+      return meetingPoints.getById(id);
     },
 
     async deactivate(id: string) {

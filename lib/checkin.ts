@@ -17,7 +17,7 @@
 
 import { readLivePosition } from './live-location-cache.js';
 import { appLink } from './notifications/links.js';
-import { coarse } from './sos-raise.js';
+import { coarsePosition } from './sos-raise.js';
 import { createLogger } from './logger.js';
 
 const checkinLog = createLogger('checkin');
@@ -155,9 +155,7 @@ export function createCheckinScheduler({
     const { crewId, userId } = stored;
     const live = await readLivePosition(redis, crewId, userId, now);
     const fix = live ?? stored.position;
-    const position = fix
-      ? { lat: coarse(fix.lat), lng: coarse(fix.lng), accuracy: fix.accuracy, capturedAt: fix.capturedAt }
-      : undefined;
+    const position = fix ? coarsePosition(fix) : undefined;
     await raiser.raise({
       crewId,
       userId,

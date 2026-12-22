@@ -25,25 +25,7 @@ export function createCrewPackingStore(pool: Pool) {
       `,
         [data.id, data.crewId, data.createdBy, data.label, data.broughtBy || null, data.claimed === true],
       );
-      const result = await pool.query(
-        `
-        SELECT
-          id,
-          crew_id,
-          created_by,
-          label,
-          brought_by,
-          claimed,
-          packed,
-          created_at
-        FROM
-          crew_packing_items
-        WHERE
-          id = $1
-      `,
-        [data.id],
-      );
-      return result.rows[0] || null;
+      return crewPacking.getById(data.id);
     },
 
     // One multi-row INSERT for a template or pasted list. Rows come back open.
@@ -123,25 +105,7 @@ export function createCrewPackingStore(pool: Pool) {
       if (sets.length === 0) return null;
       const q = buildUpdate('crew_packing_items', sets, id);
       await pool.query(q.text, q.values);
-      const result = await pool.query(
-        `
-        SELECT
-          id,
-          crew_id,
-          created_by,
-          label,
-          brought_by,
-          claimed,
-          packed,
-          created_at
-        FROM
-          crew_packing_items
-        WHERE
-          id = $1
-      `,
-        [id],
-      );
-      return result.rows[0] || null;
+      return crewPacking.getById(id);
     },
 
     async delete(id: string) {

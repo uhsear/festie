@@ -17,6 +17,18 @@ export function coarse(n: number): number {
   return Math.round(n * 1e4) / 1e4;
 }
 
+interface SosPosition {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  capturedAt: string;
+}
+
+/** The only position shape an SOS or a check-in timer may keep or send: a coarse fix and nothing else from the input. */
+export function coarsePosition({ lat, lng, accuracy, capturedAt }: SosPosition): SosPosition {
+  return { lat: coarse(lat), lng: coarse(lng), accuracy, capturedAt };
+}
+
 interface SosRaiseInput {
   crewId: string;
   userId: string;
@@ -25,10 +37,21 @@ interface SosRaiseInput {
   /** 'missed-checkin' words the push as a missed timer, not a pressed SOS. */
   kind?: 'sos' | 'missed-checkin';
   /** Already coarsened by the caller. */
-  position?: { lat: number; lng: number; accuracy?: number; capturedAt: string };
+  position?: SosPosition;
 }
 
 export function createSosRaiser({ stores, redis, emitter, notificationService, log, config }: any) {
+  // Members the raiser blocked never learn about the SOS (owner decision 3). A failed
+  // lookup returns [] so the rest of the crew still gets every raise, clear and ack.
+  async function raiserBlockedIds(crewId: string, raiserId: string): Promise<string[]> {
+    try {
+      return (await stores.moderation?.blockedIds(raiserId)) ?? [];
+    } catch (err: any) {
+      log.warn('sos block lookup failed, sending to the whole crew', { error: err?.message, crewId });
+      return [];
+    }
+  }
+
   async function raise({ crewId, userId, username, message, kind, position }: SosRaiseInput) {
     // Durable side-effect #1: one crew_activity row. Detail = capped message
     // + optional coarse coords (the single intentional durable location datum).
@@ -66,14 +89,8 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
     await clearSosSeen(redis, crewId, userId);
     await markSosActive(redis, crewId, payload);
 
-    // Durable side-effect #2: crew-wide socket broadcast (primary delivery). Members the raiser blocked do not
-    // get it (owner decision 3); the rest of the crew always does, so a failed lookup blocks no one.
-    let blockedIds: string[] = [];
-    try {
-      blockedIds = (await stores.moderation?.blockedIds(userId)) ?? [];
-    } catch (err: any) {
-      log.warn('sos block lookup failed, sending to the whole crew', { error: err?.message, crewId });
-    }
+    // Durable side-effect #2: crew-wide socket broadcast (primary delivery).
+    const blockedIds = await raiserBlockedIds(crewId, userId);
     emitter.toCrew(crewId, 'sos:raised', payload, blockedIds);
 
     // Activity-feed fan-out, only when the row landed. Strictly AFTER the
@@ -135,5 +152,5 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
     );
   }
 
-  return { raise };
+  return { raise, raiserBlockedIds };
 }
