@@ -811,6 +811,20 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     unregister();
     expect(stored().map((m) => m.clientId)).toEqual(['status-me']);
   });
+
+  it('queues a Try again only when no newer edit of the same thing is waiting', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    let refused: string | null = '';
+    let queued: string | null = '';
+    await act(async () => {
+      await queue().queueMutation(status('new'));
+      refused = await queue().queueMutation({ ...status('old'), onlyIfAbsent: true });
+      queued = await queue().queueMutation({ ...status('old'), clientId: 'other', onlyIfAbsent: true });
+    });
+    expect([refused, queued]).toEqual([null, 'other']);
+    expect(stored().map((m) => m.idempotencyKey)).toEqual(['key-new', 'key-old']);
+    expect(stored()[1]).not.toHaveProperty('onlyIfAbsent');
+  });
 });
 
 describe('useOfflineQueue — cross-tab drain lock', () => {

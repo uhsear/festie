@@ -4,7 +4,7 @@ import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
 import { legacyPickBody } from './pickDeltas';
-import { enqueueMutation, drainQueue, discardQueued, replacesQueued } from './offlineQueue';
+import { enqueueMutation, drainQueue, discardQueued, replacesQueued, forgetReplacedFailure } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
 
@@ -165,8 +165,9 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   // Web PWA: hand off to the IndexedDB-backed bridge so the web + RN paths share
   // one durable queue surface per platform.
   const webQueue = getOfflineQueue();
+  let stored = true;
   if (webQueue) {
-    await webQueue.queueMutation({ type: 'api', url: path, method, body, clientId, idempotencyKey, label });
+    stored = (await webQueue.queueMutation({ type: 'api', url: path, method, body, clientId, idempotencyKey, label })) !== null;
   } else {
     // Native: offlineQueue only uses api inside functions, so the api <-> offlineQueue cycle is safe.
     await enqueueMutation({
@@ -178,6 +179,7 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
       label,
     });
   }
+  if (stored) await forgetReplacedFailure({ clientId, body, wholeValue: options.clientId !== undefined });
 
   if (method === 'POST') {
     const optimistic = { ...(body as object), id: clientId, _optimistic: true } as T;
@@ -265,15 +267,22 @@ async function maybeQueueOffline<T>(path: string, method: string, options: ApiOp
 }
 
 /**
- * An online write succeeded: drop the older queued writes it replaces, or the next drain puts their
- * value back. Needs an explicit clientId, because a body under the default `METHOD:path` key can be
- * partial (one packing field). Entries queued after `startedAt` are newer edits and stay. An older
- * replay already on the wire cannot be recalled.
+ * An online write succeeded: drop the older queued and failed writes it replaces, or the next drain
+ * or Try again puts their value back. Dropping a queued one needs an explicit clientId, because a body
+ * under the default `METHOD:path` key can be partial (one packing field). Entries queued after
+ * `startedAt` are newer edits and stay. An older replay already on the wire cannot be recalled.
  */
-async function dropReplacedWrites(url: string, { clientId, _bypassOfflineQueue }: ApiOptions, startedAt: number): Promise<void> {
-  if (!clientId || _bypassOfflineQueue || useUIStore.getState().pendingSync === 0) return;
+async function dropReplacedWrites(url: string, method: string, options: ApiOptions, startedAt: number): Promise<void> {
+  if (options._bypassOfflineQueue || !isMutatingMethod(method) || !isOfflineEligible(url)) return;
+  const { clientId = `${method}:${url}`, body } = options;
+  const wholeValue = options.clientId !== undefined;
   try {
-    await discardQueued((queued) => queued.createdAt < startedAt && replacesQueued({ clientId, url }, queued));
+    const { pendingSync, failedSync } = useUIStore.getState();
+    if (wholeValue && pendingSync > 0) {
+      await discardQueued((queued) => queued.createdAt < startedAt && replacesQueued({ clientId, url }, queued));
+    }
+    // A failed create stays: its queued children need its own replay to learn the real id.
+    if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, body, wholeValue });
   } catch (err) {
     console.warn('offline queue: dropping a replaced write failed', err);
   }
@@ -412,7 +421,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
     }
 
     // Before the drain below, which would send them.
-    await dropReplacedWrites(path, options, startedAt);
+    await dropReplacedWrites(path, method, options, startedAt);
 
     // Reachability confirmed (from the network) — recover from a prior
     // false-offline and drain. Guards inside reject cached/offline false 200s.

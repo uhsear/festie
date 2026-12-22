@@ -878,6 +878,16 @@ describe('offlineQueue', () => {
       expect(list[49]!.clientId).toBe('c59');
     });
 
+    it('never replaces a newer queued edit of the same thing with the failed one', async () => {
+      const failed = { clientId: 'k', label: 'Edit item', method: 'PUT', url: '/crews/c1/packing/i1', body: { v: 'old' }, error: 'x', at: 1 };
+      useUIStore.setState({ offlineMode: true, failedSync: [failed] });
+      await enqueueMutation({ clientId: 'k', idempotencyKey: 'key-new', url: '/crews/c1/packing/i1', method: 'PUT', body: { v: 'new' } });
+      await retryFailed(failed);
+      expect(readPersisted().map((q) => q.body)).toEqual([{ v: 'new' }]);
+      // Not sent, so it stays listed.
+      expect(useUIStore.getState().failedSync).toEqual([failed]);
+    });
+
     it('re-enqueues but does not drain while offline', async () => {
       useUIStore.setState({
         offlineMode: true,

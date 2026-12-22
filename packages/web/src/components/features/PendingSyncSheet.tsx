@@ -13,7 +13,8 @@ import Sheet from '../ui/Sheet';
 /**
  * Re-enqueue a single failed mutation through the web offline queue and kick a drain, then drop it
  * from the failed list. Returns false, leaving the row listed, when it could not be re-queued
- * (the bridge is not mounted yet, or the write to storage failed), so a retry never loses the write.
+ * (the bridge is not mounted yet, the write to storage failed, or a newer edit of the same thing is
+ * queued), so a retry never loses a write.
  */
 async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Promise<boolean> {
   if (!q) return false;
@@ -21,7 +22,7 @@ async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Pr
   if (!useUIStore.getState().failedSync.some((f) => f.clientId === item.clientId)) return true;
   const { maybeSent, idempotencyKey } = item as FailedSyncRecord;
   try {
-    await q.queueMutation({
+    const queued = await q.queueMutation({
       type: 'api',
       url: item.url,
       method: item.method,
@@ -31,7 +32,9 @@ async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Pr
       idempotencyKey: retryIdempotencyKey({ maybeSent, idempotencyKey }),
       maybeSent,
       label: item.label,
+      onlyIfAbsent: true,
     });
+    if (queued === null) return false;
   } catch {
     return false;
   }

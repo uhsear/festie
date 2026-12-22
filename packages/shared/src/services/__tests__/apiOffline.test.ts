@@ -7,7 +7,7 @@ const { enqueueMutation, drainQueue } = vi.hoisted(() => ({
   enqueueMutation: vi.fn(async (_mutation: { clientId: string; idempotencyKey?: string; [key: string]: unknown }) => {}),
   drainQueue: vi.fn(async () => {}),
 }));
-vi.mock('../offlineQueue', () => ({ enqueueMutation, drainQueue }));
+vi.mock('../offlineQueue', () => ({ enqueueMutation, drainQueue, forgetReplacedFailure: vi.fn(async () => {}) }));
 
 import { api, isOfflineEligible, ApiClientError } from '../api';
 import { useUIStore } from '../../stores/uiStore';
@@ -526,5 +526,55 @@ describe('an online write while an older one is still queued', () => {
     } finally {
       unregister();
     }
+  });
+});
+
+describe('a newer write of something in the failed list', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const HOME = '/crews/c1/home-base';
+  const ITEM = '/crews/c1/packing/i1';
+
+  it.each([
+    // [case, queued offline or sent online, clientId option, path, failed body, new body, still listed]
+    ['a queued edit of every field', true, undefined, HOME, { location: 'old' }, { location: 'new' }, false],
+    ['a sent edit of every field', false, undefined, HOME, { location: 'old' }, { location: 'new' }, false],
+    ['an explicit-id value without an optional field', false, 'status-c1-me', '/crews/c1/status', { status: 'a', note: 'x' }, { status: 'b' }, false],
+    ['a queued edit of another field', true, undefined, ITEM, { claimed: true }, { label: 'Tent' }, true],
+    ['a sent edit of another field', false, undefined, ITEM, { claimed: true }, { label: 'Tent' }, true],
+    ['a merge that names other picks', true, 'guest-merge-p1', '/profiles/p1', { pickDeltas: { a: 'must' } }, { pickDeltas: { b: 'must' } }, true],
+  ] as const)('%s decides whether the failed row stays', async (_n, offline, clientId, path, failedBody, body, listed) => {
+    const { api: realApi, queue, ui } = await loadRealQueue();
+    recordingFetch();
+    const failedId = clientId ?? `PUT:${path}`;
+    queue.surfaceFailedSync({ clientId: failedId, label: 'x', method: 'PUT', url: path, body: failedBody, error: 'x', at: 1 });
+    ui.setState({ offlineMode: offline });
+    await realApi.put(path, body, clientId ? { clientId } : {});
+    expect(ui.getState().failedSync.map((f) => f.clientId)).toEqual(listed ? [failedId] : []);
+  });
+
+  it('keeps the failed row when the web queue could not store the newer write', async () => {
+    const { api: realApi, queue, ui } = await loadRealQueue();
+    const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');
+    const unregister = register({ queueMutation: vi.fn(async () => null), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+    try {
+      queue.surfaceFailedSync({ clientId: `PUT:${HOME}`, label: 'x', method: 'PUT', url: HOME, body: { location: 'new' }, error: 'storage full', at: 1 });
+      ui.setState({ offlineMode: true });
+      await realApi.put(HOME, { location: 'new' });
+      expect(ui.getState().failedSync).toHaveLength(1);
+    } finally {
+      unregister();
+    }
+  });
+
+  it('keeps a failed create after the same create was sent online, because its queued children still need the retry', async () => {
+    const { api: realApi, queue, ui } = await loadRealQueue();
+    recordingFetch();
+    const clientId = 'POST:/profiles:join-f1';
+    queue.surfaceFailedSync({ clientId, label: 'x', method: 'POST', url: '/profiles', body: { festivalId: 'f1' }, error: 'x', at: 1 });
+    await realApi.post('/profiles', { festivalId: 'f1' }, { clientId });
+    expect(ui.getState().failedSync).toHaveLength(1);
   });
 });

@@ -9,6 +9,7 @@ export interface PendingEntry {
 }
 
 export interface OfflineQueueBridge {
+  /** Resolves with null when the write was not queued. */
   queueMutation: (args: unknown) => Promise<unknown>;
   /** Resolves with what the drain found when the queue reports it, so Sync now can say why nothing left. */
   processQueue: () => Promise<DrainResult | void>;

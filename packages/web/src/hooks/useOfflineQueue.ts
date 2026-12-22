@@ -53,8 +53,12 @@ interface QueuedMutation {
   createdAt: number;
 }
 
+/** `onlyIfAbsent`: a write already queued under the clientId wins, and this one is not queued. Never stored. */
+type NewMutation = Omit<QueuedMutation, 'status' | 'retries' | 'createdAt'> & { onlyIfAbsent?: boolean };
+
 interface UseOfflineQueueReturn {
-  queueMutation: (mutation: Omit<QueuedMutation, 'status' | 'retries' | 'createdAt'>) => Promise<string>;
+  /** Resolves with the clientId, or null when the write was not queued. */
+  queueMutation: (mutation: NewMutation) => Promise<string | null>;
   pendingCount: number;
   processQueue: (
     apiFn: (url: string, opts: { method: string; body?: Record<string, unknown>; idempotencyKey?: string }) => Promise<unknown>,
@@ -449,7 +453,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
   }, [setPendingSync]);
 
   const queueMutation = useCallback(
-    async (mutation: Omit<QueuedMutation, 'status' | 'retries' | 'createdAt'>): Promise<string> => {
+    async ({ onlyIfAbsent, ...mutation }: NewMutation): Promise<string | null> => {
       const clientId = mutation.clientId || generateClientId();
 
       try {
@@ -476,6 +480,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         try {
           const existing = (await idbRequest<QueuedMutation[]>(store.getAll())).filter((m) => m.status === 'pending');
           const match = existing.find((m) => m.clientId === clientId && m.id != null);
+          if (match && onlyIfAbsent) return null;
           if (match?.id != null) await idbRequest(store.delete(match.id));
           await idbRequest(store.add({ ...entry, createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
         } catch (err) {
@@ -492,6 +497,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           // the same clientId before pushing, so repeated offline toggles
           // coalesce here too instead of accumulating duplicates.
           const existingIdx = queue.findIndex((m) => m.clientId === clientId && m.status === 'pending');
+          if (existingIdx >= 0 && onlyIfAbsent) return null;
           if (existingIdx >= 0) queue.splice(existingIdx, 1);
           const pending = queue.filter((m) => m.status === 'pending');
           queue.push({
@@ -522,7 +528,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           } catch {
             /* store unavailable too — best effort */
           }
-          return clientId;
+          return null;
         }
       }
     },

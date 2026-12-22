@@ -393,8 +393,14 @@ export function createdAtBeforeChildren(queue: readonly PendingEntry[], clientId
   return children.length > 0 ? Math.min(...children.map((q) => q.createdAt)) - 1 : undefined;
 }
 
-/** Upsert a mutation by clientId (latest write for a resource wins on replay). */
-export function enqueueMutation(mutation: Omit<QueuedMutation, 'createdAt'> & { createdAt?: number }): Promise<void> {
+/**
+ * Upsert a mutation by clientId (latest write for a resource wins on replay). With `onlyIfAbsent`, a
+ * write already queued under that clientId wins instead, and the result is false.
+ */
+export function enqueueMutation(
+  mutation: Omit<QueuedMutation, 'createdAt'> & { createdAt?: number },
+  onlyIfAbsent = false,
+): Promise<boolean> {
   return withQueueLock(async () => {
     const queue = await readQueue();
     const entry: QueuedMutation = {
@@ -402,9 +408,11 @@ export function enqueueMutation(mutation: Omit<QueuedMutation, 'createdAt'> & { 
       createdAt: mutation.createdAt ?? createdAtBeforeChildren(queue, mutation.clientId) ?? Date.now(),
     };
     const idx = queue.findIndex((m) => m.clientId === entry.clientId);
+    if (idx >= 0 && onlyIfAbsent) return false;
     if (idx >= 0) queue[idx] = entry;
     else queue.push(entry);
     await writeQueue(queue);
+    return true;
   });
 }
 
@@ -420,17 +428,30 @@ export async function discardQueued(matches: (entry: PendingEntry) => boolean): 
   });
 }
 
-/** Creates, and pick writes that each name other sets: a later write under the same clientId does not replace these. */
-const NEVER_REPLACED = /^(?:POST:|bulk-|guest-merge-|interest-merge-)/;
+/** Pick writes that each name other sets: a later one under the same clientId does not replace an earlier one. */
+const MERGED_PICKS = /^(?:bulk|guest-merge|interest-merge)-/;
 /** Note and reminder clientIds name one set, but every such write carries the profile's whole map. */
 const WHOLE_MAP = /^(?:note|reminder)-/;
 
 /** True when an online write leaves nothing of the queued one to send: the same value, or the same profile's map. */
 export function replacesQueued(write: { clientId: string; url: string }, queued: PendingEntry): boolean {
-  if (NEVER_REPLACED.test(write.clientId)) return false;
+  // A create ("POST:") is never replaced: its queued children need its own replay to learn the real id.
+  if (write.clientId.startsWith('POST:') || MERGED_PICKS.test(write.clientId)) return false;
   if (queued.clientId === write.clientId) return true;
   const map = WHOLE_MAP.exec(write.clientId)?.[0];
   return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
+}
+
+/**
+ * A newer write was queued or sent: forget the failed one it replaces, or Try again would put the old
+ * value back. A body under the default `METHOD:path` key can be partial (one packing field), so there
+ * the newer body must set every field the failed one did (`wholeValue` false).
+ */
+export async function forgetReplacedFailure(write: { clientId: string; body?: unknown; wholeValue: boolean }): Promise<void> {
+  const failed = useUIStore.getState().failedSync.find((f) => f.clientId === write.clientId);
+  if (!failed || MERGED_PICKS.test(write.clientId)) return;
+  const fields = Object.keys(write.body ?? {});
+  if (write.wholeValue || Object.keys(failed.body ?? {}).every((k) => fields.includes(k))) await forgetFailed(write.clientId);
 }
 
 const DEFAULT_RATE_LIMIT_WAIT_MS = 30_000;
@@ -761,7 +782,8 @@ export function freshIdempotencyKey(): string {
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
-  await enqueueMutation({
+  // Only if absent: this item failed before any edit that is queued now, so it must not replace one.
+  const queued = await enqueueMutation({
     clientId: item.clientId,
     idempotencyKey: retryIdempotencyKey(item),
     maybeSent: item.maybeSent,
@@ -769,10 +791,10 @@ export async function retryFailed(item: FailedSyncRecord): Promise<void> {
     method,
     body: item.body,
     label: item.label,
-  });
+  }, true);
   // Drop the persisted copy so a synced retry does not come back as failed on the
   // next hydrate; a retry that fails again is re-persisted by recordFailed.
-  await forgetFailed(item.clientId);
+  if (queued) await forgetFailed(item.clientId);
   if (!isOffline()) {
     await drainQueue();
   }

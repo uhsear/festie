@@ -148,6 +148,17 @@ describe('PendingSyncSheet', () => {
     expect(toast).toHaveBeenCalledWith(expect.stringMatching(/stays in the list/), 'error', 5000);
   });
 
+  it('keeps the row listed when the queue did not take the retry, because a newer edit waits or storage is full', async () => {
+    const user = userEvent.setup();
+    const queueMutation = vi.fn().mockResolvedValue(null);
+    setStoreState([item({ clientId: 'abc' })]);
+    renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn() });
+    await user.click(screen.getByText('Try again'));
+    expect(queueMutation.mock.calls[0]![0]).toMatchObject({ onlyIfAbsent: true });
+    expect(forgetFailed).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/stays in the list/), 'error', 5000);
+  });
+
   it('says the retry is queued while offline', async () => {
     const user = userEvent.setup();
     setStoreState([item({ clientId: 'abc' })], true);
