@@ -7,6 +7,7 @@ describe('rewriteWebPathForApp', () => {
     ['https://festie.us/s/abc/', '/friend-picks?from=abc'],
     ['https://festie.us/s/u/Jane', '/friend-picks?from=u%2Fjane'],
     ['festie://s/u/jane', '/friend-picks?from=u%2Fjane'],
+    ['https://festie.us/s/u/Jane%20Doe', '/friend-picks?from=u%2Fjane%20doe'],
     ['https://festie.us/compare', '/crew-compare'],
     ['https://festie.us/compare?x=1', '/crew-compare?x=1'],
   ])('rewrites %s', (input, expected) => {

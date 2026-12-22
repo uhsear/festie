@@ -82,6 +82,8 @@ describe('shared picks', () => {
   it('builds the json url', () => {
     expect(sharedPicksJsonUrl('t', 'https://festie.us/api/v1')).toBe('https://festie.us/s/t/json');
     expect(sharedPicksJsonUrl('t', '/api/v1')).toBe('/s/t/json');
+    expect(sharedPicksJsonUrl('u/jane', '/api/v1')).toBe('/s/u/jane/json');
+    expect(sharedPicksJsonUrl('u/jane doe', '/api/v1')).toBe('/s/u/jane%20doe/json');
   });
 
   it('returns a valid payload and keeps extra set fields', async () => {

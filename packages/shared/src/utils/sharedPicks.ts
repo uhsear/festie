@@ -6,7 +6,8 @@ import { byStartTime, formatDayChip } from './scheduleFormat';
 import { FESTIE_ORIGIN } from './links';
 
 const TOKEN = /^[A-Za-z0-9_-]{1,100}$/;
-const VANITY = /^u\/[A-Za-z0-9_-]{1,30}$/;
+// Same character rule as USERNAME_RE in authValidation: single spaces between words.
+const VANITY = /^u\/(?=.{1,30}$)[A-Za-z0-9_-]+( [A-Za-z0-9_-]+)*$/;
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 
 /** Validates the `from` value of a friend-picks link: a share token, or `u/<username>`. */

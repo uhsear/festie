@@ -2,10 +2,9 @@ import { View, Text, Linking, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
+import { FESTIE_ORIGIN } from '@festie/shared/utils';
 import AppPressable from './AppPressable';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
-
-const SITE = 'https://festie.us';
 
 const useStyles = makeStyles((t) => ({
   row: {
@@ -39,7 +38,7 @@ export function alertLinkFailed(url: string) {
 }
 
 export async function openPage(path: string) {
-  const url = `${SITE}${path}`;
+  const url = `${FESTIE_ORIGIN}${path}`;
   try {
     await WebBrowser.openBrowserAsync(url);
   } catch (err) {

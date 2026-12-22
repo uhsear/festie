@@ -72,6 +72,7 @@ beforeEach(() => {
     isLoading: false,
     error: null,
     currentProfile: { picks: { s2: 'must' } },
+    guestPicks: {},
     bulkSavePicks,
     restorePicks,
     selectFestival: vi.fn(),
@@ -122,6 +123,21 @@ describe('FriendPicksView', () => {
     await screen.findByText('Sign in to compare these picks with yours.');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  });
+
+  it("compares a guest's device picks, still without checkboxes", async () => {
+    authUser.value = null;
+    Object.assign(storeState, { currentProfile: null, guestPicks: { f1: { s2: 'must' } } });
+    renderView();
+    expect(await screen.findByText('1 in common · 2 only alice · 0 only you')).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  });
+
+  it('shows no checkboxes to a signed-in viewer who has guest picks but has not joined', async () => {
+    Object.assign(storeState, { currentProfile: null, guestPicks: { f1: { s2: 'must' } } });
+    renderView();
+    await screen.findByText("You haven't joined EDC yet. Join it to compare and add picks.");
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   });
 

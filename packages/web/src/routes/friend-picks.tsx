@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Checkbox from '../components/ui/Checkbox';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
+import { selectMyPicks, useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { fetchSharedPicks, mapErrorToUserMessage, isApiClientError } from '@festie/shared/services';
 import {
   compareSharedPicks,
@@ -174,6 +174,7 @@ function FriendPicksInner() {
   const user = useAuthStore((s) => s.user);
   const currentFestivalId = useFestivalStore((s) => s.currentFestivalId);
   const currentProfile = useFestivalStore((s) => s.currentProfile);
+  const myPicks = useFestivalStore(selectMyPicks) ?? undefined;
   // On a hard load the festival list is still empty, so a null current festival is not yet a real choice.
   const festivalsPending = useFestivalStore((s) => s.isLoading || (s.festivals.length === 0 && !s.error));
   const ref = parseSharedPicksRef(search.from);
@@ -186,7 +187,7 @@ function FriendPicksInner() {
   });
   const payload = query.data;
 
-  const mine = payload && currentFestivalId === payload.festivalId ? currentProfile?.picks : undefined;
+  const mine = payload && currentFestivalId === payload.festivalId ? myPicks : undefined;
   const comparison = useMemo(() => (payload ? compareSharedPicks(payload, mine) : null), [payload, mine]);
 
   const [userTicks, setUserTicks] = useState<Set<string> | null>(null);
@@ -229,7 +230,7 @@ function FriendPicksInner() {
   // No festival selected counts as another festival, as on mobile, so Switch is offered.
   const otherFestival = currentFestivalId !== payload.festivalId && !(currentFestivalId === null && festivalsPending);
   const notJoined = !otherFestival && !!user && !currentProfile;
-  const canTick = !!user && mine !== undefined;
+  const canTick = !!user && !!currentProfile && mine !== undefined;
   const addableCount = comparison.days.flatMap((d) => d.rows).filter((r) => r.addable).length;
   const plan = planSharedPicksAdd(comparison, ticked);
 

@@ -33,6 +33,17 @@ describe('parseSharedPicksRef', () => {
     expect(parseSharedPicksRef('abcdefghijklmnopqrstuv')).toBe('abcdefghijklmnopqrstuv');
     expect(parseSharedPicksRef(' u/Alice ')).toBe('u/alice');
   });
+  it('accepts usernames with single spaces between words, up to 30 characters', () => {
+    expect(parseSharedPicksRef('u/Jane Doe')).toBe('u/jane doe');
+    expect(parseSharedPicksRef('u/a b c')).toBe('u/a b c');
+    const longest = `u/${'a'.repeat(14)} ${'b'.repeat(15)}`;
+    expect(parseSharedPicksRef(longest)).toBe(longest);
+  });
+  it('rejects vanity refs that are not a valid username', () => {
+    for (const bad of ['u/a  b', 'u/ a', `u/${'a'.repeat(31)}`, `u/${'a'.repeat(15)} ${'b'.repeat(15)}`, 'u/a/b', 'u/a?b', 'u/../x']) {
+      expect(parseSharedPicksRef(bad)).toBeNull();
+    }
+  });
   it('rejects bad refs', () => {
     for (const bad of ['../x', 'u/', 'a b', 'a'.repeat(101), 5, null, undefined]) {
       expect(parseSharedPicksRef(bad)).toBeNull();
