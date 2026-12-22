@@ -14,7 +14,9 @@ import {
   splitPolls,
   nextVoteIndexes,
   tallyPoll,
+  MAX_POLL_OPTIONS,
   POLL_END_CHOICES,
+  SCHEDULE_POLL_REMINDER_LEAD,
   pollClosesAt,
   meetWherePollOptions,
   resolveFestivalTimeZone,
@@ -45,10 +47,6 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 // A plain poll has no set to anchor a set-start close to.
 const PLAIN_POLL_END_CHOICES = POLL_END_CHOICES.filter((c) => c.id !== 'setStart');
-
-// Lead time (minutes) for the reminder seeded when a schedule poll closes —
-// mirrors the festival reminder defaults.
-const SCHEDULE_POLL_REMINDER_LEAD = 15;
 
 interface Props {
   crewId: string;
@@ -264,7 +262,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
     setShowForm(false);
   }
   function addOpt() {
-    setOptions((prev) => (prev.length < 4 ? [...prev, ''] : prev));
+    setOptions((prev) => (prev.length < MAX_POLL_OPTIONS ? [...prev, ''] : prev));
   }
   function removeOpt(i: number) {
     setOptions((prev) => (prev.length > 2 ? prev.filter((_, idx) => idx !== i) : prev));
@@ -277,7 +275,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
     e.preventDefault();
     const q = question.trim();
     const opts = options.map((o) => o.trim()).filter(Boolean);
-    if (!q || opts.length < 2 || opts.length > 4) return;
+    if (!q || opts.length < 2 || opts.length > MAX_POLL_OPTIONS) return;
     createPoll.mutate({ question: q, options: opts, closesAt: pollClosesAt(endChoice, Date.now()), multiAnswer });
   }
 
@@ -389,7 +387,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
       ) : (
         <form ref={pollFormRef} onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-text-primary">New poll</h3>
+            <h3 className="text-base font-semibold text-text-primary">New poll</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
           </div>
           <Input
@@ -402,7 +400,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
           />
           <div>
             <span id="poll-options-label" className="block text-sm font-medium text-text-primary mb-2">
-              Options (2–4)
+              Options (2–{MAX_POLL_OPTIONS})
             </span>
             <div className="space-y-2" role="group" aria-labelledby="poll-options-label">
               {options.map((o, i) => (
@@ -426,7 +424,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
                 </div>
               ))}
             </div>
-            {options.length < 4 && (
+            {options.length < MAX_POLL_OPTIONS && (
               <button
                 type="button"
                 onClick={addOpt}

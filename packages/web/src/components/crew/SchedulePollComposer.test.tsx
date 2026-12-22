@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SchedulePollComposer from './SchedulePollComposer';
 
 const mockSets = vi.hoisted(() => ({ value: [] as Record<string, unknown>[] }));
+const createPoll = vi.hoisted(() => vi.fn());
 
 vi.mock('@festie/shared', async (orig) => {
   const actual = await orig<typeof import('@festie/shared')>();
@@ -14,7 +15,7 @@ vi.mock('@festie/shared', async (orig) => {
   return {
     ...actual,
     useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel(state()),
-    useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ createPoll: vi.fn() }),
+    useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ createPoll }),
     useFestival: () => ({ getStageName: () => undefined }),
   };
 });
@@ -68,5 +69,31 @@ describe('SchedulePollComposer', () => {
     expect(fifth).toHaveAccessibleDescription(/up to 4 options/i);
     fireEvent.click(screen.getByLabelText('Include Act a'));
     expect(screen.getByLabelText('Include Act e')).not.toBeDisabled();
+  });
+
+  it('sends the picked sets, their refs and a set-start close, and names the reminder lead', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-12T12:00:00') });
+    try {
+      mockSets.value = [...['a', 'b', 'c', 'd'].map(set), { ...set('e'), stageName: 'Main' }];
+      renderComposer();
+      fireEvent.change(screen.getByLabelText('Timeslot'), { target: { value: '0|21:00' } });
+      for (const id of ['a', 'b', 'c', 'e']) fireEvent.click(screen.getByLabelText(`Include Act ${id}`));
+      fireEvent.click(screen.getByRole('button', { name: 'At set start' }));
+      expect(screen.getByText(/reminder 15 min before/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Create schedule poll' }));
+      const meetAt = new Date('2026-06-12T21:00:00').toISOString();
+      await waitFor(() =>
+        expect(createPoll).toHaveBeenCalledWith(
+          'c1',
+          { question: 'Which set at 9:00 PM?', options: ['Act d', 'Act e'], closesAt: meetAt, multiAnswer: false },
+          [
+            { setId: 'd', label: 'Act d', stageReference: null, meetAt },
+            { setId: 'e', label: 'Act e', stageReference: 'Main', meetAt },
+          ],
+        ),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -2,18 +2,19 @@ import { useMemo, useRef, useState } from 'react';
 import { View, Text, type TextInputInstance, Alert, AccessibilityInfo, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import type { CrewPoll, FestivalDay, FestivalSet, PollSetRef, Stage } from '@festie/shared/types';
+import type { CrewPoll, FestivalDay, FestivalSet, Stage } from '@festie/shared/types';
 import {
   artistDisplayName,
   formatTime,
   questionAfterSlotChange,
   scheduleSlotsEmptyReason,
-  getSetTimeBounds,
   isPending,
   meetWherePollOptions,
   nextVoteIndexes,
   pollClosesAt,
+  MAX_POLL_OPTIONS,
   POLL_END_CHOICES,
+  SCHEDULE_POLL_REMINDER_LEAD,
   resolveFestivalTimeZone,
   splitPolls,
   tallyPoll,
@@ -21,6 +22,9 @@ import {
   openPollState,
   crewCopy,
   buildPollSlots,
+  buildSchedulePoll,
+  defaultPickedSets,
+  togglePickedSet,
   type PollEndChoice,
   type PollSlot,
 } from '@festie/shared/utils';
@@ -40,9 +44,6 @@ import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewPollCard from './CrewPollCard';
 import { festivalForCrew } from '../lib/crewFestival';
 
-// Lead time (minutes) for the reminder seeded when a schedule poll closes.
-const SCHEDULE_POLL_REMINDER_LEAD = 15;
-const MAX_OPTIONS = 4;
 const EMPTY_SETS: FestivalSet[] = [];
 const EMPTY_DAYS: FestivalDay[] = [];
 const EMPTY_STAGES: Stage[] = [];
@@ -132,29 +133,17 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   const selectSlot = (slot: PollSlot) => {
     const key = `${slot.dayIndex}|${slot.startTime}`;
     setSlotKey(key);
-    const next: Record<string, boolean> = {};
-    slot.sets.forEach((set, i) => {
-      next[set.id] = i < MAX_OPTIONS;
-    });
-    setPicked(next);
+    setPicked(defaultPickedSets(slot));
     const nextQuestion = questionAfterSlotChange(question, autoQuestion, slot.startTime);
     if (nextQuestion !== question) setAutoQuestion(nextQuestion);
     setQuestion(nextQuestion);
   };
 
-  const toggleSet = (setId: string) =>
-    setPicked((prev) => {
-      const wouldSelect = !prev[setId];
-      const count = Object.values(prev).filter(Boolean).length;
-      if (wouldSelect && count >= MAX_OPTIONS) return prev;
-      return { ...prev, [setId]: wouldSelect };
-    });
-
   const chosenSets = selectedSlot ? selectedSlot.sets.filter((s) => picked[s.id]) : [];
-  // P2: at MAX_OPTIONS, unchecked rows can't be added — dim + disable them so
-  // the cap is visible rather than a silent dead-tap (toggleSet returns prev).
-  const atMaxOptions = chosenSets.length >= MAX_OPTIONS;
-  const canCreateSchedule = !!question.trim() && chosenSets.length >= 2 && chosenSets.length <= MAX_OPTIONS;
+  // P2: at MAX_POLL_OPTIONS, unchecked rows can't be added — dim + disable them so
+  // the cap is visible rather than a silent dead-tap (togglePickedSet returns prev).
+  const atMaxOptions = chosenSets.length >= MAX_POLL_OPTIONS;
+  const canCreateSchedule = !!question.trim() && chosenSets.length >= 2 && chosenSets.length <= MAX_POLL_OPTIONS;
 
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const openCrewFestival = () => {
@@ -197,22 +186,8 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   const handleCreateSchedule = () => {
     if (!canCreateSchedule) return;
-    const opts = chosenSets.map((set) => artistDisplayName(set));
-    const setRefs: (PollSetRef | null)[] = chosenSets.map((set) => {
-      const bounds = getSetTimeBounds(set, days, timeZone);
-      return {
-        setId: set.id,
-        label: artistDisplayName(set),
-        stageReference: stageName(set.stageId) ?? set.stageName ?? null,
-        meetAt: bounds ? new Date(bounds.startMs).toISOString() : null,
-      };
-    });
-    const setStartMs = setRefs.reduce<number | null>((min, r) => {
-      const ms = r?.meetAt ? Date.parse(r.meetAt) : NaN;
-      return Number.isNaN(ms) ? min : min === null ? ms : Math.min(min, ms);
-    }, null);
     // eslint-disable-next-line react-hooks/purity -- runs in a submit handler, not during render
-    const closesAt = pollClosesAt(endChoice, Date.now(), setStartMs);
+    const { options: opts, setRefs, closesAt } = buildSchedulePoll(chosenSets, days, stageName, timeZone, endChoice, Date.now());
     const snapshot = formSnapshot();
     const request = { question: question.trim(), options: opts, closesAt, multiAnswer };
     reset();
@@ -223,14 +198,14 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   const updateOption = (i: number, value: string) =>
     setOptions((prev) => prev.map((o, idx) => (idx === i ? value : o)));
-  const addOption = () => setOptions((prev) => (prev.length < 4 ? [...prev, ''] : prev));
+  const addOption = () => setOptions((prev) => (prev.length < MAX_POLL_OPTIONS ? [...prev, ''] : prev));
   const removeOption = (i: number) =>
     setOptions((prev) => (prev.length > 2 ? prev.filter((_, idx) => idx !== i) : prev));
 
   const handleCreate = () => {
     const q = question.trim();
     const opts = options.map((o) => o.trim()).filter(Boolean);
-    if (!q || opts.length < 2 || opts.length > 4) return;
+    if (!q || opts.length < 2 || opts.length > MAX_POLL_OPTIONS) return;
     const snapshot = formSnapshot();
     const request = { question: q, options: opts, closesAt: pollClosesAt(endChoice, Date.now()), multiAnswer };
     reset();
@@ -469,7 +444,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                 returnKeyType="done"
                 accessibilityLabel="Schedule poll question"
               />
-              <Text style={styles.optionsLabel}>Options (pick 2–{MAX_OPTIONS})</Text>
+              <Text style={styles.optionsLabel}>Options (pick 2–{MAX_POLL_OPTIONS})</Text>
               {selectedSlot.sets.map((set) => {
                 const checked = !!picked[set.id];
                 // P2: blocked = an unchecked row while the 4-option cap is full.
@@ -483,14 +458,14 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                       checked && styles.optionPickRowOn,
                       blocked && styles.optionPickRowBlocked,
                     ]}
-                    onPress={() => toggleSet(set.id)}
+                    onPress={() => setPicked((prev) => togglePickedSet(prev, set.id))}
                     disabled={blocked}
                     activeOpacity={0.8}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked, disabled: blocked }}
                     accessibilityLabel={
                       blocked
-                        ? `${artistDisplayName(set)} — max ${MAX_OPTIONS} options reached`
+                        ? `${artistDisplayName(set)} — max ${MAX_POLL_OPTIONS} options reached`
                         : `Include ${artistDisplayName(set)}`
                     }
                   >
@@ -550,7 +525,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             onSubmitEditing={() => optionRefs.current[0]?.focus()}
             accessibilityLabel="Poll question"
           />
-          <Text style={styles.optionsLabel}>Options (2–4)</Text>
+          <Text style={styles.optionsLabel}>Options (2–{MAX_POLL_OPTIONS})</Text>
           {options.map((o, i) => (
             <View key={`opt-${i}`} style={styles.optionBlock}>
             <Text style={styles.optionsLabel}>{`Option ${i + 1}`}</Text>
@@ -583,7 +558,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             </View>
             </View>
           ))}
-          {options.length < 4 ? (
+          {options.length < MAX_POLL_OPTIONS ? (
             <AppPressable
               onPress={addOption}
               style={styles.addOptionRow}
@@ -610,45 +585,29 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
         </View>
       ) : (
         <>
-          <AppPressable
-            style={[styles.toggle, pollState.atCap && styles.toggleDisabled]}
+          <Button
+            label="Create poll"
+            icon="add"
             onPress={() => setShowForm(true)}
             disabled={pollState.atCap}
-            activeOpacity={0.8}
-            accessibilityRole="button"
             accessibilityLabel="Create poll"
-            accessibilityState={{ disabled: pollState.atCap }}
-          >
-            <Ionicons name="bar-chart-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-            <Text style={styles.toggleText}>Create poll</Text>
-            <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          </AppPressable>
-          <AppPressable
-            style={[styles.toggle, pollState.atCap && styles.toggleDisabled]}
+          />
+          <Button
+            label="Which set? (from the lineup)"
+            icon="add"
+            variant="secondary"
             onPress={() => setShowSchedule(true)}
             disabled={pollState.atCap}
-            activeOpacity={0.8}
-            accessibilityRole="button"
             accessibilityLabel="Which set? (from the lineup): create a schedule poll"
-            accessibilityState={{ disabled: pollState.atCap }}
-          >
-            <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-            <Text style={styles.toggleText}>Which set? (from the lineup)</Text>
-            <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          </AppPressable>
-          <AppPressable
-            style={[styles.toggle, pollState.atCap && styles.toggleDisabled]}
+          />
+          <Button
+            label="Meet where?"
+            icon="add"
+            variant="secondary"
             onPress={startMeetWhere}
             disabled={pollState.atCap}
-            activeOpacity={0.8}
-            accessibilityRole="button"
             accessibilityLabel="Meet where?: create a poll"
-            accessibilityState={{ disabled: pollState.atCap }}
-          >
-            <Ionicons name="location-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-            <Text style={styles.toggleText}>Meet where?</Text>
-            <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          </AppPressable>
+          />
           {pollState.text ? (
             <Text style={styles.capText} accessibilityRole="alert" accessibilityLiveRegion="polite">
               {pollState.text}
@@ -664,7 +623,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
           onRetry={() => void loadPolls(crewId).catch(() => {})}
         />
       ) : polls.length === 0 ? (
-        // The create toggles above already lead the tab, so the empty state needs no second button.
+        // The create buttons above already lead the tab, so the empty state needs no second button.
         <EmptyState illustration="emptyList" title="No polls yet" message="Ask the crew something." />
       ) : (
         <>
@@ -700,28 +659,9 @@ const useStyles = makeStyles((t) => ({
   container: {
     gap: t.spacing[3],
   },
-  toggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  toggleDisabled: {
-    opacity: 0.5,
-  },
   capText: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  toggleText: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
   },
   formBox: {
     gap: t.spacing[2],
