@@ -25,6 +25,7 @@ import { brandCss, brandLinkHtml } from '../lib/brand-html.js';
 import { designCss, headSnippet } from '../lib/design-css.js';
 import { dayHeadingDate, setArtistName } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
+import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script.js';
 import { SUPPORT_INBOX } from '../lib/moderation-email.js';
 import {
   buildEventJsonLd,
@@ -256,7 +257,7 @@ export default function createShareRoutes(deps: RouteDeps) {
       total: totalPicks,
       must: mustCount,
     });
-    const png = await sharp(Buffer.from(svg)).png().toBuffer();
+    const png = await sharp(Buffer.from(svg)).png({ compressionLevel: 7 }).toBuffer();
 
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Cache-Control', 'private, no-cache');
@@ -356,7 +357,7 @@ const priorityVars = (p: Record<'must' | 'want' | 'maybe', string>) => `--pr-mus
 export const sharePriorityCss = `:root { ${priorityVars(colors.priority)} }
 @media (prefers-color-scheme: light) { :root { ${priorityVars(colorsDaylight.priority)} } }`;
 
-const SHARE_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https:; font-src 'self'; frame-ancestors 'none'";
+const SHARE_CSP = `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; style-src 'unsafe-inline'; img-src 'self' https:; font-src 'self'; frame-ancestors 'none'`;
 
 const HEAD_SNIPPET = headSnippet.split('\n').join('\n  ');
 
@@ -400,11 +401,11 @@ export function renderShareErrorPage(title: string, message: string, origin: str
   <title>${escapeHtml(title)} · Festie</title>
   <meta name="robots" content="noindex">
   ${HEAD_SNIPPET}
-  <script src="/page-theme.js"></script>
   <style>${designCss}
 ${brandCss}
 ${SHARE_STYLE}
   </style>
+  ${pageThemeInlineTag()}
 </head>
 <body>
   <main class="error-box">
@@ -448,7 +449,6 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
   <meta property="og:url" content="${shareUrl}">
   <meta property="og:type" content="website">
   ${HEAD_SNIPPET}
-  <script src="/page-theme.js"></script>
   <meta property="og:site_name" content="Festie">
   <meta property="og:image" content="${ogUrl}">
   <meta property="og:image:width" content="1200">
@@ -462,6 +462,7 @@ ${brandCss}
 ${sharePriorityCss}
 ${SHARE_STYLE}
   </style>
+  ${pageThemeInlineTag()}
 </head>
 <body>
   <main class="share-container">

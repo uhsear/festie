@@ -34,10 +34,10 @@ describe('web chunking config', () => {
   });
 
   it('leaves server-owned paths to the network, including the Discord bot links', () => {
-    for (const p of ['/discord/signin', '/discord/link', '/f/some-fest', '/s/abc', '/join/CODE']) {
+    for (const p of ['/discord/signin', '/discord/link', '/f/some-fest', '/s/abc', '/join/CODE', '/festival/f1']) {
       expect(NAVIGATE_FALLBACK_DENYLIST.some((re) => re.test(p)), p).toBe(true);
     }
-    for (const p of ['/', '/cards', '/discordant']) {
+    for (const p of ['/', '/cards', '/discordant', '/festival-mode']) {
       expect(NAVIGATE_FALLBACK_DENYLIST.some((re) => re.test(p)), p).toBe(false);
     }
   });

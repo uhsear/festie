@@ -8,11 +8,10 @@ import { pageThemeInlineTag } from '../lib/page-theme-script';
 import { renderSharePage, renderShareErrorPage } from '../routes/share';
 
 // Every server-rendered page that embeds designCss needs the theme script, or the chosen Stage/Daylight
-// theme never applies. The festival, invite and status pages inline it (their CSP carries its hash or a
-// nonce); the share pages still link /page-theme.js, which the CSP allows as a same-origin script.
+// theme never applies. They all inline it (their CSP carries its hash or a nonce), so first paint waits
+// on no /page-theme.js request.
 const LINKED = '<script src="/page-theme.js"></script>';
 const INLINE = pageThemeInlineTag();
-const LINKED_PAGES = new Set(['share', 'share error']);
 
 describe('server-rendered pages load the theme script', () => {
   const pages: Record<string, string> = {
@@ -34,8 +33,8 @@ describe('server-rendered pages load the theme script', () => {
   };
   for (const [name, html] of Object.entries(pages)) {
     it(`${name} page includes the script tag`, () => {
-      assert.ok(html.includes(LINKED_PAGES.has(name) ? LINKED : INLINE));
-      assert.ok(!html.includes(LINKED_PAGES.has(name) ? INLINE : LINKED));
+      assert.ok(html.includes(INLINE));
+      assert.ok(!html.includes(LINKED));
     });
   }
 
