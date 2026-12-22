@@ -115,6 +115,28 @@ describe('Integration — Calendar Sync', { concurrency: 1 }, () => {
     assert.ok(icsRes.text.includes('TRIGGER:-PT15M'));
   });
 
+  test('ICS feed gives a Must See pick the default Must See reminder', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const gina = await registerUser(server, 'calsync-gina-' + Date.now());
+    const profile = await joinFestivalProfile(server, gina.token);
+    await server.request
+      .put(`/api/v1/profiles/${profile.id}`)
+      .set('x-user-token', gina.token)
+      .send({ picks: { 'set-a': 'must' } })
+      .expect(200);
+    await server.request
+      .put('/api/v1/notifications/prefs')
+      .set('x-user-token', gina.token)
+      .send({ mustSeeReminderMinutes: 15 })
+      .expect(200);
+
+    const syncRes = await server.request.post('/api/v1/calendar-sync/fest-1').set('x-user-token', gina.token).expect(200);
+    const icsRes = await server.request.get(`/cal/${syncRes.body.data.tokenId}.ics`).expect(200);
+    assert.ok(icsRes.text.includes('TRIGGER:-PT15M'), 'the feed alarms like the downloaded file');
+  });
+
   test('returns the same token on repeated calls (idempotent)', async () => {
     const server = await startServer();
     servers.push(server);

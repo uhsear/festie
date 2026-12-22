@@ -81,8 +81,9 @@ export function createCalendarFeedRoute(deps: any) {
 
       const origin = (config.PUBLIC_ORIGIN || 'localhost').replace(/^https?:\/\//, '');
 
-      // Build event descriptors using the shared helper
-      const events = buildIcsEventsFromPicks(festival, profile, origin);
+      // The default Must See lead lives in the notification preferences, not on the profile row.
+      const mustSeeLead = (await stores.notificationPrefs?.get(token.user_id))?.mustSeeReminderMinutes;
+      const events = buildIcsEventsFromPicks(festival, { ...profile, mustSeeLead }, origin);
 
       // SEQUENCE and DTSTAMP follow the newest edit of the festival or the picks, so an unchanged feed
       // is byte-stable and a poll does not mark every event as revised.
