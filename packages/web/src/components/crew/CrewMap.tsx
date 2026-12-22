@@ -101,15 +101,9 @@ interface Props {
   /** Live peer positions (ephemeral). Empty/omitted keeps the original behaviour. */
   peers?: PeerLocation[];
   /**
-   * Active SOS for this crew, or null. Back-compat single-SOS input — when
-   * `activeSosList` is omitted this is the only SOS plotted.
-   */
-  sos?: SosEntry | null;
-  /**
    * All currently-active crew SOS (newest first), from the liveLocationStore's
-   * `activeSosList`. When provided it supersedes the single `sos` prop and a
-   * marker is rendered for EACH entry (each framed once on first appearance).
-   * Omitted ⇒ falls back to `[sos]` so existing single-SOS callers are unchanged.
+   * `activeSosList`. A marker is rendered for EACH entry (each framed once on
+   * first appearance). The admin editor omits it.
    */
   activeSosList?: SosEntry[];
   /**
@@ -151,6 +145,8 @@ interface Props {
 }
 
 const PEER_REFRESH_MS = 15_000;
+/** One identity for "no SOS", so the memos and effects keyed on the list do not re-run each render. */
+const NO_SOS: SosEntry[] = [];
 
 /** Loads the map engine, its stylesheet and its worker ahead of the first map open. */
 export function warmMapLibre() {
@@ -181,8 +177,7 @@ export default function CrewMap({
   meetingPoints,
   focusSosUserId,
   peers = [],
-  sos = null,
-  activeSosList,
+  activeSosList: sosList = NO_SOS,
   festival = null,
   onMapClick,
   draftPoints,
@@ -300,9 +295,6 @@ export default function CrewMap({
     () => amenityPins.filter((p) => !(p.amenityType && hiddenAmenities.has(p.amenityType))),
     [amenityPins, hiddenAmenities],
   );
-  // Effective SOS list: prefer the multi-SOS `activeSosList`, else the single
-  // `sos` prop (back-compat). A marker is rendered for EACH entry below.
-  const sosList = useMemo<SosEntry[]>(() => activeSosList ?? (sos ? [sos] : []), [activeSosList, sos]);
   const hasPins = pins.length > 0;
   const hasStages = stagePins.length > 0;
   const hasAmenities = amenityPins.length > 0;

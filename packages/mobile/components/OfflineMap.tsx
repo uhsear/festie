@@ -205,6 +205,9 @@ function makeShouldStartLoad(extraHost: string | string[] | null) {
 // (the watch stays alive, so a late fix still turns location on).
 const NO_FIX_TIMEOUT_MS = 15_000;
 
+/** One identity for "no SOS", so the memos and effects keyed on the list do not re-run each render. */
+const NO_SOS: SosEntry[] = [];
+
 /** The user's own fix with its error radius in metres, kept together so they come from one reading. */
 type SelfFix = Coord & { accuracyM: number | null };
 
@@ -227,15 +230,9 @@ interface OfflineMapProps {
   /** Live crew peers currently sharing (ephemeral; from liveLocationStore). */
   peers?: PeerLocation[];
   /**
-   * Active crew SOS, if any (ephemeral; from liveLocationStore). Back-compat
-   * single-SOS input — superseded by `activeSosList` when that's provided.
-   */
-  sos?: SosEntry | null;
-  /**
    * All currently-active crew SOS (newest first), from the store's
-   * `activeSosList`. When provided it supersedes `sos` and a marker is rendered
-   * for EACH entry (each framed once on first appearance). Omitted ⇒ falls back
-   * to `[sos]` so existing single-SOS callers are unchanged.
+   * `activeSosList`. A marker is rendered for EACH entry (each framed once on
+   * first appearance). The admin editor omits it.
    */
   activeSosList?: SosEntry[];
   /**
@@ -311,8 +308,7 @@ function sosHasFix(s: SosEntry): boolean {
 export default function OfflineMap({
   meetingPoints,
   peers,
-  sos,
-  activeSosList,
+  activeSosList: sosList = NO_SOS,
   onMapPress,
   festival = null,
   authoringMode = 'off',
@@ -433,10 +429,6 @@ export default function OfflineMap({
   );
   const camera = useMemo(() => pickFestivalCamera(festival, staticPins), [festival, staticPins]);
   const center = camera.center;
-
-  // Effective SOS list: prefer the multi-SOS `activeSosList`, else the single
-  // `sos` prop (back-compat). A marker is rendered for EACH entry.
-  const sosList = useMemo<SosEntry[]>(() => activeSosList ?? (sos ? [sos] : []), [activeSosList, sos]);
 
   const hasLive = (peers?.length ?? 0) > 0 || sosList.length > 0;
 

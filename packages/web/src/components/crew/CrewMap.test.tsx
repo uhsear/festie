@@ -296,7 +296,7 @@ describe('CrewMap', () => {
       raisedAt: 'x',
       position: { lat: 41.88, lng: -87.62, capturedAt: 'x' },
     };
-    render(<CrewMap meetingPoints={[]} sos={sos} />);
+    render(<CrewMap meetingPoints={[]} activeSosList={[sos]} />);
     expect(screen.queryByText('No mapped meeting points yet')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Crew map with meeting points and live locations')).toBeInTheDocument();
   });
@@ -313,7 +313,7 @@ describe('CrewMap', () => {
   it('stays in the empty state for an SOS that has no position', () => {
     extractMeetingPointPins.mockReturnValue([]);
     const sos = { crewId: 'c1', userId: 'u1', username: 'Dana', raisedAt: 'x' };
-    render(<CrewMap meetingPoints={[]} sos={sos} />);
+    render(<CrewMap meetingPoints={[]} activeSosList={[sos]} />);
     expect(screen.getByText('No mapped meeting points yet')).toBeInTheDocument();
     expect(mapInstances).toHaveLength(0);
   });
