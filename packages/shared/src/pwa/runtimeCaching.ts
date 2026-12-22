@@ -119,14 +119,6 @@ export const FESTIE_RUNTIME_CACHING: RuntimeCachingRule[] = [
     },
   },
   {
-    urlPattern: /^https:\/\/fonts\.googleapis\.com\//,
-    handler: 'CacheFirst',
-    options: {
-      cacheName: 'google-fonts',
-      expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
-    },
-  },
-  {
     // T29: a festival's offline PMTiles archive. The web card stores the WHOLE
     // file here (one cache.put); pmtiles then reads it with Range requests, and
     // rangeRequests slices the cached 200 into 206s offline. A Range miss is a 206

@@ -84,13 +84,13 @@ describe('SW cache boundary — the SHIPPED matcher functions (not just the cons
 });
 
 describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
-  it('has exactly eight rules', () => {
-    expect(FESTIE_RUNTIME_CACHING).toHaveLength(8);
+  it('has exactly seven rules', () => {
+    expect(FESTIE_RUNTIME_CACHING).toHaveLength(7);
   });
 
   it('declares the expected cacheNames in order', () => {
     const names = FESTIE_RUNTIME_CACHING.map((r) => r.options?.cacheName);
-    expect(names).toEqual(['api-cache', 'weather-cache', 'art-cache', 'google-fonts', 'offline-map-cache', 'siteplan-cache', undefined, 'assets-cache']);
+    expect(names).toEqual(['api-cache', 'weather-cache', 'art-cache', 'offline-map-cache', 'siteplan-cache', undefined, 'assets-cache']);
   });
 
   it('declares the expected handlers in order', () => {
@@ -98,7 +98,6 @@ describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
     expect(handlers).toEqual([
       'StaleWhileRevalidate',
       'NetworkFirst',
-      'CacheFirst',
       'CacheFirst',
       'CacheFirst',
       'CacheFirst',
@@ -125,10 +124,6 @@ describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
       maxEntries: 300,
       maxAgeSeconds: 60 * 60 * 24 * 30,
     });
-    expect(byName['google-fonts']!.options?.expiration).toEqual({
-      maxEntries: 10,
-      maxAgeSeconds: 60 * 60 * 24 * 365,
-    });
     expect(byName['assets-cache']!.options?.expiration).toEqual({
       maxEntries: 200,
       maxAgeSeconds: 60 * 60 * 24 * 30,
@@ -137,7 +132,7 @@ describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
 });
 
 describe('SW offline map rule', () => {
-  const rule = FESTIE_RUNTIME_CACHING[4];
+  const rule = FESTIE_RUNTIME_CACHING[3];
   const match = (method: string, path: string) =>
     (rule!.urlPattern as (o: { url: URL; request: Request }) => boolean)({
       url: new URL(`https://festie.us${path}`),
@@ -183,16 +178,16 @@ describe('SW matchers are self-contained', () => {
     for (const path of ['/api/v1/weather/abc', '/api/v1/weather', '/api/v1/weather/']) {
       expect(rebuild(FESTIE_RUNTIME_CACHING[1]!.urlPattern)(opts(path))).toBe(WEATHER_RE.test(path));
     }
-    expect(rebuild(FESTIE_RUNTIME_CACHING[4]!.urlPattern)(opts('/uploads/basemaps/x.pmtiles'))).toBe(true);
-    expect(rebuild(FESTIE_RUNTIME_CACHING[5]!.urlPattern)(opts('/uploads/siteplans/x.webp'))).toBe(true);
-    expect(rebuild(FESTIE_RUNTIME_CACHING[5]!.urlPattern)(opts('/uploads/avatars/x.webp'))).toBe(false);
+    expect(rebuild(FESTIE_RUNTIME_CACHING[3]!.urlPattern)(opts('/uploads/basemaps/x.pmtiles'))).toBe(true);
+    expect(rebuild(FESTIE_RUNTIME_CACHING[4]!.urlPattern)(opts('/uploads/siteplans/x.webp'))).toBe(true);
+    expect(rebuild(FESTIE_RUNTIME_CACHING[4]!.urlPattern)(opts('/uploads/avatars/x.webp'))).toBe(false);
   });
 });
 
 describe('SW offline navigation fallback', () => {
   // Rebuild from source text, as sw.js does, so a free reference fails here.
   const rebuild = <T,>(fn: unknown) => new Function(`return (${String(fn)})`)() as T; // eslint-disable-line no-new-func
-  const rule = FESTIE_RUNTIME_CACHING[6]!;
+  const rule = FESTIE_RUNTIME_CACHING[5]!;
   const matcher = rebuild<(o: { url: URL; request: Request }) => boolean>(rule.urlPattern);
   const nav = (mode: string) => matcher({ url: new URL('https://festie.us/terms'), request: { mode } as Request });
 
@@ -222,7 +217,7 @@ describe('SW offline navigation fallback', () => {
 });
 
 describe('SW hashed asset rule', () => {
-  const rule = FESTIE_RUNTIME_CACHING[7]!;
+  const rule = FESTIE_RUNTIME_CACHING[6]!;
   const match = (path: string, { method = 'GET', sameOrigin = true }: { method?: string; sameOrigin?: boolean } = {}) =>
     (rule.urlPattern as (o: { url: URL; request: Request; sameOrigin?: boolean }) => boolean)({
       url: new URL(`https://festie.us${path}`),

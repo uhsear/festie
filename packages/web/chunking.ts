@@ -1,9 +1,5 @@
 // Chunking and service-worker lists that vite.config.ts uses. They live apart from the config so a test can import them.
 
-// planSnapshot, planImport, email and sharing build zod schemas at load, which is a side effect rolldown cannot drop.
-// This list keeps them out of the festie-shared group, so zod follows them into the lazy chunks that import them, not onto first paint.
-export const LAZY_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/](lineup(Import|Paste)|lockscreen(Model|Poster)|scheduleImage|crewWrapPoster|festivalAdmin|adminFestivalTools|planSnapshot|planImport|email|admin|auditActions|analyticsNormalize|pickInsight)|hooks[\\/]useAdminUserList|services[\\/](lineupImport|adminArtists|sharing|admin)|constants[\\/](manageTeamCopy|discordCopy))\.ts$/;
-
 // Every shared module except zodJitless is free of import-time side effects that the app needs when nothing else imports it.
 // Treeshake uses this list, so a module whose exports the first-paint graph never uses leaves that graph and loads with the lazy route
 // that uses it. zodJitless is the one module imported only for its effect. The offline create reconcilers register when crewStore

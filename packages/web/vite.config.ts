@@ -9,7 +9,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
-import { LAZY_ONLY_SHARED, SHARED_SIDE_EFFECT_FREE } from './chunking';
+import { SHARED_SIDE_EFFECT_FREE } from './chunking';
 import { adminOnlyUrls } from './swPrecache';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
@@ -90,14 +90,7 @@ export default defineConfig({
             // One chunk for @festie/shared instead of ~15 tiny shared chunks: the
             // entry needs nearly all of it, and each chunk was its own
             // modulepreload request (37 -> 12 on first load, FCP -0.5s in Lighthouse).
-            // The lineup tools and the lockscreen and poster builders stay out so only the lazy routes that use them load them.
-            {
-              name: 'festie-shared',
-              // A group has no `exclude` option (rolldown ignored it), so filter in `test`.
-              test: (id: string) => SHARED_SRC.test(id) && !LAZY_ONLY_SHARED.test(id),
-              tags: ['$initial'],
-              priority: 10,
-            },
+            { name: 'festie-shared', test: SHARED_SRC, tags: ['$initial'], priority: 10 },
             { name: 'react-core', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 9 },
             { name: 'router', test: /@tanstack/, tags: ['$initial'], priority: 8 },
             // zod is not in this group on purpose: only the lazy routes need its schemas, so it goes to their chunks.

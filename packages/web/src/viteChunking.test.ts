@@ -1,37 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LAZY_ONLY_SHARED, NAVIGATE_FALLBACK_DENYLIST, SHARED_SIDE_EFFECT_FREE } from '../chunking';
+import { NAVIGATE_FALLBACK_DENYLIST, SHARED_SIDE_EFFECT_FREE } from '../chunking';
 
 const sharedSrc = path.resolve(__dirname, '../../shared/src');
 
 describe('web chunking config', () => {
-  // A renamed file would silently drop out of the list and its code would load on first paint again.
-  it.each([
-    'utils/planSnapshot.ts',
-    'utils/planImport.ts',
-    'utils/email.ts',
-    'services/sharing.ts',
-    'services/admin.ts',
-    'utils/admin.ts',
-    'utils/auditActions.ts',
-    'utils/analyticsNormalize.ts',
-    'utils/pickInsight.ts',
-    'hooks/useAdminUserList.ts',
-  ])(
-    'keeps %s out of the festie-shared group',
-    (file) => {
-      expect(existsSync(path.join(sharedSrc, file))).toBe(true);
-      expect(LAZY_ONLY_SHARED.test(path.join(sharedSrc, file))).toBe(true);
-    },
-  );
-
-  // The sign-in and account flows run on first paint and need withReauth, which lives apart from the admin API for this reason.
-  it('keeps services/reauth.ts in the festie-shared group, since first-paint code imports it', () => {
-    expect(existsSync(path.join(sharedSrc, 'services/reauth.ts'))).toBe(true);
-    expect(LAZY_ONLY_SHARED.test(path.join(sharedSrc, 'services/reauth.ts'))).toBe(false);
-  });
-
   // rolldown drops a shared module nothing uses. A module imported only for its effect would vanish, so the list
   // excludes the one that is (zodJitless) and this scan fails if a second bare import of shared code appears.
   it('treats every shared module except zodJitless as free of import-time effects', () => {
