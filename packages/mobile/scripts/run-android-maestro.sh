@@ -7,6 +7,11 @@ adb logcat -c || exit $?
 # The software-GL emulator is slow enough that system apps (Pixel Launcher) hit ANR dialogs, which
 # cover the screen and fail every later assertion. Suppress the crash and ANR dialogs.
 adb shell settings put global hide_error_dialogs 1 || exit $?
+# The setting only stops new dialogs. One that opened during boot goes away when its app stops.
+for pkg in $(adb shell dumpsys window windows | grep -oE 'Application (Not Responding|Error): [A-Za-z0-9_.]+' | awk '{print $NF}' | sort -u); do
+  echo "Closing the error dialog of $pkg"
+  adb shell am force-stop "$pkg"
+done
 cd packages/mobile || exit $?
 
 # Runs one flow with a single retry. The first flow keeps the original report and

@@ -27,10 +27,10 @@ onFlowComplete:
 # See ios-smoke.yaml: centre the card first so a tap cannot land on the tab bar.
 - scrollUntilVisible:
     element:
-      id: "festival-card-fk-2026"
+      id: "festival-card-wasteland-orlando-2027"
     centerElement: true
 - tapOn:
-    id: "festival-card-fk-2026"
+    id: "festival-card-wasteland-orlando-2027"
 - extendedWaitUntil:
     visible:
       id: "schedule-screen"

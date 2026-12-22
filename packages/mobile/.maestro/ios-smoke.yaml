@@ -10,8 +10,9 @@ onFlowComplete:
 env:
   TEST_USERNAME: ${TEST_USERNAME || MAESTRO_TEST_USERNAME}
   TEST_PASSWORD: ${TEST_PASSWORD || MAESTRO_TEST_PASSWORD}
-  # The test account's crew is on edc-orlando-2026; crew-plan shows 'Meet up' only for the crew's festival.
-  FESTIVAL_ID: ${FESTIVAL_ID || 'edc-orlando-2026'}
+  # The test account's crew is on this festival; crew-plan shows 'Meet up' only for the crew's festival.
+  # An archived festival leaves the picker, so move the crew and this id before the festival is archived.
+  FESTIVAL_ID: ${FESTIVAL_ID || 'wasteland-orlando-2027'}
 ---
 - launchApp:
     clearState: true
@@ -127,19 +128,19 @@ env:
     visible:
       id: "set-card-.*"
     timeout: 30000
-# The default day depends on the run date, so pick Saturday before asserting it.
+# The default day depends on the run date, so pick Friday before asserting it.
 - tapOn:
-    text: "Day: Saturday.*"
+    text: "Day: Friday.*"
 - assertVisible:
-    text: "Day: Saturday.*"
+    text: "Day: Friday.*"
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: screenshots/06-cards
 - tapOn:
-    text: "Day: Sunday.*"
+    text: "Day: Saturday.*"
 - assertVisible:
-    text: "Day: Sunday.*"
+    text: "Day: Saturday.*"
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
@@ -147,7 +148,7 @@ env:
     visible:
       id: "set-card-.*"
     timeout: 30000
-- takeScreenshot: screenshots/07-cards-sunday
+- takeScreenshot: screenshots/07-cards-saturday
 
 # Switch the Picks/Crew/Lineup NativeTabs by their label, exactly as the
 # passing Android smoke does. Each screenshot is taken BEFORE its assertion so a
@@ -179,11 +180,23 @@ env:
 
 - tapOn:
     id: "segment-timeline"
-- extendedWaitUntil:
-    visible:
-      id: "segment-timeline"
-      selected: true
-    timeout: 30000
+# A festival with no set times yet stays on Cards and says why; one with times must open the timeline.
+- runFlow:
+    when:
+      visible: "Set times are not out yet"
+    commands:
+      - assertVisible:
+          id: "segment-cards"
+          selected: true
+- runFlow:
+    when:
+      notVisible: "Set times are not out yet"
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "segment-timeline"
+            selected: true
+          timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: screenshots/08-timeline
