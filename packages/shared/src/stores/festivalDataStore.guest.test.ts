@@ -103,6 +103,42 @@ describe('mergeGuestPicks', () => {
     expect(api.get).toHaveBeenCalledWith('/profiles/f1');
   });
 
+  it('waits for store hydration, so persisted guest picks and marks still merge', async () => {
+    let finish: () => void = () => {};
+    const hydrated = vi.spyOn(useFestivalDataStore.persist, 'hasHydrated').mockReturnValueOnce(false);
+    const onFinish = vi.spyOn(useFestivalDataStore.persist, 'onFinishHydration').mockImplementation((cb) => {
+      finish = () => cb(store());
+      return () => {};
+    });
+    useFestivalDataStore.setState({ guestPicks: {}, guestInterests: {} });
+    vi.mocked(api.post).mockResolvedValue(profile());
+    vi.mocked(api.put).mockResolvedValue({});
+    vi.mocked(api.get).mockResolvedValue([]);
+    const merge = store().mergeGuestPicks();
+    await Promise.resolve();
+    expect(api.post).not.toHaveBeenCalled();
+
+    useFestivalDataStore.setState({
+      currentFestival: { id: 'f1', lineup: [{ id: 'e1', name: 'Act' }] } as never,
+      guestPicks: { f1: { s1: 'must' } },
+      guestInterests: { f1: { e1: { state: 'open' } } },
+    });
+    finish();
+    await merge;
+    const bodies = vi.mocked(api.put).mock.calls.map(([, body]) => body);
+    expect(bodies).toEqual([
+      { pickDeltas: { s1: 'must' }, legacyPicks: { s1: 'must' } },
+      { interestAdd: ['e1'] },
+    ]);
+    expect(store().guestPicks).toEqual({});
+    expect(store().guestInterests).toEqual({});
+    hydrated.mockRestore();
+    onFinish.mockRestore();
+    vi.mocked(api.post).mockReset();
+    vi.mocked(api.put).mockReset();
+    vi.mocked(api.get).mockReset();
+  });
+
   it('does not PUT when nothing is added, but still clears', async () => {
     vi.mocked(api.post).mockResolvedValueOnce(profile({ s1: 'maybe' }));
     vi.mocked(api.get).mockResolvedValueOnce([]);
