@@ -1,6 +1,6 @@
 import type { useRouter } from 'expo-router';
 import { useCrewStore, useFestivalStore, useLiveLocationStore } from '@festie/shared/stores';
-import { resolvePushTarget } from '@festie/shared/utils';
+import { pushTargetFestivalId, resolvePushTarget } from '@festie/shared/utils';
 import { CREW_MEET_HREF, sosPushCrewId } from './dayOfRoutes';
 import { pushTargetHref } from './pushRoutes';
 
@@ -29,6 +29,10 @@ export function routeNotification(
   }
   const target = resolvePushTarget(data);
   if (!target) return;
-  if (target.kind === 'festival') useFestivalStore.getState().selectFestival(target.festivalId).catch(() => {});
+  const festivalId = pushTargetFestivalId(target, data);
+  const { currentFestivalId, currentFestival, selectFestival } = useFestivalStore.getState();
+  // The id moves before the data loads, so the festival is open only when both match.
+  const alreadyOpen = currentFestivalId === festivalId && currentFestival?.id === festivalId;
+  if (festivalId && !alreadyOpen) selectFestival(festivalId).catch(() => {});
   r.push(pushTargetHref(target));
 }

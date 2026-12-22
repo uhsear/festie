@@ -1,7 +1,35 @@
 import { describe, it, expect } from 'vitest';
-import { resolvePushTarget } from './pushTarget';
+import { pushTargetFestivalId, resolvePushTarget } from './pushTarget';
 
 const link = (deepLink: string, extra: Record<string, unknown> = {}) => resolvePushTarget({ deepLink, ...extra });
+
+describe('pushTargetFestivalId', () => {
+  const festivalFor = (path: string, festivalId?: unknown) => {
+    const data = { deepLink: `https://festie.us${path}`, festivalId };
+    return pushTargetFestivalId(resolvePushTarget(data)!, data);
+  };
+
+  it.each(['/map', '/picks', '/timeline', '/festival-mode'])('is the payload festival for %s', (path) => {
+    expect(festivalFor(path, 'f2')).toBe('f2');
+  });
+
+  it('is the link festival for a festival target', () => {
+    expect(festivalFor('/?festival=f1', 'f2')).toBe('f1');
+  });
+
+  it.each(['/wrap?festival=f1', '/rate?festival=f1', '/rate', '/privacy', '/crew', '/set/s1', '/join/ABC123'])(
+    'is null for %s, which does not follow the open festival',
+    (path) => {
+      expect(festivalFor(path, 'f2')).toBeNull();
+    },
+  );
+
+  it('is null when the payload festival is missing or unsafe', () => {
+    expect(festivalFor('/map')).toBeNull();
+    expect(festivalFor('/map', '../x')).toBeNull();
+    expect(festivalFor('/map', 7)).toBeNull();
+  });
+});
 
 describe('resolvePushTarget', () => {
   it('reads the new set link on every accepted origin', () => {
