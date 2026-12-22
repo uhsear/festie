@@ -510,6 +510,107 @@ describe('crew switch on a kept socket', () => {
   });
 });
 
+// Creating or joining a crew is what gives a new user the festival profile that join:festival needs.
+describe('a crew opens after the festival join failed', () => {
+  /** Keeps every listener per event, because the store sync and the crew hook share this socket. */
+  class SharedSocket extends FakeSocket {
+    connected = true;
+    active = true;
+    listeners: [string, Handler][] = [];
+    on = vi.fn((event: string, fn: Handler) => void this.listeners.push([event, fn]));
+    off = vi.fn((event: string, fn: Handler) => {
+      this.listeners = this.listeners.filter(([e, f]) => e !== event || f !== fn);
+    });
+    connect = vi.fn(() => void (this.active = true));
+    fire(event: string, ...args: unknown[]) {
+      if (event === 'connect' || event === 'disconnect') this.connected = event === 'connect';
+      act(() => this.listeners.filter(([e]) => e === event).forEach(([, fn]) => (fn as (...a: unknown[]) => void)(...args)));
+    }
+    serverDrop() {
+      this.active = false;
+      this.fire('disconnect', 'io server disconnect');
+    }
+    joins = () => this.emit.mock.calls.filter(([event]) => event === 'join:festival');
+    ackJoin(ok: boolean) {
+      act(() => this.joins().at(-1)![3](ok ? { ok } : { ok, code: 'NOT_A_MEMBER' }));
+    }
+  }
+
+  const openCrew = (id: string | null) => act(() => useCrewStore.setState({ activeCrew: id && { id } } as never));
+  const mountShared = (joinFestival = true) => {
+    const shared = new SharedSocket();
+    const s = shared as unknown as Socket;
+    const getActiveCrewId = () => useCrewStore.getState().activeCrew?.id ?? null;
+    const sink = createStoreSink(useCrewStore, useLiveLocationStore);
+    renderHook(() => {
+      useCrewRealtime({ socket: s, getActiveCrewId, sink, joinRoom: true });
+      useRealtimeStoreSync({ socket: s, joinFestival });
+    });
+    return shared;
+  };
+
+  beforeEach(() => {
+    useLiveLocationStore.setState({ loadActiveSos: vi.fn().mockResolvedValue(undefined) });
+    useCrewStore.setState({ activeCrew: null });
+  });
+
+  it('reconnects a socket the server dropped, then joins the festival and crew rooms', () => {
+    const shared = mountShared();
+    shared.ackJoin(false);
+    shared.serverDrop();
+    openCrew('c1');
+    expect(shared.connect).toHaveBeenCalledTimes(1);
+
+    shared.emit.mockClear();
+    shared.fire('connect');
+    expect(shared.joins()).toHaveLength(1);
+    expect(shared.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c1', profileDelta: true }, expect.any(Function));
+  });
+
+  it('joins again on the live socket before the server drops it', () => {
+    const shared = mountShared();
+    shared.ackJoin(false);
+    openCrew('c1');
+    expect(shared.joins()).toHaveLength(2);
+    expect(shared.connect).not.toHaveBeenCalled();
+  });
+
+  it('joins again once when the refusal arrives after the crew opened', () => {
+    const shared = mountShared();
+    openCrew('c1');
+    expect(shared.joins()).toHaveLength(1);
+    shared.ackJoin(false);
+    shared.ackJoin(false);
+    expect(shared.joins()).toHaveLength(2);
+  });
+
+  it('reconnects after the server ended a joined socket, as when the profile was deleted', () => {
+    const shared = mountShared();
+    shared.ackJoin(true);
+    shared.serverDrop();
+    openCrew('c1');
+    expect(shared.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not join again on a normal crew switch, or while socket.io already retries', () => {
+    const shared = mountShared();
+    shared.ackJoin(true);
+    openCrew('c1');
+    openCrew('c2');
+    shared.fire('disconnect', 'transport close');
+    openCrew('c3');
+    expect(shared.joins()).toHaveLength(1);
+    expect(shared.connect).not.toHaveBeenCalled();
+  });
+
+  it('leaves the socket alone when another hook owns the festival room', () => {
+    const shared = mountShared(false);
+    shared.serverDrop();
+    openCrew('c1');
+    expect(shared.connect).not.toHaveBeenCalled();
+  });
+});
+
 describe('useRealtimeStoreSync: festival:created', () => {
   it('reloads the festival picker list', () => {
     mount();

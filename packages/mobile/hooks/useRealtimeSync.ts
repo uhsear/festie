@@ -86,7 +86,8 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
   });
 
   // Festival/profile/crew/presence events and the reconnect re-read live in the shared hook;
-  // it also owns join:festival here (mobile has no useSocket) and exposes the foreground backfill.
+  // it also owns join:festival here (mobile has no useSocket), retries a failed join when a crew
+  // opens, and exposes the foreground backfill.
   const { backfill } = useRealtimeStoreSync({ socket: liveSocket, joinFestival: true });
 
   // ── Socket connection lifecycle ─────────────────────────────────────────
