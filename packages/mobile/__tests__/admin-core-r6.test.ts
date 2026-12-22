@@ -43,7 +43,8 @@ describe('admin core r6', () => {
     expect(src).toContain('Search organizations');
     expect(src).toContain('accessibilityRole="radio"');
     expect(src).toContain('accessibilityState={{ checked: kind === k.value }}');
-    expect(src).toMatch(/chipActive: \{[^}]*backgroundColor: t\.colors\.ring\.aqua/);
+    expect(src).toContain('<FilterChip');
+    expect(read('components/admin/FilterChip.tsx')).toMatch(/chipActive: \{[^}]*backgroundColor: t\.colors\.ring\.aqua/);
   });
   it('audit hides raw JSON, wraps the scope row and scrolls to the entries heading', () => {
     const src = read('app/admin/audit.tsx');

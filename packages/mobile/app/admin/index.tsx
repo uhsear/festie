@@ -484,12 +484,11 @@ export default function AdminScreen() {
             </View>
           ) : null}
 
-          {/* Find — festivals, artists, users, crews, organizations, open reports and invite codes */}
           <LabeledTextInput
             label="Find"
             value={findText}
             onChangeText={onFindChange}
-            placeholder="Festival, artist, user, crew, organization or invite code"
+            hint="Festivals, artists, users, crews, organizations, open reports and invite codes"
             autoCapitalize="none"
           />
           {findResults.length > 0 ? (

@@ -379,7 +379,7 @@ export default function AdminOrganizationDetailScreen() {
                 />
                 <Button
                   label="Suspend"
-                  variant="danger"
+                  variant="dangerOutline"
                   style={styles.flexBtn}
                   disabled={reasonMissing || busy}
                   onPress={() => setConfirm('suspend')}
@@ -409,7 +409,7 @@ export default function AdminOrganizationDetailScreen() {
               {org.status !== 'suspended' ? (
                 <Button
                   label="Suspend"
-                  variant="danger"
+                  variant="dangerOutline"
                   style={styles.flexBtn}
                   disabled={busy}
                   onPress={() => setSuspending(true)}

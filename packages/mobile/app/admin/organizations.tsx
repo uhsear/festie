@@ -21,6 +21,7 @@ import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
 import SheetShell from '../../components/SheetShell';
 import { FieldError, LabeledTextInput } from '../../components/admin/AdminFields';
+import FilterChip from '../../components/admin/FilterChip';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -251,28 +252,24 @@ export default function AdminOrganizationsScreen() {
             />
             <View style={styles.filters}>
               {STATUS_FILTERS.map((f) => (
-                <AppPressable
+                <FilterChip
                   key={f.value}
-                  style={[styles.chip, status === f.value && styles.chipActive]}
-                  activeOpacity={0.7}
+                  label={f.label}
+                  active={status === f.value}
                   onPress={() => setStatus(f.value)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: status === f.value }}
                   accessibilityLabel={`Show ${f.label} organizations`}
-                >
-                  <Text style={[styles.chipText, status === f.value && styles.chipTextActive]}>{f.label}</Text>
-                </AppPressable>
+                />
               ))}
-              <AppPressable
-                style={[styles.chip, ownerless && styles.chipActive]}
-                activeOpacity={0.7}
+              <FilterChip
+                label="No owner"
+                active={ownerless}
                 onPress={() => setOwnerless((v) => !v)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: ownerless }}
                 accessibilityLabel="Only organizations with no owner"
-              >
-                <Text style={[styles.chipText, ownerless && styles.chipTextActive]}>No owner</Text>
-              </AppPressable>
+              />
             </View>
           </View>
         }
@@ -312,17 +309,15 @@ export default function AdminOrganizationsScreen() {
           <Text style={styles.kindLabel}>Kind</Text>
           <View style={styles.filters} accessibilityRole="radiogroup">
             {KINDS.map((k) => (
-              <AppPressable
+              <FilterChip
                 key={k.value}
-                style={[styles.chip, kind === k.value && styles.chipActive]}
-                activeOpacity={0.7}
+                label={k.label}
+                active={kind === k.value}
                 onPress={() => setKind(k.value)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: kind === k.value }}
                 accessibilityLabel={`Kind: ${k.label}`}
-              >
-                <Text style={[styles.chipText, kind === k.value && styles.chipTextActive]}>{k.label}</Text>
-              </AppPressable>
+              />
             ))}
           </View>
           <LabeledTextInput
@@ -366,18 +361,6 @@ const useStyles = makeStyles((t) => ({
   kindLabel: { ...typeStyle('label', 600), color: t.colors.text.secondary },
   headerBlock: { gap: t.spacing[2] },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
-  chip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  chipActive: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
-  chipText: { ...typeStyle('label'), color: t.colors.text.secondary },
-  chipTextActive: { color: t.colors.accent.aqua },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
