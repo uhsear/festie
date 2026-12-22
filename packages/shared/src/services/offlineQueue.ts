@@ -364,11 +364,32 @@ export function enqueueMutation(mutation: Omit<QueuedMutation, 'createdAt'> & { 
 
 const DEFAULT_RATE_LIMIT_WAIT_MS = 30_000;
 
-/** Merge fields into a still-queued entry (no-op if it was removed meanwhile). */
-function patchQueued(clientId: string, patch: Partial<QueuedMutation>): Promise<void> {
+type QueuedVersion = Pick<QueuedMutation, 'clientId' | 'idempotencyKey' | 'createdAt'>;
+
+/**
+ * True when both are the same queued version. A newer edit of a resource reuses the clientId, so the
+ * clientId alone cannot tell what was sent. Entries from older app versions have no key; createdAt covers them.
+ */
+export function isSameVersion(a: QueuedVersion, b: QueuedVersion): boolean {
+  return a.clientId === b.clientId && a.idempotencyKey === b.idempotencyKey && a.createdAt === b.createdAt;
+}
+
+/** Take the version that was sent off the queue. False when it was already gone: a newer edit replaced it, or it was discarded. */
+function removeSent(m: QueuedMutation): Promise<boolean> {
   return withQueueLock(async () => {
     const queue = await readQueue();
-    const idx = queue.findIndex((q) => q.clientId === clientId);
+    const kept = queue.filter((q) => !isSameVersion(q, m));
+    if (kept.length === queue.length) return false;
+    await writeQueue(kept);
+    return true;
+  });
+}
+
+/** Merge fields into the version that was sent (no-op if it was removed or replaced meanwhile). */
+function patchQueued(m: QueuedMutation, patch: Partial<QueuedMutation>): Promise<void> {
+  return withQueueLock(async () => {
+    const queue = await readQueue();
+    const idx = queue.findIndex((q) => isSameVersion(q, m));
     if (idx >= 0) {
       queue[idx] = { ...queue[idx]!, ...patch };
       await writeQueue(queue);
@@ -521,10 +542,7 @@ export async function drainQueue(): Promise<DrainResult> {
       const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId) ?? queued;
       const archivedChild = archivedChildOf(m, archivedParents);
       if (archivedChild) {
-        await withQueueLock(async () => {
-          const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
-          await writeQueue(queue);
-        });
+        await removeSent(m);
         await dropOptimisticRows(new Set([m.clientId]));
         archivedParents.set(m.clientId, archivedChild.festivalId);
         archivedDrops.push({ clientId: m.clientId, festivalId: archivedChild.festivalId });
@@ -538,10 +556,7 @@ export async function drainQueue(): Promise<DrainResult> {
       if (referencesClientId(m, unsent)) continue;
       try {
         const serverResponse = await replay(m);
-        await withQueueLock(async () => {
-          const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
-          await writeQueue(queue);
-        });
+        await removeSent(m);
         if (m.method === 'POST') {
           for (const reconcile of _createReconcilers) {
             try {
@@ -582,7 +597,7 @@ export async function drainQueue(): Promise<DrainResult> {
           const waitMs = parseRetryAfterMs((err as { retryAfter?: number | string | null }).retryAfter) ?? DEFAULT_RATE_LIMIT_WAIT_MS;
           // One clock read: the reported deadline must equal the stored notBefore that later passes report.
           const notBefore = Date.now() + waitMs;
-          await patchQueued(m.clientId, { notBefore });
+          await patchQueued(m, { notBefore });
           defer(notBefore);
           unsent.add(m.clientId);
         } else if (outcome === 'hold-network' || outcome === 'hold-edge') {
@@ -591,7 +606,7 @@ export async function drainQueue(): Promise<DrainResult> {
           // reached the origin, so remember that for a replayed DELETE's 404.
           // Replays bypass api.ts's offline marking, so flip it here or the next good
           // response never restarts the drain.
-          await patchQueued(m.clientId, {
+          await patchQueued(m, {
             maybeSent: true,
             ...(outcome === 'hold-edge' ? { edgeRetries: (m.edgeRetries ?? 0) + 1 } : {}),
           });
@@ -603,28 +618,23 @@ export async function drainQueue(): Promise<DrainResult> {
           break;
         } else if (outcome === 'permanent' && isFestivalArchivedError(err)) {
           // The festival is read-only now, so Retry could never work: drop the write, not failedSync.
-          await withQueueLock(async () => {
-            const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
-            await writeQueue(queue);
-          });
+          await removeSent(m);
           await dropOptimisticRows(new Set([m.clientId]));
           const festivalId = archivedFestivalId(m, err);
           archivedParents.set(m.clientId, festivalId);
           archivedDrops.push({ clientId: m.clientId, festivalId });
         } else if (outcome === 'permanent') {
-          await withQueueLock(async () => {
-            const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
-            await writeQueue(queue);
-          });
+          const wasCurrent = await removeSent(m);
           // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one;
           // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
           const status = (err as { status?: number } | null)?.status;
           const definite = typeof status === 'number' && status >= 400 && status < 500;
-          recordFailed(definite ? { ...m, maybeSent: false } : m, failedSyncReason(err));
+          // Try again on a version that is no longer queued would send the old value over the newer one.
+          if (wasCurrent) recordFailed(definite ? { ...m, maybeSent: false } : m, failedSyncReason(err));
           // Children keep the temp id: hold them so Retry of this parent can still remap them.
           unsent.add(m.clientId);
         } else {
-          await patchQueued(m.clientId, { retries: (m.retries ?? 0) + 1 });
+          await patchQueued(m, { retries: (m.retries ?? 0) + 1 });
           unsent.add(m.clientId);
         }
       }
@@ -689,12 +699,7 @@ export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   });
   // Drop the persisted copy so a synced retry does not come back as failed on the
   // next hydrate; a retry that fails again is re-persisted by recordFailed.
-  await removePersistedFailed(item.clientId);
-  try {
-    useUIStore.getState().dismissFailedSync(item.clientId);
-  } catch {
-    /* store not ready */
-  }
+  await forgetFailed(item.clientId);
   if (!isOffline()) {
     await drainQueue();
   }

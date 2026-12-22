@@ -2,6 +2,7 @@ import { useEffect, useCallback, useState } from 'react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import {
   isQueueEntryExpired,
+  isSameVersion,
   extractRealId,
   parseRetryAfterMs,
   classifyReplayFailure,
@@ -209,6 +210,11 @@ async function getAll(): Promise<QueuedMutation[]> {
   }
 }
 
+/** The pending row a clientId has now. It differs from the drain's copy once an edit replaced it, or it was discarded. */
+async function getPending(clientId: string): Promise<QueuedMutation | undefined> {
+  return (await getAll()).find((m) => m.clientId === clientId && m.status === 'pending');
+}
+
 async function removeMutation(id: number): Promise<void> {
   try {
     const { tx, store } = openTx('readwrite');
@@ -223,11 +229,6 @@ async function removeMutation(id: number): Promise<void> {
   }
 }
 
-/**
- * Remove a mutation from the localStorage fallback queue by clientId.
- * Called on the localStorage path when IDB is unavailable, since entries
- * there have no numeric `id` (autoIncrement is IDB-only).
- */
 /** Direct localStorage access to the fallback queue; the shared service owns the key name. Hook reads of an unreadable value go through readQueueRaw, which parks it. */
 function readLocalQueue(): QueuedMutation[] {
   return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
@@ -237,30 +238,26 @@ function writeLocalQueue(queue: QueuedMutation[]): void {
   localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
 }
 
-function removeMutationByClientId(clientId: string): void {
+/**
+ * Remove the version that was sent. IndexedDB gives every version its own numeric id; localStorage
+ * fallback rows have none, so those match by version and a newer edit under the same clientId stays.
+ */
+async function removeSent(sent: QueuedMutation): Promise<void> {
+  if (sent.id) return removeMutation(sent.id);
   try {
-    const queue: QueuedMutation[] = readLocalQueue();
-    const filtered = queue.filter((m) => m.clientId !== clientId);
-    writeLocalQueue(filtered);
+    writeLocalQueue(readLocalQueue().filter((m) => !isSameVersion(m, sent)));
   } catch (err) {
-    console.warn('Offline queue: removeMutationByClientId failed', err);
+    console.warn('Offline queue: removeSent failed', err);
   }
 }
 
-/**
- * Update a mutation in the localStorage fallback queue by clientId.
- * Called on the localStorage path when IDB is unavailable.
- */
-function updateMutationByClientId(clientId: string, updates: Partial<QueuedMutation>): void {
+/** Update the version that was sent, in whichever backend holds it. No-op once it was removed or replaced. */
+async function updateSent(sent: QueuedMutation, updates: Partial<QueuedMutation>): Promise<void> {
+  if (sent.id) return updateMutation(sent.id, updates);
   try {
-    const queue: QueuedMutation[] = readLocalQueue();
-    const idx = queue.findIndex((m) => m.clientId === clientId);
-    if (idx >= 0) {
-      queue[idx] = { ...queue[idx]!, ...updates };
-      writeLocalQueue(queue);
-    }
+    writeLocalQueue(readLocalQueue().map((m) => (isSameVersion(m, sent) ? { ...m, ...updates } : m)));
   } catch (err) {
-    console.warn('Offline queue: updateMutationByClientId failed', err);
+    console.warn('Offline queue: updateSent failed', err);
   }
 }
 
@@ -539,8 +536,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         for (const mutation of pending) {
           const archivedChild = archivedChildOf(mutation, archivedParents);
           if (archivedChild) {
-            if (mutation.id) await removeMutation(mutation.id);
-            else removeMutationByClientId(mutation.clientId);
+            await removeSent(mutation);
             archivedParents.set(mutation.clientId, archivedChild.festivalId);
             archivedDrops.push({ clientId: mutation.clientId, festivalId: archivedChild.festivalId });
             continue;
@@ -563,14 +559,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
                 // duplicate instead of double-writing (e.g. two expense POSTs).
                 idempotencyKey: mutation.idempotencyKey ?? mutation.clientId,
               });
-              // Remove on success — use IDB path if the entry has a numeric id,
-              // otherwise fall back to clientId-based localStorage removal so that
-              // successfully replayed entries are never re-sent.
-              if (mutation.id) {
-                await removeMutation(mutation.id);
-              } else {
-                removeMutationByClientId(mutation.clientId);
-              }
+              await removeSent(mutation);
               if ((mutation.method || 'POST').toUpperCase() === 'POST') {
                 const realId = extractRealId(result);
                 if (realId && realId !== mutation.clientId) {
@@ -608,12 +597,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
                 }
               });
 
-              // Remove on success — same IDB-or-localStorage fallback as above.
-              if (mutation.id) {
-                await removeMutation(mutation.id);
-              } else {
-                removeMutationByClientId(mutation.clientId);
-              }
+              await removeSent(mutation);
             }
           } catch (err: unknown) {
             // Dead network: keep the entry untouched (same clientId, so the same
@@ -630,8 +614,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
                 maybeSent: true,
                 ...(outcome === 'hold-edge' ? { edgeRetries: (mutation.edgeRetries || 0) + 1 } : {}),
               };
-              if (mutation.id) await updateMutation(mutation.id, held);
-              else updateMutationByClientId(mutation.clientId, held);
+              await updateSent(mutation, held);
               try {
                 useUIStore.getState().setOfflineMode(true);
               } catch {
@@ -657,11 +640,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             if (outcome === 'permanent' && isFestivalArchivedError(err)) {
               // The festival is read-only now, so Retry could never work: drop the write, not failedSync.
               // The notice below says how many changes were not saved.
-              if (mutation.id) {
-                await removeMutation(mutation.id);
-              } else {
-                removeMutationByClientId(mutation.clientId);
-              }
+              await removeSent(mutation);
               const festivalId = archivedFestivalId(mutation, err);
               archivedParents.set(mutation.clientId, festivalId);
               archivedDrops.push({ clientId: mutation.clientId, festivalId });
@@ -673,37 +652,31 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               // it from the PendingSyncSheet.
               // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one.
               const definite = typeof status === 'number' && status >= 400 && status < 500;
-              try {
-                surfaceFailedSync({
-                  clientId: mutation.clientId,
-                  label: mutation.label ?? describeMutation(mutation.method, mutation.url, mutation.body),
-                  method: mutation.method ?? 'POST',
-                  url: mutation.url ?? '',
-                  body: mutation.body,
-                  idempotencyKey: mutation.idempotencyKey,
-                  maybeSent: definite ? false : mutation.maybeSent,
-                  error: failedSyncReason(err),
-                  at: Date.now(),
-                });
-              } catch {
-                /* store unavailable (e.g. SSR) — fall through to removal */
+              // Not when a newer edit replaced this version meanwhile: Try again would send the old value over it.
+              const current = await getPending(mutation.clientId);
+              if (current && isSameVersion(current, mutation)) {
+                try {
+                  surfaceFailedSync({
+                    clientId: mutation.clientId,
+                    label: mutation.label ?? describeMutation(mutation.method, mutation.url, mutation.body),
+                    method: mutation.method ?? 'POST',
+                    url: mutation.url ?? '',
+                    body: mutation.body,
+                    idempotencyKey: mutation.idempotencyKey,
+                    maybeSent: definite ? false : mutation.maybeSent,
+                    error: failedSyncReason(err),
+                    at: Date.now(),
+                  });
+                } catch {
+                  /* store unavailable (e.g. SSR) — fall through to removal */
+                }
               }
-              // Remove — IDB by numeric id; localStorage fallback by clientId.
-              if (mutation.id) {
-                await removeMutation(mutation.id);
-              } else {
-                removeMutationByClientId(mutation.clientId);
-              }
+              await removeSent(mutation);
               // Children keep the temp id: hold them so Retry of this parent can still remap them.
               unsent.add(mutation.clientId);
             } else {
-              // Temporary failure: retry with backoff — bump retries in whichever
-              // backend holds this entry.
-              if (mutation.id) {
-                await updateMutation(mutation.id, { retries, status: 'pending' });
-              } else {
-                updateMutationByClientId(mutation.clientId, { retries, status: 'pending' });
-              }
+              // Temporary failure: retry with backoff.
+              await updateSent(mutation, { retries, status: 'pending' });
               // Wait before next attempt
               await new Promise((r) => setTimeout(r, RETRY_BACKOFF_BASE * Math.pow(2, retries - 1)));
               unsent.add(mutation.clientId);

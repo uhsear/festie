@@ -573,6 +573,44 @@ describe('offlineQueue', () => {
     });
   });
 
+  /** Make the next PUT wait, so a test can act while that replay is in flight. */
+  function holdNextPut() {
+    let settle!: { resolve: (v?: unknown) => void; reject: (e: unknown) => void };
+    vi.mocked(api.put).mockImplementationOnce(() => new Promise<never>((resolve, reject) => (settle = { resolve: resolve as never, reject })));
+    return {
+      sent: () => vi.waitFor(() => expect(settle).toBeDefined()),
+      resolve: (v?: unknown) => settle.resolve(v),
+      reject: (e: unknown) => settle.reject(e),
+    };
+  }
+
+  describe('an edit queued while the older version is replaying', () => {
+    const status = (v: string) => ({ clientId: 'status-me', idempotencyKey: `key-${v}`, url: '/crews/c1/status', method: 'PUT' as const, body: { v } });
+
+    it.each([
+      ['succeeds', null],
+      ['fails for good', new ApiClientError('Conflict', 409)],
+      ['is refused as archived', new RealApiClientError('Archived', 409, 'FESTIVAL_ARCHIVED')],
+      ['fails for now', new ApiClientError('Server error', 500)],
+      ['is rate limited', new ApiClientError('Slow down', 429)],
+    ])('stays queued untouched when the older one %s', async (_n, failure) => {
+      await enqueueMutation(status('old'));
+      const put = holdNextPut();
+      const drain = drainQueue();
+      await put.sent();
+      await enqueueMutation(status('new'));
+      const newer = readPersisted();
+      if (failure) put.reject(failure);
+      else put.resolve();
+      await drain;
+
+      expect(readPersisted()).toEqual(newer);
+      expect(newer[0]!.body).toEqual({ v: 'new' });
+      // Try again on the old version would overwrite the newer edit, so it is not listed.
+      expect(useUIStore.getState().failedSync).toHaveLength(0);
+    });
+  });
+
   describe('7-day prune', () => {
     it('keeps day-old entries and drops those older than 7 days on read and updates the count', async () => {
       const old = Date.now() - 8 * 24 * 60 * 60 * 1000;

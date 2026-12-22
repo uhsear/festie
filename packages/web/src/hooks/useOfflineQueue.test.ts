@@ -656,6 +656,54 @@ describe('useOfflineQueue — IndexedDB path', () => {
   });
 });
 
+type Stored = Record<string, unknown>;
+
+/** Mount the queue on one backend. `stored` reads what that backend holds, without its row ids. */
+async function mountQueue(backend: 'IndexedDB' | 'localStorage') {
+  const rows = backend === 'IndexedDB' ? installFakeIDB() : null;
+  // Fresh module: the IDB handle is cached at module level.
+  vi.resetModules();
+  const mod = await import('./useOfflineQueue');
+  const { result } = renderHook(() => mod.useOfflineQueue());
+  const stored = (): Stored[] =>
+    rows ? [...rows.values()].map(({ id: _id, ...row }) => row) : JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+  return { queue: () => result.current, stored, clearOfflineQueue: mod.clearOfflineQueue };
+}
+
+/** An apiFn whose first call waits, so a test can act while that replay is in flight. */
+function holdFirstCall() {
+  let settle!: { resolve: (v?: unknown) => void; reject: (e: unknown) => void };
+  const apiFn = vi.fn<(url: string, opts: { method: string; body?: unknown }) => Promise<unknown>>().mockResolvedValue({ ok: true });
+  apiFn.mockImplementationOnce(() => new Promise((resolve, reject) => (settle = { resolve, reject })));
+  return { apiFn, sent: () => vi.waitFor(() => expect(settle).toBeDefined()), settle: () => settle };
+}
+
+describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay safety on %s', (backend) => {
+  const status = (v: string) => ({ clientId: 'status-me', idempotencyKey: `key-${v}`, type: 'api' as const, url: '/crews/c1/status', method: 'PUT', body: { v } });
+
+  it.each([
+    ['succeeds', null],
+    ['fails for good', 409],
+    ['fails for now', 500],
+  ])('keeps an edit queued during the replay of the older version when that one %s', async (_n, failure) => {
+    const { queue, stored } = await mountQueue(backend);
+    const { apiFn, sent, settle } = holdFirstCall();
+    await act(async () => {
+      await queue().queueMutation(status('old'));
+      const drain = queue().processQueue(apiFn);
+      await sent();
+      await queue().queueMutation(status('new'));
+      if (failure) settle().reject(Object.assign(new Error('nope'), { status: failure }));
+      else settle().resolve({});
+      await drain;
+    });
+    expect(apiFn).toHaveBeenCalledTimes(1);
+    expect(stored()).toEqual([expect.objectContaining({ body: { v: 'new' }, idempotencyKey: 'key-new', retries: 0 })]);
+    // Try again on the old version would overwrite the newer edit, so it is not listed.
+    expect(ui.failedSync).toEqual([]);
+  });
+});
+
 describe('useOfflineQueue — cross-tab drain lock', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'locks');
