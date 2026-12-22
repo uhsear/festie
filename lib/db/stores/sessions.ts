@@ -1,6 +1,88 @@
 import type { Pool } from 'pg';
 import { withTransaction } from '../connection';
 
+// Ending a user's sessions on purpose also stops the phones that kept alerts after their own session ran out.
+const END_LAPSED_ALERTS = `
+  WITH
+    forgotten AS (
+      DELETE FROM device_tokens
+      WHERE
+        user_id = $1
+        AND session_token = 'expired'
+    ),
+    silenced AS (
+      UPDATE device_tokens
+      SET
+        session_token = NULL
+      WHERE
+        user_id = $1
+        AND session_token = 'expired-unlinked'
+    )`;
+
+/**
+ * Delete sessions that nobody ended on purpose (run out, or pushed out by the session cap) and keep their phones'
+ * alerts on. Signing out, removing a device and changing the password delete the session without this mark.
+ */
+async function deleteLapsedSessions(db: Pick<Pool, 'query'>, where: string, param: unknown): Promise<string[]> {
+  const result = await db.query(
+    `
+    WITH
+      ended AS (
+        DELETE FROM user_sessions
+        WHERE
+          ${where}
+        RETURNING
+          token,
+          user_id
+      ),
+      kept AS (
+        UPDATE device_tokens d
+        SET
+          session_token = CASE
+            WHEN d.session_token IS NULL THEN 'expired-unlinked'
+            ELSE 'expired'
+          END
+        WHERE
+          d.session_token IN (
+            SELECT
+              token
+            FROM
+              ended
+          )
+          OR (
+            d.session_token IS NULL
+            AND d.user_id IN (
+              SELECT
+                user_id
+              FROM
+                ended
+            )
+            AND NOT EXISTS (
+              SELECT
+                1
+              FROM
+                user_sessions s
+              WHERE
+                s.user_id = d.user_id
+                AND s.token NOT IN (
+                  SELECT
+                    token
+                  FROM
+                    ended
+                )
+            )
+          )
+      )
+    SELECT
+      token
+    FROM
+      ended
+  `,
+    [param],
+  );
+  return result.rows.map((row: any) => row.token);
+}
+
 export default function createSessionsStore(pool: Pool, _utils: any) {
   const sessions: any = {
     async createUserSession({ token, userId, username, createdAt, lastAccess, maxPerUser, deviceLabel, replaceToken, familyId }: any) {
@@ -42,26 +124,33 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
           [token, userId, username, createdAt, lastAccess, deviceLabel ?? null, familyId ?? null, replaceToken ?? null],
         );
 
-        // The same phone continues under the new session, so its push tokens move with it
+        // The same phone continues under the new session, so its push tokens move with it. A lapsed unlinked token
+        // goes back to following any session of its user.
         await client.query(
           `
           UPDATE device_tokens
           SET
-            session_token = $1
+            session_token = CASE
+              WHEN session_token = 'expired-unlinked' THEN NULL
+              ELSE $1
+            END
           WHERE
             user_id = $2
-            AND session_token IN (
-              SELECT
-                token
-              FROM
-                user_sessions
-              WHERE
-                user_id = $2
-                AND token <> $1
-                AND (
-                  token = $3::text
-                  OR family_id = $4::text
-                )
+            AND (
+              session_token = 'expired-unlinked'
+              OR session_token IN (
+                SELECT
+                  token
+                FROM
+                  user_sessions
+                WHERE
+                  user_id = $2
+                  AND token <> $1
+                  AND (
+                    token = $3::text
+                    OR family_id = $4::text
+                  )
+              )
             )
         `,
           [token, userId, replaceToken ?? null, familyId ?? null],
@@ -82,8 +171,7 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
         const evictedTokens = sessionTokens.slice(0, overflow).map((session: any) => session.token);
 
         if (evictedTokens.length > 0) {
-          const placeholders = evictedTokens.map((_: any, i: number) => `$${i + 1}`).join(',');
-          await client.query(`DELETE FROM user_sessions WHERE token IN (${placeholders})`, evictedTokens);
+          await deleteLapsedSessions(client, 'token = ANY($1::text[])', evictedTokens);
         }
 
         return evictedTokens;
@@ -114,7 +202,7 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
       const now = new Date();
       const createdAt = new Date(session.createdAt);
       if ((now as any) - (createdAt as any) > sessionTtlMs) {
-        await pool.query('DELETE FROM user_sessions WHERE token = $1', [token]);
+        await deleteLapsedSessions(pool, 'token = $1', token);
         return null;
       }
 
@@ -163,10 +251,12 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
       // One DELETE ... RETURNING: a session created concurrently is either deleted here or after the revoke, never skipped
       const result = exceptToken
         ? await pool.query(
-            'DELETE FROM user_sessions WHERE user_id = $1 AND token <> $2 RETURNING token, last_access',
+            `${END_LAPSED_ALERTS} DELETE FROM user_sessions WHERE user_id = $1 AND token <> $2 RETURNING token, last_access`,
             [userId, exceptToken],
           )
-        : await pool.query('DELETE FROM user_sessions WHERE user_id = $1 RETURNING token, last_access', [userId]);
+        : await pool.query(`${END_LAPSED_ALERTS} DELETE FROM user_sessions WHERE user_id = $1 RETURNING token, last_access`, [
+            userId,
+          ]);
       return result.rows
         .sort((a: any, b: any) => +new Date(a.last_access) - +new Date(b.last_access) || (a.token < b.token ? -1 : 1))
         .map((session: any) => session.token);
@@ -174,8 +264,7 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
 
     async deleteExpiredUserSessions(sessionTtlMs: number) {
       const threshold = new Date(Date.now() - sessionTtlMs);
-      const result = await pool.query('DELETE FROM user_sessions WHERE created_at <= $1 RETURNING token', [threshold]);
-      return result.rows.map((row: any) => row.token);
+      return deleteLapsedSessions(pool, 'created_at <= $1', threshold);
     },
 
     async counts() {

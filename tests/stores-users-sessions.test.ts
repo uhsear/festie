@@ -846,7 +846,7 @@ describe('createSessionsStore', () => {
       const result = await sessions.deleteUserSessions('u1');
       assert.deepEqual(result, ['tok1', 'tok2']);
       assert.equal(pool.calls.length, 1);
-      assert.ok(norm(pool.calls[0].sql).startsWith('DELETE FROM user_sessions'));
+      assert.match(norm(pool.calls[0].sql), /DELETE FROM user_sessions WHERE user_id = \$1 RETURNING token, last_access$/);
     });
 
     it('excludes specified token from deletion', async () => {

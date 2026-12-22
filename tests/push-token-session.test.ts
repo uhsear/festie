@@ -5,7 +5,8 @@ import createNotificationsStore from '../lib/db/stores/notifications';
 import createSessionsStore from '../lib/db/stores/sessions';
 import type { TestServer } from './_boot-server';
 
-// A phone gets pushes only while the session that registered its token exists (migration 134).
+// Ending the session that registered a push token stops that phone's pushes; a session that only runs out does not
+// (migration 134).
 const servers: TestServer[] = [];
 const pool = new Pool({ connectionString: TEST_DATABASE_URL, statement_timeout: 5000 });
 const { deviceTokens } = createNotificationsStore(pool, {});
@@ -51,10 +52,6 @@ describe('Push tokens follow their session (DB)', { concurrency: 1 }, () => {
       as(server, 'post', '/auth/change-password', laptop.token)
         .send({ currentPassword: DEFAULT_PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD })
         .expect(200),
-    'session expiry': (server, phone) =>
-      pool
-        .query("UPDATE user_sessions SET created_at = NOW() - INTERVAL '400 days' WHERE user_id = $1 AND token = (SELECT session_token FROM device_tokens WHERE token = $2)", [phone.user.id, PHONE])
-        .then(() => as(server, 'get', '/auth/me', phone.token).expect(401)),
   };
 
   for (const [name, end] of Object.entries(endings)) {
@@ -117,6 +114,88 @@ describe('Push tokens follow their session (DB)', { concurrency: 1 }, () => {
     await as(server, 'post', '/auth/logout', again.token).expect(200);
     await enablePush(server, bob.token, PHONE).expect(200);
     assert.deepEqual(await reachable(phone.user.id), []);
+  });
+
+  const runOut = (userId: string) =>
+    pool.query("UPDATE user_sessions SET created_at = NOW() - INTERVAL '400 days' WHERE user_id = $1", [userId]);
+  const cleanUp = () => createSessionsStore(pool, {}).deleteExpiredUserSessions(24 * 60 * 60 * 1000);
+
+  for (const linkSession of [true, undefined]) {
+    const app = linkSession ? 'the current app' : 'an app that does not link its session';
+
+    test(`${app}: a session that only runs out keeps the alerts until another account claims the phone`, async () => {
+      const server = await boot();
+      const phone = await registerUser(server, 'alice');
+      const bob = await registerUser(server, 'bob');
+      await enablePush(server, phone.token, PHONE, { linkSession }).expect(200);
+
+      await runOut(phone.user.id);
+      await cleanUp();
+      await as(server, 'get', '/auth/me', phone.token).expect(401);
+      await deviceTokens.deleteExpired();
+      assert.deepEqual(await reachable(phone.user.id), [PHONE]);
+
+      await enablePush(server, bob.token, PHONE, { linkSession }).expect(200);
+      assert.deepEqual(await reachable(phone.user.id), []);
+      assert.deepEqual(await reachable(bob.user.id), [PHONE]);
+    });
+
+    test(`${app}: the request that finds the session run out keeps the alerts too`, async () => {
+      const server = await boot();
+      const phone = await registerUser(server, 'alice');
+      await enablePush(server, phone.token, PHONE, { linkSession }).expect(200);
+      await runOut(phone.user.id);
+      await as(server, 'get', '/auth/me', phone.token).expect(401);
+      assert.deepEqual(await reachable(phone.user.id), [PHONE]);
+    });
+
+    test(`${app}: ending all sessions on purpose stops alerts kept after a run-out`, async () => {
+      const server = await boot();
+      const phone = await registerUser(server, 'alice');
+      await enablePush(server, phone.token, PHONE, { linkSession }).expect(200);
+      await runOut(phone.user.id);
+      await cleanUp();
+      await createSessionsStore(pool, {}).deleteUserSessions(phone.user.id);
+      assert.deepEqual(await reachable(phone.user.id), []);
+    });
+  }
+
+  test('signing out the other devices stops a phone whose session had run out', async () => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    await enablePush(server, phone.token, PHONE).expect(200);
+    await runOut(phone.user.id);
+    await cleanUp();
+    const laptop = await loginUser(server, 'alice');
+    assert.deepEqual(await reachable(phone.user.id), [PHONE], 'signing in elsewhere changes nothing');
+    await as(server, 'delete', '/auth/sessions', laptop.token).expect(200);
+    assert.deepEqual(await reachable(phone.user.id), []);
+  });
+
+  test('after a run-out, an app that does not link follows its sessions again from the next sign-in', async () => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    await enablePush(server, phone.token, PHONE, { linkSession: undefined }).expect(200);
+    await runOut(phone.user.id);
+    await cleanUp();
+    const again = await loginUser(server, 'alice');
+    assert.deepEqual(await reachable(phone.user.id), [PHONE]);
+    await as(server, 'post', '/auth/logout', again.token).expect(200);
+    assert.deepEqual(await reachable(phone.user.id), []);
+    await loginUser(server, 'alice');
+    assert.deepEqual(await reachable(phone.user.id), [PHONE], 'it follows any session, not only that one');
+  });
+
+  test('a phone pushed out by the session cap keeps its alerts', async () => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    await enablePush(server, phone.token, PHONE).expect(200);
+    const now = new Date();
+    const evicted = await createSessionsStore(pool, {}).createUserSession({
+      token: 'newest', userId: phone.user.id, username: 'alice', createdAt: now, lastAccess: now, maxPerUser: 1,
+    });
+    assert.equal(evicted.length, 1);
+    assert.deepEqual(await reachable(phone.user.id), [PHONE]);
   });
 
   test('a phone that signs in again and registers gets its alerts back', async () => {
