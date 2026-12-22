@@ -512,7 +512,8 @@ export interface LineupExportFestival {
 /**
  * The lineup as a CSV that imports again unchanged: set_id matches each row to its set. After the sets
  * come the announced acts that no set covers, with their day when it resolves, so the organizer fills in
- * stage and times in a sheet. The poster name is not a column: the import copies it from the act.
+ * stage and times in a sheet. The poster name is not a column: the import copies it from the act. An act on a
+ * day whose label another day shares gets the date instead: it has no set id to tell the days apart.
  */
 export function buildLineupCsv(festival: LineupExportFestival): string {
   const stageName = new Map((festival.stages ?? []).map((s) => [s.id, s.name]));
@@ -521,6 +522,11 @@ export function buildLineupCsv(festival: LineupExportFestival): string {
   const separator = festival.b2bSeparator;
   const lineup = festival.lineup ?? [];
   const cover = coverLineup(lineup, days, separator || 'b2b');
+  const labelKey = (d: { label?: string }) => (d.label ?? '').trim().toLowerCase();
+  const actDay = (day: (typeof days)[number]) => {
+    const shared = days.some((d) => d !== day && labelKey(d) === labelKey(day));
+    return (shared && day.date) || day.label || day.date || '';
+  };
   const setRows = days.flatMap((d) =>
     (d.sets ?? []).map((s) => [
       s.id,
@@ -535,7 +541,7 @@ export function buildLineupCsv(festival: LineupExportFestival): string {
     .filter((entry) => cover[entry.id]?.state === 'announced')
     .map((entry) => {
       const day = days[cover[entry.id]!.dayIndex];
-      return ['', day ? day.label || day.date || '' : '', '', joinArtistNames(entry.artists.map((a) => a.name), separator), '', ''];
+      return ['', day ? actDay(day) : '', '', joinArtistNames(entry.artists.map((a) => a.name), separator), '', ''];
     });
   // A spreadsheet runs a cell that starts with = + - or @ as a formula, so those cells get an apostrophe.
   return Papa.unparse({ fields: ['set_id', 'day', 'stage', 'artist', 'start', 'end'], data: [...setRows, ...entryRows] }, { escapeFormulae: true });

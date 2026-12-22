@@ -8,7 +8,7 @@
  * Preview and commit both call planLineupImport. Commit calls it again inside
  * the write transaction, so what it writes always matches the locked festival.
  * Imports never delete. A field the row leaves out is left alone; an empty
- * string in a mapped field clears that value.
+ * string in a mapped field clears that value, except a link of an artist in the repository.
  *
  * A row with names (and links) but no day, stage or time is an announced row: it adds to, or fills
  * in, festivals.lineup. A row with a set id and another day is skipped, or moves the set when
@@ -29,9 +29,11 @@ import { artistNameKey } from './artist-key';
 import { setMinuteRange } from './time-zone';
 import { ARTIST_LINK_LABELS, detectPlatform, normalizeArtistLink, type ArtistLinkPlatform } from './artist-links';
 import { MAX_LINEUP_ENTRIES, lineupEntryKey, lineupFoldKey, lineupNameKey, todayInZone } from './lineup';
-
-type ErrorField = 'artist' | 'day' | 'date' | 'stage' | 'startTime' | 'endTime' | 'link' | 'row';
-type LineupImportRowStatus = 'new' | 'changed' | 'unchanged' | 'error';
+import type {
+  LineupImportPlan as SharedPlan,
+  LineupImportPlanRow as SharedPlanRow,
+  LineupImportRowStatus,
+} from '../packages/shared/src/utils/lineupImport';
 
 /** One live artist row from the artist repository, as the import needs it. */
 export interface ArtistRef {
@@ -61,67 +63,17 @@ export function withLockedArtists(lookup: ArtistLookup, locked: Map<string, Arti
   };
 }
 
-interface ArtistCandidate {
-  id: string;
-  label: string;
-  hint: string;
-}
+// The plan is the client's contract, so its shape lives in shared. Clients also read older servers, so shared marks
+// four members optional; this server always sends them.
+type LineupImportPlanRow = SharedPlanRow & Required<Pick<SharedPlanRow, 'resolutions'>>;
+type ArtistResolution = LineupImportPlanRow['resolutions'][number];
+type ArtistCandidate = NonNullable<ArtistResolution['candidates']>[number];
 
-/** What the import decided for one artist name of a row. */
-interface ArtistResolution {
-  name: string;
-  outcome: 'existing' | 'needs_choice' | 'did_you_mean' | 'new';
-  artistId?: string;
-  candidates?: ArtistCandidate[];
-  suggestion?: string;
-}
-
-interface LineupImportPlanRow {
-  row: number;
-  status: LineupImportRowStatus;
-  /** 'announced' rows add to or update the announced lineup, not the schedule. */
-  target?: 'announced';
-  setId?: string;
-  artists: string[];
-  dayLabel?: string;
-  stageName?: string;
-  startTime?: string | null;
-  endTime?: string | null;
-  /** The poster name a new set takes from the announced act it covers. */
-  displayName?: string;
-  changes: string[];
-  errors: { field: ErrorField; message: string; code?: 'needs_choice' }[];
-  warnings: string[];
-  resolutions: ArtistResolution[];
-  /** Why the row was left out. The row has status unchanged and writes nothing. */
-  skipped?: string;
-}
-
-export interface LineupImportPlan {
-  festivalName: string;
-  counts: {
-    new: number;
-    changed: number;
-    unchanged: number;
-    error: number;
-    skipped: number;
-    newStages: number;
-    newDays: number;
-    missingFromFile: number;
-    /** Rows that add an entry to the announced lineup (they also count in `new`). */
-    announced: number;
-    needsChoice: number;
+export type LineupImportPlan = Omit<SharedPlan, 'rows' | 'counts' | 'unmatchedActs'> &
+  Required<Pick<SharedPlan, 'unmatchedActs'>> & {
+    counts: Required<SharedPlan['counts']>;
+    rows: LineupImportPlanRow[];
   };
-  rows: LineupImportPlanRow[];
-  newStages: { name: string; color: string }[];
-  newDays: { label: string; date: string }[];
-  missingFromFile: { setId: string; artist: string; dayLabel: string }[];
-  /** Announced acts dated to a day this import fills that no set covers afterwards. */
-  unmatchedActs: { entryId: string; name: string; dayLabel: string }[];
-  problems: string[];
-  stages: string[];
-  days: string[];
-}
 
 interface ArtistEntry {
   name: string;
@@ -220,6 +172,9 @@ function editDistance(a: string, b: string): number {
   return prev[b.length]!;
 }
 
+// A length gap above 2 means a distance above 2; skip the O(n*m) DP (up to 500 x 500 pairs per import).
+const isNearKey = (a: string, b: string) => Math.abs(a.length - b.length) <= 2 && editDistance(a, b) <= 2;
+
 interface DayInfo {
   key: string;
   index?: number; // existing days only; new days get theirs at the end
@@ -245,16 +200,38 @@ interface ScheduleEntry {
   end: string | null;
 }
 
-/** Splits one billing text into artist names. The festival's separator and " b2b " both split. */
+/**
+ * Splits billing text into artist names. The festival's separator and " b2b " both split, but a stored name can hold
+ * the separator ("Above & Beyond" with "&"). So a row that repeats the joined names of its set, or of an announced
+ * act, splits where those names do.
+ */
 function nameSplitter(festival: any) {
   const sep = sanitizeString(festival.b2bSeparator || 'b2b', 10) || 'b2b';
   const splitRe = new RegExp(`\\s+(?:${escapeRe(sep)}|b2b)\\s+`, 'i');
-  const splitNames = (raw: string) =>
-    raw
-      .split(splitRe)
-      .map((n) => sanitizeString(n, 300))
-      .filter(Boolean);
-  return { sep, splitNames };
+  const cleanNames = (names: unknown[]) => names.map((n) => sanitizeString(n, 300)).filter(Boolean);
+  const splitNames = (raw: string) => cleanNames(raw.split(splitRe));
+
+  const storedNames = (owner: any) => cleanNames((owner.artists ?? []).map((a: any) => a?.name));
+  const joinedKey = (names: string[]) => normKey(names.join(` ${sep} `));
+  const setNames = new Map<string, string[]>((festival.days ?? []).flatMap((d: any) => (d.sets ?? []).map((s: any) => [s.id, storedNames(s)])));
+  const actNames = new Map<string, string[]>((festival.lineup ?? []).map((entry: any) => [joinedKey(storedNames(entry)), storedNames(entry)]));
+
+  const rowNames = (row: LineupImportRowInput) => {
+    const key = normKey(sanitizeString(row.artist, row.artist.length));
+    const ofSet = setNames.get(row.setId?.trim() ?? '');
+    const stored = ofSet && joinedKey(ofSet) === key ? ofSet : actNames.get(key);
+    if (!stored) return splitNames(row.artist);
+    // Cut the row's own text, so a spelling edit survives.
+    const parts = row.artist.split(new RegExp(`(${splitRe.source})`, 'i'));
+    return cleanNames(
+      stored.map((name) => {
+        const own = parts.splice(0, name.split(splitRe).length * 2 - 1).join('');
+        parts.shift();
+        return own;
+      }),
+    );
+  };
+  return { sep, splitNames, rowNames };
 }
 
 /** The artist ids of a row: one per name, "|" between them. An empty position stays empty. */
@@ -265,11 +242,11 @@ function parseArtistIds(raw: string | undefined): string[] {
 
 /** The name keys and ids of every row, for one artist lookup before the plan runs. */
 export function artistLookupKeys(festival: any, rows: LineupImportRowInput[]): { keys: string[]; ids: string[] } {
-  const { splitNames } = nameSplitter(festival);
+  const { rowNames } = nameSplitter(festival);
   const keys = new Set<string>();
   const ids = new Set<string>();
   for (const row of rows) {
-    for (const name of splitNames(row.artist)) keys.add(artistNameKey(name));
+    for (const name of rowNames(row)) keys.add(artistNameKey(name));
     for (const id of parseArtistIds(row.artistId)) if (id) ids.add(id);
   }
   return { keys: [...keys], ids: [...ids] };
@@ -288,7 +265,7 @@ function createContext(input: PlanInput) {
   const { festival } = input;
   let counter = 0;
   const makeId = input.makeId ?? ((prefix: string) => `${prefix}-preview-${++counter}`);
-  const { sep, splitNames } = nameSplitter(festival);
+  const { sep, splitNames, rowNames } = nameSplitter(festival);
 
   const stages: { id: string; name: string; color: string; isNew: boolean }[] = (festival.stages || []).map(
     (s: any) => ({ id: s.id, name: s.name, color: s.color, isNew: false }),
@@ -347,7 +324,7 @@ function createContext(input: PlanInput) {
     input,
     makeId,
     sep,
-    splitNames,
+    rowNames,
     stages,
     days,
     existingDayCount,
@@ -362,6 +339,8 @@ function createContext(input: PlanInput) {
     today: todayInZone(festival.timeZone),
     planRows: [] as LineupImportPlanRow[],
     matchedIds: new Set<string>(),
+    /** Sets that a row of this file names by id. */
+    namedSetIds: new Set(input.rows.map((r) => r.setId?.trim())),
     firstRowOf: new Map<string, number>(),
     inserts: [] as (SetValues & { index: number; id: string; dayKey: string })[],
     updates: [] as (LineupImportWrites['updates'][number] & { dayKey?: string })[],
@@ -425,8 +404,12 @@ function resolveDay(ctx: Ctx, row: LineupImportRowInput, errors: RowErrors): Day
   const lower = day.toLowerCase();
   const numberMatch = day.match(/^(?:day\s*)?(\d{1,2})$/i);
   const prefixHits = /^[a-z]{3,}$/i.test(day) ? ctx.days.filter((d) => d.label.toLowerCase().startsWith(lower)) : [];
+  // Two days can share a label. On a set's own row the label means the day the set is on.
+  const ownDay = ctx.existingById.get(row.setId?.trim() ?? '')?.dayKey;
+  const sameLabel = ctx.days.filter((d) => d.label.toLowerCase() === lower);
   const found =
-    ctx.days.find((d) => d.label.toLowerCase() === lower) ??
+    sameLabel.find((d) => d.key === ownDay) ??
+    sameLabel[0] ??
     ctx.days.find((d) => d.date === day) ??
     (numberMatch ? ctx.days[Number(numberMatch[1]) - 1] : undefined) ??
     (prefixHits.length === 1 ? prefixHits[0] : undefined);
@@ -504,11 +487,22 @@ function readLinks(row: LineupImportRowInput, warnings: string[]): LinkChanges {
   return out;
 }
 
-function applyLinks(artist: ArtistEntry | undefined, links: LinkChanges) {
+/** Puts the row's links on its first artist. The commit restores a repository artist's links, so an empty cell never clears one. */
+function applyLinks(ctx: Ctx, artist: ArtistEntry | undefined, links: LinkChanges, warnings: string[]) {
   if (!artist) return;
-  for (const [platform, url] of Object.entries(links)) {
+  const known = artist.id ? (ctx.input.artists?.byId.get(artist.id)?.links ?? artist.links) : {};
+  const kept: string[] = [];
+  for (const [platform, url] of Object.entries(links) as [ArtistLinkPlatform, string | null][]) {
     if (url) artist.links[platform] = url;
-    else delete artist.links[platform];
+    else if (known[platform]) {
+      artist.links[platform] = known[platform];
+      kept.push(ARTIST_LINK_LABELS[platform]);
+    } else delete artist.links[platform];
+  }
+  if (kept.length > 0) {
+    warnings.push(
+      `Kept the artist's ${kept.join(', ')} ${kept.length === 1 ? 'link' : 'links'}. An empty cell does not clear the link of an artist that Festie knows.`,
+    );
   }
 }
 
@@ -620,7 +614,8 @@ function findMatch(ctx: Ctx, row: LineupImportRowInput, key: string, day: DayInf
     return byId;
   }
   let cands = ctx.existing.filter((s) => s.key === key && (!day || s.dayKey === day.key));
-  if (cands.length > 1 && stageId) cands = cands.filter((s) => s.values.stageId === stageId);
+  // A set that another row names by id is taken, so this row on another stage is a second set, not a stage change.
+  if (stageId && (cands.length > 1 || ctx.namedSetIds.has(cands[0]?.id))) cands = cands.filter((s) => s.values.stageId === stageId);
   if (cands.length <= 1) return cands[0];
   cands.forEach((c) => ctx.matchedIds.add(c.id));
   const onDay = day ? dayName(day) : 'several days';
@@ -650,7 +645,7 @@ interface RowParts {
 function readRowParts(ctx: Ctx, row: LineupImportRowInput, index: number): RowParts {
   const errors: RowErrors = [];
   const warnings: string[] = [];
-  const names = ctx.splitNames(row.artist);
+  const names = ctx.rowNames(row);
   if (names.length === 0) errors.push({ field: 'artist', message: 'Artist is empty.' });
   if (names.length > MAX_ARTISTS_PER_SET) {
     errors.push({ field: 'artist', message: `A set can have at most ${MAX_ARTISTS_PER_SET} artists.` });
@@ -712,10 +707,11 @@ function planRow(ctx: Ctx, row: LineupImportRowInput, index: number) {
   const move = otherDay && ctx.input.options.moveDays ? otherDay : undefined;
 
   const { artists, resolutions } = resolveArtists(ctx, names, ids, storedArtists(match), errors, warnings);
+  applyLinks(ctx, artists[0], links, warnings);
   const dayInfo = move ?? (match ? storedDay : (day ?? undefined));
   const values = match
     ? mergedValues(ctx, match.values, names, artists, stageId ?? undefined, start, end, links, displayName)
-    : newValues(ctx, names, artists, stageId ?? '', start ?? null, end ?? null, links, displayName);
+    : newValues(ctx, names, artists, stageId ?? '', start ?? null, end ?? null, displayName);
   // A new set that covers an announced act takes the act's poster name, unless the row sets or clears one.
   const poster =
     !match && !unplaced && names.length > 0 && displayName === undefined
@@ -808,7 +804,7 @@ function planAnnouncedRow(ctx: Ctx, parts: RowParts) {
 
   const storedFor = (name: string) => match?.artists.find((a) => lineupNameKey(a.name) === lineupNameKey(name));
   const { artists, resolutions } = resolveArtists(ctx, names, ids, { findStored: storedFor, renameToRow: false }, errors, warnings);
-  applyLinks(artists[0], links);
+  applyLinks(ctx, artists[0], links, warnings);
   const after: LineupEntryValue = match
     ? { ...match, artists, displayName: displayName !== undefined ? displayName : (match.displayName ?? null) }
     : {
@@ -836,10 +832,7 @@ function planAnnouncedRow(ctx: Ctx, parts: RowParts) {
   } else if (errors.length === 0) {
     const near = ctx.lineup.find((e) => {
       const other = lineupEntryKey(e);
-      // Length gap above 2 means distance above 2; skip the O(n*m) DP (up to 500 x 500 pairs per import).
-      return Math.min(key.length, other.length) >= NEAR_MIN_KEY_LENGTH
-        && Math.abs(key.length - other.length) <= 2
-        && editDistance(key, other) <= 2;
+      return Math.min(key.length, other.length) >= NEAR_MIN_KEY_LENGTH && isNearKey(key, other);
     });
     if (near) {
       const text = near.artists.map((a) => a.name).join(` ${ctx.sep} `);
@@ -863,10 +856,8 @@ function newValues(
   stageId: string,
   start: string | null,
   end: string | null,
-  links: LinkChanges,
   displayName: string | null | undefined,
 ): SetValues {
-  applyLinks(artists[0], links);
   return {
     stageId,
     startTime: start,
@@ -890,7 +881,6 @@ function mergedValues(
   links: LinkChanges,
   displayName: string | null | undefined,
 ): SetValues {
-  applyLinks(artists[0], links);
   return {
     stageId: stageId ?? before.stageId,
     startTime: start !== undefined ? start : before.startTime,
@@ -930,7 +920,7 @@ const NEAR_MIN_KEY_LENGTH = 4;
 
 function addNearMatchWarning(ctx: Ctx, key: string, day: DayInfo | undefined, warnings: string[], resolutions: ArtistResolution[]) {
   if (!day) return;
-  const near = ctx.existing.find((s) => s.dayKey === day.key && s.key !== key && editDistance(s.key, key) <= 2);
+  const near = ctx.existing.find((s) => s.dayKey === day.key && s.key !== key && isNearKey(s.key, key));
   if (!near) return;
   const text = near.names.join(` ${ctx.sep} `);
   warnings.push(`Did you mean ${text}?`);
