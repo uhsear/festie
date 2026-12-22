@@ -25,8 +25,10 @@ REPO="$(pwd)"
 
 PW_VERSION="1.66.0"
 TOOLCHAIN="${HOME}/.festie-e2e"
+# Holds the provisioned version. Written last, so a failed browser install is retried.
+STAMP="${TOOLCHAIN}/.pw-version"
 
-if [ ! -x "${TOOLCHAIN}/node_modules/.bin/playwright" ]; then
+if [ ! -x "${TOOLCHAIN}/node_modules/.bin/playwright" ] || [ "$(cat "${STAMP}" 2>/dev/null)" != "${PW_VERSION}" ]; then
   echo "[e2e-nightly] provisioning Playwright ${PW_VERSION} toolchain in ${TOOLCHAIN}"
   mkdir -p "${TOOLCHAIN}"
   (
@@ -38,6 +40,7 @@ if [ ! -x "${TOOLCHAIN}/node_modules/.bin/playwright" ]; then
     npm install --no-audit --no-fund --loglevel=error "@playwright/test@${PW_VERSION}"
     # Browsers only; --with-deps would need sudo, which cron does not have.
     ./node_modules/.bin/playwright install chromium
+    echo "${PW_VERSION}" > "${STAMP}"
   )
 fi
 

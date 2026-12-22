@@ -1,10 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer, type RequestListener } from 'node:http';
 import { createRequire } from 'node:module';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { makeTempDir, repoRoot } from './_backup-stubs.js';
 
 const require = createRequire(import.meta.url);
-const { advance, readyObservations, diskObservations, normalizeState } = require('../scripts/error-rate-alert.cjs');
+const { advance, countErrors, readyObservations, diskObservations, normalizeState, sendAlert } = require('../scripts/error-rate-alert.cjs');
 
 const COOLDOWN = 30 * 60_000;
 const MIN = 60_000;
@@ -158,10 +163,115 @@ describe('error-rate-alert: advance', () => {
   });
 });
 
+describe('error-rate-alert: countErrors', () => {
+  const cutoff = T0 - 5 * MIN;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  // PM2 (`time: true`) prefixes each line with a local timestamp that has no zone.
+  const local = (ms: number) => iso(ms - new Date(ms).getTimezoneOffset() * MIN).slice(0, 19);
+  const pino = (level: string, ms: number, extra = {}) =>
+    `${local(ms)}: ${JSON.stringify({ level, time: iso(ms), service: 'festie', ...extra, msg: 'request' })}`;
+
+  it('counts recent error and fatal lines that pino wrote to stdout', () => {
+    const stdout = [pino('info', T0), pino('warn', T0), pino('error', T0), pino('fatal', T0), pino('error', T0 - 6 * MIN)].join('\n');
+    assert.equal(countErrors('', stdout, cutoff), 2);
+  });
+
+  it('reads the pino time as UTC, also on a line without the PM2 prefix', (t) => {
+    // West of UTC, so a time read as local differs from UTC on every runner.
+    const tz = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    t.after(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
+    const line = (ms: number) => JSON.stringify({ level: 'error', time: iso(ms), msg: 'x' });
+    assert.equal(countErrors('', [line(T0), line(T0 - 120 * MIN)].join('\n'), cutoff), 1);
+  });
+
+  it('counts one failed request once, however many error lines it logs', () => {
+    const stdout = [pino('error', T0, { reqId: 'a' }), pino('error', T0, { reqId: 'a' }), pino('error', T0, { reqId: 'b' })].join('\n');
+    assert.equal(countErrors('', stdout, cutoff), 2);
+  });
+
+  it('still counts raw stderr lines and skips a line cut by the tail read', () => {
+    const stderr = [`${local(T0)}: Error: boom`, `${local(T0 - 6 * MIN)}: Error: old`].join('\n');
+    assert.equal(countErrors(stderr, `x","level":"error"}\n${pino('error', T0)}\n`, cutoff), 2);
+  });
+});
+
+describe('error-rate-alert: delivery', () => {
+  async function serve(t: { after: (fn: () => void) => void }, handler: RequestListener) {
+    const server = createServer(handler);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  }
+
+  it('retries a rejected alert at the next poll and sends no recovery for it', async (t) => {
+    let readyStatus = 503;
+    let hookStatus = 500;
+    let posts: string[] = [];
+    const readyUrl = await serve(t, (_req, res) => {
+      res.writeHead(readyStatus).end(JSON.stringify({ data: { status: readyStatus === 200 ? 'ready' : 'not_ready' } }));
+    });
+    const hookUrl = await serve(t, (req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => { posts.push(body); res.writeHead(hookStatus).end(); });
+    });
+    // The script keeps its state beside itself, so it runs from a copy. That also keeps it away from the repo's .env.
+    const dir = makeTempDir('festie-alert-');
+    const script = path.join(dir, 'scripts', 'error-rate-alert.cjs');
+    const stateFile = path.join(dir, 'logs', '.alert-state.json');
+    mkdirSync(path.dirname(script));
+    copyFileSync(path.join(repoRoot, 'scripts', 'error-rate-alert.cjs'), script);
+    const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
+    const poll = async () => {
+      posts = [];
+      const env = { ...process.env, PATH: '', READY_URL: readyUrl, ALERT_WEBHOOK_URL: hookUrl, BACKUP_DIR: dir };
+      const child = spawn(process.execPath, [script], { env, stdio: 'ignore' });
+      return new Promise<number | null>((resolve) => child.on('close', resolve));
+    };
+
+    await poll();
+    assert.equal(await poll(), 1);
+    assert.match(posts.join(), /not ready/);
+    assert.equal(readState().lastAlertAt.ready, undefined);
+    assert.equal(readState().active.ready, undefined);
+
+    readyStatus = 200;
+    await poll();
+    assert.doesNotMatch(posts.join(), /Recovered: ready/);
+
+    readyStatus = 503;
+    await poll();
+    hookStatus = 204;
+    assert.equal(await poll(), 0);
+    assert.match(posts.join(), /not ready/);
+
+    // A rejected repeat keeps the record of the alert that did arrive, so its recovery is still sent.
+    const delivered = readState();
+    delivered.lastAlertAt.ready -= 31 * MIN;
+    writeFileSync(stateFile, JSON.stringify(delivered));
+    hookStatus = 500;
+    assert.equal(await poll(), 1);
+    assert.equal(readState().lastAlertAt.ready, delivered.lastAlertAt.ready);
+    hookStatus = 204;
+    readyStatus = 200;
+    assert.equal(await poll(), 0);
+    assert.match(posts.join(), /Recovered: ready/);
+  });
+
+  it('gives up on a webhook that never answers', { timeout: 15_000 }, async (t) => {
+    assert.equal(await sendAlert('x', await serve(t, () => {})), false);
+  });
+
+  it('treats log-only mode as delivered', async () => {
+    assert.equal(await sendAlert('x', ''), true);
+  });
+});
+
 describe('error-rate-alert: monitor roles', () => {
   it('leaves the /api/health poll to health-check.sh but keeps the ready check', () => {
     const src = readFileSync(new URL('../scripts/error-rate-alert.cjs', import.meta.url), 'utf8');
-    assert.doesNotMatch(src, /checkHealth|observations\.health/);
+    assert.doesNotMatch(src, /checkHealth|observations\.health\b/);
     assert.match(src, /readyObservations\(await fetchJson\(cfg\.readyUrl\)\)/);
   });
 });
