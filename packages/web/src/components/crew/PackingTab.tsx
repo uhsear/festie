@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   useCrewStore,
   isPending,
@@ -15,11 +15,11 @@ import Button from '../ui/Button';
 import Input from '../ui/Input';
 import EmptyState from '../ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
-import { loadErrorMessage } from './loadErrorMessage';
 import IconButton from '../ui/IconButton';
 import Avatar from '../ui/Avatar';
 import SyncMarker from './SyncMarker';
 import StaleNote from './StaleNote';
+import { useCrewToolLoad } from './useCrewToolLoad';
 import { useUndoableRemove } from './useUndoableRemove';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
@@ -65,15 +65,8 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState('');
-  // Local load state around crewStore's loadPacking: the store's crewLoading/error
-  // aren't scoped per sub-resource (crewLoading never toggles for loadPacking, and
-  // error is shared across every crew tab), so real isLoading/isError needs to be
-  // tracked here rather than pulled from the store.
   const offlineMode = useUIStore((s) => s.offlineMode);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  // Bumped by Retry so the load effect (and its cancelled flag) handles the retry too.
-  const [reloadKey, setReloadKey] = useState(0);
+  const { loading, loadError, retry } = useCrewToolLoad(crewId, loadPacking, PACKING_LOAD_FAILED);
   const { hiddenIds, remove } = useUndoableRemove(
     (itemId) => deletePackingItem(crewId, itemId),
     "Couldn't remove item. Try again.",
@@ -83,26 +76,6 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
   const formRef = useRevealForm<HTMLFormElement>(showForm ? 'new' : null, 'add-packing-');
   const renameFormRef = useRevealForm<HTMLFormElement>(editingId, 'rename-packing-');
   const [templateBusy, setTemplateBusy] = useState(false);
-
-  useEffect(() => {
-    if (!crewId) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
-    loadPacking(crewId)
-      .catch((err) => {
-        if (!cancelled) setLoadError(loadErrorMessage(err, PACKING_LOAD_FAILED));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [crewId, loadPacking, reloadKey]);
 
   function reset() {
     setLabel('');
@@ -183,7 +156,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
       ) : (
         <form ref={formRef} onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-text-primary">New item</h3>
+            <h3 className="text-base font-semibold text-text-primary">New item</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
           </div>
           <Input
@@ -223,7 +196,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
           description={offlineMode ? 'Packing list loads once you\'re back online.' : loadError}
           cta={{
             label: RETRY_LABEL,
-            onClick: () => setReloadKey((k) => k + 1),
+            onClick: retry,
           }}
         />
       ) : visibleItems.length === 0 ? (
@@ -256,7 +229,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
         </>
       ) : (
         <>
-        <StaleNote show={!!loadError} onRetry={() => setReloadKey((k) => k + 1)} />
+        <StaleNote show={!!loadError} onRetry={retry} />
         <ul className="space-y-2">
           {visibleItems.map((item) => {
             const claim = packingClaim(item, currentUserId, isOwner);

@@ -118,6 +118,8 @@ export default function CrewMeetingPoints({
   const updateMeetingPoint = useCrewStore((s) => s.updateMeetingPoint);
   const deleteMeetingPoint = useCrewStore((s) => s.deleteMeetingPoint);
   const setMeetingPointComing = useCrewStore((s) => s.setMeetingPointComing);
+  // A solo crew's invite card already holds the Find tab's one filled button.
+  const soloCrew = useCrewStore((s) => (s.crewMembers.length || (s.activeCrew?.members?.length ?? 0)) <= 1);
 
   const { hiddenIds, remove } = useUndoableRemove(
     (id) => deleteMeetingPoint(crewId, id),
@@ -797,17 +799,13 @@ export default function CrewMeetingPoints({
           )}
         </View>
       ) : formOnly ? null : (
-        <AppPressable
-          style={styles.toggle}
+        <Button
+          variant={soloCrew ? 'secondary' : 'primary'}
+          icon="add"
+          label="Add meeting point"
           onPress={() => setShowForm(true)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
           accessibilityLabel="Add meeting point"
-        >
-          <Ionicons name="location-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          <Text style={styles.toggleText}>Add meeting point</Text>
-          <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </AppPressable>
+        />
       )}
 
       {!formOnly && current.length === 0 && past.length > 0 ? (
@@ -855,22 +853,6 @@ export default function CrewMeetingPoints({
 const useStyles = makeStyles((t) => ({
   container: {
     gap: t.spacing[3],
-  },
-  toggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  toggleText: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
   },
   formBox: {
     gap: t.spacing[2],

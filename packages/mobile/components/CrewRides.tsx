@@ -13,13 +13,13 @@ import {
   QUEUED_WRITE_MESSAGE,
   resolveFestivalTimeZone,
   rideDayOptions,
-  rideDepartIso,
   rideDirectionLabel,
+  rideFormFrom,
+  rideFormRequest,
   ridePassengersLine,
   rideSeatAction,
   rideSeatsLine,
   rideTimeLabel,
-  rideTimeParts,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -92,6 +92,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   const crewFestival = festivalForCrew(activeCrew, currentFestival);
   const timeZone = resolveFestivalTimeZone(crewFestival);
   const dayOptions = crewFestival ? rideDayOptions(festivalDays, timeZone) : [];
+  const hasFrame = !!crewFestival && dayOptions.length > 0;
   const myMember = members.find((m) => m.userId === currentUserId);
   const myName = myMember?.name || myMember?.username || '';
 
@@ -141,21 +142,25 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   };
 
   const openEdit = (offer: CrewRideOffer) => {
-    reset();
+    const form = rideFormFrom(offer, timeZone);
+    setShowIosTime(false);
     setEditingId(offer.id);
-    setDriver(offer.driver ?? '');
-    setSeats(typeof offer.seats === 'number' ? String(offer.seats) : '');
-    setDepartFrom(offer.depart_from ?? '');
-    setDepartAt(offer.depart_at ?? '');
-    setNote(offer.note ?? '');
-    if (offer.direction) setDirection(offer.direction);
-    const parts = offer.depart_time ? rideTimeParts(offer.depart_time, timeZone) : null;
-    if (parts) {
-      setDayDate(parts.date);
-      setTime(parts.time);
-    }
+    setDriver(form.driver);
+    setDirection(form.direction);
+    setDayDate(form.day);
+    setTime(form.time);
+    setSeats(form.seats);
+    setDepartFrom(form.departFrom);
+    setDepartAt(form.departAt);
+    setNote(form.note);
     setShowForm(true);
   };
+
+  const request = rideFormRequest(
+    { driver, direction, day: dayDate, time, seats, departFrom, departAt, note },
+    { hasFrame, timeZone, savedDepartTime: offers.find((o) => o.id === editingId)?.depart_time },
+  );
+  const canCreate = request !== null;
 
   const pickTime = () => {
     if (Platform.OS === 'ios') {
@@ -172,34 +177,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   };
 
   const handleSubmit = async () => {
-    if (createBusy) return;
-    const d = driver.trim();
-    const from = departFrom.trim();
-    const at = departAt.trim();
-    const n = note.trim();
-    const rawSeats = seats.trim() ? Number(seats.trim()) : null;
-    // Clamp to a non-negative integer (mirrors web's min=0/max=99); the input
-    // already strips non-digits, this is defense-in-depth so we never POST a
-    // negative or fractional seat count to the backend.
-    const seatsNum = rawSeats != null && Number.isFinite(rawSeats) ? Math.max(0, Math.floor(rawSeats)) : null;
-    // With a festival frame the day + time become a real instant; without one the free-text "When" stays.
-    const departTime = crewFestival && dayDate && time ? rideDepartIso(dayDate, time, timeZone) : null;
-    // Clearing the day and time on an edit must clear the saved departure too.
-    const clearsSavedTime =
-      !!editingId && !!crewFestival && !dayDate && !time && !!offers.find((o) => o.id === editingId)?.depart_time;
-    if (!d && !from && !at && !n && seatsNum == null && !departTime) return;
+    if (createBusy || !request) return;
     setCreateBusy(true);
     try {
-      const request = {
-        driver: d || null,
-        seats: seatsNum,
-        departFrom: from || null,
-        departAt: at || null,
-        note: n || null,
-        direction,
-        ...(departTime ? { departTime } : {}),
-        ...(!departTime && clearsSavedTime ? { departTime: null } : {}),
-      };
       if (editingId) {
         await updateRideOffer(crewId, editingId, request);
         haptics.success();
@@ -237,13 +217,6 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   };
 
   const visibleOffers = offers.filter((o) => !hiddenIds.has(o.id));
-  const canCreate =
-    !!driver.trim() ||
-    !!departFrom.trim() ||
-    !!departAt.trim() ||
-    !!note.trim() ||
-    !!seats.trim() ||
-    !!(crewFestival && dayDate && time);
 
   return (
     <View style={styles.container}>
@@ -317,7 +290,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             onSubmitEditing={() => (atRef.current ?? noteRef.current)?.focus()}
             accessibilityLabel="Leaving from"
           />
-          {crewFestival && dayOptions.length ? (
+          {hasFrame ? (
             <>
               <Text style={styles.fieldLabel} accessibilityRole="header">Day</Text>
               <View style={styles.chipRow}>
@@ -408,17 +381,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
           {!canCreate ? <Text style={styles.fieldLabel}>{crewFormCopy.ride.needsOneField}</Text> : null}
         </View>
       ) : (
-        <AppPressable
-          style={styles.toggle}
-          onPress={openCreate}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Post a ride"
-        >
-          <Ionicons name="car-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          <Text style={styles.toggleText}>Post a ride</Text>
-          <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </AppPressable>
+        <Button variant="secondary" icon="add" label="Post a ride" onPress={openCreate} />
       )}
 
       {visibleOffers.length === 0 && status !== 'loaded' ? (
@@ -528,22 +491,6 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
 const useStyles = makeStyles((t) => ({
   container: {
     gap: t.spacing[3],
-  },
-  toggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  toggleText: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
   },
   formBox: {
     gap: t.spacing[2],
