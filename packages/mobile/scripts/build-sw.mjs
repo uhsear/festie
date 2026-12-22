@@ -25,11 +25,8 @@
  * RESOLUTION: this script inlines self-contained regex literals for those two
  * rules rather than re-using the shared arrow functions.  The regex literals are
  * identical to FESTIVAL_CATALOG_RE and WEATHER_RE (verified by inspection of
- * packages/shared/src/pwa/runtimeCaching.ts).  The remaining two rules in
- * FESTIE_RUNTIME_CACHING are safe:
- *   - art-cache   : matcher uses inline regex literals inside the arrow fn
- *   - google-fonts: urlPattern is a plain RegExp (not a function), serialized
- *                   directly as a regex literal by workbox-build
+ * packages/shared/src/pwa/runtimeCaching.ts).  The art-cache rule is safe to
+ * re-use: its matcher has inline regex literals inside the arrow fn.
  *
  * TRACKING: packages/shared/src/pwa/runtimeCaching.ts should be updated so
  * the first two matcher functions inline their regex literals (making them
@@ -67,9 +64,8 @@ if (!existsSync(distDir)) {
 
 // ── Self-contained runtime caching rules ────────────────────────────────────
 //
-// Rules 3 (art-cache) and 4 (google-fonts) come from FESTIE_RUNTIME_CACHING
-// directly — their matchers are self-contained and generateSW serializes them
-// correctly.
+// Rule 3 (art-cache) comes from FESTIE_RUNTIME_CACHING directly — its matcher
+// is self-contained and generateSW serializes it correctly.
 //
 // Rules 1 (api-cache) and 2 (weather-cache) are replaced here with inline
 // equivalents whose arrow functions do NOT reference any external const.
@@ -105,10 +101,9 @@ const runtimeCaching = [
       cacheableResponse: { statuses: [0, 200] },
     },
   },
-  // art-cache and google-fonts from the shared source of truth.
-  // Indices 2 and 3 are serialization-safe (see caveat comment above).
+  // art-cache from the shared source of truth.
+  // Index 2 is serialization-safe (see caveat comment above).
   FESTIE_RUNTIME_CACHING[2],
-  FESTIE_RUNTIME_CACHING[3],
 ];
 
 // ── generateSW ──────────────────────────────────────────────────────────────
