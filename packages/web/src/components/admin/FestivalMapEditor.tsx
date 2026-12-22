@@ -507,13 +507,6 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="type-label text-text-primary">Festival map — {name || 'Untitled'}</h2>
-        <Button variant="secondary" size="sm" onClick={() => confirmLeave(onClose)}>
-          Back
-        </Button>
-      </div>
-
       {/* Live map preview. Tapping or clicking the map applies to the armed target. */}
       <div className="relative" ref={mapRef}>
         <Suspense fallback={<div className="h-72 flex-center text-text-muted">Loading map…</div>}>
