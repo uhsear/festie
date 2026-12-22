@@ -5,6 +5,8 @@ import {
   isQueueEntryExpired,
   isSameVersion,
   createdAtBeforeChildren,
+  hasNewerWrite,
+  signOutCount,
   failedCreateIds,
   extractRealId,
   parseRetryAfterMs,
@@ -54,8 +56,11 @@ interface QueuedMutation {
   createdAt: number;
 }
 
-/** `onlyIfAbsent`: a write already queued under the clientId wins, and this one is not queued. Never stored. */
-type NewMutation = Omit<QueuedMutation, 'status' | 'retries' | 'createdAt'> & { onlyIfAbsent?: boolean };
+/**
+ * Never stored: an edit of the same thing that is already queued wins, and this one is not queued. With
+ * `onlyIfAbsent` any such edit wins; with `startedAt` (when this write was first sent) only one queued since.
+ */
+type NewMutation = Omit<QueuedMutation, 'status' | 'retries' | 'createdAt'> & { onlyIfAbsent?: boolean; startedAt?: number };
 
 /** A write the server accepted. `created` pairs a replayed create's queued id with the id the server gave it. */
 export interface SentWrite {
@@ -461,8 +466,9 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
   }, [setPendingSync]);
 
   const queueMutation = useCallback(
-    async ({ onlyIfAbsent, ...mutation }: NewMutation): Promise<string | null> => {
+    async ({ onlyIfAbsent, startedAt = Infinity, ...mutation }: NewMutation): Promise<string | null> => {
       const clientId = mutation.clientId || generateClientId();
+      const madeAt = onlyIfAbsent ? 0 : startedAt;
 
       try {
         await openDB();
@@ -487,8 +493,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         const { tx, store } = openTx('readwrite');
         try {
           const existing = (await idbRequest<QueuedMutation[]>(store.getAll())).filter((m) => m.status === 'pending');
+          if (hasNewerWrite(existing, { clientId, url: mutation.url }, madeAt)) return null;
           const match = existing.find((m) => m.clientId === clientId && m.id != null);
-          if (match && onlyIfAbsent) return null;
           if (match?.id != null) await idbRequest(store.delete(match.id));
           await idbRequest(store.add({ ...entry, createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
         } catch (err) {
@@ -501,11 +507,11 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         // Fallback to localStorage
         try {
           const queue = (await readQueueRaw()) as QueuedMutation[];
+          if (hasNewerWrite(queue.filter((m) => m.status === 'pending'), { clientId, url: mutation.url }, madeAt)) return null;
           // Mirror the IDB path's upsert: drop any existing pending entry with
           // the same clientId before pushing, so repeated offline toggles
           // coalesce here too instead of accumulating duplicates.
           const existingIdx = queue.findIndex((m) => m.clientId === clientId && m.status === 'pending');
-          if (existingIdx >= 0 && onlyIfAbsent) return null;
           if (existingIdx >= 0) queue.splice(existingIdx, 1);
           const pending = queue.filter((m) => m.status === 'pending');
           queue.push({
@@ -530,6 +536,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               method: mutation.method ?? 'POST',
               url: mutation.url ?? '',
               body: mutation.body,
+              idempotencyKey: mutation.idempotencyKey,
+              maybeSent: mutation.maybeSent,
               error: "Couldn't save this on your device. Free up space, then make the change again.",
               at: Date.now(),
             });
@@ -565,7 +573,11 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       if (_processing) return { busy: true, deferredUntil: null };
       _processing = true;
       const wipesAtStart = _wipes;
+      const signOutsAtStart = signOutCount();
       const wiped = () => _wipes !== wipesAtStart;
+      // After a sign-out, or once another account signed in, a refused write is not this session's to see or
+      // retry. A wipe with neither is this write's own 401 ending the session: its owner keeps the failed list.
+      const notOurs = () => signOutCount() !== signOutsAtStart || (wiped() && !!useAuthStore.getState().user);
       let deferredUntil: number | null = null;
 
       try {
@@ -659,8 +671,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               await removeSent(mutation);
             }
           } catch (err: unknown) {
-            // Another account may be signed in now: this write is not theirs to see or retry.
-            if (wiped() && useAuthStore.getState().user) break;
+            if (notOurs()) break;
             // Dead network: keep the entry untouched (same clientId, so the same
             // Idempotency-Key next time; same retries and createdAt, so MAX_RETRIES
             // and the 7-day prune still apply) and stop. The next good response drains. An edge 5xx
@@ -713,11 +724,13 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               // it from the PendingSyncSheet.
               // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one.
               const definite = typeof status === 'number' && status >= 400 && status < 500;
-              // Not when a newer edit replaced this version meanwhile: Try again would send the old value over it.
-              // A wipe with nobody signed in is this write's own 401 ending the session, and main.tsx keeps the
-              // failed list for the owner then.
-              const current = await getPending(mutation.clientId);
-              if (wiped() || (current && isSameVersion(current, mutation))) {
+              // Not when a newer edit replaced this version or is queued behind it: Try again would send the
+              // old value over it.
+              const queue = (await getAll()).filter((m) => m.status === 'pending');
+              if (notOurs()) break;
+              const others = queue.filter((m) => !isSameVersion(m, mutation));
+              const current = others.length < queue.length && !hasNewerWrite(others, mutation, mutation.createdAt);
+              if (wiped() || current) {
                 try {
                   surfaceFailedSync({
                     clientId: mutation.clientId,

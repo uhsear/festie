@@ -345,16 +345,24 @@ function removePersistedFailed(clientId: string): Promise<void> {
   });
 }
 
-export async function clearPersistedFailed(): Promise<void> {
-  try {
-    await Promise.resolve(getStorage().removeItem(FAILED_KEY));
-  } catch {
-    /* best-effort */
-  }
+/** Under the lock: a failed item that is still being saved would otherwise come back after the clear. */
+export function clearPersistedFailed(): Promise<void> {
+  return withQueueLock(async () => {
+    try {
+      await Promise.resolve(getStorage().removeItem(FAILED_KEY));
+    } catch {
+      /* best-effort */
+    }
+  });
 }
 
 /** Counts sign-outs, so a drain that was running stops and leaves the next session's queue and stores alone. */
 let _clears = 0;
+
+/** Sign-outs so far. An expired session on the web does not count: it keeps its failed list for its owner. */
+export function signOutCount(): number {
+  return _clears;
+}
 
 /**
  * Drop every pending mutation. Called on logout so a previous user's unsynced
@@ -394,21 +402,21 @@ export function createdAtBeforeChildren(queue: readonly PendingEntry[], clientId
 }
 
 /**
- * Upsert a mutation by clientId (latest write for a resource wins on replay). With `onlyIfAbsent`, a
- * write already queued under that clientId wins instead, and the result is false.
+ * Upsert a mutation by clientId (latest write for a resource wins on replay). `madeAt` is when an older
+ * write was made: an edit of the same thing queued since wins instead, and the result is false.
  */
 export function enqueueMutation(
   mutation: Omit<QueuedMutation, 'createdAt'> & { createdAt?: number },
-  onlyIfAbsent = false,
+  madeAt = Infinity,
 ): Promise<boolean> {
   return withQueueLock(async () => {
     const queue = await readQueue();
+    if (hasNewerWrite(queue, mutation, madeAt)) return false;
     const entry: QueuedMutation = {
       ...mutation,
       createdAt: mutation.createdAt ?? createdAtBeforeChildren(queue, mutation.clientId) ?? Date.now(),
     };
     const idx = queue.findIndex((m) => m.clientId === entry.clientId);
-    if (idx >= 0 && onlyIfAbsent) return false;
     if (idx >= 0) queue[idx] = entry;
     else queue.push(entry);
     await writeQueue(queue);
@@ -433,8 +441,10 @@ const MERGED_PICKS = /^(?:bulk|guest-merge|interest-merge)-/;
 /** Note and reminder clientIds name one set, but every such write carries the profile's whole map. */
 const WHOLE_MAP = /^(?:note|reminder)-/;
 
-/** True when an online write leaves nothing of the queued one to send: the same value, or the same profile's map. */
-export function replacesQueued(write: { clientId: string; url: string }, queued: PendingEntry): boolean {
+type WriteTarget = Pick<PendingEntry, 'clientId' | 'url'>;
+
+/** True when a newer write leaves nothing of the queued or failed one to send: the same value, or the same profile's map. */
+export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
   // A create ("POST:") is never replaced: its queued children need its own replay to learn the real id.
   if (write.clientId.startsWith('POST:') || MERGED_PICKS.test(write.clientId)) return false;
   if (queued.clientId === write.clientId) return true;
@@ -442,16 +452,25 @@ export function replacesQueued(write: { clientId: string; url: string }, queued:
   return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
 }
 
+/** True when `queue` holds an edit from `madeAt` or later that `write` must not replace, or be sent after. */
+export function hasNewerWrite(queue: readonly PendingEntry[], write: WriteTarget, madeAt: number): boolean {
+  return queue.some((q) => q.createdAt >= madeAt && (q.clientId === write.clientId || replacesQueued(q, write)));
+}
+
 /**
- * A newer write was queued or sent: forget the failed one it replaces, or Try again would put the old
+ * A newer write was queued or sent: forget the failed ones it replaces, or Try again would put the old
  * value back. A body under the default `METHOD:path` key can be partial (one packing field), so there
  * the newer body must set every field the failed one did (`wholeValue` false).
  */
-export async function forgetReplacedFailure(write: { clientId: string; body?: unknown; wholeValue: boolean }): Promise<void> {
-  const failed = useUIStore.getState().failedSync.find((f) => f.clientId === write.clientId);
-  if (!failed || MERGED_PICKS.test(write.clientId)) return;
+export async function forgetReplacedFailure(write: WriteTarget & { body?: unknown; wholeValue: boolean }): Promise<void> {
+  if (MERGED_PICKS.test(write.clientId)) return;
   const fields = Object.keys(write.body ?? {});
-  if (write.wholeValue || Object.keys(failed.body ?? {}).every((k) => fields.includes(k))) await forgetFailed(write.clientId);
+  const replaced = useUIStore.getState().failedSync.filter((f) =>
+    f.clientId === write.clientId
+      ? write.wholeValue || Object.keys(f.body ?? {}).every((k) => fields.includes(k))
+      : replacesQueued(write, f),
+  );
+  for (const f of replaced) await forgetFailed(f.clientId);
 }
 
 const DEFAULT_RATE_LIMIT_WAIT_MS = 30_000;
@@ -466,14 +485,17 @@ export function isSameVersion(a: QueuedVersion, b: QueuedVersion): boolean {
   return a.clientId === b.clientId && a.idempotencyKey === b.idempotencyKey && a.createdAt === b.createdAt;
 }
 
-/** Take the version that was sent off the queue. False when it was already gone: a newer edit replaced it, or it was discarded. */
+/**
+ * Take the version that was sent off the queue. False when Try again must not offer it: a newer edit
+ * replaced it or is queued behind it, or it was discarded.
+ */
 function removeSent(m: QueuedMutation): Promise<boolean> {
   return withQueueLock(async () => {
     const queue = await readQueue();
     const kept = queue.filter((q) => !isSameVersion(q, m));
     if (kept.length === queue.length) return false;
     await writeQueue(kept);
-    return true;
+    return !hasNewerWrite(kept, m, m.createdAt);
   });
 }
 
@@ -651,8 +673,8 @@ export async function drainQueue(): Promise<DrainResult> {
       if (referencesClientId(m, unsent)) continue;
       try {
         const serverResponse = await replay(m);
-        if (cleared()) break;
         await removeSent(m);
+        if (cleared()) break;
         if (m.method === 'POST') {
           for (const reconcile of _createReconcilers) {
             try {
@@ -721,6 +743,7 @@ export async function drainQueue(): Promise<DrainResult> {
           archivedDrops.push({ clientId: m.clientId, festivalId });
         } else if (outcome === 'permanent') {
           const wasCurrent = await removeSent(m);
+          if (cleared()) break;
           // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one;
           // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
           const status = (err as { status?: number } | null)?.status;
@@ -780,7 +803,7 @@ export function freshIdempotencyKey(): string {
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
-  // Only if absent: this item failed before any edit that is queued now, so it must not replace one.
+  // madeAt 0: this item failed before any edit that is queued now, so it must not replace one.
   const queued = await enqueueMutation({
     clientId: item.clientId,
     idempotencyKey: retryIdempotencyKey(item),
@@ -789,7 +812,7 @@ export async function retryFailed(item: FailedSyncRecord): Promise<void> {
     method,
     body: item.body,
     label: item.label,
-  }, true);
+  }, 0);
   // Drop the persisted copy so a synced retry does not come back as failed on the
   // next hydrate; a retry that fails again is re-persisted by recordFailed.
   if (queued) await forgetFailed(item.clientId);

@@ -373,20 +373,20 @@ describe('api offline interception', () => {
 async function loadRealQueue() {
   vi.doUnmock('../offlineQueue');
   vi.resetModules();
-  const { api: realApi, configureApi, setAuthToken } = await import('../api');
+  const { api: realApi, configureApi, setAuthToken, clearAuthToken } = await import('../api');
   const queue = await import('../offlineQueue');
   const { useUIStore: ui } = await import('../../stores/uiStore');
   const { resetAllStores } = await import('../../stores/resetStores');
   configureApi({ authMode: 'bearer' });
   await queue.clearQueue();
   ui.setState({ offlineMode: false, pendingSync: 0, failedSync: [] });
-  return { api: realApi, setAuthToken, queue, ui, resetAllStores };
+  return { api: realApi, configureApi, setAuthToken, clearAuthToken, queue, ui, resetAllStores };
 }
 
 /** A fetch that records each request and lets a test hold one of them. */
 function recordingFetch() {
   const sent: { method: string; path: string; body: unknown; token: string | undefined }[] = [];
-  let release: ((r: Response) => void) | null = null;
+  let release: ((r: Response | Promise<Response>) => void) | null = null;
   let holdNext = false;
   const ok = () => okResponse({ data: { ok: true }, error: null });
   vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string; headers: Record<string, string> }) => {
@@ -408,6 +408,10 @@ function recordingFetch() {
     held: () => vi.waitFor(() => expect(release).not.toBeNull()),
     release: (r: Response = ok()) => {
       release!(r);
+      release = null;
+    },
+    timeOut: () => {
+      release!(Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })));
       release = null;
     },
   };
@@ -439,6 +443,46 @@ describe('sign-out while a drain is running (account isolation)', () => {
 
     expect(net.sent.map((r) => [r.path, r.token])).toEqual([['/ratings/s1', 'Bearer A']]);
     expect(ui.getState().failedSync).toEqual([]);
+  });
+
+  it.each(['a replay', 'a direct write'])('does not resend %s under the next account when its answer is a 401', async (kind) => {
+    const { api: realApi, configureApi, setAuthToken, clearAuthToken, queue, ui, resetAllStores } = await loadRealQueue();
+    const onUnauthorized = vi.fn(async () => true);
+    configureApi({ onUnauthorized });
+    const net = recordingFetch();
+    const write = () => realApi.put('/crews/c1/status', { status: 'a' }, { clientId: 'status-c1-a' });
+    setAuthToken('A');
+    if (kind === 'a replay') {
+      ui.setState({ offlineMode: true });
+      await write();
+      ui.setState({ offlineMode: false });
+    }
+    net.holdNext();
+    const request = kind === 'a replay' ? queue.drainQueue() : write().catch((e: unknown) => e);
+    await net.held();
+    clearAuthToken();
+    resetAllStores();
+    setAuthToken('B');
+    net.release({ ok: false, status: 401, statusText: 'Unauthorized', headers: { get: () => null }, json: async () => ({}) } as unknown as Response);
+    await request;
+    expect(net.sent.map((r) => r.token)).toEqual(['Bearer A']);
+    // The 401 is about A's session, so it must not refresh or end B's.
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('does not queue a direct write that times out after the next account signed in', async () => {
+    const { api: realApi, setAuthToken, clearAuthToken, queue, resetAllStores } = await loadRealQueue();
+    const net = recordingFetch();
+    setAuthToken('A');
+    net.holdNext();
+    const request = realApi.put('/crews/c1/status', { status: 'a' }, { clientId: 'status-c1-a' }).catch((e: unknown) => e);
+    await net.held();
+    clearAuthToken();
+    resetAllStores();
+    setAuthToken('B');
+    net.timeOut();
+    expect(await request).toMatchObject({ isNetworkError: true });
+    expect(await queue.readQueueRaw()).toEqual([]);
   });
 });
 
@@ -493,6 +537,33 @@ describe('an online write while an older one is still queued', () => {
     await direct;
     await vi.waitFor(async () => expect(await queue.readQueueRaw()).toEqual([]));
     expect(net.sent.map((r) => r.body)).toEqual([{ status: 'new' }, { status: 'newest' }]);
+  });
+
+  it.each([
+    ['the same thing', '/crews/c1/status', 'status-c1-me', 'status-c1-me'],
+    ['another note of the same profile, which carries the whole map', '/profiles/p1', 'note-p1-a', 'note-p1-b'],
+  ])('keeps a newer queued edit of %s when the older online write times out', async (_n, path, olderId, newerId) => {
+    const { api: realApi, net, ui, queue } = await setup();
+    net.holdNext();
+    const direct = realApi.put(path, { v: 'old' }, { clientId: olderId });
+    await net.held();
+    await tick();
+    ui.setState({ offlineMode: true });
+    await realApi.put(path, { v: 'newer' }, { clientId: newerId });
+    net.timeOut();
+    await direct;
+    expect((await queue.readQueueRaw()).map((q) => q.body)).toEqual([{ v: 'newer' }]);
+  });
+
+  it('still replaces an entry that was held from before when the online write times out', async () => {
+    const { api: realApi, net, hold, queue } = await setup();
+    await hold(() => realApi.put('/crews/c1/status', { status: 'old' }, { clientId: 'status-c1-me' }));
+    net.holdNext();
+    const direct = realApi.put('/crews/c1/status', { status: 'new' }, { clientId: 'status-c1-me' });
+    await net.held();
+    net.timeOut();
+    await direct;
+    expect((await queue.readQueueRaw()).map((q) => q.body)).toEqual([{ status: 'new' }]);
   });
 
   it('keeps a queued packing claim when another field of the item is written online', async () => {
@@ -576,6 +647,23 @@ describe('a newer write of something in the failed list', () => {
     ui.setState({ offlineMode: offline });
     await realApi.put(path, body, clientId ? { clientId } : {});
     expect(ui.getState().failedSync.map((f) => f.clientId)).toEqual(listed ? [failedId] : []);
+  });
+
+  it.each([
+    ['note', true],
+    ['note', false],
+    ['reminder', true],
+    ['reminder', false],
+  ] as const)('of a %s forgets the failed one of another set in the same profile only (queued: %s)', async (kind, offline) => {
+    const { api: realApi, queue, ui } = await loadRealQueue();
+    recordingFetch();
+    const other = kind === 'note' ? 'reminder' : 'note';
+    for (const [clientId, url] of [[`${kind}-p1-a`, '/profiles/p1'], [`${kind}-p2-a`, '/profiles/p2'], [`${other}-p1-a`, '/profiles/p1']] as const) {
+      queue.surfaceFailedSync({ clientId, label: 'x', method: 'PUT', url, body: { [`${clientId.split('-')[0]}s`]: { a: 1 } }, error: 'x', at: 1 });
+    }
+    ui.setState({ offlineMode: offline });
+    await realApi.put('/profiles/p1', { [`${kind}s`]: { a: 1, b: 2 } }, { clientId: `${kind}-p1-b` });
+    expect(ui.getState().failedSync.map((f) => f.clientId)).toEqual([`${kind}-p2-a`, `${other}-p1-a`]);
   });
 
   it('keeps the failed row when the web queue could not store the newer write', async () => {

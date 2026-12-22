@@ -47,6 +47,7 @@ import { ApiClientError as RealApiClientError } from '../apiError';
 import { useUIStore } from '../../stores/uiStore';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
 import { useCrewStore } from '../../stores/crewStore';
+import { resetAllStores } from '../../stores/resetStores';
 import { getStorage, configureStorage } from '../../platform/storage';
 
 const QUEUE_KEY = 'festie-offline-queue';
@@ -609,9 +610,62 @@ describe('offlineQueue', () => {
       // Try again on the old version would overwrite the newer edit, so it is not listed.
       expect(useUIStore.getState().failedSync).toHaveLength(0);
     });
+
+    it('is not undone by Try again on an older note, when the newer note carries the whole map', async () => {
+      const t = Date.now();
+      const note = (set: string, createdAt: number) => makeMutation({ clientId: `note-p1-${set}`, body: { notes: { [set]: 'x' } }, createdAt });
+      seed([note('a', t), note('b', t + 1)]);
+      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('bad', 400)).mockRejectedValueOnce(new ApiClientError('bad', 400));
+      await drainQueue();
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['note-p1-b']);
+    });
   });
 
   describe('the queue is cleared or an entry dismissed during a drain', () => {
+    it.each([
+      ['a 409', () => Promise.reject(new ApiClientError('Conflict', 409))],
+      ['a success', () => Promise.resolve({ id: 'real1' })],
+    ])('records and reconciles nothing when the sign-out lands while %s is being written to storage', async (_n, answer) => {
+      const original = getStorage();
+      let signOut = false;
+      configureStorage({
+        getItem: (k) => original.getItem(k),
+        setItem: (k, v) => {
+          if (signOut && k === QUEUE_KEY) {
+            signOut = false;
+            resetAllStores();
+          }
+          return original.setItem(k, v);
+        },
+        removeItem: (k) => original.removeItem(k),
+      });
+      const reconcile = vi.fn();
+      registerCreateReconciler(reconcile);
+      try {
+        seed([makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/polls' })]);
+        vi.mocked(api.post).mockImplementationOnce(() => {
+          signOut = true;
+          return answer() as never;
+        });
+        await drainQueue();
+        await flush();
+        expect(signOut).toBe(false);
+        expect(reconcile).not.toHaveBeenCalled();
+        expect(useUIStore.getState().failedSync).toEqual([]);
+        expect(getStorage().getItem(FAILED_KEY)).toBeNull();
+      } finally {
+        registerCreateReconciler(null);
+        configureStorage(original);
+      }
+    });
+
+    it('keeps no copy of a failure that was still being saved at sign-out', async () => {
+      surfaceFailedSync({ clientId: 'a', label: 'x', method: 'PUT', url: '/profiles/p1', body: { notes: {} }, error: 'x', at: 1 });
+      resetAllStores();
+      await flush();
+      expect(getStorage().getItem(FAILED_KEY)).toBeNull();
+    });
+
     async function drainTwoAndHoldTheFirst() {
       const t = Date.now();
       seed([makeMutation({ clientId: 'a', createdAt: t }), makeMutation({ clientId: 'b', url: '/profiles/p2', createdAt: t + 1 })]);

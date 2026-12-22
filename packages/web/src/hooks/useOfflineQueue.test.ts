@@ -33,6 +33,7 @@ const ui = vi.hoisted(() => {
 vi.mock('@festie/shared/stores/uiStore', () => {
   const useUIStore = (selector: (s: typeof ui) => unknown) => selector(ui);
   useUIStore.getState = () => ui;
+  useUIStore.setState = (patch: Partial<typeof ui>) => void Object.assign(ui, patch);
   useUIStore.subscribe = () => () => {};
   return { useUIStore };
 });
@@ -750,6 +751,43 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       expect(ui.failedSync.map((f) => f.clientId)).toEqual(['rate-s1']);
     });
 
+    // What authStore.logout() does once the server answered: end the session, then reset every store.
+    const signOut = async (wipe: () => Promise<void>) => {
+      const { resetAllStores } = await import('@festie/shared/stores/resetStores');
+      await signIn(null);
+      const wiping = wipe();
+      resetAllStores();
+      await wiping;
+    };
+
+    it.each([401, 409])('keeps nothing of a write that gets a %i after an explicit sign-out', async (answer) => {
+      const { apiFn } = await drainWhile(signOut, answer);
+      expect(apiFn).toHaveBeenCalledTimes(1);
+      expect(ui.failedSync).toEqual([]);
+      expect(localStorage.getItem(FAILED_KEY)).toBeNull();
+    });
+
+    it('keeps nothing of a refused write when the sign-out lands before it is listed', async () => {
+      const { queue, clearOfflineQueue: wipe } = await mountQueue(backend);
+      const { resetAllStores } = await import('@festie/shared/stores/resetStores');
+      await signIn(null);
+      const refused = new Error('Conflict');
+      // The drain reads the status after its first session check, so this is the gap before it lists the write.
+      Object.defineProperty(refused, 'status', {
+        get: () => {
+          void wipe();
+          resetAllStores();
+          return 409;
+        },
+      });
+      await act(async () => {
+        await queue().queueMutation(rate('s1'));
+        await queue().processQueue(vi.fn().mockRejectedValue(refused));
+      });
+      expect(ui.failedSync).toEqual([]);
+      expect(localStorage.getItem(FAILED_KEY)).toBeNull();
+    });
+
     it('sends the current version of an entry that was edited while it waited its turn', async () => {
       const { apiFn, stored } = await drainWhile(async (_wipe, queue) => {
         await queue.queueMutation({ ...rate('s2'), idempotencyKey: 'k-new', body: { rating: 4 } });
@@ -824,6 +862,33 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect([refused, queued]).toEqual([null, 'other']);
     expect(stored().map((m) => m.idempotencyKey)).toEqual(['key-new', 'key-old']);
     expect(stored()[1]).not.toHaveProperty('onlyIfAbsent');
+  });
+
+  it('does not put a write that was sent earlier over an edit queued since, but replaces an older entry', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    let results: (string | null)[] = [];
+    await act(async () => {
+      const note = (set: string) => ({ ...status(set), clientId: `note-p1-${set}`, url: '/profiles/p1' });
+      await queue().queueMutation(status('one'));
+      await queue().queueMutation(note('b'));
+      results = [
+        await queue().queueMutation({ ...status('late'), startedAt: Date.now() - 1000 }),
+        await queue().queueMutation({ ...note('a'), startedAt: Date.now() - 1000 }),
+        await queue().queueMutation({ ...status('two'), startedAt: Date.now() + 1000 }),
+      ];
+    });
+    expect(results).toEqual([null, null, 'status-me']);
+    expect(stored().map((m) => m.idempotencyKey)).toEqual(['key-b', 'key-two']);
+    expect(stored()[1]).not.toHaveProperty('startedAt');
+  });
+
+  it('does not list an older note that failed while a newer one, which carries the whole map, is queued', async () => {
+    const { queue } = await mountQueue(backend);
+    await act(async () => {
+      for (const set of ['a', 'b']) await queue().queueMutation({ ...status(set), clientId: `note-p1-${set}`, url: '/profiles/p1' });
+      await queue().processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('bad'), { status: 400 })));
+    });
+    expect(ui.failedSync.map((f) => f.clientId)).toEqual(['note-p1-b']);
   });
 
   it.each([
@@ -968,6 +1033,23 @@ describe('useOfflineQueue — cross-tab drain lock', () => {
     expect(queue).toHaveLength(1);
     expect(queue[0].clientId).toBe('after-corrupt');
     localStorage.removeItem('festie-offline-queue-corrupt');
+  });
+
+  it('keeps the Idempotency-Key of a sent write that no storage accepted, so Try again cannot create it twice', async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await act(async () => {
+        await result.current.queueMutation({ clientId: 'e1', idempotencyKey: 'key-sent', maybeSent: true, type: 'api', url: '/crews/abc/expenses', method: 'POST', body: {} });
+      });
+    } finally {
+      setItem.mockRestore();
+      error.mockRestore();
+    }
+    expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'e1', idempotencyKey: 'key-sent', maybeSent: true })]);
   });
 
   it('swaps a parent clientId inside a queued child body too, not only its URL', async () => {
