@@ -2,7 +2,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 // The suite runs in vmThreads: each file gets a fresh vm context inside a shared worker, which skips
 // the per-file module re-import of the default forks pool (about 3x faster).
-// This file requires metro.config.js, which calls Node module internals a vm context lacks, so it keeps forks.
+// metro-bundle-trim requires metro.config.js, which calls Node module internals a vm context lacks, so it keeps forks.
 const forksTests = ['__tests__/metro-bundle-trim.test.ts'];
 
 // Mobile unit tests run ONLY pure, framework-free modules (no React Native
