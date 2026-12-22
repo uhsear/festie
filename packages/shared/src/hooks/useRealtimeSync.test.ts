@@ -6,7 +6,12 @@ import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useModerationStore } from '../stores/moderationStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from '../stores/notificationPrefsStore';
+import { useLiveLocationStore } from '../stores/liveLocationStore';
+import { createStoreSink } from '../realtime/crewRealtimeSink';
 import type { Socket } from '../services/socket';
+import { useCrewRealtime } from './useCrewRealtime';
+import { useLiveLocationCrewSync } from './useDayOf';
+import { useLiveShareSession } from './useLiveShareSession';
 import { useRealtimeStoreSync } from './useRealtimeSync';
 import { api } from '../services/api';
 
@@ -443,6 +448,37 @@ describe('useRealtimeStoreSync: backfill and teardown', () => {
     expect(socket.off).toHaveBeenCalledTimes(socket.on.mock.calls.length);
     act(() => void vi.advanceTimersByTime(1000));
     expect(loadProfiles).not.toHaveBeenCalled();
+  });
+});
+
+// The app-wide hooks a mobile crew switch relies on, now that it no longer replaces the socket.
+describe('crew switch on a kept socket', () => {
+  it('stops sharing to the old crew, swaps the crew room and rescopes the live-location store', () => {
+    useLiveLocationStore.getState().reset();
+    useLiveLocationStore.setState({ loadActiveSos: vi.fn().mockResolvedValue(undefined) });
+    socket.connected = true;
+    const s = socket as unknown as Socket;
+    const getActiveCrewId = () => useCrewStore.getState().activeCrew?.id ?? null;
+    const sink = createStoreSink(useCrewStore, useLiveLocationStore);
+    const stopWatching = vi.fn();
+    const watchPosition = () => stopWatching;
+    renderHook(() => {
+      useLiveShareSession({ socket: s, watchPosition });
+      useLiveLocationCrewSync();
+      useCrewRealtime({ socket: s, getActiveCrewId, sink, joinRoom: true });
+    });
+    act(() => useLiveLocationStore.getState().beginShare('c1', new Date(Date.now() + 600_000).toISOString(), false));
+    expect(useLiveLocationStore.getState().sharingCrewId).toBe('c1');
+    socket.emit.mockClear();
+
+    act(() => useCrewStore.setState({ activeCrew: { id: 'c2' } } as never));
+
+    expect(socket.emit).toHaveBeenCalledWith('location:stop', { _v: 1, crewId: 'c1' });
+    expect(socket.emit).toHaveBeenCalledWith('leave:crew', { _v: 1, crewId: 'c1' });
+    expect(socket.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c2', profileDelta: true }, expect.any(Function));
+    expect(socket.emit).not.toHaveBeenCalledWith('location:share', expect.anything(), expect.anything());
+    expect(stopWatching).toHaveBeenCalledTimes(1);
+    expect(useLiveLocationStore.getState()).toMatchObject({ crewId: 'c2', sharingCrewId: null, shareIntent: null });
   });
 });
 

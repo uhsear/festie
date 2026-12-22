@@ -49,10 +49,6 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
 
   const userToken = useAuthStore((s) => s.userToken);
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
-  // Active crew drives which crew:* room we join; re-run the effect on change
-  // so we leave the old room and join the new one (crew sub-feature events are
-  // scoped to the `crew:${crewId}` room server-side).
-  const activeCrewId = useCrewStore((s) => s.activeCrew?.id ?? null);
   const connected = useUIStore((s) => s.connected);
   const setConnected = useUIStore((s) => s.setConnected);
 
@@ -64,9 +60,9 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
   // each payload through the pure router + crew guards, and (joinRoom) owns the
   // join/leave:crew emits. Mobile keeps only what the shared hook does NOT own:
   // socket construction/teardown, AppState lifecycle, join/leave:festival,
-  // presence, picks/profiles/festival reloads, and the liveLocationStore crew
-  // scoping in the effect below (setActiveCrew) — the sole reset of peer/SOS
-  // state on a crew switch, which neither the shared hook nor the sink performs.
+  // presence and picks/profiles/festival reloads. A crew switch keeps the socket:
+  // the shared hook swaps the crew room, and useLiveLocationCrewSync (root
+  // SosBanner) resets the peer, SOS and sharing state.
   const liveSocket = useLiveSocket();
   const getActiveCrewId = useCallback(() => useCrewStore.getState().activeCrew?.id ?? null, []);
   // crew:activity reloads the feed only while it is open. The feed fetches when it opens, so
@@ -95,9 +91,8 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
 
   // ── Socket connection lifecycle ─────────────────────────────────────────
   useEffect(() => {
-    // Keep the ephemeral live-location store scoped to the active crew so peer/
-    // SOS guards (and the publisher) target the right crew. A crew change resets
-    // peers + SOS + any in-flight sharing (no silent cross-crew bleed).
+    // Scope the ephemeral live-location store before the socket exists, so its first
+    // peer/SOS events meet the right crew guard. useLiveLocationCrewSync owns later changes.
     useLiveLocationStore.getState().setActiveCrew(useCrewStore.getState().activeCrew?.id ?? null);
 
     // Don't connect without auth or a selected festival.
@@ -178,7 +173,7 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
       socketRef.current = null;
       setLiveSocket(null);
     };
-  }, [userToken, currentFestivalId, activeCrewId, setConnected, backfill]);
+  }, [userToken, currentFestivalId, setConnected, backfill]);
 
   return { connected };
 }
