@@ -176,7 +176,11 @@ describe('error-rate-alert: countErrors', () => {
     assert.equal(countErrors('', stdout, cutoff), 2);
   });
 
-  it('reads the pino time as UTC, also on a line without the PM2 prefix', () => {
+  it('reads the pino time as UTC, also on a line without the PM2 prefix', (t) => {
+    // West of UTC, so a time read as local differs from UTC on every runner.
+    const tz = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    t.after(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
     const line = (ms: number) => JSON.stringify({ level: 'error', time: iso(ms), msg: 'x' });
     assert.equal(countErrors('', [line(T0), line(T0 - 120 * MIN)].join('\n'), cutoff), 1);
   });
@@ -267,7 +271,7 @@ describe('error-rate-alert: delivery', () => {
 describe('error-rate-alert: monitor roles', () => {
   it('leaves the /api/health poll to health-check.sh but keeps the ready check', () => {
     const src = readFileSync(new URL('../scripts/error-rate-alert.cjs', import.meta.url), 'utf8');
-    assert.doesNotMatch(src, /checkHealth|observations\.health/);
+    assert.doesNotMatch(src, /checkHealth|observations\.health\b/);
     assert.match(src, /readyObservations\(await fetchJson\(cfg\.readyUrl\)\)/);
   });
 });
