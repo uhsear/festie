@@ -15,6 +15,8 @@ test('home page renders the app shell without page errors', async ({ page }) => 
   page.on('pageerror', (err) => errors.push(err.message));
   const res = await page.goto('/');
   expect(res?.status()).toBe(200);
+  // index.html ships the boot shell inside #root; it goes away only when React mounts.
+  await expect(page.locator('#root .boot-shell')).toHaveCount(0);
   await expect(page.locator('#root')).not.toBeEmpty();
   expect(errors).toEqual([]);
 });

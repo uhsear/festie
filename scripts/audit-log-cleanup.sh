@@ -58,7 +58,8 @@ fi
 # Batched delete: bounded work per transaction, keeps bloat & lock time sane.
 TOTAL_DELETED=0
 for ((i = 1; i <= MAX_BATCHES; i++)); do
-  DEL=$(psql -X -A -t -c "
+  # -q drops the "DELETE n" tag, which would count as one more row.
+  DEL=$(psql -X -q -A -t -c "
     WITH victims AS (
       SELECT ctid
         FROM audit_log

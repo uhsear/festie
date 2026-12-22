@@ -8,6 +8,7 @@
  * /api/health: scripts/health-check.sh is meant to own liveness, so a dead process
  * alerts once. That script is not on the live crontab yet (see scripts/backup-cron.example).
  * Sends alerts via a webhook URL (Slack, Discord, ntfy, or any HTTP endpoint).
+ * An alert the webhook did not accept exits 1 and is sent again at the next poll that still fails.
  *
  * Usage:
  *   Check every 5 minutes via cron:
@@ -75,6 +76,8 @@ function ntfyUrlFromTopicFile() {
 
 const LOG_DIR = path.join(__dirname, '..', 'logs');
 const STATE_FILE = path.join(LOG_DIR, '.alert-state.json');
+const LOG_TAIL_BYTES = 10 * 1024 * 1024;
+const WEBHOOK_TIMEOUT_MS = 5000;
 const DISK_MIN_FREE = 0.1;
 // Alert kinds that must fail this many polls in a row before they page.
 const CONFIRM_POLLS = { ready: 2, redis: 2 };
@@ -82,7 +85,8 @@ const CONFIRM_POLLS = { ready: 2, redis: 2 };
 // ── State (persisted between runs) ──
 // lastAlertAt is per alert kind. Older state files stored one number; it is dropped.
 function normalizeState(raw) {
-  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  // Copies, so advance() leaves the previous state intact for main() to restore from.
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? { ...v } : {});
   return {
     lastAlertAt: obj(raw?.lastAlertAt),
     active: obj(raw?.active),
@@ -147,13 +151,14 @@ function diskObservations({ freeRatio, probeError }) {
  * Applies one poll to the persisted state.
  * observations: { kind: { bad, msg } }. Kinds in CONFIRM_POLLS need that many bad polls in a row.
  * A kind whose bad is undefined has no verdict this poll: its strikes and active flag stay as they were.
- * Returns { state, alerts, recoveries, suppressed }.
+ * Returns { state, alerts, alertedKinds, recoveries, suppressed }.
  * A kind alerts at most once per cooldownMs while it stays active. A "recovered" notice follows only an alert
  * that was sent, and it clears the cooldown so the first failure after a recovery always pages.
  */
 function advance(prevState, observations, now, cooldownMs) {
   const state = normalizeState(prevState);
   const alerts = [];
+  const alertedKinds = [];
   const recoveries = [];
   let suppressed = 0;
 
@@ -163,6 +168,7 @@ function advance(prevState, observations, now, cooldownMs) {
     if (bad && state.strikes[kind] >= (CONFIRM_POLLS[kind] || 1)) {
       if (now - (state.lastAlertAt[kind] || 0) > cooldownMs) {
         alerts.push(msg);
+        alertedKinds.push(kind);
         state.lastAlertAt[kind] = now;
         state.active[kind] = true;
       } else {
@@ -174,28 +180,56 @@ function advance(prevState, observations, now, cooldownMs) {
       delete state.lastAlertAt[kind];
     }
   }
-  return { state, alerts, recoveries, suppressed };
+  return { state, alerts, alertedKinds, recoveries, suppressed };
 }
 
 // ── Error Log Analysis ──
-function countRecentErrors(windowMinutes = 5) {
-  const errorLogPath = path.join(LOG_DIR, 'pm2-error.log');
-  if (!fs.existsSync(errorLogPath)) return 0;
-
-  const cutoff = Date.now() - windowMinutes * 60_000;
-  const content = fs.readFileSync(errorLogPath, 'utf8');
-  const lines = content.split('\n').filter(Boolean);
-
-  let errorCount = 0;
-  for (const line of lines) {
+/**
+ * Counts errors newer than cutoff: every timestamped stderr line, plus the pino error and fatal
+ * lines on stdout, which is where the app logger writes. One failed request can log several
+ * error lines, so lines that share a reqId count once.
+ */
+function countErrors(stderr, stdout, cutoff) {
+  let count = 0;
+  for (const line of stderr.split('\n')) {
     // PM2 error logs have timestamps like "2026-03-18T16:47:56:"
     const tsMatch = line.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})/);
-    if (tsMatch) {
-      const ts = new Date(tsMatch[1]).getTime();
-      if (ts > cutoff) errorCount++;
-    }
+    if (tsMatch && new Date(tsMatch[1]).getTime() > cutoff) count++;
   }
-  return errorCount;
+
+  const failedRequests = new Set();
+  for (const line of stdout.split('\n')) {
+    if (!/"level":"(error|fatal)"/.test(line)) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line.slice(line.indexOf('{')));
+    } catch {
+      continue; // The tail read can cut the first line.
+    }
+    // pino's own time is UTC; the PM2 prefix before it is local time.
+    if (!(Date.parse(entry.time) > cutoff)) continue;
+    if (entry.reqId) failedRequests.add(entry.reqId);
+    else count++;
+  }
+  return count + failedRequests.size;
+}
+
+function readLogTail(name) {
+  const file = path.join(LOG_DIR, name);
+  if (!fs.existsSync(file)) return '';
+  const fd = fs.openSync(file, 'r');
+  try {
+    const { size } = fs.fstatSync(fd);
+    const buffer = Buffer.alloc(Math.min(size, LOG_TAIL_BYTES));
+    const bytesRead = fs.readSync(fd, buffer, 0, buffer.length, size - buffer.length);
+    return buffer.toString('utf8', 0, bytesRead);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function countRecentErrors(windowMinutes = 5) {
+  return countErrors(readLogTail('pm2-error.log'), readLogTail('pm2-out.log'), Date.now() - windowMinutes * 60_000);
 }
 
 // ── PM2 Process Check ──
@@ -234,13 +268,14 @@ function checkDisk(backupDir) {
 }
 
 // ── Alert Sender ──
+// Resolves to false when a configured webhook did not accept the message.
 function sendAlert(message, webhookUrl, title = '🚨 Festie Alert') {
   const timestamp = new Date().toISOString();
   console.log(`[ALERT ${timestamp}] ${message}`);
 
   if (!webhookUrl) {
     console.log('[ALERT] No ALERT_WEBHOOK_URL or ~/.config/festie-ntfy-topic configured — logging only');
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   const payload = JSON.stringify({ text: `${title}\n${message}` });
@@ -248,11 +283,14 @@ function sendAlert(message, webhookUrl, title = '🚨 Festie Alert') {
   const mod = url.protocol === 'https:' ? https : http;
 
   return new Promise((resolve) => {
-    const req = mod.request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 5000 }, (res) => {
+    const req = mod.request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: WEBHOOK_TIMEOUT_MS }, (res) => {
       res.resume();
-      resolve();
+      const accepted = res.statusCode >= 200 && res.statusCode < 300;
+      if (!accepted) console.error(`[ALERT] webhook rejected the message: HTTP ${res.statusCode}`);
+      resolve(accepted);
     });
-    req.on('error', (err) => { console.error('[ALERT] webhook failed:', err.message); resolve(); });
+    req.on('timeout', () => req.destroy(new Error(`no response within ${WEBHOOK_TIMEOUT_MS} ms`)));
+    req.on('error', (err) => { console.error('[ALERT] webhook failed:', err.message); resolve(false); });
     req.write(payload);
     req.end();
   });
@@ -271,7 +309,7 @@ async function main() {
   const errorCount = countRecentErrors(5);
   observations.errors = {
     bad: errorCount >= cfg.threshold,
-    msg: `${errorCount} errors in PM2 error log (last 5 minutes, threshold: ${cfg.threshold})`,
+    msg: `${errorCount} errors in the PM2 logs (last 5 minutes, threshold: ${cfg.threshold})`,
   };
 
   // 3. PM2 process health
@@ -289,9 +327,16 @@ async function main() {
   Object.assign(observations, diskObservations(checkDisk(cfg.backupDir)));
 
   // 5. Decide what to send
-  const { state: next, alerts, recoveries, suppressed } = advance(state, observations, Date.now(), cfg.cooldownMin * 60_000);
-  if (alerts.length > 0) await sendAlert(alerts.join('\n'), cfg.webhookUrl);
-  if (recoveries.length > 0) await sendAlert(recoveries.join('\n'), cfg.webhookUrl, '✅ Festie Recovered');
+  const { state: next, alerts, alertedKinds, recoveries, suppressed } = advance(state, observations, Date.now(), cfg.cooldownMin * 60_000);
+  if (alerts.length > 0 && !(await sendAlert(alerts.join('\n'), cfg.webhookUrl))) {
+    // Exit 1 withholds the dead-man ping. The previous values make the next poll send the alert again.
+    process.exitCode = 1;
+    for (const kind of alertedKinds) {
+      next.lastAlertAt[kind] = state.lastAlertAt[kind];
+      next.active[kind] = state.active[kind];
+    }
+  }
+  if (recoveries.length > 0 && !(await sendAlert(recoveries.join('\n'), cfg.webhookUrl, '✅ Festie Recovered'))) process.exitCode = 1;
   if (suppressed > 0) console.log(`[SUPPRESSED] ${suppressed} alert(s) within cooldown window`);
   if (Object.values(observations).every((o) => !o.bad)) {
     const pm2Line = pm2 ? `${pm2.online}/${pm2.total} online, Mem: ${pm2.avgMemoryMB}MB avg` : 'unknown';
@@ -302,7 +347,7 @@ async function main() {
   saveState(next);
 }
 
-module.exports = { advance, readyObservations, diskObservations, normalizeState };
+module.exports = { advance, countErrors, readyObservations, diskObservations, normalizeState, sendAlert };
 
 if (require.main === module) {
   main().catch((err) => {
