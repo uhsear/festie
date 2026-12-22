@@ -92,3 +92,16 @@ export function resolvePushTarget(data: Record<string, unknown> | undefined): Pu
   const festivalId = typeof data.festivalId === 'string' ? validId(data.festivalId) : null;
   return festivalId ? { kind: 'festival', festivalId } : null;
 }
+
+// Wrap and rate open by their own festival param, and privacy has no festival.
+const OWN_FESTIVAL_SCREENS: readonly PushScreen[] = ['wrap', 'rate', 'privacy'];
+
+/**
+ * The festival to select before the target opens, or null to leave the selection alone.
+ * A screen link such as /map names no festival, so the payload says which one it is about.
+ */
+export function pushTargetFestivalId(target: PushTarget, data: Record<string, unknown> | undefined): string | null {
+  if (target.kind === 'festival') return target.festivalId;
+  if (target.kind !== 'screen' || OWN_FESTIVAL_SCREENS.includes(target.screen)) return null;
+  return typeof data?.festivalId === 'string' ? validId(data.festivalId) : null;
+}

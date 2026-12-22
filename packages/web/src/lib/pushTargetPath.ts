@@ -1,6 +1,6 @@
 import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import type { InboxItem } from '@festie/shared/stores/inboxStore';
-import { resolvePushTarget, type PushTarget } from '@festie/shared/utils/pushTarget';
+import { pushTargetFestivalId, resolvePushTarget, type PushTarget } from '@festie/shared/utils/pushTarget';
 
 interface PushTargetPath {
   to: string;
@@ -65,11 +65,14 @@ export function openInboxItem(item: InboxItem, navigate: Navigate): void {
   const target = resolvePushTarget(item.data);
   if (!target) return;
 
-  if (target.kind === 'festival') {
+  const festivalId = pushTargetFestivalId(target, item.data);
+  const store = useFestivalStore.getState();
+  // The id moves before the data loads, so the festival is open only when both match.
+  const alreadyOpen = store.currentFestivalId === festivalId && store.currentFestival?.id === festivalId;
+  if (festivalId && !alreadyOpen) {
     (async () => {
-      const store = useFestivalStore.getState();
       if (!store.festivals?.length) await store.loadFestivals();
-      await useFestivalStore.getState().selectFestival(target.festivalId);
+      await useFestivalStore.getState().selectFestival(festivalId);
     })().catch((e: unknown) => console.warn('Could not open the festival from the inbox', e));
   }
 

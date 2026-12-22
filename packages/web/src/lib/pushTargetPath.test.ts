@@ -6,10 +6,14 @@ const selectFestival = vi.fn().mockResolvedValue(undefined);
 const loadFestivals = vi.fn().mockResolvedValue(undefined);
 let activeCrewId: string | null = 'c1';
 const festivals: unknown[] = [];
+let currentFestivalId: string | null = null;
+let currentFestival: { id: string } | null = null;
 
 vi.mock('@festie/shared/stores', () => ({
   useCrewStore: { getState: () => ({ activeCrew: activeCrewId ? { id: activeCrewId } : null, selectCrew }) },
-  useFestivalStore: { getState: () => ({ festivals, loadFestivals, selectFestival }) },
+  useFestivalStore: {
+    getState: () => ({ festivals, loadFestivals, selectFestival, currentFestivalId, currentFestival }),
+  },
 }));
 
 import { pushTargetPath, openInboxItem, inboxItemHasTarget } from './pushTargetPath';
@@ -54,6 +58,8 @@ describe('openInboxItem', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     activeCrewId = 'c1';
+    currentFestivalId = null;
+    currentFestival = null;
   });
 
   it('navigates to a set', () => {
@@ -90,6 +96,43 @@ describe('openInboxItem', () => {
     await vi.waitFor(() => expect(selectFestival).toHaveBeenCalledWith('f1'));
     expect(loadFestivals).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith({ to: '/' });
+  });
+
+  it.each(['/map', '/picks', '/timeline', '/festival-mode'])('selects the other festival a %s link is about', async (path) => {
+    currentFestivalId = 'f1';
+    currentFestival = { id: 'f1' };
+    const navigate = vi.fn();
+    openInboxItem(item({ data: { festivalId: 'f2', deepLink: `https://festie.us${path}` } }), navigate);
+    await vi.waitFor(() => expect(selectFestival).toHaveBeenCalledWith('f2'));
+    expect(navigate).toHaveBeenCalledWith({ to: path });
+  });
+
+  it.each([undefined, 'https://festie.us/map'])('does not refetch the festival that is already open (%s)', async (deepLink) => {
+    currentFestivalId = 'f1';
+    currentFestival = { id: 'f1' };
+    const navigate = vi.fn();
+    openInboxItem(item({ data: { festivalId: 'f1', deepLink } }), navigate);
+    await Promise.resolve();
+    expect(loadFestivals).not.toHaveBeenCalled();
+    expect(selectFestival).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is chosen but not loaded', 'f2', null],
+    ['is still loaded while another one opens', 'f3', { id: 'f2' }],
+  ])('selects the festival when it %s', async (_case, id, loaded) => {
+    currentFestivalId = id;
+    currentFestival = loaded;
+    openInboxItem(item({ data: { festivalId: 'f2', deepLink: 'https://festie.us/map' } }), vi.fn());
+    await vi.waitFor(() => expect(selectFestival).toHaveBeenCalledWith('f2'));
+  });
+
+  it.each(['/wrap?festival=f2', '/rate?festival=f2'])('leaves the open festival alone for %s', async (path) => {
+    openInboxItem(item({ data: { festivalId: 'f2', deepLink: `https://festie.us${path}` } }), vi.fn());
+    await Promise.resolve();
+    expect(loadFestivals).not.toHaveBeenCalled();
+    expect(selectFestival).not.toHaveBeenCalled();
   });
 });
 
