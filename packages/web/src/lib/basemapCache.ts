@@ -3,7 +3,7 @@
 // rangeRequests rule serves it offline. Readiness is read from the cache on
 // every call, never remembered, because the browser can evict it.
 import { OFFLINE_MAP_CACHE } from '@festie/shared/pwa/runtimeCaching';
-import { createBasemapEnsurer, headContentLength } from '@festie/shared/utils';
+import { createBasemapEnsurer, displayContentLength, headContentLength } from '@festie/shared/utils';
 
 type EnsureResult = { ok: true } | { ok: false; reason: 'quota' | 'network'; bytes: number | null; freeBytes?: number | null };
 
@@ -25,6 +25,7 @@ export async function basemapCacheInfo(url: string): Promise<{ cached: boolean; 
 }
 
 export const basemapSize = headContentLength;
+export const basemapDisplaySize = displayContentLength;
 
 /** Counts the bytes of a response body as the cache reads it, so the card can show a percentage. */
 function withProgress(res: Response, total: number | null, report: (fraction: number) => void): Response {

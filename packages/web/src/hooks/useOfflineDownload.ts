@@ -7,8 +7,8 @@ import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { buildOfflineSteps, summarizeOffline, festivalPhase, hasOfflineBasemap, extractSiteplan } from '@festie/shared/utils';
 import {
   basemapCacheInfo,
+  basemapDisplaySize,
   basemapProgress,
-  basemapSize,
   basemapSupported,
   ensureBasemapCached,
   removeBasemap,
@@ -47,7 +47,7 @@ export function useOfflineDownload(festivalId: string) {
         );
       });
     read();
-    void basemapSize(mapUrl).then((n) => {
+    void basemapDisplaySize(mapUrl).then((n) => {
       if (live) setMapBytes(n);
     });
     const unsubscribe = subscribeBasemapCache(() => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createBasemapEnsurer, headContentLength } from './basemapCache';
+import { createBasemapEnsurer, displayContentLength, headContentLength } from './basemapCache';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -18,6 +18,27 @@ describe('headContentLength', () => {
     expect(await headContentLength('u')).toBeNull();
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
     expect(await headContentLength('u')).toBeNull();
+  });
+});
+
+describe('displayContentLength', () => {
+  const sized = () => vi.fn(async () => new Response(null, { headers: { 'content-length': '5000' } }));
+
+  it('sends one HEAD for concurrent and later calls', async () => {
+    const fetchMock = sized();
+    vi.stubGlobal('fetch', fetchMock);
+    const url = 'https://x/once.pmtiles';
+    expect(await Promise.all([displayContentLength(url), displayContentLength(url)])).toEqual([5000, 5000]);
+    expect(await displayContentLength(url)).toBe(5000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after a null result', async () => {
+    const url = 'https://x/retry.pmtiles';
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
+    expect(await displayContentLength(url)).toBeNull();
+    vi.stubGlobal('fetch', sized());
+    expect(await displayContentLength(url)).toBe(5000);
   });
 });
 

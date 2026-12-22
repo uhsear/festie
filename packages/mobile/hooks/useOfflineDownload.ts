@@ -9,7 +9,7 @@ import {
   festivalPhase,
   hasOfflineBasemap,
   extractSiteplan,
-  headContentLength,
+  displayContentLength,
 } from '@festie/shared/utils';
 import { prefetchSmallImage } from '../lib/spotifyImage';
 import { forgetMapOutcome, getMapOutcome, setMapOutcome, subscribeMapOutcome, type MapOutcome } from '../lib/offlineMapOutcome';
@@ -169,7 +169,7 @@ export function useOfflineDownload(festivalId: string) {
   useEffect(() => {
     if (!mapUrl) return;
     let live = true;
-    void headContentLength(mapUrl).then((bytes) => {
+    void displayContentLength(mapUrl).then((bytes) => {
       if (live) setMapBytes(bytes);
     });
     return () => {
