@@ -685,6 +685,39 @@ describe('planLineupImport: artist matching', () => {
     assert.deepEqual(p.rows[0]!.changes, ['Artist Nina Kraviz linked to artist ar-uk']);
   });
 
+  const INSTA = 'https://www.instagram.com/alok';
+  const KEPT = "Kept the artist's Spotify link. An empty cell does not clear the link of an artist that Festie knows.";
+
+  it('keeps the links of a known artist when their cells are empty, and says so on the row', () => {
+    const artists = lookup([ref('ar-1', 'Alok', '', { links: { spotify: SPOTIFY_22 } })]);
+    const known = { name: 'Alok', id: 'ar-1', links: { spotify: SPOTIFY_22 } };
+    const f = withSets([{ day: 0, set: { ...alpha, artist: 'Alok', artists: [known], linkUrl: SPOTIFY_22 } }]);
+    const announced = festival({ lineup: [{ id: 'lu-1', artists: [known], displayName: null, tier: null, dayDate: null, status: 'announced', announcedAt: '2026-01-01', linkedSetIds: [] }] });
+    const cleared = { artist: 'Alok', spotify: '', instagram: '' };
+    for (const [fields, fest] of [[{ ...cleared, day: 'Friday' }, f], [cleared, announced]] as const) {
+      // The second pass has no lookup: the stored copy of the links decides.
+      for (const extra of [{ artists }, {}]) {
+        const { plan: p, writes } = plan([row(1, fields)], { updateExisting: true }, fest, extra);
+        assert.equal(p.rows[0]!.status, 'unchanged');
+        assert.deepEqual(p.rows[0]!.changes, []);
+        assert.deepEqual(p.rows[0]!.warnings, [KEPT]);
+        assert.equal(writes.updates.length + writes.announced.updates.length, 0);
+      }
+    }
+    const fresh = plan([row(1, { ...cleared, day: 'Friday', stage: 'Forest' })], {}, festival(), { artists });
+    assert.equal(fresh.writes.inserts[0]!.linkUrl, SPOTIFY_22);
+    assert.deepEqual(fresh.plan.rows[0]!.warnings, [KEPT]);
+  });
+
+  it('fills an empty platform of a known artist, and clears a stored link the artist no longer has', () => {
+    const artists = lookup([ref('ar-1', 'Alok')]);
+    const f = withSets([{ day: 0, set: { ...alpha, artist: 'Alok', artists: [{ name: 'Alok', id: 'ar-1', links: { spotify: SPOTIFY_22 } }], linkUrl: SPOTIFY_22 } }]);
+    const { plan: p, writes } = plan([row(1, { artist: 'Alok', day: 'Friday', spotify: '', instagram: INSTA })], { updateExisting: true }, f, { artists });
+    assert.deepEqual(p.rows[0]!.changes, [`Spotify link ${SPOTIFY_22} → none`, `Instagram link none → ${INSTA}`]);
+    assert.deepEqual(p.rows[0]!.warnings, []);
+    assert.deepEqual(writes.updates[0]!.after.artists[0]!.links, { instagram: INSTA });
+  });
+
   it('lists the name keys and ids a lookup needs', () => {
     const { keys, ids } = artistLookupKeys(festival(), [
       row(1, { artist: 'Zed’s Dead vs Kai', artistId: 'ar-1|ar-2' }),
@@ -1036,5 +1069,97 @@ describe('lineup CSV round trip with announced acts', () => {
     f.stages = [f.stages[0]!];
     const { plan: p } = plan([row(2, { artist: 'Walk-in', day: 'Friday' })], {}, f);
     assert.equal(p.counts.new, 1);
+  });
+
+  const solo = (id: string, name: string, extra: any = {}) => ({ ...alpha, id, artist: name, artists: [{ name, links: {} }], linkUrl: null, ...extra });
+
+  it('keeps each set and announced act on its own day when two days share a label', () => {
+    const f = festival({
+      lineup: [entry('lu-late', ['Nova'], { dayDate: '2026-08-28' })],
+      days: [
+        { dayIndex: 0, label: 'Friday', date: '2026-08-21', sets: [solo('set-w1', 'Kai')] },
+        { dayIndex: 1, label: 'friday', date: '2026-08-28', sets: [solo('set-w2', 'Mira')] },
+      ],
+    });
+    const rows = exportRows(f);
+    for (const moveDays of [false, true]) {
+      const { plan: p, writes } = plan(rows, { updateExisting: true, moveDays }, f);
+      assert.deepEqual(p.rows.map((r) => [r.status, r.skipped]), [['unchanged', undefined], ['unchanged', undefined], ['unchanged', undefined]]);
+      assert.equal(writes.inserts.length + writes.updates.length, 0);
+    }
+    const edited = rows.map((r) => (r.artist === 'Kai' ? r : { ...r, stage: 'Forest', startTime: r.artist === 'Nova' ? '18:00' : '22:00', endTime: r.artist === 'Nova' ? '19:00' : '23:00' }));
+    const { writes } = plan(edited, { updateExisting: true }, f);
+    assert.deepEqual(writes.updates.map((u) => [u.setId, u.after.startTime, u.dayMove]), [['set-w2', '22:00', undefined]]);
+    assert.deepEqual(writes.inserts.map((s) => [s.artist, s.dayIndex]), [['Nova', 1]]);
+  });
+
+  it('moves a set between two days with one label when the row gives the date', () => {
+    const f = festival({
+      days: [
+        { dayIndex: 0, label: 'Friday', date: '2026-08-21', sets: [solo('set-w1', 'Kai')] },
+        { dayIndex: 1, label: 'Friday', date: '2026-08-28', sets: [] },
+      ],
+    });
+    const { writes } = plan([row(2, { setId: 'set-w1', artist: 'Kai', day: 'Friday', date: '2026-08-28' })], { updateExisting: true, moveDays: true }, f);
+    assert.deepEqual(writes.updates[0]!.dayMove, { from: 0, to: 1 });
+  });
+
+  it('keeps an act whose name holds the separator as one artist, in a set row and in an announced row', () => {
+    const duo = solo('set-duo', 'Above & Beyond & Kai', { artists: [{ name: 'Above & Beyond', links: {} }, { name: 'Kai', links: {} }], stageId: 'forest' });
+    for (const stages of [festival().stages, festival().stages.slice(0, 1)]) {
+      const f = festival({ b2bSeparator: '&', stages, lineup: [entry('lu-chase', ['Chase & Status'], { dayDate: '2026-08-21', displayName: 'CHASE & STATUS' })] });
+      f.days[0]!.sets.push(solo('set-ab', 'Above & Beyond', { startTime: '18:00', endTime: '19:00' }), { ...duo, stageId: stages.at(-1)!.id });
+      const rows = exportRows(f);
+      const same = plan(rows, { updateExisting: true, createMissing: false }, f);
+      assert.deepEqual(same.plan.rows.map((r) => [r.status, r.artists]), [
+        ['unchanged', ['Above & Beyond']],
+        ['unchanged', ['Above & Beyond', 'Kai']],
+        ['unchanged', ['Chase & Status']],
+      ]);
+      assert.equal(same.writes.inserts.length, 0);
+
+      const placed = plan([{ ...rows[2]!, stage: 'Main Stage', startTime: '22:00', endTime: '23:00' }], {}, f);
+      assert.deepEqual(placed.writes.inserts[0]!.artists.map((a) => a.name), ['Chase & Status']);
+      assert.equal(placed.writes.inserts[0]!.displayName, 'CHASE & STATUS');
+      assert.deepEqual(artistLookupKeys(f, rows as any).keys, ['Above & Beyond', 'Kai', 'Chase & Status'].map(artistNameKey));
+    }
+  });
+
+  it('applies a spelling edit to an act whose name holds the separator, and still splits other names', () => {
+    const f = festival({ b2bSeparator: '&' });
+    f.days[0]!.sets.push(solo('set-ab', 'above & beyond'), solo('set-kai', 'Kai', { stageId: 'forest' }));
+    const { plan: p } = plan(
+      [
+        row(2, { setId: 'set-ab', artist: 'Above  &  Beyond' }),
+        row(3, { setId: 'set-kai', artist: 'Kai & Mira' }),
+      ],
+      { updateExisting: true },
+      f,
+    );
+    assert.deepEqual(p.rows.map((r) => [r.status, r.artists]), [
+      ['changed', ['Above  &  Beyond']],
+      ['changed', ['Kai', 'Mira']],
+    ]);
+  });
+
+  it('adds a second set on another stage next to an exported set, whatever the row order', () => {
+    const f = festival();
+    f.days[0]!.sets.push(alpha);
+    const extra = row(9, { setId: '', artist: 'DJ Alpha', day: 'Friday', stage: 'Forest', startTime: '23:00', endTime: '23:59' });
+    for (const rows of [[...exportRows(f), extra], [extra, ...exportRows(f)]]) {
+      const { plan: p, writes } = plan(rows, { updateExisting: true }, f);
+      assert.equal(p.counts.error, 0);
+      assert.equal(p.counts.unchanged, 1);
+      assert.deepEqual(writes.inserts.map((s) => [s.artist, s.stageId]), [['DJ Alpha', 'forest']]);
+      assert.equal(writes.updates.length, 0);
+    }
+  });
+
+  it('still moves a set to another stage from a row with no set id when no other row names the set', () => {
+    const f = festival();
+    f.days[0]!.sets.push(alpha);
+    const { writes } = plan([row(2, { artist: 'DJ Alpha', day: 'Friday', stage: 'Forest' })], { updateExisting: true }, f);
+    assert.deepEqual(writes.updates.map((u) => [u.setId, u.after.stageId]), [['set-a', 'forest']]);
+    assert.equal(writes.inserts.length, 0);
   });
 });

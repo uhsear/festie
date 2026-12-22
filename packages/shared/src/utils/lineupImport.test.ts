@@ -207,6 +207,17 @@ describe('buildLineupCsv: announced acts', () => {
     ]);
   });
 
+  it('gives an act the date when another day has the same label, and keeps the label on set rows', () => {
+    const twoWeekends = { ...festival, days: [festival.days[0]!, { label: 'friday ', date: '2026-08-22', sets: [] }] };
+    expect(rowsOf(twoWeekends).map((r) => [r.artist, r.day])).toEqual([
+      ['Kai', 'Friday'],
+      ['Mira vs Zed', '2026-08-21'],
+      ['Dawn', '2026-08-22'],
+      ['Nova', ''],
+      ['Old', ''],
+    ]);
+  });
+
   it('leaves the CSV unchanged for a festival with no lineup', () => {
     const { lineup: _lineup, ...bare } = festival;
     expect(buildLineupCsv(bare)).toBe(buildLineupCsv({ ...bare, lineup: [] }));

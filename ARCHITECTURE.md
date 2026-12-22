@@ -336,7 +336,7 @@ Where to start reading when one of these features misbehaves.
 
 - Clients parse CSV, TSV or pasted names (`packages/shared/src/utils/lineupPaste.ts` and the lineup import utils) and post JSON rows. The server never sees the file.
 - `routes/lineup-import.ts` has a preview route and a commit route. Both call `planLineupImport` in `lib/lineup-import-plan.ts`, a pure planner. Commit runs it again inside the write transaction (`lib/db/stores/lineup-imports.ts`), so the write matches the locked festival.
-- Imports never delete. A field a row leaves out is untouched, and an empty string in a mapped field clears the value.
+- Imports never delete. A field a row leaves out is untouched, and an empty string in a mapped field clears the value. The links of an artist in the repository are the exception: an empty cell leaves them, and the row says so.
 - A row with names but no day, stage or time is an announced row. It goes into `festivals.lineup`, whose key and cover rules live in `packages/shared/src/utils/lineupCover.ts` (re-exported by `lib/lineup.ts`).
 - Each commit is recorded, and the history route can undo it.
 - Admin screens: `packages/web/src/components/admin/LineupImport.tsx` and `packages/mobile/app/admin/lineup-import.tsx`, both calling `lineupImportApi` from `@festie/shared`.
