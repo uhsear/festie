@@ -71,6 +71,7 @@ import { safeJsonForScript, isAllowedMapHost, buildSetAuthoringScript } from '..
 import type { AuthoringMode } from '../lib/webviewBridge';
 import { basemapCacheInfo, checkArchiveSpace, ensureBasemapCached, isBasemapRemoved, readArchiveRange, readCachedBase64 } from '../lib/basemapCache';
 import { buildMapHtml } from '../lib/mapDocument';
+import { loneStageOffScreen, mapCenterKey } from '../lib/mapCenterKey';
 import { initialRecovery, loadTimeoutMs, reduceRecovery } from '../lib/mapLoadRecovery';
 import type { RecoveryEvent } from '../lib/mapLoadRecovery';
 import { compassHref, peerCompassHref } from '../lib/dayOfRoutes';
@@ -957,11 +958,14 @@ export default function OfflineMap({
   // The HTML doc carries NO pin data — only the numeric center, the chosen
   // basemap style, and the site-plan image host (for the CSP) — so it rebuilds
   // only when those change (pins/zones/siteplan data flow in via injectJavaScript).
+  const docKey = mapCenterKey(festival, center);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- docKey stands in for center, so a pin that moves the pins' box does not reload the page
+  const docCenter = useMemo(() => center, [docKey]);
   const { fontScale } = useWindowDimensions();
   const html = useMemo(
     () =>
       buildMapHtml(
-        center,
+        docCenter,
         mapStyle,
         offlineBasemapHost,
         false,
@@ -970,7 +974,7 @@ export default function OfflineMap({
         localArchive ? { url: localArchive.uri } : null,
         Math.min(fontScale, MAX_FONT_SCALE),
       ),
-    [center, mapStyle, offlineBasemapHost, siteplanImageHost, theme, localArchive, fontScale],
+    [docCenter, mapStyle, offlineBasemapHost, siteplanImageHost, theme, localArchive, fontScale],
   );
 
   // Navigation guard + origin whitelist, widened by EXACTLY the festival's
@@ -1311,6 +1315,15 @@ export default function OfflineMap({
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fits bounds once per map document; boundsKey stands in for camera.bounds
   }, [phase, docGen, boundsKey]);
+
+  // The page opens at docCenter, so bring a lone far stage into view here instead of by a reload.
+  const loneStage = loneStageOffScreen(camera, docCenter, hasStages);
+  const loneStageLat = loneStage?.latitude;
+  const loneStageLng = loneStage?.longitude;
+  useEffect(() => {
+    if (phase !== 'map' || loneStageLat === undefined || loneStageLng === undefined) return;
+    flyTo(loneStageLng, loneStageLat, 15);
+  }, [phase, docGen, loneStageLat, loneStageLng, flyTo]);
 
   // Push the authoring mode into the WebView whenever it (or the map phase)
   // changes (Phase D / 4A / 4B). The mode is whitelisted by buildSetAuthoringScript
