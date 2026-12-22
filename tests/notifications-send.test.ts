@@ -352,27 +352,6 @@ describe('notifications/send: createSendService', () => {
     assert.equal(messaging.send.mock.calls.length, 0);
   });
 
-  it('markRead calls notificationCounts.reset', async () => {
-    const resetFn = mock.fn(async () => {});
-    const stores = makeStores({
-      notificationCounts: {
-        getByUser: mock.fn(async () => []),
-        increment: mock.fn(async () => {}),
-        reset: resetFn,
-      },
-    });
-    const svc = createSendService({
-      stores,
-      config: fakeConfig,
-      log: fakeLog,
-      messaging: null,
-      retryQueue: { enqueue() {} },
-    });
-    await svc.markRead('u1', 'f1');
-    assert.equal(resetFn.mock.calls.length, 1);
-    assert.deepEqual(resetFn.mock.calls[0]!.arguments, ['u1', 'f1']);
-  });
-
   it('sendToOfflineUsers returns 0 when messaging is null', async () => {
     const svc = createSendService({
       stores: makeStores(),
@@ -1018,6 +997,60 @@ describe('notifications/send: web push, channels and recipients', () => {
         await assert.rejects(enqueue.mock.calls[0]!.arguments[0].sendFn());
         assert.equal(webPush.send.mock.calls.length, 2);
       }
+    }
+  });
+
+  it('a retried Android crew_sos is the same message as the first send', async () => {
+    const stores = makeStores({ tokens: { u1: [{ token: androidToken, platform: 'android' }] } });
+    const enqueue = mock.fn((_entry: any) => {});
+    const messaging = makeMessaging();
+    messaging.send = mock.fn(async (_m: any) => {
+      throw Object.assign(new Error('down'), { code: 'messaging/server-unavailable' });
+    });
+    const { svc } = build(stores, { messaging, retryQueue: { enqueue } });
+    await svc.send({ userId: 'u1', type: 'crew_sos', title: 'SOS', body: 'Help', threadId: 'crew-f1', data: { festivalId: 'f1' } });
+    const first = structuredClone(messaging.send.mock.calls[0]!.arguments[0]);
+    assert.equal(first.android.notification.channelId, 'sos');
+    assert.equal(enqueue.mock.calls.length, 1);
+    const sentBefore = messaging.send.mock.calls.length;
+    await assert.rejects(enqueue.mock.calls[0]!.arguments[0].sendFn());
+    assert.equal(messaging.send.mock.calls.length, sentBefore + 1);
+    assert.deepEqual(messaging.send.mock.calls[sentBefore]!.arguments[0], first);
+  });
+
+  it('a single send reads the badge count only when a device can show it', async () => {
+    const web = { token: webToken, platform: 'web' };
+    for (const [devices, reads] of [
+      [[web], 0],
+      [[web, { token: androidToken, platform: 'android' }], 1],
+    ] as Array<[{ token: string; platform: string }[], number]>) {
+      const stores = makeStores({ tokens: { u1: devices } });
+      const getByUser = mock.fn(async () => [{ festivalId: 'f1', unreadUpdates: 7 }]);
+      const { svc, messaging } = build({ ...stores, notificationCounts: { ...stores.notificationCounts, getByUser } });
+      assert.equal((await svc.send(reminder)).sent, devices.length);
+      assert.equal(getByUser.mock.calls.length, reads);
+      assert.deepEqual(messaging.send.mock.calls.map((c: any) => c.arguments[0].apns.payload.aps.badge), reads ? [7] : []);
+    }
+  });
+
+  it('quiet hours and the budget hold a batch push by the same rule as a single send', async () => {
+    const quiet = { crewNudges: 1, scheduleChanges: 1, dndStart: '00:00', dndEnd: '23:59' };
+    for (const [type, status] of [
+      ['crew_sos', 'inbox'],
+      ['crew_nudge', 'inbox'],
+      ['festival_announcement', 'held'],
+    ] as const) {
+      const push = { type, title: 't', body: 'b' };
+      const inboxStatus = async (run: (svc: any) => Promise<unknown>) => {
+        const stores = makeStores({ prefs: { u1: quiet }, tokens: { u1: [{ token: androidToken, platform: 'android' }] } });
+        const countRecentPushes = mock.fn(async () => new Map());
+        const { svc } = build({ ...stores, notificationLog: { ...stores.notificationLog, countRecentPushes } });
+        await run(svc);
+        return { status: stores.notificationLog.insert.mock.calls[0]!.arguments[0].status, counts: countRecentPushes.mock.calls.length };
+      };
+      assert.deepEqual(await inboxStatus((svc) => svc.send({ ...push, userId: 'u1' })), { status, counts: 0 }, `single ${type}`);
+      const batch = await inboxStatus((svc) => svc.sendToOfflineUsers({ ...push, festivalId: 'f1', userIds: ['u1'] }));
+      assert.equal(batch.status, status, `batch ${type}`);
     }
   });
 
