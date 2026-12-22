@@ -8,6 +8,8 @@ import {
   type ArtistSuggestion,
 } from '@festie/shared/services/adminArtistSuggestions';
 import { artistTitle } from '@festie/shared/services/adminArtists';
+import { pluralize } from '@festie/shared/utils/format';
+import { smallButton } from './adminStyles';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
@@ -20,10 +22,6 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 type Action = { kind: 'accept' | 'reject'; suggestion: ArtistSuggestion } | null;
 
-const smallButton =
-  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const day = (iso: string) => {
   const ms = Date.parse(iso);
@@ -54,7 +52,7 @@ export default function AdminArtistSuggestions() {
         decision === 'accept'
           ? result.festivalsUpdated === 0
             ? `Applied to ${artistTitle(suggestion.artist)}. No festival copies needed updating.`
-            : `Applied to ${artistTitle(suggestion.artist)} and ${plural(result.festivalsUpdated, 'festival')}.`
+            : `Applied to ${artistTitle(suggestion.artist)} and ${pluralize(result.festivalsUpdated, 'festival')}.`
           : 'Rejected. The organization sees your note.',
         'success',
       );
@@ -120,7 +118,7 @@ export default function AdminArtistSuggestions() {
                   <p className="min-w-0 break-words text-base font-semibold text-text-primary">{artistTitle(s.artist)}</p>
                   <p className="text-xs text-text-muted">
                     {s.organization?.name ?? 'An organization'}
-                    {s.createdBy ? `, sent by ${s.createdBy}` : ''}. {day(s.createdAt)}. The artist is on {plural(s.festivalCount, 'festival')}.
+                    {s.createdBy ? `, sent by ${s.createdBy}` : ''}. {day(s.createdAt)}. The artist is on {pluralize(s.festivalCount, 'festival')}.
                   </p>
                   <ul className="list-disc space-y-1 pl-5 text-sm text-text-primary">
                     {describeSuggestedChanges(s.changes).map((line) => (
@@ -163,7 +161,7 @@ export default function AdminArtistSuggestions() {
         title={target ? `Change ${artistTitle(target.artist)}?` : ''}
         description={
           target
-            ? `${describeSuggestedChanges(target.changes).join('. ')}. It changes the artist on ${plural(target.festivalCount, 'festival')}, past ones too.`
+            ? `${describeSuggestedChanges(target.changes).join('. ')}. It changes the artist on ${pluralize(target.festivalCount, 'festival')}, past ones too.`
             : undefined
         }
         confirmLabel="Accept"

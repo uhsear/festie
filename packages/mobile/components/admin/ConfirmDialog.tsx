@@ -1,7 +1,8 @@
 import { View, Text, ScrollView } from 'react-native';
 import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
-import { makeStyles, typeStyle } from '../../hooks/useTokens';
+import { makeStyles } from '../../hooks/useTokens';
+import { dialogStyles } from './dialogStyles';
 
 /**
  * Reusable destructive-confirm dialog for the admin surface.
@@ -88,66 +89,11 @@ export default function ConfirmDialog({
   );
 }
 
-const useStyles = makeStyles((t) => ({
-  card: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    padding: t.spacing[5],
-    maxHeight: '85%',
-  },
-  cardContent: {
-    gap: t.spacing[3],
-  },
-  title: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-  },
-  message: {
-    ...typeStyle('body'),
-    color: t.colors.text.secondary,
-  },
-  actions: {
-    gap: t.spacing[3],
-    marginTop: t.spacing[2],
-  },
-  button: {
-    minHeight: 48,
-    borderRadius: t.radii.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-  },
-  cancelButton: {
-    backgroundColor: t.colors.bg.primary,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-  },
-  busy: {
-    opacity: 0.6,
-  },
-  cancelLabel: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.primary,
-  },
-  confirmPrimary: {
-    backgroundColor: t.colors.accent.aqua,
-  },
-  confirmPrimaryLabel: {
-    ...typeStyle('label', 600),
-    // Dark ink on filled aqua — the AA-passing pair per the accent rule.
-    color: t.colors.text.onLightAccent,
-  },
-  confirmDanger: {
-    // Deepened coral fill — ~6.04:1 against white, passes AA for the label.
-    backgroundColor: t.colors.accent.coralStrong,
-  },
-  confirmDangerLabel: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.onAccent,
-  },
-}));
+const useStyles = makeStyles((t) => {
+  const base = dialogStyles(t);
+  return {
+    ...base,
+    card: { ...base.card, maxHeight: '85%' },
+    busy: { opacity: 0.6 },
+  };
+});

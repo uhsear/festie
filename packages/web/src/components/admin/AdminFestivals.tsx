@@ -71,6 +71,8 @@ import { ArrowLeft, Plus, SearchX } from 'lucide-react';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
 import { ADMIN_QUERY_OPTIONS, adminKeys, useAdminFestivals, useManageFestivals, useReviewQueue } from './adminQueries';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { pluralize } from '@festie/shared/utils/format';
+import { SEARCH_INPUT_CLASS } from './adminStyles';
 
 // The editor, import, map and preview are the bulk of this file and open only from a festival, so they load on demand.
 // The loaders are named so the URL can start a load before the festival data arrives.
@@ -87,7 +89,6 @@ const VIEW_LOADERS = { preview: loadPreview, edit: loadEditForm, map: loadMapEdi
 type ListView = 'live' | 'archived';
 
 const SEARCH_URL_DELAY_MS = 300;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /**
  * Festival management: CRUD, CSV import/export, lineup management.
  *
@@ -339,7 +340,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const afterEditSave = async (notice?: ScheduleNotice) => {
     const n = changes.total;
     await reloadEditor();
-    toast(notice ? describeScheduleNotice(notice) : `Saved ${plural(n, 'change')}.`, 'success');
+    toast(notice ? describeScheduleNotice(notice) : `Saved ${pluralize(n, 'change')}.`, 'success');
   };
 
   // The whole lineup can be large (JSON_LIMIT is 256 kb), so a save resends it only when it changed.
@@ -948,7 +949,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             placeholder="Search festivals…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className={`flex-1 ${SEARCH_INPUT_CLASS}`}
           />
           <Button
             size="sm"

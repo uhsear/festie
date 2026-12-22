@@ -46,6 +46,7 @@ import MapAmenitiesPanel from './MapAmenitiesPanel';
 import MapBasemapPanel from './MapBasemapPanel';
 import MapSiteplanPanel from './MapSiteplanPanel';
 import MapZonesPanel from './MapZonesPanel';
+import { COMPACT_INPUT_CLASS } from './adminStyles';
 import type { ArmedTarget, Vertex } from './festivalMapEditorTypes';
 
 // CrewMap is heavy (MapLibre); lazy-load it exactly like the crew surface does so
@@ -570,7 +571,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
             onKeyDown={(e) => {
               if (e.key === 'Enter') applyVenueText();
             }}
-            className="flex-1 min-w-0 px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className={`flex-1 min-w-0 ${COMPACT_INPUT_CLASS}`}
           />
           <Button size="sm" onClick={applyVenueText}>
             Use
@@ -659,7 +660,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') applyStageText(stage.id);
                     }}
-                    className="flex-1 min-w-0 min-h-11 px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+                    className={`flex-1 min-w-0 ${COMPACT_INPUT_CLASS}`}
                   />
                   <Button size="sm" onClick={() => applyStageText(stage.id)} aria-label={`Use these coordinates for ${stage.name || 'stage'}`}>
                     Apply

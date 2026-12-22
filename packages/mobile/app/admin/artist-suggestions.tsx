@@ -12,6 +12,7 @@ import {
 } from '@festie/shared/services';
 import type { ArtistSuggestion } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
+import { pluralize } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -26,8 +27,6 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  */
 
 type Action = { kind: 'accept' | 'reject'; suggestion: ArtistSuggestion };
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const day = (iso: string) => {
   const ms = Date.parse(iso);
@@ -98,7 +97,7 @@ export default function AdminArtistSuggestionsScreen() {
           kind === 'accept'
             ? result.festivalsUpdated === 0
               ? `Applied to ${artistTitle(suggestion.artist)}. No festival copies needed updating.`
-              : `Applied to ${artistTitle(suggestion.artist)} and ${plural(result.festivalsUpdated, 'festival')}.`
+              : `Applied to ${artistTitle(suggestion.artist)} and ${pluralize(result.festivalsUpdated, 'festival')}.`
             : 'Rejected. The organization sees your note.',
       });
       setAction(null);
@@ -208,7 +207,7 @@ export default function AdminArtistSuggestionsScreen() {
             <View style={styles.card}>
               <Text style={styles.setName}>{artistTitle(s.artist)}</Text>
               <Text style={styles.stageName}>
-                {`${s.organization?.name ?? 'An organization'}${s.createdBy ? `, sent by ${s.createdBy}` : ''}. ${day(s.createdAt)}. The artist is on ${plural(s.festivalCount, 'festival')}.`}
+                {`${s.organization?.name ?? 'An organization'}${s.createdBy ? `, sent by ${s.createdBy}` : ''}. ${day(s.createdAt)}. The artist is on ${pluralize(s.festivalCount, 'festival')}.`}
               </Text>
               {describeSuggestedChanges(s.changes).map((line) => (
                 <Text key={line} style={styles.changeLine}>{`• ${line}`}</Text>
@@ -248,7 +247,7 @@ export default function AdminArtistSuggestionsScreen() {
         title={target ? `Change ${artistTitle(target.artist)}?` : ''}
         message={
           target
-            ? `${describeSuggestedChanges(target.changes).join('. ')}. It changes the artist on ${plural(target.festivalCount, 'festival')}, past ones too.`
+            ? `${describeSuggestedChanges(target.changes).join('. ')}. It changes the artist on ${pluralize(target.festivalCount, 'festival')}, past ones too.`
             : ''
         }
         confirmLabel="Accept"

@@ -7,7 +7,7 @@ import { fetchFestivalPreview } from '@festie/shared/services';
 import type { FestivalScope } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { resolveStageColor, type FestivalPreview } from '@festie/shared/utils';
-import AppPressable from '../../components/AppPressable';
+import FilterChip from '../../components/admin/FilterChip';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -145,16 +145,14 @@ export default function AdminFestivalPreviewScreen() {
             {preview.days.map((d) => {
               const selected = d.key === dayKey;
               return (
-                <AppPressable
+                <FilterChip
                   key={d.key}
-                  style={[styles.chip, selected && styles.chipActive]}
+                  label={d.label}
+                  active={selected}
                   onPress={() => setDayKey(d.key)}
                   accessibilityRole="button"
-                  accessibilityLabel={d.label}
                   accessibilityState={{ selected }}
-                >
-                  <Text style={[styles.chipLabel, selected && styles.chipLabelActive]}>{d.label}</Text>
-                </AppPressable>
+                />
               );
             })}
           </ScrollView>
@@ -274,27 +272,6 @@ const useStyles = makeStyles((t) => ({
   chips: {
     gap: t.spacing[2],
     paddingVertical: t.spacing[2],
-  },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: t.spacing[4],
-    borderRadius: t.radii.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  chipActive: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
-  chipLabel: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.secondary,
-  },
-  chipLabelActive: {
-    color: t.colors.accent.aqua,
   },
   card: {
     backgroundColor: t.colors.bg.secondary,

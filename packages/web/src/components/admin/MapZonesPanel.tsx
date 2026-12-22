@@ -3,6 +3,7 @@ import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import MapCoordinateField from './MapCoordinateField';
 import MapNameInput from './MapNameInput';
+import { COMPACT_INPUT_CLASS } from './adminStyles';
 import type { ArmedTarget, Vertex } from './festivalMapEditorTypes';
 
 interface MapZonesPanelProps {
@@ -59,7 +60,7 @@ export default function MapZonesPanel({
       placeholder="Zone name, for example Camping"
       value={zoneLabel}
       onChange={(e) => onZoneLabelChange(e.target.value)}
-      className="w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+      className={`w-full ${COMPACT_INPUT_CLASS}`}
     />
     <div className="flex flex-wrap gap-2">
       {ZONE_PALETTE.map((preset) => {

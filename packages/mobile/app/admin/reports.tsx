@@ -18,6 +18,7 @@ import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
 import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
 import NoticeBanner from '../../components/admin/NoticeBanner';
+import FilterChip from '../../components/admin/FilterChip';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -189,15 +190,14 @@ export default function AdminReportsScreen() {
   const filterBar = (
     <View style={styles.filters}>
       {FILTERS.map((f) => (
-        <Button
+        <FilterChip
           key={f.id}
           label={f.label}
-          variant={filter === f.id ? 'primary' : 'secondary'}
-          size="sm"
+          active={filter === f.id}
           onPress={() => pickFilter(f.id)}
+          accessibilityRole="button"
           accessibilityLabel={`Show ${f.label.toLowerCase()} reports`}
           accessibilityState={{ selected: filter === f.id }}
-          style={styles.filterBtn}
         />
       ))}
     </View>
@@ -387,14 +387,11 @@ const useStyles = makeStyles((t) => ({
   headerBlock: {
     gap: t.spacing[2],
   },
+  // Wraps, so a 360pt phone or a large font scale does not push the last filter off screen.
   filters: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: t.spacing[2],
-  },
-  // Three filter buttons share one row: no minWidth, so a 360pt phone or a large font scale does not push the last one off screen.
-  filterBtn: {
-    flex: 1,
-    minWidth: 0,
   },
   flexBtn: {
     flex: 1,
