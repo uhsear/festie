@@ -35,14 +35,13 @@ export function createNotificationService({ stores, config, log, _io, pushClient
 
   const retryQueue = createRetryQueue({ log });
 
-  const { send, sendToOfflineUsers, sendSilentSync, markRead } =
+  const { send, sendToOfflineUsers, sendSilentSync } =
     createSendService({ stores, config, log, messaging, retryQueue, promMetrics, webPush });
 
   return {
     send,
     sendToOfflineUsers,
     sendSilentSync,
-    markRead,
     retryQueue,
     // Any transport counts — emitter.ts and reengagement.ts gate every push
     // on this flag, so FCM-only here would keep the APNs and web paths dead.

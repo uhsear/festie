@@ -92,7 +92,6 @@ interface SendStores {
     increment(userId: string, festivalId: string, kind: string): Promise<unknown>;
     incrementMany?(userIds: string[], festivalId: string, kind: string): Promise<unknown>;
     unreadTotals?(userIds: string[]): Promise<Map<string, number>>;
-    reset(userId: string, festivalId: string): Promise<unknown>;
   };
   notificationLog?: {
     insert(row: Record<string, unknown>): Promise<unknown>;
@@ -232,6 +231,14 @@ export const PUSH_BUDGET_EXEMPT = new Set([
   'crew_nudge',
 ]);
 
+/** Why a push is held back, or null to let it out. Quiet hours win over the hourly budget. */
+function holdReason(type: string, prefs: Prefs | null | undefined, recentCount: number) {
+  if (CRITICAL_TYPES.has(type)) return null;
+  if (!DND_EXEMPT_TYPES.has(type) && isInDndWindow(prefs)) return 'dnd_active';
+  if (!PUSH_BUDGET_EXEMPT.has(type) && recentCount >= PUSH_BUDGET_PER_HOUR) return 'budget';
+  return null;
+}
+
 /** Per-type push channel/category overrides for critical alerts. */
 const CRITICAL_CHANNEL: Record<string, { channelId: string; category: string }> = {
   crew_sos: { channelId: 'sos', category: 'CREW_SOS' },
@@ -288,7 +295,7 @@ async function resolveFestivalTargets(stores: SendStores, festivalId: string, ex
 }
 
 /**
- * Build the send-path surface: { send, sendToOfflineUsers, sendSilentSync, markRead }.
+ * Build the send-path surface: { send, sendToOfflineUsers, sendSilentSync }.
  * Takes a resolved `messaging` client (may be null when FCM is not configured) plus
  * the shared deps from the composer.
  */
@@ -495,15 +502,15 @@ export function createSendService({
   }
 
   /** One inbox row per user per notification; 'held' when quiet hours or the budget stopped the push. */
-  function logInboxRow({
+  function inboxRow({
     userId,
     type,
     safeTitle,
     safeBody,
     safeData,
     held,
-  }: { userId: string; type: string; held: string | null } & PushContent) {
-    return logNotification({
+  }: { userId: string; type: string; held: string | null } & PushContent): LogArgs {
+    return {
       userId,
       type,
       title: safeTitle,
@@ -511,7 +518,7 @@ export function createSendService({
       data: safeData,
       status: held ? 'held' : 'inbox',
       platform: 'inbox',
-    });
+    };
   }
 
   /**
@@ -795,12 +802,7 @@ export function createSendService({
       // Enqueue transient failures for retry (timeouts, 5xx, unavailable)
       const isTransient = isTimeout || code.includes('unavailable') || code.includes('internal');
       if (isTransient && !code.includes('not-registered') && !code.includes('invalid-registration')) {
-        const fcmMsg = {
-          token: device.token,
-          notification: { title: safeTitle, body: safeBody },
-          data: { type, ...safeData },
-        };
-        deviceRetryQueue.enqueue({ userId, sendFn: () => fcm.send(fcmMsg) });
+        deviceRetryQueue.enqueue({ userId, sendFn: () => fcm.send(fcmMessage) });
         // Never forward notification content to this external, operator-configured
         // webhook — title/body/data may carry GPS coords or a username (e.g.
         // crew_sos embeds the raiser's name in the title and lat/lng in data).
@@ -965,23 +967,21 @@ export function createSendService({
   async function holdOrLogInbox({
     userId,
     type,
-    isCritical,
     prefs,
     safeTitle,
     safeBody,
     safeData,
-  }: { userId: string; type: string; isCritical: boolean; prefs?: Prefs | null } & PushContent) {
-    const budgetCounted = !isCritical && !PUSH_BUDGET_EXEMPT.has(type);
+  }: { userId: string; type: string; prefs?: Prefs | null } & PushContent) {
+    const budgetCounted = !PUSH_BUDGET_EXEMPT.has(type);
     return withBudgetLocks(budgetCounted ? [userId] : [], async () => {
-      let heldReason: string | null = null;
-      if (!isCritical && !DND_EXEMPT_TYPES.has(type) && isInDndWindow(prefs)) heldReason = 'dnd_active';
-      else if (budgetCounted) {
-        const count = (await recentPushCounts([userId])).get(userId) ?? 0;
-        if (count >= PUSH_BUDGET_PER_HOUR) heldReason = 'budget';
+      // Quiet hours first with a zero count, so a push they hold costs no count query.
+      let heldReason = holdReason(type, prefs, 0);
+      if (!heldReason && budgetCounted) {
+        heldReason = holdReason(type, prefs, (await recentPushCounts([userId])).get(userId) ?? 0);
       }
       // One inbox row per user per notification, before quiet hours, the budget and the device check, so a held or undeliverable push still shows in the in-app inbox.
       // status 'held' means quiet hours or the hourly budget stopped the push; the push budget counts only 'inbox' rows.
-      await logInboxRow({ userId, type, safeTitle, safeBody, safeData, held: heldReason });
+      await logNotification(inboxRow({ userId, type, safeTitle, safeBody, safeData, held: heldReason }));
       return heldReason;
     });
   }
@@ -1038,7 +1038,7 @@ export function createSendService({
     // window — an emergency must reach people. prefKey is undefined for these
     // (omitted from PREF_MAP), but guard explicitly so intent is unmistakable.
     if (!isCritical && prefs && prefKey && !prefs[prefKey]) return { sent: 0, reason: 'user_disabled' };
-    const held = await holdOrLogInbox({ userId, type, isCritical, prefs, safeTitle, safeBody, safeData });
+    const held = await holdOrLogInbox({ userId, type, prefs, safeTitle, safeBody, safeData });
     if (held) return { sent: 0, reason: held };
 
     // Bail only when NO transport exists, after the inbox row is written. FCM-less +
@@ -1048,7 +1048,8 @@ export function createSendService({
     const tokens = await stores.deviceTokens.listByUser(userId);
     if (tokens.length === 0) return { sent: 0, reason: 'no_tokens' };
 
-    const badgeCount = await getUnreadCount(userId);
+    // Web Push carries no badge number, so a browser-only user needs no read.
+    const badgeCount = tokens.some((d) => d.platform !== 'web') ? await getUnreadCount(userId) : 1;
     const { sent, localCovered, staleTokens } = await deliverToDevices({
       tokens,
       userId,
@@ -1153,27 +1154,12 @@ export function createSendService({
       for (const userId of batch) {
         const prefs = prefsMap.get(userId);
         if (prefs && prefKey && !prefs[prefKey]) continue;
-        const held = isInDndWindow(prefs)
-          ? 'dnd_active'
-          : (pushCounts.get(userId) ?? 0) >= PUSH_BUDGET_PER_HOUR
-            ? 'budget'
-            : null;
-        counted.push({ userId, held });
+        counted.push({ userId, held: holdReason(type, prefs, pushCounts.get(userId) ?? 0) });
       }
 
       // One inbox row per user per notification, before quiet hours, the budget and the device check, so a held or undeliverable push still shows in the in-app inbox.
       // One statement for the batch, in batch order, all before the device step.
-      await logRows(
-        counted.map(({ userId, held }) => ({
-          userId,
-          type,
-          title: safeTitle,
-          body: safeBody,
-          data: safeData,
-          status: held ? 'held' : 'inbox',
-          platform: 'inbox',
-        })),
-      );
+      await logRows(counted.map(({ userId, held }) => inboxRow({ userId, type, safeTitle, safeBody, safeData, held })));
       return counted;
     });
   }
@@ -1570,15 +1556,5 @@ export function createSendService({
     return { sent: totalSent };
   }
 
-  // Mark notifications as read (badge reset)
-  async function markRead(userId: string, festivalId: string) {
-    if (!stores.notificationCounts) return;
-    try {
-      await stores.notificationCounts.reset(userId, festivalId);
-    } catch (err) {
-      log.debug('markRead failed', { userId, error: (err as Failure).message });
-    }
-  }
-
-  return { send, sendToOfflineUsers, sendSilentSync, markRead };
+  return { send, sendToOfflineUsers, sendSilentSync };
 }
