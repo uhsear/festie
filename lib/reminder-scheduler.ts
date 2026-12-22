@@ -53,8 +53,8 @@ function mergeMustSeeLeads(
   return { ...mustSeeMap, ...reminders };
 }
 
-// Mirrors reminderTitle in packages/mobile/hooks/useLocalReminders.ts (the backend cannot import
-// @festie/shared); tests/reminder-title-parity.test.ts guards drift.
+// Mirrors reminderTitle in packages/mobile/hooks/useLocalReminders.ts (the server does not import
+// from packages/mobile); tests/reminder-title-parity.test.ts guards drift.
 function reminderPushTitle(artistName: string, minutesBefore: number): string {
   if (minutesBefore <= 0) return `${artistName} starts now`;
   return `${artistName} in ${minutesBefore === 60 ? '1 hour' : `${minutesBefore} min`}`;
