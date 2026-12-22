@@ -1,12 +1,11 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-// Admin festival tools (T34 P1): Spotify backfill body, setIds and unmatched;
-// the festival venue rule and its geocode condition;
+// Admin festival tools (T34 P1): the festival venue rule and its geocode condition;
 // per-set engagement. All dependencies are mocked; no database is needed.
 
 import assert from 'node:assert/strict';
-import { describe, test, mock, beforeEach, afterEach } from 'node:test';
+import { describe, test, mock } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import createAdminRoutes from '../routes/admin.js';
@@ -33,8 +32,6 @@ function baseDeps(overrides: any = {}) {
     express,
     config: {
       ADMIN_WRITE_RATE_LIMIT_MAX: 100,
-      SPOTIFY_CLIENT_ID: 'cid',
-      SPOTIFY_CLIENT_SECRET: 'csecret',
       MAX_STAGES: 20,
       MAX_DAYS: 10,
       MAX_SETS_PER_DAY: 200,
@@ -80,233 +77,10 @@ function appFor(router: any) {
   return app;
 }
 
-/**
- * A pool whose connect() hands out a client that shares one query mock, so a route that runs in
- * withTransactionRetry is observable. `answer` returns rows for a statement; BEGIN and COMMIT answer empty.
- */
-function txPool(answer: (sql: string, params?: unknown[]) => any) {
-  const query = mock.fn(async (sql: string, params?: unknown[]) => answer(sql, params) ?? { rows: [], rowCount: 0 });
-  const pool = { query, connect: async () => ({ query, release: noop }) };
-  return { pool, query };
-}
 /** The real festival and analytics stores over a mock pool, so a test sees the SQL the routes now reach through them. */
 function withDb(pool: any, rest: any = {}) {
   return { pool, festivals: createFestivalsStore(pool, {}), analytics: createAnalyticsStore(pool), ...rest };
 }
-const statements = (query: any) => query.mock.calls.map((c: any) => String(c.arguments[0]));
-
-// ── Spotify backfill ────────────────────────────────────────────────
-
-describe('POST /festivals/:id/backfill-spotify', () => {
-  const originalFetch = globalThis.fetch;
-  beforeEach(() => {
-    // Spotify finds "Alpha" only.
-    globalThis.fetch = (async (url: string) => {
-      if (url.includes('accounts.spotify.com')) {
-        return { ok: true, status: 200, json: async () => ({ access_token: 'tok', expires_in: 3600 }) };
-      }
-      const q = decodeURIComponent(new URL(url).searchParams.get('q') || '');
-      const items =
-        q === 'Alpha'
-          ? [{ id: 'a', name: 'Alpha', external_urls: { spotify: 'https://open.spotify.com/artist/a' } }]
-          : [];
-      return { ok: true, status: 200, json: async () => ({ artists: { items } }) };
-    }) as any;
-  });
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
-
-  function backfillApp(
-    sets: any[],
-    extra: { shared?: string[]; sharedUnderLock?: string[]; fill?: any; currentArtists?: (set: any) => any } = {},
-  ) {
-    const { pool, query } = txPool((sql) => {
-      if (sql.startsWith('SELECT id FROM festivals')) return { rows: [{ id: 'f1' }] };
-      if (sql.startsWith('SELECT id, artist, artists')) return { rows: sets };
-      if (sql.startsWith('SELECT id, published_at, deleted_at FROM festivals')) return { rows: [{ id: 'f1', deleted_at: null }] };
-      if (sql.startsWith('SELECT id, artists FROM festival_sets')) {
-        return { rows: sets.map((set) => ({ id: set.id, artists: extra.currentArtists ? extra.currentArtists(set) : set.artists })) };
-      }
-      return null;
-    });
-    const auditInsert = mock.fn(async () => {});
-    const artists = {
-      // The first call is the read before the transaction; the second, made with the locked client, is the check that counts.
-      sharedElsewhere: mock.fn(async (_festivalId: string, _ids: string[], db?: unknown) =>
-        new Set(db ? (extra.sharedUnderLock ?? extra.shared ?? []) : (extra.shared ?? [])),
-      ),
-      fillEmpty: mock.fn(extra.fill ?? (async () => null)),
-    };
-    const deps = baseDeps({ stores: withDb(pool, { auditLog: { insert: auditInsert }, artists }) });
-    return { app: appFor(createAdminRoutes(deps)), query, auditInsert, artists };
-  }
-
-  test('accepts a request with no body (old mobile bundles)', async () => {
-    const { app } = backfillApp([]);
-    const res = await request(app).post('/festivals/f1/backfill-spotify').expect(200);
-    assert.deepEqual(res.body.data.unmatched, []);
-    assert.equal(res.body.data.total, 0);
-  });
-
-  test('rejects an override that is not an https link', async () => {
-    const { app, query } = backfillApp([]);
-    const res = await request(app)
-      .post('/festivals/f1/backfill-spotify')
-      .send({ overrides: { X: 'javascript:alert(1)' } })
-      .expect(400);
-    assert.equal(res.body.error.code, 'VALIDATION_ERROR');
-    assert.equal(query.mock.callCount(), 0);
-  });
-
-  test('rejects more than 500 setIds', async () => {
-    const { app } = backfillApp([]);
-    const setIds = Array.from({ length: 501 }, (_, i) => `s${i}`);
-    await request(app).post('/festivals/f1/backfill-spotify').send({ setIds }).expect(400);
-  });
-
-  test('passes setIds to the set query as the second parameter', async () => {
-    const { app, query } = backfillApp([]);
-    await request(app)
-      .post('/festivals/f1/backfill-spotify')
-      .send({ setIds: ['S'] })
-      .expect(200);
-    const setQuery = query.mock.calls.find((c: any) => c.arguments[0].startsWith('SELECT id, artist, artists'))!;
-    assert.match(setQuery.arguments[0], /id = ANY\(\$2::text\[\]\)/);
-    assert.deepEqual(setQuery.arguments[1], ['f1', ['S']]);
-  });
-
-  test('lists the cleaned names it could not match, B2B parts one by one', async () => {
-    const { app, query, auditInsert } = backfillApp([
-      { id: 's1', artist: 'Alpha b2b Beta', artists: [{ name: 'Alpha b2b Beta' }] },
-      { id: 's2', artist: 'Gamma (DJ Set)', artists: [] },
-    ]);
-    const res = await request(app).post('/festivals/f1/backfill-spotify').send({}).expect(200);
-    assert.deepEqual(res.body.data, { updated: 1, skipped: 1, total: 2, unmatched: ['Beta', 'Gamma'], skippedShared: [] });
-
-    const update = query.mock.calls.find((c: any) => c.arguments[0].startsWith('UPDATE festival_sets'))!;
-    assert.equal(update.arguments[1]![2], 's1');
-    const details = JSON.parse((auditInsert.mock.calls[0]!.arguments as any)[0].detailsJson);
-    assert.equal(details.unmatched, 2);
-    assert.equal(details.setIds, null);
-  });
-
-  test('does not list an artist that already has a link', async () => {
-    const { app } = backfillApp([
-      {
-        id: 's1',
-        artist: 'Delta',
-        artists: [{ name: 'Delta', links: { spotify: 'https://open.spotify.com/artist/d' } }],
-      },
-    ]);
-    const res = await request(app).post('/festivals/f1/backfill-spotify').expect(200);
-    assert.deepEqual(res.body.data.unmatched, []);
-  });
-
-  test('picks sets where any artist lacks a link and keeps the linked one', async () => {
-    const { app, query } = backfillApp([
-      {
-        id: 's1',
-        artist: 'Alpha b2b Beta',
-        artists: [{ name: 'Alpha' }, { name: 'Beta', links: { spotify: 'https://open.spotify.com/artist/b' } }],
-      },
-    ]);
-    const res = await request(app).post('/festivals/f1/backfill-spotify').send({}).expect(200);
-    const setQuery = query.mock.calls.find((c: any) => c.arguments[0].startsWith('SELECT id, artist, artists'))!;
-    assert.match(setQuery.arguments[0], /link_url IS NULL OR link_url = '' OR EXISTS/);
-    assert.match(setQuery.arguments[0], /a->'links'->>'spotify'/);
-    assert.deepEqual(res.body.data, { updated: 1, skipped: 0, total: 1, unmatched: [], skippedShared: [] });
-    const update = query.mock.calls.find((c: any) => c.arguments[0].startsWith('UPDATE festival_sets'))!;
-    assert.deepEqual(JSON.parse(update.arguments[1]![0] as string), [
-      { name: 'Alpha', links: { spotify: 'https://open.spotify.com/artist/a' } },
-      { name: 'Beta', links: { spotify: 'https://open.spotify.com/artist/b' } },
-    ]);
-  });
-
-  test('force is gone: an old client that sends it never re-links a linked artist', async () => {
-    const { app, query } = backfillApp([
-      { id: 's1', artist: 'Alpha', artists: [{ name: 'Alpha', links: { spotify: 'https://open.spotify.com/artist/old' } }] },
-    ]);
-    const res = await request(app).post('/festivals/f1/backfill-spotify').send({ force: true }).expect(200);
-    const setQuery = query.mock.calls.find((c: any) => c.arguments[0].startsWith('SELECT id, artist, artists'))!;
-    assert.match(setQuery.arguments[0], /link_url IS NULL OR link_url = '' OR EXISTS/);
-    assert.equal(res.body.data.updated, 0);
-    assert.ok(!statements(query).some((sql: string) => sql.startsWith('UPDATE festival_sets')));
-  });
-
-  test('writes in one transaction under the festival lock, and bumps edited_at', async () => {
-    const { app, query } = backfillApp([{ id: 's1', artist: 'Alpha', artists: [{ name: 'Alpha' }] }]);
-    await request(app).post('/festivals/f1/backfill-spotify').send({}).expect(200);
-    const sql = statements(query);
-    const at = (prefix: string) => sql.findIndex((statement: string) => statement.startsWith(prefix));
-    assert.ok(at('BEGIN') < at('SELECT id, published_at, deleted_at FROM festivals'));
-    assert.ok(at('SELECT id, published_at, deleted_at FROM festivals') < at('SELECT id, artists FROM festival_sets'));
-    assert.ok(at('SELECT id, artists FROM festival_sets') < at('UPDATE festival_sets'));
-    assert.ok(at('UPDATE festival_sets') < at('UPDATE festivals SET updated_at = NOW(), edited_at = NOW()'));
-    assert.ok(at('UPDATE festivals SET updated_at = NOW(), edited_at = NOW()') < at('COMMIT'));
-  });
-
-  test('a set that changed after it was read is left for the next run', async () => {
-    const { app, query } = backfillApp([{ id: 's1', artist: 'Alpha', artists: [{ name: 'Alpha' }] }], {
-      currentArtists: () => [{ name: 'Alpha Edited' }],
-    });
-    const res = await request(app).post('/festivals/f1/backfill-spotify').send({}).expect(200);
-    assert.equal(res.body.data.updated, 0);
-    assert.ok(!statements(query).some((sql: string) => sql.startsWith('UPDATE festival_sets')));
-  });
-
-  test('an artist that is on other festivals is left alone and listed', async () => {
-    const { app, query, artists } = backfillApp(
-      [{ id: 's1', artist: 'Alpha', artists: [{ id: 'art-1', name: 'Alpha' }] }],
-      { shared: ['art-1'] },
-    );
-    const res = await request(app).post('/festivals/f1/backfill-spotify').send({}).expect(200);
-    assert.equal(res.body.data.updated, 0);
-    assert.deepEqual(res.body.data.skippedShared, ['Alpha']);
-    assert.equal(artists.fillEmpty.mock.callCount(), 0);
-    assert.ok(!statements(query).some((sql: string) => sql.startsWith('UPDATE festival_sets')));
-  });
-
-  test('a guess goes into the artist row, and a Spotify id another artist holds is reported, not a 500', async () => {
-    const { app, artists } = backfillApp(
-      [{ id: 's1', artist: 'Alpha', artists: [{ id: 'art-1', name: 'Alpha' }] }],
-      { fill: async () => ({ artist: { links: {}, photo: null, genres: [] }, skippedSpotify: true }) },
-    );
-    const res = await request(app).post('/festivals/f1/backfill-spotify').send({}).expect(200);
-    assert.equal(artists.fillEmpty.mock.callCount(), 1);
-    assert.deepEqual((artists.fillEmpty.mock.calls[0]!.arguments as any)[2].spotifyUrl, 'https://open.spotify.com/artist/a');
-    assert.deepEqual(res.body.data.unmatched, ['Alpha']);
-  });
-
-  test('an artist that another festival gained after the first read is left alone under the locks', async () => {
-    const { app, query, artists } = backfillApp(
-      [{ id: 's1', artist: 'Alpha', artists: [{ id: 'art-1', name: 'Alpha' }] }],
-      { sharedUnderLock: ['art-1'], fill: async () => ({ artist: { links: {}, photo: null, genres: [] }, skippedSpotify: false, changed: true }) },
-    );
-    const res = await request(app).post('/festivals/f1/backfill-spotify').send({}).expect(200);
-    assert.equal(res.body.data.updated, 0);
-    assert.deepEqual(res.body.data.skippedShared, ['Alpha']);
-    assert.equal(artists.fillEmpty.mock.callCount(), 0);
-    assert.ok(!statements(query).some((sql: string) => sql.startsWith('UPDATE festival_sets')));
-    const sql = statements(query);
-    assert.ok(sql.findIndex((s: string) => s.startsWith('SELECT id FROM artists')) < sql.length, 'the artist rows were locked');
-    assert.equal(artists.sharedElsewhere.mock.calls.at(-1)!.arguments.length, 3, 'the check ran with the transaction client');
-  });
-
-  test('a filled artist has every copy in the festival rewritten from its row, in the same transaction', async () => {
-    const filledArtist = { id: 'art-1', name: 'Alpha', links: { spotify: 'https://open.spotify.com/artist/a' }, photo: null, genres: [] };
-    const { app, query } = backfillApp([{ id: 's1', artist: 'Alpha', artists: [{ id: 'art-1', name: 'Alpha' }] }], {
-      fill: async () => ({ artist: filledArtist, skippedSpotify: false, changed: true }),
-    });
-    await request(app).post('/festivals/f1/backfill-spotify').send({}).expect(200);
-    const sql = statements(query);
-    const rewrite = sql.findIndex((s: string) => /FROM\s+festivals\s+WHERE\s+id = ANY/.test(s));
-    assert.ok(rewrite > sql.findIndex((s: string) => s.startsWith('UPDATE festival_sets SET artists = $1')), 'rewrites after the set write');
-    assert.ok(rewrite < sql.indexOf('COMMIT'));
-    assert.deepEqual(query.mock.calls[rewrite]!.arguments[1], [['f1']]);
-  });
-});
-
 
 // ── Set engagement ──────────────────────────────────────────────────
 

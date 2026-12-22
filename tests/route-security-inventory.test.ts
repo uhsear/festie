@@ -89,7 +89,6 @@ const PUBLIC_ROUTES: Record<string, string> = {
 const ADMIN_EXEMPT: Record<string, string> = { 'admin-metrics.ts GET /internal/metrics-json': 'Loopback-only; see PUBLIC_ROUTES.' };
 const BEACON = 'Beacon: the handler checks types and caps sizes.';
 const HAND_VALIDATED_BODY: Record<string, string> = {
-  'admin.ts POST /festivals/:id/backfill-spotify': 'Parsed with spotifyBackfillSchema.safeParse in the handler.',
   'analytics-install.ts POST /install': BEACON,
   'client-metrics.ts POST /web-vitals': BEACON,
   'health-core.ts POST /csp-report': BEACON,

@@ -6,15 +6,12 @@
 //   `/users/:id/reset-link` alongside the existing `adminWriteLimit`. Preserves
 //   Agent E's earlier edits:
 //     - PUBLIC_ORIGIN throw on /users/:id/reset-link (lines guarded below)
-//     - SPOTIFY_CLIENT_ID/SPOTIFY_CLIENT_SECRET config reads on
-//       /festivals/:id/backfill-spotify
 //   Also owns GET /festivals/:id/set-engagement (per-set picks and reminders).
 //
 // AUDIT FIX (2026-04-14, DEFERRED FIX AGENT 6):
-//   Split 716-line file into four modules. This file now owns the dashboard +
-//   Spotify-backfill routes and delegates user/role, audit, and bulk/crew
-//   moderation routes to sibling modules. Factory signature, deps contract,
-//   and resulting router shape are byte-identical to the pre-split version.
+//   Split 716-line file into four modules. This file now owns the dashboard
+//   routes and delegates user/role, audit, and bulk/crew moderation routes to
+//   sibling modules.
 //
 //   Sub-routers mounted here (in original declaration order):
 //     ./admin-users.js   → /users, /users/:id/roles, /users/:id/reset-link,
@@ -32,12 +29,6 @@ import mountAdminAuditRoutes from './admin-audit.js';
 import mountAdminBulkRoutes from './admin-bulk.js';
 import mountAdminPolicyNoticeRoutes from './admin-policy-notice.js';
 import mountAdminReportRoutes from './admin-reports.js';
-import * as spotify from '../lib/spotify.js';
-import { z } from 'zod';
-import { sanitizeLinkRecord, spotifyBackfillSchema } from '../lib/schemas.js';
-import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
-import { createAdminAuditWriter } from '../lib/audit-middleware.js';
-import { rewriteCopies, type ArtistRecord } from '../lib/db/stores/artists.js';
 import { recentRequestTotals } from '../lib/recent-requests.js';
 import { festivalExistsOr404 } from '../lib/helpers/festival-exists.js';
 import type { Router } from 'express';
@@ -55,16 +46,12 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
     sendError,
     ErrorCodes,
     adminAuth,
-    getRequestIp,
     io,
     stores,
-    _invalidateFestivalCache,
     rateLimit,
     schemas,
-    validate,
     validateQuery,
   } = deps;
-  const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
 
   const router = express.Router();
   const adminWriteLimit = rateLimit(config.ADMIN_WRITE_RATE_LIMIT_MAX, 'admin-write');
@@ -195,222 +182,6 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
     } catch (error) {
       log.error('admin growth report failed', { error: (error as NodeJS.ErrnoException).message });
       return sendError(res, 500, 'Failed to load the growth report', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
-
-  // ── POST /festivals/:id/backfill-spotify — auto-populate link_url via Spotify ──
-  // Preserves Agent E's SPOTIFY_CLIENT_ID/SPOTIFY_CLIENT_SECRET config reads.
-  // An absent body is an empty request, as before.
-  const spotifyBackfillBody = validate(z.preprocess((body) => body ?? {}, spotifyBackfillSchema));
-  router.post('/festivals/:id/backfill-spotify', adminAuth, adminWriteLimit, spotifyBackfillBody, async (req: Request, res: Response) => {
-    try {
-      setNoStore(res);
-      const spotifyClientId = config.SPOTIFY_CLIENT_ID;
-      const spotifyClientSecret = config.SPOTIFY_CLIENT_SECRET;
-      if (!spotifyClientId || !spotifyClientSecret) {
-        return sendError(res, 400, 'Spotify API credentials not configured', ErrorCodes.INVALID_INPUT);
-      }
-
-      const festivalId = req.params.id as string;
-      if (!(await festivalExistsOr404(res, stores.festivals.exists(festivalId)))) return;
-
-      // Optional body: verified overrides (artistName -> spotifyUrl) take
-      // precedence over search. A guess never replaces a link, and never touches an artist that
-      // other festivals list: those artists are edited on the Artists tab.
-      const body = req.validatedBody as z.infer<typeof spotifyBackfillSchema>;
-      const skipSearch = body.skipSearch === true; // overrides-only, no Spotify calls
-      const setIds = body.setIds;
-      const normName = (s: any) =>
-        spotify
-          .cleanArtistName(s)
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '');
-      const overrideMap = new Map<string, string>();
-      if (body.overrides) {
-        for (const [k, v] of Object.entries(body.overrides)) {
-          if (typeof v !== 'string' || !v) continue;
-          // Allowlist link schemes (drop javascript:/data: etc.) before persisting.
-          const safe = sanitizeLinkRecord({ spotify: v }).spotify;
-          if (safe) overrideMap.set(normName(k), safe);
-        }
-      }
-      // "Artist A B2B Artist B" sets carry one combined name; split so each
-      // sub-artist can be linked individually.
-      const splitB2B = (name: any) =>
-        String(name || '')
-          .split(/\s+b2b\s+/i)
-          .map((s) => s.trim())
-          .filter(Boolean);
-
-      const sets = await stores.festivals.findSetsMissingSpotify(festivalId, setIds);
-      if (sets.length === 0) {
-        return sendSuccess(res, { updated: 0, skipped: 0, total: 0, unmatched: [], message: 'No sets to backfill' });
-      }
-      // Artists that sit on another festival too, archived ones included, are left alone and listed.
-      // This read only spares the searches: the transaction checks again under the locks.
-      const elementIds: string[] = sets.flatMap((set: any) => (set.artists ?? []).map((a: any) => a?.id).filter(Boolean));
-      const sharedIds: Set<string> = await stores.artists.sharedElsewhere(festivalId, [...new Set(elementIds)]);
-      const skippedShared = new Set<string>();
-
-      // Collect cleaned sub-artist names that need a search (skip overridden).
-      const searchNames = new Set<string>();
-      if (!skipSearch) {
-        for (const set of sets) {
-          const arr = set.artists?.length ? set.artists : [{ name: set.artist }];
-          for (const a of arr) {
-            if (a?.id && sharedIds.has(a.id)) continue;
-            for (const part of splitB2B(a?.name)) {
-              if (overrideMap.has(normName(part))) continue;
-              const cleaned = spotify.cleanArtistName(part) || part;
-              if (cleaned) searchNames.add(cleaned);
-            }
-          }
-        }
-      }
-      const spotifyResults: Map<string, any> = searchNames.size
-        ? await spotify.bulkSearchArtists([...searchNames], spotifyClientId, spotifyClientSecret, { log })
-        : new Map();
-
-      const resolve = (rawName: any) => {
-        const ov = overrideMap.get(normName(rawName));
-        if (ov) return { spotifyUrl: ov };
-        return spotifyResults.get(spotify.cleanArtistName(rawName) || rawName) || null;
-      };
-
-      // Cleaned names that still have no Spotify link after this run.
-      const unmatched = new Set<string>();
-      const writes: Array<{ id: string; before: string; artists: any[] }> = [];
-      const fills = new Map<any, { spotifyUrl?: string; photo?: string; genres?: string[]; original: any }>();
-      for (const set of sets) {
-        const arr = set.artists?.length ? set.artists : [{ name: set.artist }];
-        const newArtists: any[] = [];
-        let changed = false;
-        for (const a of arr) {
-          if (a?.id && sharedIds.has(a.id)) {
-            skippedShared.add(a.name);
-            newArtists.push(a);
-            continue;
-          }
-          const parts = splitB2B(a?.name);
-          if (parts.length > 1) {
-            // B2B → one entry per sub-artist, each with its own link
-            for (const part of parts) {
-              const m = resolve(part);
-              const entry: any = { name: spotify.cleanArtistName(part) || part, links: {} };
-              if (m?.spotifyUrl) {
-                entry.links.spotify = m.spotifyUrl;
-                changed = true;
-              }
-              if (m?.imageUrl) entry.photo = m.imageUrl;
-              if (m?.genres?.length) entry.genres = m.genres;
-              if (!m?.spotifyUrl) unmatched.add(entry.name);
-              newArtists.push(entry);
-            }
-          } else {
-            const m = resolve(a?.name);
-            const entry: any = { ...a, links: { ...(a?.links || {}) } };
-            if (m?.spotifyUrl && !entry.links.spotify) {
-              entry.links.spotify = m.spotifyUrl;
-              changed = true;
-            }
-            if (m?.imageUrl && !entry.photo) entry.photo = m.imageUrl;
-            if (m?.genres?.length && !entry.genres?.length) entry.genres = m.genres;
-            if (!m?.spotifyUrl && !entry.links.spotify) unmatched.add(spotify.cleanArtistName(a?.name) || a?.name);
-            // An artist that has a row takes the guess into the row, not only into this copy.
-            if (entry.id) fills.set(entry, { spotifyUrl: m?.spotifyUrl, photo: m?.imageUrl, genres: m?.genres, original: a });
-            newArtists.push(entry);
-          }
-        }
-        if (changed) writes.push({ id: set.id, before: JSON.stringify(set.artists ?? []), artists: newArtists });
-      }
-
-      // One transaction under the festival lock. Artist rows lock after it, in id order. A set that
-      // changed since it was read is left for the next run.
-      let updated = 0;
-      if (writes.length > 0) {
-        const outcome = await stores.festivals.inLockedTransaction(festivalId, async (client: any) => {
-          const current = await stores.festivals.lockSetArtists(client, festivalId, writes.map((w) => w.id));
-          const unchanged = new Set(
-            current.filter((row: any) => JSON.stringify(row.artists ?? []) === writes.find((w) => w.id === row.id)?.before).map((row: any) => row.id),
-          );
-          const fillIds = [
-            ...new Set(writes.filter((w) => unchanged.has(w.id)).flatMap((w) => w.artists.filter((e) => fills.has(e)).map((e) => e.id as string))),
-          ].sort();
-          if (fillIds.length > 0) await stores.festivals.lockArtistRows(client, fillIds);
-          // Under the festival and artist locks no save can add an artist to another festival unseen, so
-          // this is the check that counts. A shared artist keeps the copy the set already holds.
-          const sharedNow = await stores.artists.sharedElsewhere(festivalId, fillIds, client);
-          let written = 0;
-          const refreshed: ArtistRecord[] = [];
-          for (const write of writes) {
-            if (!unchanged.has(write.id)) continue;
-            write.artists = write.artists.map((entry) => {
-              const fill = fills.get(entry);
-              if (!fill || !sharedNow.has(entry.id)) return entry;
-              skippedShared.add(entry.name);
-              return fill.original;
-            });
-            if (JSON.stringify(write.artists) === write.before) continue;
-            for (const entry of write.artists) {
-              const fill = fills.get(entry);
-              if (!fill) continue;
-              const filled = await stores.artists.fillEmpty(client, entry.id, fill, { userId: req.user?.userId ?? null, ip: getRequestIp(req) });
-              if (!filled) continue;
-              Object.assign(entry, { links: { ...(filled.artist.links ?? {}) } });
-              if (filled.artist.photo) entry.photo = filled.artist.photo;
-              if (filled.artist.genres?.length) entry.genres = filled.artist.genres;
-              if (filled.skippedSpotify) unmatched.add(entry.name);
-              if (filled.changed) refreshed.push(filled.artist);
-            }
-            const firstSpotify = write.artists.find((x) => x.links?.spotify)?.links.spotify || null;
-            await stores.festivals.writeSetArtists(client, write.id, write.artists, firstSpotify);
-            written++;
-          }
-          // The row is the truth: the artist's copy in the announced lineup and in sets this run left out follows it.
-          for (const artist of refreshed) await rewriteCopies(client, [festivalId], artist);
-          // Bump the festival timestamp so the list/detail cache (keyed on updated_at) invalidates.
-          if (written > 0) await stores.festivals.touch(client, festivalId);
-          return written;
-        });
-        updated = outcome.missing ? 0 : outcome.value;
-      }
-      if (_invalidateFestivalCache) _invalidateFestivalCache();
-      const unmatchedList = [...unmatched]
-        .filter(Boolean)
-        .sort((x, y) => x.localeCompare(y))
-        .slice(0, 200);
-      log.info('spotify backfill complete', {
-        festivalId,
-        updated,
-        skipped: sets.length - updated,
-        ip: getRequestIp(req),
-      });
-      await writeAdminAudit(req, res, {
-        action: AUDIT_ACTIONS.SPOTIFY_BACKFILLED,
-        targetType: 'festival',
-        targetId: festivalId,
-        details: {
-          updated,
-          skipped: sets.length - updated,
-          total: sets.length,
-          setIds: setIds?.length ?? null,
-          unmatched: unmatchedList.length,
-        },
-      });
-      return sendSuccess(res, {
-        updated,
-        skipped: sets.length - updated,
-        total: sets.length,
-        unmatched: unmatchedList,
-        // On other festivals too: add their links on the Artists tab.
-        skippedShared: [...skippedShared].sort((x, y) => x.localeCompare(y)).slice(0, 200),
-      });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException)?.code === 'SPOTIFY_RATE_LIMITED') {
-        return sendError(res, 503, 'Spotify is busy right now. Try again in a minute.', ErrorCodes.SPOTIFY_RATE_LIMITED);
-      }
-      log.error('spotify backfill failed', { error: (error as NodeJS.ErrnoException).message, festivalId: req.params.id });
-      return sendError(res, 500, 'Spotify backfill failed', ErrorCodes.INTERNAL_ERROR);
     }
   });
 

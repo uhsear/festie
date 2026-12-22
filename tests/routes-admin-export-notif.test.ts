@@ -1669,7 +1669,7 @@ describe('routes/admin-bulk.js', () => {
 });
 
 // =====================================================================
-// admin.js (dashboard + spotify backfill)
+// admin.js (dashboard)
 // =====================================================================
 describe('routes/admin.js', () => {
   // admin.js requires sub-modules; mock their side-effects via deps
@@ -1771,47 +1771,6 @@ describe('routes/admin.js', () => {
     const { default: createAdminRoutes } = await import('../routes/admin.js');
     const res = await request(buildApp(createAdminRoutes(deps))).get('/dashboard').expect(500);
     assert.equal(res.body.data, null);
-  });
-
-  test('POST /festivals/:id/backfill-spotify returns 400 when credentials missing', async () => {
-    const { app } = await buildAdminApp();
-    const res = await request(app).post('/festivals/f1/backfill-spotify').expect(400);
-    assert.equal(res.body.data, null);
-    assert.ok(res.body.error.message.includes('Spotify'));
-  });
-
-  test('POST /festivals/:id/backfill-spotify returns 404 for missing festival', async () => {
-    const deps = makeDeps();
-    deps.config.SPOTIFY_CLIENT_ID = 'client-id';
-    deps.config.SPOTIFY_CLIENT_SECRET = 'client-secret';
-    deps.stores.pool.query = mock.fn(async () => ({ rows: [] }));
-    const { default: createAdminRoutes } = await import('../routes/admin.js');
-    const router = createAdminRoutes(deps);
-    const app = buildApp(router);
-
-    const res = await request(app).post('/festivals/missing/backfill-spotify').expect(404);
-    assert.equal(res.body.data, null);
-  });
-
-  test('POST /festivals/:id/backfill-spotify reports all sets already linked', async () => {
-    const deps = makeDeps();
-    deps.config.SPOTIFY_CLIENT_ID = 'client-id';
-    deps.config.SPOTIFY_CLIENT_SECRET = 'client-secret';
-    // First call: festival lookup, second call: sets query returns empty
-    let callNum = 0;
-    deps.stores.pool.query = mock.fn(async () => {
-      callNum++;
-      if (callNum === 1) return { rows: [{ id: 'f1' }] };
-      return { rows: [] };
-    });
-    const { default: createAdminRoutes } = await import('../routes/admin.js');
-    const router = createAdminRoutes(deps);
-    const app = buildApp(router);
-
-    const res = await request(app).post('/festivals/f1/backfill-spotify').expect(200);
-    assert.equal(res.body.error, null);
-    assert.equal(res.body.data.updated, 0);
-    assert.ok(res.body.data.message.includes('No sets to backfill'));
   });
 });
 

@@ -378,7 +378,6 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/admin/artists/{id}/verify': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/suggestions/{id}/decision': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/festivals': 'admin: out of the public spec on purpose',
-  'POST /api/v1/admin/festivals/{id}/backfill-spotify': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/festivals/{id}/siteplan-image': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/festivals/{id}/publish/decline': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/organizations': 'admin: out of the public spec on purpose',
