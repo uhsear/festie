@@ -23,6 +23,8 @@ describe('colour roles (DP-29)', () => {
     expect(chip).toContain("status.kind === 'failed'");
     expect(chip).toContain('? t.colors.text.danger');
     expect(chip).toContain('offline && styles.chipWarn');
+    expect(chip).toContain('offline ? t.colors.accent.amber : t.colors.text.muted');
+    expect(chip).toMatch(/chipWarn: \{[^}]*colors\.amberAlpha/);
     expect(read('app/set/[setId].tsx')).toContain('retryingPick ? styles.statusWarn : styles.statusFailed');
   });
 

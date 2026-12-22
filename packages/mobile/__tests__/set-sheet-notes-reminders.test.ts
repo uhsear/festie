@@ -35,6 +35,7 @@ describe('T3 mobile set sheet', () => {
   it('matches web note copy and uses danger, not amber, for save failures', () => {
     expect(noteStatus).toContain('>Not saved.<');
     expect(src + noteStatus).not.toContain('Note not saved.');
+    expect(styles).toMatch(/statusWarn: \{[^}]*accent\.amber/);
     expect(styles).toMatch(/statusFailed: \{[^}]*colors\.text\.danger/);
     expect(noteStatus).toContain('style={styles.statusFailed}>Not saved.');
     expect(src).toContain('style={styles.statusFailed}>{SET_SHEET_COPY.status.reminderNotSaved}');
