@@ -258,6 +258,29 @@ describe('api offline interception', () => {
         },
       }) as unknown as Response;
 
+    it('marks a write queued after the request left as possibly sent, and one queued up front as not', async () => {
+      fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await api.delete('/crews/c1/polls/x');
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValueOnce(httpError(502));
+      await api.delete('/crews/c1/polls/y');
+      await api.delete('/crews/c1/polls/z'); // offline now, so nothing is sent
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(enqueueMutation.mock.calls.map((c) => c[0].maybeSent)).toEqual([true, true, undefined]);
+    });
+
+    it('tells the web bridge that the write may have been sent', async () => {
+      const queueMutation = vi.fn(async () => {});
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+      try {
+        fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        await api.delete('/crews/c1/polls/x');
+        expect(queueMutation).toHaveBeenCalledWith(expect.objectContaining({ maybeSent: true }));
+      } finally {
+        unregister();
+      }
+    });
+
     it('queues an eligible PUT on 502, returns the optimistic result and flips offline', async () => {
       fetchSpy.mockResolvedValueOnce(httpError(502));
       const result = await api.put<{ _optimistic: boolean }>('/profiles/p1', { pickDeltas: { s1: 'must' } });

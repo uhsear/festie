@@ -140,3 +140,12 @@ export function classifyReplayFailure(
   if (typeof status === 'number' && status >= 400 && status < 500) return 'permanent';
   return (attempts.retries ?? 0) + 1 >= MAX_RETRIES ? 'permanent' : 'transient';
 }
+
+/**
+ * True when a replayed DELETE's 404 means it already ran: the target is gone, and an earlier attempt may
+ * have reached the origin before its answer was lost. Without such an attempt the 404 stays a failure,
+ * because crew routes also answer 404 for "not a member".
+ */
+export function isDeleteAlreadyDone(err: unknown, m: { method?: string; maybeSent?: boolean }): boolean {
+  return m.method === 'DELETE' && m.maybeSent === true && (err as { status?: number } | null)?.status === 404;
+}

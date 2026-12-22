@@ -1,6 +1,6 @@
 import { api, randomId } from './api';
 import { ApiClientError } from './apiError';
-import { classifyReplayFailure, mapErrorToUserMessage, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
+import { classifyReplayFailure, isDeleteAlreadyDone, mapErrorToUserMessage, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
 import { isFestivalArchivedError } from './festivalArchive';
 import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
@@ -37,7 +37,7 @@ export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotenc
 /** Drop queued mutations older than this on read (mirrors the web queue policy). */
 export const MAX_QUEUE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days: outlasts a multi-day festival with patchy signal
 
-export { MAX_RETRIES, MAX_EDGE_RETRIES, classifyReplayFailure };
+export { MAX_RETRIES, MAX_EDGE_RETRIES, classifyReplayFailure, isDeleteAlreadyDone };
 
 /** Failure reason for a write dropped after MAX_QUEUE_AGE_MS; the web and mobile queues share it. */
 export const EXPIRED_REASON = 'Expired before it could sync (offline more than 7 days). Dismiss it and make the change again.';
@@ -535,9 +535,7 @@ async function replay(m: QueuedMutation): Promise<unknown> {
       try {
         await api.delete(m.url, opts);
       } catch (err) {
-        // A 404 means the target is gone, so a delete the origin ran before its answer was lost succeeded.
-        // Only an entry with an earlier ambiguous attempt may swallow it: crew routes also 404 for "not a member".
-        if (!(m.maybeSent && (err as { status?: number } | null)?.status === 404)) throw err;
+        if (!isDeleteAlreadyDone(err, m)) throw err;
       }
       return undefined;
   }

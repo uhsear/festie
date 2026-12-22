@@ -825,6 +825,21 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored().map((m) => m.idempotencyKey)).toEqual(['key-new', 'key-old']);
     expect(stored()[1]).not.toHaveProperty('onlyIfAbsent');
   });
+
+  it.each([
+    ['removes a delete that gets a 404 after an earlier attempt may have run, and reports it sent', true],
+    ['lists a first-attempt delete that gets a 404 as failed', undefined],
+  ])('%s', async (_n, maybeSent) => {
+    const { queue, stored } = await mountQueue(backend);
+    const onSent = vi.fn();
+    await act(async () => {
+      await queue().queueMutation({ clientId: 'del-1', type: 'api', url: '/crews/abc/polls/p1', method: 'DELETE', maybeSent });
+      await queue().processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 })), undefined, onSent);
+    });
+    expect(stored()).toEqual([]);
+    expect(ui.failedSync.map((f) => f.clientId)).toEqual(maybeSent ? [] : ['del-1']);
+    expect(onSent.mock.calls).toEqual(maybeSent ? [[{ url: '/crews/abc/polls/p1', method: 'DELETE' }]] : []);
+  });
 });
 
 describe('useOfflineQueue — cross-tab drain lock', () => {

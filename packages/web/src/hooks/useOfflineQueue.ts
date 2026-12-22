@@ -9,6 +9,7 @@ import {
   extractRealId,
   parseRetryAfterMs,
   classifyReplayFailure,
+  isDeleteAlreadyDone,
   rewriteChildUrl,
   referencesClientId,
   archivedChildOf,
@@ -603,6 +604,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
                 // Dedup a replay across tabs: same clientId → server no-ops the
                 // duplicate instead of double-writing (e.g. two expense POSTs).
                 idempotencyKey: mutation.idempotencyKey ?? mutation.clientId,
+              }).catch((err: unknown) => {
+                if (!isDeleteAlreadyDone(err, mutation)) throw err;
               });
               if (wiped()) break;
               await removeSent(mutation);

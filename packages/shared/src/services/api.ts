@@ -146,9 +146,10 @@ export function randomId(): string {
 /**
  * Enqueue a replay-safe mutation into the platform offline queue and return a
  * synthetic optimistic result so optimistic UIs don't throw. No gating — the
- * caller decides WHEN to queue (offline-up-front, or on a network failure).
+ * caller decides WHEN to queue (offline-up-front, or on a network failure). `maybeSent`: the request
+ * left the device, so the server may already have run it.
  */
-async function enqueueOfflineMutation<T>(path: string, method: string, options: ApiOptions): Promise<T> {
+async function enqueueOfflineMutation<T>(path: string, method: string, options: ApiOptions, maybeSent?: true): Promise<T> {
   // POST creates stay distinct; PUT/PATCH/DELETE coalesce per-resource.
   const clientId = options.clientId ?? (method === 'POST' ? `POST:${path}:${randomId()}` : `${method}:${path}`);
   const label = options.offlineLabel ?? describeMutation(method, path, options.body);
@@ -167,7 +168,7 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   const webQueue = getOfflineQueue();
   let stored = true;
   if (webQueue) {
-    stored = (await webQueue.queueMutation({ type: 'api', url: path, method, body, clientId, idempotencyKey, label })) !== null;
+    stored = (await webQueue.queueMutation({ type: 'api', url: path, method, body, clientId, idempotencyKey, label, maybeSent })) !== null;
   } else {
     // Native: offlineQueue only uses api inside functions, so the api <-> offlineQueue cycle is safe.
     await enqueueMutation({
@@ -177,6 +178,7 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
       method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
       body,
       label,
+      maybeSent,
     });
   }
   if (stored) await forgetReplacedFailure({ clientId, body, wholeValue: options.clientId !== undefined });
@@ -385,7 +387,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
       if (!_isRetry && !options._bypassOfflineQueue && isOfflineEligible(path) && canQueueOnEdgeError(response.status, method)) {
         markOffline();
         try {
-          return await enqueueOfflineMutation<T>(path, method, options);
+          return await enqueueOfflineMutation<T>(path, method, options, true);
         } catch {
           /* fall through to surface the HTTP error */
         }
@@ -456,7 +458,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
     if (!_isRetry && !options._bypassOfflineQueue && isMutatingMethod(method) && isOfflineEligible(path)) {
       markOffline();
       try {
-        return await enqueueOfflineMutation<T>(path, method, options);
+        return await enqueueOfflineMutation<T>(path, method, options, true);
       } catch {
         /* fall through to surface the network error */
       }
