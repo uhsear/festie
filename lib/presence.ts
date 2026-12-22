@@ -6,8 +6,10 @@ import type { Redis } from 'ioredis';
 import type { DefaultEventsMap, Socket } from 'socket.io';
 
 import type { createRedisPresenceStore } from './redis.js';
+import { dropLivePosition } from './live-location-cache.js';
 import type { createLogger } from './logger.js';
-import type { AppState } from './types/app-context.js';
+import type { AppState, RouteDeps } from './types/app-context.js';
+import type { LocationPeerStoppedReason } from '../packages/shared/src/types/socket-events.js';
 
 /** Per-socket state the realtime handlers keep on `socket.data`. */
 interface SocketData {
@@ -93,6 +95,49 @@ export async function evictCrewRoomSockets(io: CrewEvictionIo, crewId: string, u
     resetCrewMembershipCache(s.data);
     s.leave(room);
     s.leave(crewDeltaRoom(crewId));
+  }
+}
+
+/**
+ * H1: cut a removed member off from the crew's realtime feed.
+ *
+ * Socket.IO only drops a socket from a room on disconnect, never on an
+ * application-level authz change. Without this, a member who left or was removed
+ * keeps receiving every location:peer-update and sos:raised broadcast (a
+ * cross-tenant privacy leak) and keeps a stamped sharingCrewId to inject from.
+ *
+ * Best-effort: never throws, because the membership row is already gone and the
+ * HTTP removal must succeed. Eviction and the peer notice fail independently.
+ * `io` may be absent in some test and CLI contexts.
+ */
+export async function revokeCrewMember(
+  { io, emitter, redis, log }: RouteDeps,
+  crewId: string,
+  userId: string,
+  reason: Extract<LocationPeerStoppedReason, 'left' | 'kicked'>,
+) {
+  // A background (HTTP) sharer has no sharing socket, so evict the cached fix
+  // and tell peers to drop the marker once, whatever sockets the user holds.
+  void dropLivePosition(redis, crewId, userId);
+  if (!io || typeof io.in !== 'function') return;
+  try {
+    await evictCrewRoomSockets(io, crewId, userId);
+  } catch (error) {
+    // ERROR, not warn: this is the enforcement half of a revocation. A socket
+    // that was not evicted keeps receiving crew broadcasts, including other
+    // members' live GPS, until it disconnects. Silence here reads exactly like
+    // success, so it must reach Sentry and the error-rate alert.
+    log.error('crew room eviction FAILED — removed user may still receive crew broadcasts', {
+      error: (error as Error)?.message,
+      crewId,
+      removedUserId: userId,
+      consequence: 'socket not evicted from crew room',
+    });
+  }
+  try {
+    emitter.toRoom(`crew:${crewId}`, 'location:peer-stopped', { _v: 1, crewId, userId, reason });
+  } catch (error) {
+    log.warn('crew member peer-stopped emit failed', { error: (error as Error)?.message, crewId, removedUserId: userId });
   }
 }
 

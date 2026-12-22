@@ -2097,6 +2097,40 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       ]);
     });
 
+    test('hard delete tells and evicts every other crew when the first eviction fails', async () => {
+      const emitFn = mock.fn((..._args: any[]) => {});
+      const left: string[] = [];
+      const io: any = {
+        to: mock.fn(() => ({ emit: emitFn })),
+        in: mock.fn((room: string) => ({
+          fetchSockets: async () => {
+            if (room === 'crew:c-1') throw new Error('redis down');
+            return [{ id: 's', data: {}, emit: () => {}, leave: (r: string) => left.push(r) }];
+          },
+        })),
+        sockets: { sockets: new Map() },
+      };
+      const hardDelete = mock.fn(async () => {});
+      const deps = makeMockDeps({
+        io,
+        emitter: { festivalDeleted: mock.fn(), toCrew: (id: string, ...a: any[]) => io.to('crew:' + id).emit(...a) },
+        getFestivalById: mock.fn(async () => ({ id: 'f-1', name: 'Fest' })),
+        stores: {
+          festivals: { softDelete: mock.fn(async () => {}), hardDelete },
+          crews: { listByFestival: mock.fn(async () => [{ id: 'c-1' }, { id: 'c-2' }, { id: 'c-3' }]) },
+        },
+      });
+      const app = createApp(createFestivalsRoutes(deps));
+
+      const res = await request(app).delete('/f-1?hard=true');
+
+      assert.equal(res.status, 200);
+      assert.equal(hardDelete.mock.callCount(), 1);
+      const deleted = emitFn.mock.calls.filter((c) => c.arguments[0] === 'crew:deleted').map((c) => c.arguments[1].crewId);
+      assert.deepEqual(deleted, ['c-1', 'c-2', 'c-3']);
+      assert.deepEqual(left.filter((r) => r.startsWith('crew:')), ['crew:c-2', 'crew:c-3']);
+    });
+
     test('returns 404 when festival not found', async () => {
       const deps = makeMockDeps({
         getFestivalById: mock.fn(async () => null),
