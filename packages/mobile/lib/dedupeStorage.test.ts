@@ -120,6 +120,102 @@ describe('createDedupeStorage', () => {
     expect(base.setItem).toHaveBeenCalledTimes(2);
   });
 
+  it('sends the first remove of a key to storage and skips the repeats', async () => {
+    const { base, data } = fakeBase();
+    data.set('k', 'left over from the last run');
+    const s = createDedupeStorage(base);
+    await s.removeItem('k');
+    await s.removeItem('k');
+    expect(base.removeItem).toHaveBeenCalledTimes(1);
+    expect(data.has('k')).toBe(false);
+  });
+
+  it('issues a remove again after a set', async () => {
+    const { base, data } = fakeBase();
+    const s = createDedupeStorage(base);
+    await s.removeItem('k');
+    await s.setItem('k', 'a');
+    await s.removeItem('k');
+    expect(base.removeItem).toHaveBeenCalledTimes(2);
+    expect(data.has('k')).toBe(false);
+  });
+
+  it('retries a failed remove', async () => {
+    const { base, data } = fakeBase();
+    const s = createDedupeStorage(base);
+    await s.setItem('k', 'a');
+    base.removeItem.mockRejectedValueOnce(new Error('keychain locked'));
+    await expect(s.removeItem('k')).rejects.toThrow('keychain locked');
+    await s.removeItem('k');
+    expect(base.removeItem).toHaveBeenCalledTimes(2);
+    expect(data.has('k')).toBe(false);
+  });
+
+  it('issues a remove again while the first one has not settled', async () => {
+    const { base } = fakeBase();
+    const s = createDedupeStorage(base);
+    base.removeItem.mockImplementationOnce(() => new Promise<void>(() => {}));
+    void s.removeItem('k');
+    await s.removeItem('k');
+    expect(base.removeItem).toHaveBeenCalledTimes(2);
+  });
+
+  it('removes the token again when a write in flight at sign-out lands after the delete', async () => {
+    const { base, data } = fakeBase();
+    const s = createDedupeStorage(base);
+    let land!: () => void;
+    base.setItem.mockImplementationOnce((k, v) => new Promise<void>((r) => (land = () => { data.set(k, v); r(); })));
+    const slow = s.setItem('k', 'token');
+    await s.removeItem('k');
+    // A second delete before the write lands must not be recorded either.
+    await s.removeItem('k');
+    land();
+    await slow;
+    expect(data.get('k')).toBe('token');
+    await s.removeItem('k');
+    expect(data.has('k')).toBe(false);
+    await s.removeItem('k');
+    expect(base.removeItem).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not record a remove when a set started before it settled', async () => {
+    const { base, data } = fakeBase();
+    const s = createDedupeStorage(base);
+    let release!: () => void;
+    base.removeItem.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    const slow = s.removeItem('k');
+    await s.setItem('k', 'a');
+    release();
+    await slow;
+    await s.removeItem('k');
+    expect(base.removeItem).toHaveBeenCalledTimes(2);
+    expect(data.has('k')).toBe(false);
+  });
+
+  it('writes the token again when a delete in flight at sign-in lands after the write', async () => {
+    const { base, data } = fakeBase();
+    const s = createDedupeStorage(base);
+    let land!: () => void;
+    base.removeItem.mockImplementationOnce((k) => new Promise<void>((r) => (land = () => { data.delete(k); r(); })));
+    const slow = s.removeItem('k');
+    await s.setItem('k', 'token');
+    land();
+    await slow;
+    expect(data.has('k')).toBe(false);
+    await s.setItem('k', 'token');
+    expect(data.get('k')).toBe('token');
+  });
+
+  it('always removes the queue, failed and corrupt keys', async () => {
+    const { base } = fakeBase();
+    const s = createDedupeStorage(base);
+    for (const key of [OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY]) {
+      await s.removeItem(key);
+      await s.removeItem(key);
+    }
+    expect(base.removeItem).toHaveBeenCalledTimes(6);
+  });
+
   it('always writes the queue, failed and corrupt keys', async () => {
     const { base } = fakeBase();
     const s = createDedupeStorage(base);

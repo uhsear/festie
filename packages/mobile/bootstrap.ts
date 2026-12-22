@@ -20,8 +20,9 @@ configureStorage(createDedupeStorage(AsyncStorage));
 // expo-secure-store rather than plaintext AsyncStorage. The authStore's split
 // PersistStorage routes userToken/adminToken here; everything else stays in
 // AsyncStorage. SecureStore is async + capped at ~2KB/value (fine for a token).
-configureSecureStorage({
+// Every auth-store set() writes or deletes both tokens, so unchanged ones are skipped here too.
+configureSecureStorage(createDedupeStorage({
   getItem: (key) => SecureStore.getItemAsync(key),
   setItem: (key, value) => SecureStore.setItemAsync(key, value).then(() => undefined),
   removeItem: (key) => SecureStore.deleteItemAsync(key).then(() => undefined),
-});
+}));
