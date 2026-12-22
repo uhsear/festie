@@ -29,22 +29,23 @@ export function useCrew(): UseCrewReturn {
   const allProfiles = useUnblockedProfiles();
   const currentProfile = useFestivalStore((state) => state.currentProfile);
 
-  const getCrewScopedProfiles = useCallback(() => {
+  // Built once, not per call: the grids ask for the picks of every set in one pass.
+  const scopedProfiles = useMemo(() => {
     const crewMemberIds = new Set(crewMembers.map((m) => m.userId));
     return allProfiles.filter((p) => crewMemberIds.has(p.userId));
   }, [crewMembers, allProfiles]);
 
+  const getCrewScopedProfiles = useCallback(() => scopedProfiles, [scopedProfiles]);
+
   const getCrewScopedOtherPicks = useCallback(
-    (setId: string): Array<{ profileId: string; priority: Priority }> => {
-      const scopedProfiles = getCrewScopedProfiles();
-      return scopedProfiles
+    (setId: string): Array<{ profileId: string; priority: Priority }> =>
+      scopedProfiles
         .filter((p) => p.id !== currentProfile?.id && (p.picks || {})[setId])
         .map((p) => ({
           profileId: p.id,
           priority: (p.picks || {})[setId] as Priority,
-        }));
-    },
-    [getCrewScopedProfiles, currentProfile?.id],
+        })),
+    [scopedProfiles, currentProfile?.id],
   );
 
   return {

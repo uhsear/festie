@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { setMatchesSearch, searchOtherDays } from './setSearch';
+import { setMatchesSearch, setSearchMatcher, searchOtherDays } from './setSearch';
 import type { FestivalSet, Stage } from '../types/domain';
 
 const stages: Stage[] = [
@@ -91,6 +91,16 @@ describe('setMatchesSearch', () => {
 
   it('does not match an unknown stage', () => {
     expect(setMatchesSearch(mk('d', { artist: 'X', stageId: 'nope' }), 'stage', stages)).toBe(false);
+  });
+
+  it('builds one matcher that filters a whole list, and keeps every set for a blank query', () => {
+    const b2b = mk('b', { artist: undefined, artists: [{ name: 'Illenium' }, { name: 'Slander' }], stageId: 's2' });
+    const solo = mk('s', { artist: undefined, artists: [{ name: 'Slander' }] });
+    const found = (query: string) => [set, b2b, solo].filter(setSearchMatcher(query, stages)).map((s) => s.id);
+    expect(found('slander')).toEqual(['b', 's']);
+    expect(found('illenium slander')).toEqual(['b']);
+    expect(found('main')).toEqual(['a', 's']);
+    expect(found(' ')).toEqual(['a', 'b', 's']);
   });
 });
 

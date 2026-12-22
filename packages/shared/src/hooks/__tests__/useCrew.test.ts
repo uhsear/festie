@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { useCrew } from '../useCrew';
 import { useCrewStore } from '../../stores/crewStore';
 import { useFestivalStore } from '../../stores/festivalStore';
@@ -76,6 +76,16 @@ describe('useCrew hook', () => {
       const profiles = result.current.getCrewScopedProfiles();
       expect(profiles).toHaveLength(2);
       expect(profiles.map((p) => p.userId)).toEqual(['u1', 'u2']);
+    });
+
+    it('builds the list once and follows a change of crew', () => {
+      const profile = (id: string, userId: string) => ({ id, userId, festivalId: 'f1', picks: { 'set-1': 'must' as const }, notes: {} });
+      useCrewStore.setState({ crewMembers: [{ userId: 'u1' }] } as never);
+      useFestivalStore.setState({ allProfiles: [profile('p1', 'u1'), profile('p2', 'u2')] } as never);
+      const { result } = renderHook(() => useCrew());
+      expect(result.current.getCrewScopedProfiles()).toBe(result.current.getCrewScopedProfiles());
+      act(() => useCrewStore.setState({ crewMembers: [{ userId: 'u2' }] } as never));
+      expect(result.current.getCrewScopedOtherPicks('set-1')).toEqual([{ profileId: 'p2', priority: 'must' }]);
     });
   });
 

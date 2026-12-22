@@ -32,20 +32,26 @@ export const joinedArtistNames = (artists: readonly { name: string }[] | undefin
   (artists ?? []).map((a) => a.name).join(' ');
 
 /**
- * Lineup search match, shared by web and mobile. Case-, accent-, punctuation- and space-insensitive substring
- * match on the headline artist, any B2B artist name, or the stage name. An
- * empty (or whitespace-only) query matches every set.
+ * Lineup search match, shared by web and mobile: one test for a query, to run over many sets. Case-, accent-,
+ * punctuation- and space-insensitive substring match on the headline artist, any B2B artist name, or the stage
+ * name. An empty (or whitespace-only) query matches every set.
  */
-export function setMatchesSearch(set: FestivalSet, query: string, stages: Stage[]): boolean {
+export function setSearchMatcher(query: string, stages: readonly Stage[]): (set: FestivalSet) => boolean {
   const matches = searchMatcher(query);
-  if (!matches) return true;
-  if (set.artist && matches(set.artist)) return true;
-  if (set.displayName && matches(set.displayName)) return true;
-  if (set.artists?.some((a) => matches(a.name))) return true;
-  if (matches(joinedArtistNames(set.artists))) return true;
-  const stageName = stages.find((s) => s.id === set.stageId)?.name;
-  return stageName ? matches(stageName) : false;
+  if (!matches) return () => true;
+  return (set) => {
+    if (set.artist && matches(set.artist)) return true;
+    if (set.displayName && matches(set.displayName)) return true;
+    if (set.artists?.some((a) => matches(a.name))) return true;
+    if (set.artists && set.artists.length > 1 && matches(joinedArtistNames(set.artists))) return true;
+    const stageName = stages.find((s) => s.id === set.stageId)?.name;
+    return stageName ? matches(stageName) : false;
+  };
 }
+
+/** setSearchMatcher for a single set. In a loop over sets, build the matcher once instead. */
+export const setMatchesSearch = (set: FestivalSet, query: string, stages: readonly Stage[]): boolean =>
+  setSearchMatcher(query, stages)(set);
 
 /**
  * Search matches on every day except `selectedDay`, grouped by day in ascending
@@ -60,10 +66,11 @@ export function searchOtherDays(
   stages: Stage[],
 ): Array<{ dayIndex: number; sets: FestivalSet[] }> {
   if (!query.trim()) return [];
+  const matches = setSearchMatcher(query, stages);
   const byDay = new Map<number, FestivalSet[]>();
   for (const set of sets) {
     if (set.dayIndex == null || set.dayIndex === selectedDay) continue;
-    if (!setMatchesSearch(set, query, stages)) continue;
+    if (!matches(set)) continue;
     const group = byDay.get(set.dayIndex);
     if (group) group.push(set);
     else byDay.set(set.dayIndex, [set]);
