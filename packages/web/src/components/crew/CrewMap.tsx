@@ -8,6 +8,7 @@ import {
   extractStagePins,
   extractAmenityPins,
   extractZones,
+  zoneCentroidPins,
   extractSiteplan,
   amenityGlyph,
   pickFestivalCamera,
@@ -23,9 +24,8 @@ import {
   formatShareWindow,
   locationPromptCopy,
   type Coord,
-  distanceFromFestivalM,
+  farNoticeDistanceM,
   farFromFestivalCopy,
-  FAR_FROM_FESTIVAL_M,
   nearestMissingCopy,
   nearestStep,
   nearestTarget,
@@ -101,15 +101,9 @@ interface Props {
   /** Live peer positions (ephemeral). Empty/omitted keeps the original behaviour. */
   peers?: PeerLocation[];
   /**
-   * Active SOS for this crew, or null. Back-compat single-SOS input — when
-   * `activeSosList` is omitted this is the only SOS plotted.
-   */
-  sos?: SosEntry | null;
-  /**
    * All currently-active crew SOS (newest first), from the liveLocationStore's
-   * `activeSosList`. When provided it supersedes the single `sos` prop and a
-   * marker is rendered for EACH entry (each framed once on first appearance).
-   * Omitted ⇒ falls back to `[sos]` so existing single-SOS callers are unchanged.
+   * `activeSosList`. A marker is rendered for EACH entry (each framed once on
+   * first appearance). The admin editor omits it.
    */
   activeSosList?: SosEntry[];
   /**
@@ -151,6 +145,8 @@ interface Props {
 }
 
 const PEER_REFRESH_MS = 15_000;
+/** One identity for "no SOS", so the memos and effects keyed on the list do not re-run each render. */
+const NO_SOS: SosEntry[] = [];
 
 /** Loads the map engine, its stylesheet and its worker ahead of the first map open. */
 export function warmMapLibre() {
@@ -181,8 +177,7 @@ export default function CrewMap({
   meetingPoints,
   focusSosUserId,
   peers = [],
-  sos = null,
-  activeSosList,
+  activeSosList: sosList = NO_SOS,
   festival = null,
   onMapClick,
   draftPoints,
@@ -238,13 +233,33 @@ export default function CrewMap({
   const [pendingNearest, setPendingNearest] = useState<AmenityType | null>(null);
   const [nearestNotice, setNearestNotice] = useState<{ kind: 'missing'; type: AmenityType } | null>(null);
 
+  // The card, the way bar and the location notice remove the button that was pressed. Remember the
+  // marker that opened the first two, and hand focus back so it does not fall to the page body.
+  // preventScroll: a marker panned out of view must not scroll the clipped map.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const rememberOpener = useCallback(() => {
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+  }, []);
+  const focusBack = useCallback(() => {
+    const opener = openerRef.current;
+    (opener?.isConnected ? opener : containerRef.current)?.focus({ preventScroll: true });
+  }, []);
+  const focusLocate = useCallback(() => {
+    (locateButtonRef.current ?? containerRef.current)?.focus({ preventScroll: true });
+  }, []);
+
   // Select (or toggle off) a pursue target. Stable identity so the marker
   // effects don't re-run just because this changed.
   const selectPursue = useCallback((next: PursueTarget) => {
+    rememberOpener();
     setPursue((prev) => (prev && prev.id === next.id ? null : next));
     setPlace(null);
-  }, []);
-  const clearPursue = useCallback(() => setPursue(null), []);
+  }, [rememberOpener]);
+  const clearPursue = useCallback(() => {
+    setPursue(null);
+    focusBack();
+  }, [focusBack]);
 
   // Browser geolocation watch — the user's own GPS fix for pursue / nearest-X.
   const { selfCoord, accuracyM, geoState, enableLocation, retryLocation } = useGeolocationWatch();
@@ -280,9 +295,6 @@ export default function CrewMap({
     () => amenityPins.filter((p) => !(p.amenityType && hiddenAmenities.has(p.amenityType))),
     [amenityPins, hiddenAmenities],
   );
-  // Effective SOS list: prefer the multi-SOS `activeSosList`, else the single
-  // `sos` prop (back-compat). A marker is rendered for EACH entry below.
-  const sosList = useMemo<SosEntry[]>(() => activeSosList ?? (sos ? [sos] : []), [activeSosList, sos]);
   const hasPins = pins.length > 0;
   const hasStages = stagePins.length > 0;
   const hasAmenities = amenityPins.length > 0;
@@ -308,22 +320,10 @@ export default function CrewMap({
   // Zone centroids feed the camera-fit fallback as pseudo-pins so a zones-only
   // festival still frames its grounds (pickFestivalCamera's explicit config
   // bounds/center still win when present).
-  const zoneCentroidPins = useMemo<Pin[]>(
-    () =>
-      zones
-        .filter((z) => z.centroid)
-        .map((z) => ({
-          id: `zone:${z.id}`,
-          kind: 'amenity' as const,
-          label: z.label || 'Zone',
-          latitude: z.centroid!.latitude,
-          longitude: z.centroid!.longitude,
-        })),
-    [zones],
-  );
+  const zonePins = useMemo(() => zoneCentroidPins(zones), [zones]);
   const staticPins = useMemo(
-    () => [...pins, ...stagePins, ...amenityPins, ...zoneCentroidPins],
-    [pins, stagePins, amenityPins, zoneCentroidPins],
+    () => [...pins, ...stagePins, ...amenityPins, ...zonePins],
+    [pins, stagePins, amenityPins, zonePins],
   );
   const camera = useMemo(() => pickFestivalCamera(festival, staticPins), [festival, staticPins]);
   const center = useMemo(() => {
@@ -452,21 +452,17 @@ export default function CrewMap({
     setAwaitingSelf(false);
   }, []);
 
-  // Tapping a marker opens its place card. Remember the marker so closing the card
-  // can return focus to it.
-  const openerRef = useRef<HTMLElement | null>(null);
+  // Tapping a marker opens its place card.
   const selectPlace = useCallback((pin: Pin) => {
-    const active = document.activeElement;
-    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    rememberOpener();
     setPlace(placeFromPin(pin));
     setPursue(null);
     cancelSelfFly();
-  }, [cancelSelfFly]);
+  }, [cancelSelfFly, rememberOpener]);
   const closePlace = useCallback(() => {
     setPlace(null);
-    const opener = openerRef.current;
-    (opener?.isConnected ? opener : containerRef.current)?.focus();
-  }, []);
+    focusBack();
+  }, [focusBack]);
 
   // "Nearest X": find the closest amenity of a category to self and show the way.
   // Searches the FULL amenity set (ignores filter visibility) so "nearest medical"
@@ -487,6 +483,7 @@ export default function CrewMap({
         return;
       }
       cancelSelfFly();
+      openerRef.current = null; // no marker opened this bar
       setPursue(nearestTarget(step));
       setPlace(null);
       setNearestNotice(null);
@@ -508,32 +505,29 @@ export default function CrewMap({
 
   // A fix far from the grounds still gets the dot, plus a notice with a way back
   // (the offline basemap covers only the venue, so the map there is blank).
-  // A coarse fix whose error radius exceeds its distance cannot say the user is away.
-  const farDistanceM = useCallback((fix: Coord) => {
-    const distanceM = distanceFromFestivalM(fix, cameraRef.current);
-    if (distanceM === null || distanceM <= FAR_FROM_FESTIVAL_M) return null;
-    return accuracyM !== null && accuracyM > distanceM ? null : distanceM;
-  }, [accuracyM]);
   const flyToSelf = useCallback((fix: Coord) => {
     mapRef.current?.flyTo({ center: [fix.longitude, fix.latitude], zoom: 16, duration: cameraDuration() });
-    setFarNoticeM(farDistanceM(fix));
-  }, [farDistanceM]);
+    setFarNoticeM(farNoticeDistanceM(fix, cameraRef.current, accuracyM));
+  }, [accuracyM]);
   // A more accurate fix can move the user back in range: refresh or clear the shown notice.
   useEffect(() => {
     if (!selfCoord) return;
-    setFarNoticeM((m) => (m === null ? null : farDistanceM(selfCoord)));
-  }, [selfCoord, farDistanceM]);
+    setFarNoticeM((m) => (m === null ? null : farNoticeDistanceM(selfCoord, cameraRef.current, accuracyM)));
+  }, [selfCoord, accuracyM]);
   const showFestival = useCallback(() => {
     setFarNoticeM(null);
+    focusLocate();
     const { bounds, center: venue } = cameraRef.current;
     if (bounds) mapRef.current?.fitBounds(bounds, { padding: 56, maxZoom: 17, duration: cameraDuration() });
     else if (venue) mapRef.current?.flyTo({ center: [venue.longitude, venue.latitude], zoom: 15, duration: cameraDuration() });
-  }, []);
+  }, [focusLocate]);
   const showMyLocation = useCallback(() => {
     if (selfCoord) {
       flyToSelf(selfCoord);
       return;
     }
+    // The last tap wins: drop a Nearest tap still waiting for the same fix.
+    setPendingNearest(null);
     flyToSelfRef.current = true;
     setAwaitingSelf(true);
     locate();
@@ -800,7 +794,7 @@ export default function CrewMap({
   const lastSeenCount = peers.filter((p) => isPeerStale(p.serverAt, nowMs)).length;
   const liveCount = peerCount - lastSeenCount;
   const countCopy = [
-    pins.length ? (pins.length === 1 ? '1 mapped point' : `${pins.length} mapped points`) : '',
+    pins.length ? (pins.length === 1 ? '1 mapped meeting point' : `${pins.length} mapped meeting points`) : '',
     stagePins.length ? (stagePins.length === 1 ? '1 stage' : `${stagePins.length} stages`) : '',
     amenityPins.length ? (amenityPins.length === 1 ? '1 amenity' : `${amenityPins.length} amenities`) : '',
     liveCount ? (liveCount === 1 ? '1 live crew member' : `${liveCount} live crew members`) : '',
@@ -865,7 +859,8 @@ export default function CrewMap({
       {basemapMissing && (
         <p role="status" className="text-xs text-text-secondary">
           {OFFLINE_MAP_COPY.basemapNotSaved}{' '}
-          <Link to="/picks" className="inline-flex min-h-11 items-center text-accent-aqua underline">
+          {/* -my-3 keeps the 44px target from opening a 44px line box. */}
+          <Link to="/picks" className="-my-3 inline-flex min-h-11 items-center text-accent-aqua underline">
             Open Picks
           </Link>
         </p>
@@ -966,7 +961,14 @@ export default function CrewMap({
               geoState === 'denied' || geoState === 'unavailable' ? (
                 <>
                   <span>{locationPromptCopy(geoState)}</span>
-                  <button type="button" onClick={retryLocation} className="min-h-11 text-accent-aqua underline">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      retryLocation();
+                      focusLocate();
+                    }}
+                    className="min-h-11 text-accent-aqua underline"
+                  >
                     {MAP_COPY.tryAgain}
                   </button>
                   <button
@@ -974,6 +976,7 @@ export default function CrewMap({
                     onClick={() => {
                       cancelSelfFly();
                       setPendingNearest(null);
+                      focusLocate();
                     }}
                     aria-label={MAP_COPY.dismiss}
                     className="inline-flex h-11 w-11 items-center justify-center text-text-muted"
@@ -992,7 +995,10 @@ export default function CrewMap({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFarNoticeM(null)}
+                  onClick={() => {
+                    setFarNoticeM(null);
+                    focusLocate();
+                  }}
                   aria-label={MAP_COPY.dismiss}
                   className="inline-flex h-11 w-11 items-center justify-center text-text-muted"
                 >
@@ -1012,7 +1018,7 @@ export default function CrewMap({
             onShowWay={() => {
               cancelSelfFly();
               setPursue(placeTarget(place));
-              setPlace(null);
+              closePlace();
             }}
             onSetMeetingPoint={onSetMeetingPoint}
             onLocate={locate}

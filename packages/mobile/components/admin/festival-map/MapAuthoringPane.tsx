@@ -73,7 +73,8 @@ export default function MapAuthoringPane({
         festival={mapFestival}
         authoringMode={authoringMode}
         draftPoints={draftPoints}
-        onMapPress={handleMapPress}
+        // Without a target the crew's "Add meeting point" pill would show here and do nothing.
+        onMapPress={authoringMode === 'off' ? undefined : handleMapPress}
       />
       {armed ? (
         <View style={styles.armedBanner} pointerEvents="none">

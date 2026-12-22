@@ -14,6 +14,7 @@ import {
   extractZones,
   zonesGeoJSON,
   zoneLabels,
+  zoneCentroidPins,
   extractSiteplan,
   siteplanImageSource,
   amenityGlyph,
@@ -46,9 +47,8 @@ import {
   showingWayLabel,
   locationPromptCopy,
   NAVIGATE_GLYPH_OFFSET_DEG,
-  distanceFromFestivalM,
+  farNoticeDistanceM,
   farFromFestivalCopy,
-  FAR_FROM_FESTIVAL_M,
   RECENT_FIX_MS,
   nearStageName,
   type Coord,
@@ -72,6 +72,7 @@ import { safeJsonForScript, isAllowedMapHost, buildSetAuthoringScript } from '..
 import type { AuthoringMode } from '../lib/webviewBridge';
 import { basemapCacheInfo, checkArchiveSpace, ensureBasemapCached, isBasemapRemoved, readArchiveRange, readCachedBase64 } from '../lib/basemapCache';
 import { buildMapHtml } from '../lib/mapDocument';
+import { loneStageOffScreen, mapCenterKey } from '../lib/mapCenterKey';
 import { initialRecovery, loadTimeoutMs, reduceRecovery } from '../lib/mapLoadRecovery';
 import type { RecoveryEvent } from '../lib/mapLoadRecovery';
 import { compassHref, peerCompassHref } from '../lib/dayOfRoutes';
@@ -204,6 +205,12 @@ function makeShouldStartLoad(extraHost: string | string[] | null) {
 // (the watch stays alive, so a late fix still turns location on).
 const NO_FIX_TIMEOUT_MS = 15_000;
 
+/** One identity for "no SOS", so the memos and effects keyed on the list do not re-run each render. */
+const NO_SOS: SosEntry[] = [];
+
+/** The user's own fix with its error radius in metres, kept together so they come from one reading. */
+type SelfFix = Coord & { accuracyM: number | null };
+
 /** One row of the offline fallback list. */
 type FallbackRow =
   | { kind: 'sos'; sos: SosEntry }
@@ -223,15 +230,9 @@ interface OfflineMapProps {
   /** Live crew peers currently sharing (ephemeral; from liveLocationStore). */
   peers?: PeerLocation[];
   /**
-   * Active crew SOS, if any (ephemeral; from liveLocationStore). Back-compat
-   * single-SOS input — superseded by `activeSosList` when that's provided.
-   */
-  sos?: SosEntry | null;
-  /**
    * All currently-active crew SOS (newest first), from the store's
-   * `activeSosList`. When provided it supersedes `sos` and a marker is rendered
-   * for EACH entry (each framed once on first appearance). Omitted ⇒ falls back
-   * to `[sos]` so existing single-SOS callers are unchanged.
+   * `activeSosList`. A marker is rendered for EACH entry (each framed once on
+   * first appearance). The admin editor omits it.
    */
   activeSosList?: SosEntry[];
   /**
@@ -250,8 +251,8 @@ interface OfflineMapProps {
    * Authoring mode for the admin map editor (Phase D). 'off' (default) is the
    * normal crew-map behaviour. 'stage' / 'amenity' tint the map cursor so the
    * admin knows the next placement tap will set a stage location or drop an
-   * amenity. The tap itself still flows through `onMapPress` (the existing
-   * placement/`map-longpress` path) — authoring only annotates intent.
+   * amenity. Any mode but 'off' also arms placement; the tap flows through
+   * `onMapPress` (the existing placement/`map-longpress` path).
    */
   authoringMode?: AuthoringMode;
   /**
@@ -307,8 +308,7 @@ function sosHasFix(s: SosEntry): boolean {
 export default function OfflineMap({
   meetingPoints,
   peers,
-  sos,
-  activeSosList,
+  activeSosList: sosList = NO_SOS,
   onMapPress,
   festival = null,
   authoringMode = 'off',
@@ -343,7 +343,7 @@ export default function OfflineMap({
 
   // ── Pursue / filter / nearest state (Phase 2B) ─────────────────────────────
   // The user's own GPS fix (expo-location watch), powering pursuit + nearest-X.
-  const [rawSelfCoord, setSelfCoord] = useState<Coord | null>(null);
+  const [rawSelfCoord, setSelfCoord] = useState<SelfFix | null>(null);
   // Set when the app backgrounds: the old fix stays as the dot but is not used for Nearest, ETAs or distances.
   const [selfStale, setSelfStale] = useState(false);
   const selfCoord = selfStale ? null : rawSelfCoord;
@@ -420,31 +420,15 @@ export default function OfflineMap({
 
   // Zone centroids feed the camera fallback as pseudo-pins so a zones-only
   // festival still centres on its grounds (explicit config bounds/center win).
-  const zoneCentroidPins = useMemo<Pin[]>(
-    () =>
-      zones
-        .filter((z) => z.centroid)
-        .map((z) => ({
-          id: `zone:${z.id}`,
-          kind: 'amenity' as const,
-          label: z.label || 'Zone',
-          latitude: z.centroid!.latitude,
-          longitude: z.centroid!.longitude,
-        })),
-    [zones],
-  );
+  const zonePins = useMemo(() => zoneCentroidPins(zones), [zones]);
 
   // Initial camera: festival map-config (bounds/center) → static pins → centroid.
   const staticPins = useMemo(
-    () => [...pins, ...stagePins, ...amenityPins, ...zoneCentroidPins],
-    [pins, stagePins, amenityPins, zoneCentroidPins],
+    () => [...pins, ...stagePins, ...amenityPins, ...zonePins],
+    [pins, stagePins, amenityPins, zonePins],
   );
   const camera = useMemo(() => pickFestivalCamera(festival, staticPins), [festival, staticPins]);
   const center = camera.center;
-
-  // Effective SOS list: prefer the multi-SOS `activeSosList`, else the single
-  // `sos` prop (back-compat). A marker is rendered for EACH entry.
-  const sosList = useMemo<SosEntry[]>(() => activeSosList ?? (sos ? [sos] : []), [activeSosList, sos]);
 
   const hasLive = (peers?.length ?? 0) > 0 || sosList.length > 0;
 
@@ -639,9 +623,9 @@ export default function OfflineMap({
       void Location.getLastKnownPositionAsync({ maxAge: RECENT_FIX_MS })
         .then((pos) => {
           if (!pos || watchFixRef.current || !liveNow()) return;
-          const { latitude, longitude } = pos.coords;
+          const { latitude, longitude, accuracy } = pos.coords;
           if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-          setSelfCoord({ latitude, longitude });
+          setSelfCoord({ latitude, longitude, accuracyM: accuracy });
           setSelfStale(false);
           setGeoState('on');
         })
@@ -654,11 +638,11 @@ export default function OfflineMap({
           ? { accuracy: Location.Accuracy.Balanced, distanceInterval: 3, timeInterval: 10000 }
           : { accuracy: Location.Accuracy.High, distanceInterval: 3, timeInterval: 4000 },
         (pos) => {
-          const { latitude, longitude } = pos.coords;
+          const { latitude, longitude, accuracy } = pos.coords;
           if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
             watchFixRef.current = true;
             clearNoFixTimer();
-            setSelfCoord({ latitude, longitude });
+            setSelfCoord({ latitude, longitude, accuracyM: accuracy });
             setSelfStale(false);
             setGeoState('on');
           }
@@ -782,6 +766,8 @@ export default function OfflineMap({
       }
       if (step.kind === 'need-fix') {
         setNearestNotice(null);
+        // Clear a waiting Find me at the tap. Once the fix lands it is too late: both effects run in that render.
+        setPendingRecenter(false);
         setPendingNearest(type);
         locate();
         return;
@@ -953,11 +939,14 @@ export default function OfflineMap({
   // The HTML doc carries NO pin data — only the numeric center, the chosen
   // basemap style, and the site-plan image host (for the CSP) — so it rebuilds
   // only when those change (pins/zones/siteplan data flow in via injectJavaScript).
+  const docKey = mapCenterKey(festival, center);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- docKey stands in for center, so a pin that moves the pins' box does not reload the page
+  const docCenter = useMemo(() => center, [docKey]);
   const { fontScale } = useWindowDimensions();
   const html = useMemo(
     () =>
       buildMapHtml(
-        center,
+        docCenter,
         mapStyle,
         offlineBasemapHost,
         false,
@@ -966,7 +955,7 @@ export default function OfflineMap({
         localArchive ? { url: localArchive.uri } : null,
         Math.min(fontScale, MAX_FONT_SCALE),
       ),
-    [center, mapStyle, offlineBasemapHost, siteplanImageHost, theme, localArchive, fontScale],
+    [docCenter, mapStyle, offlineBasemapHost, siteplanImageHost, theme, localArchive, fontScale],
   );
 
   // Navigation guard + origin whitelist, widened by EXACTLY the festival's
@@ -1118,8 +1107,9 @@ export default function OfflineMap({
         setAmenitiesZoomHidden(msg.hidden === true);
       } else if (msg.type === 'placement') {
         // The WebView confirms the true placement state (it auto-exits after a
-        // drop) — mirror it so the toggle button reflects reality.
-        setPlacing(!!msg.on);
+        // drop) — mirror it so the toggle button reflects reality. Not while authoring: the
+        // editor owns that placement, and Android Back would disarm the page behind its banner.
+        if (authoringMode === 'off') setPlacing(!!msg.on);
       } else if (msg.type === 'map-longpress') {
         // Tap-to-create: relay the tapped coord to the screen, which opens the
         // existing meeting-point form prefilled with it. The WebView has already
@@ -1165,7 +1155,7 @@ export default function OfflineMap({
           handleLoadFailure();
       }
     },
-    [applyRecovery, handleLoadFailure, onMapPress, interactive, allPins, selectPin, localArchive],
+    [applyRecovery, handleLoadFailure, onMapPress, authoringMode, interactive, allPins, selectPin, localArchive],
   );
 
   // Arm a load timeout on load start: if the document never signals 'ready'
@@ -1307,6 +1297,19 @@ export default function OfflineMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fits bounds once per map document; boundsKey stands in for camera.bounds
   }, [phase, docGen, boundsKey]);
 
+  // The page opens at docCenter, so bring a lone far stage into view here instead of by a reload.
+  // Only a stage with new coordinates counts: removing any other pin can also leave one stage on its
+  // own, and a flight then would throw away the user's view or a framed SOS.
+  const seenStagesRef = useRef({ docGen, coords: [] as string[] });
+  useEffect(() => {
+    if (phase !== 'map') return;
+    const seen = seenStagesRef.current.docGen === docGen ? seenStagesRef.current.coords : [];
+    const coords = stagePins.map((s) => `${s.latitude},${s.longitude}`);
+    seenStagesRef.current = { docGen, coords };
+    const loneStage = loneStageOffScreen(camera, docCenter, hasStages);
+    if (loneStage && coords.some((c) => !seen.includes(c))) flyTo(loneStage.longitude, loneStage.latitude, 15);
+  }, [phase, docGen, camera, docCenter, stagePins, hasStages, flyTo]);
+
   // Push the authoring mode into the WebView whenever it (or the map phase)
   // changes (Phase D / 4A / 4B). The mode is whitelisted by buildSetAuthoringScript
   // before injection — only a known AuthoringMode can ever reach the document.
@@ -1315,21 +1318,18 @@ export default function OfflineMap({
     webRef.current.injectJavaScript(buildSetAuthoringScript(authoringMode));
   }, [phase, docGen, authoringMode]);
 
-  // Zone drawing + site-plan corner placement need placement ARMED across multiple
-  // taps (one vertex/corner per tap), so entering a multi-tap mode arms placement
-  // automatically and leaving it disarms. Scoped to multi-tap transitions only —
-  // stage/amenity placement (driven by the "Add meeting point" toggle) is never touched,
-  // preserving their one-shot behaviour.
-  const isMultiTapMode = (m: AuthoringMode) => m === 'zone' || m === 'siteplan';
+  // An armed editor target arms placement, and disarming it disarms placement. The document
+  // decides how many taps that gives: one for a stage or amenity, any number for a zone or site
+  // plan. While the mode stays 'off' nothing is sent, so the crew's own placement is not cancelled.
   const prevAuthRef = useRef<AuthoringMode>('off');
   useEffect(() => {
     if (phase !== 'map' || !webRef.current) {
       prevAuthRef.current = authoringMode;
       return;
     }
-    if (isMultiTapMode(authoringMode)) {
+    if (authoringMode !== 'off') {
       webRef.current.injectJavaScript('window.__festieSetPlacement && window.__festieSetPlacement(true); true;');
-    } else if (isMultiTapMode(prevAuthRef.current)) {
+    } else if (prevAuthRef.current !== 'off') {
       webRef.current.injectJavaScript('window.__festieSetPlacement && window.__festieSetPlacement(false); true;');
     }
     prevAuthRef.current = authoringMode;
@@ -1414,10 +1414,9 @@ export default function OfflineMap({
   // A fix far from the grounds still gets the dot, plus a notice with a way back
   // (the offline basemap covers only the venue, so the map there is blank).
   const flyToSelf = useCallback(
-    (fix: Coord) => {
+    (fix: SelfFix) => {
       flyTo(fix.longitude, fix.latitude, 16);
-      const distanceM = distanceFromFestivalM(fix, camera);
-      setFarNoticeM(distanceM !== null && distanceM > FAR_FROM_FESTIVAL_M ? distanceM : null);
+      setFarNoticeM(farNoticeDistanceM(fix, camera, fix.accuracyM));
     },
     [flyTo, camera],
   );
@@ -1425,11 +1424,7 @@ export default function OfflineMap({
   useEffect(() => {
     if (!selfCoord) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a fresh fix refreshes or clears the far-from-festival notice
-    setFarNoticeM((m) => {
-      if (m === null) return null;
-      const distanceM = distanceFromFestivalM(selfCoord, camera);
-      return distanceM !== null && distanceM > FAR_FROM_FESTIVAL_M ? distanceM : null;
-    });
+    setFarNoticeM((m) => (m === null ? null : farNoticeDistanceM(selfCoord, camera, selfCoord.accuracyM)));
   }, [selfCoord, camera]);
   const showFestival = useCallback(() => {
     setFarNoticeM(null);
@@ -1449,6 +1444,8 @@ export default function OfflineMap({
       flyToSelf(selfCoord);
       return;
     }
+    // The last tap wins: a Nearest tap still waiting for the same fix must not move the map after this one.
+    setPendingNearest(null);
     setPendingRecenter(true);
     locate();
   }, [selfCoord, flyToSelf, locate]);
@@ -1906,7 +1903,6 @@ export default function OfflineMap({
           ) : null}
           {authoringMode === 'off' ? (
             <AppPressable
-              borderless
               testID="map-recenter-fab"
               style={[styles.recenterFab, { bottom: styles.recenterFab.bottom + fabInset }]}
               onPress={recenterToMe}
@@ -2395,7 +2391,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
+    // Aqua marks a switched-on filter in the same row; these are one-shot actions.
+    borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.elevated,
   },
   nearestChipText: {

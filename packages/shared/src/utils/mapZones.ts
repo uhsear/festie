@@ -24,7 +24,7 @@
 
 import type { Coord } from './geo';
 import type { ThemePreference } from '../stores/uiStore';
-import { shadeForDaylight } from './mapPins';
+import { shadeForDaylight, type MapPin } from './mapPins';
 import type { FestivalMapConfig } from '../types/domain';
 
 /** A single zone Feature inside a map-config's `zones` collection. */
@@ -195,6 +195,19 @@ interface ZoneLabel {
   color: string;
   latitude: number;
   longitude: number;
+}
+
+/** Zone centroids as pseudo-pins, so `pickFestivalCamera` can frame a festival that has only zones. */
+export function zoneCentroidPins(zones: MapZone[]): MapPin[] {
+  return zones
+    .filter((z) => z.centroid)
+    .map((z) => ({
+      id: `zone:${z.id}`,
+      kind: 'amenity' as const,
+      label: z.label || 'Zone',
+      latitude: z.centroid!.latitude,
+      longitude: z.centroid!.longitude,
+    }));
 }
 
 /** Label anchors for zones that have BOTH a centroid and a non-empty label. */
