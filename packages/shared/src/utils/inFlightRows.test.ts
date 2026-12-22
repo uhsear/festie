@@ -8,8 +8,10 @@ import {
   placeFirst,
   placeMeetingPoint,
   placePacking,
+  rememberKey,
   removeRow,
   rowKey,
+  settledHere,
   settleRow,
   whenInFlightSettled,
   withoutFlag,
@@ -18,6 +20,15 @@ import {
 
 type R = { id: string };
 const r = (id: string): R => ({ id });
+
+describe('rememberKey', () => {
+  it('settles the server row under the key its queued row already had', () => {
+    settleRow([r('inflight-x')], 'inflight-x', r('queued-x'), placeFirst);
+    rememberKey('real-x', 'queued-x');
+    expect(rowKey(r('real-x'))).toBe('inflight-x');
+    expect(settledHere('real-x')).toBe(true);
+  });
+});
 
 describe('placePacking', () => {
   const rows = [

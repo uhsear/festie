@@ -47,6 +47,7 @@ import { ApiClientError as RealApiClientError } from '../apiError';
 import { useUIStore } from '../../stores/uiStore';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
 import { useCrewStore } from '../../stores/crewStore';
+import { resetAllStores } from '../../stores/resetStores';
 import { getStorage, configureStorage } from '../../platform/storage';
 
 const QUEUE_KEY = 'festie-offline-queue';
@@ -573,6 +574,185 @@ describe('offlineQueue', () => {
     });
   });
 
+  /** Make the next PUT wait, so a test can act while that replay is in flight. */
+  function holdNextPut() {
+    let settle!: { resolve: (v?: unknown) => void; reject: (e: unknown) => void };
+    vi.mocked(api.put).mockImplementationOnce(() => new Promise<never>((resolve, reject) => (settle = { resolve: resolve as never, reject })));
+    return {
+      sent: () => vi.waitFor(() => expect(settle).toBeDefined()),
+      resolve: (v?: unknown) => settle.resolve(v),
+      reject: (e: unknown) => settle.reject(e),
+    };
+  }
+
+  describe('an edit queued while the older version is replaying', () => {
+    const status = (v: string) => ({ clientId: 'status-me', idempotencyKey: `key-${v}`, url: '/crews/c1/status', method: 'PUT' as const, body: { v } });
+
+    it.each([
+      ['succeeds', null],
+      ['fails for good', new ApiClientError('Conflict', 409)],
+      ['is refused as archived', new RealApiClientError('Archived', 409, 'FESTIVAL_ARCHIVED')],
+      ['fails for now', new ApiClientError('Server error', 500)],
+      ['is rate limited', new ApiClientError('Slow down', 429)],
+    ])('stays queued untouched when the older one %s', async (_n, failure) => {
+      await enqueueMutation(status('old'));
+      const put = holdNextPut();
+      const drain = drainQueue();
+      await put.sent();
+      await enqueueMutation(status('new'));
+      const newer = readPersisted();
+      if (failure) put.reject(failure);
+      else put.resolve();
+      await drain;
+
+      expect(readPersisted()).toEqual(newer);
+      expect(newer[0]!.body).toEqual({ v: 'new' });
+      // Try again on the old version would overwrite the newer edit, so it is not listed.
+      expect(useUIStore.getState().failedSync).toHaveLength(0);
+    });
+
+    it('is not undone by Try again on an older note, when the newer note carries the whole map', async () => {
+      const t = Date.now();
+      const note = (set: string, createdAt: number) => makeMutation({ clientId: `note-p1-${set}`, body: { notes: { [set]: 'x' } }, createdAt });
+      seed([note('a', t), note('b', t + 1)]);
+      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('bad', 400)).mockRejectedValueOnce(new ApiClientError('bad', 400));
+      await drainQueue();
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['note-p1-b']);
+    });
+  });
+
+  describe('the queue is cleared or an entry dismissed during a drain', () => {
+    it.each([
+      ['a 409', () => Promise.reject(new ApiClientError('Conflict', 409))],
+      ['a success', () => Promise.resolve({ id: 'real1' })],
+    ])('records and reconciles nothing when the sign-out lands while %s is being written to storage', async (_n, answer) => {
+      const original = getStorage();
+      let signOut = false;
+      configureStorage({
+        getItem: (k) => original.getItem(k),
+        setItem: (k, v) => {
+          if (signOut && k === QUEUE_KEY) {
+            signOut = false;
+            resetAllStores();
+          }
+          return original.setItem(k, v);
+        },
+        removeItem: (k) => original.removeItem(k),
+      });
+      const reconcile = vi.fn();
+      registerCreateReconciler(reconcile);
+      try {
+        seed([makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/polls' })]);
+        vi.mocked(api.post).mockImplementationOnce(() => {
+          signOut = true;
+          return answer() as never;
+        });
+        await drainQueue();
+        await flush();
+        expect(signOut).toBe(false);
+        expect(reconcile).not.toHaveBeenCalled();
+        expect(useUIStore.getState().failedSync).toEqual([]);
+        expect(getStorage().getItem(FAILED_KEY)).toBeNull();
+      } finally {
+        registerCreateReconciler(null);
+        configureStorage(original);
+      }
+    });
+
+    it('keeps no copy of a failure that was still being saved at sign-out', async () => {
+      surfaceFailedSync({ clientId: 'a', label: 'x', method: 'PUT', url: '/profiles/p1', body: { notes: {} }, error: 'x', at: 1 });
+      resetAllStores();
+      await flush();
+      expect(getStorage().getItem(FAILED_KEY)).toBeNull();
+    });
+
+    async function drainTwoAndHoldTheFirst() {
+      const t = Date.now();
+      seed([makeMutation({ clientId: 'a', createdAt: t }), makeMutation({ clientId: 'b', url: '/profiles/p2', createdAt: t + 1 })]);
+      const put = holdNextPut();
+      const drain = drainQueue();
+      await put.sent();
+      return { put, drain };
+    }
+
+    it('sends nothing more and records no failure after a sign-out', async () => {
+      const { put, drain } = await drainTwoAndHoldTheFirst();
+      await clearQueue();
+      put.reject(new ApiClientError('Authentication required', 401));
+      await drain;
+      await flush();
+
+      expect(api.put).toHaveBeenCalledTimes(1);
+      expect(useUIStore.getState().failedSync).toEqual([]);
+      expect(getStorage().getItem(FAILED_KEY)).toBeNull();
+    });
+
+    it('does not reconcile a create that succeeds after a sign-out', async () => {
+      seed([makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/polls' })]);
+      vi.mocked(api.post).mockImplementationOnce(async () => {
+        await clearQueue();
+        return { id: 'real1' };
+      });
+      const reconcile = vi.fn();
+      registerCreateReconciler(reconcile);
+      await drainQueue();
+      registerCreateReconciler(null);
+      expect(reconcile).not.toHaveBeenCalled();
+    });
+
+    it('skips an entry that left the queue before its turn', async () => {
+      const { put, drain } = await drainTwoAndHoldTheFirst();
+      seed(readPersisted().filter((q) => q.clientId !== 'b'));
+      put.resolve();
+      await drain;
+      expect(api.put).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('children of a create in the failed list', () => {
+    const parent = () => makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/packing', body: {} });
+    const kid = () => makeMutation({ clientId: 'kid', method: 'PUT', url: '/crews/c1/packing/tmp1', body: { claimed: true }, createdAt: Date.now() + 1 });
+    const failedParent = { clientId: 'tmp1', label: 'Add item', method: 'POST', url: '/crews/c1/packing', body: {}, error: 'x', at: 1 };
+
+    it('stay held on every later drain, so Try again of the create still reaches them', async () => {
+      seed([parent(), kid()]);
+      vi.mocked(api.post).mockRejectedValueOnce(new ApiClientError('bad', 400));
+      vi.mocked(api.put).mockResolvedValue({});
+      await drainQueue();
+      await drainQueue();
+      expect(api.put).not.toHaveBeenCalled();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['kid']);
+
+      vi.mocked(api.post).mockResolvedValue({ id: 'real1' });
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+      expect(vi.mocked(api.put).mock.calls.map((c) => c[0])).toEqual(['/crews/c1/packing/real1']);
+      expect(readPersisted()).toEqual([]);
+    });
+
+    it('are held on a cold start, before the failed list is hydrated', async () => {
+      getStorage().setItem(FAILED_KEY, JSON.stringify([failedParent]));
+      seed([kid()]);
+      await drainQueue();
+      expect(api.put).not.toHaveBeenCalled();
+      expect(readPersisted()).toHaveLength(1);
+    });
+
+    it.each([
+      ['dismissFailed', () => dismissFailed('tmp1')],
+      ['dismissAllFailed', () => dismissAllFailed()],
+    ])('are dropped with their optimistic rows by %s', async (_n, dismiss) => {
+      const kidCreate = makeMutation({ clientId: 'kid-create', method: 'POST', url: '/crews/c1/packing/tmp1/notes', body: {} });
+      seed([kid(), kidCreate, makeMutation({ clientId: 'other' })]);
+      useCrewStore.setState({ packingItems: [{ id: 'tmp1', _optimistic: true }, { id: 'kid-create', _optimistic: true }, { id: 'real', _optimistic: true }] as never });
+      surfaceFailedSync(failedParent);
+      await dismiss();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['other']);
+      expect(useUIStore.getState().pendingSync).toBe(1);
+      expect(useCrewStore.getState().packingItems.map((p) => p.id)).toEqual(['real']);
+      useCrewStore.setState({ packingItems: [] });
+    });
+  });
+
   describe('7-day prune', () => {
     it('keeps day-old entries and drops those older than 7 days on read and updates the count', async () => {
       const old = Date.now() - 8 * 24 * 60 * 60 * 1000;
@@ -750,6 +930,16 @@ describe('offlineQueue', () => {
       expect(list).toHaveLength(50);
       expect(list[0]!.clientId).toBe('c10');
       expect(list[49]!.clientId).toBe('c59');
+    });
+
+    it('never replaces a newer queued edit of the same thing with the failed one', async () => {
+      const failed = { clientId: 'k', label: 'Edit item', method: 'PUT', url: '/crews/c1/packing/i1', body: { v: 'old' }, error: 'x', at: 1 };
+      useUIStore.setState({ offlineMode: true, failedSync: [failed] });
+      await enqueueMutation({ clientId: 'k', idempotencyKey: 'key-new', url: '/crews/c1/packing/i1', method: 'PUT', body: { v: 'new' } });
+      await retryFailed(failed);
+      expect(readPersisted().map((q) => q.body)).toEqual([{ v: 'new' }]);
+      // Not sent, so it stays listed.
+      expect(useUIStore.getState().failedSync).toEqual([failed]);
     });
 
     it('re-enqueues but does not drain while offline', async () => {

@@ -33,6 +33,7 @@ const ui = vi.hoisted(() => {
 vi.mock('@festie/shared/stores/uiStore', () => {
   const useUIStore = (selector: (s: typeof ui) => unknown) => selector(ui);
   useUIStore.getState = () => ui;
+  useUIStore.setState = (patch: Partial<typeof ui>) => void Object.assign(ui, patch);
   useUIStore.subscribe = () => () => {};
   return { useUIStore };
 });
@@ -127,6 +128,7 @@ function installFakeIDB(): Map<number, Record<string, unknown>> {
     clear: () => request(() => rows.clear()),
     index: () => ({ count: () => request(() => [...rows.values()].filter((r) => r.status === 'pending').length) }),
   };
+  vi.stubGlobal('IDBKeyRange', { only: (v: unknown) => v });
   const db = {
     objectStoreNames: { contains: () => true },
     transaction: () => ({ objectStore: () => store, abort: () => {} }),
@@ -656,6 +658,272 @@ describe('useOfflineQueue — IndexedDB path', () => {
   });
 });
 
+type Stored = Record<string, unknown>;
+
+/** Mount the queue on one backend. `stored` reads what that backend holds, without its row ids. */
+async function mountQueue(backend: 'IndexedDB' | 'localStorage') {
+  const rows = backend === 'IndexedDB' ? installFakeIDB() : null;
+  // Fresh module: the IDB handle is cached at module level.
+  vi.resetModules();
+  const mod = await import('./useOfflineQueue');
+  const { result } = renderHook(() => mod.useOfflineQueue());
+  const stored = (): Stored[] =>
+    rows ? [...rows.values()].map(({ id: _id, ...row }) => row) : JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+  return { queue: () => result.current, stored, clearOfflineQueue: mod.clearOfflineQueue };
+}
+
+/** An apiFn whose first call waits, so a test can act while that replay is in flight. */
+function holdFirstCall() {
+  let settle!: { resolve: (v?: unknown) => void; reject: (e: unknown) => void };
+  const apiFn = vi.fn<(url: string, opts: { method: string; body?: unknown }) => Promise<unknown>>().mockResolvedValue({ ok: true });
+  apiFn.mockImplementationOnce(() => new Promise((resolve, reject) => (settle = { resolve, reject })));
+  return { apiFn, sent: () => vi.waitFor(() => expect(settle).toBeDefined()), settle: () => settle };
+}
+
+describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay safety on %s', (backend) => {
+  const status = (v: string) => ({ clientId: 'status-me', idempotencyKey: `key-${v}`, type: 'api' as const, url: '/crews/c1/status', method: 'PUT', body: { v } });
+
+  it.each([
+    ['succeeds', null],
+    ['fails for good', 409],
+    ['fails for now', 500],
+  ])('keeps an edit queued during the replay of the older version when that one %s', async (_n, failure) => {
+    const { queue, stored } = await mountQueue(backend);
+    const { apiFn, sent, settle } = holdFirstCall();
+    await act(async () => {
+      await queue().queueMutation(status('old'));
+      const drain = queue().processQueue(apiFn);
+      await sent();
+      await queue().queueMutation(status('new'));
+      if (failure) settle().reject(Object.assign(new Error('nope'), { status: failure }));
+      else settle().resolve({});
+      await drain;
+    });
+    expect(apiFn).toHaveBeenCalledTimes(1);
+    expect(stored()).toEqual([expect.objectContaining({ body: { v: 'new' }, idempotencyKey: 'key-new', retries: 0 })]);
+    // Try again on the old version would overwrite the newer edit, so it is not listed.
+    expect(ui.failedSync).toEqual([]);
+  });
+
+  describe('the queue is wiped or an entry removed during a drain', () => {
+    const rate = (set: string) => ({ clientId: `rate-${set}`, idempotencyKey: `k-${set}`, type: 'api' as const, url: `/ratings/${set}`, method: 'POST', body: { rating: 1 } });
+
+    /** Two writes of account A, the first in flight. `end` runs before it is answered. */
+    async function drainWhile(end: (clearOfflineQueue: () => Promise<void>, queue: ReturnType<typeof useOfflineQueue>) => Promise<void>, failure?: number) {
+      const { queue, stored, clearOfflineQueue: wipe } = await mountQueue(backend);
+      const { apiFn, sent, settle } = holdFirstCall();
+      const onSent = vi.fn();
+      await act(async () => {
+        await queue().queueMutation(rate('s1'));
+        await queue().queueMutation(rate('s2'));
+        const drain = queue().processQueue(apiFn, undefined, onSent);
+        await sent();
+        await end(wipe, queue());
+        if (failure) settle().reject(Object.assign(new Error('Authentication required'), { status: failure }));
+        else settle().resolve({ id: 'r1' });
+        await drain;
+      });
+      return { apiFn, onSent, stored };
+    }
+
+    const signIn = async (user: { id: string } | null) =>
+      (await import('@festie/shared/stores/authStore')).useAuthStore.setState({ user: user as never });
+
+    it('sends nothing more of the first account once another one signed in, and lists no failure for it', async () => {
+      const bWrite = { ...rate('s2'), idempotencyKey: 'k-b', body: { rating: 5 } };
+      const { apiFn, onSent, stored } = await drainWhile(async (wipe, queue) => {
+        await wipe();
+        await signIn({ id: 'B' });
+        await queue.queueMutation(bWrite);
+      }, 401);
+      expect(apiFn).toHaveBeenCalledTimes(1);
+      expect(onSent).not.toHaveBeenCalled();
+      expect(ui.failedSync).toEqual([]);
+      expect(stored()).toEqual([expect.objectContaining({ idempotencyKey: 'k-b' })]);
+    });
+
+    it('keeps the write whose own 401 ended the session, so its owner can retry after signing back in', async () => {
+      const { apiFn } = await drainWhile(async (wipe) => {
+        await signIn(null);
+        await wipe();
+      }, 401);
+      expect(apiFn).toHaveBeenCalledTimes(1);
+      expect(ui.failedSync.map((f) => f.clientId)).toEqual(['rate-s1']);
+    });
+
+    // What authStore.logout() does once the server answered: end the session, then reset every store.
+    const signOut = async (wipe: () => Promise<void>) => {
+      const { resetAllStores } = await import('@festie/shared/stores/resetStores');
+      await signIn(null);
+      const wiping = wipe();
+      resetAllStores();
+      await wiping;
+    };
+
+    it.each([401, 409])('keeps nothing of a write that gets a %i after an explicit sign-out', async (answer) => {
+      const { apiFn } = await drainWhile(signOut, answer);
+      expect(apiFn).toHaveBeenCalledTimes(1);
+      expect(ui.failedSync).toEqual([]);
+      expect(localStorage.getItem(FAILED_KEY)).toBeNull();
+    });
+
+    it('keeps nothing of a refused write when the sign-out lands before it is listed', async () => {
+      const { queue, clearOfflineQueue: wipe } = await mountQueue(backend);
+      const { resetAllStores } = await import('@festie/shared/stores/resetStores');
+      await signIn(null);
+      const refused = new Error('Conflict');
+      // The drain reads the status after its first session check, so this is the gap before it lists the write.
+      Object.defineProperty(refused, 'status', {
+        get: () => {
+          void wipe();
+          resetAllStores();
+          return 409;
+        },
+      });
+      await act(async () => {
+        await queue().queueMutation(rate('s1'));
+        await queue().processQueue(vi.fn().mockRejectedValue(refused));
+      });
+      expect(ui.failedSync).toEqual([]);
+      expect(localStorage.getItem(FAILED_KEY)).toBeNull();
+    });
+
+    it('sends the current version of an entry that was edited while it waited its turn', async () => {
+      const { apiFn, stored } = await drainWhile(async (_wipe, queue) => {
+        await queue.queueMutation({ ...rate('s2'), idempotencyKey: 'k-new', body: { rating: 4 } });
+      });
+      expect(apiFn.mock.calls.map((c) => c[1].body)).toEqual([{ rating: 1 }, { rating: 4 }]);
+      expect(stored()).toEqual([]);
+    });
+  });
+
+  it('discard drops only the matching pending entries, returns their ids and publishes the new count', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    let dropped: string[] = [];
+    await act(async () => {
+      await queue().queueMutation(status('one'));
+      await queue().queueMutation({ ...status('two'), clientId: 'status-other' });
+      dropped = await queue().discard((m) => m.clientId === 'status-me');
+    });
+    expect(dropped).toEqual(['status-me']);
+    expect(stored().map((m) => m.clientId)).toEqual(['status-other']);
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
+  });
+
+  it('holds a child while its create is in the failed list, and Try again sends the create first', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const { forgetFailed } = await import('@festie/shared/services');
+    const create = { clientId: 'tmp-item-1', type: 'api' as const, url: '/crews/abc/packing', method: 'POST', body: {} };
+    const claim = { clientId: 'claim-1', type: 'api' as const, url: '/crews/abc/packing/tmp-item-1', method: 'PUT', body: { claimed: true } };
+    const apiFn = vi.fn<(url: string) => Promise<unknown>>().mockRejectedValueOnce(Object.assign(new Error('bad'), { status: 400 }));
+    await act(async () => {
+      await queue().queueMutation(create);
+      await queue().queueMutation(claim);
+      await queue().processQueue(apiFn);
+      await queue().processQueue(apiFn);
+    });
+    expect(apiFn).toHaveBeenCalledTimes(1);
+    expect(stored().map((m) => m.clientId)).toEqual(['claim-1']);
+
+    // What PendingSyncSheet does for Try again. The clock moves on, so the retry is newer than its child.
+    apiFn.mockResolvedValueOnce({ id: 'real-1' }).mockResolvedValueOnce({});
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+      await queue().queueMutation(create);
+      await forgetFailed('tmp-item-1');
+      await queue().processQueue(apiFn);
+    });
+    expect(apiFn.mock.calls.map((c) => c[0])).toEqual(['/crews/abc/packing', '/crews/abc/packing', '/crews/abc/packing/real-1']);
+    expect(stored()).toEqual([]);
+  });
+
+  it('dismissing a failed create drops its held children through the bridge', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const { dismissFailed, registerOfflineQueue } = await import('@festie/shared/services');
+    const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: queue().discard });
+    await act(async () => {
+      await queue().queueMutation({ clientId: 'claim-1', type: 'api', url: '/crews/abc/packing/tmp-item-1', method: 'PUT', body: {} });
+      await queue().queueMutation(status('x'));
+      await dismissFailed('tmp-item-1');
+    });
+    unregister();
+    expect(stored().map((m) => m.clientId)).toEqual(['status-me']);
+  });
+
+  it('queues a Try again only when no newer edit of the same thing is waiting', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    let refused: string | null = '';
+    let queued: string | null = '';
+    await act(async () => {
+      await queue().queueMutation(status('new'));
+      refused = await queue().queueMutation({ ...status('old'), onlyIfAbsent: true });
+      queued = await queue().queueMutation({ ...status('old'), clientId: 'other', onlyIfAbsent: true });
+    });
+    expect([refused, queued]).toEqual([null, 'other']);
+    expect(stored().map((m) => m.idempotencyKey)).toEqual(['key-new', 'key-old']);
+    expect(stored()[1]).not.toHaveProperty('onlyIfAbsent');
+  });
+
+  it('does not put a write that was sent earlier over an edit queued since, but replaces an older entry', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    let results: (string | null)[] = [];
+    await act(async () => {
+      const note = (set: string) => ({ ...status(set), clientId: `note-p1-${set}`, url: '/profiles/p1' });
+      await queue().queueMutation(status('one'));
+      await queue().queueMutation(note('b'));
+      results = [
+        await queue().queueMutation({ ...status('late'), startedAt: Date.now() - 1000 }),
+        await queue().queueMutation({ ...note('a'), startedAt: Date.now() - 1000 }),
+        await queue().queueMutation({ ...status('two'), startedAt: Date.now() + 1000 }),
+      ];
+    });
+    expect(results).toEqual([null, null, 'status-me']);
+    expect(stored().map((m) => m.idempotencyKey)).toEqual(['key-b', 'key-two']);
+    expect(stored()[1]).not.toHaveProperty('startedAt');
+  });
+
+  it('does not list an older note that failed while a newer one, which carries the whole map, is queued', async () => {
+    const { queue } = await mountQueue(backend);
+    await act(async () => {
+      for (const set of ['a', 'b']) await queue().queueMutation({ ...status(set), clientId: `note-p1-${set}`, url: '/profiles/p1' });
+      await queue().processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('bad'), { status: 400 })));
+    });
+    expect(ui.failedSync.map((f) => f.clientId)).toEqual(['note-p1-b']);
+  });
+
+  it.each([
+    ['removes a delete that gets a 404 after an earlier attempt may have run, and reports it sent', true],
+    ['lists a first-attempt delete that gets a 404 as failed', undefined],
+  ])('%s', async (_n, maybeSent) => {
+    const { queue, stored } = await mountQueue(backend);
+    const onSent = vi.fn();
+    await act(async () => {
+      await queue().queueMutation({ clientId: 'del-1', type: 'api', url: '/crews/abc/polls/p1', method: 'DELETE', maybeSent });
+      await queue().processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 })), undefined, onSent);
+    });
+    expect(stored()).toEqual([]);
+    expect(ui.failedSync.map((f) => f.clientId)).toEqual(maybeSent ? [] : ['del-1']);
+    expect(onSent.mock.calls).toEqual(maybeSent ? [[{ url: '/crews/abc/polls/p1', method: 'DELETE' }]] : []);
+  });
+
+  it('names the queued id and the real id to onSent for a create, but not for a write inside an existing row', async () => {
+    const { queue } = await mountQueue(backend);
+    const onSent = vi.fn();
+    const apiFn = vi.fn().mockResolvedValueOnce({ expense: { id: 'e1' } }).mockResolvedValueOnce({ poll: { id: 'p1' } }).mockResolvedValueOnce({ id: 'e2' });
+    await act(async () => {
+      await queue().queueMutation({ clientId: 'tmp-e1', type: 'api', url: '/crews/abc/expenses', method: 'POST', body: {} });
+      await queue().queueMutation({ clientId: 'vote-1', type: 'api', url: '/crews/abc/polls/p1/vote', method: 'POST', body: {} });
+      await queue().queueMutation({ clientId: 'edit-1', type: 'api', url: '/crews/abc/expenses/e2', method: 'PUT', body: {} });
+      await queue().processQueue(apiFn, undefined, onSent);
+    });
+    expect(onSent.mock.calls.map((c) => c[0])).toEqual([
+      { url: '/crews/abc/expenses', method: 'POST', created: { clientId: 'tmp-e1', id: 'e1' } },
+      { url: '/crews/abc/polls/p1/vote', method: 'POST' },
+      { url: '/crews/abc/expenses/e2', method: 'PUT' },
+    ]);
+  });
+});
+
 describe('useOfflineQueue — cross-tab drain lock', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'locks');
@@ -765,6 +1033,23 @@ describe('useOfflineQueue — cross-tab drain lock', () => {
     expect(queue).toHaveLength(1);
     expect(queue[0].clientId).toBe('after-corrupt');
     localStorage.removeItem('festie-offline-queue-corrupt');
+  });
+
+  it('keeps the Idempotency-Key of a sent write that no storage accepted, so Try again cannot create it twice', async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await act(async () => {
+        await result.current.queueMutation({ clientId: 'e1', idempotencyKey: 'key-sent', maybeSent: true, type: 'api', url: '/crews/abc/expenses', method: 'POST', body: {} });
+      });
+    } finally {
+      setItem.mockRestore();
+      error.mockRestore();
+    }
+    expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'e1', idempotencyKey: 'key-sent', maybeSent: true })]);
   });
 
   it('swaps a parent clientId inside a queued child body too, not only its URL', async () => {

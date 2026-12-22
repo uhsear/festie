@@ -4,7 +4,7 @@ import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
 import { legacyPickBody } from './pickDeltas';
-import { enqueueMutation, drainQueue } from './offlineQueue';
+import { enqueueMutation, drainQueue, discardQueued, replacesQueued, forgetReplacedFailure } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
 
@@ -50,6 +50,8 @@ let _authMode: AuthMode = 'cookie';
 let _bearerToken: string | null = null;
 let _onUnauthorized: (() => Promise<boolean>) | null = null;
 let _refreshPromise: Promise<boolean> | null = null;
+/** Counts ended sessions (either auth mode), so a request that outlives its session is not sent again or queued for the next one. */
+let _sessionEnds = 0;
 
 export function setOnUnauthorized(handler: () => Promise<boolean>): void {
   _onUnauthorized = handler;
@@ -72,8 +74,10 @@ export function getAuthToken(): string | null {
   return _bearerToken;
 }
 
+/** End the session. The web calls this too, although its credential is a cookie. */
 export function clearAuthToken(): void {
   _bearerToken = null;
+  _sessionEnds += 1;
 }
 
 function isMutatingMethod(method: string = 'GET'): boolean {
@@ -146,9 +150,11 @@ export function randomId(): string {
 /**
  * Enqueue a replay-safe mutation into the platform offline queue and return a
  * synthetic optimistic result so optimistic UIs don't throw. No gating — the
- * caller decides WHEN to queue (offline-up-front, or on a network failure).
+ * caller decides WHEN to queue (offline-up-front, or on a network failure). `startedAt`: the request left
+ * the device then, so the server may already have run it, and an edit queued since is newer and stays.
  */
-async function enqueueOfflineMutation<T>(path: string, method: string, options: ApiOptions): Promise<T> {
+async function enqueueOfflineMutation<T>(path: string, method: string, options: ApiOptions, startedAt?: number): Promise<T> {
+  const maybeSent = startedAt === undefined ? undefined : true;
   // POST creates stay distinct; PUT/PATCH/DELETE coalesce per-resource.
   const clientId = options.clientId ?? (method === 'POST' ? `POST:${path}:${randomId()}` : `${method}:${path}`);
   const label = options.offlineLabel ?? describeMutation(method, path, options.body);
@@ -165,19 +171,22 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   // Web PWA: hand off to the IndexedDB-backed bridge so the web + RN paths share
   // one durable queue surface per platform.
   const webQueue = getOfflineQueue();
+  let stored = true;
   if (webQueue) {
-    await webQueue.queueMutation({ type: 'api', url: path, method, body, clientId, idempotencyKey, label });
+    stored = (await webQueue.queueMutation({ type: 'api', url: path, method, body, clientId, idempotencyKey, label, maybeSent, startedAt })) !== null;
   } else {
     // Native: offlineQueue only uses api inside functions, so the api <-> offlineQueue cycle is safe.
-    await enqueueMutation({
+    stored = (await enqueueMutation({
       clientId,
       idempotencyKey,
       url: path,
       method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
       body,
       label,
-    });
+      maybeSent,
+    }, startedAt)) !== false;
   }
+  if (stored) await forgetReplacedFailure({ clientId, url: path, body, wholeValue: options.clientId !== undefined });
 
   if (method === 'POST') {
     const optimistic = { ...(body as object), id: clientId, _optimistic: true } as T;
@@ -264,6 +273,28 @@ async function maybeQueueOffline<T>(path: string, method: string, options: ApiOp
   }
 }
 
+/**
+ * An online write succeeded: drop the older queued and failed writes it replaces, or the next drain
+ * or Try again puts their value back. Dropping a queued one needs an explicit clientId, because a body
+ * under the default `METHOD:path` key can be partial (one packing field). Entries queued after
+ * `startedAt` are newer edits and stay. An older replay already on the wire cannot be recalled.
+ */
+async function dropReplacedWrites(url: string, method: string, options: ApiOptions, startedAt: number): Promise<void> {
+  if (options._bypassOfflineQueue || !isMutatingMethod(method) || !isOfflineEligible(url)) return;
+  const { clientId = `${method}:${url}`, body } = options;
+  const wholeValue = options.clientId !== undefined;
+  try {
+    const { pendingSync, failedSync } = useUIStore.getState();
+    if (wholeValue && pendingSync > 0) {
+      await discardQueued((queued) => queued.createdAt < startedAt && replacesQueued({ clientId, url }, queued));
+    }
+    // A failed create stays: its queued children need its own replay to learn the real id.
+    if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, url, body, wholeValue });
+  } catch (err) {
+    console.warn('offline queue: dropping a replaced write failed', err);
+  }
+}
+
 // ApiClientError lives in ./apiError, a leaf module: offlineQueue imports it there,
 // because reading it through this module's api <-> offlineQueue cycle crashed Expo web.
 export { ApiClientError } from './apiError';
@@ -272,7 +303,7 @@ export { ApiClientError } from './apiError';
 // module) so store tests that mock '../services/api' don't clobber them.
 export { isApiClientError, parseRetryAfterMs, mapErrorToUserMessage, isResetLinkExpired, isPasswordIncorrect, isEdgeUnavailable } from './errors';
 
-async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = false): Promise<T> {
+async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = false, startedAt = Date.now()): Promise<T> {
   const method = String(options.method || 'GET').toUpperCase();
 
   // Fix the clientId and a per-call Idempotency-Key before the first send, so a
@@ -298,6 +329,9 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
   }
 
   const headers = { ...(options.headers || {}) };
+  // Read with the token below: this request belongs to the session that is open now.
+  const sessionEnds = _sessionEnds;
+  const sameSession = () => sessionEnds === _sessionEnds;
 
   if (
     isMutatingMethod(method) &&
@@ -344,24 +378,24 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      if (response.status === 401 && _onUnauthorized && !_isRetry && !path.includes('/auth/')) {
+      if (response.status === 401 && _onUnauthorized && !_isRetry && sameSession() && !path.includes('/auth/')) {
         if (!_refreshPromise) {
           _refreshPromise = _onUnauthorized().finally(() => {
             _refreshPromise = null;
           });
         }
         const refreshed = await _refreshPromise;
-        if (refreshed) {
-          return apiRequest<T>(path, options, true);
+        if (refreshed && sameSession()) {
+          return apiRequest<T>(path, options, true, startedAt);
         }
       }
 
       // The edge answered for a dead origin (tunnel down, origin restarting): not a verdict on the
       // write, so an eligible mutation queues for replay like a network failure instead of being lost.
-      if (!_isRetry && !options._bypassOfflineQueue && isOfflineEligible(path) && canQueueOnEdgeError(response.status, method)) {
+      if (!_isRetry && !options._bypassOfflineQueue && sameSession() && isOfflineEligible(path) && canQueueOnEdgeError(response.status, method)) {
         markOffline();
         try {
-          return await enqueueOfflineMutation<T>(path, method, options);
+          return await enqueueOfflineMutation<T>(path, method, options, startedAt);
         } catch {
           /* fall through to surface the HTTP error */
         }
@@ -386,15 +420,18 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
       // body's legacyPicks or the local picks, plus this write's deltas. The retry needs a new Idempotency-Key: the server cached the 400 under the old
       // one. The key is derived, not random, so a replay that falls back again dedups on the server.
       const legacyBody = method === 'PUT' || method === 'PATCH' ? legacyPickBody(path, options.body, error) : null;
-      if (legacyBody) {
+      if (legacyBody && sameSession()) {
         const sent = options.headers || {};
         const keyName = Object.keys(sent).find((k) => k.toLowerCase() === 'idempotency-key');
         const retryHeaders = keyName ? { ...sent, [keyName]: `${sent[keyName]}:legacy` } : sent;
         // legacyPickBody returns null for a { picks } body, so this resend cannot loop and may still queue.
-        return apiRequest<T>(path, { ...options, body: legacyBody, headers: retryHeaders }, _isRetry);
+        return apiRequest<T>(path, { ...options, body: legacyBody, headers: retryHeaders }, _isRetry, startedAt);
       }
       throw error;
     }
+
+    // Before the drain below, which would send them.
+    await dropReplacedWrites(path, method, options, startedAt);
 
     // Reachability confirmed (from the network) — recover from a prior
     // false-offline and drain. Guards inside reject cached/offline false 200s.
@@ -426,10 +463,10 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
     // navigator.onLine===true but dead/congested. Capture the write into the
     // queue instead of losing it, and flip the store offline so the banner shows
     // and subsequent writes pre-emptively queue.
-    if (!_isRetry && !options._bypassOfflineQueue && isMutatingMethod(method) && isOfflineEligible(path)) {
+    if (!_isRetry && !options._bypassOfflineQueue && sameSession() && isMutatingMethod(method) && isOfflineEligible(path)) {
       markOffline();
       try {
-        return await enqueueOfflineMutation<T>(path, method, options);
+        return await enqueueOfflineMutation<T>(path, method, options, startedAt);
       } catch {
         /* fall through to surface the network error */
       }

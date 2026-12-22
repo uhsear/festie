@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { QueryObserver } from '@tanstack/react-query';
 import { getOfflineQueue } from '@festie/shared/services';
+import { rowKey, settledHere } from '@festie/shared/utils/inFlightRows';
 import { createTestQueryClient, queryClientWrapper } from '../test-utils';
 
-type OnSent = (sent: { url: string; method: string }) => void;
+type OnSent = (sent: { url: string; method: string; created?: { clientId: string; id: string } }) => void;
 const processQueue = vi.fn<(adapter: unknown, socket: unknown, onSent?: OnSent) => Promise<void>>();
 
 vi.mock('./useOfflineQueue', () => ({
@@ -77,6 +78,19 @@ describe('useOfflineQueueBridge post-send invalidation', () => {
 
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith({ queryKey: ['polls', 'c1'] });
+  });
+
+  it('marks a replayed create as settled here, so its socket echo does not reload the lists again', async () => {
+    const { result } = renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper() });
+    processQueue.mockImplementationOnce(async (_adapter, _socket, onSent) => {
+      onSent!({ url: '/crews/c1/expenses', method: 'POST', created: { clientId: 'tmp-e1', id: 'bridge-e1' } });
+      onSent!({ url: '/crews/c1/expenses/e2', method: 'PUT' });
+    });
+    await result.current.processQueue();
+    expect(settledHere('bridge-e1')).toBe(true);
+    expect(settledHere('e2')).toBe(false);
+    // The queued row and the server row are one list item to React.
+    expect(rowKey({ id: 'bridge-e1' })).toBe('tmp-e1');
   });
 
   it('does not invalidate when nothing was sent', async () => {

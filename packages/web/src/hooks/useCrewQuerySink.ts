@@ -110,7 +110,7 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
       pollsIntoStore(polls);
     },
     onPollClosed: reloadPolls,
-    // Nothing to reload when every added expense is one this client created and the cache holds: its own mutation already refetched
+    // Nothing to reload when every added expense is one this client created and the cache holds: its own mutation, or the drain that replayed it, already refetched
     // the balances and plan. A row that reached the cache another way (a refetch) may predate its balances, so that echo reloads.
     onExpensesChanged: (crewId, addedIds) =>
       unlessHeld(

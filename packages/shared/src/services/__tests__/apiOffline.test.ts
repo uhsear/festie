@@ -7,7 +7,7 @@ const { enqueueMutation, drainQueue } = vi.hoisted(() => ({
   enqueueMutation: vi.fn(async (_mutation: { clientId: string; idempotencyKey?: string; [key: string]: unknown }) => {}),
   drainQueue: vi.fn(async () => {}),
 }));
-vi.mock('../offlineQueue', () => ({ enqueueMutation, drainQueue }));
+vi.mock('../offlineQueue', () => ({ enqueueMutation, drainQueue, forgetReplacedFailure: vi.fn(async () => {}) }));
 
 import { api, isOfflineEligible, ApiClientError } from '../api';
 import { useUIStore } from '../../stores/uiStore';
@@ -148,7 +148,7 @@ describe('api offline interception', () => {
 
     it('queues through the registered web bridge', async () => {
       const queueMutation = vi.fn(async () => {});
-      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}) });
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
       try {
         await api.post('/crews/c1/polls', { title: 'x' });
         expect(queueMutation).toHaveBeenCalledWith(
@@ -163,7 +163,7 @@ describe('api offline interception', () => {
 
     it('hands the web bridge a plain-words label naming the change', async () => {
       const queueMutation = vi.fn(async () => {});
-      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}) });
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
       try {
         await api.post('/crews/c1/meeting-points', { label: 'Main gate' });
         await api.put('/profiles/p1', { picks: {} }, { offlineLabel: 'Update notes' });
@@ -176,7 +176,7 @@ describe('api offline interception', () => {
 
     it('falls back to the native queue once the bridge unregisters', async () => {
       const queueMutation = vi.fn(async () => {});
-      registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}) })();
+      registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) })();
       await api.post('/crews/c1/polls', { title: 'x' });
       expect(queueMutation).not.toHaveBeenCalled();
       expect(enqueueMutation).toHaveBeenCalledTimes(1);
@@ -257,6 +257,29 @@ describe('api offline interception', () => {
           throw new Error('not json');
         },
       }) as unknown as Response;
+
+    it('marks a write queued after the request left as possibly sent, and one queued up front as not', async () => {
+      fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await api.delete('/crews/c1/polls/x');
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValueOnce(httpError(502));
+      await api.delete('/crews/c1/polls/y');
+      await api.delete('/crews/c1/polls/z'); // offline now, so nothing is sent
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(enqueueMutation.mock.calls.map((c) => c[0].maybeSent)).toEqual([true, true, undefined]);
+    });
+
+    it('tells the web bridge that the write may have been sent', async () => {
+      const queueMutation = vi.fn(async () => {});
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+      try {
+        fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        await api.delete('/crews/c1/polls/x');
+        expect(queueMutation).toHaveBeenCalledWith(expect.objectContaining({ maybeSent: true }));
+      } finally {
+        unregister();
+      }
+    });
 
     it('queues an eligible PUT on 502, returns the optimistic result and flips offline', async () => {
       fetchSpy.mockResolvedValueOnce(httpError(502));
@@ -343,5 +366,326 @@ describe('api offline interception', () => {
       expect(useUIStore.getState().offlineMode).toBe(true);
       expect(drainQueue).not.toHaveBeenCalled();
     });
+  });
+});
+
+/** The real api and the real native queue together, against a stubbed fetch. */
+async function loadRealQueue() {
+  vi.doUnmock('../offlineQueue');
+  vi.resetModules();
+  const { api: realApi, configureApi, setAuthToken, clearAuthToken } = await import('../api');
+  const queue = await import('../offlineQueue');
+  const { useUIStore: ui } = await import('../../stores/uiStore');
+  const { resetAllStores } = await import('../../stores/resetStores');
+  configureApi({ authMode: 'bearer' });
+  await queue.clearQueue();
+  ui.setState({ offlineMode: false, pendingSync: 0, failedSync: [] });
+  return { api: realApi, configureApi, setAuthToken, clearAuthToken, queue, ui, resetAllStores };
+}
+
+/** A fetch that records each request and lets a test hold one of them. */
+function recordingFetch() {
+  const sent: { method: string; path: string; body: unknown; token: string | undefined }[] = [];
+  let release: ((r: Response | Promise<Response>) => void) | null = null;
+  let holdNext = false;
+  const ok = () => okResponse({ data: { ok: true }, error: null });
+  vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string; headers: Record<string, string> }) => {
+    sent.push({
+      method: init.method,
+      path: url.replace(/^.*\/api\/v1/, ''),
+      body: init.body ? JSON.parse(init.body) : undefined,
+      token: init.headers.Authorization,
+    });
+    if (!holdNext) return ok();
+    holdNext = false;
+    return new Promise<Response>((resolve) => (release = resolve));
+  });
+  return {
+    sent,
+    holdNext: () => {
+      holdNext = true;
+    },
+    held: () => vi.waitFor(() => expect(release).not.toBeNull()),
+    release: (r: Response = ok()) => {
+      release!(r);
+      release = null;
+    },
+    timeOut: () => {
+      release!(Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })));
+      release = null;
+    },
+  };
+}
+
+describe('sign-out while a drain is running (account isolation)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('never sends the first account\'s queued writes with the next account\'s token', async () => {
+    const { api: realApi, setAuthToken, queue, ui, resetAllStores } = await loadRealQueue();
+    const net = recordingFetch();
+    setAuthToken('A');
+    ui.setState({ offlineMode: true });
+    await realApi.post('/ratings/s1', { rating: 1 }, { clientId: 'rate-s1' });
+    await realApi.post('/ratings/s2', { rating: 1 }, { clientId: 'rate-s2' });
+    ui.setState({ offlineMode: false });
+    net.holdNext();
+    const drain = queue.drainQueue();
+    await net.held();
+
+    setAuthToken(null);
+    resetAllStores();
+    await vi.waitFor(async () => expect(await queue.readQueueRaw()).toEqual([]));
+    setAuthToken('B');
+    net.release();
+    await drain;
+
+    expect(net.sent.map((r) => [r.path, r.token])).toEqual([['/ratings/s1', 'Bearer A']]);
+    expect(ui.getState().failedSync).toEqual([]);
+  });
+
+  it.each(['a replay', 'a direct write'])('does not resend %s under the next account when its answer is a 401', async (kind) => {
+    const { api: realApi, configureApi, setAuthToken, clearAuthToken, queue, ui, resetAllStores } = await loadRealQueue();
+    const onUnauthorized = vi.fn(async () => true);
+    configureApi({ onUnauthorized });
+    const net = recordingFetch();
+    const write = () => realApi.put('/crews/c1/status', { status: 'a' }, { clientId: 'status-c1-a' });
+    setAuthToken('A');
+    if (kind === 'a replay') {
+      ui.setState({ offlineMode: true });
+      await write();
+      ui.setState({ offlineMode: false });
+    }
+    net.holdNext();
+    const request = kind === 'a replay' ? queue.drainQueue() : write().catch((e: unknown) => e);
+    await net.held();
+    clearAuthToken();
+    resetAllStores();
+    setAuthToken('B');
+    net.release({ ok: false, status: 401, statusText: 'Unauthorized', headers: { get: () => null }, json: async () => ({}) } as unknown as Response);
+    await request;
+    expect(net.sent.map((r) => r.token)).toEqual(['Bearer A']);
+    // The 401 is about A's session, so it must not refresh or end B's.
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('does not queue a direct write that times out after the next account signed in', async () => {
+    const { api: realApi, setAuthToken, clearAuthToken, queue, resetAllStores } = await loadRealQueue();
+    const net = recordingFetch();
+    setAuthToken('A');
+    net.holdNext();
+    const request = realApi.put('/crews/c1/status', { status: 'a' }, { clientId: 'status-c1-a' }).catch((e: unknown) => e);
+    await net.held();
+    clearAuthToken();
+    resetAllStores();
+    setAuthToken('B');
+    net.timeOut();
+    expect(await request).toMatchObject({ isNetworkError: true });
+    expect(await queue.readQueueRaw()).toEqual([]);
+  });
+});
+
+describe('an online write while an older one is still queued', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const pick = (set: string, v: string) => ({ pickDeltas: { [set]: v } });
+  /** Entries are dropped by age, so let the clock move past the queued one. */
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+
+  async function setup() {
+    const real = await loadRealQueue();
+    const net = recordingFetch();
+    /** Queue writes as if offline, then come back online without draining (a 5xx or 429 leaves them held like this). */
+    const hold = async (write: () => Promise<unknown>) => {
+      real.ui.setState({ offlineMode: true });
+      await write();
+      real.ui.setState({ offlineMode: false });
+      await tick();
+    };
+    const queuedIds = async () => (await real.queue.readQueueRaw()).map((q) => q.clientId);
+    return { ...real, net, hold, queuedIds };
+  }
+
+  it('is not undone by a drain that reaches the older value later', async () => {
+    const { api: realApi, queue, net, hold } = await setup();
+    await hold(async () => {
+      await realApi.put('/profiles/p1', pick('s1', 'must'), { clientId: 'pick-p1-s1' });
+      await realApi.put('/crews/c1/status', { status: 'old' }, { clientId: 'status-c1-me' });
+    });
+    net.holdNext();
+    const drain = queue.drainQueue();
+    await net.held();
+    await realApi.put('/crews/c1/status', { status: 'new' }, { clientId: 'status-c1-me' });
+    net.release();
+    await drain;
+    expect(net.sent.filter((r) => r.path === '/crews/c1/status').map((r) => r.body)).toEqual([{ status: 'new' }]);
+  });
+
+  it('keeps an edit that was queued after the online write started', async () => {
+    const { api: realApi, net, hold, ui, queue } = await setup();
+    await hold(() => realApi.put('/crews/c1/status', { status: 'old' }, { clientId: 'status-c1-me' }));
+    net.holdNext();
+    const direct = realApi.put('/crews/c1/status', { status: 'new' }, { clientId: 'status-c1-me' });
+    await net.held();
+    ui.setState({ offlineMode: true });
+    await tick();
+    await realApi.put('/crews/c1/status', { status: 'newest' }, { clientId: 'status-c1-me' });
+    net.release();
+    await direct;
+    await vi.waitFor(async () => expect(await queue.readQueueRaw()).toEqual([]));
+    expect(net.sent.map((r) => r.body)).toEqual([{ status: 'new' }, { status: 'newest' }]);
+  });
+
+  it.each([
+    ['the same thing', '/crews/c1/status', 'status-c1-me', 'status-c1-me'],
+    ['another note of the same profile, which carries the whole map', '/profiles/p1', 'note-p1-a', 'note-p1-b'],
+  ])('keeps a newer queued edit of %s when the older online write times out', async (_n, path, olderId, newerId) => {
+    const { api: realApi, net, ui, queue } = await setup();
+    net.holdNext();
+    const direct = realApi.put(path, { v: 'old' }, { clientId: olderId });
+    await net.held();
+    await tick();
+    ui.setState({ offlineMode: true });
+    await realApi.put(path, { v: 'newer' }, { clientId: newerId });
+    net.timeOut();
+    await direct;
+    expect((await queue.readQueueRaw()).map((q) => q.body)).toEqual([{ v: 'newer' }]);
+  });
+
+  it('still replaces an entry that was held from before when the online write times out', async () => {
+    const { api: realApi, net, hold, queue } = await setup();
+    await hold(() => realApi.put('/crews/c1/status', { status: 'old' }, { clientId: 'status-c1-me' }));
+    net.holdNext();
+    const direct = realApi.put('/crews/c1/status', { status: 'new' }, { clientId: 'status-c1-me' });
+    await net.held();
+    net.timeOut();
+    await direct;
+    expect((await queue.readQueueRaw()).map((q) => q.body)).toEqual([{ status: 'new' }]);
+  });
+
+  it('keeps a queued packing claim when another field of the item is written online', async () => {
+    const { api: realApi, hold, queuedIds } = await setup();
+    await hold(() => realApi.put('/crews/c1/packing/i1', { claimed: true }));
+    await realApi.put('/crews/c1/packing/i1', { label: 'Tent' });
+    expect(await queuedIds()).toEqual(['PUT:/crews/c1/packing/i1']);
+  });
+
+  it('drops the queued rating when the set is un-rated online', async () => {
+    const { api: realApi, hold, queuedIds } = await setup();
+    await hold(() => realApi.post('/ratings/s1', { rating: 5 }, { clientId: 'rate-s1' }));
+    await realApi.delete('/ratings/s1', { clientId: 'rate-s1' });
+    expect(await queuedIds()).toEqual([]);
+  });
+
+  it('drops queued notes of the same profile, because each note write carries the whole map', async () => {
+    const { api: realApi, hold, queuedIds } = await setup();
+    await hold(async () => {
+      await realApi.put('/profiles/p1', { notes: { a: 'x' } }, { clientId: 'note-p1-a' });
+      await realApi.put('/profiles/p2', { notes: { a: 'x' } }, { clientId: 'note-p2-a' });
+      await realApi.put('/profiles/p1', { reminders: { a: 5 } }, { clientId: 'reminder-p1-a' });
+      await realApi.put('/profiles/p1', pick('a', 'must'), { clientId: 'pick-p1-a' });
+    });
+    await realApi.put('/profiles/p1', { notes: { a: 'x', b: 'y' } }, { clientId: 'note-p1-b' });
+    expect(await queuedIds()).toEqual(['note-p2-a', 'reminder-p1-a', 'pick-p1-a']);
+  });
+
+  it.each([
+    ['PUT', '/profiles/p1', 'bulk-p1-1'],
+    ['PUT', '/profiles/p1', 'guest-merge-p1'],
+    ['PUT', '/profiles/p1', 'interest-merge-p1-0'],
+    ['POST', '/crews/join', 'POST:/crews/join:join-abc'],
+  ] as const)('never drops a queued %s %s under %s', async (method, path, clientId) => {
+    const { api: realApi, hold, queuedIds } = await setup();
+    const write = (body: object) => (method === 'POST' ? realApi.post(path, body, { clientId }) : realApi.put(path, body, { clientId }));
+    await hold(() => write(pick('s1', 'must')));
+    await write(pick('s2', 'must'));
+    expect(await queuedIds()).toEqual([clientId]);
+  });
+
+  it('drops through the web bridge when one is registered', async () => {
+    const { api: realApi, ui } = await setup();
+    const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');
+    const discard = vi.fn(async (_matches: (e: { clientId: string; createdAt: number }) => boolean) => [] as string[]);
+    const unregister = register({ queueMutation: vi.fn(async () => {}), processQueue: vi.fn(async () => {}), discard });
+    try {
+      ui.setState({ pendingSync: 1 });
+      await realApi.put('/crews/c1/status', { status: 'new' }, { clientId: 'status-c1-me' });
+      const matches = discard.mock.calls[0]![0];
+      expect(matches({ clientId: 'status-c1-me', createdAt: Date.now() - 1000 })).toBe(true);
+      expect(matches({ clientId: 'status-c1-me', createdAt: Date.now() + 1000 })).toBe(false);
+      expect(matches({ clientId: 'status-c2-me', createdAt: Date.now() - 1000 })).toBe(false);
+    } finally {
+      unregister();
+    }
+  });
+});
+
+describe('a newer write of something in the failed list', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const HOME = '/crews/c1/home-base';
+  const ITEM = '/crews/c1/packing/i1';
+
+  it.each([
+    // [case, queued offline or sent online, clientId option, path, failed body, new body, still listed]
+    ['a queued edit of every field', true, undefined, HOME, { location: 'old' }, { location: 'new' }, false],
+    ['a sent edit of every field', false, undefined, HOME, { location: 'old' }, { location: 'new' }, false],
+    ['an explicit-id value without an optional field', false, 'status-c1-me', '/crews/c1/status', { status: 'a', note: 'x' }, { status: 'b' }, false],
+    ['a queued edit of another field', true, undefined, ITEM, { claimed: true }, { label: 'Tent' }, true],
+    ['a sent edit of another field', false, undefined, ITEM, { claimed: true }, { label: 'Tent' }, true],
+    ['a merge that names other picks', true, 'guest-merge-p1', '/profiles/p1', { pickDeltas: { a: 'must' } }, { pickDeltas: { b: 'must' } }, true],
+  ] as const)('%s decides whether the failed row stays', async (_n, offline, clientId, path, failedBody, body, listed) => {
+    const { api: realApi, queue, ui } = await loadRealQueue();
+    recordingFetch();
+    const failedId = clientId ?? `PUT:${path}`;
+    queue.surfaceFailedSync({ clientId: failedId, label: 'x', method: 'PUT', url: path, body: failedBody, error: 'x', at: 1 });
+    ui.setState({ offlineMode: offline });
+    await realApi.put(path, body, clientId ? { clientId } : {});
+    expect(ui.getState().failedSync.map((f) => f.clientId)).toEqual(listed ? [failedId] : []);
+  });
+
+  it.each([
+    ['note', true],
+    ['note', false],
+    ['reminder', true],
+    ['reminder', false],
+  ] as const)('of a %s forgets the failed one of another set in the same profile only (queued: %s)', async (kind, offline) => {
+    const { api: realApi, queue, ui } = await loadRealQueue();
+    recordingFetch();
+    const other = kind === 'note' ? 'reminder' : 'note';
+    for (const [clientId, url] of [[`${kind}-p1-a`, '/profiles/p1'], [`${kind}-p2-a`, '/profiles/p2'], [`${other}-p1-a`, '/profiles/p1']] as const) {
+      queue.surfaceFailedSync({ clientId, label: 'x', method: 'PUT', url, body: { [`${clientId.split('-')[0]}s`]: { a: 1 } }, error: 'x', at: 1 });
+    }
+    ui.setState({ offlineMode: offline });
+    await realApi.put('/profiles/p1', { [`${kind}s`]: { a: 1, b: 2 } }, { clientId: `${kind}-p1-b` });
+    expect(ui.getState().failedSync.map((f) => f.clientId)).toEqual([`${kind}-p2-a`, `${other}-p1-a`]);
+  });
+
+  it('keeps the failed row when the web queue could not store the newer write', async () => {
+    const { api: realApi, queue, ui } = await loadRealQueue();
+    const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');
+    const unregister = register({ queueMutation: vi.fn(async () => null), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+    try {
+      queue.surfaceFailedSync({ clientId: `PUT:${HOME}`, label: 'x', method: 'PUT', url: HOME, body: { location: 'new' }, error: 'storage full', at: 1 });
+      ui.setState({ offlineMode: true });
+      await realApi.put(HOME, { location: 'new' });
+      expect(ui.getState().failedSync).toHaveLength(1);
+    } finally {
+      unregister();
+    }
+  });
+
+  it('keeps a failed create after the same create was sent online, because its queued children still need the retry', async () => {
+    const { api: realApi, queue, ui } = await loadRealQueue();
+    recordingFetch();
+    const clientId = 'POST:/profiles:join-f1';
+    queue.surfaceFailedSync({ clientId, label: 'x', method: 'POST', url: '/profiles', body: { festivalId: 'f1' }, error: 'x', at: 1 });
+    await realApi.post('/profiles', { festivalId: 'f1' }, { clientId });
+    expect(ui.getState().failedSync).toHaveLength(1);
   });
 });

@@ -1,10 +1,11 @@
 import { api, randomId } from './api';
 import { ApiClientError } from './apiError';
-import { classifyReplayFailure, mapErrorToUserMessage, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
+import { classifyReplayFailure, isDeleteAlreadyDone, mapErrorToUserMessage, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
 import { isFestivalArchivedError } from './festivalArchive';
 import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
 import { OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from './offlineQueueKeys';
+import { getOfflineQueue, type PendingEntry } from './offlineQueueRegistry';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
@@ -36,7 +37,7 @@ export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotenc
 /** Drop queued mutations older than this on read (mirrors the web queue policy). */
 export const MAX_QUEUE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days: outlasts a multi-day festival with patchy signal
 
-export { MAX_RETRIES, MAX_EDGE_RETRIES, classifyReplayFailure };
+export { MAX_RETRIES, MAX_EDGE_RETRIES, classifyReplayFailure, isDeleteAlreadyDone };
 
 /** Failure reason for a write dropped after MAX_QUEUE_AGE_MS; the web and mobile queues share it. */
 export const EXPIRED_REASON = 'Expired before it could sync (offline more than 7 days). Dismiss it and make the change again.';
@@ -228,13 +229,27 @@ async function dropOptimisticRows(clientIds: ReadonlySet<string>): Promise<void>
   }
 }
 
-/** Dismiss a failed item the user chose to discard: forget it and drop its optimistic row. Never throws. */
-export async function dismissFailed(clientId: string): Promise<void> {
-  await forgetFailed(clientId);
-  await dropOptimisticRows(new Set([clientId]));
+/**
+ * Clean up after failed items the user discarded: drop the queued writes that point at a discarded
+ * create (they can never sync), then the optimistic rows of all of them. Never throws.
+ */
+async function dropDiscarded(clientIds: ReadonlySet<string>): Promise<void> {
+  let children: string[] = [];
+  try {
+    children = await discardQueued((q) => referencesClientId(q, clientIds));
+  } catch (err) {
+    console.warn('offlineQueue: dropping the children of a dismissed create failed', err);
+  }
+  await dropOptimisticRows(new Set([...clientIds, ...children]));
 }
 
-/** Dismiss every failed item (the "Dismiss all" action) and drop their optimistic rows. Never throws. */
+/** Dismiss a failed item the user chose to discard: forget it and drop its children and optimistic row. Never throws. */
+export async function dismissFailed(clientId: string): Promise<void> {
+  await forgetFailed(clientId);
+  await dropDiscarded(new Set([clientId]));
+}
+
+/** Dismiss every failed item (the "Dismiss all" action) and drop their children and optimistic rows. Never throws. */
 export async function dismissAllFailed(): Promise<void> {
   let ids: string[] = [];
   try {
@@ -245,7 +260,7 @@ export async function dismissAllFailed(): Promise<void> {
     /* store not ready */
   }
   await clearPersistedFailed();
-  await dropOptimisticRows(new Set(ids));
+  await dropDiscarded(new Set(ids));
 }
 
 /**
@@ -298,6 +313,23 @@ export async function hydrateFailedSync(): Promise<void> {
   }
 }
 
+/**
+ * clientIds of the creates in the failed list. Their queued children still carry the temp id, so a
+ * drain must hold them until Try again or a dismiss. Reads storage too, because the first drain
+ * after a cold start can run before the list is hydrated.
+ */
+export async function failedCreateIds(): Promise<Set<string>> {
+  const failed: FailedSyncItem[] = [];
+  try {
+    failed.push(...useUIStore.getState().failedSync);
+    const raw = await withQueueLock(async () => getStorage().getItem(FAILED_KEY));
+    if (raw) failed.push(...JSON.parse(raw));
+  } catch {
+    /* storage or store not ready */
+  }
+  return new Set(failed.filter((f) => f.method === 'POST').map((f) => f.clientId));
+}
+
 function removePersistedFailed(clientId: string): Promise<void> {
   return withQueueLock(async () => {
     try {
@@ -313,12 +345,23 @@ function removePersistedFailed(clientId: string): Promise<void> {
   });
 }
 
-export async function clearPersistedFailed(): Promise<void> {
-  try {
-    await Promise.resolve(getStorage().removeItem(FAILED_KEY));
-  } catch {
-    /* best-effort */
-  }
+/** Under the lock: a failed item that is still being saved would otherwise come back after the clear. */
+export function clearPersistedFailed(): Promise<void> {
+  return withQueueLock(async () => {
+    try {
+      await Promise.resolve(getStorage().removeItem(FAILED_KEY));
+    } catch {
+      /* best-effort */
+    }
+  });
+}
+
+/** Counts sign-outs, so a drain that was running stops and leaves the next session's queue and stores alone. */
+let _clears = 0;
+
+/** Sign-outs so far. An expired session on the web does not count: it keeps its failed list for its owner. */
+export function signOutCount(): number {
+  return _clears;
 }
 
 /**
@@ -328,6 +371,7 @@ export async function clearPersistedFailed(): Promise<void> {
  * can't resurrect a half-cleared queue, and the pending count resets to 0.
  */
 export async function clearQueue(): Promise<void> {
+  _clears += 1;
   await withQueueLock(async () => {
     await writeQueue([]);
     await Promise.resolve(getStorage().removeItem(OFFLINE_QUEUE_CORRUPT_KEY));
@@ -347,28 +391,119 @@ function withQueueLock<T>(fn: () => Promise<T>): Promise<T> {
   return prev.then(fn).finally(() => resolve());
 }
 
-/** Upsert a mutation by clientId (latest write for a resource wins on replay). */
-export function enqueueMutation(mutation: Omit<QueuedMutation, 'createdAt'> & { createdAt?: number }): Promise<void> {
+/**
+ * A create that is queued again (Try again) while its children wait: a createdAt just before the
+ * oldest of them, so a drain sends the create first and its temp-id remap reaches them. Undefined
+ * when nothing in `queue` points at `clientId`.
+ */
+export function createdAtBeforeChildren(queue: readonly PendingEntry[], clientId: string): number | undefined {
+  const children = queue.filter((q) => q.clientId !== clientId && referencesClientId(q, new Set([clientId])));
+  return children.length > 0 ? Math.min(...children.map((q) => q.createdAt)) - 1 : undefined;
+}
+
+/**
+ * Upsert a mutation by clientId (latest write for a resource wins on replay). `madeAt` is when an older
+ * write was made: an edit of the same thing queued since wins instead, and the result is false.
+ */
+export function enqueueMutation(
+  mutation: Omit<QueuedMutation, 'createdAt'> & { createdAt?: number },
+  madeAt = Infinity,
+): Promise<boolean> {
   return withQueueLock(async () => {
     const queue = await readQueue();
+    if (hasNewerWrite(queue, mutation, madeAt)) return false;
     const entry: QueuedMutation = {
       ...mutation,
-      createdAt: mutation.createdAt ?? Date.now(),
+      createdAt: mutation.createdAt ?? createdAtBeforeChildren(queue, mutation.clientId) ?? Date.now(),
     };
     const idx = queue.findIndex((m) => m.clientId === entry.clientId);
     if (idx >= 0) queue[idx] = entry;
     else queue.push(entry);
     await writeQueue(queue);
+    return true;
   });
+}
+
+/** Drop the pending entries that match, on whichever queue this platform uses. Resolves with their clientIds. */
+export async function discardQueued(matches: (entry: PendingEntry) => boolean): Promise<string[]> {
+  const webQueue = getOfflineQueue();
+  if (webQueue) return webQueue.discard(matches);
+  return withQueueLock(async () => {
+    const queue = await readQueue();
+    const dropped = queue.filter(matches);
+    if (dropped.length > 0) await writeQueue(queue.filter((q) => !dropped.includes(q)));
+    return dropped.map((q) => q.clientId);
+  });
+}
+
+/** Pick writes that each name other sets: a later one under the same clientId does not replace an earlier one. */
+const MERGED_PICKS = /^(?:bulk|guest-merge|interest-merge)-/;
+/** Note and reminder clientIds name one set, but every such write carries the profile's whole map. */
+const WHOLE_MAP = /^(?:note|reminder)-/;
+
+type WriteTarget = Pick<PendingEntry, 'clientId' | 'url'>;
+
+/** True when a newer write leaves nothing of the queued or failed one to send: the same value, or the same profile's map. */
+export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
+  // A create ("POST:") is never replaced: its queued children need its own replay to learn the real id.
+  if (write.clientId.startsWith('POST:') || MERGED_PICKS.test(write.clientId)) return false;
+  if (queued.clientId === write.clientId) return true;
+  const map = WHOLE_MAP.exec(write.clientId)?.[0];
+  return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
+}
+
+/** True when `queue` holds an edit from `madeAt` or later that `write` must not replace, or be sent after. */
+export function hasNewerWrite(queue: readonly PendingEntry[], write: WriteTarget, madeAt: number): boolean {
+  return queue.some((q) => q.createdAt >= madeAt && (q.clientId === write.clientId || replacesQueued(q, write)));
+}
+
+/**
+ * A newer write was queued or sent: forget the failed ones it replaces, or Try again would put the old
+ * value back. A body under the default `METHOD:path` key can be partial (one packing field), so there
+ * the newer body must set every field the failed one did (`wholeValue` false).
+ */
+export async function forgetReplacedFailure(write: WriteTarget & { body?: unknown; wholeValue: boolean }): Promise<void> {
+  if (MERGED_PICKS.test(write.clientId)) return;
+  const fields = Object.keys(write.body ?? {});
+  const replaced = useUIStore.getState().failedSync.filter((f) =>
+    f.clientId === write.clientId
+      ? write.wholeValue || Object.keys(f.body ?? {}).every((k) => fields.includes(k))
+      : replacesQueued(write, f),
+  );
+  for (const f of replaced) await forgetFailed(f.clientId);
 }
 
 const DEFAULT_RATE_LIMIT_WAIT_MS = 30_000;
 
-/** Merge fields into a still-queued entry (no-op if it was removed meanwhile). */
-function patchQueued(clientId: string, patch: Partial<QueuedMutation>): Promise<void> {
+type QueuedVersion = Pick<QueuedMutation, 'clientId' | 'idempotencyKey' | 'createdAt'>;
+
+/**
+ * True when both are the same queued version. A newer edit of a resource reuses the clientId, so the
+ * clientId alone cannot tell what was sent. Entries from older app versions have no key; createdAt covers them.
+ */
+export function isSameVersion(a: QueuedVersion, b: QueuedVersion): boolean {
+  return a.clientId === b.clientId && a.idempotencyKey === b.idempotencyKey && a.createdAt === b.createdAt;
+}
+
+/**
+ * Take the version that was sent off the queue. False when Try again must not offer it: a newer edit
+ * replaced it or is queued behind it, or it was discarded.
+ */
+function removeSent(m: QueuedMutation): Promise<boolean> {
   return withQueueLock(async () => {
     const queue = await readQueue();
-    const idx = queue.findIndex((q) => q.clientId === clientId);
+    const kept = queue.filter((q) => !isSameVersion(q, m));
+    if (kept.length === queue.length) return false;
+    await writeQueue(kept);
+    return !hasNewerWrite(kept, m, m.createdAt);
+  });
+}
+
+/** Merge fields into the version that was sent (no-op if it was removed or replaced meanwhile). */
+function patchQueued(m: QueuedMutation, patch: Partial<QueuedMutation>): Promise<void> {
+  return withQueueLock(async () => {
+    const queue = await readQueue();
+    const idx = queue.findIndex((q) => isSameVersion(q, m));
     if (idx >= 0) {
       queue[idx] = { ...queue[idx]!, ...patch };
       await writeQueue(queue);
@@ -422,9 +557,7 @@ async function replay(m: QueuedMutation): Promise<unknown> {
       try {
         await api.delete(m.url, opts);
       } catch (err) {
-        // A 404 means the target is gone, so a delete the origin ran before its answer was lost succeeded.
-        // Only an entry with an earlier ambiguous attempt may swallow it: crew routes also 404 for "not a member".
-        if (!(m.maybeSent && (err as { status?: number } | null)?.status === 404)) throw err;
+        if (!isDeleteAlreadyDone(err, m)) throw err;
       }
       return undefined;
   }
@@ -504,27 +637,29 @@ export async function drainQueue(): Promise<DrainResult> {
   if (_draining) return { busy: true, deferredUntil: null };
   if (isOffline()) return { busy: false, deferredUntil: null };
   _draining = true;
+  const clearsAtStart = _clears;
+  const cleared = () => _clears !== clearsAtStart;
   let deferredUntil: number | null = null;
   const defer = (at: number) => {
     deferredUntil = deferredUntil === null ? at : Math.min(deferredUntil, at);
   };
   try {
+    // Entries that stay unsent: creates in the failed list, and those that fail for now in this pass. Their
+    // children still carry the temp id, so replaying them now would 404 permanently: hold them for a later
+    // drain. Read before the snapshot, so a Try again in between cannot send a child ahead of its create.
+    const unsent = await failedCreateIds();
     const snapshot = (await withQueueLock(() => readQueue())).sort((a, b) => a.createdAt - b.createdAt);
-    // Entries that stay queued after a transient or rate-limited failure. Their children still
-    // carry the temp id, so replaying them now would 404 permanently: hold them for the next drain.
-    const unsent = new Set<string>();
     const archivedDrops: ArchivedDrop[] = [];
     // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
     const archivedParents = new Map<string, string | undefined>();
     for (const queued of snapshot) {
-      // Re-read: an earlier entry's temp-id remap may have rewritten this one since the snapshot.
-      const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId) ?? queued;
+      // Re-read: since the snapshot, a temp-id remap or a newer edit may have rewritten this one, or a dismiss removed it.
+      const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId);
+      if (cleared()) break;
+      if (!m) continue;
       const archivedChild = archivedChildOf(m, archivedParents);
       if (archivedChild) {
-        await withQueueLock(async () => {
-          const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
-          await writeQueue(queue);
-        });
+        await removeSent(m);
         await dropOptimisticRows(new Set([m.clientId]));
         archivedParents.set(m.clientId, archivedChild.festivalId);
         archivedDrops.push({ clientId: m.clientId, festivalId: archivedChild.festivalId });
@@ -538,10 +673,8 @@ export async function drainQueue(): Promise<DrainResult> {
       if (referencesClientId(m, unsent)) continue;
       try {
         const serverResponse = await replay(m);
-        await withQueueLock(async () => {
-          const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
-          await writeQueue(queue);
-        });
+        await removeSent(m);
+        if (cleared()) break;
         if (m.method === 'POST') {
           for (const reconcile of _createReconcilers) {
             try {
@@ -575,14 +708,14 @@ export async function drainQueue(): Promise<DrainResult> {
           }
         }
       } catch (err) {
-        if (isOffline()) break;
+        if (isOffline() || cleared()) break;
         const outcome = classifyReplayFailure(err, m);
         if (outcome === 'rate-limited') {
           // Transient: wait out Retry-After, no retry consumed (7-day age-out still bounds it).
           const waitMs = parseRetryAfterMs((err as { retryAfter?: number | string | null }).retryAfter) ?? DEFAULT_RATE_LIMIT_WAIT_MS;
           // One clock read: the reported deadline must equal the stored notBefore that later passes report.
           const notBefore = Date.now() + waitMs;
-          await patchQueued(m.clientId, { notBefore });
+          await patchQueued(m, { notBefore });
           defer(notBefore);
           unsent.add(m.clientId);
         } else if (outcome === 'hold-network' || outcome === 'hold-edge') {
@@ -591,7 +724,7 @@ export async function drainQueue(): Promise<DrainResult> {
           // reached the origin, so remember that for a replayed DELETE's 404.
           // Replays bypass api.ts's offline marking, so flip it here or the next good
           // response never restarts the drain.
-          await patchQueued(m.clientId, {
+          await patchQueued(m, {
             maybeSent: true,
             ...(outcome === 'hold-edge' ? { edgeRetries: (m.edgeRetries ?? 0) + 1 } : {}),
           });
@@ -603,33 +736,29 @@ export async function drainQueue(): Promise<DrainResult> {
           break;
         } else if (outcome === 'permanent' && isFestivalArchivedError(err)) {
           // The festival is read-only now, so Retry could never work: drop the write, not failedSync.
-          await withQueueLock(async () => {
-            const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
-            await writeQueue(queue);
-          });
+          await removeSent(m);
           await dropOptimisticRows(new Set([m.clientId]));
           const festivalId = archivedFestivalId(m, err);
           archivedParents.set(m.clientId, festivalId);
           archivedDrops.push({ clientId: m.clientId, festivalId });
         } else if (outcome === 'permanent') {
-          await withQueueLock(async () => {
-            const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
-            await writeQueue(queue);
-          });
+          const wasCurrent = await removeSent(m);
+          if (cleared()) break;
           // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one;
           // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
           const status = (err as { status?: number } | null)?.status;
           const definite = typeof status === 'number' && status >= 400 && status < 500;
-          recordFailed(definite ? { ...m, maybeSent: false } : m, failedSyncReason(err));
+          // Try again on a version that is no longer queued would send the old value over the newer one.
+          if (wasCurrent) recordFailed(definite ? { ...m, maybeSent: false } : m, failedSyncReason(err));
           // Children keep the temp id: hold them so Retry of this parent can still remap them.
           unsent.add(m.clientId);
         } else {
-          await patchQueued(m.clientId, { retries: (m.retries ?? 0) + 1 });
+          await patchQueued(m, { retries: (m.retries ?? 0) + 1 });
           unsent.add(m.clientId);
         }
       }
     }
-    await noticeArchivedDrops(archivedDrops);
+    if (!cleared()) await noticeArchivedDrops(archivedDrops);
   } finally {
     _draining = false; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
   }
@@ -674,10 +803,8 @@ export function freshIdempotencyKey(): string {
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
-  // Children held behind this create are older than a fresh entry would be; slot the retry in front
-  // of them so the drain sends the parent first and its temp-id remap reaches them.
-  const held = (await withQueueLock(() => readQueue())).filter((q) => referencesClientId(q, new Set([item.clientId])));
-  await enqueueMutation({
+  // madeAt 0: this item failed before any edit that is queued now, so it must not replace one.
+  const queued = await enqueueMutation({
     clientId: item.clientId,
     idempotencyKey: retryIdempotencyKey(item),
     maybeSent: item.maybeSent,
@@ -685,16 +812,10 @@ export async function retryFailed(item: FailedSyncRecord): Promise<void> {
     method,
     body: item.body,
     label: item.label,
-    ...(held.length ? { createdAt: Math.min(...held.map((q) => q.createdAt)) - 1 } : {}),
-  });
+  }, 0);
   // Drop the persisted copy so a synced retry does not come back as failed on the
   // next hydrate; a retry that fails again is re-persisted by recordFailed.
-  await removePersistedFailed(item.clientId);
-  try {
-    useUIStore.getState().dismissFailedSync(item.clientId);
-  } catch {
-    /* store not ready */
-  }
+  if (queued) await forgetFailed(item.clientId);
   if (!isOffline()) {
     await drainQueue();
   }
