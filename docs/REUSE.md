@@ -45,7 +45,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `userAuth` | `lib/app-context/session.ts:335` | Resolves session token, sets req.user/userToken/userAuthSource or sends 401 AUTH_REQUIRED. | `routes/crew-polls.ts:25` |
+| `userAuth` | `lib/app-context/session.ts:348` | Resolves session token, sets req.user/userToken/userAuthSource or sends 401 AUTH_REQUIRED. | `routes/crew-polls.ts:25` |
 | `rateLimit(max, scope)` | `lib/rate-limiting.ts:190` | Per-user/per-IP scoped limiter; use a unique scope string per route. | `routes/crew-polls.ts:31` |
 | `validate / validateQuery / validateParams` | `lib/schemas/middleware.ts:30` | Zod middleware; 400 VALIDATION_ERROR with fields; sets req.validatedBody/Query/Params. | `routes/crew-polls.ts:34` |
 | `sendSuccess / sendError / ErrorCodes` | `lib/response.ts:83` | Builds the { data, error } envelope; sendError at line 100; ErrorCodes at line 7. | `routes/crew-polls.ts:28` |
