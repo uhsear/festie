@@ -7,6 +7,7 @@ import { fetchAdminReports, resolveAdminReport } from '@festie/shared/services/a
 import { buildSetUrl } from '@festie/shared/utils';
 import type { ReportReason, ReportStatus, SetReportReason, UserReport } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
+import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
@@ -43,7 +44,7 @@ function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
     : MODERATION_COPY.reasonLabels[report.reason as ReportReason];
   return (
     <li className="rounded-xl border border-glass-border p-3 space-y-2">
-      <p id={`report-${report.id}-title`} tabIndex={-1} className="font-semibold text-text-primary break-words outline-none">
+      <p id={`report-${report.id}-title`} tabIndex={-1} className="font-semibold text-text-primary break-words">
         {reasonLabel ?? report.reason}
       </p>
       <p className="text-sm text-text-secondary break-words">
@@ -193,7 +194,7 @@ export default function AdminReports() {
 
   return (
     <section className="space-y-4">
-      <h2 id="reports-heading" tabIndex={-1} className="type-heading text-text-primary outline-none">
+      <h2 id="reports-heading" tabIndex={-1} className="sr-only">
         Member reports
       </h2>
       <div role="group" aria-label="Report status" className="flex flex-wrap gap-2">
@@ -202,7 +203,7 @@ export default function AdminReports() {
             key={f.id}
             type="button"
             aria-pressed={filter === f.id}
-            className={`${smallButton} ${filter === f.id ? 'bg-bg-card border-accent-aqua' : ''}`}
+            className={cn(smallButton, filter === f.id && 'bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/20')}
             onClick={() => setFilter(f.id)}
           >
             {f.label}

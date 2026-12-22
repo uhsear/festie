@@ -12,6 +12,7 @@ import {
   type AdminUserRow,
 } from '@festie/shared/services/admin';
 import {
+  formatDate,
   maskEmail,
   roleChangeCopy,
   resetLinkCopy,
@@ -245,7 +246,7 @@ function AdminUsersList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 id="users-heading" tabIndex={-1} className="type-heading text-text-primary outline-none">{error && users.length === 0 ? 'Users' : `Users (${total})`}</h2>
+        <h2 id="users-heading" tabIndex={-1} data-focus-sink className="type-label text-text-muted">{error && users.length === 0 ? 'Users' : `Users (${total})`}</h2>
       </div>
 
       <input
@@ -341,7 +342,10 @@ function AdminUsersList() {
                       </td>
                       <td data-label="Email" className={`${cellBase} text-xs text-text-secondary lg:text-xs`}>
                         <span className="flex min-w-0 flex-1 items-center gap-2">
-                          <span data-testid={`user-email-${user.id}`} className="min-w-0 break-all">
+                          <span
+                            data-testid={`user-email-${user.id}`}
+                            className={`min-w-0 break-all ${revealedId === user.id ? '' : 'xl:whitespace-nowrap'}`}
+                          >
                             {user.email !== null && revealedId === user.id ? user.email : maskEmail(user.email)}
                           </span>
                           {user.email !== null && (
@@ -377,8 +381,8 @@ function AdminUsersList() {
                           <span className="text-xs text-text-muted lg:hidden">—</span>
                         )}
                       </td>
-                      <td data-label="Joined" className={`${cellBase} text-xs text-text-muted`}>
-                        {new Date(user.createdAt).toISOString().slice(0, 10)}
+                      <td data-label="Joined" className={`${cellBase} text-xs text-text-muted xl:whitespace-nowrap`}>
+                        {formatDate(user.createdAt)}
                       </td>
                       <td data-label="Actions" className={`${cellBase} lg:text-right`}>
                         <span className="flex flex-wrap gap-2 lg:justify-end">

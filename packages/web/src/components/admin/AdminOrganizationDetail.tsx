@@ -181,7 +181,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
     <div className="space-y-6">
       {back}
       <div className="space-y-2">
-        <h2 ref={headingRef} tabIndex={-1} className="type-heading text-text-primary break-words focus:outline-none">
+        <h2 ref={headingRef} tabIndex={-1} data-focus-sink className="type-heading text-text-primary break-words">
           {data.name}
         </h2>
         <p className="text-sm text-text-secondary">
@@ -245,7 +245,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
       </section>
 
       <section aria-label="Members" className="space-y-3">
-        <h3 id="org-members-heading" tabIndex={-1} className="type-label text-text-primary outline-none">
+        <h3 id="org-members-heading" tabIndex={-1} data-focus-sink className="type-label text-text-primary">
           Members ({data.members.length})
         </h3>
         {data.members.length === 0 ? (
@@ -350,7 +350,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
       </section>
 
       <section aria-label="Festivals" className="space-y-3">
-        <h3 id="org-festivals-heading" tabIndex={-1} className="type-label text-text-primary outline-none">
+        <h3 id="org-festivals-heading" tabIndex={-1} data-focus-sink className="type-label text-text-primary">
           Festivals ({liveFestivals.length})
         </h3>
         <ul className="list-none space-y-2 p-0">

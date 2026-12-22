@@ -248,6 +248,21 @@ describe('AdminArtistReview', () => {
     await waitFor(() => expect(svc.fetchArtistReview).toHaveBeenLastCalledWith('pending', 25, 25));
   });
 
+  // An sr-only heading is position:absolute outside the page scroller, so scrolling to it moves nothing.
+  it('scrolls to the queue section on a page change, not to its visually hidden heading', async () => {
+    svc.fetchArtistReview.mockResolvedValue({ items: [item()], total: 40 });
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      render();
+      await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+      expect(screen.getByRole('heading', { name: 'Artist review (40)' })).toHaveClass('sr-only');
+      expect(scroll.mock.contexts).toEqual([screen.getByRole('region', { name: 'Review queue' })]);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it('shows an empty state, and a retry when the queue does not load', async () => {
     svc.fetchArtistReview.mockResolvedValueOnce({ items: [], total: 0 });
     const { unmount } = render();

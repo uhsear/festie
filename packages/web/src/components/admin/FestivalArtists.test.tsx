@@ -65,6 +65,7 @@ describe('FestivalArtists', () => {
   it('lists this festival\'s artists with link platforms and where else they play', async () => {
     await open();
     expect(listFestivalArtists).toHaveBeenCalledWith('f1');
+    expect(screen.getByRole('heading', { name: 'Artists: Fest' })).not.toHaveClass('sr-only');
     expect(screen.getByText('1 of 2 artists have a link.')).toBeTruthy();
     expect(screen.getAllByText('No links')).toHaveLength(2);
     expect(screen.getByText(/Spotify · Also on 2 festivals/)).toBeTruthy();
@@ -98,7 +99,7 @@ describe('FestivalArtists', () => {
     expect(searchArtists).toHaveBeenCalledWith('Avel');
     expect(listFestivalArtists).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Search artists')).toHaveValue('Avel');
-    expect(screen.getByRole('heading', { name: 'Artists' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Artists' })).toHaveClass('sr-only');
     expect(screen.queryByRole('button', { name: 'On this festival' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Find Spotify links' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Fill photos/ })).toBeNull();

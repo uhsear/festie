@@ -144,7 +144,7 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
             {activeLabel && `${activeLabel} section`}
           </p>
           <div className="px-4 py-6 md:px-6 max-w-6xl mx-auto">
-            <h2 ref={headingRef} tabIndex={-1} className="type-heading text-text-primary mb-4 focus:outline-none">
+            <h2 ref={headingRef} tabIndex={-1} data-focus-sink className="type-heading text-text-primary mb-4">
               {activeLabel}
             </h2>
             {children}
