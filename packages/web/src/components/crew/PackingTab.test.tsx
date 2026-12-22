@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import PackingTab from './PackingTab';
 
 const { state, addPackingItems, updatePackingItem } = vi.hoisted(() => ({
@@ -100,6 +100,20 @@ describe('PackingTab', () => {
       setup([], false, vi.fn().mockRejectedValue(serverError()));
       expect(await screen.findByText("You're offline")).toBeTruthy();
       expect(screen.queryByText("Couldn't load packing list")).toBeNull();
+    } finally {
+      useUIStore.setState({ offlineMode: false });
+    }
+  });
+
+  it('reloads when the device comes back online while the load error is showing', async () => {
+    useUIStore.setState({ offlineMode: true });
+    try {
+      const loadPacking = vi.fn().mockRejectedValueOnce(offlineError()).mockResolvedValue(undefined);
+      setup([], false, loadPacking);
+      expect(await screen.findByText("You're offline")).toBeTruthy();
+      act(() => useUIStore.setState({ offlineMode: false }));
+      expect(await screen.findByText('Nothing on the list yet')).toBeTruthy();
+      expect(loadPacking).toHaveBeenCalledTimes(2);
     } finally {
       useUIStore.setState({ offlineMode: false });
     }

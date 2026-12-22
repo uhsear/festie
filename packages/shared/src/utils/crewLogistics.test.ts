@@ -6,6 +6,8 @@ import {
   rideDayOptions,
   rideDepartIso,
   rideDirectionLabel,
+  rideFormFrom,
+  rideFormRequest,
   ridePassengersLine,
   rideSeatAction,
   rideSeatsLeft,
@@ -13,7 +15,7 @@ import {
   rideTimeLabel,
   rideTimeParts,
 } from './crewLogistics';
-import type { CrewMember, FestivalDay } from '../types';
+import type { CrewMember, CrewRideOffer, FestivalDay } from '../types';
 
 const members: CrewMember[] = [
   { userId: 'a', name: 'Alex' },
@@ -112,5 +114,75 @@ describe('ride time', () => {
       { date: '2026-03-27', label: 'Day 1' },
       { date: '2026-03-28', label: 'Sat' },
     ]);
+  });
+});
+
+describe('ride form', () => {
+  const zone = 'America/New_York';
+  const saved = '2026-07-04T18:00:00.000Z';
+  const offer: CrewRideOffer = {
+    id: 'r1',
+    crew_id: 'c1',
+    created_by: 'a',
+    driver: 'Sam',
+    seats: 3,
+    depart_from: null,
+    depart_at: 'after lunch',
+    note: null,
+    direction: 'home',
+    depart_time: saved,
+    created_at: saved,
+  };
+  const filled = rideFormFrom(offer, zone);
+  const empty = rideFormFrom({ ...offer, driver: null, seats: null, depart_at: null, direction: null, depart_time: null });
+  const frame = { hasFrame: true, timeZone: zone };
+  const noFrame = { hasFrame: false, timeZone: zone };
+
+  it('fills the edit form from a saved ride', () => {
+    expect(filled).toEqual({
+      driver: 'Sam',
+      direction: 'home',
+      day: '2026-07-04',
+      time: '14:00',
+      seats: '3',
+      departFrom: '',
+      departAt: 'after lunch',
+      note: '',
+    });
+    expect(empty).toMatchObject({ driver: '', direction: 'to_festival', day: '', time: '', seats: '' });
+  });
+
+  it('needs one field, and direction or a day alone is not one', () => {
+    expect(rideFormRequest(empty, frame)).toBeNull();
+    expect(rideFormRequest({ ...empty, driver: '  ', direction: 'home', day: '2026-07-04' }, frame)).toBeNull();
+    expect(rideFormRequest({ ...empty, seats: '0' }, frame)).toMatchObject({ seats: 0 });
+  });
+
+  it('accepts a day and time on their own', () => {
+    expect(rideFormRequest({ ...empty, day: '2026-07-04', time: '14:00' }, frame)).toMatchObject({ departTime: saved });
+  });
+
+  it('trims text and clamps seats to a non-negative integer', () => {
+    const form = { ...empty, driver: ' Sam ', note: '  ' };
+    expect(rideFormRequest({ ...form, seats: ' 2.7 ' }, frame)).toMatchObject({ driver: 'Sam', note: null, seats: 2 });
+    expect(rideFormRequest({ ...form, seats: '-1' }, frame)).toMatchObject({ seats: 0 });
+    expect(rideFormRequest({ ...form, seats: 'two' }, frame)).toMatchObject({ seats: null });
+  });
+
+  it('sends only the time field the form shows', () => {
+    const framed = rideFormRequest(filled, { ...frame, savedDepartTime: saved });
+    expect(framed).toHaveProperty('departTime', saved);
+    expect(framed).not.toHaveProperty('departAt');
+    const free = rideFormRequest(filled, { ...noFrame, savedDepartTime: saved });
+    expect(free).toHaveProperty('departAt', 'after lunch');
+    expect(free).not.toHaveProperty('departTime');
+  });
+
+  it('clears a saved departure only when both day and time are cleared', () => {
+    const cleared = { ...filled, day: '', time: '' };
+    expect(rideFormRequest(cleared, { ...frame, savedDepartTime: saved })).toHaveProperty('departTime', null);
+    expect(rideFormRequest(cleared, frame)).not.toHaveProperty('departTime');
+    expect(rideFormRequest(cleared, { ...noFrame, savedDepartTime: saved })).not.toHaveProperty('departTime');
+    expect(rideFormRequest({ ...filled, time: '' }, { ...frame, savedDepartTime: saved })).not.toHaveProperty('departTime');
   });
 });

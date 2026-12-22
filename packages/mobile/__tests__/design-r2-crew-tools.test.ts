@@ -32,7 +32,10 @@ describe('Plan tab', () => {
 
 describe('Crew forms', () => {
   it('rides accept a day and time on their own', () => {
-    expect(read('components/CrewRides.tsx')).toContain('!!(crewFestival && dayDate && time)');
+    // The rule itself is unit tested in shared crewLogistics.test.ts.
+    const src = read('components/CrewRides.tsx');
+    expect(src).toContain('{ driver, direction, day: dayDate, time, seats, departFrom, departAt, note }');
+    expect(src).toContain('const canCreate = request !== null;');
   });
 
   it('error and hint text is caption, not micro', () => {
