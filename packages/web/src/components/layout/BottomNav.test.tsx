@@ -73,6 +73,15 @@ describe('BottomNav', () => {
     expect(screen.getByLabelText('Crew, 2 new')).toHaveTextContent('2');
   });
 
+  it('draws the Crew count solid, so the icon does not show through', () => {
+    mockUser = { id: 'u1', username: 'alice' };
+    mockBadge.value = { count: 2, dot: false, label: '2' };
+    render(<BottomNav />);
+    const badge = screen.getByText('2');
+    expect(badge).toHaveClass('bg-accent-aqua', 'ring-2');
+    expect(badge).not.toHaveClass('bg-accent-aqua/20');
+  });
+
   it('keeps the visible text (label, then count) inside the Crew tab name', () => {
     mockUser = { id: 'u1', username: 'alice' };
     mockBadge.value = { count: 12, dot: false, label: '9+' };

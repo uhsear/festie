@@ -90,7 +90,7 @@ export default function MembersTab({
               >
                 <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex flex-wrap items-center gap-2.5">
                   <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" decorative />
-                  <div className="flex-1 min-w-[7rem]">
+                  <div className="flex-1 min-w-[5rem]">
                     <div className="flex items-baseline gap-1 font-semibold text-text-primary" title={displayName}>
                       <span className="min-w-0 line-clamp-2 break-words">{displayName}</span>
                       {m.userId === currentUserId && <span className="shrink-0 font-normal text-text-secondary">(you)</span>}
@@ -102,24 +102,28 @@ export default function MembersTab({
                       <Crown className="w-4 h-4" aria-hidden="true" /> Owner
                     </span>
                   )}
-                  {canManage && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => setManagingId(open ? null : m.userId)}
-                      aria-expanded={open}
-                      aria-controls={`member-actions-${m.userId}`}
-                      aria-label={`Manage ${displayName}`}
-                      className="min-h-11 text-xs"
-                    >
-                      Manage
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-                        aria-hidden="true"
-                      />
-                    </Button>
-                  )}
-                  {m.userId !== currentUserId && crewId && (
-                    <MemberSafetyMenu crewId={crewId} userId={m.userId} displayName={displayName} />
+                  {m.userId !== currentUserId && (canManage || crewId) && (
+                    <div className="ml-auto flex shrink-0 items-center gap-2.5">
+                      {canManage && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => setManagingId(open ? null : m.userId)}
+                          aria-expanded={open}
+                          aria-controls={`member-actions-${m.userId}`}
+                          aria-label={`Manage ${displayName}`}
+                          className="min-h-11 text-xs"
+                        >
+                          Manage
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      )}
+                      {crewId && (
+                        <MemberSafetyMenu crewId={crewId} userId={m.userId} displayName={displayName} />
+                      )}
+                    </div>
                   )}
                 </div>
                 {canManage && open && (
