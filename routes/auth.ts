@@ -632,13 +632,26 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
         invalidateUserCache();
         // Replace this session first, in one transaction: its push tokens move to the new one, and a failure
         // below cannot leave the old session usable. Then end every other session, so none outlives the change.
-        const token = await createUserSession(
-          req.user.userId,
-          req.user.username,
-          deviceOf(req),
-          req.userToken,
-          createOpaqueId('rtf'),
-        );
+        let token;
+        try {
+          token = await createUserSession(
+            req.user.userId,
+            req.user.username,
+            deviceOf(req),
+            req.userToken,
+            createOpaqueId('rtf'),
+          );
+        } catch (error) {
+          // The password has changed but nothing replaced the old sessions: end them all, each on its own.
+          const ended = await Promise.allSettled([
+            invalidateUserSessions(req.user.userId),
+            stores.refreshTokens?.revokeAll(req.user.userId),
+          ]);
+          for (const r of ended) {
+            if (r.status === 'rejected') log.error('change-password cleanup failed', { error: r.reason?.message });
+          }
+          throw error;
+        }
         await invalidateUserSessions(req.user.userId, token);
         // Also revoke long-lived refresh tokens so a held token chain cannot
         // mint new sessions after the credential change (H2).

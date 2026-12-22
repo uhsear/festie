@@ -182,4 +182,42 @@ describe('Push tokens follow their session (DB)', { concurrency: 1 }, () => {
     }
     await as(server, 'get', '/auth/me', phone.token).expect(401);
   });
+
+  test('a password change that cannot create the new session ends every session and refresh token', async () => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    const laptop = await loginUser(server, 'alice');
+    // An older refresh token has no session link, so only its own revocation stops it.
+    await pool.query('UPDATE refresh_tokens SET session_token = NULL WHERE user_id = $1', [phone.user.id]);
+    await pool.query(
+      "CREATE FUNCTION test_refuse_session() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$ LANGUAGE plpgsql",
+    );
+    await pool.query(
+      'CREATE TRIGGER test_refuse_session BEFORE INSERT ON user_sessions FOR EACH ROW EXECUTE FUNCTION test_refuse_session()',
+    );
+    try {
+      await as(server, 'post', '/auth/change-password', phone.token)
+        .send({ currentPassword: DEFAULT_PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD })
+        .expect(500);
+    } finally {
+      await pool.query('DROP TRIGGER test_refuse_session ON user_sessions');
+      await pool.query('DROP FUNCTION test_refuse_session()');
+    }
+    await as(server, 'get', '/auth/me', phone.token).expect(401);
+    await as(server, 'get', '/auth/me', laptop.token).expect(401);
+    await server.request.post('/api/v1/auth/refresh-token').send({ refreshToken: phone.refreshToken }).expect(401);
+  });
+
+  test('at the token cap, a phone that registers again evicts no other device', async () => {
+    const server = await boot();
+    const phone = await registerUser(server, 'alice');
+    const tokens = [OTHER, PHONE, ...Array.from({ length: 8 }, (_, i) => `spare-token-${i}`.padEnd(40, 's'))];
+    for (const token of tokens) {
+      await deviceTokens.register({ id: `id-${token}`, userId: phone.user.id, token, platform: 'android' });
+    }
+    await pool.query("UPDATE device_tokens SET last_used_at = NOW() - INTERVAL '1 day' WHERE token = $1", [OTHER]);
+
+    await enablePush(server, phone.token, PHONE).expect(200);
+    assert.deepEqual(await reachable(phone.user.id), [...tokens].sort());
+  });
 });

@@ -1,19 +1,54 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { relinkPushToken } from './useMobilePush';
+import { relinkPushToken, reportLocalRemindersFestival, useMobilePush, usePushTokenRotation } from './useMobilePush';
 
 const h = vi.hoisted(() => ({
   store: new Map<string, string>(),
   post: vi.fn(),
+  deviceToken: vi.fn(),
   permission: 'granted',
   capture: vi.fn(),
+  auth: { sessionChecked: true, userToken: 'session-1' as string | null },
+  appState: new Set<(s: string) => void>(),
+  slots: [] as any[],
+  cursor: 0,
 }));
-vi.mock('react-native', () => ({ AppState: { addEventListener: vi.fn() }, Platform: { OS: 'android' } }));
+// No React renderer in this node harness: state, refs and effects live in slots that last between renders,
+// and an effect runs again (after its cleanup) only when its deps change.
+vi.mock('react', async (importActual) => {
+  const slot = (init: () => any) => (h.slots[h.cursor++] ??= init());
+  return {
+    ...(await importActual<typeof import('react')>()),
+    useCallback: (fn: unknown) => fn,
+    useRef: (current: unknown) => slot(() => ({ current })),
+    useState: (value: unknown) => {
+      const s = slot(() => ({ value }));
+      return [s.value, (next: unknown) => void (s.value = next)];
+    },
+    useEffect: (fn: () => void | (() => void), deps: unknown[]) => {
+      const s = slot(() => ({}));
+      if (s.deps?.every((d: unknown, i: number) => d === deps[i])) return;
+      s.cleanup?.();
+      s.deps = deps;
+      s.cleanup = fn();
+    },
+  };
+});
+vi.mock('react-native', () => ({
+  AppState: {
+    addEventListener: (_: string, fn: (s: string) => void) => {
+      h.appState.add(fn);
+      return { remove: () => h.appState.delete(fn) };
+    },
+  },
+  Platform: { OS: 'ios' },
+}));
 vi.mock('expo-device', () => ({ deviceName: 'Pixel' }));
 vi.mock('expo-notifications', () => ({
   setNotificationHandler: vi.fn(),
-  getPermissionsAsync: async () => ({ status: h.permission }),
-  getDevicePushTokenAsync: async () => ({ data: 'token-1' }),
+  addPushTokenListener: () => ({ remove: () => {} }),
+  getPermissionsAsync: async () => ({ status: h.permission, canAskAgain: true }),
+  getDevicePushTokenAsync: h.deviceToken,
 }));
 vi.mock('@sentry/react-native', () => ({ captureException: h.capture }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -28,17 +63,36 @@ vi.mock('@festie/shared/services', () => ({
   isApiClientError: (e: unknown) => typeof (e as { status?: number })?.status === 'number',
   mapErrorToUserMessage: () => '',
 }));
+vi.mock('@festie/shared/stores/authStore', async (importActual) => ({
+  ...(await importActual<typeof import('@festie/shared/stores/authStore')>()),
+  useAuthStore: (select: (s: typeof h.auth) => unknown) => select(h.auth),
+}));
 
 const SAVED = 'festie-push-token';
+const FESTIVAL = 'festie-push-local-festival';
+const failure = (props: object) => Object.assign(new Error('failed'), props);
+
+function render<T>(hook: () => T): T {
+  h.cursor = 0;
+  return hook();
+}
+function unmount(): void {
+  h.slots.forEach((s) => s.cleanup?.());
+  h.slots = [];
+}
+const foreground = () => h.appState.forEach((fn) => fn('active'));
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+beforeEach(() => {
+  h.store.clear();
+  h.post.mockReset().mockResolvedValue(undefined);
+  h.deviceToken.mockReset().mockResolvedValue({ data: 'token-1' });
+  h.capture.mockReset();
+  h.permission = 'granted';
+  h.auth = { sessionChecked: true, userToken: 'session-1' };
+});
 
 describe('relinkPushToken', () => {
-  beforeEach(() => {
-    h.store.clear();
-    h.post.mockReset().mockResolvedValue(undefined);
-    h.capture.mockReset();
-    h.permission = 'granted';
-  });
-
   it('registers an unchanged token again, tied to the session', async () => {
     h.store.set(SAVED, 'token-1');
     await relinkPushToken();
@@ -65,5 +119,156 @@ describe('relinkPushToken', () => {
     await relinkPushToken();
     expect(h.store.has(SAVED)).toBe(false);
     expect(h.capture).not.toHaveBeenCalled();
+  });
+
+  it('never lands after a newer reminder report with the older festival', async () => {
+    h.store.set(SAVED, 'token-1');
+    h.store.set(FESTIVAL, 'fest-old');
+    const landed: unknown[] = [];
+    let release = () => {};
+    h.post.mockImplementationOnce(async (_path, body) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      landed.push(body.localRemindersFestivalId);
+    });
+    h.post.mockImplementation(async (_path, body) => void landed.push(body.localRemindersFestivalId));
+
+    const relink = relinkPushToken();
+    await vi.waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
+    const report = reportLocalRemindersFestival('fest-new');
+    const nextRelink = relinkPushToken();
+    // Time for an unordered report to overtake the relink that is still out.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+    await Promise.all([relink, report, nextRelink]);
+    expect(landed).toEqual(['fest-old', 'fest-new', 'fest-new']);
+  });
+
+  it('sends nothing when the phone signs out while the relink waits its turn', async () => {
+    h.store.set(SAVED, 'token-1');
+    let release = () => {};
+    h.post.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+    const report = reportLocalRemindersFestival('fest-1');
+    await vi.waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
+    const relink = relinkPushToken();
+    await vi.waitFor(() => expect(h.deviceToken).toHaveBeenCalledTimes(1));
+    h.store.delete(SAVED);
+    release();
+    await Promise.all([report, relink]);
+    expect(h.post).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('usePushTokenRotation', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    h.store.set(SAVED, 'token-1');
+  });
+  afterEach(() => {
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('relinks once per session, and not before the session is checked', async () => {
+    h.auth.sessionChecked = false;
+    render(usePushTokenRotation);
+    await flush();
+    expect(h.post).not.toHaveBeenCalled();
+
+    h.auth.sessionChecked = true;
+    render(usePushTokenRotation);
+    await flush();
+    render(usePushTokenRotation);
+    foreground();
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(h.post).toHaveBeenCalledTimes(1);
+
+    h.auth.userToken = 'session-2';
+    render(usePushTokenRotation);
+    await flush();
+    expect(h.post).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['network error', { isNetworkError: true }],
+    ['429', { status: 429 }],
+    ['5xx', { status: 503 }],
+  ])('after a %s it tries again each minute, with one timer, until it succeeds', async (_name, props) => {
+    h.post.mockRejectedValueOnce(failure(props)).mockRejectedValueOnce(failure(props));
+    render(usePushTokenRotation);
+    await flush();
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(h.post).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(h.post).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(h.post).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('tries again on foreground without a second timer or an overlapping try', async () => {
+    h.post.mockRejectedValue(failure({ isNetworkError: true }));
+    render(usePushTokenRotation);
+    foreground();
+    await flush();
+    expect(h.post).toHaveBeenCalledTimes(1);
+    foreground();
+    foreground();
+    await flush();
+    expect(h.post).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('tries again when the device token was not available, and reports that once', async () => {
+    h.deviceToken.mockRejectedValueOnce(new Error('SERVICE_NOT_AVAILABLE')).mockRejectedValueOnce(new Error('SERVICE_NOT_AVAILABLE'));
+    render(usePushTokenRotation);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(h.post).toHaveBeenCalledTimes(1);
+    expect(h.capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not try again after a 400', async () => {
+    h.post.mockRejectedValue(failure({ status: 400 }));
+    render(usePushTokenRotation);
+    await flush();
+    // Even with a token saved again, only a new session or the switch registers it.
+    h.store.set(SAVED, 'token-1');
+    foreground();
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(h.post).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['sign-out', () => { h.auth.userToken = null; render(usePushTokenRotation); }],
+    ['unmount', unmount],
+  ])('stops at %s, also while a try is out', async (_name, stop) => {
+    for (const whileOut of [false, true]) {
+      h.auth.userToken = 'session-1';
+      h.post.mockReset().mockRejectedValue(failure({ isNetworkError: true }));
+      render(usePushTokenRotation);
+      if (!whileOut) await flush();
+      stop();
+      await flush();
+      const sent = h.post.mock.calls.length;
+      foreground();
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(h.post).toHaveBeenCalledTimes(sent);
+      expect(vi.getTimerCount()).toBe(0);
+      unmount();
+    }
+  });
+});
+
+describe('useMobilePush', () => {
+  afterEach(unmount);
+
+  it('turns an open switch off when a relink drops the token', async () => {
+    h.store.set(SAVED, 'token-1');
+    render(useMobilePush);
+    await vi.waitFor(() => expect(render(useMobilePush).registered).toBe(true));
+    h.post.mockRejectedValueOnce(failure({ status: 400 }));
+    await relinkPushToken();
+    await vi.waitFor(() => expect(render(useMobilePush).registered).toBe(false));
   });
 });

@@ -100,9 +100,9 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         return sendError(res, 400, 'Invalid push token', ErrorCodes.INVALID_INPUT);
       }
 
-      // Enforce per-user token cap
+      // Enforce per-user token cap. A token the user already has takes no new slot.
       const existing = await stores.deviceTokens.listByUser(req.user.userId);
-      if (existing.length >= MAX_TOKENS_PER_USER) {
+      if (existing.length >= MAX_TOKENS_PER_USER && !existing.some((d: any) => d.token === token)) {
         const oldest = existing[existing.length - 1];
         await stores.deviceTokens.unregister(oldest.token, req.user.userId);
       }

@@ -16,6 +16,19 @@ const LOCAL_COVERS_KEY = 'festie-push-local-covers-until';
 const NO_FESTIVAL = '';
 // Reconciles run concurrently; this dedupes their identical POSTs and backs off after a 429.
 const localRemindersGuard = createSendGuard();
+const RELINK_RETRY_MS = 60_000;
+// Mounted useMobilePush instances, told to read the token again when a relink drops it.
+const tokenDroppedListeners = new Set<() => void>();
+
+// A relink and a reminder report write the same server row. One at a time, each reading the stored keys
+// when its turn comes, so the older values never land last.
+let lastTokenPost: Promise<void> = Promise.resolve();
+function afterLastTokenPost(send: () => Promise<void>): Promise<void> {
+  const sent = lastTokenPost.then(send);
+  // The caller handles the failure; it must not block the next send.
+  lastTokenPost = sent.catch(() => {});
+  return sent;
+}
 
 /**
  * Tell the server which festival this phone schedules local set reminders for,
@@ -26,27 +39,31 @@ const localRemindersGuard = createSendGuard();
  */
 export async function reportLocalRemindersFestival(festivalId: string | null, coversUntil: number | null = null): Promise<void> {
   try {
-    const token = await AsyncStorage.getItem(TOKEN_KEY);
-    if (!token) return;
-    const reported = await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY);
-    const reportedUntil = await AsyncStorage.getItem(LOCAL_COVERS_KEY);
-    const cutoff = festivalId ? coversUntil : null;
-    if (reported === (festivalId ?? NO_FESTIVAL) && (reportedUntil || null) === (cutoff === null ? null : String(cutoff))) return;
-    await localRemindersGuard.run(JSON.stringify([token, festivalId, cutoff]), async () => {
-      await api.post('/notifications/token', {
-        token,
-        platform: Platform.OS,
-        linkSession: true,
-        localRemindersFestivalId: festivalId,
-        localRemindersCoversUntil: cutoff,
-      });
-      await AsyncStorage.setItem(LOCAL_FESTIVAL_KEY, festivalId ?? NO_FESTIVAL);
-      if (cutoff === null) await AsyncStorage.removeItem(LOCAL_COVERS_KEY);
-      else await AsyncStorage.setItem(LOCAL_COVERS_KEY, String(cutoff));
-    });
+    await afterLastTokenPost(() => postLocalReminders(festivalId, coversUntil));
   } catch (e) {
     if (!isRateLimited(e)) Sentry.captureException(e);
   }
+}
+
+async function postLocalReminders(festivalId: string | null, coversUntil: number | null): Promise<void> {
+  const token = await AsyncStorage.getItem(TOKEN_KEY);
+  if (!token) return;
+  const reported = await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY);
+  const reportedUntil = await AsyncStorage.getItem(LOCAL_COVERS_KEY);
+  const cutoff = festivalId ? coversUntil : null;
+  if (reported === (festivalId ?? NO_FESTIVAL) && (reportedUntil || null) === (cutoff === null ? null : String(cutoff))) return;
+  await localRemindersGuard.run(JSON.stringify([token, festivalId, cutoff]), async () => {
+    await api.post('/notifications/token', {
+      token,
+      platform: Platform.OS,
+      linkSession: true,
+      localRemindersFestivalId: festivalId,
+      localRemindersCoversUntil: cutoff,
+    });
+    await AsyncStorage.setItem(LOCAL_FESTIVAL_KEY, festivalId ?? NO_FESTIVAL);
+    if (cutoff === null) await AsyncStorage.removeItem(LOCAL_COVERS_KEY);
+    else await AsyncStorage.setItem(LOCAL_COVERS_KEY, String(cutoff));
+  });
 }
 
 /**
@@ -57,7 +74,7 @@ export async function reregisterRotatedToken(newToken: string): Promise<void> {
   try {
     const cached = await AsyncStorage.getItem(TOKEN_KEY);
     if (!cached || cached === newToken) return;
-    await postPushToken(newToken);
+    await afterLastTokenPost(() => postPushToken(newToken));
   } catch (e) {
     Sentry.captureException(e);
   }
@@ -66,22 +83,31 @@ export async function reregisterRotatedToken(newToken: string): Promise<void> {
 /**
  * Tie this phone's push token to the current session. The server stops pushes when the session that
  * registered the token ends, so every sign-in and every launch must register it again. No-op when
- * notifications are off on this phone.
+ * notifications are off on this phone. False when a later try can still work; `report` false keeps
+ * repeated tries out of Sentry.
  */
-export async function relinkPushToken(): Promise<void> {
+export async function relinkPushToken(report = true): Promise<boolean> {
   try {
     const [perm, cached] = await Promise.all([Notifications.getPermissionsAsync(), AsyncStorage.getItem(TOKEN_KEY)]);
-    if (perm.status !== 'granted' || !cached) return;
+    if (perm.status !== 'granted' || !cached) return true;
     const { data } = await Notifications.getDevicePushTokenAsync();
-    await postPushToken(String(data));
+    await afterLastTokenPost(() => postPushToken(String(data)));
+    return true;
   } catch (e) {
     // Another account on this phone still holds the token: show notifications as off instead of silently getting none.
-    if (isApiClientError(e) && e.status === 400) await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
-    else if (!isTransientAuthError(e)) Sentry.captureException(e);
+    if (isApiClientError(e) && e.status === 400) {
+      await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+      tokenDroppedListeners.forEach((readAgain) => readAgain());
+      return true;
+    }
+    if (report && !isTransientAuthError(e)) Sentry.captureException(e);
+    return false;
   }
 }
 
 async function postPushToken(newToken: string): Promise<void> {
+  // Signed out while this waited its turn.
+  if (!(await AsyncStorage.getItem(TOKEN_KEY))) return;
   // Carry the covered festival over so the new server row keeps skipping duplicate pushes.
   const localFestivalId = (await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY)) || undefined;
   const coversUntil = Number(await AsyncStorage.getItem(LOCAL_COVERS_KEY));
@@ -208,11 +234,33 @@ export async function ensureAndroidChannels(): Promise<void> {
  * Keep the server's push token current. Mount once at the app root: the
  * listener catches rotations while the app runs, and the relink on each checked
  * session catches new sign-ins and rotations that happened while it was closed.
+ * A failed relink runs again on foreground and every minute while the session lasts.
  */
 export function usePushTokenRotation(): void {
   const session = useAuthStore((s) => (s.sessionChecked ? s.userToken : null));
   useEffect(() => {
-    if (session) void relinkPushToken();
+    if (!session) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let running = false;
+    let done = false;
+    const relink = async (firstTry: boolean) => {
+      if (running || done) return;
+      clearTimeout(timer);
+      running = true;
+      const settled = await relinkPushToken(firstTry);
+      running = false;
+      done ||= settled;
+      if (!done) timer = setTimeout(() => void relink(false), RELINK_RETRY_MS);
+    };
+    void relink(true);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void relink(false);
+    });
+    return () => {
+      done = true;
+      clearTimeout(timer);
+      sub.remove();
+    };
   }, [session]);
 
   useEffect(() => {
@@ -267,10 +315,17 @@ export function useMobilePush(): MobilePush {
         // Best-effort: without a reading the UI keeps the plain switch.
         .catch(() => {});
     void readState();
+    const readAgain = () => {
+      if (!busyRef.current) void readState();
+    };
+    tokenDroppedListeners.add(readAgain);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && !busyRef.current) void readState();
+      if (state === 'active') readAgain();
     });
-    return () => sub.remove();
+    return () => {
+      tokenDroppedListeners.delete(readAgain);
+      sub.remove();
+    };
   }, []);
 
   useEffect(() => {
