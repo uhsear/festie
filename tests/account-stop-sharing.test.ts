@@ -206,7 +206,7 @@ describe('account stop-sharing (database)', { concurrency: 1, skip }, () => {
       );
       await pool.query(
         `INSERT INTO crew_member_status (crew_id, user_id, status, latitude, longitude, location_captured_at)
-         VALUES ('s1', $1, 'here', 28.1, -81.6, now()), ('s2', $1, 'there', 28.2, -81.5, now() - interval '1 hour'),
+         VALUES ('s1', $1, 'here', 28.123456, -81.654321, now()), ('s2', $1, 'there', 28.2, -81.5, now() - interval '1 hour'),
                 ('s1', $2, 'near', 10, 20, now()),
                 ('s3', $1, 'gone', 28.3, -81.4, now() - interval '2 hours')`,
         [userId, otherId],
@@ -221,7 +221,8 @@ describe('account stop-sharing (database)', { concurrency: 1, skip }, () => {
           ['s2', 'Two'],
         ],
       );
-      assert.ok(!JSON.stringify(before.body.data).includes('28.1'), 'no coordinates');
+      // Six decimals: a short value such as 28.1 also matches the seconds of a timestamp.
+      assert.doesNotMatch(JSON.stringify(before.body.data), /28\.123456|81\.654321/, 'no coordinates');
 
       const stop = () =>
         server.request
