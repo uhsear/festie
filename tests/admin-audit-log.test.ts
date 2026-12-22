@@ -15,10 +15,9 @@ import fs from 'fs';
 import path from 'path';
 import { after, describe, test } from 'node:test';
 import request from 'supertest';
-import { Pool } from 'pg';
 import { createFestivalPlanner } from '../server';
 import { fileURLToPath } from 'url';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, deleteTestUsers, skip, withPool } from './_test-schema';
 import { pollAuditRows } from './_audit-rows';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,25 +31,12 @@ const RUN_ID = `aud${Date.now().toString(36)}`;
 const ADMIN = `aud-${RUN_ID}-admin`;
 const TARGET = `aud-${RUN_ID}-target`;
 
-async function withPool<T>(fn: (pool: any) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
-
 after(async () => {
   if (skip) return;
   await withPool(async (pool) => {
-    const like = [`aud-${RUN_ID}%`];
-    await pool.query('DELETE FROM audit_log WHERE details_json::text LIKE $1 OR actor_id IN (SELECT id FROM users WHERE username LIKE $2)', [`%${RUN_ID}%`, like[0]]);
-    await pool.query('DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-    await pool.query('DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-    await pool.query('DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-    await pool.query('DELETE FROM email_verification_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-    await pool.query('DELETE FROM users WHERE username LIKE $1', like);
+    const like = `aud-${RUN_ID}%`;
+    await pool.query('DELETE FROM audit_log WHERE details_json::text LIKE $1 OR actor_id IN (SELECT id FROM users WHERE username LIKE $2)', [`%${RUN_ID}%`, like]);
+    await deleteTestUsers(pool, like);
   });
 });
 

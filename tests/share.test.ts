@@ -13,7 +13,7 @@ import request from 'supertest';
 import { Pool } from 'pg';
 import { createFestivalPlanner } from '../server';
 import { bootServer } from './_boot-server';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, deleteTestUsers, skip } from './_test-schema';
 import type { TestServer } from './_boot-server';
 
 // DB skip-gate: these integration tests require a live Postgres database.
@@ -86,11 +86,7 @@ async function cleanupById(pool: any) {
   await pool.query(`DELETE FROM festival_days WHERE festival_id = $1`, [FEST_ID]);
   await pool.query(`DELETE FROM festival_stages WHERE festival_id = $1`, [FEST_ID]);
   await pool.query(`DELETE FROM festivals WHERE id = $1`, [FEST_ID]);
-  // Child tables referencing users (FK changed to RESTRICT in migration 031)
-  await pool.query(`DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)`, [`share-${RUN_ID}%`]);
-  await pool.query(`DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)`, [`share-${RUN_ID}%`]);
-  await pool.query(`DELETE FROM email_verification_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)`, [`share-${RUN_ID}%`]);
-  await pool.query(`DELETE FROM users WHERE username LIKE $1`, [`share-${RUN_ID}%`]);
+  await deleteTestUsers(pool, `share-${RUN_ID}%`);
 }
 
 async function startServer(overrides: any = {}) {

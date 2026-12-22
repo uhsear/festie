@@ -12,7 +12,7 @@ import { Pool } from 'pg';
 import type { Test } from 'supertest';
 
 import { createFestivalPlanner } from '../server';
-import { requireTestDatabaseUrl } from './_test-schema';
+import { loginAdmin as loginNamedAdmin, requireTestDatabaseUrl } from './_test-schema';
 import { bootServer, type TestServer } from './_boot-server';
 import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
@@ -161,30 +161,9 @@ async function joinFestivalProfile(server: TestServer, userToken: string, festiv
   return response.body.data;
 }
 
+/** A new admin for each call. */
 async function loginAdmin(server: TestServer) {
-  const adminUsername = 'testadmin-' + Date.now();
-  await server.request
-    .post('/api/v1/auth/register')
-    .send({ username: adminUsername, password: 'test-admin-password', confirmPassword: 'test-admin-password', dateOfBirth: '1995-01-01', tosAccepted: true, email: `${adminUsername}@example.com` })
-    .expect(201);
-
-  // Grant admin role via DB
-  const pool = new Pool({ connectionString: server.databaseUrl, statement_timeout: 5000 });
-  try {
-    await pool.query(
-      'INSERT INTO user_roles (user_id, role_id, granted_by, granted_at) SELECT u.id, r.id, NULL, NOW() FROM users u, roles r WHERE u.username = $1 AND r.name = $2 ON CONFLICT (user_id, role_id) DO NOTHING',
-      [adminUsername, 'admin']
-    );
-  } finally {
-    await pool.end();
-  }
-
-  // Login as admin user
-  const loginRes = await server.request
-    .post('/api/v1/auth/login')
-    .send({ username: adminUsername, password: 'test-admin-password' })
-    .expect(200);
-  return loginRes.body.data.token;
+  return loginNamedAdmin(server, 'testadmin-' + Date.now());
 }
 
 type Emitter = {

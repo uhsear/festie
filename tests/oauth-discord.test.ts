@@ -13,7 +13,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, before, describe, test } from 'node:test';
-import { Pool } from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
 
@@ -22,7 +21,7 @@ import { isProviderEnabled } from '../lib/oauth/accept';
 import { discordAvatarUrl, downloadDiscordAvatar, sha256base64url } from '../lib/oauth/discord';
 import { sha256hex } from '../lib/oauth/verify';
 import { bootServer } from './_boot-server';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, deleteTestUsers, skip, withPool } from './_test-schema';
 
 const TRUSTED = 'x-festie-request';
 const PASSWORD = 'discord-test-password-pass';
@@ -35,15 +34,6 @@ let counter = 0;
 const uniqueName = (tag: string) => `${RUN}${tag}${++counter}`.slice(0, 30);
 const snowflake = () => String(100_000_000_000_000_000n + BigInt(Date.now()) * 1000n + BigInt(++counter));
 const avatarHash = () => crypto.randomBytes(16).toString('hex');
-
-async function withPool<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
 
 // ── The Discord stub ──────────────────────────────────────────────────────────
 
@@ -133,15 +123,7 @@ before(async () => {
 after(async () => {
   if (skip) return;
   fs.rmSync(tmpDir, { recursive: true, force: true });
-  await withPool(async (pool) => {
-    const like = [`${RUN}%`];
-    const ids = '(SELECT id FROM users WHERE username LIKE $1)';
-    await pool.query(`DELETE FROM email_verification_tokens WHERE user_id IN ${ids}`, like);
-    await pool.query(`DELETE FROM refresh_tokens WHERE user_id IN ${ids}`, like);
-    await pool.query(`DELETE FROM user_sessions WHERE user_id IN ${ids}`, like);
-    await pool.query(`DELETE FROM user_roles WHERE user_id IN ${ids}`, like);
-    await pool.query('DELETE FROM users WHERE username LIKE $1', like);
-  });
+  await withPool((pool) => deleteTestUsers(pool, `${RUN}%`));
 });
 
 // ── The server ────────────────────────────────────────────────────────────────

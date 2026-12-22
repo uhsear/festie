@@ -28,24 +28,15 @@ import { afterEach, describe, test } from 'node:test';
 import {
   assert,
   DEFAULT_PASSWORD,
-  Pool,
   registerUser as registerSharedUser,
   TEST_DATABASE_URL,
   TRUSTED_MUTATION_HEADER,
 } from './_integration-helpers';
+import { withPool } from './_test-schema';
 
 const ACCEPTED_MSG = 'Verification link sent. Your login email changes only when you open it.';
 
 const createdUserIds: string[] = [];
-
-async function withPool<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
 
 async function cleanupCreatedUsers() {
   if (createdUserIds.length === 0) return;

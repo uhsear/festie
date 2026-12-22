@@ -14,14 +14,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, before, describe, test } from 'node:test';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTVerifyGetKey } from 'jose';
-import { Pool } from 'pg';
 import request from 'supertest';
 
 import { DELETED_USER_ID } from '../lib/db/stores/users';
 import { open } from '../lib/oauth/secretbox';
 import { sha256hex } from '../lib/oauth/verify';
 import { bootServer } from './_boot-server';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, deleteTestUsers, skip, withPool } from './_test-schema';
 import { pollAuditRows } from './_audit-rows';
 
 
@@ -42,15 +41,6 @@ let jwks: JWTVerifyGetKey;
 let keyDir: string;
 let keyPath: string;
 
-async function withPool<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
-
 before(async () => {
   if (skip) return;
   const pair = await generateKeyPair('RS256');
@@ -65,15 +55,7 @@ before(async () => {
 after(async () => {
   if (skip) return;
   fs.rmSync(keyDir, { recursive: true, force: true });
-  await withPool(async (pool) => {
-    const like = [`${RUN}%`];
-    const ids = '(SELECT id FROM users WHERE username LIKE $1)';
-    await pool.query(`DELETE FROM email_verification_tokens WHERE user_id IN ${ids}`, like);
-    await pool.query(`DELETE FROM refresh_tokens WHERE user_id IN ${ids}`, like);
-    await pool.query(`DELETE FROM user_sessions WHERE user_id IN ${ids}`, like);
-    await pool.query(`DELETE FROM user_roles WHERE user_id IN ${ids}`, like);
-    await pool.query('DELETE FROM users WHERE username LIKE $1', like);
-  });
+  await withPool((pool) => deleteTestUsers(pool, `${RUN}%`));
 });
 
 interface AppleCall {

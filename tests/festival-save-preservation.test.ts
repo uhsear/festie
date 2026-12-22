@@ -15,15 +15,14 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { after, afterEach, describe, test } from 'node:test';
 import request from 'supertest';
-import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { ADMIN_PASSWORD, TEST_DATABASE_URL, deleteTestUsers, loginAdmin, skip, withPool } from './_test-schema';
 
 
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
-const ADMIN_PASSWORD = 'test-admin-password-pass';
 
 const RUN_ID = `fsp${Date.now().toString(36)}`;
+const ADMIN = `fsp-${RUN_ID}-admin`;
 const FEST_ID = `fest-${RUN_ID}`;
 const STAGE = `main-${RUN_ID}`;
 const SET_B2B = `b2b-${RUN_ID}`;
@@ -48,15 +47,6 @@ const SEED_SETS: any[] = [
   { id: SET_SOLO, dayIndex: 0, artist: 'Old', start: '21:00', end: '22:00', artists: SOLO_ARTISTS },
   { id: SET_PICKED, dayIndex: 1, artist: 'Gamma', start: '20:00', end: '21:00', artists: [{ name: 'Gamma', links: {} }] },
 ];
-
-async function withPool<T>(fn: (pool: any) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
 
 async function clearSets(pool: any) {
   // Artists outlive a save: a leftover row from an earlier case would link by name and win over this case's fixture.
@@ -116,42 +106,11 @@ async function cleanupById(pool: any) {
   await pool.query('DELETE FROM festival_stages WHERE festival_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM audit_log WHERE target_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM festivals WHERE id = $1', [FEST_ID]);
-  const like = [`fsp-${RUN_ID}%`];
-  await pool.query('DELETE FROM notification_log WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM email_verification_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM users WHERE username LIKE $1', like);
+  await deleteTestUsers(pool, `fsp-${RUN_ID}%`);
 }
 
 async function startServer() {
   return bootServer(TEST_DATABASE_URL!, {}, () => withPool(seed));
-}
-
-async function loginAdmin(server: TestServer) {
-  const username = `fsp-${RUN_ID}-admin`;
-  const reg = await server.request
-    .post('/api/v1/auth/register')
-    .set(TRUSTED_MUTATION_HEADER, '1')
-    .send({ username, password: ADMIN_PASSWORD, confirmPassword: ADMIN_PASSWORD, dateOfBirth: '1995-01-01', tosAccepted: true, email: `${username}@example.com` });
-  if (reg.status === 201) {
-    await withPool((pool) =>
-      pool.query(
-        `INSERT INTO user_roles (user_id, role_id, granted_by, granted_at)
-         SELECT u.id, r.id, NULL, NOW() FROM users u, roles r
-         WHERE u.username = $1 AND r.name = 'admin'
-         ON CONFLICT (user_id, role_id) DO NOTHING`,
-        [username],
-      ),
-    );
-  }
-  const login = await server.request
-    .post('/api/v1/auth/login')
-    .set(TRUSTED_MUTATION_HEADER, '1')
-    .send({ username, password: ADMIN_PASSWORD })
-    .expect(200);
-  return login.body.data.token;
 }
 
 function put(server: TestServer, token: string, body: any) {
@@ -209,7 +168,7 @@ describe('festival save preservation (admin PUT)', { skip, concurrency: 1 }, () 
   test('a map-style save with no days leaves every set row unchanged', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     const before = await readSets();
     const res = await put(server, token, {
       name: 'Save Preservation Fest',
@@ -223,7 +182,7 @@ describe('festival save preservation (admin PUT)', { skip, concurrency: 1 }, () 
   test('an editor save with artists[{name, links}] keeps photo and genres', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     const res = await put(server, token, {
       name: 'Save Preservation Fest',
       stages: STAGES,
@@ -241,7 +200,7 @@ describe('festival save preservation (admin PUT)', { skip, concurrency: 1 }, () 
   test('a mobile-style save (no artists[], unchanged B2B name) keeps each artist link', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     const res = await put(server, token, { name: 'Save Preservation Fest', stages: STAGES, days: editorDays() });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const row = (await readSets()).find((s: any) => s.id === SET_B2B);
@@ -253,7 +212,7 @@ describe('festival save preservation (admin PUT)', { skip, concurrency: 1 }, () 
   test('a typed rename wins over a stale artists[]', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     const res = await put(server, token, {
       name: 'Save Preservation Fest',
       stages: STAGES,
@@ -268,7 +227,7 @@ describe('festival save preservation (admin PUT)', { skip, concurrency: 1 }, () 
   test('dropping a picked set needs confirmRemovals, then a recent re-auth', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     const before = await readSets();
     const body = { name: 'Save Preservation Fest', stages: STAGES, days: editorDays({}, [SET_PICKED]) };
 
@@ -297,7 +256,7 @@ describe('festival save preservation (admin PUT)', { skip, concurrency: 1 }, () 
   test('an old expectedUpdatedAt returns FESTIVAL_CHANGED', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     const res = await put(server, token, { name: 'Save Preservation Fest', expectedUpdatedAt: '2000-01-01T00:00:00.000Z' });
     assert.equal(res.status, 409);
     assert.equal(res.body.error.code, 'FESTIVAL_CHANGED');

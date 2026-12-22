@@ -13,15 +13,13 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { after, afterEach, describe, test } from 'node:test';
 import request from 'supertest';
-import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
 import { createLineupImportsStore } from '../lib/db/stores/lineup-imports';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, deleteTestUsers, loginAdmin, skip, withPool } from './_test-schema';
 import type { TestServer } from './_boot-server';
 
 
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
-const ADMIN_PASSWORD = 'test-admin-password-move';
 
 const RUN_ID = `fsm${Date.now().toString(36)}`;
 const FEST_ID = `fest-${RUN_ID}`;
@@ -45,15 +43,6 @@ const baseFri = (): SetIn[] => [
   { id: S2, artist: 'Two', stageId: SAHARA, startTime: '20:00', endTime: '21:00' },
   { id: S3, artist: 'Tba', stageId: SAHARA, startTime: null, endTime: null },
 ];
-
-async function withPool<T>(fn: (pool: any) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
 
 async function clearSets(pool: any) {
   await pool.query('DELETE FROM festival_sets WHERE festival_id = $1', [FEST_ID]);
@@ -94,48 +83,15 @@ async function cleanupById(pool: any) {
   await pool.query('DELETE FROM festival_stages WHERE festival_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM audit_log WHERE target_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM festivals WHERE id = $1', [FEST_ID]);
-  const like = [`fsm-${RUN_ID}%`];
-  await pool.query('DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM email_verification_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM users WHERE username LIKE $1', like);
+  await deleteTestUsers(pool, `fsm-${RUN_ID}%`);
 }
 
 async function startServer(published = true) {
   const booted = await bootServer(TEST_DATABASE_URL!, {}, () => withPool((pool) => seed(pool, published)));
   const server: any = { request: booted.request, close: () => booted.close() };
   servers.push(server);
-  server.token = await loginAdmin(server);
+  server.token = await loginAdmin(server, `fsm-${RUN_ID}-admin`);
   return server;
-}
-
-async function loginAdmin(server: any) {
-  const username = `fsm-${RUN_ID}-admin`;
-  const reg = await server.request.post('/api/v1/auth/register').set(TRUSTED_MUTATION_HEADER, '1').send({
-    username,
-    password: ADMIN_PASSWORD,
-    confirmPassword: ADMIN_PASSWORD,
-    dateOfBirth: '1995-01-01',
-    tosAccepted: true, email: `${username}@example.com`,
-  });
-  if (reg.status === 201) {
-    await withPool((pool) =>
-      pool.query(
-        `INSERT INTO user_roles (user_id, role_id, granted_by, granted_at)
-         SELECT u.id, r.id, NULL, NOW() FROM users u, roles r
-         WHERE u.username = $1 AND r.name = 'admin'
-         ON CONFLICT (user_id, role_id) DO NOTHING`,
-        [username],
-      ),
-    );
-  }
-  const login = await server.request
-    .post('/api/v1/auth/login')
-    .set(TRUSTED_MUTATION_HEADER, '1')
-    .send({ username, password: ADMIN_PASSWORD })
-    .expect(200);
-  return login.body.data.token;
 }
 
 /** Saves Friday with `fri` (S1 patched by `s1`), then Saturday with `sat`. `days` overrides the whole layout. */
