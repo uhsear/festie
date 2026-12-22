@@ -33,6 +33,7 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
   const setActiveStages = useFestivalStore((s) => s.setActiveStages);
   const activeGenres = useFestivalStore((s) => s.activeGenres);
   const setActiveGenres = useFestivalStore((s) => s.setActiveGenres);
+  const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
 
   const { target, clear } = useViewAs();
 
@@ -49,19 +50,16 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
     const daySets = sets.filter((s) => s.dayIndex === selectedDay);
     const hidden = searchHiddenByFilters(daySets, searchQuery, stages);
     const copy = searchEmptyCopy(searchQuery, dayLabel, !!otherDayMatches, hidden);
-    const clearFilters = () => {
-      clear();
-      setOnlyMine(false);
-      setActiveStages([]);
-      setActiveGenres([]);
-    };
     return (
       <>
         <EmptyState
           icon={<SearchX className="w-12 h-12" aria-hidden="true" />}
           title={copy.title}
           description={copy.message}
-          cta={{ label: copy.actionLabel, onClick: hidden ? clearFilters : () => setSearchQuery('') }}
+          cta={{
+            label: copy.actionLabel,
+            onClick: () => (hidden ? clearScheduleFilters({ keepSearch: true }) : setSearchQuery('')),
+          }}
         />
         {otherDayMatches}
       </>

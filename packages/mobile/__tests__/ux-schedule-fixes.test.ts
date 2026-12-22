@@ -17,8 +17,8 @@ describe('Grid', () => {
     expect(src).not.toContain('handleMenuPick');
   });
 
-  it('clears the genre filter, and lists other-day matches, from the search empty state', () => {
-    expect(src).toMatch(/setActiveStages\(\[\]\);\s*setActiveGenres\(\[\]\);\s*viewAs\.clear\(\);/);
+  it('clears every filter but the search, and lists other-day matches, from the search empty state', () => {
+    expect(src).toContain("onAction: hidden ? () => clearScheduleFilters({ keepSearch: true }) : () => setSearchQuery('')");
     expect(src).toContain('searchOtherDays(allSets, searchQuery, selectedDay, stages)');
     expect(src).toContain('searchEmptyCopy(searchQuery, dayLabel, otherDayGroups.length > 0, hidden)');
     expect(src).toContain('{otherDayMatches}');

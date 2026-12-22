@@ -259,6 +259,54 @@ describe('festivalUIStore', () => {
     });
   });
 
+  describe('clearScheduleFilters', () => {
+    const ui = () => useFestivalUIStore.getState();
+
+    beforeEach(() => {
+      ui().restoreForFestival('A', { stageIds: ['s1', 's2'], dayCount: 3, todayIdx: 1 });
+      ui().setSearchQuery('ada');
+      ui().setOnlyMine(true);
+      ui().setActiveStages(['s1']);
+      ui().setActiveGenres(['house']);
+      ui().setViewAs('p2');
+      ui().setHiddenDays([2]);
+      ui().setScheduleView('grid');
+    });
+
+    it('resets every filter, live and remembered, but not the hidden days or the view', () => {
+      ui().clearScheduleFilters();
+      expect(ui()).toMatchObject({
+        searchQuery: '',
+        onlyMine: false,
+        activeStages: [],
+        activeGenres: [],
+        viewAsProfileId: null,
+        hiddenDays: [2],
+        scheduleView: 'grid',
+        selectedDay: 1,
+      });
+      expect(ui().byFestival.A).toMatchObject({
+        searchQuery: '',
+        onlyMine: false,
+        activeStages: [],
+        hiddenDays: [2],
+        view: 'grid',
+      });
+    });
+
+    it('keepSearch keeps the search text and resets the rest', () => {
+      ui().clearScheduleFilters({ keepSearch: true });
+      expect(ui()).toMatchObject({
+        searchQuery: 'ada',
+        onlyMine: false,
+        activeStages: [],
+        activeGenres: [],
+        viewAsProfileId: null,
+      });
+      expect(ui().byFestival.A).toMatchObject({ searchQuery: 'ada', onlyMine: false, activeStages: [] });
+    });
+  });
+
   describe('viewAsProfileId', () => {
     const scope = { stageIds: ['s1', 's2'], dayCount: 3, todayIdx: 1 };
     const ui = () => useFestivalUIStore.getState();

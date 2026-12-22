@@ -2,10 +2,8 @@ import { read } from './read-source';
 
 
 describe('mobile misc sweep', () => {
-  it('search-hidden Clear filters also clears genres', () => {
-    expect(read('app/(tabs)/index.tsx')).toMatch(
-      /setActiveStages\(\[\]\);\s*setActiveGenres\(\[\]\);\s*viewAs\.clear\(\)/,
-    );
+  it('search-hidden Clear filters resets every filter and keeps the search', () => {
+    expect(read('app/(tabs)/index.tsx')).toContain('onPress: () => clearScheduleFilters({ keepSearch: true })');
   });
   it('festival phase recomputes with the clock', () => {
     expect(read('app/(tabs)/index.tsx')).toMatch(

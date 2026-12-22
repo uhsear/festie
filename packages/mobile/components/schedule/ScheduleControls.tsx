@@ -12,7 +12,6 @@ import { COPY, DISCOVER_COPY, genreChipLabel } from '@festie/shared/constants';
 import {
   SCHEDULE_GROUP_BYS,
   type ScheduleGroupBy,
-  toggleStageFilter,
   toggleGenreFilter,
   toggleHiddenDay,
   scheduleResultsSummary,
@@ -33,6 +32,7 @@ import { FadeScrollRow } from '../EndFade';
 import ScheduleResultsRow from '../ScheduleResultsRow';
 import ScheduleStatusLine from '../ScheduleStatusLine';
 import OfflineStatusChip from '../OfflineStatusChip';
+import StageChips from './StageChips';
 import { useStyles } from './styles';
 import type { UseViewAsReturn } from '@festie/shared/hooks';
 
@@ -46,7 +46,6 @@ const GROUP_BY_OPTIONS: readonly { value: ScheduleGroupBy; label: string }[] = S
 interface ScheduleControlsProps {
   activeGenres: string[];
   activeStages: string[];
-  allStageIds: string[];
   anyFilterActive: boolean;
   canFilterMine: boolean;
   clearAllFilters: () => void;
@@ -95,7 +94,6 @@ interface ScheduleControlsProps {
 export default function ScheduleControls({
   activeGenres,
   activeStages,
-  allStageIds,
   anyFilterActive,
   canFilterMine,
   clearAllFilters,
@@ -307,56 +305,12 @@ export default function ScheduleControls({
             </AppPressable>
           ) : null}
           {stages.length > 1 ? (
-            <>
-              <AppPressable
-                style={styles.stageChip}
-                onPress={() => {
-                  haptics.select();
-                  setActiveStages([]);
-                }}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityState={{ selected: activeStages.length === 0 }}
-                accessibilityLabel={COPY.schedule.allStages}
-              >
-                <View style={[styles.stageChipBg, activeStages.length === 0 && styles.filterChipActiveTinted]} pointerEvents="none" />
-                <Text
-                  style={[styles.filterChipText, activeStages.length === 0 && styles.filterChipTextTinted]}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                >
-                  {COPY.schedule.allStages}
-                </Text>
-              </AppPressable>
-              {stages.map((st) => {
-                const on = activeStages.includes(st.id);
-                // Stage dots keep their data-driven identity color (matching the
-                // timeline columns) — the accent rule governs UI accents, not the
-                // stage palette.
-                return (
-                  <AppPressable
-                    key={st.id}
-                    style={styles.stageChip}
-                    onPress={() => {
-                      haptics.select();
-                      setActiveStages(toggleStageFilter(activeStages, allStageIds, st.id));
-                    }}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={st.name}
-                  >
-                    <View style={[styles.stageChipBg, on && styles.filterChipActiveTinted]} pointerEvents="none" />
-                    <View style={[styles.stageDotSmall, { backgroundColor: resolveStageColor(st.id) }]} />
-                    <Text
-                      style={[styles.filterChipText, on && styles.filterChipTextTinted]}
-                      maxFontSizeMultiplier={MAX_FONT_SCALE}
-                    >
-                      {st.name}
-                    </Text>
-                  </AppPressable>
-                );
-              })}
-            </>
+            <StageChips
+              stages={stages}
+              activeStages={activeStages}
+              setActiveStages={setActiveStages}
+              resolveStageColor={resolveStageColor}
+            />
           ) : null}
           {genreChips.length > 0 ? (
             <View style={styles.genreGroup} accessibilityRole="toolbar">
