@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { View, Text, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
@@ -11,6 +11,16 @@ import LiveText from './LiveText';
 import TextField from './TextField';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+
+type Handles = Record<'venmo' | 'cashapp' | 'paypal', string>;
+
+/** A field follows the stored handle until the user edits it; '' is a real edit. */
+export function draftHandles(saved: Handles, drafts: Partial<Handles>) {
+  const values: Handles = { ...saved, ...drafts };
+  const dirty =
+    values.venmo.trim() !== saved.venmo || values.cashapp.trim() !== saved.cashapp || values.paypal.trim() !== saved.paypal;
+  return { values, dirty };
+}
 
 /**
  * Payment-handle editor for the Account screen. Sets Venmo / Cash App / PayPal
@@ -33,25 +43,19 @@ export default function AccountPaymentHandlesSection() {
   };
 
   const [open, setOpen] = useState(false);
-  const [venmo, setVenmo] = useState(current.venmo);
-  const [cashapp, setCashapp] = useState(current.cashapp);
-  const [paypal, setPaypal] = useState(current.paypal);
+  const [drafts, setDrafts] = useState<Partial<Handles>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Transient inline confirmation — a quiet "Saved" beats a modal Alert for a
   // non-destructive success (matches the password/avatar sections; Alerts are
   // reserved for destructive confirmations).
   const [saved, setSaved] = useState(false);
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-    };
-  }, []);
-
-  const values = { venmo, cashapp, paypal };
-  const setters = { venmo: setVenmo, cashapp: setCashapp, paypal: setPaypal };
+  const { values, dirty } = draftHandles(current, drafts);
+  const edit = (method: keyof Handles, value: string) => {
+    setDrafts((d) => ({ ...d, [method]: value }));
+    setSaved(false);
+  };
 
   const openTest = async (method: 'venmo' | 'cashapp' | 'paypal', value: string) => {
     const url = paymentProfileUrl(method, value);
@@ -63,18 +67,13 @@ export default function AccountPaymentHandlesSection() {
     }
   };
 
-  const dirty =
-    venmo.trim() !== current.venmo || cashapp.trim() !== current.cashapp || paypal.trim() !== current.paypal;
-
   const count = [current.venmo, current.cashapp, current.paypal].filter(Boolean).length;
   const summary =
     [current.venmo && 'Venmo', current.cashapp && 'Cash App', current.paypal && 'PayPal'].filter(Boolean).join(' · ') ||
     'Add a way to get paid back';
 
   const reset = () => {
-    setVenmo(current.venmo);
-    setCashapp(current.cashapp);
-    setPaypal(current.paypal);
+    setDrafts({});
     setError(null);
     setSaved(false);
   };
@@ -89,23 +88,16 @@ export default function AccountPaymentHandlesSection() {
   const submit = async () => {
     setSubmitting(true);
     setError(null);
+    setSaved(false);
     try {
-      const updated = await updatePaymentHandles({
-        venmoHandle: venmo,
-        cashappCashtag: cashapp,
-        paypalHandle: paypal,
+      await updatePaymentHandles({
+        venmoHandle: values.venmo,
+        cashappCashtag: values.cashapp,
+        paypalHandle: values.paypal,
       });
-      setVenmo(updated.venmoHandle ?? '');
-      setCashapp(updated.cashappCashtag ?? '');
-      setPaypal(updated.paypalHandle ?? '');
+      setDrafts({});
       haptics.success();
-      // Keep the card open briefly to show the inline confirmation, then collapse.
       setSaved(true);
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-      savedTimer.current = setTimeout(() => {
-        setSaved(false);
-        setOpen(false);
-      }, 1800);
     } catch (err) {
       haptics.warning();
       setError(mapErrorToUserMessage(err, PAYMENT_COPY.saveFailed));
@@ -120,7 +112,6 @@ export default function AccountPaymentHandlesSection() {
         style={styles.row}
         onPress={toggle}
         accessibilityRole="button"
-        accessibilityLabel={open ? 'Hide payment handles form' : 'Edit payment handles'}
         accessibilityState={{ expanded: open }}
       >
         <View style={styles.rowIcon}>
@@ -150,10 +141,9 @@ export default function AccountPaymentHandlesSection() {
               label={field.label}
               prefix={field.prefix}
               value={values[field.method]}
-              onChangeText={setters[field.method]}
+              onChangeText={(v) => edit(field.method, v)}
               placeholder={field.placeholder}
               editable={!submitting}
-              accessibilityLabel={field.label}
               onTest={() => void openTest(field.method, values[field.method])}
             />
           ))}
@@ -192,7 +182,6 @@ function PrefixField({
   onChangeText,
   placeholder,
   editable,
-  accessibilityLabel,
   onTest,
 }: {
   label: string;
@@ -201,15 +190,14 @@ function PrefixField({
   onChangeText: (v: string) => void;
   placeholder: string;
   editable: boolean;
-  accessibilityLabel: string;
   onTest: () => void;
 }) {
   const t = useTokens();
   const styles = useStyles();
   return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+    <View>
       <TextField
+        label={label}
         rowStyle={styles.fieldRow}
         leading={<Text style={styles.prefix}>{prefix}</Text>}
         value={value}
@@ -219,7 +207,6 @@ function PrefixField({
         autoCorrect={false}
         maxLength={64}
         editable={editable}
-        accessibilityLabel={accessibilityLabel}
         trailing={
           value.length > 0 && editable ? (
             <AppPressable
@@ -305,14 +292,7 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
-  field: {
-    gap: t.spacing[1],
-  },
-  fieldLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  // The field's own gap spaces the row, so drop TextField's bottom margin.
+  // The form's own gap spaces the fields, so drop TextField's bottom margin.
   fieldRow: {
     marginBottom: 0,
     minHeight: 48,
@@ -327,7 +307,9 @@ const useStyles = makeStyles((t) => ({
   },
   testLink: {
     alignSelf: 'flex-start',
-    paddingVertical: t.spacing[1],
+    minWidth: t.minTarget,
+    minHeight: t.minTarget,
+    justifyContent: 'center',
   },
   testText: {
     ...typeStyle('caption'),

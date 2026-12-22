@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, AppState } from 'react-native';
+import { View, Text, AppState } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
-import AppPressable from './AppPressable';
+import Button from './Button';
 import LiveText from './LiveText';
 
 /**
@@ -88,7 +88,7 @@ export default function AccountEmailVerifySection() {
   };
 
   const disabled = submitting || cooldown > 0 || offlineMode;
-  const buttonLabel = submitting ? '' : cooldown > 0 ? `${cooldown}s` : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink;
+  const buttonLabel = cooldown > 0 ? `${cooldown}s` : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink;
 
   return (
     <View style={styles.card}>
@@ -104,24 +104,18 @@ export default function AccountEmailVerifySection() {
               {user.email}
             </Text>
           </View>
-          <AppPressable
-            style={[styles.resend, disabled && styles.resendDisabled]}
+          <Button
+            label={buttonLabel}
+            size="sm"
+            style={styles.resend}
             onPress={() => void handleResend()}
+            loading={submitting}
             disabled={disabled}
-            accessibilityRole="button"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             accessibilityLabel={sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
             accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
             accessibilityValue={cooldown > 0 ? { text: ACCOUNT_COPY.verifyCooldownA11y(cooldown) } : undefined}
-            accessibilityState={{ disabled }}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={t.colors.text.onLightAccent} />
-            ) : (
-              <Text style={styles.resendText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {buttonLabel}
-              </Text>
-            )}
-          </AppPressable>
+          />
         </View>
 
         {sent && !error ? (
@@ -208,19 +202,6 @@ const useStyles = makeStyles((t) => ({
     paddingTop: t.spacing[1],
   },
   resend: {
-    backgroundColor: t.colors.accent.aqua,
-    borderRadius: t.radii.pill,
-    minHeight: 44,
     minWidth: 72,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
-  },
-  resendDisabled: {
-    opacity: 0.55,
-  },
-  resendText: {
-    ...typeStyle('label'),
-    color: t.colors.text.onLightAccent,
   },
 }));

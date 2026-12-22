@@ -12,7 +12,7 @@ describe('account settings a11y and offline states', () => {
 
   it('shows disabled state and labels loading on the devices section', () => {
     const src = read('components/AccountDevicesSection.tsx');
-    expect(src).toContain('accessibilityState={{ disabled: offlineMode || signingOutId !== null }}');
+    expect(src).toMatch(/onPress=\{confirmSignOutOthers\}\s+disabled=\{offlineMode \|\| signingOutId !== null\}/);
     expect(src).toContain('accessibilityLabel="Loading devices"');
   });
 

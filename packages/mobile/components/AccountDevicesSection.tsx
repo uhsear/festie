@@ -126,16 +126,14 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
               {devices.map(renderRow)}
               {devices.length === 1 ? <Text style={styles.rowHint}>{ACCOUNT_COPY.onlyThisDevice}</Text> : null}
               {devices.length > 1 ? (
-                <AppPressable
+                <Button
+                  label={ACCOUNT_COPY.signOutOthers}
+                  variant="dangerOutline"
+                  size="sm"
                   onPress={confirmSignOutOthers}
                   disabled={offlineMode || signingOutId !== null}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: offlineMode || signingOutId !== null }}
                   accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
-                  style={[styles.othersButton, offlineMode && styles.disabled]}
-                >
-                  <Text style={styles.danger}>{ACCOUNT_COPY.signOutOthers}</Text>
-                </AppPressable>
+                />
               ) : null}
             </>
           )}
@@ -214,12 +212,5 @@ const useStyles = makeStyles((t) => ({
   othersButton: {
     minHeight: 44,
     justifyContent: 'center',
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  danger: {
-    ...typeStyle('label'),
-    color: t.colors.text.danger,
   },
 }));
