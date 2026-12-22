@@ -844,6 +844,18 @@ describe('Crew store -- lock, Plan B and edit trail (096)', { concurrency: 1 }, 
     }
   });
 
+  test('getMembers and getMembersForCrews return the same rows for one crew', async () => {
+    const { pool, crews, alice, bob, crew } = await setup();
+    try {
+      await crews.addMember({ crewId: crew.id, userId: bob.user.id, role: 'member' });
+      const members = await crews.getMembers(crew.id);
+      assert.deepEqual(members.map((m) => [m.userId, m.role]), [[alice.user.id, 'owner'], [bob.user.id, 'member']]);
+      assert.deepEqual((await crews.getMembersForCrews([crew.id])).get(crew.id), members);
+    } finally {
+      await pool.end();
+    }
+  });
+
   test('concurrent joins and creates by one user never exceed the per-festival crew cap', async () => {
     const { server, pool, crews, alice, bob } = await setup();
     try {

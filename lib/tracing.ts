@@ -52,14 +52,3 @@ export function propagateTraceId(socket: any, traceId: string): void {
     socket.data.traceId = traceId;
   }
 }
-
-/**
- * Include trace ID in object (for logging/metadata).
- */
-export function augmentWithTraceId(obj: any, traceId: string): any {
-  if (!obj || typeof obj !== 'object') return obj;
-  if (typeof traceId === 'string' && traceId.length > 0) {
-    obj.traceId = traceId;
-  }
-  return obj;
-}

@@ -6,7 +6,7 @@
  * (no TEST_DATABASE_URL skip gate).
  *
  * Actual exports (verified against lib/helpers/export-utils.js):
- *   getAvatarColor, getInitials, formatTime, formatExportTimestamp,
+ *   getAvatarColor, getInitials, formatTime,
  *   timeToMinutes, buildSetDateStamp, getSetTiming, buildFestivalSetList,
  *   pickTimedFestivalSet, getExportPickLabel, getExportPickChipClass,
  *   formatSetRangeLabel, formatSetLocationLabel,
@@ -110,13 +110,6 @@ describe('export-utils pure helpers', () => {
     assert.equal(exportUtils.formatTime(''), '');
     assert.equal(exportUtils.formatTime(null), '');
     assert.equal(exportUtils.formatTime(undefined), '');
-  });
-
-  test('formatExportTimestamp returns empty for invalid dates', () => {
-    assert.equal(exportUtils.formatExportTimestamp(''), '');
-    assert.equal(exportUtils.formatExportTimestamp('not-a-date'), '');
-    const formatted = exportUtils.formatExportTimestamp('2026-06-05T10:00:00Z');
-    assert.ok(formatted.length > 0, 'valid date should format to non-empty string');
   });
 
   test('timeToMinutes converts HH:MM to minutes', () => {

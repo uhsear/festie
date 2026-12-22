@@ -103,6 +103,19 @@ type UpdateOutcome =
 /** An artist entry on a set or lineup row, as a festival payload carries it. */
 type NamedArtist = { id?: string | null; name?: string } | null | undefined;
 
+/** Audit details for a write that changed only the photo and the genres. */
+const photoGenresAudit = (before: ArtistRecord, artist: ArtistRecord, via: string, synced: SyncedFestival[]) => ({
+  name: artist.name,
+  fields: [
+    ...(before.photo !== artist.photo ? ['photo'] : []),
+    ...(JSON.stringify(before.genres ?? []) !== JSON.stringify(artist.genres ?? []) ? ['genres'] : []),
+  ],
+  via,
+  festivalsUpdated: synced.length,
+  before: { photo: before.photo ?? null, genres: before.genres ?? [] },
+  after: { photo: artist.photo ?? null, genres: artist.genres ?? [] },
+});
+
 export function createArtistsStore(pool: Pool) {
   // A caller that already holds a transaction (the artist review approval) passes its client; the work then joins it.
   const inTransaction = <T>(existing: PoolClient | undefined, fn: (client: PoolClient) => Promise<T>) =>
@@ -574,22 +587,8 @@ export function createArtistsStore(pool: Pool) {
           const artist = filled.artist;
           await assertUnchanged();
           const synced = await rewriteCopies(client, festivalIds, artist);
-          await insertArtistAudit(
-            client,
-            id,
-            { userId: input.userId, ip: input.ip },
-            {
-              name: artist.name,
-              fields: [
-                ...(before.photo !== artist.photo ? ['photo'] : []),
-                ...(JSON.stringify(before.genres ?? []) !== JSON.stringify(artist.genres ?? []) ? ['genres'] : []),
-              ],
-              via: 'spotify-refresh',
-              festivalsUpdated: synced.length,
-              before: { photo: before.photo ?? null, genres: before.genres ?? [] },
-              after: { photo: artist.photo ?? null, genres: artist.genres ?? [] },
-            },
-          );
+          const details = photoGenresAudit(before, artist, 'spotify-refresh', synced);
+          await insertArtistAudit(client, id, { userId: input.userId, ip: input.ip }, details);
           return { status: 'saved' as const, artist, synced };
         });
       } catch (error) {
@@ -634,22 +633,8 @@ export function createArtistsStore(pool: Pool) {
           const artist = updated[0] as ArtistRecord;
           await assertUnchanged();
           const synced = await rewriteCopies(client, festivalIds, artist);
-          await insertArtistAudit(
-            client,
-            id,
-            { userId: input.userId, ip: input.ip },
-            {
-              name: artist.name,
-              fields: [
-                ...(before.photo !== artist.photo ? ['photo'] : []),
-                ...(JSON.stringify(before.genres ?? []) !== JSON.stringify(artist.genres ?? []) ? ['genres'] : []),
-              ],
-              via: 'spotify-stale-refresh',
-              festivalsUpdated: synced.length,
-              before: { photo: before.photo ?? null, genres: before.genres ?? [] },
-              after: { photo: artist.photo ?? null, genres: artist.genres ?? [] },
-            },
-          );
+          const details = photoGenresAudit(before, artist, 'spotify-stale-refresh', synced);
+          await insertArtistAudit(client, id, { userId: input.userId, ip: input.ip }, details);
           return { status: 'saved' as const, artist, synced };
         });
       } catch (error) {

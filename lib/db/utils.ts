@@ -25,40 +25,8 @@ export function buildUpdate(
   return { text, values };
 }
 
-/**
- * Create utility functions that will be shared across all stores
- * @param pool - PostgreSQL connection pool
- * @returns Utility functions
- */
-export default function createUtils(pool: Pool) {
-  // Convert PostgreSQL Date objects to ISO strings for consistent serialization
-  function toISOString<T>(value: T): T | string {
-    if (!value) return value;
-    return value instanceof Date ? value.toISOString() : String(value);
-  }
-
-  function mapProfileRow(row: QueryResultRow) {
-    return {
-      id: row.id,
-      festivalId: row.festivalId,
-      userId: row.userId,
-      name: row.name,
-      picks: parseJsonObject(row.picksJson, {}),
-      notes: parseJsonObject(row.notesJson, {}),
-      reminders: parseJsonObject(row.remindersJson, {}),
-      interests: parseJsonObject(row.interestsJson, {}),
-      createdAt: toISOString(row.createdAt),
-      updatedAt: toISOString(row.updatedAt),
-    };
-  }
-
-  /**
-   * Build complete festival records in a single query using PostgreSQL
-   * json_agg/json_build_object. Replaces the old 4-query waterfall pattern.
-   * Returns all non-deleted festivals with stages, days, and sets nested.
-   */
-  async function buildFestivalRecords() {
-    const result = await pool.query(`
+/** A festival with its stages, days and sets nested, one row per festival. The caller appends WHERE and ORDER BY. */
+export const FESTIVAL_SELECT = `
       SELECT
         f.id,
         f.name,
@@ -120,7 +88,42 @@ export default function createUtils(pool: Pool) {
           ),
           '[]'::json
         ) AS days
-      FROM festivals f
+      FROM festivals f`;
+
+/**
+ * Create utility functions that will be shared across all stores
+ * @param pool - PostgreSQL connection pool
+ * @returns Utility functions
+ */
+export default function createUtils(pool: Pool) {
+  // Convert PostgreSQL Date objects to ISO strings for consistent serialization
+  function toISOString<T>(value: T): T | string {
+    if (!value) return value;
+    return value instanceof Date ? value.toISOString() : String(value);
+  }
+
+  function mapProfileRow(row: QueryResultRow) {
+    return {
+      id: row.id,
+      festivalId: row.festivalId,
+      userId: row.userId,
+      name: row.name,
+      picks: parseJsonObject(row.picksJson, {}),
+      notes: parseJsonObject(row.notesJson, {}),
+      reminders: parseJsonObject(row.remindersJson, {}),
+      interests: parseJsonObject(row.interestsJson, {}),
+      createdAt: toISOString(row.createdAt),
+      updatedAt: toISOString(row.updatedAt),
+    };
+  }
+
+  /**
+   * Build complete festival records in a single query using PostgreSQL
+   * json_agg/json_build_object. Replaces the old 4-query waterfall pattern.
+   * Returns all non-deleted festivals with stages, days, and sets nested.
+   */
+  async function buildFestivalRecords() {
+    const result = await pool.query(`${FESTIVAL_SELECT}
       WHERE f.deleted_at IS NULL
       ORDER BY f.created_at ASC, f.id ASC
     `);
@@ -128,31 +131,9 @@ export default function createUtils(pool: Pool) {
     return result.rows.map((row) => ({ ...row, lineup: cleanLineupLinks(row.lineup) }));
   }
 
-  function parseMessageRow(row: QueryResultRow) {
-    let reactions: Record<string, unknown> | null = null;
-    if (row.reactionsJson) {
-      try {
-        reactions = JSON.parse(row.reactionsJson);
-      } catch {
-        reactions = null;
-      }
-    }
-    return {
-      id: row.id,
-      festivalId: row.festivalId,
-      userId: row.userId || null,
-      username: row.username,
-      text: row.text,
-      timestamp: row.timestamp,
-      ...(row.sequence != null ? { sequence: row.sequence } : {}),
-      ...(reactions && Object.keys(reactions).length > 0 ? { reactions } : {}),
-    };
-  }
-
   return {
     toISOString,
     mapProfileRow,
     buildFestivalRecords,
-    parseMessageRow,
   };
 }
