@@ -237,12 +237,12 @@ export default function AdminArtistReview() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [merge, setMerge] = useState<{ item: ArtistReviewItem; url?: string } | null>(null);
   const [rejecting, setRejecting] = useState<{ item: ArtistReviewItem; note: string } | null>(null);
-  const queueHeading = useRef<HTMLHeadingElement>(null);
+  const queueSection = useRef<HTMLElement>(null);
 
   // The pager sits under the rows: bring the new page's first row into view, not the old page's bottom.
   const goToPage = (next: number) => {
     setOffset(next);
-    queueHeading.current?.scrollIntoView?.({ block: 'start' });
+    queueSection.current?.scrollIntoView?.({ block: 'start' });
   };
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: adminKeys.artistReview });
@@ -407,7 +407,7 @@ export default function AdminArtistReview() {
 
   return (
     <div className="space-y-4">
-      <section aria-label="Review queue" className="space-y-3">
+      <section ref={queueSection} aria-label="Review queue" className="space-y-3">
         {queue.isError && queue.data ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-text-danger">
             <span>Couldn't refresh the queue. What you see may be out of date.</span>
@@ -416,7 +416,7 @@ export default function AdminArtistReview() {
             </Button>
           </div>
         ) : null}
-        <h2 ref={queueHeading} className="type-heading text-text-primary">Artist review{queue.data ? ` (${queue.data.total})` : ''}</h2>
+        <h2 className="sr-only">Artist review{queue.data ? ` (${queue.data.total})` : ''}</h2>
         <Button size="sm" variant="secondary" onClick={() => setAdminSearch({ tab: 'artists' })}>
           Open the Artists tab
         </Button>

@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, fetchAdminUserDetail, mapErrorToUserMessage, type AdminUserDetail } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
-import { auditRowLabel, maskEmail, PRIVATE_VIEW_NOTICE, timeAgoFromIso } from '@festie/shared/utils';
+import { auditRowLabel, formatDate, maskEmail, PRIVATE_VIEW_NOTICE, timeAgoFromIso } from '@festie/shared/utils';
 import AppPressable from '../../components/AppPressable';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -82,7 +82,7 @@ export default function AdminUserDetailScreen() {
     const { user, festivals, crews, activity } = state.detail;
     const rows: [string, string][] = [
       ['Email status', user.emailVerified ? 'Verified' : 'Not verified'],
-      ['Joined', new Date(user.createdAt).toISOString().slice(0, 10)],
+      ['Joined', formatDate(user.createdAt)],
       ['Last active', user.lastActiveAt ? timeAgoFromIso(user.lastActiveAt) : 'No active session'],
       ['Public schedule', user.publicSchedule ? 'On' : 'Off'],
       ['Role', user.roles.includes('admin') ? 'Admin' : 'User'],

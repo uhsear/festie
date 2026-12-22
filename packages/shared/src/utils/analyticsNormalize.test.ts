@@ -336,6 +336,20 @@ describe('admin analytics copy', () => {
     });
   });
 
+  it('uses the singular when a count is 1', () => {
+    const ones = Object.fromEntries(Object.keys(raw.totals).map((k) => [k, 1]));
+    const d = normalizeAnalytics({ ...raw, totals: ones, install: { days: 30, shown: 1, accepted: 1, dismissed: 0 } });
+    const answers = Object.fromEntries(analyticsQuestions(d).map((q) => [q.id, q.answer]));
+    expect(answers).toEqual({
+      picked: '1 of 1 person with a plan (100%).',
+      crewed: '1 of 1 person with a plan (100%).',
+      crewSize: '1 of 1 crew. The average crew has 1.0 members.',
+      picksPerPlan: '1.0 on average, across 1 plan with at least one pick.',
+      install: 'In the last 30 days the install button was offered 1 time: 1 installed and 0 said no.',
+    });
+    expect(analyticsScopeLine({ ...d, scope: { festivalId: 'f1', festivalName: 'Fest One' } })).toBe('At Fest One: 1 person with a plan.');
+  });
+
   it('leaves out install in festival scope and words the scope line', () => {
     const d = normalizeAnalytics({ ...raw, scope: { festivalId: 'f1', festivalName: 'Fest One' } });
     expect(analyticsQuestions(d).map((q) => q.id)).not.toContain('install');

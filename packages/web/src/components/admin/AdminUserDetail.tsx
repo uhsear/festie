@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { fetchAdminUserDetail, type AdminUserDetail as Detail } from '@festie/shared/services/admin';
 import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
-import { auditRowLabel, maskEmail, timeAgoFromIso, PRIVATE_VIEW_NOTICE } from '@festie/shared/utils';
+import { auditRowLabel, formatDate, maskEmail, timeAgoFromIso, PRIVATE_VIEW_NOTICE } from '@festie/shared/utils';
 import { UserX } from 'lucide-react';
 import Badge from '../ui/Badge';
 import EmptyState from '../ui/EmptyState';
@@ -93,7 +93,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
       </span>,
     ],
     ['Email status', user.emailVerified ? 'Verified' : 'Not verified'],
-    ['Joined', new Date(user.createdAt).toISOString().slice(0, 10)],
+    ['Joined', formatDate(user.createdAt)],
     ['Last active', user.lastActiveAt ? timeAgoFromIso(user.lastActiveAt) : 'No active session'],
     ['Public schedule', user.publicSchedule ? 'On' : 'Off'],
     ['Role', user.roles.includes('admin') ? 'Admin' : 'User'],
@@ -103,7 +103,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
     <div className="space-y-6">
       {backButton}
       <div>
-        <h2 ref={headingRef} tabIndex={-1} className="type-heading text-text-primary break-words focus:outline-none">@{user.username}</h2>
+        <h2 ref={headingRef} tabIndex={-1} data-focus-sink className="type-heading text-text-primary break-words">@{user.username}</h2>
         {user.displayName && <p className="text-text-secondary break-words">{user.displayName}</p>}
         <p className="text-xs text-text-muted">{PRIVATE_VIEW_NOTICE}</p>
       </div>

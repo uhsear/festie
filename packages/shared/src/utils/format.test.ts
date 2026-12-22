@@ -21,6 +21,7 @@ import {
   isSafeExternalUrl,
   formatFestivalDateRange,
 } from './format';
+import { formatDate } from './analyticsNormalize';
 import type { FestivalSet } from '../types/domain';
 
 function makeSet(overrides: Partial<FestivalSet> = {}): FestivalSet {
@@ -453,5 +454,22 @@ describe('localIsoDate', () => {
   it('uses local calendar fields, zero-padded', () => {
     expect(localIsoDate(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
     expect(localIsoDate(new Date(2026, 11, 31, 0, 5))).toBe('2026-12-31');
+  });
+});
+
+// Here and not in analyticsNormalize.test.ts: that suite runs in vm worker threads, where setting TZ has no effect.
+describe('formatDate', () => {
+  it('shows the local calendar day of a timestamp and leaves a bare date alone', () => {
+    const original = process.env.TZ;
+    try {
+      process.env.TZ = 'America/New_York';
+      expect(formatDate('2026-12-22T02:30:00.000Z')).toBe('2026-12-21');
+      expect(formatDate('2026-06-01')).toBe('2026-06-01');
+      process.env.TZ = 'Asia/Tokyo';
+      expect(formatDate('2026-12-22T20:30:00.000Z')).toBe('2026-12-23');
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
   });
 });

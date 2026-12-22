@@ -244,7 +244,7 @@ export default function AdminCrews() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 id="crews-heading" tabIndex={-1} className="type-heading text-text-primary outline-none">Crews ({filteredCrews.length})</h2>
+        <h2 id="crews-heading" tabIndex={-1} data-focus-sink className="type-label text-text-muted">Crews ({filteredCrews.length})</h2>
       </div>
 
       <input
@@ -325,7 +325,7 @@ export default function AdminCrews() {
 
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <h4 id={`crew-${crew.id}-members-heading`} tabIndex={-1} className="text-sm font-semibold text-text-primary outline-none">
+                        <h4 id={`crew-${crew.id}-members-heading`} tabIndex={-1} data-focus-sink className="text-sm font-semibold text-text-primary">
                           Members
                         </h4>
                         <button

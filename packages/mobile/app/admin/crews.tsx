@@ -16,7 +16,7 @@ import {
   type AdminUserRow,
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
-import { filterAdminCrews, removeMemberCopy } from '@festie/shared/utils';
+import { filterAdminCrews, formatDate, removeMemberCopy } from '@festie/shared/utils';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -66,8 +66,7 @@ interface RemoveTarget {
 function crewSubLine(c: AdminCrewRow): string {
   const count = c.memberCount;
   const creator = c.creatorUsername ? `Created by @${c.creatorUsername}` : 'Created by a deleted user';
-  const date = new Date(c.createdAt).toLocaleDateString();
-  return `${count} member${count === 1 ? '' : 's'} · ${creator} · ${c.festivalName ?? 'Archived festival'} · ${date}`;
+  return `${count} member${count === 1 ? '' : 's'} · ${creator} · ${c.festivalName ?? 'Archived festival'} · ${formatDate(c.createdAt)}`;
 }
 
 export default function AdminCrewsScreen() {
@@ -335,7 +334,7 @@ export default function AdminCrewsScreen() {
               style={styles.search}
               value={search}
               onChangeText={setSearch}
-              placeholder="Search by crew, creator, festival or invite code…"
+              placeholder="Crew, creator, festival or invite code"
               placeholderTextColor={t.colors.text.placeholder}
               autoCapitalize="none"
               autoCorrect={false}
@@ -369,7 +368,7 @@ export default function AdminCrewsScreen() {
                 />
                 <Button
                   label="Delete"
-                  variant="danger"
+                  variant="dangerOutline"
                   size="sm"
                   icon="trash-outline"
                   onPress={() => requestDeleteCrew(crew)}

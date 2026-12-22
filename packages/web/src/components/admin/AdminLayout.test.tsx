@@ -78,6 +78,7 @@ describe('AdminLayout section change', () => {
       </AdminLayout>,
     );
     expect(screen.getByRole('heading', { level: 2, name: 'Analytics' })).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 2, name: 'Analytics' })).toHaveAttribute('data-focus-sink');
     expect(screen.getByLabelText('Admin content')).toHaveTextContent('Analytics section');
   });
 

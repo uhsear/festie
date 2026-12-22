@@ -48,6 +48,27 @@ describe('AdminReports', () => {
     expect(screen.getByText(/Reported: bob/)).toBeInTheDocument();
   });
 
+  it('marks the selected status filter with the aqua fill, also while hovered', async () => {
+    svc.fetchAdminReports.mockResolvedValue({ items: [], nextCursor: null });
+    render();
+    const open = screen.getByRole('button', { name: 'Open' });
+    const dismissed = screen.getByRole('button', { name: 'Dismissed' });
+    expect(open).toHaveClass('bg-accent-aqua/20', 'text-accent-aqua', 'hover:bg-accent-aqua/20');
+    expect(open).not.toHaveClass('text-text-primary');
+    expect(open).not.toHaveClass('hover:bg-bg-card');
+    expect(dismissed).not.toHaveClass('bg-accent-aqua/20');
+    await userEvent.click(dismissed);
+    expect(dismissed).toHaveClass('bg-accent-aqua/20');
+    expect(open).not.toHaveClass('bg-accent-aqua/20');
+  });
+
+  it('keeps its heading for screen readers only, because the section title above already shows', async () => {
+    svc.fetchAdminReports.mockResolvedValue({ items: [], nextCursor: null });
+    render();
+    expect(screen.getByRole('heading', { name: 'Member reports' })).toHaveClass('sr-only');
+    expect(await screen.findByText('No open reports.')).toBeInTheDocument();
+  });
+
   it('shows a set report with its reason and a link to the set', async () => {
     svc.fetchAdminReports.mockResolvedValue({
       items: [report({ reason: 'wrong_time', reportedUserId: null, crewId: null, crewName: '', festivalId: 'f1', setId: 's1', setLabel: 'Fest - Artist', details: 'starts at 9' })],

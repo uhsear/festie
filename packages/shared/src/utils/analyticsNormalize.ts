@@ -9,7 +9,7 @@
  * can reuse the same types and normalization without a web dependency.
  */
 
-import { pluralize } from './format';
+import { localIsoDate, pluralize } from './format';
 
 interface TopSetData {
   artist: string;
@@ -198,16 +198,15 @@ export const ANALYTICS_DEFAULTS: AnalyticsData = {
 };
 
 /**
- * Format an ISO date string as YYYY-MM-DD (first 10 chars).
- * Returns "—" for empty/invalid input.
+ * Format an ISO timestamp as YYYY-MM-DD in the device's time zone.
+ * Returns "—" for empty input and the input itself when it is not a date.
  */
 export function formatDate(s: string): string {
   if (!s) return '—';
-  try {
-    return new Date(s).toISOString().slice(0, 10);
-  } catch {
-    return s;
-  }
+  const date = new Date(s);
+  // A bare YYYY-MM-DD parses as UTC midnight, which is the day before in the US.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(date.getTime())) return s;
+  return localIsoDate(date);
 }
 
 /**
@@ -235,33 +234,34 @@ const avg = (n: number, d: number): string => (n / d).toFixed(1);
 export function analyticsQuestions(data: AnalyticsData): Array<{ id: string; question: string; answer: string }> {
   const { totals: t, install: i } = data;
   const noPlan = 'No one has a plan yet.';
+  const planned = pluralize(t.usersWithPlan, 'person', 'people');
   const qs = [
     {
       id: 'picked',
       question: 'How many people picked at least one set?',
       answer: t.usersWithPlan
-        ? `${t.usersWithPick} of ${t.usersWithPlan} people with a plan (${pct(t.usersWithPick, t.usersWithPlan)}).`
+        ? `${t.usersWithPick} of ${planned} with a plan (${pct(t.usersWithPick, t.usersWithPlan)}).`
         : noPlan,
     },
     {
       id: 'crewed',
       question: 'How many people are in a crew?',
       answer: t.usersWithPlan
-        ? `${t.usersInCrews} of ${t.usersWithPlan} people with a plan (${pct(t.usersInCrews, t.usersWithPlan)}).`
+        ? `${t.usersInCrews} of ${planned} with a plan (${pct(t.usersInCrews, t.usersWithPlan)}).`
         : noPlan,
     },
     {
       id: 'crewSize',
       question: 'How many crews have 2 or more members?',
       answer: t.crews
-        ? `${t.crewsWithTwoPlus} of ${t.crews} crews. The average crew has ${avg(t.crewMembers, t.crews)} members.`
+        ? `${t.crewsWithTwoPlus} of ${pluralize(t.crews, 'crew')}. The average crew has ${avg(t.crewMembers, t.crews)} members.`
         : 'No crews yet.',
     },
     {
       id: 'picksPerPlan',
       question: 'How many sets does a plan pick?',
       answer: t.plansWithPicks
-        ? `${avg(t.picks, t.plansWithPicks)} on average, across ${t.plansWithPicks} plans with at least one pick.`
+        ? `${avg(t.picks, t.plansWithPicks)} on average, across ${pluralize(t.plansWithPicks, 'plan')} with at least one pick.`
         : 'No plan has a pick yet.',
     },
   ];
@@ -270,7 +270,7 @@ export function analyticsQuestions(data: AnalyticsData): Array<{ id: string; que
     id: 'install',
     question: 'Do people install the web app?',
     answer: i.shown
-      ? `In the last 30 days the install button was offered ${i.shown} times: ${i.accepted} installed and ${i.dismissed} said no.`
+      ? `In the last 30 days the install button was offered ${pluralize(i.shown, 'time')}: ${i.accepted} installed and ${i.dismissed} said no.`
       : 'The install button was not offered in the last 30 days.',
   });
   return qs;
@@ -278,7 +278,7 @@ export function analyticsQuestions(data: AnalyticsData): Array<{ id: string; que
 
 export function analyticsScopeLine(data: AnalyticsData): string {
   if (data.scope.festivalId) {
-    return `At ${data.scope.festivalName ?? ''}: ${data.totals.usersWithPlan} people with a plan.`;
+    return `At ${data.scope.festivalName ?? ''}: ${pluralize(data.totals.usersWithPlan, 'person', 'people')} with a plan.`;
   }
   const count = data.festivalStats.length;
   return `Across ${count === 1 ? '' : 'all '}${pluralize(count, 'festival')} and ${pluralize(data.totals.signedUp, 'account')}.`;

@@ -208,6 +208,14 @@ describe('AdminOrganizations', () => {
     expect(await screen.findByText(/1 festival \(1 draft\)\. 2 announcements this month\. 3 MB of site-plan images stored\./)).toBeInTheDocument();
   });
 
+  it('draws no focus ring on the headings that only receive focus from script', async () => {
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Venue A' }));
+    for (const name of ['Venue A', /^Members \(/, /^Festivals \(/]) {
+      expect(await screen.findByRole('heading', { name })).toHaveAttribute('data-focus-sink');
+    }
+  });
+
   it('adds a member by email, lower-cased, with the chosen role', async () => {
     svc.addOrganizationMember.mockResolvedValue({ kind: 'pending' });
     render();

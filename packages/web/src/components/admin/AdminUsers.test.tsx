@@ -87,6 +87,7 @@ describe('AdminUsers', () => {
   it('shows the true total and the Verified state from emailVerified', () => {
     render(<AdminUsers />);
     expect(screen.getByText('Users (120)')).toBeInTheDocument();
+    expect(screen.getByText('Users (120)')).toHaveAttribute('data-focus-sink');
     expect(screen.getByText('Showing 3 of 120')).toBeInTheDocument();
     expect(screen.getAllByText('Not verified').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Verified', { selector: 'span' })).toHaveLength(1);
@@ -144,6 +145,15 @@ describe('AdminUsers', () => {
   it('lets a long revealed email break instead of overflowing the row', () => {
     render(<AdminUsers />);
     expect(screen.getByTestId('user-email-u2')).toHaveClass('min-w-0', 'break-all');
+  });
+
+  it('keeps a masked email on one line on a wide table, and lets a revealed one break', async () => {
+    render(<AdminUsers />);
+    const email = screen.getByTestId('user-email-u2');
+    expect(email).toHaveClass('xl:whitespace-nowrap');
+    await userEvent.click(screen.getByLabelText('Show full email for bob'));
+    expect(email).toHaveTextContent('bob@example.com');
+    expect(email).not.toHaveClass('xl:whitespace-nowrap');
   });
 
   it('opening a user from a search carries the search term', async () => {

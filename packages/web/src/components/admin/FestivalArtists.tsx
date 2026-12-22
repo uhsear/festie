@@ -1,8 +1,11 @@
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  artistDraftChanges,
+  artistDraftHasChanges,
   changeEverywhereText,
   changedArtistFrom,
+  emptyArtistDraft,
   listDuplicateArtists,
   listFestivalArtists,
   refreshSpotifyDetails,
@@ -11,7 +14,7 @@ import {
   updateArtist,
   verifyArtist,
 } from '@festie/shared/services';
-import type { AdminArtistRow } from '@festie/shared/services';
+import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import LoadingState from '../ui/LoadingState';
@@ -31,19 +34,7 @@ interface FestivalArtistsProps {
 
 type Scope = 'festival' | 'all' | 'duplicates';
 type RowStatus = { kind: 'saving' | 'saved' | 'conflict' | 'error'; message?: string };
-interface Draft {
-  name: string;
-  addLink: string;
-  label: string;
-  removed: string[];
-}
 
-const emptyDraft = (artist: AdminArtistRow): Draft => ({ name: artist.name, addLink: '', label: artist.label, removed: [] });
-const hasChanges = (artist: AdminArtistRow, draft: Draft) =>
-  draft.addLink.trim() !== '' ||
-  draft.removed.length > 0 ||
-  draft.label.trim() !== artist.label ||
-  (draft.name.trim() !== '' && draft.name.trim() !== artist.name);
 /** Typing in the search box waits this long, so a name is one request, not one per key. */
 const SEARCH_DELAY_MS = 300;
 /** The list shows this many artists at a time. */
@@ -66,7 +57,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
   const [noLinksOnly, setNoLinksOnly] = useState(false);
   const [unverifiedOnly, setUnverifiedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<string, ArtistDraft>>({});
   const [status, setStatus] = useState<Record<string, RowStatus>>({});
   const [asked, setAsked] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -111,8 +102,8 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
     return () => clearTimeout(timer);
   }, [refresh, scope, query]);
 
-  const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyDraft(artist);
-  const patchDraft = (artist: AdminArtistRow, patch: Partial<Draft>) =>
+  const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyArtistDraft(artist);
+  const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
     setDrafts((d) => ({ ...d, [artist.id]: { ...draftOf(artist), ...patch } }));
   const setRowStatus = (id: string, next: RowStatus | null) =>
     setStatus((s) => {
@@ -122,16 +113,11 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
 
   const replaceArtist = (id: string, next: AdminArtistRow) => {
     setArtists((list) => list.map((a) => (a.id === id ? next : a)));
-    setDrafts((d) => ({ ...d, [id]: emptyDraft(next) }));
+    setDrafts((d) => ({ ...d, [id]: emptyArtistDraft(next) }));
   };
 
   const save = async (artist: AdminArtistRow) => {
-    const draft = draftOf(artist);
-    const changes: Parameters<typeof updateArtist>[2] = {};
-    if (draft.name.trim() && draft.name.trim() !== artist.name) changes.name = draft.name.trim();
-    if (draft.addLink.trim()) changes.addLink = draft.addLink.trim();
-    if (draft.removed.length > 0) changes.removeLinks = draft.removed;
-    if (draft.label.trim() !== artist.label) changes.label = draft.label.trim();
+    const changes = artistDraftChanges(artist, draftOf(artist));
     setAsked((s) => new Set(s).add(artist.id));
     setRowStatus(artist.id, { kind: 'saving' });
     try {
@@ -206,14 +192,18 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="type-label text-text-primary">{festivalId ? `Artists: ${festivalName || 'Untitled'}` : 'Artists'}</h2>
-        {onClose && (
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Back
-          </Button>
-        )}
-      </div>
+      {festivalId ? (
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="type-label text-text-primary">Artists: {festivalName || 'Untitled'}</h2>
+          {onClose && (
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Back
+            </Button>
+          )}
+        </div>
+      ) : (
+        <h2 className="sr-only">Artists</h2>
+      )}
       <p className="text-sm text-text-secondary">
         {linked} of {artists.length} {artists.length === 1 ? 'artist has' : 'artists have'} a link.
       </p>
@@ -389,7 +379,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <Button
                       size="sm"
-                      disabled={rowStatus?.kind === 'saving' || !hasChanges(artist, draft)}
+                      disabled={rowStatus?.kind === 'saving' || !artistDraftHasChanges(artist, draft)}
                       aria-label={`Save ${artist.name}`}
                       onClick={() => requestSave(artist)}
                     >
