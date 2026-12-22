@@ -12,7 +12,11 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 
 const mockBuild = vi.fn();
-vi.mock('@festie/shared/utils', () => ({
+vi.mock('@festie/shared/utils', async (orig) => {
+  const { lockscreenSizeFromScreen, setsSpanLabel } = await orig<typeof import('@festie/shared/utils')>();
+  return {
+  lockscreenSizeFromScreen,
+  setsSpanLabel,
   LOCKSCREEN_PRESETS: [
     { id: 'iphone-15', label: 'iPhone 15', width: 1179, height: 2556 },
     { id: 'pixel-9', label: 'Pixel 9', width: 1080, height: 2424 },
@@ -21,7 +25,8 @@ vi.mock('@festie/shared/utils', () => ({
   defaultScheduleImageDay: () => null,
   formatTime: (t: string) => t,
   setMinuteRange: () => null,
-}));
+  };
+});
 
 const crewHook = { status: 'ready', retry: vi.fn() };
 vi.mock('@festie/shared/hooks', () => ({ useCrewOverlapStatus: () => crewHook }));

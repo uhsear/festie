@@ -6,8 +6,8 @@ import {
   LOCKSCREEN_PRESETS,
   buildLockscreenModel,
   defaultScheduleImageDay,
-  formatTimeCompact,
-  setMinuteRange,
+  lockscreenSizeFromScreen,
+  setsSpanLabel,
 } from '@festie/shared/utils';
 import type { LockscreenCanvas, LockscreenMode, LockscreenStyle, LockscreenTheme } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
@@ -22,7 +22,6 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const PREVIEW_WIDTH = 220;
 const HAS_TIME = /^\d{1,2}:\d{2}$/;
-const FALLBACK_SIZE = { width: 1290, height: 2796 };
 const PRIORITIES: Priority[] = ['must', 'want-to-see', 'maybe'];
 const MODES: Array<{ value: LockscreenMode; label: string }> = [
   { value: 'picks', label: 'My picks' },
@@ -73,15 +72,6 @@ function readSavedOptions(): SavedOptions {
   }
 }
 
-/** "1 PM – 9 PM": first start to the latest end of the sets on one image. */
-function spanLabel(pageSets: FestivalSet[]): string {
-  if (!pageSets.length) return '';
-  const short = (t: string) => formatTimeCompact(t);
-  const endOf = (s: FestivalSet) => setMinuteRange(s)?.end ?? 0;
-  const last = pageSets.reduce((a, b) => (endOf(b) > endOf(a) ? b : a));
-  return `${short(pageSets[0]!.startTime)} – ${short(last.endTime || last.startTime)}`;
-}
-
 // Selected is a solid accent fill with dark ink: a pale tint on the card ground was barely visible.
 export const optionClass = (active: boolean) =>
   `rounded-full border px-3 min-h-11 text-xs font-semibold cursor-pointer transition-colors ${
@@ -92,15 +82,6 @@ export const optionClass = (active: boolean) =>
 export const GROUP_LABEL = 'block text-xs font-semibold uppercase tracking-wide text-text-secondary';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'festival';
-
-/** The phone's own pixel size, or the generic 9:19.5 size when the screen is not a plausible portrait phone. */
-function deviceSize(): { width: number; height: number } {
-  const dpr = window.devicePixelRatio || 1;
-  const width = Math.round(screen.width * dpr);
-  const height = Math.round(screen.height * dpr);
-  const ratio = height / width;
-  return ratio >= 2 && ratio <= 21 / 9 ? { width, height } : FALLBACK_SIZE;
-}
 
 /** Lock-screen options: what to show, theme, phone size, a page preview, and saving every page. */
 export default function LockscreenPanel({ initialMode, lead }: { initialMode: LockscreenMode; lead?: ReactNode }) {
@@ -134,7 +115,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
   const [busy, setBusy] = useState(false);
   const captureRefs = useRef<Array<HTMLDivElement | null>>([]);
 
-  const device = useMemo(deviceSize, []);
+  const device = useMemo(() => lockscreenSizeFromScreen(screen.width, screen.height, window.devicePixelRatio || 1), []);
 
   useEffect(() => {
     try {
@@ -291,7 +272,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
   const shownPicks = pages.reduce((n, p) => n + p.setIds.length, 0);
   const statusLine = [
     pages.length > 1 ? `Image ${current + 1} of ${pages.length}` : '',
-    spanLabel(pageSets),
+    setsSpanLabel(pageSets),
     isPickMode && shownPicks < timedPicks ? `Showing ${shownPicks} of ${timedPicks} picks` : '',
   ]
     .filter(Boolean)

@@ -2,20 +2,18 @@ import { describe, expect, it } from 'vitest';
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 import { EDC_SETS, EDC_STAGES } from './lockscreen.fixture';
 import { LOCKSCREEN_ZONES, POSTER_TOP_U, type LockscreenGridPage, type LockscreenInput, type LockscreenListPage } from './lockscreen';
-import { artistDisplayName } from './format';
+import { artistDisplayName, formatTimeCompact } from './format';
 import { posterBand } from './festivalTint';
 import { POSTER } from '../tokens/poster';
 import {
   balancedRanges,
   buildLockscreenModel,
   contrastRatio,
-  fitArtistU,
   fitBlockText,
   gridPages,
   inkOn,
-  lockscreenFilename,
   lockscreenSizeFromScreen,
-  paginateRows,
+  setsSpanLabel,
   stageMark,
   stageText,
   wordWidthU,
@@ -59,17 +57,6 @@ describe('helpers', () => {
     expect(balancedRanges(14, 2)).toEqual([[0, 7], [7, 14]]);
     expect(balancedRanges(5, 2)).toEqual([[0, 3], [3, 5]]);
   });
-  it('paginateRows uses the fewest pages and falls back to one row per page', () => {
-    expect(paginateRows([5, 5, 5, 5], 20)).toEqual([[0, 4]]);
-    expect(paginateRows([5, 5, 5, 5], 10)).toEqual([[0, 2], [2, 4]]);
-    expect(paginateRows([30, 30], 10)).toEqual([[0, 1], [1, 2]]);
-    expect(paginateRows([], 10)).toEqual([]);
-  });
-  it('fitArtistU shrinks until the longest word fits, with a floor', () => {
-    expect(fitArtistU('Ab', 4, 2.6, 50)).toBe(4);
-    expect(fitArtistU('Extraordinarily', 4, 2.6, 25)).toBeLessThan(4);
-    expect(fitArtistU('Supercalifragilisticexpialidocious', 4, 2.6, 10)).toBe(2.6);
-  });
   it('a word wider than the line breaks with a hyphen, and the joined lines rebuild the word', () => {
     expect(wrapArtist('Fury with MC Dino', 6.4, 55)).toEqual(['Fury with MC', 'Dino']);
     const word = 'Supercalifragilisticexpialidocious';
@@ -96,10 +83,14 @@ describe('helpers', () => {
     for (const p of pages) expect(p.startMinute % 60).toBe(0);
     expect(hourU).toBeGreaterThanOrEqual(11.5);
   });
-  it('builds filenames and falls back to a default size', () => {
-    expect(lockscreenFilename('EDC Orlando 2026', 'Friday', 'full', 1, 2)).toBe('festie-edc-orlando-fri-full-1of2.png');
+  it('uses the phone screen size and falls back to a default size', () => {
     expect(lockscreenSizeFromScreen(393, 852, 3)).toEqual({ width: 1179, height: 2556 });
     expect(lockscreenSizeFromScreen(1024, 768, 2)).toEqual({ width: 1290, height: 2796 });
+  });
+  it('spans an image from its first start to its latest end', () => {
+    const at = (startTime: string, endTime: string) => ({ ...friday[0]!, startTime, endTime });
+    expect(setsSpanLabel([at('13:00', '22:00'), at('14:00', '15:00')])).toBe(`${formatTimeCompact('13:00')} – ${formatTimeCompact('22:00')}`);
+    expect(setsSpanLabel([])).toBe('');
   });
 });
 
