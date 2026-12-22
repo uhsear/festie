@@ -155,7 +155,7 @@ export default function TBASection({
                           active &&
                             p === 'must' &&
                             // Filled coral is reserved for SOS.
-                          'text-text-primary border-priority-must opacity-100',
+                            'text-text-primary border-priority-must opacity-100',
                           active &&
                             p === 'want-to-see' &&
                             'bg-[var(--color-priority-want)] text-[var(--text-on-light-accent)] border-[var(--color-priority-want)] opacity-100',
