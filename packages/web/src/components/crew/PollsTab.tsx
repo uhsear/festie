@@ -39,6 +39,7 @@ import SchedulePollComposer from './SchedulePollComposer';
 import PollEndPicker from './PollEndPicker';
 import { CalendarClock, MapPin, Plus, X } from 'lucide-react';
 import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
+import { withMyVotes } from '@festie/shared/stores/crewStore';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -171,17 +172,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
       await qc.cancelQueries({ queryKey: ['polls', crewId] });
       const previous = qc.getQueryData<CrewPoll[]>(['polls', crewId]);
       qc.setQueryData<CrewPoll[]>(['polls', crewId], (old) =>
-        old?.map((p) =>
-          p.id === pollId
-            ? {
-                ...p,
-                votes: [
-                  ...p.votes.filter((v) => v.user_id !== currentUserId),
-                  ...optionIndexes.map((option) => ({ option, user_id: currentUserId })),
-                ],
-              }
-            : p,
-        ),
+        old?.map((p) => (p.id === pollId ? withMyVotes(p, currentUserId, optionIndexes) : p)),
       );
       return { previous };
     },

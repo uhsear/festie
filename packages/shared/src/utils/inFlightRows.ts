@@ -99,6 +99,34 @@ function rememberKey(id: string, key: string): void {
 /** True when this client's own create settled the row, so the server's echo of it adds nothing. */
 export const settledHere = (id: string): boolean => keyById.has(id);
 
+/** True when `rows` holds every id. False without ids: the event could not say which rows it covers. */
+export const holdsAll = (rows: readonly Row[], ids: string[] | undefined): boolean =>
+  !!ids?.length && ids.every((id) => rows.some((r) => r.id === id));
+
+/**
+ * The author's own create echoes back over the socket. When the list already holds what the event names, a
+ * reload only repeats the POST response, so skip it. Held rows decide, never the author: another member's
+ * concurrent change names a row the list lacks (or differs on), and that still reloads. An echo that beats
+ * the POST response waits for it, so it sees the settled row.
+ */
+export function unlessHeld<T extends Row>(
+  kind: ListKind,
+  crewId: string,
+  getRows: () => readonly T[] | undefined,
+  isHeld: (rows: readonly T[]) => boolean,
+  onHeld: () => void,
+  reload: () => void,
+): void {
+  const decide = () => {
+    const rows = getRows();
+    if (rows && isHeld(rows)) onHeld();
+    else reload();
+  };
+  const listKey = inFlightListKey(kind, crewId);
+  if (hasInFlight(listKey)) void whenInFlightSettled(listKey).then(decide);
+  else decide();
+}
+
 /** React key for a list row. Stable across the placeholder, queued and server states of one create. */
 export const rowKey = (row: Row): string => keyById.get(row.id) ?? row.id;
 

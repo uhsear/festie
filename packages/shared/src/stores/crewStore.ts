@@ -89,7 +89,7 @@ function keepIfSameActivity(prev: CrewActivityEntry[], next: CrewActivityEntry[]
 }
 
 /** Replace the user's votes on a poll with one entry per chosen index. */
-function withMyVotes(p: CrewPoll, userId: string, optionIndexes: number[]): CrewPoll {
+export function withMyVotes(p: CrewPoll, userId: string, optionIndexes: number[]): CrewPoll {
   const others = (p.votes ?? []).filter((v) => v.user_id !== userId);
   return { ...p, votes: [...others, ...optionIndexes.map((option) => ({ option, user_id: userId }))] };
 }

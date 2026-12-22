@@ -233,6 +233,50 @@ describe('buildCrewQuerySink (direct mapping)', () => {
     useCrewStore.setState({ polls: [], meetingPoints: [] });
   });
 
+  describe('vote on a cached poll', () => {
+    const key = ['polls', 'c1'];
+    const votes = () => queryClient.getQueryData<{ votes: unknown[] }[]>(key)?.[0]?.votes;
+    afterEach(() => useCrewStore.setState({ polls: [] }));
+
+    it('patches the cache and the store with no request, and keeps the age of the list', () => {
+      queryClient.setQueryData(key, [{ id: 'p1', votes: [{ option: 0, user_id: 'u1' }, { option: 0, user_id: 'u2' }] }], { updatedAt: 1000 });
+      const sink = buildCrewQuerySink(queryClient);
+
+      for (let i = 0; i < 7; i++) sink.onPollVoted('c1', 'p1', 'u2', [1, 2]);
+
+      const expected = [{ option: 0, user_id: 'u1' }, { option: 1, user_id: 'u2' }, { option: 2, user_id: 'u2' }];
+      expect(votes()).toEqual(expected);
+      expect(useCrewStore.getState().polls[0]!.votes).toEqual(expected);
+      expect(queryClient.getQueryState(key)?.dataUpdatedAt).toBe(1000);
+      expect(api.get).not.toHaveBeenCalled();
+      expect(invalidate).not.toHaveBeenCalled();
+    });
+
+    it('reloads while a polls fetch is in flight, whose older answer would drop the vote', async () => {
+      queryClient.setQueryData(key, [{ id: 'p1', votes: [] }]);
+      const answers: ((polls: unknown[]) => void)[] = [];
+      vi.mocked(api.get).mockImplementation((() => new Promise((resolve) => answers.push(resolve))) as never);
+      const older = queryClient.fetchQuery({ ...pollsQueryOptions('c1'), staleTime: 0 }).catch(() => undefined);
+      const unsubscribe = new QueryObserver(queryClient, pollsQueryOptions('c1')).subscribe(() => {});
+
+      buildCrewQuerySink(queryClient).onPollVoted('c1', 'p1', 'u2', [1]);
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      answers[1]!([{ id: 'p1', votes: [{ option: 1, user_id: 'u2' }] }]);
+      answers[0]!([{ id: 'p1', votes: [] }]);
+      await older;
+
+      await vi.waitFor(() => expect(votes()).toEqual([{ option: 1, user_id: 'u2' }]));
+      unsubscribe();
+    });
+
+    it('reloads a list that is already marked stale, so the patch cannot pass it off as fresh', () => {
+      queryClient.setQueryData(key, [{ id: 'p1', votes: [] }]);
+      void queryClient.invalidateQueries({ queryKey: key });
+      buildCrewQuerySink(queryClient).onPollVoted('c1', 'p1', 'u2', [1]);
+      expect(api.get).toHaveBeenCalledWith('/crews/c1/polls');
+    });
+  });
+
   it('does not warn when a newer event cancels the in-flight reload', async () => {
     vi.mocked(api.get).mockImplementation(() => new Promise(() => {}));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

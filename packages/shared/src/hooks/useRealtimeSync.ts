@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Socket } from '../services/socket';
+import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useCrewStore } from '../stores/crewStore';
@@ -18,6 +19,8 @@ import type {
 } from '../types/socket-events';
 
 const RECONNECT_FESTIVAL_RELOAD_GAP_MS = 60_000;
+// How long a foreground backfill waits for the socket before it reads without it.
+const BACKFILL_RECONNECT_WAIT_MS = 2000;
 
 interface UseRealtimeStoreSyncOptions {
   socket: Socket | null;
@@ -30,7 +33,7 @@ interface UseRealtimeStoreSyncOptions {
 }
 
 interface UseRealtimeStoreSyncReturn {
-  /** Debounced re-read of festival, profiles and crews, for a foreground return. */
+  /** Debounced re-read of festival, profiles and crews, for a foreground return. It waits briefly for a reconnecting socket. */
   backfill: () => void;
 }
 
@@ -45,26 +48,49 @@ function createReloaders() {
     }, delay);
   };
 
-  const reloadProfiles = () => {
+  const cancel = (key: string) => {
+    clearTimeout(timers[key]);
+    delete timers[key];
+  };
+  // selectFestival reads the profiles too, but only for a signed-in user. One pending festival reload then covers both.
+  const festivalReadsProfiles = () => !!useAuthStore.getState().user;
+
+  const reloadProfiles = (delay?: number) => {
     const festivalId = useFestivalDataStore.getState().currentFestivalId;
     if (!festivalId) return;
-    schedule(`profiles:${festivalId}`, () => {
-      useFestivalDataStore
-        .getState()
-        .loadProfiles(festivalId)
-        .catch(() => {});
-    });
+    if (`festival:${festivalId}` in timers && festivalReadsProfiles()) {
+      reloadFestival(delay);
+      return;
+    }
+    schedule(
+      `profiles:${festivalId}`,
+      () => {
+        useFestivalDataStore
+          .getState()
+          .loadProfiles(festivalId)
+          .catch(() => {});
+      },
+      delay,
+    );
   };
 
-  const reloadFestival = () => {
+  const reloadFestival = (delay?: number) => {
     const festivalId = useFestivalDataStore.getState().currentFestivalId;
     if (!festivalId) return;
-    schedule(`festival:${festivalId}`, () => {
-      useFestivalDataStore
-        .getState()
-        .selectFestival(festivalId)
-        .catch(() => {});
-    });
+    if (festivalReadsProfiles()) cancel(`profiles:${festivalId}`);
+    schedule(
+      `festival:${festivalId}`,
+      () => {
+        useFestivalDataStore
+          .getState()
+          .selectFestival(festivalId)
+          .catch(() => {
+            // A failed festival read never reached the profiles.
+            if (festivalReadsProfiles()) reloadProfiles();
+          });
+      },
+      delay,
+    );
   };
 
   const reloadFestivals = () => {
@@ -76,29 +102,28 @@ function createReloaders() {
     });
   };
 
-  const reloadCrews = (crewId?: string) => {
-    schedule('crews', () => {
-      useCrewStore
-        .getState()
-        .loadCrews()
-        .catch(() => {});
-      const activeId = useCrewStore.getState().activeCrew?.id;
-      const targetId = crewId || activeId;
-      if (targetId && targetId === activeId) {
+  const reloadCrews = (crewId?: string, delay?: number) => {
+    schedule(
+      'crews',
+      () => {
         useCrewStore
           .getState()
-          .selectCrew(targetId)
+          .loadCrews()
           .catch(() => {});
-      }
-    });
+        const activeId = useCrewStore.getState().activeCrew?.id;
+        const targetId = crewId || activeId;
+        if (targetId && targetId === activeId) {
+          useCrewStore
+            .getState()
+            .selectCrew(targetId)
+            .catch(() => {});
+        }
+      },
+      delay,
+    );
   };
 
-  const cancelAll = () => {
-    for (const k of Object.keys(timers)) {
-      clearTimeout(timers[k]);
-      delete timers[k];
-    }
-  };
+  const cancelAll = () => Object.keys(timers).forEach(cancel);
 
   return { reloadProfiles, reloadFestival, reloadFestivals, reloadCrews, cancelAll };
 }
@@ -118,10 +143,16 @@ export function useRealtimeStoreSync({
   joinFestival = false,
 }: UseRealtimeStoreSyncOptions): UseRealtimeStoreSyncReturn {
   const reloaders = useMemo(createReloaders, []);
+  // Set while a socket that was connected is down: its next connect re-reads the same data after the room join.
+  const reconnectingRef = useRef(false);
+  // End of the current backfill wait, so a socket replaced during the wait does not lose the backfill.
+  const backfillDueRef = useRef(0);
   const backfill = useCallback(() => {
-    reloaders.reloadFestival();
-    reloaders.reloadProfiles();
-    reloaders.reloadCrews();
+    const delay = reconnectingRef.current ? BACKFILL_RECONNECT_WAIT_MS : undefined;
+    backfillDueRef.current = delay ? Date.now() + delay : 0;
+    reloaders.reloadFestival(delay);
+    reloaders.reloadProfiles(delay);
+    reloaders.reloadCrews(undefined, delay);
     useNotificationPrefsStore.getState().syncTimeZone();
   }, [reloaders]);
 
@@ -219,10 +250,13 @@ export function useRealtimeStoreSync({
     let disconnectedAt: number | null = null;
     let pendingResync = false;
     let pendingFestivalReload = false;
+    if (Date.now() < backfillDueRef.current) backfill();
     const handleConnect = () => {
       setConnected(true);
       emitJoinFestival();
+      reconnectingRef.current = false;
       if (connectedBefore) {
+        backfillDueRef.current = 0;
         const longGap = disconnectedAt !== null && Date.now() - disconnectedAt >= RECONNECT_FESTIVAL_RELOAD_GAP_MS;
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
           pendingResync = true;
@@ -240,6 +274,7 @@ export function useRealtimeStoreSync({
 
     const handleDisconnect = () => {
       setConnected(false);
+      reconnectingRef.current = connectedBefore;
       disconnectedAt ??= Date.now();
     };
 
@@ -298,7 +333,7 @@ export function useRealtimeStoreSync({
       // Cancel pending debounced reloads so none fire after teardown.
       cancelAll();
     };
-  }, [socket, joinFestival, reloaders]);
+  }, [socket, joinFestival, reloaders, backfill]);
 
   return { backfill };
 }

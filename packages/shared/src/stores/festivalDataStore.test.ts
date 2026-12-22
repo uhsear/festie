@@ -598,6 +598,25 @@ describe('festivalDataStore', () => {
     });
   });
 
+  describe('selectFestival with unsynced picks', () => {
+    const reselect = async () => {
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+      useFestivalDataStore.setState({ currentProfile: { ...mockProfile, picks: { 'set-offline': 'want-to-see' } } });
+      vi.mocked(api.get).mockResolvedValueOnce({ ...mockFestival, stages: [], days: [] }).mockResolvedValueOnce([mockProfile]);
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+      return useFestivalDataStore.getState().currentProfile?.picks;
+    };
+
+    it('keeps the picks of a queued write, because the server profile predates its replay', async () => {
+      useUIStore.setState({ pendingSync: 1 });
+      expect(await reselect()).toEqual({ 'set-offline': 'want-to-see' });
+    });
+
+    it('takes the server picks once nothing is pending', async () => {
+      expect(await reselect()).toEqual(mockProfile.picks);
+    });
+  });
+
   describe('setCurrentProfile', () => {
     it('sets the current profile', () => {
       useFestivalDataStore.getState().setCurrentProfile(mockProfile);

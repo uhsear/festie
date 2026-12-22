@@ -17,6 +17,7 @@
 import type { CrewMemberDay, CrewMeetingPoint, CrewPoll, PeerLocation, SosEntry } from '../types/domain';
 import type { LocationPeerStoppedReason } from '../types/socket-events';
 import { useUIStore } from '../stores/uiStore';
+import { holdsAll, settledHere, unlessHeld } from '../utils/inFlightRows';
 
 /**
  * The minimal crewStore surface the store-sink adapter depends on. Declared
@@ -26,6 +27,8 @@ import { useUIStore } from '../stores/uiStore';
 interface CrewStoreSinkApi {
   getState: () => {
     activeCrew: { id: string } | null;
+    polls?: readonly { id: string }[];
+    expenses?: readonly { id: string }[];
     applyHomeBaseUpdate: (crewId: string, payload: { location: string | null; time: string | null; planB?: string | null }) => void;
     applyMeetingPointUpsert: (meetingPoint: CrewMeetingPoint) => void;
     applyMeetingPointRemoval: (mpId: string) => void;
@@ -34,7 +37,6 @@ interface CrewStoreSinkApi {
     applyPollVote: (pollId: string, userId: string, optionIndexes: number[]) => void;
     applyPollClosed: (pollId: string) => void;
     loadMeetingPoints: (crewId: string) => Promise<void>;
-    loadCrewDays: (crewId: string) => Promise<void>;
     loadStatuses: (crewId: string) => Promise<void>;
     loadPolls: (crewId: string) => Promise<void>;
     loadExpenses: (crewId: string) => Promise<void>;
@@ -111,6 +113,7 @@ export interface CrewRealtimeSink {
  * - poll-created reloads the authoritative poll list (payload lacks the full
  *   poll: created_at / closed / votes), guarded against a stale active crew
  * - expenses / activity reload their authoritative lists
+ * - the echo of this client's own poll or expense create reloads nothing (unlessHeld)
  *
  * Reload methods re-read the *current* active crew id before firing so a crew
  * switch between event and (debounced) flush can't write the wrong crew's data.
@@ -134,27 +137,44 @@ export function createStoreSink(
     onDaysUpdated: (_crewId, payload) => {
       crewStoreApi.getState().applyCrewDays(payload);
     },
-    onPollCreated: (crewId) => {
-      // The event lacks the full poll shape; reload the authoritative list.
-      if (!stillActive(crewId)) return;
-      void crewStoreApi
-        .getState()
-        .loadPolls(crewId)
-        .catch(() => {});
-    },
+    // The event lacks the full poll shape, so a poll the store does not hold reloads the authoritative list.
+    onPollCreated: (crewId, _partial, pollIds) =>
+      unlessHeld(
+        'polls',
+        crewId,
+        () => crewStoreApi.getState().polls,
+        (rows) => holdsAll(rows, pollIds),
+        () => undefined,
+        () => {
+          if (!stillActive(crewId)) return;
+          void crewStoreApi
+            .getState()
+            .loadPolls(crewId)
+            .catch(() => {});
+        },
+      ),
     onPollVoted: (_crewId, pollId, userId, optionIndexes) => {
       crewStoreApi.getState().applyPollVote(pollId, userId, optionIndexes);
     },
     onPollClosed: (_crewId, pollId) => {
       crewStoreApi.getState().applyPollClosed(pollId);
     },
-    onExpensesChanged: (crewId) => {
-      if (!stillActive(crewId)) return;
-      void crewStoreApi
-        .getState()
-        .loadExpenses(crewId)
-        .catch(() => {});
-    },
+    // addExpense reads the balances itself, but only for a row it settled: an offline replay still reloads.
+    onExpensesChanged: (crewId, addedIds) =>
+      unlessHeld(
+        'expenses',
+        crewId,
+        () => crewStoreApi.getState().expenses,
+        (rows) => holdsAll(rows, addedIds) && !!addedIds?.every(settledHere),
+        () => undefined,
+        () => {
+          if (!stillActive(crewId)) return;
+          void crewStoreApi
+            .getState()
+            .loadExpenses(crewId)
+            .catch(() => {});
+        },
+      ),
     onPackingChanged: (crewId) => {
       if (!stillActive(crewId)) return;
       void crewStoreApi
@@ -198,6 +218,7 @@ export function createStoreSink(
     onReconnectResync: (crewId) => {
       if (!stillActive(crewId) || useUIStore.getState().pendingSync > 0) return;
       const s = crewStoreApi.getState();
+      // Crew days are not listed: the same reconnect re-selects the crew (useRealtimeStoreSync), and selectCrew reads them.
       for (const load of [
         s.loadMeetingPoints,
         s.loadPolls,
@@ -205,7 +226,6 @@ export function createStoreSink(
         s.loadPacking,
         s.loadRides,
         s.loadActivity,
-        s.loadCrewDays,
         s.loadStatuses,
       ]) {
         void load(crewId).catch((e: unknown) => console.warn('crew resync failed', e));

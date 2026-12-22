@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { isCancelledError, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
-import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { useCrewStore, withMyVotes } from '@festie/shared/stores/crewStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, CrewPoll } from '@festie/shared';
-import { hasInFlight, inFlightListKey, settledHere, whenInFlightSettled, type ListKind } from '@festie/shared/utils/inFlightRows';
+import { holdsAll, settledHere, unlessHeld } from '@festie/shared/utils/inFlightRows';
 import { invalidateCrewMoney, meetingPointsQuery } from '../lib/queryPersist';
 import { pollsQueryOptions } from './useCrewAttention';
 import type { CrewRealtimeSink } from '@festie/shared/realtime/crewRealtimeSink';
@@ -23,7 +23,8 @@ import type { CrewRealtimeSink } from '@festie/shared/realtime/crewRealtimeSink'
  *
  * Event -> query-key mapping (keys confirmed against the *Tab components):
  *   onMeetingPointUpsert / onMeetingPointRemoved -> ['meeting-points', crewId]
- *   onPollCreated / onPollVoted / onPollClosed   -> ['polls', crewId]
+ *   onPollCreated / onPollClosed -> ['polls', crewId]
+ *   onPollVoted         -> patches the vote into ['polls', crewId] with no request; reloads the key only when it cannot
  *   onExpensesChanged   -> ['expenses', crewId] + ['expense-balances', crewId]
  *   onPackingChanged / onRidesChanged -> crewStore.loadPacking / loadRides (store, not Query)
  *   onActivityLogged    -> ['crew-activity', crewId]
@@ -47,20 +48,6 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
         votes: (p.votes || []).filter((v) => v && v.user_id && typeof v.option === 'number'),
       })),
     });
-  // The author's own create echoes back. When the cache already holds what the event names, a reload only
-  // repeats the POST response, so skip it. Held ids decide, never the author: another member's concurrent
-  // change names an id the cache lacks (or differs on), and that still reloads. An echo that beats the POST
-  // response waits for it, so it sees the settled row.
-  const unlessHeld = (kind: ListKind, crewId: string, isHeld: (rows: Record<string, unknown>[]) => boolean, onHeld: () => void, reload: () => void) => {
-    const decide = () => {
-      const rows = queryClient.getQueryData<Record<string, unknown>[]>([kind, crewId]);
-      if (rows && isHeld(rows)) onHeld();
-      else reload();
-    };
-    const listKey = inFlightListKey(kind, crewId);
-    if (hasInFlight(listKey)) void whenInFlightSettled(listKey).then(decide);
-    else decide();
-  };
   // One fetch per event: invalidate (an active observer refetches), then fetchQuery
   // joins that in-flight request or starts it. The result is written into the store.
   const reloadMeetingPoints = (crewId: string) => {
@@ -89,6 +76,7 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
       unlessHeld(
         'meeting-points',
         crewId,
+        () => queryClient.getQueryData<({ id: string } & Record<string, unknown>)[]>(['meeting-points', crewId]),
         (rows) => {
           const held = rows.find((r) => r.id === meetingPoint.id);
           const fields = Object.entries(meetingPoint as unknown as Record<string, unknown>).filter(([k]) => k !== 'crewId');
@@ -102,11 +90,25 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
       unlessHeld(
         'polls',
         crewId,
-        (rows) => !!pollIds?.length && pollIds.every((id) => rows.some((r) => r.id === id)),
+        () => queryClient.getQueryData<CrewPoll[]>(['polls', crewId]),
+        (rows) => holdsAll(rows, pollIds),
         () => pollsIntoStore(queryClient.getQueryData<CrewPoll[]>(['polls', crewId]) ?? []),
         () => reloadPolls(crewId),
       ),
-    onPollVoted: reloadPolls,
+    // The event names the whole vote, so patch the cached poll. Reload when there is nothing safe to patch: the poll is not
+    // cached, the list is already marked stale, or a fetch is in flight whose older answer would overwrite the patch.
+    onPollVoted: (crewId, pollId, userId, optionIndexes) => {
+      const queryKey = ['polls', crewId];
+      const cached = queryClient.getQueryState<CrewPoll[]>(queryKey);
+      if (!cached?.data?.some((p) => p.id === pollId) || cached.isInvalidated || queryClient.isFetching({ queryKey }) > 0) {
+        reloadPolls(crewId);
+        return;
+      }
+      const polls = cached.data.map((p) => (p.id === pollId ? withMyVotes(p, userId, optionIndexes) : p));
+      // Keep the age of the last real read, so a list restored from disk still refetches when it is due.
+      queryClient.setQueryData(queryKey, polls, { updatedAt: cached.dataUpdatedAt });
+      pollsIntoStore(polls);
+    },
     onPollClosed: reloadPolls,
     // Nothing to reload when every added expense is one this client created and the cache holds: its own mutation already refetched
     // the balances and plan. A row that reached the cache another way (a refetch) may predate its balances, so that echo reloads.
@@ -114,7 +116,8 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
       unlessHeld(
         'expenses',
         crewId,
-        (rows) => !!addedIds?.length && addedIds.every((id) => settledHere(id) && rows.some((r) => r.id === id)),
+        () => queryClient.getQueryData<{ id: string }[]>(['expenses', crewId]),
+        (rows) => holdsAll(rows, addedIds) && !!addedIds?.every(settledHere),
         () => undefined,
         () => invalidateCrewMoney(queryClient, crewId),
       ),
