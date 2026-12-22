@@ -9,6 +9,7 @@ import Header from './Header';
 import BottomNav from './BottomNav';
 import SubHeader from './SubHeader';
 import { isSchedulePath } from './ScheduleViewSwitcher';
+import { FESTIVAL_MODE_PATH, SUB_HEADER_MODE } from './sections';
 import PageTransition from './PageTransition';
 import RouteAnnouncer from './RouteAnnouncer';
 import GuestFooter from './GuestFooter';
@@ -41,14 +42,9 @@ import { createLazyMount } from '../../lib/lazyMount';
 
 const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email', '/login/discord', '/discord/signin', '/discord/link'];
 
-// The set sheet only mounts once a set is picked, so it stays out of the entry chunk. React.lazy is avoided on
-// purpose: it suspends on first render even with the chunk cached, and React then holds the sheet back ~300 ms.
-type DetailPanelComponent = typeof import('../features/DetailPanel').default;
-let loadedDetailPanel: DetailPanelComponent | null = null;
-const loadDetailPanel = () => import('../features/DetailPanel').then((m) => (loadedDetailPanel = m.default));
-
-// The same rule for the other overlays: each one mounts only once something asks for it, and then stays mounted so its
-// exit animation and focus return still run. Their chunks (vaul, the focus helpers, the sheet bodies) stay off first paint.
+// Each overlay mounts only once something asks for it, so its chunk (vaul, the focus helpers, the sheet body) stays off
+// first paint. All but the set sheet then stay mounted so their exit animation and focus return still run.
+const lazyDetailPanel = createLazyMount(() => import('../features/DetailPanel'));
 const lazyIosInstall = createLazyMount(() => import('../features/IOSInstallDrawer'));
 const lazyOnboarding = createLazyMount(() => import('../features/Onboarding'));
 const lazyJoinCrew = createLazyMount(() => import('../crew/JoinCrewSheet'));
@@ -92,18 +88,8 @@ export function RouteFallback() {
   );
 }
 
-// Routes where the global festival/day/stage sub-header has no purpose.
 // The first-visit walkthrough shows on the lineup only, never over the /set/:id deep link. /join and /u/:username are server pages, not SPA routes.
 const onboardingRoutes = ['/', '/cards'];
-const noSubHeaderRoutes = ['/account', '/crew'];
-
-// Routes that keep ONLY the day toggle (Sat/Sun).
-// /picks has its own filters (T20); /grid gets the full schedule filters (T17).
-const dayOnlySubHeaderRoutes = ['/compare'];
-
-// Routes that keep ONLY the festival selector.
-// Every screen scoped to one festival carries the picker, so the festival it shows is never a guess.
-const festivalOnlySubHeaderRoutes = ['/wrap', '/picks', '/map', '/caught', '/rate', '/crew-plan'];
 
 // Routes whose content fills the shell (grid, timeline, map); a footer would shrink them.
 const FILL_SHELL_PATHS = ['/grid', '/timeline', '/map'];
@@ -119,9 +105,7 @@ export default function AppShell() {
   const setDetailAutoSpotify = useUIStore((s) => s.setDetailAutoSpotify);
 
   const isAuthRoute = authRoutes.includes(location.pathname);
-  const hideSubHeader = noSubHeaderRoutes.includes(location.pathname);
-  const dayOnlySubHeader = dayOnlySubHeaderRoutes.includes(location.pathname);
-  const festivalOnlySubHeader = festivalOnlySubHeaderRoutes.includes(location.pathname);
+  const subHeaderMode = SUB_HEADER_MODE[location.pathname];
 
   // Mirror low-power mode on <html> so CSS can stop the ambient animation loops.
   const lowPowerMode = useFestivalModeStore((s) => s.lowPowerMode);
@@ -183,23 +167,21 @@ export default function AppShell() {
     return isGuest ? undefined : prefetchMainRoutes();
   }, [isGuest]);
 
-  // Fetch the set sheet on idle so the first tap does not wait on the network, or at once if a set is tapped first.
-  const [DetailPanel, setDetailPanel] = useState<DetailPanelComponent | null>(() => loadedDetailPanel);
-  const wantsDetailPanel = detailSet !== null;
+  const closeDetailPanel = () => {
+    setDetailSet(null);
+    setDetailAutoSpotify(false);
+  };
+  // A failed load also closes, so the next tap on a set tries again.
+  const DetailPanel = lazyDetailPanel.useLazyMount(detailSet !== null, closeDetailPanel);
+  // Fetch the set sheet on idle so the first tap does not wait on the network.
   useEffect(() => {
-    if (DetailPanel) return;
-    const load = () => void loadDetailPanel().then((c) => setDetailPanel(() => c), (err) => console.error('Set sheet failed to load:', err));
-    if (wantsDetailPanel) {
-      load();
-      return;
-    }
     if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(load, { timeout: 3000 });
+      const id = window.requestIdleCallback(lazyDetailPanel.prefetch, { timeout: 3000 });
       return () => window.cancelIdleCallback(id);
     }
-    const id = setTimeout(load, 1000);
+    const id = setTimeout(lazyDetailPanel.prefetch, 1000);
     return () => clearTimeout(id);
-  }, [DetailPanel, wantsDetailPanel]);
+  }, []);
 
   // Pressing or focusing an artist name starts the artist sheet's chunk, so the sheet opens as soon as the click lands.
   useEffect(() => {
@@ -293,7 +275,9 @@ export default function AppShell() {
         {showDayBanner && <FestivalDayBanner />}
 
         <div className="main-content flex flex-1 overflow-hidden flex-col">
-          {!hideSubHeader && <SubHeader dayOnly={dayOnlySubHeader} festivalOnly={festivalOnlySubHeader} />}
+          {(subHeaderMode || location.pathname === FESTIVAL_MODE_PATH) && (
+            <SubHeader dayOnly={subHeaderMode === 'day'} festivalOnly={subHeaderMode === 'festival'} />
+          )}
           {/* The grid has its own now line and Jump to now, and cannot spare the height. */}
           {isSchedulePath(location.pathname) && location.pathname !== '/grid' && <NowNextStrip />}
 
@@ -327,10 +311,7 @@ export default function AppShell() {
             key={detailSet.id}
             set={detailSet}
             autoOpenSpotify={detailAutoSpotify}
-            onClose={() => {
-              setDetailSet(null);
-              setDetailAutoSpotify(false);
-            }}
+            onClose={closeDetailPanel}
           />
         )}
       </div>

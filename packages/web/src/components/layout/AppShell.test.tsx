@@ -27,6 +27,10 @@ vi.mock('@festie/shared', async (importOriginal) => ({
 }));
 
 let mockDetailSet: { id: string } | null = null;
+const mockSetDetailSet = vi.fn((set: { id: string } | null) => {
+  mockDetailSet = set;
+});
+const mockSetDetailAutoSpotify = vi.fn();
 let mockOffline = false;
 vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: Object.assign(
@@ -34,9 +38,9 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
       selector({
         detailSet: mockDetailSet,
         offlineMode: mockOffline,
-        setDetailSet: vi.fn(),
+        setDetailSet: mockSetDetailSet,
         detailAutoSpotify: false,
-        setDetailAutoSpotify: vi.fn(),
+        setDetailAutoSpotify: mockSetDetailAutoSpotify,
       }),
     { subscribe: vi.fn() },
   ),
@@ -51,8 +55,8 @@ vi.mock('@festie/shared/hooks', () => ({
 vi.mock('./Header', () => ({ default: () => <div data-testid="header">Header</div> }));
 vi.mock('./BottomNav', () => ({ default: () => <div data-testid="bottom-nav">BottomNav</div> }));
 vi.mock('./SubHeader', () => ({
-  default: ({ festivalOnly }: { festivalOnly: boolean }) => (
-    <div data-testid="sub-header" data-festival-only={String(festivalOnly)}>
+  default: ({ dayOnly, festivalOnly }: { dayOnly: boolean; festivalOnly: boolean }) => (
+    <div data-testid="sub-header" data-day-only={String(dayOnly)} data-festival-only={String(festivalOnly)}>
       SubHeader
     </div>
   ),
@@ -60,7 +64,12 @@ vi.mock('./SubHeader', () => ({
 vi.mock('./PageTransition', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div data-testid="page-transition">{children}</div>,
 }));
-vi.mock('../features/DetailPanel', () => ({ default: () => <div data-testid="detail-panel" /> }));
+const detailPanel = vi.hoisted(() => ({ fail: false, loads: 0 }));
+vi.mock('../features/DetailPanel', () => {
+  detailPanel.loads += 1;
+  if (detailPanel.fail) throw new Error('chunk failed');
+  return { default: ({ set }: { set: { id: string } }) => <div data-testid="detail-panel" data-set={set.id} /> };
+});
 vi.mock('../features/OfflineBanner', () => ({ default: () => <div data-testid="offline-banner" /> }));
 vi.mock('../features/UpdatePrompt', () => ({ default: () => <div data-testid="update-prompt" /> }));
 let mockIosShouldShow = false;
@@ -134,6 +143,26 @@ describe('AppShell', () => {
     name.remove();
   });
 
+  // Keep this before any test that opens a set: the chunk is cached once a load succeeds.
+  it('opens the set sheet on the next tap after its chunk failed to load', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    detailPanel.fail = true;
+    mockDetailSet = { id: 's1' };
+    const { rerender } = render(<AppShell />);
+    await waitFor(() => expect(logged).toHaveBeenCalled());
+    expect(detailPanel.loads).toBe(1);
+    rerender(<AppShell />);
+    expect(screen.queryByTestId('detail-panel')).not.toBeInTheDocument();
+
+    detailPanel.fail = false;
+    mockDetailSet = { id: 's2' };
+    rerender(<AppShell />);
+    expect(await screen.findByTestId('detail-panel')).toHaveAttribute('data-set', 's2');
+    // A failed "open Spotify" tap must not carry over to the next set.
+    expect(mockSetDetailAutoSpotify).toHaveBeenCalledWith(false);
+    logged.mockRestore();
+  });
+
   it.each(['/map', '/caught', '/rate', '/crew-plan', '/wrap', '/picks'])(
     'carries the festival picker, and nothing else, on %s',
     (path) => {
@@ -142,6 +171,24 @@ describe('AppShell', () => {
       expect(screen.getByTestId('sub-header')).toHaveAttribute('data-festival-only', 'true');
     },
   );
+
+  it.each([
+    ['/cards', 'false'],
+    ['/grid', 'false'],
+    ['/festival-mode', 'false'],
+    ['/compare', 'true'],
+  ])('renders the sub-header on %s with dayOnly=%s', (path, dayOnly) => {
+    mockPathname = path;
+    render(<AppShell />);
+    expect(screen.getByTestId('sub-header')).toHaveAttribute('data-day-only', dayOnly);
+    expect(screen.getByTestId('sub-header')).toHaveAttribute('data-festival-only', 'false');
+  });
+
+  it.each(['/crew', '/account', '/inbox', '/admin'])('mounts no sub-header on %s', (path) => {
+    mockPathname = path;
+    render(<AppShell />);
+    expect(screen.queryByTestId('sub-header')).not.toBeInTheDocument();
+  });
 
   // The sheet mounts only after a tap, so a static import would put its whole tree in the entry chunk.
   it('loads the set sheet on demand instead of importing it into the entry chunk', async () => {

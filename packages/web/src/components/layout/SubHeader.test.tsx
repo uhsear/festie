@@ -153,6 +153,13 @@ describe('SubHeader layout density', () => {
     mockPathname = '/cards';
   });
 
+  it.each(['/crew', '/account', '/inbox', '/admin'])('renders nothing on %s', (path) => {
+    mockPathname = path;
+    const { container } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    expect(container).toBeEmptyDOMElement();
+    mockPathname = '/cards';
+  });
+
   it('shows search box only when not dayOnly/festivalOnly', () => {
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     expect(screen.getByRole('search')).toBeInTheDocument();
@@ -570,6 +577,23 @@ describe('SubHeader genre chips', () => {
     expect(screen.getByRole('button', { name: 'House' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'All genres' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+  });
+
+  it('paints every filter chip the same when on and off, and keeps the genre chips on one line', () => {
+    storeState.sets = richSets;
+    storeState.activeGenres = ['house'];
+    storeState.hiddenDays = [1];
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    const classes = (name: string) => screen.getByRole('button', { name }).className.split(' ').sort();
+    const oneLine = ['shrink-0', 'whitespace-nowrap'];
+    const on = classes('All stages');
+    const off = classes('Sat');
+    storeState.hiddenDays = [];
+    expect(on).toEqual(expect.arrayContaining(['border-accent-aqua', 'text-accent-aqua', 'min-h-[44px]']));
+    expect(off).toEqual(expect.arrayContaining(['border-border', 'text-text-secondary', 'min-h-[44px]']));
+    expect(classes('Fri')).toEqual(on);
+    expect(classes('House')).toEqual([...on, ...oneLine].sort());
+    expect(classes('All genres')).toEqual([...off, ...oneLine].sort());
   });
 
   it('shows the Spotify attribution only when the genres come from Spotify artists', () => {
