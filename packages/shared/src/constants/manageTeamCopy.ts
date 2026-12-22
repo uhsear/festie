@@ -16,7 +16,7 @@ export const TEAM_ROLE_TEXT: Record<OrgRole, string> = {
   viewer: 'Viewer. Can look but not change.',
 };
 
-export const TEAM_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const TEAM_EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
 /** An owner's own row never offers Remove or a role change: owners are Festie's to set. */
 export const canChangeTeamMember = (canManage: boolean, memberRole: OrgRole) => canManage && memberRole !== 'owner';

@@ -263,6 +263,10 @@ describe('organization profile form', () => {
     expect(profileErrors({ ...form, website }, false).website).not.toBe('');
   });
 
+  it.each(['a@b', 'a@b..c', 'a@.b', 'a b@c.d'])('refuses the email %s, like the server', (contactEmail) => {
+    expect(profileErrors({ ...form, contactEmail }, false).contactEmail).not.toBe('');
+  });
+
   it('saves trimmed text, null for a cleared field, and never a locked name', () => {
     expect(profilePatch(form, false)).toEqual({ name: 'Venue A', displayName: null, contactEmail: 'a@b.example', website: 'https://v.example' });
     expect(profilePatch(form, true)).not.toHaveProperty('name');
