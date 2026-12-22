@@ -3,6 +3,7 @@ import { createStoreSink } from '../crewRealtimeSink';
 import { useCrewStore } from '../../stores/crewStore';
 import { useLiveLocationStore } from '../../stores/liveLocationStore';
 import { useUIStore } from '../../stores/uiStore';
+import { api as http } from '../../services/api';
 import type { SosEntry } from '../../types/domain';
 
 const CREW = 'crew-1';
@@ -92,6 +93,76 @@ describe('crewRealtimeSink: onPollVoted', () => {
   });
 });
 
+describe('crewRealtimeSink: own create echo', () => {
+  const created = { pollId: 'p1', question: 'q', options: ['a', 'b'], createdBy: 'me' };
+  const newExpense = { description: 'd', amount: 1, splitWith: ['me'], category: 'other' } as never;
+  let calls: string[];
+  let answerPost: () => void;
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  beforeEach(() => {
+    calls = [];
+    useCrewStore.setState({ activeCrew: { id: CREW } as never, polls: [], expenses: [] });
+    vi.spyOn(http, 'get').mockImplementation((async (path: string) => {
+      calls.push(`GET ${path}`);
+      return [];
+    }) as never);
+    vi.spyOn(http, 'post').mockImplementation(((path: string) => {
+      calls.push(`POST ${path}`);
+      const row = path.endsWith('/polls') ? { poll: { id: 'p1', votes: [] } } : { id: `e-${path}` };
+      return new Promise((resolve) => (answerPost = () => resolve(row)));
+    }) as never);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useCrewStore.setState({ activeCrew: null, polls: [], expenses: [] });
+  });
+
+  it('sends one request for a poll this client created, even when the echo beats the POST answer', async () => {
+    const create = useCrewStore.getState().createPoll(CREW, { question: 'q', options: ['a', 'b'] });
+    createStoreSink(useCrewStore).onPollCreated(CREW, created, ['p1']);
+    answerPost();
+    await create;
+    await tick();
+    expect(calls).toEqual([`POST /crews/${CREW}/polls`]);
+  });
+
+  it('sends two requests for an expense this client added: the POST and its settlement plan', async () => {
+    const add = useCrewStore.getState().addExpense(CREW, newExpense);
+    answerPost();
+    await add;
+    createStoreSink(useCrewStore).onExpensesChanged(CREW, [useCrewStore.getState().expenses[0]!.id]);
+    await tick();
+    expect(calls).toEqual([`POST /crews/${CREW}/expenses`, `GET /crews/${CREW}/expenses/settlement-plan`]);
+  });
+
+  it('reloads when one id in the window is not held, or when the event carries no ids', async () => {
+    useCrewStore.setState({ polls: [{ id: 'p1', votes: [] } as never] });
+    const sink = createStoreSink(useCrewStore);
+    sink.onPollCreated(CREW, created, ['p1', 'theirs']);
+    sink.onPollCreated(CREW, created);
+    await tick();
+    expect(calls).toEqual([`GET /crews/${CREW}/polls`, `GET /crews/${CREW}/polls`]);
+  });
+
+  it('reloads for a held expense this client did not create here, such as an offline replay', async () => {
+    useCrewStore.setState({ expenses: [{ id: 'replayed' } as never] });
+    createStoreSink(useCrewStore).onExpensesChanged(CREW, ['replayed']);
+    await tick();
+    expect(calls).toContain(`GET /crews/${CREW}/expenses`);
+  });
+
+  it('reloads nothing when the crew changes while it waits for the POST', async () => {
+    const create = useCrewStore.getState().createPoll(CREW, { question: 'q', options: ['a', 'b'] });
+    createStoreSink(useCrewStore).onPollCreated(CREW, created, ['theirs']);
+    useCrewStore.setState({ activeCrew: { id: 'crew-2' } as never, polls: [] });
+    answerPost();
+    await create;
+    await tick();
+    expect(calls).toEqual([`POST /crews/${CREW}/polls`]);
+  });
+});
+
 describe('crewRealtimeSink: packing and rides reloads', () => {
   const makeApi = (activeId: string | null) => {
     const loadPacking = vi.fn().mockResolvedValue(undefined);
@@ -127,11 +198,10 @@ describe('crewRealtimeSink: onReconnectResync', () => {
     'loadPacking',
     'loadRides',
     'loadActivity',
-    'loadCrewDays',
     'loadStatuses',
   ] as const;
   const makeApi = (activeId: string | null) => {
-    const loaders = Object.fromEntries(LOADERS.map((k) => [k, vi.fn().mockResolvedValue(undefined)]));
+    const loaders = Object.fromEntries([...LOADERS, 'loadCrewDays'].map((k) => [k, vi.fn().mockResolvedValue(undefined)]));
     const storeApi = { getState: () => ({ activeCrew: activeId ? { id: activeId } : null, ...loaders }) };
     return { loaders, sink: createStoreSink(storeApi as never) };
   };
@@ -140,10 +210,11 @@ describe('crewRealtimeSink: onReconnectResync', () => {
     useUIStore.setState({ pendingSync: 0 });
   });
 
-  it('reloads the eight crew lists for the active crew', () => {
+  it('reloads the seven crew lists for the active crew, and leaves days to the selectCrew of the same reconnect', () => {
     const { loaders, sink } = makeApi('c1');
     sink.onReconnectResync?.('c1');
     for (const k of LOADERS) expect(loaders[k]).toHaveBeenCalledWith('c1');
+    expect(loaders.loadCrewDays).not.toHaveBeenCalled();
   });
 
   it('reloads nothing while offline writes are still queued', () => {
