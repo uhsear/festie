@@ -23,6 +23,9 @@ import {
   writeOutcomeMessage,
   createSettleUpFlow,
   confirmPaidMessage,
+  paymentReceiptMessage,
+  removeExpenseConfirmMessage,
+  undoPaymentConfirmMessage,
   settlementPayments,
   describePayment,
   paymentsToConfirm,
@@ -255,10 +258,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     onSuccess: (outcome, { received, payer }) => {
       if (outcome === 'sent') invalidateMoney();
       toast(
-        writeOutcomeMessage(
-          outcome,
-          received ? `Thanks. ${payer} can see you got it.` : `${payer} has been told it hasn't arrived.`,
-        ),
+        writeOutcomeMessage(outcome, paymentReceiptMessage(payer, received)),
         outcome === 'queued' ? 'info' : 'success',
       );
     },
@@ -651,7 +651,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         title="Undo this payment?"
         description={
           undoTarget
-            ? `${describePayment(undoTarget, currentUserId, nameOf, currency)}. Undo it only if it was recorded by mistake. Balances go back to what they were before.`
+            ? undoPaymentConfirmMessage(describePayment(undoTarget, currentUserId, nameOf, currency))
             : undefined
         }
         confirmLabel="Undo payment"
@@ -669,7 +669,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         title="Remove expense"
         description={
           removeTarget
-            ? `Remove "${removeTarget.description}" (${formatAmount(removeTarget.amount, currency)})? Everyone's balance is recalculated without it.`
+            ? removeExpenseConfirmMessage(removeTarget.description, formatAmount(removeTarget.amount, currency))
             : undefined
         }
         confirmLabel="Remove"
