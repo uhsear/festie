@@ -132,17 +132,8 @@ env:
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
-# The setup checklist and the status cards can push the first card below the screen for a signed-in user.
-- scrollUntilVisible:
-    element:
-      id: "set-card-.*"
-    timeout: 30000
 - takeScreenshot: screenshots/06-cards
-- scrollUntilVisible:
-    element:
-      text: "Day: Saturday.*"
-    direction: UP
-    timeout: 30000
+# Pick both days before scrolling: a scroll back up can stop with the day chips still under the header, where a tap misses.
 - tapOn:
     text: "Day: Saturday.*"
 - assertVisible:
@@ -150,6 +141,7 @@ env:
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
+# The setup checklist and the status cards can push the first card below the screen for a signed-in user.
 - scrollUntilVisible:
     element:
       id: "set-card-.*"
@@ -161,6 +153,10 @@ env:
       text: "Day: Saturday.*"
     direction: UP
     timeout: 30000
+- swipe:
+    direction: DOWN
+- waitForAnimationToEnd:
+    timeout: 6000
 
 # Switch the Picks/Crew/Lineup NativeTabs by their label, exactly as the
 # passing Android smoke does. Each screenshot is taken BEFORE its assertion so a
