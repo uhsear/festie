@@ -422,6 +422,30 @@ describe('SubHeader route scope', () => {
   });
 });
 
+describe('SubHeader loading skeletons', () => {
+  const placeholders = (flags: { festivalsLoaded: boolean; error: string | null }) => {
+    const { currentFestival, festivals } = storeState;
+    Object.assign(storeState, { currentFestival: null, festivals: [], ...flags });
+    try {
+      const { container } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
+      return container.querySelectorAll('.skeleton-shimmer').length;
+    } finally {
+      Object.assign(storeState, { currentFestival, festivals, festivalsLoaded: false, error: null });
+    }
+  };
+
+  it('holds the day and stage rows while the festival list loads', () => {
+    expect(placeholders({ festivalsLoaded: false, error: null })).toBeGreaterThan(0);
+  });
+
+  it.each([{ festivalsLoaded: false, error: 'offline' }, { festivalsLoaded: true, error: null }])(
+    'stops the shimmer once loading ended with no festival (%o)',
+    (flags) => {
+      expect(placeholders(flags)).toBe(0);
+    },
+  );
+});
+
 describe('SubHeader status line', () => {
   it('mounts the one status line on schedule routes, for guests too', () => {
     const { unmount } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
