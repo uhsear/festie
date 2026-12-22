@@ -53,63 +53,87 @@ type CrewUpdate = {
 
 type NewCrewMember = { crewId: string; userId: string; role: string };
 
+async function insertCrew(db: Pick<Pool | PoolClient, 'query'>, data: NewCrew) {
+  await db.query(
+    `
+    INSERT INTO
+      crews (
+        id,
+        festival_id,
+        name,
+        created_by,
+        invite_code,
+        invite_expires_at,
+        max_members,
+        reformed_from,
+        totem_name,
+        totem_emoji,
+        created_at,
+        updated_at
+      )
+    VALUES
+      (
+        $1,
+        $2,
+        $3,
+        $4,
+        $5,
+        $6,
+        $7,
+        $8,
+        $9,
+        $10,
+        NOW(),
+        NOW()
+      )
+  `,
+    [
+      data.id,
+      data.festivalId,
+      data.name,
+      data.createdBy,
+      data.inviteCode,
+      data.inviteExpiresAt || null,
+      data.maxMembers,
+      data.reformedFrom || null,
+      data.totemName ?? null,
+      data.totemEmoji ?? null,
+    ],
+  );
+}
+
 export default function createCrewsStore(pool: Pool, _utils: unknown) {
-  const CREW_COLUMNS =
-    'id, festival_id AS "festivalId", name, created_by AS "createdBy", invite_code AS "inviteCode", invite_expires_at AS "inviteExpiresAt", max_members AS "maxMembers", reformed_from AS "reformedFrom", home_base_location AS "homeBaseLocation", home_base_time AS "homeBaseTime", home_base_updated_at AS "homeBaseUpdatedAt", photo_album_url AS "photoAlbumUrl", totem_name AS "totemName", totem_emoji AS "totemEmoji", invite_locked AS "inviteLocked", home_base_plan_b AS "homeBasePlanB", created_at AS "createdAt", updated_at AS "updatedAt"';
+  const crewColumnList = [
+    'id',
+    'festival_id AS "festivalId"',
+    'name',
+    'created_by AS "createdBy"',
+    'invite_code AS "inviteCode"',
+    'invite_expires_at AS "inviteExpiresAt"',
+    'max_members AS "maxMembers"',
+    'reformed_from AS "reformedFrom"',
+    'home_base_location AS "homeBaseLocation"',
+    'home_base_time AS "homeBaseTime"',
+    'home_base_updated_at AS "homeBaseUpdatedAt"',
+    'photo_album_url AS "photoAlbumUrl"',
+    'totem_name AS "totemName"',
+    'totem_emoji AS "totemEmoji"',
+    'invite_locked AS "inviteLocked"',
+    'home_base_plan_b AS "homeBasePlanB"',
+    'created_at AS "createdAt"',
+    'updated_at AS "updatedAt"',
+  ];
+  const CREW_COLUMNS = crewColumnList.join(', ');
+  /** The same columns for a query that joins `crews c`. */
+  const CREW_COLUMNS_C = crewColumnList.map((col) => `c.${col}`).join(', ');
 
   // Phase 7: Crew system store
   const crews = {
     meetingPoints: createMeetingPointsStore(pool),
 
     async create(data: NewCrew) {
-      await pool.query(
-        `
-        INSERT INTO
-          crews (
-            id,
-            festival_id,
-            name,
-            created_by,
-            invite_code,
-            invite_expires_at,
-            max_members,
-            reformed_from,
-            totem_name,
-            totem_emoji,
-            created_at,
-            updated_at
-          )
-        VALUES
-          (
-            $1,
-            $2,
-            $3,
-            $4,
-            $5,
-            $6,
-            $7,
-            $8,
-            $9,
-            $10,
-            NOW(),
-            NOW()
-          )
-      `,
-        [
-          data.id,
-          data.festivalId,
-          data.name,
-          data.createdBy,
-          data.inviteCode,
-          data.inviteExpiresAt || null,
-          data.maxMembers,
-          data.reformedFrom || null,
-          data.totemName ?? null,
-          data.totemEmoji ?? null,
-        ],
-      );
-      const result = await pool.query(`SELECT ${CREW_COLUMNS} FROM crews WHERE id = $1`, [data.id]);
-      return result.rows[0] || null;
+      await insertCrew(pool, data);
+      return crews.getById(data.id);
     },
 
     /**
@@ -126,52 +150,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
         ) {
           return 'crew-limit' as const;
         }
-        await client.query(
-          `
-          INSERT INTO
-            crews (
-              id,
-              festival_id,
-              name,
-              created_by,
-              invite_code,
-              invite_expires_at,
-              max_members,
-              reformed_from,
-              totem_name,
-              totem_emoji,
-              created_at,
-              updated_at
-            )
-          VALUES
-            (
-              $1,
-              $2,
-              $3,
-              $4,
-              $5,
-              $6,
-              $7,
-              $8,
-              $9,
-              $10,
-              NOW(),
-              NOW()
-            )
-        `,
-          [
-            data.id,
-            data.festivalId,
-            data.name,
-            data.createdBy,
-            data.inviteCode,
-            data.inviteExpiresAt || null,
-            data.maxMembers,
-            data.reformedFrom || null,
-            data.totemName ?? null,
-            data.totemEmoji ?? null,
-          ],
-        );
+        await insertCrew(client, data);
         await client.query(
           `
           INSERT INTO
@@ -181,6 +160,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
         `,
           [data.id, data.createdBy],
         );
+        // Not getById: the pool cannot see this row until the transaction commits.
         const result = await client.query(`SELECT ${CREW_COLUMNS} FROM crews WHERE id = $1`, [data.id]);
         return result.rows[0] || null;
       });
@@ -199,8 +179,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
       if (data.inviteLocked !== undefined) sets.push(['invite_locked', data.inviteLocked]);
       const q = buildUpdate('crews', sets, data.id, { rawSets: ['updated_at = NOW()'] });
       await pool.query(q.text, q.values);
-      const result = await pool.query(`SELECT ${CREW_COLUMNS} FROM crews WHERE id = $1`, [data.id]);
-      return result.rows[0] || null;
+      return crews.getById(data.id);
     },
 
     async delete(crewId: string) {
@@ -249,24 +228,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
       const result = await pool.query(
         `
         SELECT
-          c.id,
-          c.festival_id AS "festivalId",
-          c.name,
-          c.created_by AS "createdBy",
-          c.invite_code AS "inviteCode",
-          c.invite_expires_at AS "inviteExpiresAt",
-          c.max_members AS "maxMembers",
-          c.reformed_from AS "reformedFrom",
-          c.home_base_location AS "homeBaseLocation",
-          c.home_base_time AS "homeBaseTime",
-          c.home_base_updated_at AS "homeBaseUpdatedAt",
-          c.photo_album_url AS "photoAlbumUrl",
-          c.totem_name AS "totemName",
-          c.totem_emoji AS "totemEmoji",
-          c.invite_locked AS "inviteLocked",
-          c.home_base_plan_b AS "homeBasePlanB",
-          c.created_at AS "createdAt",
-          c.updated_at AS "updatedAt",
+          ${CREW_COLUMNS_C},
           cm.role,
           cm.joined_at AS "joinedAt"
         FROM
@@ -286,24 +248,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
       const result = await pool.query(
         `
         SELECT
-          c.id,
-          c.festival_id AS "festivalId",
-          c.name,
-          c.created_by AS "createdBy",
-          c.invite_code AS "inviteCode",
-          c.invite_expires_at AS "inviteExpiresAt",
-          c.max_members AS "maxMembers",
-          c.reformed_from AS "reformedFrom",
-          c.home_base_location AS "homeBaseLocation",
-          c.home_base_time AS "homeBaseTime",
-          c.home_base_updated_at AS "homeBaseUpdatedAt",
-          c.photo_album_url AS "photoAlbumUrl",
-          c.totem_name AS "totemName",
-          c.totem_emoji AS "totemEmoji",
-          c.invite_locked AS "inviteLocked",
-          c.home_base_plan_b AS "homeBasePlanB",
-          c.created_at AS "createdAt",
-          c.updated_at AS "updatedAt",
+          ${CREW_COLUMNS_C},
           cm.role,
           cm.joined_at AS "joinedAt"
         FROM
@@ -325,8 +270,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
         "UPDATE crews SET invite_code = $1, invite_expires_at = COALESCE($3::timestamptz, NOW() + INTERVAL '7 days'), updated_at = NOW() WHERE id = $2",
         [newCode, crewId, expiresAt ?? null],
       );
-      const result = await pool.query(`SELECT ${CREW_COLUMNS} FROM crews WHERE id = $1`, [crewId]);
-      return result.rows[0] || null;
+      return crews.getById(crewId);
     },
 
     /**
@@ -625,8 +569,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
           [location || null, time || null, location ? planB || null : null, crewId],
         );
       }
-      const result = await pool.query(`SELECT ${CREW_COLUMNS} FROM crews WHERE id = $1`, [crewId]);
-      return result.rows[0] || null;
+      return crews.getById(crewId);
     },
 
     // M6 Crew Photo Wall (Phase 1): set/clear the crew's shared-album URL. Pass
@@ -638,8 +581,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
         photoAlbumUrl || null,
         crewId,
       ]);
-      const result = await pool.query(`SELECT ${CREW_COLUMNS} FROM crews WHERE id = $1`, [crewId]);
-      return result.rows[0] || null;
+      return crews.getById(crewId);
     },
 
     async deleteByFestival(festivalId: string) {

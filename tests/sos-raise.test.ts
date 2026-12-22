@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { coarse, createSosRaiser } from '../lib/sos-raise';
+import { coarse, coarsePosition, createSosRaiser } from '../lib/sos-raise';
 import { ioEmitter } from './_io-emitter';
 
 function setup(over: any = {}) {
@@ -38,6 +38,13 @@ const input = { crewId: 'c1', userId: 'raiser', username: 'Rae' };
 describe('coarse', () => {
   it('rounds to 4 decimals', () => {
     assert.equal(coarse(12.345678), 12.3457);
+  });
+});
+
+describe('coarsePosition', () => {
+  it('rounds the fix and drops every field that is not listed', () => {
+    const fix = { lat: 12.345678, lng: -81.123456, accuracy: 9, capturedAt: 't', heading: 180 };
+    assert.deepEqual(coarsePosition(fix), { lat: 12.3457, lng: -81.1235, accuracy: 9, capturedAt: 't' });
   });
 });
 

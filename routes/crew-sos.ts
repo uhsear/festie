@@ -20,7 +20,7 @@ import {
   clearSosSeen,
 } from '../lib/rate-limiting.js';
 import { sanitizeString } from '../lib/helpers/sanitize.js';
-import { coarse, createSosRaiser } from '../lib/sos-raise.js';
+import { coarsePosition, createSosRaiser } from '../lib/sos-raise.js';
 
 /**
  * Crew SOS (Live Location + SOS, safety-critical path).
@@ -66,18 +66,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
   const crewMember = crewMembership(deps);
 
   const router = Router({ mergeParams: true });
-  const sosRaiser = createSosRaiser(deps);
-
-  // Members the raiser blocked never learn about the SOS (owner decision 3). A failed
-  // lookup returns [] so the rest of the crew still gets every clear and ack.
-  async function raiserBlockedIds(crewId: string, raiserId: string): Promise<string[]> {
-    try {
-      return (await stores.moderation?.blockedIds(raiserId)) ?? [];
-    } catch (err: any) {
-      log.warn('sos block lookup failed, sending to the whole crew', { error: err?.message, crewId });
-      return [];
-    }
-  }
+  const { raise, raiserBlockedIds } = createSosRaiser(deps);
 
   // ── POST /:crewId/sos — raise an SOS ─────────────────────────────
   router.post(
@@ -126,16 +115,9 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         // the push body. Prevents RTL-override / zero-width spoofing on a
         // safety-critical surface.
         const message = sanitizeString(body.message, 280) || undefined;
-        const position = body.position
-          ? {
-              lat: coarse(body.position.lat),
-              lng: coarse(body.position.lng),
-              accuracy: body.position.accuracy,
-              capturedAt: body.position.capturedAt,
-            }
-          : undefined;
+        const position = body.position ? coarsePosition(body.position) : undefined;
 
-        const { activityId, raisedAt } = await sosRaiser.raise({ crewId, userId, username, message, position });
+        const { activityId, raisedAt } = await raise({ crewId, userId, username, message, position });
         return sendSuccess(res, { code: 'OK', activityId: activityId || null, raisedAt });
       } catch (err) {
         log.error('sos raise failed', { error: (err as Error).message, crewId: (req.validatedParams as any)?.crewId });
@@ -160,12 +142,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         const body = req.validatedBody as z.infer<typeof sosLocationSchema>;
         const crewId = sanitizeIdentifier(params.crewId);
         const userId = req.user.userId;
-        const position = {
-          lat: coarse(body.position.lat),
-          lng: coarse(body.position.lng),
-          accuracy: body.position.accuracy,
-          capturedAt: body.position.capturedAt,
-        };
+        const position = coarsePosition(body.position);
 
         // Redis unknown (down) fails open, as clear does: the raiser's own fix still reaches the crew.
         const updated = await updateSosPosition(redis, crewId, userId, position);

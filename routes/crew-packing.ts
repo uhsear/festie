@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { crewMembership } from '../lib/app-context/session';
+import { logCrewActivity } from '../lib/db/stores/activity';
 import { isCreatorOrOwner } from '../lib/helpers/creator-or-owner';
 import { MAX_CREW_LIST_ITEMS } from '../lib/helpers/crew-list-cap';
 import { randomUUID } from 'crypto';
@@ -83,11 +84,7 @@ export default function createCrewPackingRoutes(deps: RouteDeps) {
         });
 
         emitter.toCrew(crewId, 'crew:packing-created', { crewId, item });
-        const activity = { crewId, userId, type: 'packing-created', detail: item.label.slice(0, 100) };
-        await stores.activity
-          .log(activity)
-          .then((id: string) => emitter.crewActivityLogged({ crewId, item: { id, ...activity } }))
-          .catch((err: Error) => log.warn('packing-created activity log failed', { crewId, error: err.message }));
+        await logCrewActivity(deps, { crewId, userId, type: 'packing-created', detail: item.label.slice(0, 100) });
         return sendSuccess(res, { item });
       } catch (err) {
         log.error('create packing item error', { error: (err as NodeJS.ErrnoException).message });
@@ -135,16 +132,12 @@ export default function createCrewPackingRoutes(deps: RouteDeps) {
 
         const items = await stores.crewPacking.createMany(crewId, userId, kept);
         emitter.toCrew(crewId, 'crew:packing-created', { crewId, items });
-        const activity = {
+        await logCrewActivity(deps, {
           crewId,
           userId,
           type: 'packing-created',
           detail: `Added ${items.length} ${items.length === 1 ? 'item' : 'items'}`,
-        };
-        await stores.activity
-          .log(activity)
-          .then((id: string) => emitter.crewActivityLogged({ crewId, item: { id, ...activity } }))
-          .catch((err: Error) => log.warn('packing-created activity log failed', { crewId, error: err.message }));
+        });
         return sendSuccess(res, { items });
       } catch (err) {
         log.error('batch packing items error', { error: (err as NodeJS.ErrnoException).message });

@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
 import type { Params } from '../lib/types/app-context';
 
+import { logCrewActivity } from '../lib/db/stores/activity.js';
 import { simplifyDebts } from '../lib/db/stores/expenses.js';
 import { formatMoney, toCents } from '../lib/helpers/export-utils.js';
 import { appLink } from '../lib/notifications/links.js';
@@ -416,16 +417,12 @@ export default function createExpenseRoutes(deps: RouteDeps) {
           createdBy: req.user.userId,
         });
         const money = formatMoney(toCents(amount), currency);
-        const settled = {
+        void logCrewActivity(deps, {
           crewId,
           userId: req.user.userId,
           type: 'expense-settled',
           detail: `${money} to ${nameOf(members, toUserId)}`,
-        };
-        stores.activity
-          .log(settled)
-          .then((id: string) => emitter.crewActivityLogged({ crewId, item: { id, ...settled } }))
-          .catch((err: Error) => log.warn('settlement activity log failed', { error: err.message }));
+        });
         emitter.crewExpenseAdded({ crewId, expense: settlement });
         pushMoney(
           toUserId,

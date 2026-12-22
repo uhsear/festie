@@ -477,6 +477,21 @@ describe('crew notifier: digest flush reads', () => {
     assert.equal(calls.blockedIds, 20);
     assert.ok(!(send.mock.calls as any[]).some((c) => c.arguments[0].userId === 'u5'));
   });
+
+  it('reads prefs once for an instant meeting-point push, in member order', async () => {
+    const { notifier, send, calls } = build({ prefs: { u3: { crewMeetingPoints: 0 } } });
+    await notifier.now({
+      crewId: 'c1',
+      actorId: 'u0',
+      kind: 'meeting-point',
+      key: 'mp:1',
+      text: 'Maya set a meeting point: Gate',
+      userIds: ['u4', 'u3', 'u2', 'u0'],
+    });
+    assert.equal(calls.getMany, 1);
+    assert.equal(calls.get, 0);
+    assert.deepEqual((send.mock.calls as any[]).map((c) => c.arguments[0].userId), ['u2', 'u4']);
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -10,6 +10,7 @@
 import { Router } from 'express';
 import { crewMembership } from '../lib/app-context/session';
 import { MAX_OPEN_POLLS_PER_CREW } from '../lib/constants';
+import { logCrewActivity } from '../lib/db/stores/activity';
 import { createPollCloser } from '../lib/poll-close';
 import { truncate } from '../lib/notifications/payload';
 import { isCreatorOrOwner } from '../lib/helpers/creator-or-owner';
@@ -105,11 +106,7 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
           options: poll.options,
           createdBy: userId,
         });
-        const activity = { crewId, userId, type: 'poll-created', detail: poll.question.slice(0, 100) };
-        await stores.activity
-          .log(activity)
-          .then((id: string) => emitter.crewActivityLogged({ crewId, item: { id, ...activity } }))
-          .catch((err: Error) => log.warn('poll-created activity log failed', { crewId, error: err.message }));
+        await logCrewActivity(deps, { crewId, userId, type: 'poll-created', detail: poll.question.slice(0, 100) });
         crewNotify?.queue({ crewId, actorId: userId, kind: 'poll', text: 'New poll: ' + truncate(poll.question, 80) });
         return sendSuccess(res, { poll });
       } catch (err) {
