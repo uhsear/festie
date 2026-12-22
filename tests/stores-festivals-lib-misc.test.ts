@@ -501,7 +501,7 @@ describe('lib/shutdown.js — additional coverage', async () => {
       const deps = {
         server: { listening: false, close: mock.fn() },
         io: {
-          engine: { clientsCount: 0, close: mock.fn((cb: () => void) => cb()) },
+          engine: { clientsCount: 0, close: mock.fn() },
           emit: mock.fn(),
           of: () => ({ sockets: new Map() }),
         },

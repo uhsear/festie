@@ -606,7 +606,7 @@ describe('lib/shutdown.js', () => {
       deps = {
         server: { listening: true, close: mock.fn() },
         io: {
-          engine: { clientsCount: 0, close: mock.fn((cb) => cb()) },
+          engine: { clientsCount: 0, close: mock.fn() },
           emit: mock.fn(),
           of: () => ({ sockets: new Map() }),
         },
@@ -732,6 +732,21 @@ describe('lib/shutdown.js', () => {
       const close = createCloseHandler(deps);
       await close();
       assert.equal(deps.clearPresenceTimers.mock.calls.length, 1);
+    });
+
+    it('clears the presence timers that disconnecting sockets start', async () => {
+      const order: string[] = [];
+      deps.clearPresenceTimers = () => order.push('clear');
+      deps.io.of = () => ({ sockets: new Map([['s1', { disconnect: () => order.push('disconnect') }]]) });
+      await createCloseHandler(deps)();
+      assert.deepEqual(order, ['disconnect', 'clear']);
+    });
+
+    it('closes the engine without a fixed wait', async () => {
+      const start = Date.now();
+      await createCloseHandler(deps)();
+      assert.equal(deps.io.engine.close.mock.calls.length, 1);
+      assert.ok(Date.now() - start < 1000, `close took ${Date.now() - start} ms`);
     });
 
     it('stops reminder scheduler if present', async () => {

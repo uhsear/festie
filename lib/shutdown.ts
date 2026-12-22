@@ -27,7 +27,6 @@ function createCloseHandler({
       totalRequests: state.metrics.totalRequests,
     });
 
-    clearPresenceTimers();
     for (const timer of state.timers) clearInterval(timer);
     if (state.reminderScheduler) {
       try {
@@ -80,15 +79,7 @@ function createCloseHandler({
     }
 
     // Close Socket.IO engine transports
-    if (io.engine) {
-      await new Promise<void>((resolve) => {
-        const timeout = setTimeout(resolve, 2000);
-        io.engine.close(() => {
-          clearTimeout(timeout);
-          resolve();
-        });
-      });
-    }
+    if (io.engine) io.engine.close();
 
     // Wait for in-flight requests to complete (with timeout)
     const shutdownStart = Date.now();
@@ -127,6 +118,8 @@ function createCloseHandler({
         log.warn('shutdown: reengagement queue close failed', { error: err.message });
       }
     }
+    // Each disconnected socket starts a presence timer that reads Redis and the pool, so clear them last.
+    clearPresenceTimers();
     await pool.end();
     try {
       await avatarPool.terminate();
