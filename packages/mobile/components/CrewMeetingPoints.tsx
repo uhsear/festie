@@ -118,8 +118,10 @@ export default function CrewMeetingPoints({
   const updateMeetingPoint = useCrewStore((s) => s.updateMeetingPoint);
   const deleteMeetingPoint = useCrewStore((s) => s.deleteMeetingPoint);
   const setMeetingPointComing = useCrewStore((s) => s.setMeetingPointComing);
-  // A solo crew's invite card already holds the Find tab's one filled button.
-  const soloCrew = useCrewStore((s) => (s.crewMembers.length || (s.activeCrew?.members?.length ?? 0)) <= 1);
+  // The invite card of a solo crew already holds the Find tab's one filled button.
+  const inviteCardShown = useCrewStore(
+    (s) => (s.crewMembers.length || (s.activeCrew?.members?.length ?? 0)) <= 1 && !!s.activeCrew?.inviteCode
+  );
 
   const { hiddenIds, remove } = useUndoableRemove(
     (id) => deleteMeetingPoint(crewId, id),
@@ -800,7 +802,7 @@ export default function CrewMeetingPoints({
         </View>
       ) : formOnly ? null : (
         <Button
-          variant={soloCrew ? 'secondary' : 'primary'}
+          variant={inviteCardShown ? 'secondary' : 'primary'}
           icon="add"
           label="Add meeting point"
           onPress={() => setShowForm(true)}
