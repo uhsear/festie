@@ -1298,13 +1298,17 @@ export default function OfflineMap({
   }, [phase, docGen, boundsKey]);
 
   // The page opens at docCenter, so bring a lone far stage into view here instead of by a reload.
-  const loneStage = loneStageOffScreen(camera, docCenter, hasStages);
-  const loneStageLat = loneStage?.latitude;
-  const loneStageLng = loneStage?.longitude;
+  // Only a stage with new coordinates counts: removing any other pin can also leave one stage on its
+  // own, and a flight then would throw away the user's view or a framed SOS.
+  const seenStagesRef = useRef({ docGen, coords: [] as string[] });
   useEffect(() => {
-    if (phase !== 'map' || loneStageLat === undefined || loneStageLng === undefined) return;
-    flyTo(loneStageLng, loneStageLat, 15);
-  }, [phase, docGen, loneStageLat, loneStageLng, flyTo]);
+    if (phase !== 'map') return;
+    const seen = seenStagesRef.current.docGen === docGen ? seenStagesRef.current.coords : [];
+    const coords = stagePins.map((s) => `${s.latitude},${s.longitude}`);
+    seenStagesRef.current = { docGen, coords };
+    const loneStage = loneStageOffScreen(camera, docCenter, hasStages);
+    if (loneStage && coords.some((c) => !seen.includes(c))) flyTo(loneStage.longitude, loneStage.latitude, 15);
+  }, [phase, docGen, camera, docCenter, stagePins, hasStages, flyTo]);
 
   // Push the authoring mode into the WebView whenever it (or the map phase)
   // changes (Phase D / 4A / 4B). The mode is whitelisted by buildSetAuthoringScript
