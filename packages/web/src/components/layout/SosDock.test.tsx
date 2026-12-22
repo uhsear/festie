@@ -83,7 +83,9 @@ describe('SosDock', () => {
     const button = readFileSync(resolve(process.cwd(), 'src/components/crew/SosRaiseButton.tsx'), 'utf8');
     const pages = readFileSync(resolve(process.cwd(), 'src/styles/pages.css'), 'utf8');
     const gap = /const DOCK_GAP = (\d+);/.exec(dock)![1];
-    expect(dock).toContain(`+var(--sticky-bar-h,0px)+${gap}px+env(safe-area-inset-bottom,0px))]`);
+    expect(dock).toContain(`bottom-[calc(var(--bottom-nav-h,0px)+${gap}px+env(safe-area-inset-bottom,0px))]`);
+    // The docked Save bar is inside the page area, which already ends above the band: counting it again leaves a gap.
+    expect(dock).not.toContain('--sticky-bar-h');
     expect(dock).toContain('const DOCK_H = `${64 + 2 * DOCK_GAP}px`;');
     expect(button).toContain('h-16 w-16');
     expect(pages).toMatch(/\n\.main-content \{[^}]*margin-bottom: var\(--sos-band-h, 0px\);/);

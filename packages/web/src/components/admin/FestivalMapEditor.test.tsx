@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 const get = vi.fn();
 const put = vi.fn();
@@ -166,6 +166,51 @@ describe('FestivalMapEditor', () => {
     fireEvent.click(screen.getByText('Save map'));
     expect(put).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith('Finish or cancel the zone you are drawing, then save the map.', 'error');
+  });
+
+  it.each(['Venue coordinates', 'Main coordinates'])('does not save or leave around text in %s that was never applied', async (label) => {
+    const onClose = vi.fn();
+    await renderEditor({ onClose });
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '28.5, -81.3' } });
+    fireEvent.click(screen.getByText('Save map'));
+    expect(put).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^You typed coordinates/), 'error');
+    fireEvent.click(screen.getByText('Back'));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+  });
+
+  it.each([2, 4])('does not save around %i site-plan corners that were never applied, and lets the admin go back to them', async (count) => {
+    await renderEditor();
+    fireEvent.change(screen.getByLabelText('Site-plan image URL'), { target: { value: 'https://example.com/plan.png' } });
+    fireEvent.click(screen.getByText('Set corners'));
+    const map = await screen.findByText('stub map');
+    for (let i = 0; i < count; i++) fireEvent.click(map);
+    // Another tool takes over the map, and the image link is cleared: the corners are still waiting.
+    fireEvent.click(screen.getByRole('button', { name: 'Set Main location' }));
+    fireEvent.change(screen.getByLabelText('Site-plan image URL'), { target: { value: '' } });
+    fireEvent.click(screen.getByText('Save map'));
+    expect(put).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/site-plan corners/), 'error');
+    fireEvent.click(screen.getByText('Set corners'));
+    expect(screen.getByText(`${count}/4 corners`)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]!);
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+  });
+
+  it('reports a save to its parent, and not a failed one', async () => {
+    const onSaved = vi.fn();
+    await renderEditor({ onSaved });
+    put.mockRejectedValueOnce(new Error('down'));
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect((screen.getByText('Save map') as HTMLButtonElement).disabled).toBe(false));
+    expect(onSaved).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
   });
 
   it('refuses a site-plan image over 10 MB without uploading', async () => {

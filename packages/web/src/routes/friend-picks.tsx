@@ -358,9 +358,10 @@ function FriendPicksInner() {
         </section>
       )}
 
-      {/* Last child of the page wrapper so its containing block spans the whole list and it stays pinned. */}
+      {/* Last child of the page wrapper so its containing block spans the whole list and it stays pinned.
+          -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. */}
       {canTick && addableCount > 0 && (
-        <div className="sticky bottom-0 z-10 -mx-10 border-t border-border-subtle bg-bg-primary px-10 py-3 sm:-mx-4 sm:px-4">
+        <div className="sticky -bottom-4 z-10 -mx-10 border-t border-border-subtle bg-bg-primary px-10 py-3 sm:-mx-4 sm:px-4">
           <Button type="button" variant="primary" size="sm" disabled={busy || plan.total === 0} onClick={handleAdd}>
             {plan.total === 0 ? 'Tick sets to add' : COPY.picks.addCount(plan.total)}
           </Button>

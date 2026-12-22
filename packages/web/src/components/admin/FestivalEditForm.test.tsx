@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import type { Artist } from '@festie/shared/types';
 import FestivalEditForm from './FestivalEditForm';
 
 // The release panel loads its own data; null renders nothing here.
 vi.mock('@festie/shared/services/timeReleases', () => ({ timeReleaseApi: { panel: vi.fn().mockResolvedValue(null), send: vi.fn() } }));
+const matchArtists = vi.hoisted(() => vi.fn());
+vi.mock('@festie/shared/services', async (orig) => ({ ...(await orig<typeof import('@festie/shared/services')>()), matchArtists }));
 const toast = vi.fn();
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError: vi.fn() }) }));
 
@@ -294,6 +296,30 @@ describe('FestivalEditForm removals', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove stage Tent' }));
     expect(setFormData).not.toHaveBeenCalled();
     expect(within(screen.getByRole('dialog')).getByText('Remove Tent?')).toBeInTheDocument();
+  });
+
+  it('keeps what was typed while the announced names were being matched', async () => {
+    let answer!: (found: unknown[]) => void;
+    matchArtists.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    function Harness() {
+      const [formData, setFormData] = useState<Record<string, unknown>>({ name: 'Fest', days: [], lineup: [] });
+      return (
+        <>
+          <FestivalEditForm {...baseProps} formData={formData as never} setFormData={setFormData as never} />
+          <output data-testid="form">{JSON.stringify(formData)}</output>
+        </>
+      );
+    }
+    render(<Harness />);
+    const form = () => JSON.parse(screen.getByTestId('form').textContent!);
+    fireEvent.click(screen.getByRole('button', { name: 'Paste names' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('Names'), { target: { value: 'Kai' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
+    fireEvent.change(screen.getByLabelText('Festival name'), { target: { value: 'Fest 2027' } });
+    answer([{ name: 'Kai', outcome: 'linked', candidates: [{ id: 'art-kai', name: 'Kai', label: '', photo: null, platforms: [], lastFestival: null }] }]);
+    await waitFor(() => expect(form().lineup[0].artists[0].id).toBe('art-kai'));
+    expect(form().name).toBe('Fest 2027');
   });
 
   it('focuses the Artist input of a newly added set', () => {

@@ -37,6 +37,8 @@ import { downloadText, inputClass, primaryButton, secondaryButton, slug } from '
 interface LineupImportProps {
   festivalId: string;
   festivalName: string;
+  /** An import was committed or undone, so any copy of the festival the parent holds is old. */
+  onSaved?: () => void;
   onDone?: () => void;
   /** `manage` runs the import through the organizer API and leaves out the admin-only panels. */
   scope?: FestivalScope;
@@ -63,7 +65,7 @@ const TOO_BIG = 'This is larger than 200 KB. Split it and import it in parts.';
  * The server plans every check; the admin approves the plan, then commits the
  * same rows.
  */
-export default function LineupImport({ festivalId, festivalName, onDone, scope = 'admin', canAnnounce = false }: LineupImportProps) {
+export default function LineupImport({ festivalId, festivalName, onSaved, onDone, scope = 'admin', canAnnounce = false }: LineupImportProps) {
   const [step, setStep] = useState<Step>('source');
   const [text, setText] = useState('');
   const [table, setTable] = useState<string[][]>([]);
@@ -238,6 +240,7 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
         setResult(res.result);
         setStep('result');
         setHistoryKey((k) => k + 1);
+        onSaved?.();
       } else {
         setPlan(res.plan);
         setStep('preview');
@@ -518,7 +521,8 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
             </ul>
           </details>
         )}
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-3">
+        {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. */}
+        <div className="sticky -bottom-4 z-10 flex flex-wrap items-center gap-3 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-3">
           <button type="button" className={secondaryButton} onClick={() => setStep(listMode ? 'source' : 'map')}>
             Back
           </button>
@@ -582,6 +586,7 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
         festivalId={festivalId}
         festivalName={festivalName}
         refreshKey={historyKey}
+        onUndone={onSaved}
         releases={releases}
         scope={scope}
         canAnnounce={canAnnounce}

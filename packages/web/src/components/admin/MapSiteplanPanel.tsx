@@ -117,7 +117,8 @@ export default function MapSiteplanPanel({
       <button
         type="button"
         onClick={onStartCorners}
-        disabled={!isHttpsUrl(siteplanUrl)}
+        // Waiting corners block Save, so the way back to their Cancel button stays open without a valid link.
+        disabled={!isHttpsUrl(siteplanUrl) && draftCorners.length === 0}
         className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-aqua/20 text-accent-aqua border border-transparent hover:bg-accent-aqua/30 disabled:opacity-50"
       >
         {committedSiteplan ? 'Re-place corners' : 'Set corners'}
