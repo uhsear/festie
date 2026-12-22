@@ -22,7 +22,6 @@ import {
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { orgStatusLabel, pluralize } from '@festie/shared/utils';
-import AppPressable from '../../components/AppPressable';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
