@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as Sentry from '@sentry/react';
-import RouteErrorBoundary, { RenderErrorBoundary, withContextMessage } from './RouteErrorBoundary';
+import RouteErrorBoundary, { RenderErrorBoundary } from './RouteErrorBoundary';
 
 // --- Mocks ---
 
@@ -213,38 +213,6 @@ describe('RouteErrorBoundary', () => {
     const error = makeApiError('Internal Server Error', 503);
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
-  });
-
-  // ── Context message ──────────────────────────────────────────────────
-
-  it('renders optional contextMessage', () => {
-    const error = new Error('Crash');
-    render(<RouteErrorBoundary error={error} reset={vi.fn()} contextMessage="Could not load your crew." />);
-    expect(screen.getByText('Could not load your crew.')).toBeInTheDocument();
-  });
-
-  it('keeps contextMessage inside the one sentence block', () => {
-    const error = new Error('Crash');
-    const { container } = render(<RouteErrorBoundary error={error} reset={vi.fn()} contextMessage="Could not load your crew." />);
-    expect(container.querySelectorAll('p')).toHaveLength(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// withContextMessage factory
-// ---------------------------------------------------------------------------
-
-describe('withContextMessage', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  it('returns a component that renders with context message', () => {
-    const ContextualBoundary = withContextMessage('Try switching festivals.');
-    const error = new Error('Boom');
-    render(<ContextualBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByText('Try switching festivals.')).toBeInTheDocument();
-    expect(screen.getByText('Something broke')).toBeInTheDocument();
   });
 });
 

@@ -22,18 +22,15 @@ interface RouteErrorBoundaryProps {
   /** `unknown`: newer router versions type a route error that way. */
   error: unknown;
   reset: () => void;
-  /** Optional per-route message shown below the default description. */
-  contextMessage?: string;
 }
 
 /**
  * Contextual error fallback for TanStack Router's `errorComponent` prop.
  *
  * Classifies the error (network / 404 / 5xx / generic) and shows the shared
- * ErrorState: mark, heading, one sentence and one action. Routes can pass an
- * optional `contextMessage`, shown inside the same sentence block.
+ * ErrorState: mark, heading, one sentence and one action.
  */
-export default function RouteErrorBoundary({ error, reset, contextMessage }: RouteErrorBoundaryProps) {
+export default function RouteErrorBoundary({ error, reset }: RouteErrorBoundaryProps) {
   const navigate = useNavigate();
   const { kind, heading, description } = describeError(error);
 
@@ -51,33 +48,11 @@ export default function RouteErrorBoundary({ error, reset, contextMessage }: Rou
   return (
     <ErrorState
       heading={heading}
-      description={
-        <>
-          {description}
-          {contextMessage && <span className="block mt-1 italic">{contextMessage}</span>}
-        </>
-      }
+      description={description}
       action={action}
       headingLevel={1}
     />
   );
-}
-
-/**
- * Factory that returns an `errorComponent` with a baked-in context message.
- * Use in individual route definitions:
- *
- * ```ts
- * const crewRoute = new Route({
- *   errorComponent: withContextMessage('Could not load your crew.'),
- *   ...
- * });
- * ```
- */
-export function withContextMessage(contextMessage: string): (props: { error: unknown; reset: () => void }) => ReactNode {
-  return function ContextualErrorBoundary({ error, reset }) {
-    return <RouteErrorBoundary error={error} reset={reset} contextMessage={contextMessage} />;
-  };
 }
 
 /**
