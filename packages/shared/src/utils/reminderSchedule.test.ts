@@ -160,6 +160,14 @@ describe('effectiveReminders', () => {
     expect(effectiveReminders({ a: 5 }, picks, 15)).toEqual({ a: 5, b: 15 });
   });
 
+  it('applies a 0-minute lead', () => {
+    expect(effectiveReminders({ c: 45 }, { a: 'must' }, 0)).toEqual({ c: 45, a: 0 });
+  });
+
+  it('returns an empty map with no reminders and no picks', () => {
+    expect(effectiveReminders({}, {}, 30)).toEqual({});
+  });
+
   it('is a no-op with a null lead', () => {
     const reminders = { c: 10 };
     expect(effectiveReminders(reminders, picks, null)).toBe(reminders);

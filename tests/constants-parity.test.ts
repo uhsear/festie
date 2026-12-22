@@ -15,9 +15,7 @@ import {
 // (the root backend only bundles shared leaf modules by relative path). This test is the drift guard for that mirror —
 // imported by relative path since tsx resolves workspace TS source directly.
 import { MAX_SHARE_WINDOW_MS, POSITION_TTL_MS } from '../lib/live-location-cache.js';
-import { mergeMustSeeLeads } from '../lib/reminder-scheduler.js';
 import * as shared from '../packages/shared/src/constants/config.js';
-import { effectiveReminders } from '../packages/shared/src/utils/reminderSchedule.js';
 import { toCents as sharedToCents } from '../packages/shared/src/utils/money.js';
 import { toCents } from '../lib/helpers/export-utils.js';
 
@@ -61,23 +59,5 @@ describe('root ↔ @festie/shared constant parity', () => {
   it('live-location TTLs are read from shared', () => {
     assert.equal(POSITION_TTL_MS, shared.LIVE_LOCATION.STALE_MS);
     assert.equal(MAX_SHARE_WINDOW_MS, shared.LIVE_SHARE_MAX_MS);
-  });
-
-  it('reminder lead merge matches shared effectiveReminders', () => {
-    const cases: Array<[Record<string, number>, string[], number | null]> = [
-      [{}, ['a', 'b'], 15],
-      [{ a: 5 }, ['a', 'b'], 15],
-      [{ c: 45 }, ['a'], 0],
-      [{ a: 5 }, ['a'], null],
-      [{}, [], 30],
-    ];
-    for (const [reminders, mustIds, lead] of cases) {
-      const picks = Object.fromEntries(mustIds.map((id) => [id, 'must' as const]));
-      assert.deepStrictEqual(
-        mergeMustSeeLeads(reminders, mustIds, lead),
-        effectiveReminders(reminders, picks, lead),
-        JSON.stringify({ reminders, mustIds, lead }),
-      );
-    }
   });
 });

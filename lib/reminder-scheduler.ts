@@ -17,6 +17,7 @@ import { isLeader } from './process-role.js';
 import { appLink } from './notifications/links.js';
 import { formatClock12 } from './time-zone.js';
 import { resolveFestivalTimeZone } from '../packages/shared/src/utils/festivalTime';
+import { effectiveReminders } from '../packages/shared/src/utils/reminderSchedule';
 import { getSetTimeBounds } from '../packages/shared/src/utils/setStatus';
 
 // Sends in flight at once. Each is a few short queries plus the provider call, so this stays at PG_POOL_MAX (20).
@@ -39,20 +40,6 @@ function isTransientConnectError(err: any): boolean {
 // A second tick would write the row again, so these count as delivered.
 const INBOX_ONLY_REASONS = new Set(['no_tokens', 'firebase_not_configured', 'dnd_active']);
 
-// Must picks get the user's default lead; an explicit per-set reminder wins.
-// Mirrors effectiveReminders in packages/shared/src/utils/reminderSchedule.ts
-// (guarded by tests/constants-parity.test.ts); keep the two in sync.
-function mergeMustSeeLeads(
-  reminders: Record<string, number>,
-  mustSetIds: string[],
-  mustSeeLead: number | null | undefined,
-): Record<string, number> {
-  if (mustSeeLead == null) return reminders;
-  const mustSeeMap: Record<string, number> = {};
-  for (const id of mustSetIds) mustSeeMap[id] = mustSeeLead;
-  return { ...mustSeeMap, ...reminders };
-}
-
 // Mirrors reminderTitle in packages/mobile/hooks/useLocalReminders.ts (the server does not import
 // from packages/mobile); tests/reminder-title-parity.test.ts guards drift.
 function reminderPushTitle(artistName: string, minutesBefore: number): string {
@@ -60,7 +47,7 @@ function reminderPushTitle(artistName: string, minutesBefore: number): string {
   return `${artistName} in ${minutesBefore === 60 ? '1 hour' : `${minutesBefore} min`}`;
 }
 
-function createReminderScheduler({ pool, stores, notificationService, log, config }: any) {
+function createReminderScheduler({ pool, notificationService, log, config }: any) {
   // ── Leader election (PM2 cluster) ──────────────────────────────────────────
   // PM2 sets NODE_APP_INSTANCE to '0'..'3' in cluster mode. Only instance 0
   // runs the scheduler; other workers return a no-op start/stop so the tick
@@ -151,25 +138,18 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
       }
     }
 
-    for (const [setId, minutesBefore] of Object.entries(mergeMustSeeLeads(reminders, mustSetIds, profile.mustSeeLead))) {
+    // The query loads only the must picks, so the picks map holds nothing else.
+    const mustPicks = Object.fromEntries(mustSetIds.map((id) => [id, 'must' as const]));
+    for (const [setId, minutesBefore] of Object.entries(effectiveReminders(reminders, mustPicks, profile.mustSeeLead))) {
       const setInfo = setLookup.get(setId);
       if (!setInfo) continue;
 
-      const fireAt = setInfo.startMs - (minutesBefore as number) * 60_000;
+      const fireAt = setInfo.startMs - minutesBefore * 60_000;
       if (fireAt < from || fireAt > now + config.REMINDER_FIRE_WINDOW_MS) continue;
 
       // Dedup check
       const dedupKey = `${profile.userId}:${setId}`;
       if (_firedCache.has(dedupKey)) continue;
-
-      // Check notification preferences
-      try {
-        const prefs = await stores.notificationPrefs.get(profile.userId);
-        if (prefs && prefs.setReminders === false) continue;
-        // Quiet hours are not checked here: send() writes a silent inbox row and holds the push.
-      } catch {
-        // If pref lookup fails, send anyway
-      }
 
       // Fire FCM
       try {
@@ -241,7 +221,36 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
       _cleanDedupCache();
 
       for (const festival of festivals) {
-        // 2. Load days, stages, and sets from normalized tables
+        // 2. Query profiles with active reminders for this festival
+        const { rows } = await pool.query(
+          `
+          SELECT
+            fp.id,
+            fp.user_id AS "userId",
+            fp.reminders_json AS "remindersJson",
+            fp.picks_json AS "picksJson",
+            np.set_reminders AS "setReminders",
+            np.must_see_reminder_minutes AS "mustSeeLead",
+            CASE WHEN np.must_see_reminder_minutes IS NULL THEN '[]'::jsonb ELSE
+              COALESCE((SELECT jsonb_agg(p.set_id) FROM festival_profile_picks p
+                        WHERE p.profile_id = fp.id AND p.priority = 'must'), '[]'::jsonb)
+            END AS "mustSetIds"
+          FROM
+            festival_profiles fp
+            LEFT JOIN notification_preferences np ON np.user_id = fp.user_id
+          WHERE
+            fp.festival_id = $1
+            AND fp.deleted_at IS NULL
+            AND ((fp.reminders_json IS NOT NULL AND fp.reminders_json != '{}'::jsonb)
+                 OR np.must_see_reminder_minutes IS NOT NULL)
+        `,
+          [festival.id],
+        );
+        // set_reminders is an INTEGER; a user with no preference row reads as null and stays opted in.
+        const profiles = rows.filter((p: any) => p.setReminders !== 0);
+        if (profiles.length === 0) continue;
+
+        // 3. Load days, stages, and sets from normalized tables
         const [daysResult, stagesResult, setsResult] = await Promise.all([
           pool.query('SELECT day_index, label, date FROM festival_days WHERE festival_id = $1', [festival.id]),
           pool.query('SELECT id, name FROM festival_stages WHERE festival_id = $1', [festival.id]),
@@ -276,31 +285,6 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
           });
         }
         if (setLookup.size === 0) continue;
-
-        // 3. Query profiles with active reminders for this festival
-        const { rows: profiles } = await pool.query(
-          `
-          SELECT
-            fp.id,
-            fp.user_id AS "userId",
-            fp.reminders_json AS "remindersJson",
-            fp.picks_json AS "picksJson",
-            np.must_see_reminder_minutes AS "mustSeeLead",
-            CASE WHEN np.must_see_reminder_minutes IS NULL THEN '[]'::jsonb ELSE
-              COALESCE((SELECT jsonb_agg(p.set_id) FROM festival_profile_picks p
-                        WHERE p.profile_id = fp.id AND p.priority = 'must'), '[]'::jsonb)
-            END AS "mustSetIds"
-          FROM
-            festival_profiles fp
-            LEFT JOIN notification_preferences np ON np.user_id = fp.user_id
-          WHERE
-            fp.festival_id = $1
-            AND fp.deleted_at IS NULL
-            AND ((fp.reminders_json IS NOT NULL AND fp.reminders_json != '{}'::jsonb)
-                 OR np.must_see_reminder_minutes IS NOT NULL)
-        `,
-          [festival.id],
-        );
 
         const deps = { notify: notificationService.send.bind(notificationService), logger: log, from };
         // Bounded parallel: one slow FCM send must not push later reminders past their window.
@@ -350,4 +334,4 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
   return { start, stop, tick, _timer: () => _timer };
 }
 
-export { createReminderScheduler, mergeMustSeeLeads, reminderPushTitle };
+export { createReminderScheduler, reminderPushTitle };

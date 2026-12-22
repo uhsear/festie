@@ -9,10 +9,6 @@ function makeDeps(overrides: any = {}) {
       query: mock.fn(async () => ({ rows: [] })),
       ...overrides.pool,
     },
-    stores: {
-      notificationPrefs: { get: mock.fn(async () => null) },
-      ...overrides.stores,
-    },
     notificationService: {
       send: mock.fn(async () => ({ sent: 1 })),
       ...overrides.notificationService,
@@ -90,7 +86,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     const setStartMs = now + 15 * 60000 + 60000; // 16 min from now (fireAt ≈ now+60s, within 65s window even with HH:MM truncation)
 
     const notifyFn = mock.fn(async () => ({ sent: 1 }));
-    const prefsFn = mock.fn(async () => null);
 
     // computeSetStartMs parses `${date}T${HH:MM}:00` as LOCAL time.
     // Use local date and local hours/minutes consistently so the computed
@@ -141,9 +136,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
 
     const deps = makeDeps({
       pool: { query: queryFn },
-      stores: {
-        notificationPrefs: { get: prefsFn },
-      },
       notificationService: { send: notifyFn },
     });
 
@@ -164,7 +156,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     const setStartMs = now + 15 * 60000 + 60000; // 16 min from now (fireAt ≈ now+60s, within 65s window even with HH:MM truncation)
 
     const notifyFn = mock.fn(async () => ({ sent: 0, localCovered: 1 }));
-    const prefsFn = mock.fn(async () => null);
 
     // computeSetStartMs parses `${date}T${HH:MM}:00` as LOCAL time.
     // Use local date and local hours/minutes consistently so the computed
@@ -215,9 +206,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
 
     const deps = makeDeps({
       pool: { query: queryFn },
-      stores: {
-        notificationPrefs: { get: prefsFn },
-      },
       notificationService: { send: notifyFn },
     });
 
@@ -232,7 +220,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     const setStartMs = now + 15 * 60000 + 60000; // 16 min from now (fireAt ≈ now+60s, within 65s window even with HH:MM truncation)
 
     const notifyFn = mock.fn(async () => ({ sent: 0, reason: 'no_tokens' }));
-    const prefsFn = mock.fn(async () => null);
 
     // computeSetStartMs parses `${date}T${HH:MM}:00` as LOCAL time.
     // Use local date and local hours/minutes consistently so the computed
@@ -283,9 +270,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
 
     const deps = makeDeps({
       pool: { query: queryFn },
-      stores: {
-        notificationPrefs: { get: prefsFn },
-      },
       notificationService: { send: notifyFn },
     });
 
@@ -383,7 +367,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     const setStartMs = now + 15 * 60000 + 60000; // 16 min from now (fireAt ≈ now+60s, within 65s window)
 
     const notifyFn = mock.fn(async () => ({ sent: 0, localCovered: 0, staleRemoved: 0 }));
-    const prefsFn = mock.fn(async () => null);
 
     // A start before 06:00 belongs to the previous logical day, so date the day row
     // on that day; otherwise the scheduler rolls the start 24 hours forward.
@@ -428,9 +411,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
 
     const deps = makeDeps({
       pool: { query: queryFn },
-      stores: {
-        notificationPrefs: { get: prefsFn },
-      },
       notificationService: { send: notifyFn },
     });
 
@@ -490,48 +470,67 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     });
   });
 
-  it('skips profiles with setReminders disabled', async () => {
-    const now = Date.now();
-    const setStartMs = now + 15 * 60000;
+  describe('set_reminders opt-out', () => {
+    // Reminders are due when the set starts 16 minutes from now (see the first test in this file).
+    function setup(setReminders: number | null, notifyResult: any = { sent: 1 }) {
+      const setStartMs = Date.now() + 16 * 60000;
+      const startClock = new Date(setStartMs);
+      const setDate = new Date(startClock.getHours() < 6 ? setStartMs - 86_400_000 : setStartMs);
+      const dateStr = `${setDate.getFullYear()}-${String(setDate.getMonth() + 1).padStart(2, '0')}-${String(setDate.getDate()).padStart(2, '0')}`;
+      const startTime = `${String(startClock.getHours()).padStart(2, '0')}:${String(startClock.getMinutes()).padStart(2, '0')}`;
+      const queryFn = mock.fn(async (sql: string) => {
+        if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'D1', date: dateStr }] };
+        if (sql.includes('festival_stages')) return { rows: [{ id: 's1', name: 'S' }] };
+        if (sql.includes('festival_sets')) {
+          return { rows: [{ id: 'set-1', day_index: 0, artist: 'A', artists: null, stage_id: 's1', startTime, endTime: '23:00' }] };
+        }
+        if (sql.includes('festival_profiles')) {
+          return { rows: [{ id: 'fp-1', userId: 'u1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}', setReminders }] };
+        }
+        if (sql.includes('festivals')) return { rows: [{ id: 'f1', name: 'F' }] };
+        return { rows: [] };
+      });
+      const notifyFn = mock.fn(async () => notifyResult);
+      const warn = mock.fn();
+      const scheduler = createReminderScheduler(
+        makeDeps({
+          pool: { query: queryFn },
+          notificationService: { send: notifyFn },
+          log: { info() {}, warn, error() {}, debug() {} },
+        }),
+      );
+      return { scheduler, notifyFn, warn, queryFn };
+    }
 
-    const notifyFn = mock.fn(async () => ({ sent: 1 }));
-    const prefsFn = mock.fn(async () => ({ setReminders: false }));
-
-    const queryFn = mock.fn(async (sql: string) => {
-      if (sql.includes('festivals')) return { rows: [{ id: 'f1', name: 'F' }] };
-      if (sql.includes('festival_days')) {
-        const dateStr = new Date(setStartMs).toISOString().slice(0, 10);
-        return { rows: [{ day_index: 0, label: 'D1', date: dateStr }] };
-      }
-      if (sql.includes('festival_stages')) return { rows: [{ id: 's1', name: 'S' }] };
-      if (sql.includes('festival_sets')) {
-        const h = new Date(setStartMs).getHours();
-        const m = new Date(setStartMs).getMinutes();
-        return {
-          rows: [{
-            id: 'set-1', day_index: 0, artist: 'A', artists: null, stage_id: 's1',
-            startTime: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, endTime: '23:00',
-          }],
-        };
-      }
-      if (sql.includes('festival_profiles')) {
-        return {
-          rows: [{ id: 'fp-1', userId: 'u1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}' }],
-        };
-      }
-      return { rows: [] };
+    it('skips profiles with set_reminders 0 and logs no warning', async () => {
+      const { scheduler, notifyFn, warn, queryFn } = setup(0, { sent: 0, reason: 'user_disabled' });
+      await scheduler.tick();
+      await scheduler.tick();
+      assert.equal(notifyFn.mock.calls.length, 0);
+      assert.equal(warn.mock.calls.length, 0);
+      // The fake pool ignores the SQL, so pin that the query returns the column the skip reads.
+      const profileSql = (queryFn.mock.calls as any[]).map((c) => c.arguments[0]).find((s) => s.includes('festival_profiles'));
+      assert.match(profileSql, /np\.set_reminders AS "setReminders"/);
     });
 
-    const deps = makeDeps({
-      pool: { query: queryFn },
-      stores: { notificationPrefs: { get: prefsFn } },
-      notificationService: { send: notifyFn },
+    it('sends for set_reminders 1 and for a user with no preference row', async () => {
+      for (const setReminders of [1, null]) {
+        const { scheduler, notifyFn } = setup(setReminders);
+        await scheduler.tick();
+        assert.equal(notifyFn.mock.calls.length, 1, `set_reminders ${setReminders}`);
+      }
     });
-    const scheduler = createReminderScheduler(deps);
-    await scheduler.tick();
+  });
 
-    // setReminders is false, should not notify
-    assert.equal(notifyFn.mock.calls.length, 0);
+  it('does not load the lineup of a festival with no reminder profiles', async () => {
+    const queries: string[] = [];
+    const query = async (sql: string) => {
+      queries.push(sql);
+      return { rows: sql.includes('FROM festivals') ? [{ id: 'f1', name: 'F' }] : [] };
+    };
+    await createReminderScheduler(makeDeps({ pool: { query } })).tick();
+    assert.ok(queries.some((q) => q.includes('festival_profiles')), 'the profiles query ran');
+    assert.deepEqual(queries.filter((q) => /festival_(days|stages|sets)/.test(q)), []);
   });
 });
 
@@ -718,7 +717,7 @@ describe('reminder-scheduler: bounded parallel sends', () => {
 });
 
 describe('reminder-scheduler: quiet hours', () => {
-  function setup(prefs: any, notifyResult: any) {
+  function setup(setReminders: number, notifyResult: any) {
     const setStartMs = Date.now() + 16 * 60000;
     const startClock = new Date(setStartMs);
     const setDate = new Date(startClock.getHours() < 6 ? setStartMs - 86_400_000 : setStartMs);
@@ -731,39 +730,33 @@ describe('reminder-scheduler: quiet hours', () => {
         return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime, endTime: '23:59' }] };
       }
       if (sql.includes('festival_profiles')) {
-        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}' }] };
+        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}', setReminders }] };
       }
       if (sql.includes('festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       return { rows: [] };
     });
     const notifyFn = mock.fn(async () => notifyResult);
     const scheduler = createReminderScheduler(
-      makeDeps({
-        pool: { query: queryFn },
-        stores: { notificationPrefs: { get: mock.fn(async () => prefs) } },
-        notificationService: { send: notifyFn },
-      }),
+      makeDeps({ pool: { query: queryFn }, notificationService: { send: notifyFn } }),
     );
     return { scheduler, notifyFn };
   }
 
-  const alwaysQuiet = { setReminders: true, dndStart: '00:00', dndEnd: '23:59' };
-
   it('hands a reminder due in quiet hours to notify() so send() writes the held inbox row', async () => {
-    const { scheduler, notifyFn } = setup(alwaysQuiet, { sent: 0, reason: 'dnd_active' });
+    const { scheduler, notifyFn } = setup(1, { sent: 0, reason: 'dnd_active' });
     await scheduler.tick();
     assert.equal(notifyFn.mock.calls.length, 1);
   });
 
   it('writes the quiet-hours inbox row once: a later tick does not notify again', async () => {
-    const { scheduler, notifyFn } = setup(alwaysQuiet, { sent: 0, reason: 'dnd_active' });
+    const { scheduler, notifyFn } = setup(1, { sent: 0, reason: 'dnd_active' });
     await scheduler.tick();
     await scheduler.tick();
     assert.equal(notifyFn.mock.calls.length, 1);
   });
 
   it('still honours the setReminders opt-out during quiet hours', async () => {
-    const { scheduler, notifyFn } = setup({ ...alwaysQuiet, setReminders: false }, { sent: 0 });
+    const { scheduler, notifyFn } = setup(0, { sent: 0, reason: 'dnd_active' });
     await scheduler.tick();
     assert.equal(notifyFn.mock.calls.length, 0);
   });
