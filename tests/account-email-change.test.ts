@@ -60,16 +60,9 @@ async function cleanupCreatedUsers() {
 }
 
 // No fixtures: the shared `startServer` default TRUNCATEs every table, which
-// would wipe the users of any suite running beside this one, and it does not
-// pin RESEND_API_KEY empty.
+// would wipe the users of any suite running beside this one.
 async function startServer(overrides: Record<string, unknown> = {}) {
-  return bootServer(TEST_DATABASE_URL, {
-    AUTH_RATE_LIMIT_MAX: 1000,
-    // Keeps every send on sendEmail's graceful-degrade path — no network, no
-    // real mail. Assertions look at the token row, never at a send.
-    RESEND_API_KEY: '',
-    ...overrides,
-  });
+  return bootServer(TEST_DATABASE_URL, { AUTH_RATE_LIMIT_MAX: 1000, ...overrides });
 }
 
 // `users.username` is capped at 30 chars and silently truncated, so keep the

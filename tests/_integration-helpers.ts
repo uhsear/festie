@@ -12,7 +12,7 @@ import { Pool } from 'pg';
 import type { Test } from 'supertest';
 
 import { createFestivalPlanner } from '../server';
-import { ensureTestSchema as ensureTestSchemaFor, requireTestDatabaseUrl } from './_test-schema';
+import { requireTestDatabaseUrl } from './_test-schema';
 import { bootServer, type TestServer } from './_boot-server';
 import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
@@ -31,8 +31,6 @@ const AVATAR_FIXTURE = Buffer.from(
 
 // SAFETY: Only use TEST_DATABASE_URL — never fall back to DATABASE_URL to protect production data
 const TEST_DATABASE_URL: string = requireTestDatabaseUrl();
-
-let testDbReady = false;
 
 // Deliberately duplicated in tests/e2e/fixtures.ts, which documents why a shared
 // factory is not possible. Keep the fest-1 object below in sync with that copy.
@@ -68,13 +66,6 @@ function createFestivalFixture() {
       updatedAt: '2026-03-09T00:00:00.000Z',
     },
   ];
-}
-
-// Ensure test schema exists (run once per test suite)
-async function ensureTestSchema() {
-  if (testDbReady) return;
-  await ensureTestSchemaFor(TEST_DATABASE_URL);
-  testDbReady = true;
 }
 
 // Truncate all data tables (fast — ~5ms vs ~500ms for CREATE DATABASE)
@@ -264,7 +255,6 @@ export {
   createFestivalPlanner,
   // fixtures + setup
   createFestivalFixture,
-  ensureTestSchema,
   truncateAllTables,
   seedTestData,
   startServer,

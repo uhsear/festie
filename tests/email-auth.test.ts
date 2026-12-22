@@ -45,14 +45,7 @@ async function cleanupCreatedUsers() {
 }
 
 async function startServer(overrides: any = {}) {
-  return bootServer(TEST_DATABASE_URL!, {
-    AUTH_RATE_LIMIT_MAX: 1000,
-    // MUST stay empty. Without it the key falls through to the process
-    // environment — a developer machine has a live provider key there — and
-    // every registration and reset in this suite would attempt a real send.
-    RESEND_API_KEY: '',
-    ...overrides,
-  });
+  return bootServer(TEST_DATABASE_URL!, { AUTH_RATE_LIMIT_MAX: 1000, ...overrides });
 }
 
 async function registerUser(server: TestServer, username: any, password = DEFAULT_PASSWORD, email?: any) {

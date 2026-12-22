@@ -8,9 +8,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import request from 'supertest';
-import { DEFAULT_PASSWORD, TRUSTED_MUTATION_HEADER, AVATAR_FIXTURE, startServer, joinFestival, loginAdmin, reauthAdmin, servers } from './_critical-paths-helpers';
-import { registerUser } from './_integration-helpers';
+import type { TestServer } from './_boot-server';
+import { DEFAULT_PASSWORD, TRUSTED_MUTATION_HEADER, AVATAR_FIXTURE, startServer, registerUser, joinFestivalProfile, loginAdmin } from './_integration-helpers';
+import { ADMIN_PASSWORD, reauth } from './_organizer-helpers';
 
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
@@ -90,7 +92,7 @@ describe('admin festival CRUD', { concurrency: 1 }, () => {
     const server = await startServer();
     servers.push(server);
     const adminToken = await loginAdmin(server);
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
 
     await server.request
       .delete('/api/v1/admin/festivals/fest-1')
@@ -108,7 +110,7 @@ describe('admin festival CRUD', { concurrency: 1 }, () => {
     const server = await startServer();
     servers.push(server);
     const adminToken = await loginAdmin(server);
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
 
     await server.request
       .delete('/api/v1/admin/festivals/fest-1?hard=true')
@@ -137,7 +139,7 @@ describe('admin festival CRUD', { concurrency: 1 }, () => {
     const server = await startServer();
     servers.push(server);
     const adminToken = await loginAdmin(server);
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
 
     await server.request
       .delete('/api/v1/admin/festivals/nonexistent-fest')
@@ -159,7 +161,7 @@ describe('admin user management', { concurrency: 1 }, () => {
 
     // Create a user and join a festival
     const user = await registerUser(server, 'alice');
-    await joinFestival(server, user.token);
+    await joinFestivalProfile(server, user.token);
 
     const res = await server.request
       .get('/api/v1/admin/users')
@@ -185,7 +187,7 @@ describe('admin user management', { concurrency: 1 }, () => {
       .expect(200);
     const bob = usersRes.body.data.find((u: any) => u.username === 'bob');
 
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
     await server.request
       .put(`/api/v1/admin/users/${bob.id}/reset-password`)
       .set('x-user-token', adminToken)
@@ -214,7 +216,7 @@ describe('admin user management', { concurrency: 1 }, () => {
     const adminToken = await loginAdmin(server);
 
     const user = await registerUser(server, 'doomed');
-    await joinFestival(server, user.token);
+    await joinFestivalProfile(server, user.token);
 
     const usersRes = await server.request
       .get('/api/v1/admin/users')
@@ -222,7 +224,7 @@ describe('admin user management', { concurrency: 1 }, () => {
       .expect(200);
     const doomed = usersRes.body.data.find((u: any) => u.username === 'doomed');
 
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
     await server.request
       .delete(`/api/v1/admin/users/${doomed.id}`)
       .set('x-user-token', adminToken)
@@ -334,7 +336,7 @@ describe('export', { concurrency: 1 }, () => {
     const server = await startServer();
     servers.push(server);
     const user = await registerUser(server, 'exporter');
-    const profile = await joinFestival(server, user.token);
+    const profile = await joinFestivalProfile(server, user.token);
 
     const res = await server.request
       .get(`/api/v1/export/fest-1/${profile.id}`)

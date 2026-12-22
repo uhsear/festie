@@ -11,10 +11,12 @@ import { createFestivalPlanner as createPlanner } from '../server';
 // Each planner owns a pg pool (max 20); close them all after each test or the file exhausts Postgres.
 const openPlanners: Array<{ close: () => Promise<unknown> }> = [];
 async function createFestivalPlanner(overrides: any) {
-  const planner = await createPlanner(overrides);
+  // Empty key: see bootServer in _boot-server.ts.
+  const planner = await createPlanner({ RESEND_API_KEY: '', ...overrides });
   openPlanners.push(planner);
   return planner;
 }
+import { truncateAllTables } from './_integration-helpers';
 import { ensureTestSchema, requireTestDatabaseUrl } from './_test-schema';
 import { sanitizeString } from '../lib/helpers/sanitize';
 import { fileURLToPath } from 'url';
@@ -27,48 +29,6 @@ const TRUSTED_MUTATION_HEADER = 'x-festie-request';
 const AVATAR_FIXTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAE0lEQVQImWP4z8DwnwGM/zMwAAAf7gP9qS/A4gAAAABJRU5ErkJggg==', 'base64');
 
 const TEST_DATABASE_URL = requireTestDatabaseUrl();
-
-function createFestivalFixture() {
-  return [
-    {
-      id: 'fest-1',
-      name: 'Test Fest',
-      location: 'Test Grounds',
-      stages: [
-        { id: 'main', name: 'Main Stage', color: '#ff3366' },
-        { id: 'forest', name: 'Forest Stage', color: '#00e8d0' },
-      ],
-      days: [
-        {
-          label: 'Friday',
-          date: '2026-06-05',
-          sets: [
-            { id: 'set-a', artist: 'Alpha', stageId: 'main', startTime: '10:00', endTime: '11:00' },
-            { id: 'set-b', artist: 'Beta', stageId: 'forest', startTime: '10:30', endTime: '11:30' },
-          ],
-        },
-      ],
-    },
-  ];
-}
-
-async function truncateAllTables(databaseUrl: string) {
-  const pool = new Pool({ connectionString: databaseUrl });
-  try {
-    await pool.query(`
-      TRUNCATE TABLE
-        email_verification_tokens, password_reset_tokens,
-        audit_log, notification_topic_subs, notification_counts, notification_log,
-        notification_preferences, device_tokens,
-        crew_members, crews, festival_profile_notes,
-        festival_profile_picks, festival_profiles, festival_sets, festival_days,
-        festival_stages, festivals, user_sessions, users
-      CASCADE
-    `);
-  } finally {
-    await pool.end();
-  }
-}
 
 describe('Hardening Tests', { concurrency: 1 }, () => {
   let app: any, server: any, io: any;

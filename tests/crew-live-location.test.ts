@@ -20,6 +20,7 @@ import { validate, validateParams, schemas } from '../lib/schemas.js';
 import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { sanitizeIdentifier } from '../lib/helpers/sanitize.js';
 import { ioEmitter } from './_io-emitter';
+import { makeIo } from './_make-io';
 
 function noop() {}
 const noopLog = { info: noop, warn: noop, error: noop, debug: noop };
@@ -28,12 +29,6 @@ let userSeq = 0;
 function nextUserId() {
   userSeq += 1;
   return `ll-user-${userSeq}-${Date.now()}`;
-}
-
-function makeIo() {
-  const emitFn = mock.fn(() => {});
-  const except = mock.fn(() => ({ emit: emitFn }));
-  return { to: mock.fn(() => ({ emit: emitFn, except })), _emit: emitFn, _except: except };
 }
 
 /** Fake ioredis: a pipeline that records hset, and a recorded hdel. */

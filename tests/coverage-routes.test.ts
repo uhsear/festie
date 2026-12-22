@@ -17,9 +17,13 @@ import assert from 'node:assert/strict';
 import { afterEach, after as afterAll, describe, test } from 'node:test';
 import request from 'supertest';
 import { Pool } from 'pg';
-import { TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServer, joinFestival, loginAdmin, reauthAdmin, servers } from './_coverage-routes-helpers';
-import { registerUser } from './_integration-helpers';
+import type { TestServer } from './_boot-server';
+import { TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServer as startSharedServer, registerUser, joinFestivalProfile, loginAdmin } from './_integration-helpers';
+import { ADMIN_PASSWORD, reauth } from './_organizer-helpers';
 
+const startServer = (overrides: Record<string, unknown> = {}) => startSharedServer({ AUTH_RATE_LIMIT_MAX: 1000, ...overrides });
+
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
@@ -93,7 +97,7 @@ describe('admin bulk deactivate + archive', () => {
     const server = await startServer(); servers.push(server);
     const adminToken = await loginAdmin(server);
     const user = await registerUser(server, 'todeactivate');
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
     const res = await server.request
       .post('/api/v1/admin/bulk/deactivate')
       .set('x-user-token', adminToken)
@@ -120,7 +124,7 @@ describe('admin bulk deactivate + archive', () => {
       .set(TRUSTED_MUTATION_HEADER, '1')
       .send({ name: 'Archive Test Fest', days: [{ date: '2026-06-01', label: 'Day 1', sets: [] }], stages: [] });
     const festId = createRes.body.data?.id || createRes.body.data?.festival?.id;
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
     const res = await server.request
       .post('/api/v1/admin/bulk/archive-festivals')
       .set('x-user-token', adminToken)
@@ -155,7 +159,7 @@ describe('admin festival CRUD + cascade + audit', () => {
       .expect(200);
     assert.equal(upd.body.data.name, 'Updated CRUD Fest');
 
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
     await server.request
       .delete(`/api/v1/admin/festivals/${festId}`)
       .set('x-user-token', adminToken)
@@ -181,7 +185,7 @@ describe('admin festival CRUD + cascade + audit', () => {
       .expect(201);
     const festId = createRes.body.data.id;
 
-    await reauthAdmin(server, adminToken);
+    await reauth(server, adminToken, ADMIN_PASSWORD);
     await server.request
       .delete(`/api/v1/admin/festivals/${festId}?hard=true`)
       .set('x-user-token', adminToken)
@@ -237,7 +241,7 @@ describe('profile + avatar', () => {
     const server = await startServer(); servers.push(server);
     const user1 = await registerUser(server, 'user1access');
     const user2 = await registerUser(server, 'user2access');
-    const profile1 = await joinFestival(server, user1.token);
+    const profile1 = await joinFestivalProfile(server, user1.token);
 
     const res = await server.request
       .put(`/api/v1/profiles/${profile1.id}`)
@@ -250,7 +254,7 @@ describe('profile + avatar', () => {
   test('soft-deleted profile not returned by festival GET', async () => {
     const server = await startServer(); servers.push(server);
     const user = await registerUser(server, 'softdeleteuser');
-    const profile = await joinFestival(server, user.token);
+    const profile = await joinFestivalProfile(server, user.token);
 
     const pool = new Pool({ connectionString: TEST_DATABASE_URL });
     try {
@@ -300,7 +304,7 @@ describe('export routes', () => {
   test('HTML export returns valid HTML doc', async () => {
     const server = await startServer(); servers.push(server);
     const user = await registerUser(server, 'htmlexportuser');
-    const profile = await joinFestival(server, user.token);
+    const profile = await joinFestivalProfile(server, user.token);
     const res = await server.request
       .get(`/api/v1/export/fest-1/${profile.id}`)
       .set('x-user-token', user.token)

@@ -24,6 +24,10 @@ export async function bootServer(
     NODE_ENV: 'test',
     REDIS_ENABLED: 'false',
     PUBLIC_ORIGIN: '',
+    // MUST stay empty. Any other value, even a fake key or one left in the
+    // developer's environment, makes every registration and reset in a suite
+    // issue a real HTTPS request to the email provider.
+    RESEND_API_KEY: '',
     ...overrides,
   });
   await new Promise<void>((resolve) => planner.server.listen(0, '127.0.0.1', resolve));

@@ -1,17 +1,17 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import type { PersistedClient } from '@tanstack/react-query-persist-client';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
+import { createTestQueryClient } from '../test-utils';
 import { buildPersistOptions, dropInFlightRow, insertInFlightRow, settleInFlightRow } from './queryPersist';
 
 type Row = { id: string; type?: string; meet_at?: string | null };
 const row = (id: string, extra: Partial<Row> = {}): Row => ({ id, ...extra });
-const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const ids = (qc: QueryClient, key: string) => (qc.getQueryData<Row[]>([key, 'c1']) ?? []).map((r) => r.id);
 
 describe('in-flight rows in the query cache', () => {
   it('inserts a flagged placeholder at once, first for polls and expenses', () => {
-    const qc = newClient();
+    const qc = createTestQueryClient();
     qc.setQueryData(['polls', 'c1'], [row('old')]);
     const placeholder = insertInFlightRow(qc, 'polls', 'c1', (id) => row(id));
     expect(isInFlight(placeholder)).toBe(true);
@@ -20,7 +20,7 @@ describe('in-flight rows in the query cache', () => {
   });
 
   it('inserts a meeting point at the server sort position', () => {
-    const qc = newClient();
+    const qc = createTestQueryClient();
     qc.setQueryData(['meeting-points', 'c1'], [row('e', { type: 'emergency' }), row('d', { type: 'during' }), row('p', { type: 'post-show' })]);
     const placeholder = insertInFlightRow(qc, 'meeting-points', 'c1', (id) => row(id, { type: 'during' }));
     expect(ids(qc, 'meeting-points')).toEqual(['e', 'd', placeholder.id, 'p']);
@@ -28,7 +28,7 @@ describe('in-flight rows in the query cache', () => {
   });
 
   it('settles in place under the placeholder key, so the row never remounts', () => {
-    const qc = newClient();
+    const qc = createTestQueryClient();
     qc.setQueryData(['expenses', 'c1'], [row('old')]);
     const placeholder = insertInFlightRow(qc, 'expenses', 'c1', (id) => row(id));
     settleInFlightRow(qc, 'expenses', 'c1', placeholder.id, row('real'));
@@ -37,7 +37,7 @@ describe('in-flight rows in the query cache', () => {
   });
 
   it('removes the placeholder on failure', () => {
-    const qc = newClient();
+    const qc = createTestQueryClient();
     qc.setQueryData(['polls', 'c1'], [row('old')]);
     const placeholder = insertInFlightRow(qc, 'polls', 'c1', (id) => row(id));
     dropInFlightRow(qc, 'polls', 'c1', placeholder.id);
@@ -45,7 +45,7 @@ describe('in-flight rows in the query cache', () => {
   });
 
   it('puts the placeholder back when a refetch lands while the POST is open', () => {
-    const qc = newClient();
+    const qc = createTestQueryClient();
     qc.setQueryData(['polls', 'c1'], [row('old')]);
     const placeholder = insertInFlightRow(qc, 'polls', 'c1', (id) => row(id));
     // A refetch resolves with the server list, which does not know the placeholder.
@@ -66,7 +66,7 @@ describe('persisted cache', () => {
 
   it('never writes an in-flight placeholder to storage', async () => {
     vi.useFakeTimers();
-    const qc = newClient();
+    const qc = createTestQueryClient();
     qc.setQueryData(['polls', 'c1'], [row('old')]);
     const placeholder = insertInFlightRow(qc, 'polls', 'c1', (id) => row(id));
     const client: PersistedClient = {

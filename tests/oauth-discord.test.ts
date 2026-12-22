@@ -162,7 +162,6 @@ async function startServer({ configured = true, only = 'discord' }: { configured
   const booted = await bootServer(TEST_DATABASE_URL!, {
     MAX_USERS: 1_000_000,
     AUTH_RATE_LIMIT_MAX: 1000,
-    RESEND_API_KEY: '',
     EMAIL_FROM: 'test@example.com',
     PUBLIC_DIR: tmpDir,
     GOOGLE_WEB_CLIENT_ID: '',

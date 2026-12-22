@@ -34,7 +34,7 @@ const TRUSTED_MUTATION_HEADER = 'x-festie-request';
 // Set TEST_DATABASE_URL to run them (always set in CI). See tests/README.md.
 // The shared helpers exit the process without a test database, so load them only when it exists.
 const helpers = skip ? null : await import('./_integration-helpers');
-const { registerFlatUser: registerUser } = (helpers ?? {}) as NonNullable<typeof helpers>;
+const { registerFlatUser: registerUser, truncateAllTables, seedTestData } = (helpers ?? {}) as NonNullable<typeof helpers>;
 
 const RUN_TAG = `crews-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
@@ -54,63 +54,10 @@ function createFestivalFixture() {
   }];
 }
 
-async function truncateAllTables() {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    await pool.query(`
-      TRUNCATE TABLE
-        email_verification_tokens, password_reset_tokens,
-        audit_log, notification_topic_subs, notification_counts, notification_log,
-        notification_preferences, device_tokens,
-        crew_members, crews, festival_profile_notes,
-        festival_profile_picks, festival_profiles, festival_sets, festival_days,
-        festival_stages, festivals, user_sessions, user_roles, users
-      CASCADE
-    `);
-  } finally {
-    await pool.end();
-  }
-}
-
-async function seedTestData(festivals = createFestivalFixture()) {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    for (const festival of festivals) {
-      await pool.query(
-        'INSERT INTO festivals (id, name, location, created_at, updated_at) VALUES ($1, $2, $3, NOW(), NOW()) ON CONFLICT (id) DO NOTHING',
-        [festival.id, festival.name, festival.location]
-      );
-      for (let si = 0; si < (festival.stages || []).length; si++) {
-        const stage = festival.stages[si]!;
-        await pool.query(
-          'INSERT INTO festival_stages (festival_id, id, name, color, sort_order) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING',
-          [festival.id, stage.id, stage.name, stage.color, si]
-        );
-      }
-      for (let di = 0; di < (festival.days || []).length; di++) {
-        const day = festival.days[di]!;
-        await pool.query(
-          'INSERT INTO festival_days (festival_id, day_index, label, date) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-          [festival.id, di, day.label, day.date]
-        );
-        for (let sei = 0; sei < (day.sets || []).length; sei++) {
-          const set = day.sets[sei]!;
-          await pool.query(
-            'INSERT INTO festival_sets (id, festival_id, day_index, artist, stage_id, start_time, end_time, sort_order) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING',
-            [set.id, festival.id, di, set.artist, set.stageId, set.startTime, set.endTime, sei]
-          );
-        }
-      }
-    }
-  } finally {
-    await pool.end();
-  }
-}
-
 async function startServer(overrides: any = {}) {
   const server = await bootServer(TEST_DATABASE_URL!, overrides, async () => {
-      await truncateAllTables();
-      await seedTestData();
+      await truncateAllTables(TEST_DATABASE_URL!);
+      await seedTestData(TEST_DATABASE_URL!, createFestivalFixture());
     });
   return { ...server, festivalId: `fest-${RUN_TAG}` };
 }

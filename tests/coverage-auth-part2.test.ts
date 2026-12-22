@@ -4,8 +4,15 @@ import crypto from 'crypto';
 import { afterEach, describe, test } from 'node:test';
 import request from 'supertest';
 import { Pool } from 'pg';
-import { DEFAULT_PASSWORD, TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServer, registerUser, servers } from './_coverage-auth-helpers';
+import type { TestServer } from './_boot-server';
+import { TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, registerUser as registerSharedUser, startServer as startSharedServer, truncateAllTables } from './_integration-helpers';
 
+const DEFAULT_PASSWORD = 'Str0ng!Cipher92';
+
+const startServer = () => startSharedServer({ AUTH_RATE_LIMIT_MAX: 1000 }, () => truncateAllTables(TEST_DATABASE_URL));
+const registerUser = (server: TestServer, username: string) => registerSharedUser(server, username, DEFAULT_PASSWORD);
+
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();

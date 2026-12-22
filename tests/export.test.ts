@@ -243,6 +243,7 @@ describe('export routes', { skip, concurrency: 1 }, () => {
       NODE_ENV: 'test',
       REDIS_ENABLED: 'false',
       PUBLIC_ORIGIN: '',
+      RESEND_API_KEY: '',
       EXPORT_COOLDOWN_MS: 60_000,
     });
     await new Promise<void>((resolve) => planner.server.listen(0, '127.0.0.1', resolve));

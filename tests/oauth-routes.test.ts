@@ -114,7 +114,6 @@ async function startServer({ configured = true } = {}) {
   const server = await bootServer(TEST_DATABASE_URL!, {
     MAX_USERS: 1_000_000,
     AUTH_RATE_LIMIT_MAX: 1000,
-    RESEND_API_KEY: '',
     EMAIL_FROM: 'test@example.com',
     ...providerSettings,
     oauthJwks: jwks,

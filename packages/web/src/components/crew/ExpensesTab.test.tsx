@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api } from '@festie/shared';
 import { useCrewStore } from '@festie/shared/stores';
+import { renderWithQueryClient } from '../../test-utils';
 import ExpensesTab from './ExpensesTab';
 
 vi.mock('../../lib/toastContext', () => ({
@@ -56,13 +56,9 @@ function mockApi(expenses: unknown[], settlementPlan: unknown = plan) {
 }
 
 function setup(readOnly = false) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <ExpensesTab crewId="crew-1" members={members} currentUserId="me" readOnly={readOnly} />
-    </QueryClientProvider>,
+  return renderWithQueryClient(
+    <ExpensesTab crewId="crew-1" members={members} currentUserId="me" readOnly={readOnly} />,
   );
-  return view;
 }
 
 describe('ExpensesTab', () => {
