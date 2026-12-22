@@ -100,7 +100,7 @@ export function clashingSets(
     .map((c) => (c.setA.id === setId ? c.setB : c.setA));
 }
 
-/** The clash badge for one set:the other set it clashes with most, and the label to show. */
+/** The clash badge for one set: the other set it clashes with most, and the label to show. */
 interface ClashBadge {
   otherSetId: string;
   otherName: string;
