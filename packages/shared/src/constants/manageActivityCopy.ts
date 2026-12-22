@@ -1,6 +1,7 @@
 import { RETRY_LABEL } from './retryCopy';
 
 // The words of the organizer Activity and Organization profile screens on mobile (the /manage mirror).
+// Web reads the profile field errors.
 export const MANAGE_ACTIVITY_COPY = {
   title: 'Activity',
   loading: 'Loading activity…',

@@ -226,13 +226,13 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
       </label>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         {COPY.addLink}
-        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} aria-invalid={!!editLinkError || undefined} aria-describedby={editLinkError ? 'manage-artist-edit-link-error' : undefined} className={INPUT_CLASS} placeholder="https://" />
+        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} aria-invalid={!!editLinkError || undefined} aria-describedby={editLinkError ? 'manage-artist-edit-link-error' : undefined} className={INPUT_CLASS} placeholder={COPY.linkPlaceholder} />
         {editLinkError && <FieldError id="manage-artist-edit-link-error" text={editLinkError} />}
       </label>
       <p className="text-xs text-text-muted">{COPY.reviewNote}</p>
       <div className="flex gap-2">
-        <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite}>Save</Button>
-        <Button size="sm" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>Cancel</Button>
+        <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite}>{COPY.save}</Button>
+        <Button size="sm" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>{COPY.cancel}</Button>
       </div>
     </form>
   );
@@ -351,10 +351,10 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
           </label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             {COPY.createLink}
-            <input type="url" inputMode="url" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} aria-invalid={!!createLinkError || undefined} aria-describedby={createLinkError ? 'manage-artist-create-link-error' : undefined} className={INPUT_CLASS} placeholder="https://" />
+            <input type="url" inputMode="url" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} aria-invalid={!!createLinkError || undefined} aria-describedby={createLinkError ? 'manage-artist-create-link-error' : undefined} className={INPUT_CLASS} placeholder={COPY.linkPlaceholder} />
             {createLinkError && <FieldError id="manage-artist-create-link-error" text={createLinkError} />}
           </label>
-          <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite || !newName.trim()} title={canWrite ? undefined : reason}>Create</Button>
+          <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite || !newName.trim()} title={canWrite ? undefined : reason}>{COPY.create}</Button>
         </form>
       </section>
 

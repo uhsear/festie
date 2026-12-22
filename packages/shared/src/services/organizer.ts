@@ -170,7 +170,7 @@ export const updateManageOrganization = (id: string, patch: OrganizationProfileP
   api.put<ManageOrganizationDetail>(orgPath(id), patch);
 
 /** The text fields of the organization profile form. */
-type OrganizationProfileForm =Record<keyof OrganizationProfilePatch, string>;
+type OrganizationProfileForm = Record<keyof OrganizationProfilePatch, string>;
 
 export const profileFormFrom = (org: Pick<ManageOrganizationDetail, keyof OrganizationProfilePatch>): OrganizationProfileForm => ({
   name: org.name,
