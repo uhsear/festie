@@ -1,29 +1,33 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useCrewStore } from '@festie/shared/stores';
 
-const { putMock } = vi.hoisted(() => ({ putMock: vi.fn() }));
+const { toastMock } = vi.hoisted(() => ({ toastMock: vi.fn() }));
+const updateHomeBase = vi.fn();
 
 vi.mock('@festie/shared', async () => {
   const { formatTimeOrRaw } = await vi.importActual<typeof import('@festie/shared/utils')>('@festie/shared/utils');
   return {
-    api: { put: putMock },
     formatTimeOrRaw,
-    writeOutcomeOf: () => 'sent',
     writeOutcomeMessage: (_o: string, m: string) => m,
   };
 });
 
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
-  useMutation: ({ mutationFn }: { mutationFn: (p: unknown) => Promise<unknown> }) => ({
-    mutate: (p: unknown) => void mutationFn(p),
+  useMutation: ({
+    mutationFn,
+    onSuccess,
+  }: {
+    mutationFn: (p: unknown) => Promise<unknown>;
+    onSuccess: (result: unknown, p: unknown) => void;
+  }) => ({
+    mutate: (p: unknown) => void mutationFn(p).then((result) => onSuccess(result, p)),
     isPending: false,
   }),
 }));
 
-vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: toastMock, toastError: vi.fn() }) }));
 
 import HomeBaseCard from './HomeBaseCard';
 
@@ -32,6 +36,13 @@ function renderCard(currentTime: string) {
 }
 
 describe('HomeBaseCard', () => {
+  beforeEach(() => {
+    updateHomeBase.mockReset();
+    updateHomeBase.mockResolvedValue('sent');
+    toastMock.mockClear();
+    useCrewStore.setState({ updateHomeBase });
+  });
+
   it('shows an HH:MM time as 12-hour', () => {
     renderCard('18:00');
     expect(screen.getByText('6:00 PM')).toBeInTheDocument();
@@ -58,7 +69,7 @@ describe('HomeBaseCard', () => {
     await user.click(screen.getByRole('button'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(putMock).toHaveBeenCalledWith('/crews/c1/home-base', { location: 'Camp', time: '6:00 PM', planB: null });
+    expect(updateHomeBase).toHaveBeenCalledWith('c1', { location: 'Camp', time: '6:00 PM', planB: null });
   });
 
   it('labels the optional meet time while editing', async () => {
@@ -70,25 +81,32 @@ describe('HomeBaseCard', () => {
 
   it('lets the owner remove Home Base', async () => {
     const user = userEvent.setup();
-    putMock.mockClear();
     renderCard('18:00');
 
     await user.click(screen.getByRole('button'));
     await user.click(screen.getByRole('button', { name: 'Remove Home Base' }));
 
-    expect(putMock).toHaveBeenCalledWith('/crews/c1/home-base', { location: null, time: null, planB: null });
+    expect(updateHomeBase).toHaveBeenCalledWith('c1', { location: null, time: null, planB: null });
   });
 
   it('clears a saved HH:MM time when the field is emptied', async () => {
     const user = userEvent.setup();
-    putMock.mockClear();
     renderCard('18:00');
 
     await user.click(screen.getByRole('button'));
     await user.clear(screen.getByLabelText('Meet at (optional)'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(putMock).toHaveBeenCalledWith('/crews/c1/home-base', { location: 'Camp', time: null, planB: null });
+    expect(updateHomeBase).toHaveBeenCalledWith('c1', { location: 'Camp', time: null, planB: null });
+  });
+
+  it('says a save made offline is queued, not sent', async () => {
+    const user = userEvent.setup();
+    updateHomeBase.mockResolvedValue('queued');
+    renderCard('18:00');
+    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(toastMock).toHaveBeenCalledWith('Home Base updated', 'info');
   });
 
   it('renders a readable non-interactive card for members', () => {
@@ -100,12 +118,11 @@ describe('HomeBaseCard', () => {
 
   it('sends a trimmed Plan B on save', async () => {
     const user = userEvent.setup();
-    putMock.mockClear();
     renderCard('18:00');
     await user.click(screen.getByRole('button'));
     await user.type(screen.getByLabelText('Plan B (optional)'), '  Top of the hour ');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(putMock).toHaveBeenCalledWith('/crews/c1/home-base', { location: 'Camp', time: '18:00', planB: 'Top of the hour' });
+    expect(updateHomeBase).toHaveBeenCalledWith('c1', { location: 'Camp', time: '18:00', planB: 'Top of the hour' });
   });
 
   it('shows members the Plan B line', () => {

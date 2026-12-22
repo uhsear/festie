@@ -162,7 +162,7 @@ export default function BottomNav() {
                     {badge.label === '' ? (
                       <span aria-hidden="true" className="absolute -top-1 -right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
                     ) : (
-                      <CountBadge aria-hidden="true" className="absolute -top-1 -right-2">
+                      <CountBadge tone="solid" aria-hidden="true" className="absolute -top-0.5 left-full -ml-1.5 ring-2 ring-[var(--color-bg-primary)]">
                         {badge.label}
                       </CountBadge>
                     )}

@@ -83,7 +83,7 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
     return (
       <div className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-text-primary flex items-center gap-2">
+          <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
             <Flag className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
             Crew totem
           </h3>

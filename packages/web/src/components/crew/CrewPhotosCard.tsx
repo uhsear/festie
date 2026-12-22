@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useCrewStore } from '@festie/shared/stores';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
@@ -24,7 +24,6 @@ interface Props {
 // everyone can open it. Server: member-gated PUT /crews/:crewId/photo-album.
 export default function CrewPhotosCard({ crewId, currentUrl, readOnly = false, onSaved }: Props) {
   const { toast, toastError } = useToast();
-  const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState(currentUrl || '');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -49,8 +48,6 @@ export default function CrewPhotosCard({ crewId, currentUrl, readOnly = false, o
   const save = useMutation({
     mutationFn: (payload: { photoAlbumUrl: string | null }) => updatePhotoAlbum(crewId, payload),
     onSuccess: async (_data, payload) => {
-      qc.invalidateQueries({ queryKey: ['crews'] });
-      qc.invalidateQueries({ queryKey: ['crew', crewId] });
       toast(payload.photoAlbumUrl === null && currentUrl ? 'Crew album removed' : 'Crew photos updated', 'success');
       setConfirmOpen(false);
       setEditing(false);
@@ -77,7 +74,7 @@ export default function CrewPhotosCard({ crewId, currentUrl, readOnly = false, o
     return (
       <div className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-text-primary flex items-center gap-2">
+          <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
             <Images className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
             Crew photos
           </h3>
