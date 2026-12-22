@@ -13,7 +13,7 @@ export interface GhostRow {
   /** Real product labels, shown in the row's text. */
   title: string;
   detail: string;
-  /** Pill labels at the row's end, in order. */
+  /** Pill labels on their own line under the detail, in order. */
   pills: readonly string[];
   /** Token names for the dashed hairline, the text and the glyph. Apps resolve them per theme. */
   tokens: { border: GhostTokenPath; text: GhostTokenPath; glyph: GhostTokenPath };
