@@ -177,7 +177,14 @@ describe('archived festivals', { skip }, () => {
     assert.ok(detail.body.data.days.length > 0);
     await server.request.get('/f/fest-one').expect(200);
 
-    const audit = await sql(`SELECT actor_type FROM audit_log WHERE action = 'festival.past_archived' AND target_id = $1`, [FESTIVAL]);
+    // The route writes its audit row without awaiting it, so poll for the row with a bounded deadline.
+    const readAudit = () => sql(`SELECT actor_type FROM audit_log WHERE action = 'festival.past_archived' AND target_id = $1`, [FESTIVAL]);
+    const deadline = Date.now() + 5000;
+    let audit = await readAudit();
+    while (audit.rowCount === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      audit = await readAudit();
+    }
     assert.equal(audit.rows[0]?.actor_type, 'admin');
   });
 
