@@ -136,11 +136,13 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const showMyPicksSkeleton =
     !festivalOnly && !!currentFestival && !!user && !currentProfile && isLoading && onSchedulePath;
   const canFilterMine = hasAnyPickOrMark(currentProfile?.picks, currentProfile?.interests);
-  // CLS: while currentFestival is still loading, reserve the day-tab and
+  // Until the festival list answers and one is picked. A finished load with no festival, or a failed one, is not pending.
+  const festivalPending = !currentFestival && !loadError && (!festivalsLoaded || festivals.length > 0);
+  // CLS: while the festival is pending, reserve the day-tab and
   // stage-chip rows' height with skeletons instead of letting them pop in
   // once data lands (was growing the sub-header 1 -> 2-3 rows post-paint).
-  const showDaySkeleton = !festivalOnly && !currentFestival;
-  const showStageSkeleton = !dayOnly && !festivalOnly && !currentFestival;
+  const showDaySkeleton = !festivalOnly && festivalPending;
+  const showStageSkeleton = !dayOnly && !festivalOnly && festivalPending;
   // Pass the store's days array — the currentFestival payload carries neither
   // startDate/endDate nor embedded days, so without it festivalStatus returns
   // null and the pill never renders.
@@ -159,12 +161,10 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
 
   // Now & Next carries no controls: the festival name is its page title, so the lead object owns the surface.
   if (pathname === FESTIVAL_MODE_PATH) {
-    // Until the festival list answers and one is picked, hold the bar's height so <main> does not move when the title arrives.
-    // A finished load with no festival, or a failed one, shows no bar, as before.
-    const loadingTitle = !currentFestival && !loadError && (!festivalsLoaded || festivals.length > 0);
-    if (!currentFestival && !loadingTitle) return null;
+    // While pending, hold the bar's height so <main> does not move when the title arrives.
+    if (!currentFestival && !festivalPending) return null;
     return (
-      <section aria-label="Festival title and clock" aria-hidden={loadingTitle ? true : undefined} className="px-6 py-2 [@media(max-height:480px)_and_(orientation:landscape)]:py-1 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
+      <section aria-label="Festival title and clock" aria-hidden={festivalPending ? true : undefined} className="px-6 py-2 [@media(max-height:480px)_and_(orientation:landscape)]:py-1 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
         {/* Same column as the page below (festival-mode PAGE), so the title and the content share one left edge. */}
         <div className="flex w-full min-w-0 max-w-[560px] lg:max-w-5xl mx-auto items-center justify-between gap-3">
           {currentFestival ? (
@@ -174,7 +174,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           ) : (
             <span className="type-title min-w-0">{'\u00a0'}</span>
           )}
-          <div className={cn('flex items-center gap-2 shrink-0', loadingTitle && 'invisible')}>
+          <div className={cn('flex items-center gap-2 shrink-0', festivalPending && 'invisible')}>
             <LowPowerIndicator />
             <div className="flex flex-col items-end" role="group" aria-label="Festival time">
               <span className="type-numeral text-text-secondary">{fmtZonedClock(nowMs, timeZone)}</span>

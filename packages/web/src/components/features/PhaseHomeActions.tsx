@@ -67,13 +67,13 @@ export default function PhaseHomeActions({ actions, onDismiss, trailing }: Phase
           );
         })}
         {trailing}
-        {/* The 44px target reaches 12px into the page gutter, so a shortcut and the offline chip still fit one row beside it at 390. */}
+        {/* The 44px target reaches 20px into the page gutter, so a shortcut and the offline chip still fit one row beside it at 390. */}
         {onDismiss && (
           <button
             type="button"
             onClick={onDismiss}
             aria-label="Hide these shortcuts"
-            className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center ml-auto -mr-3 cursor-pointer text-text-muted hover:text-text-primary focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+            className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center ml-auto -mr-5 cursor-pointer text-text-muted hover:text-text-primary focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
