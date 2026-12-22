@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { buttonClasses } from '../ui/Button';
-import { AlertTriangle } from 'lucide-react';
+import IconButton from '../ui/IconButton';
+import { AlertTriangle, X } from 'lucide-react';
 import { ANNOUNCEMENT_COPY as COPY } from '@festie/shared/constants';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
@@ -95,15 +96,13 @@ export default function AnnouncementBanner() {
           {COPY.banner.open}
         </Link>
       )}
-      <button
-        type="button"
+      <IconButton
+        label={COPY.banner.dismiss}
+        icon={<X className="h-5 w-5" aria-hidden="true" />}
         onClick={() => dismiss(a.id)}
-        aria-label={COPY.banner.dismiss}
+        className="shrink-0"
         data-testid="announcement-banner-close"
-        className="shrink-0 bg-transparent border-none text-text-secondary cursor-pointer text-xl leading-none min-h-11 min-w-11 hover:text-text-primary"
-      >
-        ×
-      </button>
+      />
     </div>
   );
   return urgent ? banner : <div role="status">{banner}</div>;
