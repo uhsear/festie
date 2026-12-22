@@ -836,4 +836,62 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       await pool.end();
     }
   });
+
+  test('lifetime hours, stages and days follow caught marks per festival, like the wrap', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const stamp = Date.now();
+    const unmarked = `fest-unmarked-${stamp}`;
+    const marksOnly = `fest-marks-only-${stamp}`;
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      for (const festivalId of [unmarked, marksOnly]) {
+        await pool.query('INSERT INTO festivals (id, name, location) VALUES ($1, $1, $2)', [festivalId, 'Somewhere']);
+        await pool.query(
+          'INSERT INTO festival_stages (festival_id, id, name, color, sort_order) VALUES ($1, $2, $3, $4, 0)',
+          [festivalId, 'tent', 'Tent', '#ff3366'],
+        );
+        await pool.query('INSERT INTO festival_days (festival_id, day_index, label, date) VALUES ($1, 1, $2, $3)', [
+          festivalId,
+          'Saturday',
+          '2027-06-05',
+        ]);
+        await pool.query(
+          "INSERT INTO festival_sets (id, festival_id, day_index, artist, stage_id, start_time, end_time, sort_order) VALUES ($1, $2, 1, 'Long', 'tent', '14:00', '16:00', 0)",
+          [`${festivalId}-set`, festivalId],
+        );
+      }
+    } finally {
+      await pool.end();
+    }
+
+    const user = await registerUser(server, 'lifetime-caught-' + stamp);
+    for (const festivalId of ['fest-1', unmarked, marksOnly]) {
+      await joinFestivalProfile(server, user.token, festivalId);
+    }
+    for (const setId of ['set-a', 'set-b', `${unmarked}-set`]) {
+      await server.request
+        .post(`/api/v1/ratings/${setId}`)
+        .set('x-user-token', user.token)
+        .send({ rating: 4 })
+        .expect(200);
+    }
+    await markCaught(server, user.token, 'set-c', true);
+    await markCaught(server, user.token, `${marksOnly}-set`, true);
+
+    const res = await server.request.get('/api/v1/ratings/lifetime').set('x-user-token', user.token).expect(200);
+    const { totals, byFestival } = res.body.data;
+    const figures = (row: any) => [row.totalRated, row.totalHours, row.stagesVisited, row.daysAttended];
+    const rows = Object.fromEntries(byFestival.map((row: any) => [row.festivalId, figures(row)]));
+    const { stats } = await getWrap(server, user.token);
+
+    // fest-1 has a mark, so only set-c counts; the unmarked festival keeps its rated set.
+    assert.deepEqual(figures(stats), [2, 1, 1, 1]);
+    // A festival with marks but no ratings gets no row and adds nothing to the totals.
+    assert.deepEqual(rows, { 'fest-1': figures(stats), [unmarked]: [1, 2, 1, 1] });
+    assert.deepEqual(figures(totals), [3, 3, 2, 2]);
+    assert.equal(totals.festivalsAttended, 2);
+    assert.equal(totals.avgRating, 4);
+  });
 });

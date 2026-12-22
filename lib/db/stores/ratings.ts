@@ -21,11 +21,34 @@ const PERFORMERS_LATERAL = `
   ) n`;
 
 // Hours of one set (alias s). Wraps past midnight, so 23:00 to 01:00 is 2, not -22.
-// getWrapStats and getLifetimeStats both use it so their totals agree.
 const SET_HOURS_EXPR = `
   CASE WHEN s.start_time IS NOT NULL AND s.end_time IS NOT NULL
   THEN MOD((EXTRACT(EPOCH FROM (s.end_time::time - s.start_time::time)) / 3600.0 + 24)::numeric, 24)
   ELSE 0 END`;
+
+// CTEs for user $1. `rated` holds their rated sets. `counted` holds the sets behind days, hours and
+// stages: in a festival where they have any caught row, the sets marked caught = true, otherwise the
+// rated sets, so festivals from before caught marks existed keep their numbers. getWrapStats and
+// getLifetimeStats both use it so their figures agree.
+const countedSetsCte = (festivalFilter = '') => `
+  rated AS (
+    SELECT r.rating, s.festival_id, s.stage_id, s.day_index, ${SET_HOURS_EXPR} AS hours
+    FROM set_ratings r
+    JOIN festival_sets s ON s.id = r.set_id
+    WHERE r.user_id = $1 ${festivalFilter}
+  ),
+  marks AS (
+    SELECT c.caught, s.festival_id, s.stage_id, s.day_index, ${SET_HOURS_EXPR} AS hours
+    FROM set_caught c
+    JOIN festival_sets s ON s.id = c.set_id
+    WHERE c.user_id = $1 ${festivalFilter}
+  ),
+  counted AS (
+    SELECT festival_id, stage_id, day_index, hours FROM marks WHERE caught
+    UNION ALL
+    SELECT festival_id, stage_id, day_index, hours FROM rated
+    WHERE NOT EXISTS (SELECT 1 FROM marks m WHERE m.festival_id = rated.festival_id)
+  )`;
 
 export function createRatingsStore(pool: Pool) {
   return {
@@ -273,9 +296,9 @@ export function createRatingsStore(pool: Pool) {
      * `set_ratings(user_id)` index added in migration 044).
      *
      * Returns four slices:
-     *   - totals: lifetime aggregates across ALL festivals (same per-row math
-     *     as getWrapStats so lifetime totals = sum of per-festival stats and
-     *     there's no TZ drift — the hours math reuses SET_HOURS_EXPR).
+     *   - totals: lifetime aggregates across ALL festivals. Days, hours and
+     *     stages count the same sets as getWrapStats (countedSetsCte), here and
+     *     in byFestival. Only festivals with a rating are included.
      *   - byFestival: one row per festival (a per-year breakdown), newest first,
      *     carrying the festival name + its date span (MIN/MAX of festival_days,
      *     which is the only date source — `festivals` has no start/end columns).
@@ -293,10 +316,6 @@ export function createRatingsStore(pool: Pool) {
      * totals + empty arrays — never a 500.
      */
     async getLifetimeStats(userId: string) {
-      // Reused hours expression — identical to getWrapStats so per-festival
-      // numbers sum to the lifetime total with no timezone drift.
-      const HOURS_EXPR = `SUM(${SET_HOURS_EXPR})::float`;
-
       // One client for all four queries, run in sequence: a History load holds one pool slot, not four.
       const client = await pool.connect();
       let totalsRes, byFestivalRes, topArtistsRes, seenMostRes;
@@ -304,17 +323,23 @@ export function createRatingsStore(pool: Pool) {
         // Lifetime totals across every (non-deleted) festival the user rated in.
         totalsRes = await client.query(
           `
+          WITH ${countedSetsCte()},
+          live AS (
+            SELECT r.festival_id, r.rating
+            FROM rated r
+            JOIN festivals f ON f.id = r.festival_id AND f.deleted_at IS NULL
+          ),
+          shown AS (
+            SELECT stage_id, day_index, hours FROM counted
+            WHERE festival_id IN (SELECT festival_id FROM live)
+          )
           SELECT
-            COUNT(*)::int AS "totalRated",
-            ROUND(AVG(r.rating), 1)::float AS "avgRating",
-            COUNT(DISTINCT s.festival_id)::int AS "festivalsAttended",
-            COUNT(DISTINCT s.stage_id)::int AS "stagesVisited",
-            COUNT(DISTINCT s.day_index)::int AS "daysAttended",
-            ${HOURS_EXPR} AS "totalHours"
-          FROM set_ratings r
-          JOIN festival_sets s ON s.id = r.set_id
-          JOIN festivals f ON f.id = s.festival_id AND f.deleted_at IS NULL
-          WHERE r.user_id = $1
+            (SELECT COUNT(*)::int FROM live) AS "totalRated",
+            (SELECT ROUND(AVG(rating), 1)::float FROM live) AS "avgRating",
+            (SELECT COUNT(DISTINCT festival_id)::int FROM live) AS "festivalsAttended",
+            (SELECT COUNT(DISTINCT stage_id)::int FROM shown) AS "stagesVisited",
+            (SELECT COUNT(DISTINCT day_index)::int FROM shown) AS "daysAttended",
+            (SELECT COALESCE(SUM(hours), 0)::float FROM shown) AS "totalHours"
         `,
           [userId],
         );
@@ -323,6 +348,7 @@ export function createRatingsStore(pool: Pool) {
         // last via NULLS LAST.
         byFestivalRes = await client.query(
           `
+          WITH ${countedSetsCte()}
           SELECT
             f.id AS "festivalId",
             f.name AS "festivalName",
@@ -330,13 +356,11 @@ export function createRatingsStore(pool: Pool) {
             (SELECT MAX(d.date) FROM festival_days d WHERE d.festival_id = f.id) AS "endDate",
             COUNT(*)::int AS "totalRated",
             ROUND(AVG(r.rating), 1)::float AS "avgRating",
-            COUNT(DISTINCT s.stage_id)::int AS "stagesVisited",
-            COUNT(DISTINCT s.day_index)::int AS "daysAttended",
-            ${HOURS_EXPR} AS "totalHours"
-          FROM set_ratings r
-          JOIN festival_sets s ON s.id = r.set_id
-          JOIN festivals f ON f.id = s.festival_id AND f.deleted_at IS NULL
-          WHERE r.user_id = $1
+            (SELECT COUNT(DISTINCT c.stage_id)::int FROM counted c WHERE c.festival_id = f.id) AS "stagesVisited",
+            (SELECT COUNT(DISTINCT c.day_index)::int FROM counted c WHERE c.festival_id = f.id) AS "daysAttended",
+            (SELECT COALESCE(SUM(c.hours), 0)::float FROM counted c WHERE c.festival_id = f.id) AS "totalHours"
+          FROM rated r
+          JOIN festivals f ON f.id = r.festival_id AND f.deleted_at IS NULL
           GROUP BY f.id, f.name
           ORDER BY "startDate" DESC NULLS LAST, f.name ASC
         `,
@@ -451,31 +475,11 @@ export function createRatingsStore(pool: Pool) {
       return result.rows;
     },
 
-    /**
-     * Days, hours and stages count the sets marked caught = true once the user has
-     * any caught row for this festival. Otherwise they count rated sets, so
-     * festivals from before caught marks existed keep their numbers.
-     */
+    /** Days, hours and stages follow countedSetsCte; totalRated and avgRating count rated sets. */
     async getWrapStats(userId: string, festivalId: string) {
       const result = await pool.query(
         `
-        WITH rated AS (
-          SELECT r.rating, s.stage_id, s.day_index, ${SET_HOURS_EXPR} AS hours
-          FROM set_ratings r
-          JOIN festival_sets s ON s.id = r.set_id
-          WHERE r.user_id = $1 AND s.festival_id = $2
-        ),
-        marks AS (
-          SELECT c.caught, s.stage_id, s.day_index, ${SET_HOURS_EXPR} AS hours
-          FROM set_caught c
-          JOIN festival_sets s ON s.id = c.set_id
-          WHERE c.user_id = $1 AND s.festival_id = $2
-        ),
-        counted AS (
-          SELECT stage_id, day_index, hours FROM marks WHERE caught
-          UNION ALL
-          SELECT stage_id, day_index, hours FROM rated WHERE NOT EXISTS (SELECT 1 FROM marks)
-        )
+        WITH ${countedSetsCte('AND s.festival_id = $2')}
         SELECT
           (SELECT COUNT(*)::int FROM rated) AS "totalRated",
           (SELECT ROUND(AVG(rating), 1)::float FROM rated) AS "avgRating",
