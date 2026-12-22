@@ -19,6 +19,7 @@ import { Pool } from 'pg';
 import { createFestivalPlanner } from '../server';
 import { fileURLToPath } from 'url';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { pollAuditRows } from './_audit-rows';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -30,16 +31,6 @@ const ADMIN_PASSWORD = 'test-admin-password-pass';
 const RUN_ID = `aud${Date.now().toString(36)}`;
 const ADMIN = `aud-${RUN_ID}-admin`;
 const TARGET = `aud-${RUN_ID}-target`;
-
-// Audit rows are written after the response (fire-and-forget), so poll for them instead of a fixed sleep.
-async function waitForRow(sql: string, params: unknown[], timeoutMs = 5000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const found = await withPool(async (pool) => (await pool.query(sql, params)).rows.length > 0);
-    if (found) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-}
 
 async function withPool<T>(fn: (pool: any) => Promise<T>): Promise<T> {
   const pool = new Pool({ connectionString: TEST_DATABASE_URL });
@@ -119,18 +110,18 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
       assert.equal(refused.body.error.code, 'REAUTH_REQUIRED');
       await authed(api.post('/api/v1/auth/reauth')).send({ password: ADMIN_PASSWORD }).expect(200);
       await grant().expect(200);
-      await waitForRow("SELECT 1 FROM audit_log WHERE action = 'user.role.granted' AND target_id = $1 AND status = 'success'", [targetId]);
+      const grantRows = await pollAuditRows(() =>
+        withPool((pool) =>
+          pool.query("SELECT details_json FROM audit_log WHERE action = 'user.role.granted' AND target_id = $1 AND status = 'success'", [targetId]),
+        ),
+      );
       assert.equal(await countRows("action = 'user.role.granted' AND target_id = $1 AND actor_type = 'admin' AND status = 'success'", [targetId]), 1);
       // The successful grant has no generic duplicate; the refused attempt stays on record as a failure.
       assert.equal(await countRows("target_id = $1 AND action <> 'user.role.granted' AND status = 'success'", [targetId]), 0);
       assert.equal(await countRows("action = 'user.role.granted' AND target_id = $1 AND status = 'failure' AND actor_type = 'admin'", [targetId]), 1);
 
       // The grant row records the roles before and after.
-      const grantRow: any = await withPool((pool) =>
-        pool.query("SELECT details_json FROM audit_log WHERE action = 'user.role.granted' AND target_id = $1 AND status = 'success'", [targetId]),
-      );
-      const grantDetails =
-        typeof grantRow.rows[0].details_json === 'string' ? JSON.parse(grantRow.rows[0].details_json) : grantRow.rows[0].details_json;
+      const grantDetails = typeof grantRows[0].details_json === 'string' ? JSON.parse(grantRows[0].details_json) : grantRows[0].details_json;
       assert.deepEqual(grantDetails.changes, { roles: [[], ['admin']] });
 
       // 2b. user= finds rows that target that user, case-insensitive; an unknown name gives total 0.
@@ -143,12 +134,11 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
 
       // 3. User delete writes one user.deleted row with targetUsername.
       await authed(api.delete(`/api/v1/admin/users/${targetId}`)).expect(200);
-      await waitForRow("SELECT 1 FROM audit_log WHERE action = 'user.deleted' AND target_id = $1", [targetId]);
-      const del: any = await withPool((pool) =>
-        pool.query("SELECT details_json FROM audit_log WHERE action = 'user.deleted' AND target_id = $1", [targetId]),
+      const deletedRows = await pollAuditRows(() =>
+        withPool((pool) => pool.query("SELECT details_json FROM audit_log WHERE action = 'user.deleted' AND target_id = $1", [targetId])),
       );
-      assert.equal(del.rows.length, 1);
-      const details = typeof del.rows[0].details_json === 'string' ? JSON.parse(del.rows[0].details_json) : del.rows[0].details_json;
+      assert.equal(deletedRows.length, 1);
+      const details = typeof deletedRows[0].details_json === 'string' ? JSON.parse(deletedRows[0].details_json) : deletedRows[0].details_json;
       assert.equal(details.targetUsername, TARGET);
 
       // 4. Default scope is admin-only, meta is flat.
@@ -213,13 +203,11 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
         .expect(201);
       const festId = fest.body.data.id;
       await authed(api.put(`/api/v1/admin/festivals/${festId}`)).send({ name: `aud-${RUN_ID} Fest 2026` }).expect(200);
-      await waitForRow("SELECT 1 FROM audit_log WHERE action = 'festival.updated' AND target_id = $1", [festId]);
-      const renamed: any = await withPool((pool) =>
-        pool.query("SELECT details_json FROM audit_log WHERE action = 'festival.updated' AND target_id = $1", [festId]),
+      const renamedRows = await pollAuditRows(() =>
+        withPool((pool) => pool.query("SELECT details_json FROM audit_log WHERE action = 'festival.updated' AND target_id = $1", [festId])),
       );
-      assert.equal(renamed.rows.length, 1);
-      const renameDetails =
-        typeof renamed.rows[0].details_json === 'string' ? JSON.parse(renamed.rows[0].details_json) : renamed.rows[0].details_json;
+      assert.equal(renamedRows.length, 1);
+      const renameDetails = typeof renamedRows[0].details_json === 'string' ? JSON.parse(renamedRows[0].details_json) : renamedRows[0].details_json;
       assert.deepEqual(renameDetails.changes, { name: [`aud-${RUN_ID} Fest`, `aud-${RUN_ID} Fest 2026`] });
       await authed(api.delete(`/api/v1/admin/festivals/${festId}?hard=true`)).expect(200);
     } finally {

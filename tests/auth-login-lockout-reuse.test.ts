@@ -106,12 +106,12 @@ describe('account lockout per (account, IP)', { concurrency: 1 }, () => {
   test('failures across many IPs reach the global lock, which locks every IP', async () => {
     const server = await boot({ MAX_LOGIN_FAILURES: 3, AUTH_LOGIN_IP_RATE_LIMIT_MAX: 1000 });
     await registerUser(server, 'globalme');
-    let sent = 0;
-    for (let ip = 1; sent < LOGIN_GLOBAL_LOCK_FAILURES; ip++) {
-      for (let i = 0; i < 3 && sent < LOGIN_GLOBAL_LOCK_FAILURES; i++, sent++) {
-        await login(server, `192.0.2.${ip}`, 'globalme', 'wrong-Pass-1!').expect(401);
-      }
-    }
+    // Three failures per IP, so no IP locks on its own. Sent at once, because each 401 is delayed by up to 1.5 s.
+    await Promise.all(
+      Array.from({ length: LOGIN_GLOBAL_LOCK_FAILURES }, (_, i) =>
+        login(server, `192.0.2.${Math.floor(i / 3) + 1}`, 'globalme', 'wrong-Pass-1!').expect(401),
+      ),
+    );
     await login(server, '192.0.2.250', 'globalme').expect(423);
   });
 

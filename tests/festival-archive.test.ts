@@ -12,6 +12,7 @@ import createAuditStore from '../lib/db/stores/audit';
 import { autoArchivePastFestivals, festivalEndMs } from '../lib/festival-archive';
 import { lookupFor } from '../lib/archived-guard';
 import { skip } from './_test-schema';
+import { pollAuditRows } from './_audit-rows';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
@@ -177,15 +178,10 @@ describe('archived festivals', { skip }, () => {
     assert.ok(detail.body.data.days.length > 0);
     await server.request.get('/f/fest-one').expect(200);
 
-    // The route writes its audit row without awaiting it, so poll for the row with a bounded deadline.
-    const readAudit = () => sql(`SELECT actor_type FROM audit_log WHERE action = 'festival.past_archived' AND target_id = $1`, [FESTIVAL]);
-    const deadline = Date.now() + 5000;
-    let audit = await readAudit();
-    while (audit.rowCount === 0 && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-      audit = await readAudit();
-    }
-    assert.equal(audit.rows[0]?.actor_type, 'admin');
+    const audit = await pollAuditRows(() =>
+      sql(`SELECT actor_type FROM audit_log WHERE action = 'festival.past_archived' AND target_id = $1`, [FESTIVAL]),
+    );
+    assert.equal(audit[0].actor_type, 'admin');
   });
 
   test('writes to an archived festival are 409 FESTIVAL_ARCHIVED: picks, crew create, crew join, an organizer edit', async () => {

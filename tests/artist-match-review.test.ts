@@ -15,6 +15,7 @@ import { schemas } from '../lib/schemas';
 import { TEST_DATABASE_URL } from './_integration-helpers';
 import { as, makeUser } from './_organizer-helpers';
 import { seedFestival, skip, startArtistServer, type ArtistServer } from './_artist-helpers';
+import { pollAuditRows } from './_audit-rows';
 
 const ADMIN_PASSWORD = 'test-admin-password';
 const REVIEW = '/api/v1/admin/artists/review';
@@ -48,15 +49,12 @@ async function seedArtist(name: string, extra: { spotifyId?: string; links?: Rec
 const artistRow = async (id: string) => (await pool.query('SELECT * FROM artists WHERE id = $1', [id])).rows[0];
 const reviewRow = async (id: string) => (await pool.query('SELECT * FROM artist_match_reviews WHERE id = $1', [id])).rows[0];
 
-/** The route writes its audit row after the response, so wait for it. */
-async function auditRows(where: string, params: unknown[]) {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const { rows } = await pool.query(`SELECT action, details_json FROM audit_log WHERE ${where} ORDER BY created_at`, params);
-    if (rows.some((row: any) => row.action === 'artist.review.decided') || !where.includes('review')) return rows;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return [];
-}
+/** The matching audit rows, once the decision row is among them. */
+const auditRows = (where: string, params: unknown[]) =>
+  pollAuditRows(
+    () => pool.query(`SELECT action, details_json FROM audit_log WHERE ${where} ORDER BY created_at`, params),
+    (rows) => rows.some((row) => row.action === 'artist.review.decided'),
+  );
 
 const candidate = (n: number, confidence = 'high') => ({ spotifyUrl: spotifyUrl(n), otherUrls: ['https://linktr.ee/x'], confidence, evidence: '<b>bold</b> evidence' });
 const item = (over: Record<string, unknown> = {}) => ({
@@ -177,7 +175,7 @@ describe('artist review queue', { skip, concurrency: 1 }, () => {
     assert.equal(row.chosen_url, spotifyUrl(12));
     assert.ok(row.decided_at && row.decided_by);
 
-    const audits = { rows: await auditRows('target_id = ANY($1::text[]) /* review */', [[artistId, reviewId]]) };
+    const audits = { rows: await auditRows('target_id = ANY($1::text[])', [[artistId, reviewId]]) };
     const actions = audits.rows.map((audit: any) => audit.action);
     assert.ok(actions.includes('artist.updated'), 'the store wrote the edit audit row');
     assert.ok(actions.includes('artist.review.decided'), 'the route wrote the decision audit row');

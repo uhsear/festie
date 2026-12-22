@@ -15,6 +15,7 @@ import { Pool } from 'pg';
 import { lockFestivalAny } from '../lib/db/stores/lineup-imports';
 import { TEST_DATABASE_URL } from './_integration-helpers';
 import { createArtist, festivalRow, seedFestival, setRow, skip, startArtistServer, withPool, type ArtistServer } from './_artist-helpers';
+import { pollAuditRows } from './_audit-rows';
 
 const id = (n: number) => `Test${String(n).padStart(18, '0')}`;
 const spotifyArtist = (n: number, name: string, followers = 100) => ({
@@ -179,13 +180,9 @@ describe('spotify candidates and picks', { skip, concurrency: 1 }, () => {
     assert.ok(festivalAfter.updated_at > festivalBefore.updated_at, 'the festival version moved');
     assert.deepEqual(festivalAfter.edited_at, festivalBefore.edited_at, 'a pick is not a festival form edit');
     // The audit entry names every field the pick changed: the link, and the photo and genres it filled.
-    let entry: any[] = [];
-    for (let attempt = 0; attempt < 50 && !entry.length; attempt++) {
-      entry = await withPool(async (pool) =>
-        (await pool.query(`SELECT details_json FROM audit_log WHERE action = 'artist.updated' AND target_id = $1`, [artist.id])).rows,
-      );
-      if (!entry.length) await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    const entry = await pollAuditRows(() =>
+      withPool((pool) => pool.query(`SELECT details_json FROM audit_log WHERE action = 'artist.updated' AND target_id = $1`, [artist.id])),
+    );
     assert.equal(entry.length, 1, 'one transactional audit row per pick');
     const details = typeof entry[0].details_json === 'string' ? JSON.parse(entry[0].details_json) : entry[0].details_json;
     assert.equal(details.via, 'spotify-pick');
@@ -380,12 +377,17 @@ describe('spotify candidates and picks', { skip, concurrency: 1 }, () => {
 
 describe('spotify refresh', { skip, concurrency: 1 }, () => {
   const link = (n: number) => `https://open.spotify.com/artist/${id(n)}`;
-  const auditRows = (artistId: string) =>
-    withPool(async (pool) =>
-      (await pool.query(`SELECT details_json FROM audit_log WHERE action = 'artist.updated' AND target_id = $1`, [artistId])).rows.map((r: any) =>
-        typeof r.details_json === 'string' ? JSON.parse(r.details_json) : r.details_json,
+  const refreshAudit = async (artistId: string) => {
+    const [row] = await pollAuditRows(() =>
+      withPool((pool) =>
+        pool.query(
+          `SELECT details_json FROM audit_log WHERE action = 'artist.updated' AND target_id = $1 AND details_json->>'via' = 'spotify-refresh'`,
+          [artistId],
+        ),
       ),
     );
+    return row.details_json;
+  };
 
   test('refresh: refuses a caller without an admin session and a body without a festival', async () => {
     await app.server.request.post('/api/v1/admin/artists/spotify-refresh').send({ festivalId: 'x' }).expect(401);
@@ -410,13 +412,7 @@ describe('spotify refresh', { skip, concurrency: 1 }, () => {
     assert.equal(set.artists[0].photo, 'https://i.scdn.co/image/60');
     const festival = await withPool((pool) => festivalRow(pool, 'fest-ref-1'));
     assert.equal(festival.lineup[0].artists[0].photo, 'https://i.scdn.co/image/60');
-    let entries: any[] = [];
-    for (let attempt = 0; attempt < 50 && entries.length < 2; attempt++) {
-      entries = await auditRows(artist.id);
-      if (entries.length < 2) await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    const refresh = entries.find((entry) => entry.via === 'spotify-refresh');
-    assert.deepEqual(refresh?.fields, ['photo', 'genres']);
+    assert.deepEqual((await refreshAudit(artist.id)).fields, ['photo', 'genres']);
   });
 
   test('refresh: never overwrites a photo or genres an admin set, and skips an artist without a Spotify link', async () => {
@@ -455,12 +451,7 @@ describe('spotify refresh', { skip, concurrency: 1 }, () => {
     const row = await artistRow(part.id);
     assert.equal(row.photo, 'https://example.com/mine.jpg');
     assert.deepEqual(row.genres, ['house', 'techno']);
-    let entries: any[] = [];
-    for (let attempt = 0; attempt < 50 && !entries.some((entry) => entry.via === 'spotify-refresh'); attempt++) {
-      entries = await auditRows(part.id);
-      if (!entries.some((entry) => entry.via === 'spotify-refresh')) await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    assert.deepEqual(entries.find((entry) => entry.via === 'spotify-refresh')?.fields, ['genres']);
+    assert.deepEqual((await refreshAudit(part.id)).fields, ['genres']);
   });
 
   test('refresh: reports unavailable when Spotify returns nothing, and writes nothing', async () => {
@@ -496,8 +487,10 @@ describe('spotify stale refresh (30-day limit)', { skip, concurrency: 1 }, () =>
       pool.query(`UPDATE artists SET spotify_fetched_at = ${days === null ? 'NULL' : `now() - make_interval(days => ${days})`} WHERE id = $1`, [artistId]),
     );
   const asked = (n: number) => spotifyCalls.some((url) => url.includes(`/v1/artists/${id(n)}`));
-  // The route allows 6 calls per window (1 s here); every test makes one or more, so each starts in a fresh window.
-  beforeEach(() => new Promise((resolve) => setTimeout(resolve, 1100)));
+  // The route allows 6 calls per window and every test makes one or more, so each starts with an empty limiter.
+  beforeEach(() => {
+    app.server.planner.state.routeRateLimits.clear();
+  });
 
   test('refuses a caller without an admin session', async () => {
     await app.server.request.post('/api/v1/admin/artists/spotify-refresh-stale').send({}).expect(401);

@@ -22,6 +22,7 @@ import { createFestivalReviewStore } from '../lib/db/stores/festival-review.js';
 import { ENGAGEMENT_MIN_COUNT, ENGAGEMENT_MIN_JOINED, organizerAudience, organizerEngagement } from '../lib/organizer-engagement.js';
 import { createReengagementTriggers } from '../lib/notifications/reengagement.js';
 import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
+import { pollAuditRows } from './_audit-rows';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
@@ -245,17 +246,11 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
     });
   });
 
-  // The route writes its festival.updated audit row after the response (fire-and-forget), so poll for it
-  // with a bounded deadline instead of reading the log straight after the PUT.
-  async function waitForAuditRows(server: TestServer, targetIds: string[], minimum: number) {
-    const deadline = Date.now() + 5000;
-    for (;;) {
-      const { rows } = await o.sql(server, "SELECT COUNT(*)::int AS n FROM audit_log WHERE action = 'festival.updated' AND target_id = ANY($1::text[])", [targetIds]);
-      if (rows[0].n >= minimum) return;
-      if (Date.now() > deadline) assert.fail(`audit_log never reached ${minimum} festival.updated row(s) for ${targetIds.join(', ')}`);
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  }
+  const waitForAuditRows = (server: TestServer, targetIds: string[], minimum: number) =>
+    pollAuditRows(
+      () => o.sql(server, "SELECT target_id FROM audit_log WHERE action = 'festival.updated' AND target_id = ANY($1::text[])", [targetIds]),
+      (rows) => rows.length >= minimum,
+    );
 
   describe('activity, usage and the audit filter', () => {
     test('an owner reads the organization activity: teammates by display name, Festie by label, never an id or an admin name', async () => {

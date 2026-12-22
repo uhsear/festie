@@ -366,6 +366,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `markTrustedMutation(requestBuilder) and TRUSTED_MUTATION_HEADER` | `tests/_integration-helpers.ts:240` | Adds the x-festie-request header that mutating routes require. | `tests/integration-auth.test.ts:17` |
 | `connectSocket, waitForEvent` | `tests/_integration-helpers.ts:226` | Opens a socket.io client against a started server and awaits one matching event with a timeout. | `tests/draft-leak.test.ts:153` |
 | `startArtistServer, seedFestival, createArtist, setRow, festivalRow, formBody, dropFestivalCache, withPool, skip` | `tests/_artist-helpers.ts:93` | Seeds a typed festival with days and sets, boots the artist API server and reads rows back; exports the DB skip flag and a short-lived pool. | `tests/artists-routes.test.ts:8` |
+| `pollAuditRows(read, done?)` | `tests/_audit-rows.ts:8` | Repeats an audit_log query until its rows arrive (or `done` accepts them) and fails after 5 s, because most routes write the row after the response. | `tests/festival-archive.test.ts:181` |
 | `Pool on TEST_DATABASE_URL with a skip guard (per-file)` | `tests/migration-104.test.ts:27` | Pattern for running a migration against a private test database. Prefer the endsWith _test rule from _test-schema.ts. | `tests/migration-104.test.ts:27` |
 
 ## Add a test with a crew, users or a festival profile

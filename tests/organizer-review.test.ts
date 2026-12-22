@@ -13,6 +13,7 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { pollAuditRows } from './_audit-rows';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
@@ -60,14 +61,10 @@ async function create(server: TestServer, token: string, body: unknown) {
 
 const row = async (server: TestServer, id: string) =>
   (await o.sql(server, 'SELECT published_at, publish_requested_at, publish_review_note FROM festivals WHERE id = $1', [id])).rows[0];
-// audit() is fire-and-forget, so the row can land after the response. Wait up to 2 s for it.
-const auditRows = async (server: TestServer, action: string, id: string) => {
-  for (let attempt = 0; ; attempt++) {
-    const { rows } = await o.sql(server, 'SELECT actor_type, organization_id, details_json FROM audit_log WHERE action = $1 AND target_id = $2', [action, id]);
-    if (rows.length > 0 || attempt >= 40) return rows;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-};
+const auditRows = (server: TestServer, action: string, id: string) =>
+  pollAuditRows(() =>
+    o.sql(server, 'SELECT actor_type, organization_id, details_json FROM audit_log WHERE action = $1 AND target_id = $2', [action, id]),
+  );
 
 describe('submit for review', { skip }, () => {
   test('names only goes to review (C10), and publish still refuses until the days are dated', async () => {
