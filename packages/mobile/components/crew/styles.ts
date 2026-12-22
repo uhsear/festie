@@ -353,10 +353,18 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
     marginTop: t.spacing[3],
   },
+  // Padding, not margin: the Plan tab scrolls to this row's layout.y, which a top margin would move.
   sectionLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
+    paddingTop: t.spacing[3],
+    paddingBottom: t.spacing[1],
+  },
+  // The row above owns the spacing, so the label and its badge share one centre line.
+  sectionLabelFlush: {
+    marginTop: 0,
+    marginBottom: 0,
   },
   countBadge: {
     minWidth: 18,
@@ -366,7 +374,6 @@ export const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.aquaAlpha[15],
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: t.spacing[1],
   },
   countBadgeText: {
     ...typeStyle('caption', 700),
@@ -382,7 +389,6 @@ export const useStyles = makeStyles((t) => ({
     paddingVertical: 1,
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.aquaAlpha[12],
-    marginBottom: t.spacing[1],
   },
   donePillText: {
     ...typeStyle('caption', 700),
@@ -393,7 +399,6 @@ export const useStyles = makeStyles((t) => ({
     height: 8,
     borderRadius: 4,
     backgroundColor: t.colors.accent.aqua,
-    marginBottom: t.spacing[1],
   },
   memberRow: {
     flexDirection: 'row',
