@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { read } from './read-source';
 import { MANAGE_ARTISTS_COPY as COPY } from '@festie/shared/constants/manageArtistsCopy';
+import { isWebAddress } from '@festie/shared/services/organizer';
 
 // Source-level guards (mobile tests run without an RN renderer). R4-291: organizer Artists on mobile.
 describe('organizer Artists screen on mobile (R4-291)', () => {
@@ -30,11 +31,14 @@ describe('organizer Artists screen on mobile (R4-291)', () => {
     expect(screen).toContain("code?: string })?.code === 'ARTIST_CHANGED'");
     expect(screen).toContain('changedArtistFrom(error)');
     expect(screen).toContain('setEditing({ ...editing, ...fresh })');
+    expect(screen).toContain('rebaseArtistDraft(current, editing, fresh)');
     expect(screen).toContain('await refresh()');
   });
 
   it('refuses a link that is not a safe web address before sending it', () => {
-    expect(screen).toContain('isSafeExternalUrl(value)');
+    for (const bad of ['https://', 'https://a b', 'javascript:alert(1)', 'ftp://x.example', 'x.example']) expect(isWebAddress(bad)).toBe(false);
+    expect(isWebAddress('https://x.example')).toBe(true);
+    expect(screen.match(/!isWebAddress\(/g)).toHaveLength(3); // save, create and the field error
     expect(screen).toContain('linkError(editTried, draft.addLink)');
     expect(screen).toContain('linkError(createTried, newLink)');
   });

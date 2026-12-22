@@ -50,6 +50,13 @@ describe('ManageOrgProfile save and validation', () => {
     expect(screen.getByLabelText('Contact email')).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('refuses an http website, which the server would refuse too', async () => {
+    renderWithQueryClient(ui(org()), createTestQueryClient());
+    await userEvent.type(screen.getByLabelText('Website'), 'http://v.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Save organization' }));
+    expect(screen.getByText('Enter a full web address starting with https://.')).toBeInTheDocument();
+  });
+
   it('shows an unsaved cue once a field changes', async () => {
     renderWithQueryClient(ui(org()), createTestQueryClient());
     expect(screen.queryByText('Unsaved changes')).toBeNull();

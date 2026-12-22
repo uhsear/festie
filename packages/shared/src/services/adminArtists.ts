@@ -313,6 +313,18 @@ export function artistDraftChanges(artist: AdminArtist, draft: ArtistDraft): Art
   return changes;
 }
 
+/**
+ * The draft to keep after a 409 ARTIST_CHANGED: a field nobody typed in takes the fresh value. Otherwise it would
+ * differ from the new row and the next save would send the old value back.
+ */
+export function rebaseArtistDraft<D extends Pick<ArtistDraft, 'name' | 'label'>>(draft: D, before: AdminArtist, fresh: AdminArtist): D {
+  return {
+    ...draft,
+    name: draft.name.trim() === before.name ? fresh.name : draft.name,
+    label: draft.label.trim() === before.label ? fresh.label : draft.label,
+  };
+}
+
 export const artistDraftHasChanges = (artist: AdminArtist, draft: ArtistDraft) => Object.keys(artistDraftChanges(artist, draft)).length > 0;
 
 /** The two artists in a merge: `this` is the open row, `other` the one picked. */

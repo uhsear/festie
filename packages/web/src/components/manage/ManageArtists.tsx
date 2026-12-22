@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { artistTitle, changedArtistFrom, type AdminArtistRow, type ArtistMatchResult } from '@festie/shared/services/adminArtists';
+import { artistDraftChanges, artistTitle, changedArtistFrom, rebaseArtistDraft, type AdminArtistRow, type ArtistMatchResult } from '@festie/shared/services/adminArtists';
 import { describeSuggestedChanges } from '@festie/shared/services/adminArtistSuggestions';
 import {
   canEditOrgFestival,
   createManageArtist,
   fetchManageArtistSuggestions,
+  isWebAddress,
   matchManageArtists,
   searchManageArtists,
   updateManageArtist,
@@ -17,6 +18,7 @@ import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import { INPUT_CLASS } from '../admin/adminStyles';
+import { MANAGE_ARTISTS_COPY as COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
@@ -25,24 +27,12 @@ interface Props {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-// Native bubbles are not persistent and iOS Safari skips some, so these forms check themselves (noValidate).
-const validLink = (value: string) => {
-  try {
-    return /^https?:$/.test(new URL(value).protocol);
-  } catch {
-    return false;
-  }
-};
-const NAME_ERROR = 'Enter the artist name.';
-const LINK_ERROR = 'Enter a full web address starting with https://.';
-
 const FieldError = ({ id, text }: { id: string; text: string }) => (
   <span id={id} role="alert" className="text-text-danger">
     {text}
   </span>
 );
 
-const STATUS_TEXT = { pending: 'Pending review', accepted: 'Accepted', rejected: 'Rejected' } as const;
 const MATCH_TEXT = { linked: 'Already on Festie', pick: 'Several match. Search the name to choose', new: 'Not on Festie yet' } as const;
 
 const SEARCH_LIMIT = 20; // the server's default page (routes/manage-artists.ts)
@@ -98,9 +88,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   // A suspended organization reads only; so does a viewer. Both see why the controls are off.
   const suspended = organization.status === 'suspended';
   const canWrite = canEditOrgFestival(organization.role) && !suspended;
-  const reason = suspended
-    ? "Your organization's access is paused. You can look but not change artists."
-    : 'Only an owner or editor can change artists. You can look.';
+  const reason = suspended ? COPY.suspendedNote : COPY.viewerNote;
 
   const found = useQuery({
     queryKey: ['manage', 'artists', submitted],
@@ -147,14 +135,14 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateTried(true);
-    if (!newName.trim() || (newLink.trim() && !validLink(newLink.trim()))) return;
+    if (!newName.trim() || (newLink.trim() && !isWebAddress(newLink.trim()))) return;
     setBusy(true);
     try {
       const artist = await createManageArtist(
         { name: newName.trim(), ...(newLabel.trim() && { label: newLabel.trim() }), ...(newLink.trim() && { link: newLink.trim() }) },
         organization.id,
       );
-      toast(`Created ${artistTitle(artist)}. It stays unverified until Festie checks it.`, 'success');
+      toast(COPY.created(artistTitle(artist)), 'success');
       setNewName('');
       setNewLabel('');
       setNewLink('');
@@ -162,7 +150,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
       setMatches(null);
       await refresh();
     } catch (err) {
-      toastError(err, "Couldn't create the artist. Check the name and try again.");
+      toastError(err, COPY.createFailed);
     } finally {
       setBusy(false);
     }
@@ -179,33 +167,30 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     e.preventDefault();
     if (!editing) return;
     setEditTried(true);
-    if (!draft.name.trim() || (draft.addLink.trim() && !validLink(draft.addLink.trim()))) return;
-    const changes = {
-      ...(draft.name.trim() !== editing.name && { name: draft.name.trim() }),
-      ...(draft.label.trim() !== editing.label && { label: draft.label.trim() }),
-      ...(draft.addLink.trim() && { addLink: draft.addLink.trim() }),
-    };
-    if (Object.keys(changes).length === 0) return toast('Nothing changed.', 'info');
+    if (!draft.name.trim() || (draft.addLink.trim() && !isWebAddress(draft.addLink.trim()))) return;
+    const changes = artistDraftChanges(editing, { ...draft, removed: [] });
+    if (Object.keys(changes).length === 0) return toast(COPY.nothingChanged, 'info');
     setBusy(true);
     try {
       const result = await updateManageArtist(editing.id, editing.updatedAt, changes, organization.id);
-      toast(result.status === 'suggested' ? result.message : `Saved. ${result.festivalsUpdated} festival${result.festivalsUpdated === 1 ? '' : 's'} updated.`, 'success');
+      toast(result.status === 'suggested' ? result.message : COPY.saved(result.festivalsUpdated), 'success');
       setEditing(null);
       await refresh();
     } catch (err) {
       if ((err as { code?: string })?.code === 'ARTIST_CHANGED') {
         const fresh = changedArtistFrom(err);
         if (fresh) {
-          // Keep the draft and reopen on the current row, so the typed changes are not lost.
-          toast('Someone changed this artist. Your edits are still here. Save again to apply them.', 'warning');
+          // Keep the typed changes and reopen on the current row, so they are not lost.
+          toast(COPY.changedByOther, 'warning');
+          setDraft((current) => rebaseArtistDraft(current, editing, fresh));
           setEditing({ ...editing, ...fresh });
         } else {
-          toastError(err, "Couldn't save the artist. Reload the list and try again.");
+          toastError(err, COPY.saveReload);
           setEditing(null);
         }
         await refresh();
       } else {
-        toastError(err, "Couldn't save the artist. Your changes are still here. Try again.");
+        toastError(err, COPY.saveFailed);
       }
     } finally {
       setBusy(false);
@@ -220,13 +205,14 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     return () => onDirtyChange?.(false);
   }, [draftsOpen, onDirtyChange]);
 
-  const editNameError = editTried && !draft.name.trim() ? NAME_ERROR : '';
-  const editLinkError = editTried && draft.addLink.trim() && !validLink(draft.addLink.trim()) ? LINK_ERROR : '';
-  const createNameError = createTried && !newName.trim() ? NAME_ERROR : '';
-  const createLinkError = createTried && newLink.trim() && !validLink(newLink.trim()) ? LINK_ERROR : '';
+  // Native bubbles are not persistent and iOS Safari skips some, so these forms check themselves (noValidate).
+  const editNameError = editTried && !draft.name.trim() ? COPY.nameError : '';
+  const editLinkError = editTried && draft.addLink.trim() && !isWebAddress(draft.addLink.trim()) ? COPY.linkError : '';
+  const createNameError = createTried && !newName.trim() ? COPY.nameError : '';
+  const createLinkError = createTried && newLink.trim() && !isWebAddress(newLink.trim()) ? COPY.linkError : '';
 
   const editForm = editing && (
-    <form aria-label={`Edit ${artistTitle(editing)}`} noValidate onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
+    <form aria-label={COPY.editA11y(artistTitle(editing))} noValidate onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         <span>
           Name <span aria-hidden="true">(required)</span>
@@ -235,18 +221,18 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
         {editNameError && <FieldError id="manage-artist-edit-name-error" text={editNameError} />}
       </label>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Note that tells same-name artists apart
+        {COPY.editLabelField}
         <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} maxLength={200} className={INPUT_CLASS} />
       </label>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Add a link
-        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} aria-invalid={!!editLinkError || undefined} aria-describedby={editLinkError ? 'manage-artist-edit-link-error' : undefined} className={INPUT_CLASS} placeholder="https://" />
+        {COPY.addLink}
+        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} aria-invalid={!!editLinkError || undefined} aria-describedby={editLinkError ? 'manage-artist-edit-link-error' : undefined} className={INPUT_CLASS} placeholder={COPY.linkPlaceholder} />
         {editLinkError && <FieldError id="manage-artist-edit-link-error" text={editLinkError} />}
       </label>
-      <p className="text-xs text-text-muted">An artist that other festivals also list goes to Festie for review. Until then every festival shows the current details.</p>
+      <p className="text-xs text-text-muted">{COPY.reviewNote}</p>
       <div className="flex gap-2">
-        <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite}>Save</Button>
-        <Button size="sm" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>Cancel</Button>
+        <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite}>{COPY.save}</Button>
+        <Button size="sm" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>{COPY.cancel}</Button>
       </div>
     </form>
   );
@@ -260,7 +246,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
       )}
 
       <section aria-labelledby="manage-artists-find" className="space-y-3">
-        <h3 id="manage-artists-find" className="type-subheading text-text-primary">Find an artist</h3>
+        <h3 id="manage-artists-find" className="type-subheading text-text-primary">{COPY.findHeading}</h3>
         <form
           role="search"
           onSubmit={(e) => {
@@ -269,15 +255,15 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
           }}
           className="flex gap-2"
         >
-          <input aria-label="Search artists" value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} className={INPUT_CLASS} placeholder="Artist name" />
+          <input aria-label={COPY.searchLabel} value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} className={INPUT_CLASS} placeholder={COPY.searchPlaceholder} />
           <Button size="sm" type="submit" variant="secondary" isLoading={found.isFetching}>Search</Button>
         </form>
         {found.isError ? (
-          <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load artists" description={mapErrorToUserMessage(found.error, 'Check your connection, then try again.')} cta={{ label: RETRY_LABEL, onClick: () => void found.refetch() }} />
+          <EmptyState headingLevel={3} illustration="loadError" compact title={COPY.searchError.title} description={mapErrorToUserMessage(found.error, COPY.searchError.fallback)} cta={{ label: RETRY_LABEL, onClick: () => void found.refetch() }} />
         ) : found.isPending ? (
-          <p role="status" className="text-sm text-text-muted">Searching…</p>
+          <p role="status" className="text-sm text-text-muted">{COPY.searching}</p>
         ) : found.data?.length === 0 ? (
-          <p className="text-sm text-text-muted">{canWrite ? 'No artist matches. Create it below.' : 'No artist matches.'}</p>
+          <p className="text-sm text-text-muted">{canWrite ? COPY.noMatchCanCreate : COPY.noMatch}</p>
         ) : (
           <ul className="space-y-2">
             {found.data?.map((artist) => (
@@ -286,12 +272,12 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
                   <p className="break-words text-sm text-text-primary">{artist.name}</p>
                   {artist.label && <p className="break-words text-xs text-text-secondary">{artist.label}</p>}
                   <p className="text-xs text-text-muted">
-                    {artist.verified === false ? 'Unverified. ' : ''}
-                    {artist.linkCount === 0 ? 'No links.' : `${Object.keys(artist.links).join(', ')}.`}
+                    {artist.verified === false ? COPY.unverified : ''}
+                    {artist.linkCount === 0 ? COPY.noLinks : `${Object.keys(artist.links).join(', ')}.`}
                   </p>
                 </div>
-                <Button size="sm" variant="secondary" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={`Edit ${artistTitle(artist)}`} onClick={(e) => startEdit(artist, e.currentTarget)}>
-                  Edit
+                <Button size="sm" variant="secondary" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={COPY.editA11y(artistTitle(artist))} onClick={(e) => startEdit(artist, e.currentTarget)}>
+                  {COPY.edit}
                 </Button>
                 {editing?.id === artist.id && editForm}
               </li>
@@ -299,7 +285,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
           </ul>
         )}
         {found.data?.length === SEARCH_LIMIT && (
-          <p className="text-xs text-text-muted">Showing the first {SEARCH_LIMIT}. Search by full name to narrow.</p>
+          <p className="text-xs text-text-muted">{COPY.limit(SEARCH_LIMIT)}</p>
         )}
       </section>
 
@@ -350,8 +336,8 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
       </section>
 
       <section aria-labelledby="manage-artists-create" className="space-y-3">
-        <h3 id="manage-artists-create" className="type-subheading text-text-primary">Create an artist</h3>
-        <form aria-label="Create an artist" noValidate onSubmit={(e) => void create(e)} className="space-y-2">
+        <h3 id="manage-artists-create" className="type-subheading text-text-primary">{COPY.createHeading}</h3>
+        <form aria-label={COPY.createHeading} noValidate onSubmit={(e) => void create(e)} className="space-y-2">
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             <span>
               Name <span aria-hidden="true">(required)</span>
@@ -360,26 +346,26 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
             {createNameError && <FieldError id="manage-artist-create-name-error" text={createNameError} />}
           </label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Note, only if another artist has this name
+            {COPY.createLabelField}
             <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} maxLength={200} disabled={!canWrite} className={INPUT_CLASS} />
           </label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Link (optional)
-            <input type="url" inputMode="url" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} aria-invalid={!!createLinkError || undefined} aria-describedby={createLinkError ? 'manage-artist-create-link-error' : undefined} className={INPUT_CLASS} placeholder="https://" />
+            {COPY.createLink}
+            <input type="url" inputMode="url" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} aria-invalid={!!createLinkError || undefined} aria-describedby={createLinkError ? 'manage-artist-create-link-error' : undefined} className={INPUT_CLASS} placeholder={COPY.linkPlaceholder} />
             {createLinkError && <FieldError id="manage-artist-create-link-error" text={createLinkError} />}
           </label>
-          <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite || !newName.trim()} title={canWrite ? undefined : reason}>Create</Button>
+          <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite || !newName.trim()} title={canWrite ? undefined : reason}>{COPY.create}</Button>
         </form>
       </section>
 
       <section aria-labelledby="manage-artists-suggestions" className="space-y-3">
-        <h3 id="manage-artists-suggestions" className="type-subheading text-text-primary">Changes you sent to Festie</h3>
+        <h3 id="manage-artists-suggestions" className="type-subheading text-text-primary">{COPY.suggestionsHeading}</h3>
         {suggestions.isError ? (
-          <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Check your connection, then try again.')} cta={{ label: RETRY_LABEL, onClick: () => void suggestions.refetch() }} />
+          <EmptyState headingLevel={3} illustration="loadError" compact title={COPY.suggestionsError.title} description={mapErrorToUserMessage(suggestions.error, COPY.suggestionsError.fallback)} cta={{ label: RETRY_LABEL, onClick: () => void suggestions.refetch() }} />
         ) : suggestions.isPending ? (
-          <p role="status" className="text-sm text-text-muted">Loading your suggestions…</p>
+          <p role="status" className="text-sm text-text-muted">{COPY.suggestionsLoading}</p>
         ) : suggestions.data?.length === 0 ? (
-          <p className="text-sm text-text-muted">No suggestions yet. A change to an artist that other festivals share appears here.</p>
+          <p className="text-sm text-text-muted">{COPY.suggestionsEmpty}</p>
         ) : (
           <ul className="space-y-2">
             {(showAllSuggestions ? suggestions.data : suggestions.data?.slice(0, SUGGESTIONS_SHOWN))?.map((s, i) => (
@@ -391,18 +377,18 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
               >
                 <p>
                   {s.artistName}{' '}
-                  <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_CHIP[s.status]}`}>{STATUS_TEXT[s.status]}</span>
-                  {day(s.createdAt) && ` (sent ${day(s.createdAt)})`}
+                  <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_CHIP[s.status]}`}>{COPY.status[s.status]}</span>
+                  {day(s.createdAt) && COPY.sent(day(s.createdAt))}
                 </p>
                 <p className="text-xs text-text-muted">{describeSuggestedChanges(s.changes).join('. ')}.</p>
-                {s.note && <p className="text-xs text-text-secondary">Festie says: {s.note}</p>}
+                {s.note && <p className="text-xs text-text-secondary">{COPY.festieSays(s.note)}</p>}
               </li>
             ))}
           </ul>
         )}
         {!showAllSuggestions && (suggestions.data?.length ?? 0) > SUGGESTIONS_SHOWN && (
           <Button size="sm" variant="secondary" onClick={() => setShowAllSuggestions(true)}>
-            Show more ({(suggestions.data?.length ?? 0) - SUGGESTIONS_SHOWN})
+            {COPY.showMore((suggestions.data?.length ?? 0) - SUGGESTIONS_SHOWN)}
           </Button>
         )}
       </section>

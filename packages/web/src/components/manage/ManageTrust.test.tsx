@@ -104,6 +104,19 @@ describe('ManageInterest', () => {
     expect(screen.getByText(/Jul 4, 2026 · 9:00 PM/)).toBeInTheDocument();
   });
 
+  it('names the stage, so one artist on two stages reads as two sets', async () => {
+    mockGet.mockResolvedValue({ available: true, minJoined: 20, minCount: 5, sets: { s1: { picks: 9, reminders: 5 }, s2: { picks: 8, reminders: 5 } } });
+    render(
+      <ManageInterest
+        festivalId="f1"
+        days={[{ label: 'Sat', sets: [{ id: 's1', artist: 'DJ', stageId: 'st1', startTime: '21:00' }, { id: 's2', artist: 'DJ', stageId: 'st2', startTime: '21:00' }] }]}
+        stages={[{ id: 'st1', name: 'Main' }, { id: 'st2', name: 'Forest' }]}
+      />,
+    );
+    expect(await screen.findByText('Sat · Main · 9:00 PM')).toBeInTheDocument();
+    expect(screen.getByText('Sat · Forest · 9:00 PM')).toBeInTheDocument();
+  });
+
   it('caps the table at 20 rows until Show all', async () => {
     const sets = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`x${i}`, { picks: 30 - i, reminders: 6 }]));
     mockGet.mockResolvedValue({ available: true, minJoined: 20, minCount: 5, sets });

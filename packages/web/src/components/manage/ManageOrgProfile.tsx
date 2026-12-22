@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import Button from '../ui/Button';
 import { useQueryClient } from '@tanstack/react-query';
-import { updateManageOrganization, type ManageOrganizationDetail } from '@festie/shared/services/organizer';
+import { profileErrors, profileFormFrom, profilePatch, updateManageOrganization, type ManageOrganizationDetail } from '@festie/shared/services/organizer';
 import { useToast } from '../../lib/toastContext';
 import { INPUT_CLASS } from '../admin/adminStyles';
 import { adminKeys } from '../admin/adminQueries';
@@ -14,16 +14,6 @@ interface Props {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-const validWebsite = (value: string) => {
-  try {
-    return /^https?:$/.test(new URL(value).protocol);
-  } catch {
-    return false;
-  }
-};
-
-const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
-
 const FieldError = ({ id, text }: { id: string; text: string }) => (
   <span id={id} role="alert" className="text-text-danger">
     {text}
@@ -35,19 +25,20 @@ export default function ManageOrgProfile({ organization, canEdit, onDirtyChange 
   const queryClient = useQueryClient();
   const id = useId();
   const { toast, toastError } = useToast();
-  const [name, setName] = useState(organization.name);
-  const [displayName, setDisplayName] = useState(organization.displayName ?? '');
-  const [contactEmail, setContactEmail] = useState(organization.contactEmail ?? '');
-  const [website, setWebsite] = useState(organization.website ?? '');
+  const server = profileFormFrom(organization);
+  const [name, setName] = useState(server.name);
+  const [displayName, setDisplayName] = useState(server.displayName);
+  const [contactEmail, setContactEmail] = useState(server.contactEmail);
+  const [website, setWebsite] = useState(server.website);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   // A verified name is part of the badge: only Festie staff rename it, from the admin organization page (the server enforces the same rule).
   const nameLocked = organization.verified;
 
   // A refetch can bring values another owner saved. Take them while the form is untouched; keep the typed draft otherwise.
-  const server = { name: organization.name, displayName: organization.displayName ?? '', contactEmail: organization.contactEmail ?? '', website: organization.website ?? '' };
+  const form = { name, displayName, contactEmail, website };
   const serverKey = JSON.stringify(server);
-  const formKey = JSON.stringify({ name, displayName, contactEmail, website });
+  const formKey = JSON.stringify(form);
   const [base, setBase] = useState(serverKey);
   const applyServer = () => {
     setName(server.name);
@@ -64,12 +55,7 @@ export default function ManageOrgProfile({ organization, canEdit, onDirtyChange 
     return () => onDirtyChange?.(false);
   }, [dirty, onDirtyChange]);
   // Native bubbles are not persistent and iOS Safari skips some, so the form checks itself (noValidate) and says what is wrong.
-  const errors = {
-    name: !nameLocked && name.trim().length < 2 ? 'Enter a name with at least 2 characters.' : '',
-    displayName: displayName.trim() !== '' && displayName.trim().length < 2 ? 'Use at least 2 characters, or leave it empty.' : '',
-    contactEmail: contactEmail.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim()) ? 'Enter an email address like name@example.com.' : '',
-    website: website.trim() !== '' && !validWebsite(website.trim()) ? 'Enter a full web address starting with https://.' : '',
-  };
+  const errors = profileErrors(form, nameLocked);
   const hasErrors = Object.values(errors).some(Boolean);
   const shown = (field: keyof typeof errors) => (tried ? errors[field] : '');
 
@@ -114,13 +100,7 @@ export default function ManageOrgProfile({ organization, canEdit, onDirtyChange 
     if (hasErrors) return;
     setBusy(true);
     try {
-      await updateManageOrganization(organization.id, {
-        // A locked name stays out of the save: support may have renamed it since this page loaded.
-        ...(nameLocked ? {} : { name: name.trim() }),
-        displayName: orNull(displayName),
-        contactEmail: orNull(contactEmail),
-        website: orNull(website),
-      });
+      await updateManageOrganization(organization.id, profilePatch(form, nameLocked));
       // Show what was saved: the server keeps the trimmed text, so a padded draft would read as someone else's change.
       if (!nameLocked) setName(name.trim());
       setDisplayName(displayName.trim());

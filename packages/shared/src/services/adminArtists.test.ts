@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('./api', () => ({ api: {}, ApiClientError: class extends Error {} }));
 
-import { artistDraftChanges, artistDraftHasChanges, buildMergePick, differingMergeFields, emptyArtistDraft } from './adminArtists';
+import { artistDraftChanges, artistDraftHasChanges, buildMergePick, differingMergeFields, emptyArtistDraft, rebaseArtistDraft } from './adminArtists';
 import type { AdminArtist } from './adminArtists';
 
 const artist = (over: Partial<AdminArtist> = {}): AdminArtist => ({
@@ -27,6 +27,21 @@ describe('artist draft', () => {
       removeLinks: ['spotify'],
       label: '',
     });
+  });
+});
+
+describe('rebaseArtistDraft', () => {
+  const before = artist();
+  const fresh = artist({ name: 'Avello!', label: 'NL', updatedAt: '2026-01-02T00:00:00Z' });
+
+  it('takes the fresh value of an untouched field and keeps a typed one', () => {
+    const draft = rebaseArtistDraft({ name: 'AVELLO', label: ' ', addLink: 'https://x.test' }, before, fresh);
+    expect(draft).toEqual({ name: 'AVELLO', label: 'NL', addLink: 'https://x.test' });
+    expect(artistDraftChanges(fresh, { ...draft, removed: [] })).toEqual({ name: 'AVELLO', addLink: 'https://x.test' });
+  });
+
+  it('keeps a note the draft cleared on purpose', () => {
+    expect(rebaseArtistDraft({ name: 'Avello', label: '' }, artist({ label: 'DE' }), fresh)).toEqual({ name: 'Avello!', label: '' });
   });
 });
 

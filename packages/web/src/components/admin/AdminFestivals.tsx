@@ -769,7 +769,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       )}
       {interestOpen && (
         <div id="festival-interest">
-          <ManageInterest festivalId={festivalId!} days={original?.days} />
+          <ManageInterest festivalId={festivalId!} days={original?.days} stages={original?.stages} />
         </div>
       )}
       {festivalId && organizer && formOrg && (!announcementsOpen || !interestOpen) && (

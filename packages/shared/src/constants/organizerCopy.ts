@@ -1,4 +1,5 @@
-// The words of the organizer screens on mobile (the /manage mirror). The web screen keeps its own strings.
+// The words of the organizer screens on mobile (the /manage mirror). Web reads only the
+// unnamed-set and removed-set names.
 export const ORGANIZER_COPY = {
   title: 'Manage your festivals',
   loading: 'Loading your organizations…',

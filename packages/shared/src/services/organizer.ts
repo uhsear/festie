@@ -1,6 +1,9 @@
 import { api } from './api';
+import { MANAGE_PROFILE_COPY } from '../constants/manageActivityCopy';
+import { TEAM_EMAIL_PATTERN } from '../constants/manageTeamCopy';
+import { ORGANIZER_COPY } from '../constants/organizerCopy';
 import { buildFestivalPageUrl } from '../utils/links';
-import { formatFestivalDateRange } from '../utils/format';
+import { formatFestivalDate, formatFestivalDateRange, formatTime } from '../utils/format';
 import type { ChecklistItem } from '../utils/festivalAdmin';
 import type { AdminArtist, AdminArtistRow, ArtistChanges, ArtistMatchResult } from './adminArtists';
 import type { ArtistSuggestionChanges } from './adminArtistSuggestions';
@@ -166,6 +169,48 @@ export const fetchManageOrganization = (id: string) => api.get<ManageOrganizatio
 export const updateManageOrganization = (id: string, patch: OrganizationProfilePatch) =>
   api.put<ManageOrganizationDetail>(orgPath(id), patch);
 
+/** The text fields of the organization profile form. */
+type OrganizationProfileForm = Record<keyof OrganizationProfilePatch, string>;
+
+export const profileFormFrom = (org: Pick<ManageOrganizationDetail, keyof OrganizationProfilePatch>): OrganizationProfileForm => ({
+  name: org.name,
+  displayName: org.displayName ?? '',
+  contactEmail: org.contactEmail ?? '',
+  website: org.website ?? '',
+});
+
+/** The scheme of a full web address ("https:"), or null when the text is not one. */
+const urlProtocol = (value: string) => {
+  try {
+    return new URL(value).protocol;
+  } catch {
+    return null;
+  }
+};
+
+/** What is wrong with each profile field, or '' for a good one. The server takes an https website only. */
+export function profileErrors(form: OrganizationProfileForm, nameLocked: boolean): OrganizationProfileForm {
+  const { errors } = MANAGE_PROFILE_COPY;
+  const displayName = form.displayName.trim();
+  const contactEmail = form.contactEmail.trim();
+  const website = form.website.trim();
+  return {
+    name: !nameLocked && form.name.trim().length < 2 ? errors.name : '',
+    displayName: displayName !== '' && displayName.length < 2 ? errors.displayName : '',
+    contactEmail: contactEmail !== '' && !TEAM_EMAIL_PATTERN.test(contactEmail) ? errors.contactEmail : '',
+    website: website !== '' && !(website.startsWith('https://') && urlProtocol(website)) ? errors.website : '',
+  };
+}
+
+/** The save of the profile form: trimmed, with null for a cleared field. */
+export const profilePatch = (form: OrganizationProfileForm, nameLocked: boolean): OrganizationProfilePatch => ({
+  // A locked name stays out of the save: support may have renamed it since this page loaded.
+  ...(nameLocked ? {} : { name: form.name.trim() }),
+  displayName: form.displayName.trim() || null,
+  contactEmail: form.contactEmail.trim() || null,
+  website: form.website.trim() || null,
+});
+
 // A member change needs a recent password: run it through withReauth.
 export const addManageMember = (id: string, body: { email: string; role: OrgRole }) =>
   api.post<{ kind: 'member' | 'pending'; role: OrgRole; emailed: boolean }>(`${orgPath(id)}/members`, body);
@@ -210,6 +255,46 @@ export const fetchManageEngagement = (festivalId: string) => api.get<ManageEngag
 /** A count the server may hide: "fewer than 5" for null (owner decision 4). */
 export const describeEngagementCount = (count: number | null, minCount = 5): string =>
   count === null ? `fewer than ${minCount}` : String(count);
+
+interface EngagementDay {
+  label?: string;
+  date?: string;
+  sets?: Array<{ id?: string; artist?: string; stageId?: string | null; startTime?: string | null }>;
+}
+
+/**
+ * The rows of the Interest screen. Most-picked first; a hidden count (null) sorts last. Ties go by reminders, then
+ * title, so the order holds between loads. A removed set sorts after every real one.
+ */
+export function rankEngagementSets(
+  sets: ManageEngagement['sets'],
+  days: EngagementDay[] = [],
+  stages: Array<{ id: string; name: string }> = [],
+) {
+  const copy = ORGANIZER_COPY.interestScreen;
+  const stageNames = new Map(stages.map((s) => [s.id, s.name]));
+  // The day, stage and start time tell apart the same artist on two days or stages.
+  const names = new Map<string, { title: string; detail: string }>();
+  for (const day of days) {
+    for (const set of day.sets ?? []) {
+      if (!set.id) continue;
+      names.set(set.id, {
+        title: set.artist || copy.unnamedSet,
+        detail: [day.label || formatFestivalDate(day.date), stageNames.get(set.stageId ?? ''), formatTime(set.startTime ?? undefined)].filter(Boolean).join(' · '),
+      });
+    }
+  }
+  return Object.entries(sets)
+    .map(([id, { picks, reminders }]) => ({ id, picks, reminders, ...(names.get(id) ?? { title: copy.removedSet, detail: '' }) }))
+    .sort(
+      (a, b) =>
+        Number(names.has(b.id)) - Number(names.has(a.id)) ||
+        (b.picks ?? -1) - (a.picks ?? -1) ||
+        (b.reminders ?? -1) - (a.reminders ?? -1) ||
+        a.title.localeCompare(b.title) ||
+        a.id.localeCompare(b.id),
+    );
+}
 
 /** The line above a verified organization's save when it would alert people: the count it must confirm. */
 export const describeAlertConfirm = (people: number | undefined, runsLeft?: number): string => {
@@ -267,6 +352,9 @@ export function clearEditBackup(storage: BackupStorage, festivalId: string): voi
 
 // ── Artists (routes/manage-artists.ts) ───────────────────────────────────────────────────────────
 // Reads need any role. Writes need an owner or editor of an organization that is not suspended.
+
+/** A full http(s) address, for an artist link. http passes here because the server turns a known host into https. */
+export const isWebAddress = (value: string) => /^https?:$/.test(urlProtocol(value) ?? '');
 
 export interface ManageArtistSuggestion {
   id: string;

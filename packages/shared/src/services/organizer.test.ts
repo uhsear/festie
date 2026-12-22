@@ -30,8 +30,13 @@ import {
   fetchManageFestivals,
   fetchManageMe,
   isOrgOwner,
+  isWebAddress,
   organizerFestivalStatus,
   organizerPublicLink,
+  profileErrors,
+  profileFormFrom,
+  profilePatch,
+  rankEngagementSets,
   submitForReview,
   withdrawReview,
 } from './organizer';
@@ -222,6 +227,81 @@ describe('the trust tier calls and wording', () => {
     expect(describeAlertConfirm(40, 2)).toBe('This save tells 40 people that a set they picked moved or was removed.');
     expect(describeAlertConfirm(40, 0)).toContain('used its alerts for this hour');
     expect(describeAlertConfirm(undefined)).toBe('This save tells a small group of people that a set they picked moved or was removed.');
+  });
+});
+
+describe('organization profile form', () => {
+  const form = { name: ' Venue A ', displayName: '', contactEmail: ' a@b.example ', website: 'https://v.example' };
+  const none = { name: '', displayName: '', contactEmail: '', website: '' };
+
+  it('fills the form from the organization, with an empty field for null', () => {
+    expect(profileFormFrom({ name: 'Venue A', displayName: null, contactEmail: null, website: 'https://v.example' })).toEqual({
+      name: 'Venue A',
+      displayName: '',
+      contactEmail: '',
+      website: 'https://v.example',
+    });
+  });
+
+  it('accepts a good form, and optional fields left empty', () => {
+    expect(profileErrors(form, false)).toEqual(none);
+    expect(profileErrors({ ...none, name: 'Venue A' }, false)).toEqual(none);
+  });
+
+  it('names each bad field, and skips a locked name', () => {
+    const bad = { name: 'V', displayName: 'x', contactEmail: 'nope', website: 'v.example' };
+    expect(profileErrors(bad, false)).toEqual({
+      name: 'Enter a name with at least 2 characters.',
+      displayName: 'Use at least 2 characters, or leave it empty.',
+      contactEmail: 'Enter an email address like name@example.com.',
+      website: 'Enter a full web address starting with https://.',
+    });
+    expect(profileErrors(bad, true).name).toBe('');
+  });
+
+  it.each(['http://v.example', 'https://', 'https:v.example', 'https://a b', 'javascript:alert(1)'])('refuses the website %s, like the server', (website) => {
+    expect(profileErrors({ ...form, website }, false).website).not.toBe('');
+  });
+
+  it.each(['a@b', 'a@b..c', 'a@.b', 'a b@c.d'])('refuses the email %s, like the server', (contactEmail) => {
+    expect(profileErrors({ ...form, contactEmail }, false).contactEmail).not.toBe('');
+  });
+
+  it('saves trimmed text, null for a cleared field, and never a locked name', () => {
+    expect(profilePatch(form, false)).toEqual({ name: 'Venue A', displayName: null, contactEmail: 'a@b.example', website: 'https://v.example' });
+    expect(profilePatch(form, true)).not.toHaveProperty('name');
+  });
+});
+
+describe('rankEngagementSets', () => {
+  const count = (picks: number | null, reminders: number | null = null) => ({ picks, reminders });
+  const stages = [{ id: 'st1', name: 'Main' }, { id: 'st2', name: 'Forest' }];
+
+  it('tells one artist on two stages apart, and falls back to the date without a day label', () => {
+    const days = [
+      { label: 'Sat', sets: [{ id: 's1', artist: 'DJ', stageId: 'st1', startTime: '21:00' }, { id: 's2', artist: 'DJ', stageId: 'st2', startTime: '21:00' }] },
+      { date: '2026-07-05', sets: [{ id: 's3', artist: '', stageId: null, startTime: null }] },
+    ];
+    expect(rankEngagementSets({ s1: count(9), s2: count(8), s3: count(7) }, days, stages).map((r) => [r.title, r.detail])).toEqual([
+      ['DJ', 'Sat · Main · 9:00 PM'],
+      ['DJ', 'Sat · Forest · 9:00 PM'],
+      ['Unnamed set', 'Jul 5, 2026'],
+    ]);
+  });
+
+  it('sorts by picks, reminders, title and id, with hidden counts late and removed sets last', () => {
+    const days = [{ sets: [{ id: 'z', artist: 'Same' }, { id: 'a', artist: 'Same' }, { id: 'b', artist: 'Alpha' }, { id: 'c', artist: 'Loud' }, { id: 'h', artist: 'Hidden' }, { artist: 'No id' }] }];
+    const rows = rankEngagementSets({ gone: count(99, 99), h: count(null), z: count(8, 5), a: count(8, 5), b: count(8, 5), c: count(8, 6) }, days);
+    expect(rows.map((r) => r.id)).toEqual(['c', 'b', 'a', 'z', 'h', 'gone']);
+    expect(rows.at(-1)).toEqual({ id: 'gone', picks: 99, reminders: 99, title: 'Removed set', detail: '' });
+  });
+});
+
+describe('isWebAddress', () => {
+  it('takes a full http or https address only', () => {
+    expect(isWebAddress('https://x.example/a')).toBe(true);
+    expect(isWebAddress('http://x.example')).toBe(true);
+    for (const bad of ['https://', 'https://a b', 'x.example', 'javascript:alert(1)', 'ftp://x.example', '']) expect(isWebAddress(bad)).toBe(false);
   });
 });
 

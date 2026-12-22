@@ -18,6 +18,7 @@ import { ORGANIZER_COPY as COPY } from '@festie/shared/constants/organizerCopy';
 import { useAuthStore } from '@festie/shared/stores';
 import { describeDeleteImpact, filterFestivals, nativeSharePayload } from '@festie/shared/utils';
 import AppPressable from '../../components/AppPressable';
+import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -169,9 +170,7 @@ export default function ManageScreen() {
   const confirmBanner = !me.emailConfirmed ? (
     <View style={styles.banner} accessibilityRole="alert">
       <Text style={styles.body}>{COPY.confirmEmail}</Text>
-      <AppPressable style={styles.button} disabled={resending} onPress={() => void resend()} accessibilityRole="button" accessibilityLabel={COPY.resend}>
-        <Text style={styles.buttonText}>{COPY.resend}</Text>
-      </AppPressable>
+      <Button label={COPY.resend} variant="secondary" size="sm" style={styles.start} disabled={resending} onPress={() => void resend()} />
       {resendNote ? <Text style={styles.body}>{resendNote}</Text> : null}
     </View>
   ) : null;
@@ -210,18 +209,18 @@ export default function ManageScreen() {
           {festival.location ? <Text style={styles.meta}>{festival.location}</Text> : null}
           <Text style={styles.meta}>{organizerFestivalDates(festival)}</Text>
           <View style={styles.actions}>
-            <AppPressable
-              style={styles.button}
-              accessibilityRole="button"
+            <Button
+              label={COPY.edit}
+              variant="secondary"
+              size="sm"
               accessibilityLabel={COPY.editA11y(festival.name)}
               onPress={() => router.push({ pathname: '/admin/festival-edit', params: { id: festival.id, scope: 'manage', orgId: current.id } })}
-            >
-              <Text style={styles.buttonText}>{COPY.edit}</Text>
-            </AppPressable>
+            />
             {announcementsOpen ? (
-              <AppPressable
-                style={styles.button}
-                accessibilityRole="button"
+              <Button
+                label={COPY.announcements}
+                variant="secondary"
+                size="sm"
                 accessibilityLabel={COPY.announcementsA11y(festival.name)}
                 onPress={() =>
                   router.push({
@@ -229,34 +228,25 @@ export default function ManageScreen() {
                     params: { id: festival.id, scope: 'manage', name: festival.name, pushAllowed: current.verified ? '1' : '0' },
                   })
                 }
-              >
-                <Text style={styles.buttonText}>{COPY.announcements}</Text>
-              </AppPressable>
+              />
             ) : null}
             {interestOpen ? (
-              <AppPressable
-                style={styles.button}
-                accessibilityRole="button"
+              <Button
+                label={COPY.interest}
+                variant="secondary"
+                size="sm"
                 accessibilityLabel={COPY.interestA11y(festival.name)}
                 onPress={() => router.push({ pathname: '/manage/interest', params: { id: festival.id, name: festival.name } })}
-              >
-                <Text style={styles.buttonText}>{COPY.interest}</Text>
-              </AppPressable>
+              />
             ) : null}
             {link ? (
-              <AppPressable style={styles.button} accessibilityRole="button" accessibilityLabel={COPY.shareA11y(festival.name)} onPress={() => share(festival, link)}>
-                <Text style={styles.buttonText}>{COPY.sharePublicLink}</Text>
-              </AppPressable>
+              <Button label={COPY.sharePublicLink} variant="secondary" size="sm" accessibilityLabel={COPY.shareA11y(festival.name)} onPress={() => share(festival, link)} />
             ) : null}
             {link ? (
-              <AppPressable style={styles.button} accessibilityRole="button" accessibilityLabel={COPY.qrA11y(festival.name)} onPress={() => setQr({ name: festival.name, link })}>
-                <Text style={styles.buttonText}>{COPY.qrCode}</Text>
-              </AppPressable>
+              <Button label={COPY.qrCode} variant="secondary" size="sm" accessibilityLabel={COPY.qrA11y(festival.name)} onPress={() => setQr({ name: festival.name, link })} />
             ) : null}
             {canDelete ? (
-              <AppPressable style={styles.button} disabled={deleting} accessibilityRole="button" accessibilityLabel={COPY.deleteDraftA11y(festival.name)} onPress={() => void askDelete(festival)}>
-                <Text style={styles.buttonText}>{COPY.deleteDraft}</Text>
-              </AppPressable>
+              <Button label={COPY.deleteDraft} variant="dangerOutline" size="sm" disabled={deleting} accessibilityLabel={COPY.deleteDraftA11y(festival.name)} onPress={() => void askDelete(festival)} />
             ) : null}
           </View>
         </View>
@@ -289,50 +279,40 @@ export default function ManageScreen() {
       ) : null}
       {current ? (
         <View style={styles.actions}>
-          <AppPressable
-            style={styles.button}
-            accessibilityRole="button"
+          <Button
+            label={COPY.team}
+            variant="secondary"
+            size="sm"
             accessibilityLabel={COPY.teamA11y}
             onPress={() => router.push({ pathname: '/manage/team', params: { orgId: current.id } })}
-          >
-            <Text style={styles.buttonText}>{COPY.team}</Text>
-          </AppPressable>
-          <AppPressable
-            style={styles.button}
-            accessibilityRole="button"
+          />
+          <Button
+            label={COPY.artists}
+            variant="secondary"
+            size="sm"
             accessibilityLabel={COPY.artistsA11y}
             onPress={() => router.push({ pathname: '/manage/artists', params: { orgId: current.id } })}
-          >
-            <Text style={styles.buttonText}>{COPY.artists}</Text>
-          </AppPressable>
-          <AppPressable
-            style={styles.button}
-            accessibilityRole="button"
+          />
+          <Button
+            label={COPY.profile}
+            variant="secondary"
+            size="sm"
             accessibilityLabel={COPY.profileA11y}
             onPress={() => router.push({ pathname: '/manage/profile', params: { orgId: current.id } })}
-          >
-            <Text style={styles.buttonText}>{COPY.profile}</Text>
-          </AppPressable>
+          />
           {current.role === 'owner' ? (
-            <AppPressable
-              style={styles.button}
-              accessibilityRole="button"
+            <Button
+              label={COPY.activity}
+              variant="secondary"
+              size="sm"
               accessibilityLabel={COPY.activityA11y}
               onPress={() => router.push({ pathname: '/manage/activity', params: { orgId: current.id, role: current.role } })}
-            >
-              <Text style={styles.buttonText}>{COPY.activity}</Text>
-            </AppPressable>
+            />
           ) : null}
         </View>
       ) : null}
       {canCreate ? (
-        <AppPressable
-          style={[styles.button, styles.buttonActive]}
-          accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/admin/festival-edit', params: { scope: 'manage', orgId: current.id } })}
-        >
-          <Text style={styles.buttonText}>{COPY.newFestival}</Text>
-        </AppPressable>
+        <Button label={COPY.newFestival} onPress={() => router.push({ pathname: '/admin/festival-edit', params: { scope: 'manage', orgId: current.id } })} />
       ) : null}
       {deleteNote ? (
         <Text style={styles.body} accessibilityRole="alert">
@@ -400,4 +380,5 @@ const useStyles = makeStyles((t) => ({
   },
   buttonActive: { backgroundColor: t.colors.bg.card },
   buttonText: { ...typeStyle('body', 600), color: t.colors.text.primary },
+  start: { alignSelf: 'flex-start' },
 }));
