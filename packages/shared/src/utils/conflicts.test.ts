@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
-import { clashBadgeBySetId, clashingSets, detectConflicts, getConflictingSetIds, hasConflict, isHardConflict } from './conflicts';
+import { clashBadgeBySetId, clashingSets, detectConflicts, getConflictingSetIds, hasConflict } from './conflicts';
 import type { FestivalSet, Priority } from '../types/domain';
 
 function makeSet(overrides: Partial<FestivalSet> & { id: string }): FestivalSet {
@@ -106,14 +106,12 @@ describe('hard conflicts (two must picks)', () => {
     const [c] = detectConflicts(overlap, (id) => picks[id]);
     expect(c!.hard).toBe(true);
     expect(c!.priorityA && c!.priorityB).toBeTruthy();
-    expect(isHardConflict(c!)).toBe(true);
   });
 
   it('flags hard=false when only one side is must', () => {
     const picks: Record<string, Priority> = { s1: 'must', s2: 'want-to-see' };
     const [c] = detectConflicts(overlap, (id) => picks[id]);
     expect(c!.hard).toBe(false);
-    expect(isHardConflict(c!)).toBe(false);
   });
 
   it('flags hard=false for want/maybe overlaps', () => {

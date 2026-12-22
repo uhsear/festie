@@ -5,8 +5,6 @@ import {
   parseSharedPicksRef,
   compareSharedPicks,
   planSharedPicksAdd,
-  buildFriendPicksUrl,
-  buildFriendPicksAppLink,
 } from './sharedPicks';
 
 const set = (id: string, startTime: string, stageId = 'st'): FestivalSet => ({
@@ -90,14 +88,5 @@ describe('planSharedPicksAdd', () => {
     expect(plan.previous).toEqual({ b: undefined, c: 'maybe' });
     expect('b' in plan.previous).toBe(true);
     expect(plan.total).toBe(2);
-  });
-});
-
-describe('links', () => {
-  it('builds friend-picks urls', () => {
-    expect(buildFriendPicksUrl('u/alice', { add: true })).toBe('https://festie.us/friend-picks?from=u%2Falice#add');
-    expect(buildFriendPicksUrl('tok', { origin: 'http://localhost:5173' })).toBe('http://localhost:5173/friend-picks?from=tok');
-    expect(buildFriendPicksAppLink('u/alice')).toBe('festie://friend-picks?from=u%2Falice');
-    expect(buildFriendPicksAppLink('u/alice', { add: true })).toBe('festie://friend-picks?from=u%2Falice&add=1');
   });
 });

@@ -3,7 +3,6 @@ import type { SharedPicksPayload } from '../services/sharing';
 import { PRIORITY_WEIGHT } from './crewNudges';
 import { artistDisplayName, formatTime } from './format';
 import { byStartTime, formatDayChip } from './scheduleFormat';
-import { FESTIE_ORIGIN } from './links';
 
 const TOKEN = /^[A-Za-z0-9_-]{1,100}$/;
 // Same character rule as USERNAME_RE in authValidation: single spaces between words.
@@ -16,14 +15,6 @@ export function parseSharedPicksRef(raw: unknown): string | null {
   const v = raw.trim();
   if (VANITY.test(v)) return `u/${v.slice(2).toLowerCase()}`;
   return TOKEN.test(v) ? v : null;
-}
-
-export function buildFriendPicksUrl(ref: string, opts?: { origin?: string; add?: boolean }): string {
-  return `${opts?.origin ?? FESTIE_ORIGIN}/friend-picks?from=${encodeURIComponent(ref)}${opts?.add ? '#add' : ''}`;
-}
-
-export function buildFriendPicksAppLink(ref: string, opts?: { add?: boolean }): string {
-  return `festie://friend-picks?from=${encodeURIComponent(ref)}${opts?.add ? '&add=1' : ''}`;
 }
 
 type CompareBucket = 'both' | 'theirs' | 'mine';

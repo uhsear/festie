@@ -20,11 +20,6 @@ export interface ConflictDetected {
 
 type GetMyPickFn = (setId: string) => Priority | undefined | null;
 
-/** True when both sides of a detected clash are `must` picks. */
-export function isHardConflict(c: ConflictDetected): boolean {
-  return c.priorityA === 'must' && c.priorityB === 'must';
-}
-
 export function detectConflicts(sets: FestivalSet[], getMyPick: GetMyPickFn): ConflictDetected[] {
   const picked = sets.filter((s) => getMyPick(s.id) && s.startTime && s.endTime);
   const conflicts: ConflictDetected[] = [];
