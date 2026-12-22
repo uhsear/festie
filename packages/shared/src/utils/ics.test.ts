@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildPicksIcsExport, buildPicksIcs, describeIcsExport, foldIcsLine } from './ics';
+import { buildPicksIcsExport, describeIcsExport, foldIcsLine } from './ics';
 import type { FestivalSet, Stage } from '../types';
 
 const stages = [{ id: 'st1', name: 'Main' }] as unknown as Stage[];
@@ -98,10 +98,15 @@ describe('buildPicksIcsExport', () => {
     expect(r.ics).toContain('UID:a-f1@x.test');
   });
 
-  it('buildPicksIcs returns the same text', () => {
+  it('names the priority alone when the festival has no name', () => {
     const sets = [mk({ id: 'a', date: '2026-06-01', startTime: '20:00', endTime: '21:00' })];
     const opts = { festival: { id: 'f1' }, sets, stages, picks: { a: 'maybe' as const } };
-    expect(buildPicksIcs(opts)).toContain('DESCRIPTION:Maybe');
+    expect(buildPicksIcsExport(opts).ics).toContain('DESCRIPTION:Maybe');
+  });
+
+  it('titles a set "Set" when it has no artist and every artists name is empty', () => {
+    const sets = [mk({ id: 'a', date: '2026-06-01', startTime: '20:00', artist: undefined, artists: [{ name: '' }] })];
+    expect(run(sets).ics).toContain('SUMMARY:Set\r\n');
   });
 });
 
