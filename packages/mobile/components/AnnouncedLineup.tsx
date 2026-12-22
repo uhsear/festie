@@ -6,7 +6,9 @@ import { useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { LineupEntry } from '@festie/shared/types';
 import {
+  INTEREST_COPY,
   LINEUP_VIEW_KEY,
+  interestStatusText,
   groupLineupAlphabetically,
   groupLineupByTier,
   lineupCoveringSets,
@@ -17,7 +19,7 @@ import {
   searchLineupEntries,
   selectLineupEntries,
 } from '@festie/shared/utils';
-import type { AnnouncedLineupModel, InterestRow, LineupView } from '@festie/shared/utils';
+import type { AnnouncedLineupModel, LineupView } from '@festie/shared/utils';
 import { lineupEntrySegments } from '@festie/shared/utils/artistSheet';
 import { useNow } from '../hooks/useNow';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -26,20 +28,10 @@ import { InterestToggle } from './ArtistSheetHost';
 import AppPressable from './AppPressable';
 import SegmentedControl from './SegmentedControl';
 
-const INTEREST_COPY = 'Marked acts become want-to-see picks when sets are out. Your crew sees your picks.';
-
 const VIEW_OPTIONS: { value: LineupView; label: string }[] = [
   { value: 'poster', label: 'Poster' },
   { value: 'az', label: 'A-Z' },
 ];
-
-const INTEREST_STATUS: Record<InterestRow['status'], string | null> = {
-  waiting: null,
-  'has-set': 'Has a set now',
-  'in-picks': 'In your picks',
-  'not-in-picks': 'Not in your picks',
-  cancelled: null,
-};
 
 type NameTier = 'tier1' | 'tier2' | 'rest';
 // Tier 1 is the top line of the poster, so it gets the largest type.
@@ -208,7 +200,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
           ) : (
             interestedRows.map((row) => {
               const label = lineupEntryName(row.entry, separator);
-              const status = INTEREST_STATUS[row.status];
+              const status = interestStatusText(row);
               return (
                 <View key={row.entry.id} style={styles.row}>
                   <ArtistNameButton
@@ -219,7 +211,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
                   </ArtistNameButton>
                   {status ? (
                     <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      {row.status === 'in-picks' ? `${status} · ${row.pickedWhen}` : status}
+                      {status}
                     </Text>
                   ) : null}
                   {row.status !== 'cancelled' ? <InterestToggle entryId={row.entry.id} name={label} /> : null}

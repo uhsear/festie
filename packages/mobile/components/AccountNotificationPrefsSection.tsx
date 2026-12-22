@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useNotificationPrefsStore, useUIStore } from '@festie/shared/stores';
+import { notificationSaveErrorMessage } from '@festie/shared/stores/notificationSaveError';
 import { useNotificationTopics } from '@festie/shared/hooks';
 import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
 import {
@@ -87,7 +88,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
   const onTopic = (topic: 'crew' | 'schedule', value: boolean) => {
     haptics.select();
     setTopic(topic, value).catch(() => {
-      useUIStore.getState().showToast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, { kind: 'error' });
+      useUIStore.getState().showToast(notificationSaveErrorMessage(), { kind: 'error' });
     });
   };
 
@@ -136,7 +137,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
                 onValueChange={(v) => onTopic(r.key, v)}
               >
                 <View style={styles.rowIcon}>
-                  <Ionicons name={r.icon} size={t.iconSize.action} color={t.colors.text.secondary} />
+                  <Ionicons name={r.icon} size={t.iconSize.action} color={!globalOff && subs[r.key] ? t.colors.accent.aqua : t.colors.text.secondary} />
                 </View>
                 <View style={styles.rowBody}>
                   <Text style={styles.rowTitle}>{r.title}</Text>
@@ -212,7 +213,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
   const set = (patch: Parameters<typeof updatePrefs>[0]) => {
     haptics.select();
     updatePrefs(patch).catch(() => {
-      useUIStore.getState().showToast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, { kind: 'error' });
+      useUIStore.getState().showToast(notificationSaveErrorMessage(), { kind: 'error' });
     });
   };
 
