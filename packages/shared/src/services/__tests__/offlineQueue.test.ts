@@ -214,6 +214,17 @@ describe('offlineQueue', () => {
       expect((q[0]!.body as { v: number }).v).toBe(2);
     });
 
+    it('keeps a queued rating note when the stars change, and drops it with a delete', async () => {
+      const rate = { clientId: 'rate-s1', url: '/ratings/s1' };
+      await enqueueMutation({ ...rate, method: 'POST', body: { rating: 4, note: 'best drop' } });
+      await enqueueMutation({ ...rate, method: 'POST', body: { rating: 5 }, idempotencyKey: 'key-5' });
+      expect(readPersisted()).toEqual([expect.objectContaining({ body: { rating: 5, note: 'best drop' }, idempotencyKey: 'key-5' })]);
+
+      await enqueueMutation({ ...rate, method: 'DELETE' });
+      expect(readPersisted()).toEqual([expect.objectContaining({ method: 'DELETE' })]);
+      expect(readPersisted()[0]).not.toHaveProperty('body');
+    });
+
     it('publishes the pending count to uiStore', async () => {
       await enqueueMutation({ clientId: 'a', url: '/profiles/p1', method: 'PUT' });
       expect(useUIStore.getState().pendingSync).toBe(1);

@@ -27,6 +27,7 @@ import {
   OFFLINE_QUEUE_CORRUPT_KEY,
 } from '@festie/shared/services';
 import type { DrainResult, PendingEntry } from '@festie/shared/services';
+import { keepQueuedNote } from '@festie/shared/services/ratingQueueMerge';
 import { describeMutation } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import { archivedFestivalId, type ArchivedDrop } from '@festie/shared/utils/archivedSyncNotice';
@@ -496,7 +497,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           if (hasNewerWrite(existing, { clientId, url: mutation.url }, madeAt)) return null;
           const match = existing.find((m) => m.clientId === clientId && m.id != null);
           if (match?.id != null) await idbRequest(store.delete(match.id));
-          await idbRequest(store.add({ ...entry, createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
+          await idbRequest(store.add({ ...keepQueuedNote(entry, match), createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
         } catch (err) {
           abortTx(tx);
           throw err;
@@ -512,10 +513,10 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           // the same clientId before pushing, so repeated offline toggles
           // coalesce here too instead of accumulating duplicates.
           const existingIdx = queue.findIndex((m) => m.clientId === clientId && m.status === 'pending');
-          if (existingIdx >= 0) queue.splice(existingIdx, 1);
+          const replaced = existingIdx >= 0 ? queue.splice(existingIdx, 1)[0] : undefined;
           const pending = queue.filter((m) => m.status === 'pending');
           queue.push({
-            ...mutation,
+            ...keepQueuedNote(mutation, replaced),
             clientId,
             status: 'pending',
             retries: 0,

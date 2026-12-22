@@ -882,6 +882,20 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored()[1]).not.toHaveProperty('startedAt');
   });
 
+  it('keeps a queued rating note when the stars change, and drops it with a delete', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const rate = { clientId: 'rate-s1', type: 'api' as const, url: '/ratings/s1' };
+    await act(async () => {
+      await queue().queueMutation({ ...rate, method: 'POST', body: { rating: 4, note: 'best drop' } });
+      await queue().queueMutation({ ...rate, method: 'POST', body: { rating: 5 }, idempotencyKey: 'key-5' });
+    });
+    expect(stored()).toEqual([expect.objectContaining({ body: { rating: 5, note: 'best drop' }, idempotencyKey: 'key-5' })]);
+
+    await act(async () => void (await queue().queueMutation({ ...rate, method: 'DELETE' })));
+    expect(stored()).toEqual([expect.objectContaining({ method: 'DELETE' })]);
+    expect(stored()[0]).not.toHaveProperty('body');
+  });
+
   it('does not list an older note that failed while a newer one, which carries the whole map, is queued', async () => {
     const { queue } = await mountQueue(backend);
     await act(async () => {
