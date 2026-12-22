@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
 import { Suspense } from 'react';
@@ -249,6 +249,9 @@ describe('sign-in page footer', () => {
 });
 
 describe('holdChunkErrorWhileLeaving', () => {
+  // Route chunks that earlier tests started may still be loading. One that adds a <style> under fake timers makes
+  // jsdom start its render timer, which the timer counts below would then include.
+  beforeAll(() => vi.dynamicImportSettled(), 60_000);
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
