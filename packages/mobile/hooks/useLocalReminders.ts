@@ -63,6 +63,8 @@ export function useLocalReminders(): void {
 
   // Whether permission was granted. The set sheet asks; this hook only reads it.
   const permissionRef = useRef<{ granted: boolean }>({ granted: false });
+  // Empty after a restart, so each launch schedules the whole plan once.
+  const issuedRef = useRef<IssuedReminders>(new Map());
 
   // Pull the latest server prefs once so gating reflects the real value even if
   // the user never opened the account screen. Best-effort — defaults to enabled.
@@ -92,12 +94,13 @@ export function useLocalReminders(): void {
 
   useEffect(() => {
     let cancelled = false;
+    const issued = issuedRef.current;
 
     async function reconcile(): Promise<void> {
       // Gate: when set reminders are disabled, tear down any local reminders we
       // previously scheduled and stop. (Don't touch FCM — that's server-gated.)
       if (!setRemindersPref) {
-        await cancelAllFestieReminders();
+        await cancelAllFestieReminders(issued);
         return;
       }
 
@@ -129,17 +132,21 @@ export function useLocalReminders(): void {
 
       // Cancel removed reminders by identifier.
       await Promise.all(
-        toCancel.map((id) =>
-          Notifications.cancelScheduledNotificationAsync(id).catch((e) => Sentry.captureException(e)),
-        ),
+        toCancel.map((id) => {
+          issued.delete(id);
+          return Notifications.cancelScheduledNotificationAsync(id).catch((e) => Sentry.captureException(e));
+        }),
       );
       if (cancelled) return;
 
-      // (Re)schedule plan entries. Deterministic identifiers make this
-      // idempotent — re-scheduling the same id replaces the prior one, so an
-      // edited lead time gets the corrected fire date.
+      // Schedule the entries that are not on the phone as planned. Deterministic
+      // identifiers make this idempotent — re-scheduling the same id replaces the
+      // prior one, so an edited lead time gets the corrected fire date.
+      const onPhone = new Set(scheduledIds);
       const results = await Promise.all(
-        toSchedule.map((entry) => scheduleReminder(entry, b2bSeparator, festivalTimeZone)),
+        toSchedule.map((entry) =>
+          scheduleReminder(entry, onPhone.has(entry.identifier), issued, b2bSeparator, festivalTimeZone),
+        ),
       );
       if (cancelled) return;
 
@@ -169,6 +176,9 @@ export function useLocalReminders(): void {
     // permissionRef is a ref (stable); intentionally excluded.
   }, [reminders, picks, sets, days, b2bSeparator, setRemindersPref, mustSeeReminderMinutes, festivalTimeZone, festivalId, ensurePermission]);
 }
+
+/** The last schedule call per identifier: what it asked for, and whether it succeeded. */
+type IssuedReminders = Map<string, { signature: string; done: boolean }>;
 
 const REMINDER_CATEGORY = 'set-reminder';
 const SNOOZE_ACTION = 'snooze-5';
@@ -222,8 +232,17 @@ export async function snoozeReminder(content: Notifications.NotificationContent)
  * alarms land in the dedicated set-reminders channel that users can tune
  * independently from crew updates.
  */
-/** Returns false when scheduling failed (already reported to Sentry). */
-async function scheduleReminder(entry: ReminderPlanEntry, b2bSeparator?: string, timeZone?: string): Promise<boolean> {
+/**
+ * Returns false when scheduling failed (already reported to Sentry). An unchanged reminder that is
+ * already on the phone makes no native call and counts as scheduled.
+ */
+async function scheduleReminder(
+  entry: ReminderPlanEntry,
+  onPhone: boolean,
+  issued: IssuedReminders,
+  b2bSeparator?: string,
+  timeZone?: string,
+): Promise<boolean> {
   const name = artistDisplayName(entry.set, b2bSeparator) || 'Your set';
   // Format in the festival's time zone so the notification body shows the set's
   // local start time, not the device's TZ (which may differ for traveling users).
@@ -232,6 +251,13 @@ async function scheduleReminder(entry: ReminderPlanEntry, b2bSeparator?: string,
   if (timeZone) fmtOpts.timeZone = timeZone;
   const startLabel = new Date(entry.startMs).toLocaleTimeString('en-US', fmtOpts).replace(/\u202f/g, ' ');
   const stageName = entry.set.stageName;
+
+  const signature = JSON.stringify([entry.fireAtMs, entry.leadMinutes, name, stageName, startLabel]);
+  const last = issued.get(entry.identifier);
+  if (onPhone && last?.done && last.signature === signature) return true;
+  // Replaced before the call, so an older call that finishes late cannot vouch for this one.
+  const call = { signature, done: false };
+  issued.set(entry.identifier, call);
 
   try {
     await Notifications.scheduleNotificationAsync({
@@ -251,6 +277,7 @@ async function scheduleReminder(entry: ReminderPlanEntry, b2bSeparator?: string,
         channelId: 'set-reminders',
       },
     });
+    call.done = true;
     return true;
   } catch (e) {
     Sentry.captureException(e);
@@ -259,7 +286,8 @@ async function scheduleReminder(entry: ReminderPlanEntry, b2bSeparator?: string,
 }
 
 /** Cancel every Festie local reminder currently scheduled (gate-off teardown). */
-async function cancelAllFestieReminders(): Promise<void> {
+async function cancelAllFestieReminders(issued: IssuedReminders): Promise<void> {
+  issued.clear();
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(

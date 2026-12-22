@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { getStorage } from '../platform/storage';
 import { api } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
 import { isValidTimeZone } from '../utils/festivalTime';
@@ -105,56 +107,101 @@ interface NotificationPrefsState {
   syncTimeZone: () => void;
 }
 
-export const useNotificationPrefsStore = create<NotificationPrefsState>((set, get) => ({
-  prefs: DEFAULT_NOTIFICATION_PREFS,
-  loaded: false,
-  isLoading: false,
-  error: null,
+// Counts sign-outs, so an answer to the account that left is dropped instead of saved for the next one.
+let signOuts = 0;
 
-  loadPrefs: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      const raw = await api.get<Record<string, unknown>>('/notifications/prefs');
-      const prefs = normalize(raw);
-      set({ prefs, loaded: true, isLoading: false });
-      // Quiet hours follow the phone when the user travels; foreground returns call syncTimeZone too.
-      get().syncTimeZone();
-    } catch (err) {
-      set({ error: mapErrorToUserMessage(err, "Couldn't load your notification settings. Try again."), isLoading: false });
-      throw err;
-    }
-  },
+export const useNotificationPrefsStore = create<NotificationPrefsState>()(
+  persist(
+    (set, get) => ({
+      prefs: DEFAULT_NOTIFICATION_PREFS,
+      loaded: false,
+      isLoading: false,
+      error: null,
 
-  syncTimeZone: () => {
-    const { prefs, loaded } = get();
-    const device = deviceTimeZone();
-    if (!loaded || !prefs.dndStart || !device || device === prefs.dndTimeZone) return;
-    // Not updatePrefs: a failed background sync must not show a save error the user never caused.
-    const previous = prefs.dndTimeZone;
-    set({ prefs: { ...prefs, dndTimeZone: device } });
-    void (async () => {
-      try {
-        await api.put('/notifications/prefs', { dndTimeZone: device });
-      } catch {
-        // Revert quietly; the next foreground return retries.
-        if (get().prefs.dndTimeZone === device) set({ prefs: { ...get().prefs, dndTimeZone: previous } });
-      }
-    })();
-  },
+      loadPrefs: async () => {
+        const session = signOuts;
+        set({ isLoading: true, error: null });
+        try {
+          const raw = await api.get<Record<string, unknown>>('/notifications/prefs');
+          if (session !== signOuts) return;
+          const prefs = normalize(raw);
+          set({ prefs, loaded: true, isLoading: false });
+          // Quiet hours follow the phone when the user travels; foreground returns call syncTimeZone too.
+          get().syncTimeZone();
+        } catch (err) {
+          if (session === signOuts) {
+            set({ error: mapErrorToUserMessage(err, "Couldn't load your notification settings. Try again."), isLoading: false });
+          }
+          throw err;
+        }
+      },
 
-  updatePrefs: async (patch: Partial<NotificationPreferences>) => {
-    const prev = get().prefs;
-    // Setting a quiet-hours window pins it to the zone the user is in right now.
-    if (typeof patch.dndStart === 'string') patch = { ...patch, dndTimeZone: deviceTimeZone() };
-    const next = { ...prev, ...patch };
-    set({ prefs: next, error: null }); // optimistic
-    try {
-      // Server accepts the patch and merges; keep the optimistic value rather
-      // than re-deriving from the response (its shape isn't guaranteed full).
-      await api.put('/notifications/prefs', patch);
-    } catch (err) {
-      set({ prefs: prev, error: mapErrorToUserMessage(err, "Couldn't save your notification settings. Try again.") });
-      throw err;
-    }
-  },
-}));
+      syncTimeZone: () => {
+        const { prefs, loaded } = get();
+        const device = deviceTimeZone();
+        if (!loaded || !prefs.dndStart || !device || device === prefs.dndTimeZone) return;
+        // Not updatePrefs: a failed background sync must not show a save error the user never caused.
+        const previous = prefs.dndTimeZone;
+        const session = signOuts;
+        set({ prefs: { ...prefs, dndTimeZone: device } });
+        void (async () => {
+          try {
+            await api.put('/notifications/prefs', { dndTimeZone: device });
+          } catch {
+            // Revert quietly; the next foreground return retries.
+            if (session === signOuts && get().prefs.dndTimeZone === device) {
+              set({ prefs: { ...get().prefs, dndTimeZone: previous } });
+            }
+          }
+        })();
+      },
+
+      updatePrefs: async (patch: Partial<NotificationPreferences>) => {
+        const session = signOuts;
+        const prev = get().prefs;
+        // Setting a quiet-hours window pins it to the zone the user is in right now.
+        if (typeof patch.dndStart === 'string') patch = { ...patch, dndTimeZone: deviceTimeZone() };
+        const next = { ...prev, ...patch };
+        set({ prefs: next, error: null }); // optimistic
+        try {
+          // Server accepts the patch and merges; keep the optimistic value rather
+          // than re-deriving from the response (its shape isn't guaranteed full).
+          await api.put('/notifications/prefs', patch);
+        } catch (err) {
+          if (session === signOuts) {
+            // Undo only this call's keys, and only where no newer change replaced them.
+            const current = get().prefs;
+            const owned = (Object.keys(patch) as (keyof NotificationPreferences)[]).filter((k) => current[k] === patch[k]);
+            set({
+              prefs: { ...current, ...Object.fromEntries(owned.map((k) => [k, prev[k]])) },
+              error: mapErrorToUserMessage(err, "Couldn't save your notification settings. Try again."),
+            });
+          }
+          throw err;
+        }
+      },
+    }),
+    {
+      name: 'festie-notification-prefs',
+      storage: createJSONStorage(() => getStorage()),
+      // The phone plans its reminders from these after a restart without signal.
+      // `loaded` stays out: it means the server answered in this session.
+      partialize: (state) => ({ prefs: state.prefs }),
+      merge: (persisted, current) => {
+        // Async storage can answer after the server did.
+        if (current.loaded) return current;
+        // A blob from an older build lacks the keys added since.
+        const saved = (persisted as Partial<NotificationPrefsState> | undefined)?.prefs;
+        return { ...current, prefs: { ...DEFAULT_NOTIFICATION_PREFS, ...saved } };
+      },
+    },
+  ),
+);
+
+// A set() before async storage answered saved the defaults over the blob, so save the restored prefs again.
+useNotificationPrefsStore.persist.onFinishHydration(() => useNotificationPrefsStore.setState({}));
+
+// Only resetAllStores puts the default object itself back with every flag clear.
+useNotificationPrefsStore.subscribe((s) => {
+  if (s.prefs === DEFAULT_NOTIFICATION_PREFS && !s.loaded && !s.isLoading && !s.error) signOuts += 1;
+});

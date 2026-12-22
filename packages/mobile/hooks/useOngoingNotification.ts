@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Sentry from '@sentry/react-native';
 import { useFestivalDataStore, useCrewStore } from '@festie/shared/stores';
@@ -106,10 +106,26 @@ export function useOngoingNotification(enabled: boolean = true): void {
   // (Live Activity) while enabled. Without this tick on iOS, the model never
   // recomputes and the Live Activity freezes on the initial state.
   const [now, setNow] = useState(() => Date.now());
+  // What the platform surface last got: title, body and iOS endsAt, or 'off'. The effects below call
+  // native code only when it changes. Undefined after a relaunch, so the first run still clears a stale card.
+  const lastShownRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!enabled) return;
     const id = setInterval(() => setNow(Date.now()), REFRESH_MS);
-    return () => clearInterval(id);
+    // iOS can end the Live Activity while the app is away, and a failed start reports nothing, so each
+    // return restarts it. Not on Android: a card the user swiped away must stay away.
+    const sub =
+      Platform.OS === 'ios'
+        ? AppState.addEventListener('change', (state) => {
+            if (state !== 'active') return;
+            lastShownRef.current = undefined;
+            setNow(Date.now());
+          })
+        : null;
+    return () => {
+      clearInterval(id);
+      sub?.remove();
+    };
   }, [enabled]);
 
   // Resolve picked sets to the shared model's input shape (name + stage). Done
@@ -144,10 +160,6 @@ export function useOngoingNotification(enabled: boolean = true): void {
     [ongoingSets, days, meetingPoints, meetingPointsSyncedAt, now, timeZone],
   );
 
-  // Track what we last presented so we only re-issue the notification when the
-  // rendered text actually changes (avoids churn every tick).
-  const lastShownRef = useRef<string | null>(null);
-
   useEffect(() => {
     // Android-only: drive the ongoing (sticky) notification. iOS uses the Live
     // Activity effect below instead.
@@ -157,18 +169,23 @@ export function useOngoingNotification(enabled: boolean = true): void {
     (async () => {
       try {
         if (!enabled || !currentFestival || !model.active || !model.title || !model.body) {
+          if (lastShownRef.current === 'off') return;
           // Reconcile the stable notification ID even after process relaunch:
           // the OS can retain a sticky card while this in-memory ref resets.
+          lastShownRef.current = 'off';
           await cancelOngoing();
-          lastShownRef.current = null;
           return;
         }
+        const signature = JSON.stringify([model.title, model.body]);
+        if (signature === lastShownRef.current) return;
         await ensureOngoingChannel();
-        const signature = `${model.title}${model.body}`;
-        if (cancelled || signature === lastShownRef.current) return;
-        await presentOngoing(model.title, model.body);
+        if (cancelled) return;
+        // Recorded before the call, so turning off while it runs still cancels the card.
         lastShownRef.current = signature;
+        await presentOngoing(model.title, model.body);
       } catch (e) {
+        // The next tick tries again.
+        lastShownRef.current = undefined;
         // A failure here means the status card is missing/stale — worth knowing,
         // but must never crash the screen.
         Sentry.captureException(e);
@@ -199,12 +216,17 @@ export function useOngoingNotification(enabled: boolean = true): void {
           }
         }
       }
+      const signature = JSON.stringify([model.title, model.body, endsAt]);
+      if (signature === lastShownRef.current) return;
+      lastShownRef.current = signature;
       startOrUpdateLiveActivity({ title: model.title, body: model.body, endsAt });
       // Home-screen widget: push the same model snapshot so the WidgetKit
       // timeline reflects the current set without waiting for a background
       // refresh. Widget failures remain isolated from the main app.
       updateWidgetSnapshot({ title: model.title, body: model.body, endsAt });
     } else {
+      if (lastShownRef.current === 'off') return;
+      lastShownRef.current = 'off';
       endLiveActivity();
       // Covers festival end, logout, and account switch: model.active/currentFestival
       // goes falsy while this effect is still mounted, so the stale "Now: X" snapshot
