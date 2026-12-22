@@ -2,7 +2,7 @@ import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain'
 import { PRIORITY_OPTIONS } from '../constants/config';
 import { artistDisplayName } from './format';
 import { getSetTimeBounds, isSetScheduled } from './setStatus';
-import { setMatchesSearch } from './setSearch';
+import { setMatchesSearch, setSearchMatcher } from './setSearch';
 import type { PlanListItem } from './myDay';
 import { compareNames } from './collate';
 
@@ -113,7 +113,9 @@ export function filterPickMap(input: {
 
 /** Reminder and note list items whose set matches the search (artist, B2B artist or stage). */
 export function filterPlanListItems(items: PlanListItem[], search: string, stages: Stage[]): PlanListItem[] {
-  return search.trim() ? items.filter((item) => setMatchesSearch(item.set, search, stages)) : items;
+  if (!search.trim()) return items;
+  const matches = setSearchMatcher(search, stages);
+  return items.filter((item) => matches(item.set));
 }
 
 /**

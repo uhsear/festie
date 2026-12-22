@@ -6,7 +6,8 @@ describe('design sweep r3: Now & Next', () => {
   const screen = read('app/festival-mode.tsx');
 
   it('waits for the balance before the wrap-up card says settled', () => {
-    expect(screen).toContain("balanceLoad === 'ready'");
+    // When the balance is ready is tested in shared useDayOf.test.ts.
+    expect(screen).toContain('useWrapUpBalance(crewId, after, user?.id)');
     expect(screen).toContain("balanceFailed={balanceLoad === 'failed'}");
     expect(surface).toContain('wrapUpBalanceLine(balance, balanceFailed)');
     expect(surface).not.toContain('settleUpLine(');
@@ -68,8 +69,8 @@ describe('design sweep r6: Now & Next', () => {
 
   it('pulls to refresh the festival and the crew day-of data', () => {
     expect(screen).toContain('<RefreshControl');
-    expect(screen).toContain('selectFestival(currentFestival.id)');
-    expect(screen).toContain('store.loadStatuses(crewId)');
+    // What it reloads is tested in shared useDayOf.test.ts.
+    expect(screen).toContain('await refreshDayOf(currentFestival.id, crewId, crewStatus, retryCrews);');
   });
 
   it('keeps one caught label and names the artist in announcements', () => {

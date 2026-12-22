@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { LineupEntry } from '../types/domain';
 import { coverLineup, entryDayIndex, lineupEntryKey, lineupNameKey, lineupNotices, matchCandidateSets } from './lineupCover';
 
-// The same file the backend suite (tests/lineup.test.ts) reads, so the two copies cannot drift.
+// The same file the backend suite (tests/lineup.test.ts) reads, so both sides pin the same rule.
 const fixture = JSON.parse(
   readFileSync(resolve(__dirname, '../../../../tests/fixtures/lineup-cover.json'), 'utf8'),
 );

@@ -25,8 +25,18 @@ describe('mobile Grid screen', () => {
     expect(src).not.toMatch(/<Pressable\b/);
   });
   it('counts and clears the genre filter in the results row', () => {
-    expect(src).toMatch(/const clearAllFilters = \(\) => \{[^}]*setActiveGenres\(\[\]\)/);
+    expect(src).toContain('onClearAll={() => clearScheduleFilters()}');
     expect(src).toContain('activeGenreCount: activeGenres.length');
+  });
+  it('counts the TBA matches in the results row, so a TBA-only day never reads "0 sets"', () => {
+    expect(src).toContain('count: timedSets.length + untimedSets.length,');
+    expect(src).toContain('tbaCount: untimedSets.length,');
+  });
+  it('keeps the stage chips above the column heads, so each head sits on its column', () => {
+    const chips = src.indexOf('<StageChips');
+    expect(chips).toBeGreaterThan(src.lastIndexOf('<ScheduleDayChips'));
+    expect(chips).toBeLessThan(src.indexOf('style={[styles.headerBar'));
+    expect(src).toMatch(/<\/View>\s*<View style=\{styles\.bodyRow\}>/);
   });
   it('shows crew-scoped avatars, falls back to the count on narrow tiles, and labels the tile', () => {
     for (const needle of ['getCrewScopedOtherPicks', 'buildGridCrewAvatarsBySet(', 'AVATAR_MIN_COL_W', 'size="xxs"', 'crew.label', 'hasActiveCrew', 'getOtherPicks }']) {

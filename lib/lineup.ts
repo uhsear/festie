@@ -2,58 +2,27 @@
 // All Rights Reserved. See the LICENSE file.
 
 /**
- * The announced lineup (festivals.lineup): name keys, cover rule and save-time normalising.
- * The root backend cannot import @festie/shared at run time (scripts/build.mjs marks packages
- * external), so packages/shared/src/utils/lineupCover.ts holds a copy. Both run against
- * tests/fixtures/lineup-cover.json so they cannot drift.
+ * The announced lineup (festivals.lineup): save-time normalising, coverage counts and server-side
+ * interest conversion. The name keys, cover rule and conversion rule are shared with the clients.
  */
 
 import { sanitizeString, sanitizeIdentifier, sanitizeLinkRecord } from './helpers/sanitize';
 import { withTransaction } from './db/connection';
 import { lockFestival } from './db/stores/festival-lock';
+import {
+  coverLineup,
+  foldNameCore,
+  lineupEntryKey,
+  lineupFoldKey,
+  lineupNameKey,
+  type LineupCover,
+} from '../packages/shared/src/utils/lineupCover';
+import { planInterestConversion } from '../packages/shared/src/utils/guestPicks';
+
+export { coverLineup, foldNameCore, lineupEntryKey, lineupFoldKey, lineupNameKey, planInterestConversion, type LineupCover };
 
 export const MAX_LINEUP_ENTRIES = 500;
 const MAX_LINKED_SETS = 10;
-
-const KEY_SEPARATOR = '\u0001';
-
-/** The fold core: accents, case, curly quotes and spacing only. "The X" and "X" stay apart, so imports never merge them. */
-export function lineupFoldKey(name: string): string {
-  return String(name ?? '')
-    .normalize('NFKD')
-    // Marks go only after Latin, Greek or Cyrillic letters, so Japanese and Indic marks keep names apart.
-    // Explicit ranges, no lookbehind or Script= escapes: this runs in the mobile bundle too.
-    .replace(/([A-Za-z\u00c0-\u024f\u1e00-\u1eff\u0370-\u03ff\u1f00-\u1fff\u0400-\u04ff])\p{M}+/gu, '$1')
-    .toLowerCase()
-    .replace(/[’ʼ]/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/**
- * The fold core: lineupFoldKey, then "&" as "and", apostrophes and periods deleted, other symbols as
- * spaces. It keeps a leading "the". An empty result falls back to the lower-cased input.
- * artistNameKey (lib/artist-key.ts) uses it as is.
- */
-export function foldNameCore(name: string): string {
-  const folded = lineupFoldKey(name)
-    .replace(/&/g, ' and ')
-    .replace(/['.]/g, '')
-    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
-    .trim();
-  return folded || String(name ?? '').trim().toLowerCase();
-}
-
-/** Folds a name for matching: "Zed's Dead" = "Zeds Dead", "roi*" = "roi", "The X" = "X". */
-export function lineupNameKey(name: string): string {
-  return foldNameCore(name).replace(/^the (?=\S)/, '');
-}
-
-/** One billing line is one key: the sorted name keys of its artists, so B2B order does not matter. */
-export function lineupEntryKey(entry: any): string {
-  const keys = (entry?.artists ?? []).map((artist: any) => lineupNameKey(artist?.name));
-  return [...new Set<string>(keys)].sort().join(KEY_SEPARATOR);
-}
 
 /** The date in the festival's zone, so "announced today" matches the organizer's calendar. */
 export function todayInZone(timeZone: string | null | undefined, now: Date = new Date()): string {
@@ -167,55 +136,6 @@ export function cleanLineupLinks(lineup: any): any[] {
   }));
 }
 
-/** A set's artist names: its artists, or the flat name split on the separator and " b2b ". */
-function setNames(set: any, separator: string): string[] {
-  const names = (set?.artists ?? []).map((artist: any) => artist?.name).filter(Boolean);
-  if (names.length > 0) return names;
-  const flat = String(set?.artist ?? '').trim();
-  if (!flat) return [];
-  const escaped = (separator || 'b2b').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return flat.split(new RegExp(`\\s+(?:${escaped}|b2b)\\s+`, 'i')).map((name) => name.trim()).filter(Boolean);
-}
-
-/** The index of the first day whose date equals dayDate, or -1 for Day TBA or a removed day. */
-function entryDayIndex(entry: any, days: any[]): number {
-  if (!entry?.dayDate) return -1;
-  return (days ?? []).findIndex((day) => day?.date === entry.dayDate);
-}
-
-type LineupState = 'announced' | 'scheduled' | 'cancelled';
-
-export interface LineupCover {
-  setIds: string[];
-  state: LineupState;
-  dayIndex: number;
-}
-
-/**
- * Which sets cover each entry. A set covers an entry when both name-key sets are equal, or when
- * the set id is in the entry's linkedSetIds. A cancelled entry is never "scheduled".
- */
-export function coverLineup(lineup: any[], days: any[], separator: string): Record<string, LineupCover> {
-  const setsByKey = new Map<string, string[]>();
-  const existingIds = new Set<string>();
-  for (const day of days ?? []) {
-    for (const set of day?.sets ?? []) {
-      existingIds.add(set.id);
-      const key = lineupEntryKey({ artists: setNames(set, separator).map((name) => ({ name })) });
-      if (key) setsByKey.set(key, [...(setsByKey.get(key) ?? []), set.id]);
-    }
-  }
-  const cover: Record<string, LineupCover> = {};
-  for (const entry of lineup ?? []) {
-    const ids = new Set<string>(setsByKey.get(lineupEntryKey(entry)) ?? []);
-    for (const id of entry.linkedSetIds ?? []) if (existingIds.has(id)) ids.add(id);
-    const setIds = [...ids];
-    const state: LineupState = entry.status === 'cancelled' ? 'cancelled' : setIds.length > 0 ? 'scheduled' : 'announced';
-    cover[entry.id] = { setIds, state, dayIndex: entryDayIndex(entry, days) };
-  }
-  return cover;
-}
-
 interface ActsDayCoverage {
   /** Acts that are not cancelled, plus the sets that no listed act covers. */
   actsTotal: number;
@@ -262,69 +182,8 @@ export function scheduleProgress(festival: any): ScheduleProgress | null {
   return actsTotal > 0 ? 'lineup' : null;
 }
 
-const MAX_INTEREST_SETS = 10;
 // A release-day import can convert thousands of profiles; announce reads them this many at a time.
 const ANNOUNCE_CHUNK = 50;
-
-export interface InterestMark {
-  state: 'open' | 'converted';
-  /** Set ids that covered the act when it converted, at most MAX_INTEREST_SETS. */
-  sets?: string[];
-  /** The subset of `sets` that conversion itself picked. Import undo and the converted-pick guard read it. */
-  added?: string[];
-  /** When the server converted it (ISO). The converted-pick guard reads it. */
-  at?: string;
-  /** The priority its picks get at conversion; want-to-see when absent. */
-  priority?: PickPriority;
-}
-
-type PickPriority = 'must' | 'want-to-see' | 'maybe';
-
-export interface InterestPlan {
-  marks: Record<string, InterestMark>;
-  /** Picks to insert: set id to the mark's priority. Never a set the profile already picked. */
-  added: Record<string, PickPriority>;
-  changed: boolean;
-}
-
-/**
- * What conversion does for one profile. A converted mark whose sets are all gone reopens (an organizer
- * who fixes a slot deletes and re-adds the set, which makes a new id). An open mark on a covered,
- * non-cancelled entry becomes `converted` with picks at the mark's priority (want-to-see by default) on every covering set. A pick the
- * profile already has stays as it is. An entry that would take the profile past maxPicks stays open.
- */
-export function planInterestConversion(input: {
-  marks: Record<string, InterestMark>;
-  picks: Record<string, string>;
-  cover: Record<string, LineupCover>;
-  existingSetIds: ReadonlySet<string>;
-  maxPicks: number;
-  now: string;
-}): InterestPlan {
-  const { marks, picks, cover, existingSetIds, maxPicks, now } = input;
-  const next: Record<string, InterestMark> = { ...marks };
-  const added: Record<string, PickPriority> = {};
-  let pickCount = Object.keys(picks).length;
-  let changed = false;
-  for (const [entryId, mark] of Object.entries(marks)) {
-    const entryCover = cover[entryId];
-    if (!entryCover) continue;
-    if (mark.state === 'converted') {
-      if ((mark.sets ?? []).some((setId) => existingSetIds.has(setId))) continue;
-      next[entryId] = { state: 'open', ...(mark.priority ? { priority: mark.priority } : {}) };
-      changed = true;
-    }
-    if (entryCover.state !== 'scheduled') continue;
-    const setIds = entryCover.setIds.slice(0, MAX_INTEREST_SETS);
-    const fresh = setIds.filter((setId) => !(setId in picks) && !(setId in added));
-    if (pickCount + fresh.length > maxPicks) continue;
-    for (const setId of fresh) added[setId] = mark.priority ?? 'want-to-see';
-    pickCount += fresh.length;
-    next[entryId] = { state: 'converted', sets: setIds, added: fresh, at: now, ...(mark.priority ? { priority: mark.priority } : {}) };
-    changed = true;
-  }
-  return { marks: next, added, changed };
-}
 
 /**
  * Server-side conversion of interest marks into picks, run after commit by every writer that can add a

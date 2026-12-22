@@ -13,8 +13,9 @@ describe('t55 mobile schedule', () => {
     for (const rel of ['app/(tabs)/index.tsx', 'app/grid.tsx']) {
       const src = read(rel);
       expect(src).toContain('useViewAs(');
-      expect(src).toMatch(/clearAllFilters = [\s\S]*?viewAs\.clear\(\)/);
     }
+    expect(read('app/(tabs)/index.tsx')).toMatch(/clearAllFilters = useCallback\(\(\) => \{\s*haptics\.select\(\);\s*clearScheduleFilters\(\);/);
+    expect(read('app/grid.tsx')).toContain('onClearAll={() => clearScheduleFilters()}');
   });
   it('Timeline and grid pass picked and drop the jump-to-clash code', () => {
     for (const rel of ['components/TimelineView.tsx', 'app/grid.tsx']) {

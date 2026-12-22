@@ -148,9 +148,9 @@ export default function NowHero({
               <span className="flex items-baseline justify-between gap-3 mt-1">
                 <span className="min-w-0 type-label text-text-secondary">
                   {stage ? `${stage} · ` : ''}
-                  <span data-testid="fm-until" className="whitespace-nowrap">until {fmtZonedClock(end, timeZone)}</span>
+                  <span data-testid="fm-until" className={cn('whitespace-nowrap', priority && 'mr-2')}>until {fmtZonedClock(end, timeZone)}</span>
                   {priority && (
-                    <span className="inline-flex items-center gap-1 ml-2 align-middle text-text-primary">
+                    <span className="inline-flex items-center gap-1 align-middle text-text-primary">
                       <PriorityIcon priority={priority} className="w-3.5 h-3.5" />
                       {PRIORITY_SYMBOLS[priority].short}
                     </span>

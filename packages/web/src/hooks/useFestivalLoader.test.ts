@@ -735,6 +735,33 @@ describe('useFestivalLoader pending loads across sessions and festivals', () => 
     finish();
   });
 
+  it('does not repeat a select that a screen made straight on the store', async () => {
+    h.state.currentFestival = { id: 'ds-a' };
+    h.state.selectViewer = 'u1';
+    const { rerender } = renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    h.state.currentFestival = { id: 'ds-b' }; // the festival picker's own select finished
+    rerender();
+    await act(async () => {});
+    expect(h.selectFestival).not.toHaveBeenCalled();
+  });
+
+  it('loads the profiles on login when the open festival was loaded for a guest', async () => {
+    h.state.user = null;
+    h.state.currentFestival = { id: 'gl-a' };
+    h.state.selectViewer = 'guest';
+    const { rerender } = renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival).not.toHaveBeenCalled();
+    h.state.user = { id: 'u1' };
+    h.selectFestival.mockImplementationOnce(async () => {
+      h.state.selectViewer = 'u1';
+    });
+    rerender();
+    await act(async () => {});
+    expect(h.selectFestival.mock.calls).toEqual([['gl-a']]);
+  });
+
   it('shares one festival list request between the shell and the /set/<id> route', async () => {
     let finish: () => void = () => {};
     h.loadFestivals.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));

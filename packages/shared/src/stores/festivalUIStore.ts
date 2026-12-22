@@ -55,6 +55,8 @@ export interface FestivalUIActions {
   dismissPhaseBand: (phase: FestivalPhase | null) => void;
   setScheduleGroupBy: (groupBy: ScheduleGroupBy | null) => void;
   setViewAs: (profileId: string | null) => void;
+  /** Resets every schedule filter. Hidden days are a preference, not a filter, so they stay. */
+  clearScheduleFilters: (o?: { keepSearch?: boolean }) => void;
   restoreForFestival: (festivalId: string, scope: FestivalUIScope & { todayIdx: number; isLive?: boolean }) => void;
 }
 
@@ -195,6 +197,12 @@ export const useFestivalUIStore = create<FestivalUIStore>()(
 
         // Plain set, not update: View as is never remembered.
         setViewAs: (profileId) => set({ viewAsProfileId: profileId }),
+
+        clearScheduleFilters: ({ keepSearch = false } = {}) =>
+          update(
+            { onlyMine: false, activeStages: [], ...(keepSearch ? {} : { searchQuery: '' }) },
+            { activeGenres: [], viewAsProfileId: null },
+          ),
 
         restoreForFestival: (festivalId, { todayIdx, isLive, ...scope }) => {
           const s = get();

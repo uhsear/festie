@@ -1,5 +1,5 @@
 {
-  "note": "Shared by tests/lineup.test.ts and packages/shared/src/utils/lineupCover.test.ts so the two coverLineup copies cannot drift. All names are invented.",
+  "note": "Shared by tests/lineup.test.ts and packages/shared/src/utils/lineupCover.test.ts, which run the one coverLineup through the server and shared entry points. All names are invented.",
   "sameKey": [
     ["Bacardi", "Bacardi"],
     ["Zed's Dead", "Zeds Dead"],

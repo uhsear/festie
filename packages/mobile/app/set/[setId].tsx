@@ -25,16 +25,14 @@ import {
   usePickSync,
   usePickClear,
   useFestival,
+  useSetCrew,
   useSetMove,
-  useCrew,
-  useUnblockedProfiles,
   useViewAs,
   useDebouncedNote,
   useSpotifyPreview,
   useFestivalReadOnly,
-  useCurrentFestivalCrew,
 } from '@festie/shared/hooks';
-import { locateSet, mapErrorToUserMessage } from '@festie/shared/services';
+import { ensureSetFestivalLoaded, mapErrorToUserMessage } from '@festie/shared/services';
 import {
   formatSetWhen,
   reminderNoteSummary,
@@ -46,7 +44,7 @@ import {
   getSetLinks,
   platformLabel,
   isSafeExternalUrl,
-  detectConflicts,
+  clashingSets,
   hasSetStarted,
   buildSetUrl,
   setShareText,
@@ -60,9 +58,9 @@ import {
   setDetailStageName,
   nativeSharePayload,
   whoGoingTitle,
-  NAMELESS_CREW_MEMBER,
   NOTE_MAX_LENGTH,
   classifySetLinkError,
+  type SetLinkFailure,
   type ReminderPermission,
 } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
@@ -189,15 +187,13 @@ export default function SetDetailScreen() {
   const joinFestival = useFestivalDataStore((s) => s.joinFestival);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const myPicks = useFestivalDataStore(selectMyPicks);
-  const allProfiles = useUnblockedProfiles();
   const days = useFestivalDataStore((s) => s.days);
   const stages = useFestivalDataStore((s) => s.stages);
 
   // An archived festival is read-only: the controls stay visible but disabled (web parity).
   const readOnly = useFestivalReadOnly();
-  const { getMyPick, savePick, getOtherPicks, getPickCount, saveReminder } = usePicks();
+  const { getMyPick, savePick, getPickCount, saveReminder } = usePicks();
   const { getStageColor, getStageName } = useFestival();
-  const { getCrewScopedOtherPicks } = useCrew();
   const viewAs = useViewAs();
   const haptics = useHaptics();
 
@@ -221,12 +217,8 @@ export default function SetDetailScreen() {
   // the store yet because its festival isn't loaded. Resolve which festival the
   // set belongs to, load it, and the set then appears. Runs once; on failure we
   // fall through to the "not found" state below.
-  const [resolveFailed, setResolveFailed] = useState(false);
+  const [resolveFailure, setResolveFailure] = useState<SetLinkFailure | null>(null);
   const [fullArtistPhoto, setFullArtistPhoto] = useState<string | undefined>();
-  // A network error is not a missing set: offer a retry instead of "Set not found".
-  const [resolveOffline, setResolveOffline] = useState(false);
-  // Only a 404 means the set is gone. A 5xx or timeout is transient, so it gets a retry too (web set.tsx parity).
-  const [resolveError, setResolveError] = useState(false);
   const [resolveAttempt, setResolveAttempt] = useState(0);
   const resolveTried = useRef(false);
   useEffect(() => {
@@ -234,21 +226,12 @@ export default function SetDetailScreen() {
     resolveTried.current = true;
     (async () => {
       try {
-        const { festivalId } = await locateSet(setId);
-        // currentFestivalId is set before the festival arrives, so only a loaded festival can be skipped.
-        const loaded = useFestivalDataStore.getState();
-        const alreadyLoaded = loaded.currentFestival?.id === festivalId && loaded.days.length > 0 && !loaded.isLoading;
-        if (festivalId && !alreadyLoaded) {
-          await selectFestival(festivalId);
-        }
+        await ensureSetFestivalLoaded(setId, selectFestival);
         if (!useFestivalDataStore.getState().sets.some((x) => x.id === setId)) {
-          setResolveFailed(true);
+          setResolveFailure('gone');
         }
       } catch (err) {
-        const kind = classifySetLinkError(err);
-        if (kind === 'offline') setResolveOffline(true);
-        else if (kind === 'error') setResolveError(true);
-        setResolveFailed(true);
+        setResolveFailure(classifySetLinkError(err));
       }
     })();
   }, [set, setId, selectFestival, resolveAttempt]);
@@ -314,52 +297,16 @@ export default function SetDetailScreen() {
   const isB2B = (set?.artists?.length ?? 0) > 1;
 
   // Conflicts: other picked sets whose times overlap this one (web parity).
-  const conflicts = useMemo(() => {
-    if (!set || !myPicks) return [];
-    const detected = detectConflicts(sets, (id: string) => {
-      const val = myPicks[id];
-      return (val as Priority) || null;
-    });
-    return detected
-      .filter((c) => c.setA.id === set.id || c.setB.id === set.id)
-      .map((c) => (c.setA.id === set.id ? c.setB : c.setA));
-  }, [sets, myPicks, set]);
+  const conflicts = useMemo(() => (set ? clashingSets(sets, myPicks, set.id) : []), [sets, myPicks, set]);
 
   // Crew / who's going.
-  const activeCrew = useCurrentFestivalCrew();
-  const others = useMemo(() => {
-    if (!set || !currentProfile) return { list: [], crewScoped: false };
-    // Branch on the crew, not on the result: an empty crew must not fall back to other users' picks (web parity).
-    const scoped = activeCrew ? getCrewScopedOtherPicks(set.id) : getOtherPicks(set.id);
-    const list = scoped.map((o) => {
-      const profile = allProfiles.find((p) => p.id === o.profileId);
-      return {
-        profileId: o.profileId,
-        priority: o.priority,
-        name: profile?.name || NAMELESS_CREW_MEMBER,
-        avatarUrl: (profile as { avatarUrl?: string | null } | undefined)?.avatarUrl,
-      };
-    });
-    return { list, crewScoped: !!activeCrew };
-  }, [set, currentProfile, activeCrew, getCrewScopedOtherPicks, getOtherPicks, allProfiles]);
+  const { activeCrew, others, crewNotes } = useSetCrew(set ?? null);
 
   // Non-crew picks arrive only as an anonymous count, so the fallback shows the number without names.
-  const { list: othersList, crewScoped } = others;
   const othersTotal = set ? getPickCount(set.id) : 0;
-  const whoTitle = whoGoingTitle({ crewName: activeCrew?.name, going: othersList.length, total: othersTotal });
-
-  const crewNotes = useMemo(() => {
-    if (!set) return [];
-    return allProfiles
-      .filter((p) => p.id !== currentProfile?.id && p.notes?.['crew:' + set.id])
-      .map((p) => ({
-        profileId: p.id,
-        name: p.name || NAMELESS_CREW_MEMBER,
-        note: p.notes['crew:' + set.id]!,
-      }));
-  }, [allProfiles, currentProfile?.id, set]);
+  const whoTitle = whoGoingTitle({ crewName: activeCrew?.name, going: others.length, total: othersTotal });
   const whoEmptyLine = whoGoingEmptyLine({
-    going: othersList.length,
+    going: others.length,
     notes: crewNotes.length,
     total: activeCrew ? 0 : othersTotal,
   });
@@ -543,7 +490,7 @@ export default function SetDetailScreen() {
     // DC24: use the shared LoadingState component (indeterminate resolve = spinner
     // rule) instead of a raw ActivityIndicator so the deep-link path matches the
     // design system.
-    if (!resolveFailed) {
+    if (!resolveFailure) {
       return (
         <View style={[styles.container, styles.loadingContainer]}>
           <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
@@ -551,21 +498,19 @@ export default function SetDetailScreen() {
         </View>
       );
     }
-    if (resolveOffline || resolveError) {
+    if (resolveFailure !== 'gone') {
       return (
         <View style={styles.container}>
           <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
           <LoadErrorState
-            title={SET_SHEET_COPY.setLink[resolveOffline ? 'offline' : 'error'].title}
-            message={SET_SHEET_COPY.setLink[resolveOffline ? 'offline' : 'error'].message}
-            illustration={resolveOffline ? 'offline' : 'loadError'}
+            title={SET_SHEET_COPY.setLink[resolveFailure].title}
+            message={SET_SHEET_COPY.setLink[resolveFailure].message}
+            illustration={resolveFailure === 'offline' ? 'offline' : 'loadError'}
             action={{
               label: SET_SHEET_COPY.setLink.retry,
               onPress: () => {
                 resolveTried.current = false;
-                setResolveFailed(false);
-                setResolveOffline(false);
-                setResolveError(false);
+                setResolveFailure(null);
                 setResolveAttempt((n) => n + 1);
               },
             }}
@@ -932,9 +877,7 @@ export default function SetDetailScreen() {
                       ) : null}
                       {deliveryProblem === 'not-enabled' ? (
                         <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                          <Text style={styles.statusWarn}>
-                            Notifications are off, so this reminder can't reach you.
-                          </Text>
+                          <Text style={styles.statusWarn}>{deliveryMessage}</Text>
                           <AppPressable
                             style={styles.statusAction}
                             onPress={turnOnNotifications}
@@ -946,11 +889,7 @@ export default function SetDetailScreen() {
                       ) : null}
                       {deliveryProblem === 'denied' || deliveryProblem === 'pref-off' ? (
                         <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                          <Text style={styles.statusWarn}>
-                            {deliveryProblem === 'denied'
-                              ? "Notifications are off for Festie, so this reminder can't reach you."
-                              : 'Set reminders are turned off in More.'}
-                          </Text>
+                          <Text style={styles.statusWarn}>{deliveryMessage}</Text>
                           <AppPressable
                             style={styles.statusAction}
                             onPress={() =>
@@ -1134,7 +1073,7 @@ export default function SetDetailScreen() {
           <Text style={styles.sectionLabel} accessibilityRole="header">
             {whoTitle}
           </Text>
-          {(showAllWho ? othersList : othersList.slice(0, WHO_COLLAPSED_ROWS)).map((o) => {
+          {(showAllWho ? others : others.slice(0, WHO_COLLAPSED_ROWS)).map((o) => {
             // F27: the priority tier must not be color-only. The dot keeps the
             // color; a label + matching icon carry the same signal for
             // color-blind users, and the row exposes it to screen readers.
@@ -1147,7 +1086,7 @@ export default function SetDetailScreen() {
                   <Ionicons name={meta.icon} size={t.iconSize.xs} color={priorityColor(t, o.priority)} />
                   <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]}>{meta.label}</Text>
                 </View>
-                {crewScoped && viewAs.canView(o.profileId) ? (
+                {activeCrew && viewAs.canView(o.profileId) ? (
                   <AppPressable
                     style={styles.viewAsButton}
                     onPress={() => {
@@ -1165,11 +1104,11 @@ export default function SetDetailScreen() {
               </View>
             );
           })}
-          {othersList.length > WHO_COLLAPSED_ROWS ? (
+          {others.length > WHO_COLLAPSED_ROWS ? (
             <Button
               variant="ghost"
               size="sm"
-              label={showAllWho ? 'Show fewer' : `Show all ${othersList.length}`}
+              label={showAllWho ? 'Show fewer' : `Show all ${others.length}`}
               onPress={() => setShowAllWho((v) => !v)}
             />
           ) : null}

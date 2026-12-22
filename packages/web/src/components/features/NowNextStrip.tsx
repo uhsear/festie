@@ -95,7 +95,7 @@ export default function NowNextStrip() {
             <ArtistName set={focus.set} separator={currentFestival?.b2bSeparator} />
           </span>
           {(stage || moreLabel) && (
-            <span className="flex items-baseline gap-2 text-text-secondary">
+            <span className="flex flex-wrap items-baseline gap-x-2 text-text-secondary">
               <span className="min-w-0 truncate">{stage}</span>
               {moreLabel && (
                 <span data-testid="now-next-more" className="shrink-0 text-xs font-semibold text-live-text">

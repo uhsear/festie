@@ -100,7 +100,7 @@ describe('DetailCrewSection', () => {
     const { container } = render(
       <DetailCrewSection
         title="Who"
-        others={[{ profileId: 'p1', name: 'Alex', avatar: 'https://example.com/a.png', priority: 'must' }]}
+        others={[{ profileId: 'p1', name: 'Alex', avatarUrl: 'https://example.com/a.png', priority: 'must' }]}
         crewNotes={[]}
         total={1}
       />,

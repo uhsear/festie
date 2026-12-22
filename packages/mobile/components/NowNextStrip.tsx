@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { AccessibilityInfo, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFestivalDataStore } from '@festie/shared/stores';
+import { selectMyPicks, useFestivalDataStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
 import {
   artistDisplayName,
@@ -9,10 +9,11 @@ import {
   fmtZonedWeekday,
   fmtCountdown,
   resolveFestivalTimeZone,
+  selectNowNext,
   zonedCalendarDayDiff,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import { useNowNext } from '../hooks/useNowNext';
+import { useNow } from '../hooks/useNow';
 import LiveDot from './LiveDot';
 import AppPressable from './AppPressable';
 import ArtistName, { artistOpenActions } from './ArtistName';
@@ -28,8 +29,8 @@ interface NowNextStripProps {
  * data out of the dedicated screen and onto the schedule. Shows the picked set
  * playing NOW (or the soonest UP NEXT pick + countdown) and taps through to the
  * full Now & Next view. Renders nothing when there's no current/upcoming pick,
- * so it stays out of the way pre-festival. Driven by the shared useNowNext hook
- * (same source as festival-mode + the Android ongoing notification).
+ * so it stays out of the way pre-festival. Uses the same shared selectNowNext
+ * as festival-mode and web's strip.
  *
  * Walk time to the next set/meeting point is intentionally NOT shown here: it
  * needs a live device fix the schedule screen doesn't request — surfaced instead
@@ -42,7 +43,14 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
   const { getStageName } = useFestival();
   const b2bSeparator = useFestivalDataStore((s) => s.currentFestival?.b2bSeparator);
   const timeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
-  const { now, current, upcoming } = useNowNext(1);
+  const sets = useFestivalDataStore((s) => s.sets);
+  const days = useFestivalDataStore((s) => s.days);
+  const picks = useFestivalDataStore(selectMyPicks);
+  const nowMs = useNow(60_000);
+  const { current, upcoming } = useMemo(
+    () => selectNowNext({ sets, days, picks: picks ?? {}, nowMs, timeZone, upcomingLimit: 1 }),
+    [sets, days, picks, nowMs, timeZone],
+  );
 
   // DC26: announce "Now playing: <artist> at <stage>" exactly once when a
   // picked set transitions into current. Track the previous leading set id so
@@ -77,20 +85,20 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
   // day + clock ("Tomorrow 14:00" / "Sat 14:00") instead so the wait reads
   // honestly; same-day picks keep the compact live countdown.
   // Day and clock both come from the festival zone so one label never mixes two zones.
-  const dayDiff = isNow ? 0 : zonedCalendarDayDiff(now.getTime(), focus.start, timeZone);
+  const dayDiff = isNow ? 0 : zonedCalendarDayDiff(nowMs, focus.start, timeZone);
   const laterDay = dayDiff >= 1;
   const dayLabel = !laterDay ? '' : dayDiff === 1 ? 'Tomorrow' : fmtZonedWeekday(focus.start, timeZone);
   const timing = isNow
     ? `until ${fmtZonedClock(focus.end, timeZone)}`
     : laterDay
       ? `${dayLabel} ${fmtZonedClock(focus.start, timeZone)}`
-      : fmtCountdown(Math.round((focus.start - now.getTime()) / 60_000));
+      : fmtCountdown(Math.round((focus.start - nowMs) / 60_000));
 
   // How far through the currently-playing pick we are (0–1), advancing on the
-  // hook's 60s tick. Drives the thin progress rail along the strip's bottom edge
+  // clock's 60s tick. Drives the thin progress rail along the strip's bottom edge
   // — a quiet "this set is in motion" cue that pairs with the coral NOW accent.
   const progressPct = isNow
-    ? Math.max(0, Math.min(1, (now.getTime() - focus.start) / Math.max(1, focus.end - focus.start)))
+    ? Math.max(0, Math.min(1, (nowMs - focus.start) / Math.max(1, focus.end - focus.start)))
     : 0;
 
   const a11y = isNow
@@ -137,7 +145,7 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
       <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} />
 
       {/* Live scrubber along the strip's bottom edge. Static width (no
-          animation needed — it re-renders on the hook's tick); clipped to the
+          animation needed — it re-renders on the clock's tick); clipped to the
           rounded card by the strip's overflow:hidden. */}
       {isNow ? (
         <View style={styles.progressTrack} pointerEvents="none" accessible={false}>

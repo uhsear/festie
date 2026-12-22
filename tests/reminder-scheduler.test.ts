@@ -537,7 +537,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
 
 describe('reminder-scheduler: after-midnight sets', () => {
   // 00:30 on day 0 (2026-09-04, New York EDT = UTC-4) is 2026-09-05T04:30Z.
-  async function runCase(stageRows: any[]) {
+  async function runCase(stageRows: any[], startTimes: string[] = ['00:30']) {
     const startMs = Date.parse('2026-09-05T04:30:00Z');
     const mockNow = mock.method(Date, 'now', () => startMs - 15 * 60_000);
     const notifyFn = mock.fn(async () => ({ sent: 1 }));
@@ -545,10 +545,11 @@ describe('reminder-scheduler: after-midnight sets', () => {
       if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Fri', date: '2026-09-04' }] };
       if (sql.includes('festival_stages')) return { rows: stageRows };
       if (sql.includes('festival_sets')) {
-        return { rows: [{ id: 'set-1', day_index: 0, artist: 'Night Owl', artists: null, stage_id: 'stage-1', startTime: '00:30', endTime: '02:00' }] };
+        return { rows: startTimes.map((startTime, i) => ({ id: `set-${i + 1}`, day_index: 0, artist: 'Night Owl', artists: null, stage_id: 'stage-1', startTime, endTime: '02:00' })) };
       }
       if (sql.includes('festival_profiles')) {
-        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}' }] };
+        const reminders = Object.fromEntries(startTimes.map((_, i) => [`set-${i + 1}`, 15]));
+        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify(reminders), picksJson: '{}' }] };
       }
       if (sql.includes('festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest', timeZone: 'America/New_York' }] };
       return { rows: [] };
@@ -574,6 +575,12 @@ describe('reminder-scheduler: after-midnight sets', () => {
     const calls = await runCase([]);
     assert.equal(calls.length, 1);
     assert.equal(calls[0]!.arguments[0].body, 'Starts at 12:30 AM');
+  });
+
+  it('skips a malformed start time without blocking the other sets', async () => {
+    // ':30' reads as 00:30 here; 'ab:cd' is not a time.
+    const calls = await runCase([], ['ab:cd', ':30', '00:30']);
+    assert.equal(calls.length, 2);
   });
 });
 

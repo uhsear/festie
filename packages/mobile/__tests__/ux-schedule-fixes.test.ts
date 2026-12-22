@@ -17,8 +17,8 @@ describe('Grid', () => {
     expect(src).not.toContain('handleMenuPick');
   });
 
-  it('clears the genre filter, and lists other-day matches, from the search empty state', () => {
-    expect(src).toMatch(/setActiveStages\(\[\]\);\s*setActiveGenres\(\[\]\);\s*viewAs\.clear\(\);/);
+  it('clears every filter but the search, and lists other-day matches, from the search empty state', () => {
+    expect(src).toContain("onAction: hidden ? () => clearScheduleFilters({ keepSearch: true }) : () => setSearchQuery('')");
     expect(src).toContain('searchOtherDays(allSets, searchQuery, selectedDay, stages)');
     expect(src).toContain('searchEmptyCopy(searchQuery, dayLabel, otherDayGroups.length > 0, hidden)');
     expect(src).toContain('{otherDayMatches}');
@@ -51,8 +51,9 @@ describe('Set deep link', () => {
 
   it('tells a network error from a missing set and can retry', () => {
     expect(src).toContain('classifySetLinkError(err)');
-    expect(src).toContain("SET_SHEET_COPY.setLink[resolveOffline ? 'offline' : 'error']");
-    expect(src).toContain("resolveOffline ? 'offline' : 'loadError'");
+    expect(src).toContain('title={SET_SHEET_COPY.setLink[resolveFailure].title}');
+    expect(src).toContain('message={SET_SHEET_COPY.setLink[resolveFailure].message}');
+    expect(src).toContain("resolveFailure === 'offline' ? 'offline' : 'loadError'");
     expect(src).toMatch(/resolveTried\.current = false;[\s\S]*setResolveAttempt\(\(n\) => n \+ 1\)/);
     expect(src).toContain('resolveAttempt]');
     expect(src).toContain('title={SET_SHEET_COPY.setLink.gone.title}');

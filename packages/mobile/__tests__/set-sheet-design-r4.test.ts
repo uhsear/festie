@@ -40,8 +40,11 @@ describe('set sheet design sweep round 4', () => {
     expect(sheet).toContain('useAnnounceIos(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null)');
   });
 
-  it('scopes who is going by the active crew, as web does', () => {
-    expect(sheet).toContain('activeCrew ? getCrewScopedOtherPicks(set.id) : getOtherPicks(set.id)');
+  // The crew scoping itself is tested in shared useSetCrew.test.ts.
+  it('reads who is going from the shared hook, and clashes from the picks a guest has too', () => {
+    expect(sheet).toContain('useSetCrew(set ?? null)');
+    expect(sheet).toContain('clashingSets(sets, myPicks, set.id)');
+    expect(sheet).toContain('useFestivalDataStore(selectMyPicks)');
   });
 
   it('leads with the time and shows a check on the active reminder chip', () => {

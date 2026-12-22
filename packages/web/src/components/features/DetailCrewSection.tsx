@@ -8,7 +8,7 @@ import SectionLabel from './SectionLabel';
 interface OtherPick {
   profileId: string;
   name: string;
-  avatar?: string;
+  avatarUrl?: string | null;
   priority: string;
 }
 
@@ -59,9 +59,9 @@ export default function DetailCrewSection({ title, others, crewNotes, total, can
               key={o.profileId}
               className="flex flex-wrap items-center gap-x-5 gap-y-1 py-2 border-b border-glass-border text-sm last:border-b-0"
             >
-              {o.avatar ? (
+              {o.avatarUrl ? (
                 <img
-                  src={o.avatar}
+                  src={o.avatarUrl}
                   alt=""
                   width={28}
                   height={28}
