@@ -1,15 +1,14 @@
 /**
- * Client-side ICS (RFC 5545) calendar generation, ported from the backend
- * lib/helpers/ics-builder.ts so mobile (and later web) can export a user's
- * picks to a .ics file fully offline — no server round-trip, no native module.
+ * ICS (RFC 5545) calendar generation for the offline picks download on web and
+ * mobile, and (through lib/helpers/ics-builder.ts) for the server's subscribed
+ * feed and invite file.
  *
  * Timed events are emitted as UTC (`YYYYMMDDTHHMMSSZ`) when the festival has a
  * valid IANA `timeZone`, so a traveller's calendar shows the right absolute
- * instant. Without a zone they fall back to floating local time (no Z / TZID),
- * matching the backend export.
+ * instant. Without a zone they fall back to floating local time (no Z / TZID).
  */
 import type { FestivalSet, Stage, Priority } from '../types';
-import { PRIORITY_LABELS } from '../constants';
+import { PRIORITY_LABELS } from '../constants/config';
 import { formatReminderLead } from './notificationSettings';
 import { effectiveReminders } from './reminderSchedule';
 import { FESTIVAL_DAY_START_HOUR, zonedWallTimeToMs } from './setStatus';
@@ -100,7 +99,10 @@ export function buildVEvent(ev: IcsEvent): string[] {
 }
 
 /** Build a complete VCALENDAR string from event descriptors. */
-export function buildVCalendar(events: IcsEvent[], opts: { calendarName?: string; prodId?: string } = {}): string {
+export function buildVCalendar(
+  events: IcsEvent[],
+  opts: { calendarName?: string; prodId?: string; extraHeaders?: string[] } = {},
+): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -108,6 +110,7 @@ export function buildVCalendar(events: IcsEvent[], opts: { calendarName?: string
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     foldIcsLine(`X-WR-CALNAME:${escIcs(opts.calendarName)}`),
+    ...(opts.extraHeaders ?? []),
   ];
   for (const event of events) {
     for (const line of buildVEvent(event)) lines.push(line);
@@ -118,15 +121,9 @@ export function buildVCalendar(events: IcsEvent[], opts: { calendarName?: string
 
 function setArtistLabel(set: FestivalSet): string {
   if (set.artist) return set.artist;
-  if (set.artists && set.artists.length > 0) {
-    return set.artists
-      .map((a) => a.name)
-      .filter(Boolean)
-      .join(' b2b ');
-  }
-  return 'Set';
+  const names = (set.artists ?? []).map((a) => a.name).filter(Boolean);
+  return names.length ? names.join(' b2b ') : 'Set';
 }
-
 
 interface PicksIcsResult {
   ics: string;
@@ -142,12 +139,13 @@ interface BuildPicksIcsOpts {
   picks: Record<string, Priority>;
   notes?: Record<string, string>;
   origin?: string;
+  reminders?: Record<string, number>;
   /** The profile's default lead for Must See picks; an explicit reminder wins. */
   mustSeeLead?: number | null;
 }
 
 /** `YYYY-MM-DD` plus `days`, as `YYYYMMDD` (UTC math, so no DST or zone drift). */
-function addDaysCompact(date: string, days: number): string {
+export function addDaysCompact(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10).replace(/-/g, '');
@@ -174,14 +172,12 @@ function icsDateTime(date: string, hhmm: string, timeZone?: string | null): stri
 }
 
 /**
- * Build a .ics for the picks in `picks`, using the already-loaded (flattened)
- * shared store data: `sets` carry `date` from their day, `stages` map ids to
- * names, `picks`/`notes`/`reminders` come from the current profile. Sets with
- * no valid date are skipped; sets with no valid start become all-day events.
- * Keep in step with `buildIcsEventsFromPicks` in lib/helpers/ics-builder.ts
- * (tests/ics-parity.test.ts guards drift).
+ * Event descriptors for the picks in `picks`, from flattened sets: `sets` carry
+ * `date` from their day, `stages` map ids to names, `picks`/`notes`/`reminders`
+ * come from the profile. Sets with no valid date are skipped; sets with no valid
+ * start become all-day events. Downloads and the server feed both use this.
  */
-export function buildPicksIcsExport(opts: BuildPicksIcsOpts & { reminders?: Record<string, number> }): PicksIcsResult {
+export function buildPicksIcsEvents(opts: BuildPicksIcsOpts) {
   const { festival, sets, stages, picks, notes = {}, origin = 'festie.us' } = opts;
   const reminders = effectiveReminders(opts.reminders, picks, opts.mustSeeLead);
   const stageMap = new Map(stages.map((s) => [s.id, s]));
@@ -251,13 +247,14 @@ export function buildPicksIcsExport(opts: BuildPicksIcsOpts & { reminders?: Reco
     });
   }
 
-  const ics = buildVCalendar(events, { calendarName: `${festival.name || 'Festival'} — My picks` });
-  return { ics, timed, timeTba, skipped };
+  return { events, timed, timeTba, skipped };
 }
 
-/** Same as {@link buildPicksIcsExport}, returning only the .ics text. */
-export function buildPicksIcs(opts: BuildPicksIcsOpts): string {
-  return buildPicksIcsExport(opts).ics;
+/** {@link buildPicksIcsEvents} wrapped in a calendar file, for a download. */
+export function buildPicksIcsExport(opts: BuildPicksIcsOpts): PicksIcsResult {
+  const { events, ...counts } = buildPicksIcsEvents(opts);
+  const ics = buildVCalendar(events, { calendarName: `${opts.festival.name || 'Festival'} — My picks` });
+  return { ics, ...counts };
 }
 
 /** One-sentence summary of a download, for the post-export toast. */

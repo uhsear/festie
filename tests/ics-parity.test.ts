@@ -4,14 +4,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-// The shared package is not "type": "module", so Node loads its .ts files as
-// CommonJS. tsx/esm alone cannot resolve their extensionless imports; register
-// the CommonJS hook too. This import must stay above the shared import.
-import 'tsx/cjs';
-
+// The server builder wraps the shared one. This test checks the wrapper: it flattens
+// the festival days and passes the profile's reminders and Must See lead through.
 import { buildIcsEventsFromPicks, buildVCalendar } from '../lib/helpers/ics-builder.js';
-// The calendar rules are still mirrored in both builders (the shared builder
-// pulls in more than the backend bundle should). This test is the drift guard, imported by relative path.
 import { buildPicksIcsExport } from '../packages/shared/src/utils/ics.js';
 
 const stages = [{ id: 'main', name: 'Main Stage' }];
