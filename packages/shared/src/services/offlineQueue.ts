@@ -5,6 +5,7 @@ import { isFestivalArchivedError } from './festivalArchive';
 import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
 import { OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from './offlineQueueKeys';
+import { getOfflineQueue, type PendingEntry } from './offlineQueueRegistry';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
@@ -364,6 +365,31 @@ export function enqueueMutation(mutation: Omit<QueuedMutation, 'createdAt'> & { 
     else queue.push(entry);
     await writeQueue(queue);
   });
+}
+
+/** Drop the pending entries that match, on whichever queue this platform uses. Resolves with their clientIds. */
+export async function discardQueued(matches: (entry: PendingEntry) => boolean): Promise<string[]> {
+  const webQueue = getOfflineQueue();
+  if (webQueue) return webQueue.discard(matches);
+  return withQueueLock(async () => {
+    const queue = await readQueue();
+    const dropped = queue.filter(matches);
+    if (dropped.length > 0) await writeQueue(queue.filter((q) => !dropped.includes(q)));
+    return dropped.map((q) => q.clientId);
+  });
+}
+
+/** Creates, and pick writes that each name other sets: a later write under the same clientId does not replace these. */
+const NEVER_REPLACED = /^(?:POST:|bulk-|guest-merge-|interest-merge-)/;
+/** Note and reminder clientIds name one set, but every such write carries the profile's whole map. */
+const WHOLE_MAP = /^(?:note|reminder)-/;
+
+/** True when an online write leaves nothing of the queued one to send: the same value, or the same profile's map. */
+export function replacesQueued(write: { clientId: string; url: string }, queued: PendingEntry): boolean {
+  if (NEVER_REPLACED.test(write.clientId)) return false;
+  if (queued.clientId === write.clientId) return true;
+  const map = WHOLE_MAP.exec(write.clientId)?.[0];
+  return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
 }
 
 const DEFAULT_RATE_LIMIT_WAIT_MS = 30_000;

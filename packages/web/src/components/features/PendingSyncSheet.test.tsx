@@ -67,8 +67,8 @@ beforeAll(() => {
   HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
 
-function renderWithQueue(ui: React.ReactElement, queue: OfflineQueueBridge) {
-  return render(<OfflineQueueContext.Provider value={queue}>{ui}</OfflineQueueContext.Provider>);
+function renderWithQueue(ui: React.ReactElement, queue: Omit<OfflineQueueBridge, 'discard'>) {
+  return render(<OfflineQueueContext.Provider value={{ ...queue, discard: vi.fn(async () => []) }}>{ui}</OfflineQueueContext.Provider>);
 }
 
 describe('PendingSyncSheet', () => {
@@ -203,7 +203,7 @@ describe('PendingSyncSheet', () => {
     const user = userEvent.setup();
     const finishers: Array<() => void> = [];
     const processQueue = vi.fn(() => new Promise<void>((resolve) => finishers.push(resolve)));
-    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
+    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue, discard: vi.fn(async () => []) };
     const onClose = vi.fn();
     setStoreState([item({ clientId: 'a' }), item({ clientId: 'b' })]);
     const { rerender } = renderWithQueue(<PendingSyncSheet onClose={onClose} />, queue);
@@ -217,7 +217,7 @@ describe('PendingSyncSheet', () => {
   it('shows a Retrying state, not "0 changes", while the list is empty and a retry drains', async () => {
     const user = userEvent.setup();
     const processQueue = vi.fn(() => new Promise<void>(() => {}));
-    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
+    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue, discard: vi.fn(async () => []) };
     setStoreState([item({ clientId: 'a' })]);
     const { rerender } = renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
     await user.click(screen.getByText('Try again for all'));
@@ -231,7 +231,7 @@ describe('PendingSyncSheet', () => {
   it('marks only the row in flight as Retrying and blocks the others', async () => {
     const user = userEvent.setup();
     const processQueue = vi.fn(() => new Promise<void>(() => {}));
-    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
+    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue, discard: vi.fn(async () => []) };
     setStoreState([item({ clientId: 'a', label: 'Add poll' }), item({ clientId: 'b', label: 'Add note' })]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
     await user.click(screen.getByRole('button', { name: 'Try again Add poll' }));
@@ -249,7 +249,7 @@ describe('PendingSyncSheet', () => {
   it('blocks Dismiss on the row being retried and leaves other rows dismissible', async () => {
     const user = userEvent.setup();
     const processQueue = vi.fn(() => new Promise<void>(() => {}));
-    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
+    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue, discard: vi.fn(async () => []) };
     setStoreState([item({ clientId: 'a', label: 'Add poll' }), item({ clientId: 'b', label: 'Add note' })]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
     await user.click(screen.getByRole('button', { name: 'Try again Add poll' }));

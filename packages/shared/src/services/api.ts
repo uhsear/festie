@@ -4,7 +4,7 @@ import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
 import { legacyPickBody } from './pickDeltas';
-import { enqueueMutation, drainQueue } from './offlineQueue';
+import { enqueueMutation, drainQueue, discardQueued, replacesQueued } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
 
@@ -264,6 +264,21 @@ async function maybeQueueOffline<T>(path: string, method: string, options: ApiOp
   }
 }
 
+/**
+ * An online write succeeded: drop the older queued writes it replaces, or the next drain puts their
+ * value back. Needs an explicit clientId, because a body under the default `METHOD:path` key can be
+ * partial (one packing field). Entries queued after `startedAt` are newer edits and stay. An older
+ * replay already on the wire cannot be recalled.
+ */
+async function dropReplacedWrites(url: string, { clientId, _bypassOfflineQueue }: ApiOptions, startedAt: number): Promise<void> {
+  if (!clientId || _bypassOfflineQueue || useUIStore.getState().pendingSync === 0) return;
+  try {
+    await discardQueued((queued) => queued.createdAt < startedAt && replacesQueued({ clientId, url }, queued));
+  } catch (err) {
+    console.warn('offline queue: dropping a replaced write failed', err);
+  }
+}
+
 // ApiClientError lives in ./apiError, a leaf module: offlineQueue imports it there,
 // because reading it through this module's api <-> offlineQueue cycle crashed Expo web.
 export { ApiClientError } from './apiError';
@@ -272,7 +287,7 @@ export { ApiClientError } from './apiError';
 // module) so store tests that mock '../services/api' don't clobber them.
 export { isApiClientError, parseRetryAfterMs, mapErrorToUserMessage, isResetLinkExpired, isPasswordIncorrect, isEdgeUnavailable } from './errors';
 
-async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = false): Promise<T> {
+async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = false, startedAt = Date.now()): Promise<T> {
   const method = String(options.method || 'GET').toUpperCase();
 
   // Fix the clientId and a per-call Idempotency-Key before the first send, so a
@@ -352,7 +367,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
         }
         const refreshed = await _refreshPromise;
         if (refreshed) {
-          return apiRequest<T>(path, options, true);
+          return apiRequest<T>(path, options, true, startedAt);
         }
       }
 
@@ -391,10 +406,13 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
         const keyName = Object.keys(sent).find((k) => k.toLowerCase() === 'idempotency-key');
         const retryHeaders = keyName ? { ...sent, [keyName]: `${sent[keyName]}:legacy` } : sent;
         // legacyPickBody returns null for a { picks } body, so this resend cannot loop and may still queue.
-        return apiRequest<T>(path, { ...options, body: legacyBody, headers: retryHeaders }, _isRetry);
+        return apiRequest<T>(path, { ...options, body: legacyBody, headers: retryHeaders }, _isRetry, startedAt);
       }
       throw error;
     }
+
+    // Before the drain below, which would send them.
+    await dropReplacedWrites(path, options, startedAt);
 
     // Reachability confirmed (from the network) — recover from a prior
     // false-offline and drain. Guards inside reject cached/offline false 200s.

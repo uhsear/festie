@@ -127,6 +127,7 @@ function installFakeIDB(): Map<number, Record<string, unknown>> {
     clear: () => request(() => rows.clear()),
     index: () => ({ count: () => request(() => [...rows.values()].filter((r) => r.status === 'pending').length) }),
   };
+  vi.stubGlobal('IDBKeyRange', { only: (v: unknown) => v });
   const db = {
     objectStoreNames: { contains: () => true },
     transaction: () => ({ objectStore: () => store, abort: () => {} }),
@@ -756,6 +757,19 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       expect(apiFn.mock.calls.map((c) => c[1].body)).toEqual([{ rating: 1 }, { rating: 4 }]);
       expect(stored()).toEqual([]);
     });
+  });
+
+  it('discard drops only the matching pending entries, returns their ids and publishes the new count', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    let dropped: string[] = [];
+    await act(async () => {
+      await queue().queueMutation(status('one'));
+      await queue().queueMutation({ ...status('two'), clientId: 'status-other' });
+      dropped = await queue().discard((m) => m.clientId === 'status-me');
+    });
+    expect(dropped).toEqual(['status-me']);
+    expect(stored().map((m) => m.clientId)).toEqual(['status-other']);
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
   });
 });
 

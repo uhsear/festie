@@ -21,7 +21,7 @@ import {
   OFFLINE_QUEUE_KEY,
   OFFLINE_QUEUE_CORRUPT_KEY,
 } from '@festie/shared/services';
-import type { DrainResult } from '@festie/shared/services';
+import type { DrainResult, PendingEntry } from '@festie/shared/services';
 import { describeMutation } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import { archivedFestivalId, type ArchivedDrop } from '@festie/shared/utils/archivedSyncNotice';
@@ -63,6 +63,7 @@ interface UseOfflineQueueReturn {
     ) => void,
     onSent?: (sent: { url: string; method: string }) => void,
   ) => Promise<DrainResult>;
+  discard: (matches: (entry: PendingEntry) => boolean) => Promise<string[]>;
   clearQueue: () => Promise<void>;
 }
 
@@ -367,6 +368,27 @@ async function pruneStaleEntries(): Promise<void> {
   }
 }
 
+/** Delete the pending entries that match, in one readwrite transaction on IDB. Returns their clientIds. */
+async function discardPending(matches: (entry: PendingEntry) => boolean): Promise<string[]> {
+  const isMatch = (m: QueuedMutation) => m.status === 'pending' && matches(m);
+  try {
+    await openDB();
+    const { tx, store } = openTx('readwrite');
+    try {
+      const dropped = (await idbRequest<QueuedMutation[]>(store.getAll())).filter(isMatch);
+      for (const m of dropped) await idbRequest(store.delete(m.id!));
+      return dropped.map((m) => m.clientId);
+    } catch (err) {
+      abortTx(tx);
+      throw err;
+    }
+  } catch {
+    const queue = readLocalQueue();
+    writeLocalQueue(queue.filter((m) => !isMatch(m)));
+    return queue.filter(isMatch).map((m) => m.clientId);
+  }
+}
+
 /**
  * Module-level helper to clear the entire offline queue (IndexedDB + localStorage
  * fallback). Called from main.tsx on auth-state changes so a previous user's
@@ -506,6 +528,15 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           return clientId;
         }
       }
+    },
+    [updatePendingCount],
+  );
+
+  const discard = useCallback(
+    async (matches: (entry: PendingEntry) => boolean): Promise<string[]> => {
+      const dropped = await discardPending(matches);
+      if (dropped.length > 0) await updatePendingCount();
+      return dropped;
     },
     [updatePendingCount],
   );
@@ -732,6 +763,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
     queueMutation,
     pendingCount,
     processQueue,
+    discard,
     clearQueue,
   };
 }
