@@ -31,6 +31,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
     sanitizeString,
     sanitizeIdentifier,
     createOpaqueId,
+    hashSessionToken,
     getRequestIp,
     sendSuccess,
     sendError,
@@ -91,7 +92,8 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         );
       }
 
-      // Check if token already exists for a different user (token hijacking prevention)
+      // Check if token already exists for a different user (token hijacking prevention).
+      // A token whose session has ended has no owner, so the next account on that phone can take it.
       const tokenOwner = await stores.deviceTokens.getTokenOwner(token);
       if (tokenOwner && tokenOwner.userId !== req.user.userId) {
         // Token belongs to another user — reject to prevent hijacking
@@ -115,6 +117,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         localRemindersFestivalId: localRemindersFestivalId ?? null,
         localRemindersCoversUntil: localRemindersCoversUntil ?? null,
         localRemindersPresent: localRemindersFestivalId !== undefined,
+        sessionToken: hashSessionToken(req.userToken),
       });
       log.info('device token registered', { userId: req.user.userId, platform: cleanPlatform, ip: getRequestIp(req) });
       return sendSuccess(res, { success: true, id });

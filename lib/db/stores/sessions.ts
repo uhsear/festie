@@ -42,6 +42,31 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
           [token, userId, username, createdAt, lastAccess, deviceLabel ?? null, familyId ?? null, replaceToken ?? null],
         );
 
+        // The same phone continues under the new session, so its push tokens move with it
+        await client.query(
+          `
+          UPDATE device_tokens
+          SET
+            session_token = $1
+          WHERE
+            user_id = $2
+            AND session_token IN (
+              SELECT
+                token
+              FROM
+                user_sessions
+              WHERE
+                user_id = $2
+                AND token <> $1
+                AND (
+                  token = $3::text
+                  OR family_id = $4::text
+                )
+            )
+        `,
+          [token, userId, replaceToken ?? null, familyId ?? null],
+        );
+
         // A rotating session leaves in the same transaction so it never counts toward eviction
         if (replaceToken) {
           await client.query('DELETE FROM user_sessions WHERE token = $1 AND user_id = $2', [replaceToken, userId]);
@@ -142,6 +167,10 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
             [userId, exceptToken],
           )
         : await pool.query('DELETE FROM user_sessions WHERE user_id = $1 RETURNING token, last_access', [userId]);
+      // Every phone is signed out. An unlinked push token (before migration 134) would come back to life at the next sign-in.
+      if (!exceptToken) {
+        await pool.query('DELETE FROM device_tokens WHERE user_id = $1 AND session_token IS NULL', [userId]);
+      }
       return result.rows
         .sort((a: any, b: any) => +new Date(a.last_access) - +new Date(b.last_access) || (a.token < b.token ? -1 : 1))
         .map((session: any) => session.token);
