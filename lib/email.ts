@@ -344,7 +344,7 @@ export async function sendPublishDecisionEmail({ to, organizationName, festivalN
       ];
   const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
     ${_buttonHtml(`${appOrigin(config)}/manage`, 'Open your festivals')}`;
-  const reason= recipientRole === 'requester' ? `you asked Festie to review ${festivalName}` : `you are an owner of ${organizationName}`;
+  const reason = recipientRole === 'requester' ? `you asked Festie to review ${festivalName}` : `you are an owner of ${organizationName}`;
   const footer = `You get this email because ${escapeHtml(reason)} on Festie.`;
   const subjectName = String(festivalName).replace(/[\r\n]+/g, ' ');
   return sendEmail({
@@ -376,7 +376,7 @@ export async function sendOrganizationStatusEmail({ to, organizationName, status
     : [`${organizationName} is active again on Festie. You can edit its festivals now.`];
   const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
     ${_buttonHtml(`${appOrigin(config)}/manage`, 'Open your festivals')}`;
-  const footer= `You get this email because you are an owner of ${escapeHtml(organizationName)} on Festie.`;
+  const footer = `You get this email because you are an owner of ${escapeHtml(organizationName)} on Festie.`;
   return sendEmail({
     to,
     subject: suspended ? 'Your Festie organization is paused' : 'Your Festie organization is active again',
