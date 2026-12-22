@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import AppPressable from '../components/AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
+import { FESTIE_ORIGIN } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { alertLinkFailed, openPage } from '../components/GuestLegalFooter';
@@ -37,7 +38,7 @@ const EFFECTIVE_DATE = 'January 16, 2027';
 const PREVIOUS_POLICY_PATH = '/privacy-previous.html';
 const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
-const SERVICE_URL = 'https://festie.us';
+const SERVICE_URL = FESTIE_ORIGIN;
 const DELETE_ACCOUNT_PATH = '/delete-account';
 const ACCOUNT_PATH = '/account';
 

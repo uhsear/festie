@@ -6,7 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-import { findFestivalBySlug, scheduleViewForLink } from '@festie/shared/utils';
+import { buildFestivalPageUrl, findFestivalBySlug, scheduleViewForLink } from '@festie/shared/utils';
 import BrandMark from '../../components/BrandMark';
 import Button from '../../components/Button';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
@@ -102,7 +102,7 @@ export default function FestivalLinkScreen() {
           <Button
             label="Open on web"
             onPress={() => {
-              void WebBrowser.openBrowserAsync(`https://festie.us/f/${encodeURIComponent(slug)}`);
+              void WebBrowser.openBrowserAsync(buildFestivalPageUrl(slug));
             }}
           />
           <Button label="Go to schedule" variant="ghost" onPress={() => router.dismissTo('/(tabs)')} />

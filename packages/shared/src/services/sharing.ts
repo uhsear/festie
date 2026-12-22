@@ -94,7 +94,8 @@ export interface SharedPicksPayload {
 }
 
 export function sharedPicksJsonUrl(ref: string, apiBase?: string): string {
-  return `${(apiBase ?? getApiBase()).replace(/\/api\/v1\/?$/, '')}/s/${ref}/json`;
+  const path = ref.split('/').map(encodeURIComponent).join('/');
+  return `${(apiBase ?? getApiBase()).replace(/\/api\/v1\/?$/, '')}/s/${path}/json`;
 }
 
 /** Public, unauthenticated read of a friend's shared picks. Validates the payload before returning it. */
