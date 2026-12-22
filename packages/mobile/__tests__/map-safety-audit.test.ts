@@ -72,7 +72,8 @@ describe('OfflineMap location, stale fix and fallback rows', () => {
   });
 
   it('flies to a far fix, says how far, and offers Show festival', () => {
-    expect(src).toContain('distanceFromFestivalM(fix, camera)');
+    expect(src).toContain('farNoticeDistanceM(fix, camera, fix.accuracyM)');
+    expect(src).toContain('farNoticeDistanceM(selfCoord, camera, selfCoord.accuracyM)');
     expect(src).toContain('farFromFestivalCopy(farNoticeM ?? 0, festival?.name)');
     expect(src).toContain('label={MAP_COPY.showFestival}');
   });

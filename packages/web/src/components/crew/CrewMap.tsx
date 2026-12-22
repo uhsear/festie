@@ -23,9 +23,8 @@ import {
   formatShareWindow,
   locationPromptCopy,
   type Coord,
-  distanceFromFestivalM,
+  farNoticeDistanceM,
   farFromFestivalCopy,
-  FAR_FROM_FESTIVAL_M,
   nearestMissingCopy,
   nearestStep,
   nearestTarget,
@@ -508,21 +507,15 @@ export default function CrewMap({
 
   // A fix far from the grounds still gets the dot, plus a notice with a way back
   // (the offline basemap covers only the venue, so the map there is blank).
-  // A coarse fix whose error radius exceeds its distance cannot say the user is away.
-  const farDistanceM = useCallback((fix: Coord) => {
-    const distanceM = distanceFromFestivalM(fix, cameraRef.current);
-    if (distanceM === null || distanceM <= FAR_FROM_FESTIVAL_M) return null;
-    return accuracyM !== null && accuracyM > distanceM ? null : distanceM;
-  }, [accuracyM]);
   const flyToSelf = useCallback((fix: Coord) => {
     mapRef.current?.flyTo({ center: [fix.longitude, fix.latitude], zoom: 16, duration: cameraDuration() });
-    setFarNoticeM(farDistanceM(fix));
-  }, [farDistanceM]);
+    setFarNoticeM(farNoticeDistanceM(fix, cameraRef.current, accuracyM));
+  }, [accuracyM]);
   // A more accurate fix can move the user back in range: refresh or clear the shown notice.
   useEffect(() => {
     if (!selfCoord) return;
-    setFarNoticeM((m) => (m === null ? null : farDistanceM(selfCoord)));
-  }, [selfCoord, farDistanceM]);
+    setFarNoticeM((m) => (m === null ? null : farNoticeDistanceM(selfCoord, cameraRef.current, accuracyM)));
+  }, [selfCoord, accuracyM]);
   const showFestival = useCallback(() => {
     setFarNoticeM(null);
     const { bounds, center: venue } = cameraRef.current;
@@ -534,6 +527,8 @@ export default function CrewMap({
       flyToSelf(selfCoord);
       return;
     }
+    // The last tap wins: drop a Nearest tap still waiting for the same fix.
+    setPendingNearest(null);
     flyToSelfRef.current = true;
     setAwaitingSelf(true);
     locate();

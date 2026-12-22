@@ -678,6 +678,24 @@ describe('CrewMap place card and Nearest', () => {
     expect(mapInstances[0]!.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [-81.4, 28.5], zoom: 16 }));
   });
 
+  it('gives no far-away notice for a coarse fix whose error radius covers the distance', async () => {
+    await renderReadyMap();
+    fireEvent.click(screen.getByRole('button', { name: 'Show my location' }));
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 41.92, longitude: -87.62, accuracy: 6000 } }));
+    expect(mapInstances[0]!.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [-87.62, 41.92] }));
+    expect(screen.queryByText(/km from/)).toBeNull();
+  });
+
+  it('lets a Show my location tap replace a Nearest tap that still waits for a fix', async () => {
+    extractAmenityPins.mockReturnValue([amenity('a1', 'water', 'Water')]);
+    await renderReadyMap();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the way to the nearest water' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show my location' }));
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 10, longitude: 10, accuracy: 20 } }));
+    expect(mapInstances[0]!.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [10, 10], zoom: 16 }));
+    expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+  });
+
   it('opens the card for a mapped focusPinId once and reports it handled', async () => {
     extractStagePins.mockReturnValue([STAGE_PIN]);
     const onFocusHandled = vi.fn();

@@ -46,9 +46,8 @@ import {
   showingWayLabel,
   locationPromptCopy,
   NAVIGATE_GLYPH_OFFSET_DEG,
-  distanceFromFestivalM,
+  farNoticeDistanceM,
   farFromFestivalCopy,
-  FAR_FROM_FESTIVAL_M,
   RECENT_FIX_MS,
   nearStageName,
   type Coord,
@@ -204,6 +203,9 @@ function makeShouldStartLoad(extraHost: string | string[] | null) {
 // (the watch stays alive, so a late fix still turns location on).
 const NO_FIX_TIMEOUT_MS = 15_000;
 
+/** The user's own fix with its error radius in metres, kept together so they come from one reading. */
+type SelfFix = Coord & { accuracyM: number | null };
+
 /** One row of the offline fallback list. */
 type FallbackRow =
   | { kind: 'sos'; sos: SosEntry }
@@ -343,7 +345,7 @@ export default function OfflineMap({
 
   // ── Pursue / filter / nearest state (Phase 2B) ─────────────────────────────
   // The user's own GPS fix (expo-location watch), powering pursuit + nearest-X.
-  const [rawSelfCoord, setSelfCoord] = useState<Coord | null>(null);
+  const [rawSelfCoord, setSelfCoord] = useState<SelfFix | null>(null);
   // Set when the app backgrounds: the old fix stays as the dot but is not used for Nearest, ETAs or distances.
   const [selfStale, setSelfStale] = useState(false);
   const selfCoord = selfStale ? null : rawSelfCoord;
@@ -639,9 +641,9 @@ export default function OfflineMap({
       void Location.getLastKnownPositionAsync({ maxAge: RECENT_FIX_MS })
         .then((pos) => {
           if (!pos || watchFixRef.current || !liveNow()) return;
-          const { latitude, longitude } = pos.coords;
+          const { latitude, longitude, accuracy } = pos.coords;
           if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-          setSelfCoord({ latitude, longitude });
+          setSelfCoord({ latitude, longitude, accuracyM: accuracy });
           setSelfStale(false);
           setGeoState('on');
         })
@@ -654,11 +656,11 @@ export default function OfflineMap({
           ? { accuracy: Location.Accuracy.Balanced, distanceInterval: 3, timeInterval: 10000 }
           : { accuracy: Location.Accuracy.High, distanceInterval: 3, timeInterval: 4000 },
         (pos) => {
-          const { latitude, longitude } = pos.coords;
+          const { latitude, longitude, accuracy } = pos.coords;
           if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
             watchFixRef.current = true;
             clearNoFixTimer();
-            setSelfCoord({ latitude, longitude });
+            setSelfCoord({ latitude, longitude, accuracyM: accuracy });
             setSelfStale(false);
             setGeoState('on');
           }
@@ -782,6 +784,8 @@ export default function OfflineMap({
       }
       if (step.kind === 'need-fix') {
         setNearestNotice(null);
+        // Clear a waiting Find me at the tap. Once the fix lands it is too late: both effects run in that render.
+        setPendingRecenter(false);
         setPendingNearest(type);
         locate();
         return;
@@ -1412,10 +1416,9 @@ export default function OfflineMap({
   // A fix far from the grounds still gets the dot, plus a notice with a way back
   // (the offline basemap covers only the venue, so the map there is blank).
   const flyToSelf = useCallback(
-    (fix: Coord) => {
+    (fix: SelfFix) => {
       flyTo(fix.longitude, fix.latitude, 16);
-      const distanceM = distanceFromFestivalM(fix, camera);
-      setFarNoticeM(distanceM !== null && distanceM > FAR_FROM_FESTIVAL_M ? distanceM : null);
+      setFarNoticeM(farNoticeDistanceM(fix, camera, fix.accuracyM));
     },
     [flyTo, camera],
   );
@@ -1423,11 +1426,7 @@ export default function OfflineMap({
   useEffect(() => {
     if (!selfCoord) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a fresh fix refreshes or clears the far-from-festival notice
-    setFarNoticeM((m) => {
-      if (m === null) return null;
-      const distanceM = distanceFromFestivalM(selfCoord, camera);
-      return distanceM !== null && distanceM > FAR_FROM_FESTIVAL_M ? distanceM : null;
-    });
+    setFarNoticeM((m) => (m === null ? null : farNoticeDistanceM(selfCoord, camera, selfCoord.accuracyM)));
   }, [selfCoord, camera]);
   const showFestival = useCallback(() => {
     setFarNoticeM(null);
@@ -1447,6 +1446,8 @@ export default function OfflineMap({
       flyToSelf(selfCoord);
       return;
     }
+    // The last tap wins: a Nearest tap still waiting for the same fix must not move the map after this one.
+    setPendingNearest(null);
     setPendingRecenter(true);
     locate();
   }, [selfCoord, flyToSelf, locate]);

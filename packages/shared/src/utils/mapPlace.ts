@@ -141,7 +141,7 @@ export function isFixRecent(fixAtMs: number | null | undefined, nowMs: number): 
 }
 
 /** A fix this far (metres) from the festival grounds gets the "you are far away" notice. */
-export const FAR_FROM_FESTIVAL_M = 3000;
+const FAR_FROM_FESTIVAL_M = 3000;
 
 /** Slack around the camera bounds before a fix counts as away from the grounds. */
 const FESTIVAL_BOUNDS_MARGIN_M = 2000;
@@ -163,6 +163,20 @@ export function distanceFromFestivalM(self: Coord | null | undefined, camera: Fe
     if (haversineMeters(self, clamped) <= FESTIVAL_BOUNDS_MARGIN_M) return 0;
   }
   return distanceM;
+}
+
+/**
+ * Metres to show in the "you are far away" notice, or null for no notice. A coarse fix whose
+ * error radius exceeds its distance cannot say the user is away; an unknown radius can.
+ */
+export function farNoticeDistanceM(
+  fix: Coord,
+  camera: FestivalCamera,
+  accuracyM: number | null | undefined,
+): number | null {
+  const distanceM = distanceFromFestivalM(fix, camera);
+  if (distanceM === null || distanceM <= FAR_FROM_FESTIVAL_M) return null;
+  return accuracyM != null && accuracyM > distanceM ? null : distanceM;
 }
 
 /** Notice for a fix outside the festival map, e.g. "You're 120.4 km from EDC Orlando. ..." */
