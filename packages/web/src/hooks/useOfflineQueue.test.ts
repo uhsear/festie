@@ -771,6 +771,46 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored().map((m) => m.clientId)).toEqual(['status-other']);
     expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
   });
+
+  it('holds a child while its create is in the failed list, and Try again sends the create first', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const { forgetFailed } = await import('@festie/shared/services');
+    const create = { clientId: 'tmp-item-1', type: 'api' as const, url: '/crews/abc/packing', method: 'POST', body: {} };
+    const claim = { clientId: 'claim-1', type: 'api' as const, url: '/crews/abc/packing/tmp-item-1', method: 'PUT', body: { claimed: true } };
+    const apiFn = vi.fn<(url: string) => Promise<unknown>>().mockRejectedValueOnce(Object.assign(new Error('bad'), { status: 400 }));
+    await act(async () => {
+      await queue().queueMutation(create);
+      await queue().queueMutation(claim);
+      await queue().processQueue(apiFn);
+      await queue().processQueue(apiFn);
+    });
+    expect(apiFn).toHaveBeenCalledTimes(1);
+    expect(stored().map((m) => m.clientId)).toEqual(['claim-1']);
+
+    // What PendingSyncSheet does for Try again. The clock moves on, so the retry is newer than its child.
+    apiFn.mockResolvedValueOnce({ id: 'real-1' }).mockResolvedValueOnce({});
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+      await queue().queueMutation(create);
+      await forgetFailed('tmp-item-1');
+      await queue().processQueue(apiFn);
+    });
+    expect(apiFn.mock.calls.map((c) => c[0])).toEqual(['/crews/abc/packing', '/crews/abc/packing', '/crews/abc/packing/real-1']);
+    expect(stored()).toEqual([]);
+  });
+
+  it('dismissing a failed create drops its held children through the bridge', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const { dismissFailed, registerOfflineQueue } = await import('@festie/shared/services');
+    const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: queue().discard });
+    await act(async () => {
+      await queue().queueMutation({ clientId: 'claim-1', type: 'api', url: '/crews/abc/packing/tmp-item-1', method: 'PUT', body: {} });
+      await queue().queueMutation(status('x'));
+      await dismissFailed('tmp-item-1');
+    });
+    unregister();
+    expect(stored().map((m) => m.clientId)).toEqual(['status-me']);
+  });
 });
 
 describe('useOfflineQueue — cross-tab drain lock', () => {

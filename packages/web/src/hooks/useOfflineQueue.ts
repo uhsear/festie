@@ -4,6 +4,8 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import {
   isQueueEntryExpired,
   isSameVersion,
+  createdAtBeforeChildren,
+  failedCreateIds,
   extractRealId,
   parseRetryAfterMs,
   classifyReplayFailure,
@@ -452,13 +454,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
 
       try {
         await openDB();
-        const entry: QueuedMutation = {
-          ...mutation,
-          clientId,
-          status: 'pending',
-          retries: 0,
-          createdAt: Date.now(),
-        };
+        const entry = { ...mutation, clientId, status: 'pending' as const, retries: 0 };
 
         // Upsert semantics: if a pending entry with the same clientId already
         // exists, replace it. This is what lets the caller use deterministic
@@ -478,10 +474,10 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         // aborts and the delete is rolled back with it.
         const { tx, store } = openTx('readwrite');
         try {
-          const existing = await idbRequest<QueuedMutation[]>(store.getAll());
-          const match = existing.find((m) => m.clientId === clientId && m.status === 'pending' && m.id != null);
+          const existing = (await idbRequest<QueuedMutation[]>(store.getAll())).filter((m) => m.status === 'pending');
+          const match = existing.find((m) => m.clientId === clientId && m.id != null);
           if (match?.id != null) await idbRequest(store.delete(match.id));
-          await idbRequest(store.add(entry));
+          await idbRequest(store.add({ ...entry, createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
         } catch (err) {
           abortTx(tx);
           throw err;
@@ -497,12 +493,13 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           // coalesce here too instead of accumulating duplicates.
           const existingIdx = queue.findIndex((m) => m.clientId === clientId && m.status === 'pending');
           if (existingIdx >= 0) queue.splice(existingIdx, 1);
+          const pending = queue.filter((m) => m.status === 'pending');
           queue.push({
             ...mutation,
             clientId,
             status: 'pending',
             retries: 0,
-            createdAt: Date.now(),
+            createdAt: createdAtBeforeChildren(pending, clientId) ?? Date.now(),
           });
           writeLocalQueue(queue);
           await updatePendingCount();
@@ -558,14 +555,15 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       let deferredUntil: number | null = null;
 
       try {
+        // Entries that stay unsent: creates in the failed list, and those that fail for now in this pass.
+        // Children that still carry their temp id are held for a later drain: sent now they would 404
+        // permanently. Read before the queue, so a Try again in between cannot send a child ahead of its create.
+        const unsent = await failedCreateIds();
         const mutations = await getAll();
         const pending = mutations.filter((m) => m.status === 'pending').sort((a, b) => a.createdAt - b.createdAt);
         // Parent clientId -> real id for creates replayed in this pass. A child edited after the
         // storage rewrite can still carry the temp id, so it is patched here too.
         const realIds = new Map<string, string>();
-        // Entries left queued after a transient or rate-limited failure. Children that still
-        // carry their temp id are held for the next drain: sent now they would 404 permanently.
-        const unsent = new Set<string>();
         const archivedDrops: ArchivedDrop[] = [];
         // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
         const archivedParents = new Map<string, string | undefined>();

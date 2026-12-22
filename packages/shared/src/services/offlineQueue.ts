@@ -229,13 +229,27 @@ async function dropOptimisticRows(clientIds: ReadonlySet<string>): Promise<void>
   }
 }
 
-/** Dismiss a failed item the user chose to discard: forget it and drop its optimistic row. Never throws. */
-export async function dismissFailed(clientId: string): Promise<void> {
-  await forgetFailed(clientId);
-  await dropOptimisticRows(new Set([clientId]));
+/**
+ * Clean up after failed items the user discarded: drop the queued writes that point at a discarded
+ * create (they can never sync), then the optimistic rows of all of them. Never throws.
+ */
+async function dropDiscarded(clientIds: ReadonlySet<string>): Promise<void> {
+  let children: string[] = [];
+  try {
+    children = await discardQueued((q) => referencesClientId(q, clientIds));
+  } catch (err) {
+    console.warn('offlineQueue: dropping the children of a dismissed create failed', err);
+  }
+  await dropOptimisticRows(new Set([...clientIds, ...children]));
 }
 
-/** Dismiss every failed item (the "Dismiss all" action) and drop their optimistic rows. Never throws. */
+/** Dismiss a failed item the user chose to discard: forget it and drop its children and optimistic row. Never throws. */
+export async function dismissFailed(clientId: string): Promise<void> {
+  await forgetFailed(clientId);
+  await dropDiscarded(new Set([clientId]));
+}
+
+/** Dismiss every failed item (the "Dismiss all" action) and drop their children and optimistic rows. Never throws. */
 export async function dismissAllFailed(): Promise<void> {
   let ids: string[] = [];
   try {
@@ -246,7 +260,7 @@ export async function dismissAllFailed(): Promise<void> {
     /* store not ready */
   }
   await clearPersistedFailed();
-  await dropOptimisticRows(new Set(ids));
+  await dropDiscarded(new Set(ids));
 }
 
 /**
@@ -297,6 +311,23 @@ export async function hydrateFailedSync(): Promise<void> {
   } catch {
     /* store not ready */
   }
+}
+
+/**
+ * clientIds of the creates in the failed list. Their queued children still carry the temp id, so a
+ * drain must hold them until Try again or a dismiss. Reads storage too, because the first drain
+ * after a cold start can run before the list is hydrated.
+ */
+export async function failedCreateIds(): Promise<Set<string>> {
+  const failed: FailedSyncItem[] = [];
+  try {
+    failed.push(...useUIStore.getState().failedSync);
+    const raw = await withQueueLock(async () => getStorage().getItem(FAILED_KEY));
+    if (raw) failed.push(...JSON.parse(raw));
+  } catch {
+    /* storage or store not ready */
+  }
+  return new Set(failed.filter((f) => f.method === 'POST').map((f) => f.clientId));
 }
 
 function removePersistedFailed(clientId: string): Promise<void> {
@@ -352,13 +383,23 @@ function withQueueLock<T>(fn: () => Promise<T>): Promise<T> {
   return prev.then(fn).finally(() => resolve());
 }
 
+/**
+ * A create that is queued again (Try again) while its children wait: a createdAt just before the
+ * oldest of them, so a drain sends the create first and its temp-id remap reaches them. Undefined
+ * when nothing in `queue` points at `clientId`.
+ */
+export function createdAtBeforeChildren(queue: readonly PendingEntry[], clientId: string): number | undefined {
+  const children = queue.filter((q) => q.clientId !== clientId && referencesClientId(q, new Set([clientId])));
+  return children.length > 0 ? Math.min(...children.map((q) => q.createdAt)) - 1 : undefined;
+}
+
 /** Upsert a mutation by clientId (latest write for a resource wins on replay). */
 export function enqueueMutation(mutation: Omit<QueuedMutation, 'createdAt'> & { createdAt?: number }): Promise<void> {
   return withQueueLock(async () => {
     const queue = await readQueue();
     const entry: QueuedMutation = {
       ...mutation,
-      createdAt: mutation.createdAt ?? Date.now(),
+      createdAt: mutation.createdAt ?? createdAtBeforeChildren(queue, mutation.clientId) ?? Date.now(),
     };
     const idx = queue.findIndex((m) => m.clientId === entry.clientId);
     if (idx >= 0) queue[idx] = entry;
@@ -562,10 +603,11 @@ export async function drainQueue(): Promise<DrainResult> {
     deferredUntil = deferredUntil === null ? at : Math.min(deferredUntil, at);
   };
   try {
+    // Entries that stay unsent: creates in the failed list, and those that fail for now in this pass. Their
+    // children still carry the temp id, so replaying them now would 404 permanently: hold them for a later
+    // drain. Read before the snapshot, so a Try again in between cannot send a child ahead of its create.
+    const unsent = await failedCreateIds();
     const snapshot = (await withQueueLock(() => readQueue())).sort((a, b) => a.createdAt - b.createdAt);
-    // Entries that stay queued after a transient or rate-limited failure. Their children still
-    // carry the temp id, so replaying them now would 404 permanently: hold them for the next drain.
-    const unsent = new Set<string>();
     const archivedDrops: ArchivedDrop[] = [];
     // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
     const archivedParents = new Map<string, string | undefined>();
@@ -719,9 +761,6 @@ export function freshIdempotencyKey(): string {
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
-  // Children held behind this create are older than a fresh entry would be; slot the retry in front
-  // of them so the drain sends the parent first and its temp-id remap reaches them.
-  const held = (await withQueueLock(() => readQueue())).filter((q) => referencesClientId(q, new Set([item.clientId])));
   await enqueueMutation({
     clientId: item.clientId,
     idempotencyKey: retryIdempotencyKey(item),
@@ -730,7 +769,6 @@ export async function retryFailed(item: FailedSyncRecord): Promise<void> {
     method,
     body: item.body,
     label: item.label,
-    ...(held.length ? { createdAt: Math.min(...held.map((q) => q.createdAt)) - 1 } : {}),
   });
   // Drop the persisted copy so a synced retry does not come back as failed on the
   // next hydrate; a retry that fails again is re-persisted by recordFailed.

@@ -655,6 +655,50 @@ describe('offlineQueue', () => {
     });
   });
 
+  describe('children of a create in the failed list', () => {
+    const parent = () => makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/packing', body: {} });
+    const kid = () => makeMutation({ clientId: 'kid', method: 'PUT', url: '/crews/c1/packing/tmp1', body: { claimed: true }, createdAt: Date.now() + 1 });
+    const failedParent = { clientId: 'tmp1', label: 'Add item', method: 'POST', url: '/crews/c1/packing', body: {}, error: 'x', at: 1 };
+
+    it('stay held on every later drain, so Try again of the create still reaches them', async () => {
+      seed([parent(), kid()]);
+      vi.mocked(api.post).mockRejectedValueOnce(new ApiClientError('bad', 400));
+      vi.mocked(api.put).mockResolvedValue({});
+      await drainQueue();
+      await drainQueue();
+      expect(api.put).not.toHaveBeenCalled();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['kid']);
+
+      vi.mocked(api.post).mockResolvedValue({ id: 'real1' });
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+      expect(vi.mocked(api.put).mock.calls.map((c) => c[0])).toEqual(['/crews/c1/packing/real1']);
+      expect(readPersisted()).toEqual([]);
+    });
+
+    it('are held on a cold start, before the failed list is hydrated', async () => {
+      getStorage().setItem(FAILED_KEY, JSON.stringify([failedParent]));
+      seed([kid()]);
+      await drainQueue();
+      expect(api.put).not.toHaveBeenCalled();
+      expect(readPersisted()).toHaveLength(1);
+    });
+
+    it.each([
+      ['dismissFailed', () => dismissFailed('tmp1')],
+      ['dismissAllFailed', () => dismissAllFailed()],
+    ])('are dropped with their optimistic rows by %s', async (_n, dismiss) => {
+      const kidCreate = makeMutation({ clientId: 'kid-create', method: 'POST', url: '/crews/c1/packing/tmp1/notes', body: {} });
+      seed([kid(), kidCreate, makeMutation({ clientId: 'other' })]);
+      useCrewStore.setState({ packingItems: [{ id: 'tmp1', _optimistic: true }, { id: 'kid-create', _optimistic: true }, { id: 'real', _optimistic: true }] as never });
+      surfaceFailedSync(failedParent);
+      await dismiss();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['other']);
+      expect(useUIStore.getState().pendingSync).toBe(1);
+      expect(useCrewStore.getState().packingItems.map((p) => p.id)).toEqual(['real']);
+      useCrewStore.setState({ packingItems: [] });
+    });
+  });
+
   describe('7-day prune', () => {
     it('keeps day-old entries and drops those older than 7 days on read and updates the count', async () => {
       const old = Date.now() - 8 * 24 * 60 * 60 * 1000;
