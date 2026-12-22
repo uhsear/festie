@@ -801,6 +801,13 @@ describe('festivalDataStore', () => {
       await expect(useFestivalDataStore.getState().removePick('fest-1', 'set-1')).rejects.toBe('string error');
       expect(useFestivalDataStore.getState().error).toBe('Failed to remove pick');
     });
+
+    it('uses the savePick clientId, so an offline add then remove collapses to one write', async () => {
+      useFestivalDataStore.setState({ currentProfile: mockProfile });
+      vi.mocked(api.put).mockResolvedValueOnce(undefined);
+      await useFestivalDataStore.getState().removePick('fest-1', 'set-1');
+      expect(vi.mocked(api.put).mock.calls[0]![2]).toMatchObject({ clientId: 'pick-prof-1-set-1' });
+    });
   });
 
   describe('saveNote', () => {
