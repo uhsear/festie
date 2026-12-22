@@ -457,7 +457,8 @@ describe('held changes in the database', { skip }, () => {
     await store.hold(festivalId, { changes: [moved('s1', '20:00', '21:00'), moved('s2', '20:00', '21:00')], pickersBySet: new Map([['s1', ['u1']], ['s2', ['u2']]]) });
     await store.hold(festivalId, { changes: [moved('s1', '21:00', '22:00'), moved('s2', '21:00', '20:00')], pickersBySet: new Map([['s1', ['u3']], ['s2', ['u2']]]) });
     const [queued] = await store.listHeld();
-    assert.deepEqual([queued.festivalId, queued.changes, queued.people, queued.organizationId], [festivalId, 2, 3, null]);
+    const pickers = new Set(queued.heldRows.flatMap((row: any) => row.picker_ids));
+    assert.deepEqual([queued.festivalId, queued.heldRows.length, pickers.size, queued.organizationId], [festivalId, 2, 3, null]);
 
     const { rows, alert } = await store.claimHeld(festivalId);
     assert.equal(rows, 2);

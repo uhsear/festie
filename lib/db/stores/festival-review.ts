@@ -378,16 +378,6 @@ export function createFestivalReviewStore(pool: Pool) {
     f.name,
     f.organization_id AS "organizationId",
     o.name AS "organizationName",
-    COUNT(*)::int AS "changes",
-    (
-      SELECT
-        COUNT(DISTINCT x)::int
-      FROM
-        festival_held_schedule_changes h2,
-        unnest(h2.picker_ids || h2.interest_holder_ids) AS x
-      WHERE
-        h2.festival_id = h.festival_id
-    ) AS "people",
     jsonb_agg(
       to_jsonb(h)
       ORDER BY
