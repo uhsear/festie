@@ -17,9 +17,11 @@ export const useStyles = makeStyles((t) => ({
   // gap[1] (4px) instead of gap[2] (8px) recovers ~12px so both "Timeline" and
   // "Cards" labels fit without clipping on ~360dp phones (toggle targets are 44px
   // so they still comfortably meet WCAG 2.5.5 without the extra gap).
+  // The switcher draws a heading above its track, so the row aligns to the bottom; the buttons'
+  // 4px bottom margin then centres their 44px on the 52px track.
   viewSwitcher: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
@@ -69,6 +71,7 @@ export const useStyles = makeStyles((t) => ({
     // WCAG 2.5.5 / 2.5.8 minimum 44px touch target.
     minWidth: 44,
     minHeight: 44,
+    marginBottom: t.spacing[1],
     borderRadius: t.radii.default,
   },
   // Push action to the Grid route: label plus chevron so it reads as navigation, not a view.
@@ -77,6 +80,7 @@ export const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     flexShrink: 0,
     minHeight: 44,
+    marginBottom: t.spacing[1],
     paddingLeft: t.spacing[2],
     gap: t.spacing[1],
   },
