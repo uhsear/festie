@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { onSignedOutNotice } from '@festie/shared/services';
 import { UNDO_WINDOW_MS } from '@festie/shared/utils';
+import { capToasts } from '@festie/shared/utils/capToasts';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -19,7 +20,6 @@ export interface Toast {
 }
 
 interface ToastContextType {
-  toasts: Toast[];
   toast: (message: string, type: ToastType, duration?: number) => void;
   toastUndo: (message: string, onUndo: () => void, duration?: number) => void;
   /** Show a plain-sentence error toast for a thrown value (5 s: a sentence needs longer than 3 s to read). */
@@ -39,25 +39,12 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 
-/** Most toasts on screen at once. Undo toasts may exceed it: evicting one strands a delete that is still pending. */
-const MAX_TOASTS = 3;
-
-/** Appends `next`, evicting the oldest plain toasts beyond the cap. Returns the new list and the evicted ids. */
-export function capToasts(prev: Toast[], next: Toast): { list: Toast[]; evicted: string[] } {
-  const list = [...prev, next];
-  const evicted: string[] = [];
-  while (list.length > MAX_TOASTS) {
-    const idx = list.findIndex((t) => !t.onUndo);
-    if (idx === -1 || list[idx] === next) break;
-    evicted.push(list.splice(idx, 1)[0]!.id);
-  }
-  return { list, evicted };
-}
-
 /** Matches the .toast-leave animation length (--duration-fast) in animations.css. */
 const TOAST_EXIT_MS = 120;
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
+/** Separate from the actions, so a toast re-renders only the toast host and not every useToast() caller. */
+const ToastListContext = createContext<Toast[] | undefined>(undefined);
 
 interface ToastTimer {
   timeoutId: ReturnType<typeof setTimeout>;
@@ -202,13 +189,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, [removeToast]);
 
   const value = useMemo(
-    () => ({ toasts, toast, toastUndo, toastError, removeToast, pauseToast, resumeToast }),
-    [toasts, toast, toastUndo, toastError, removeToast, pauseToast, resumeToast],
+    () => ({ toast, toastUndo, toastError, removeToast, pauseToast, resumeToast }),
+    [toast, toastUndo, toastError, removeToast, pauseToast, resumeToast],
   );
 
   return (
     <ToastContext.Provider value={value}>
-      {children}
+      <ToastListContext.Provider value={toasts}>{children}</ToastListContext.Provider>
       {createPortal(
         <>
           <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="toast-live-polite">
@@ -230,4 +217,13 @@ export function useToast() {
     throw new Error('useToast must be used within ToastProvider');
   }
   return context;
+}
+
+/** The toasts on screen. Only the toast host needs it: a caller re-renders on every toast. */
+export function useToasts() {
+  const toasts = useContext(ToastListContext);
+  if (!toasts) {
+    throw new Error('useToasts must be used within ToastProvider');
+  }
+  return toasts;
 }
