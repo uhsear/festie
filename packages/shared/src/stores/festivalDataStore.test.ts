@@ -1288,6 +1288,19 @@ describe('festivalDataStore', () => {
       await useFestivalDataStore.getState().selectFestival('fest-1');
       expect(useFestivalDataStore.getState().refreshFailed).toBe(false);
     });
+
+    it.each([
+      ['turns true over saved profiles of the same festival', 'fest-1', true],
+      ['stays false with nothing saved for the festival', 'fest-OTHER', false],
+    ])('when only the profile read fails, %s', async (_name, cachedId, expected) => {
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+      useFestivalDataStore.setState({ allProfiles: [mockProfile], _cachedFestivalId: cachedId, refreshFailed: false });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.mocked(api.get).mockResolvedValueOnce(detail).mockRejectedValueOnce(new Error('offline'));
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+      expect(useFestivalDataStore.getState().refreshFailed).toBe(expected);
+      warn.mockRestore();
+    });
   });
 
   describe('restorePicks (plan-import undo)', () => {

@@ -714,7 +714,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         pickCounts: pickCounts ?? (prevState._cachedFestivalId === festivalId ? prevState.pickCounts : {}),
         currentProfile,
         isLoading: false,
-        refreshFailed: false,
+        refreshFailed: profilesFetchFailed && prevState._cachedFestivalId === festivalId,
         _festivalCachedAt: festivalCachedAt,
         _cachedFestivalId: festivalId,
         _profilesCachedAt: profilesAreFresh ? Date.now() : prevState._profilesCachedAt,

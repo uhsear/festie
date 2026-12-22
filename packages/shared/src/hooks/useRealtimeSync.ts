@@ -84,9 +84,13 @@ function createReloaders() {
         useFestivalDataStore
           .getState()
           .selectFestival(festivalId)
-          .catch(() => {
-            // A failed festival read never reached the profiles.
-            if (festivalReadsProfiles()) reloadProfiles();
+          // It resolves when only its profile read failed, and rejects before that read when the festival read failed.
+          .then(
+            () => useFestivalDataStore.getState().refreshFailed,
+            () => true,
+          )
+          .then((profilesMissed) => {
+            if (profilesMissed && festivalReadsProfiles()) reloadProfiles();
           });
       },
       delay,

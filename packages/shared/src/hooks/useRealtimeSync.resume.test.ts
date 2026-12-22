@@ -34,16 +34,19 @@ class FakeSocket {
 
 const RTT = 30;
 let gets: string[];
-let festivalFails: boolean;
+// Paths whose next reads fail, one entry per failed read.
+let failures: string[];
 const answer = (path: string): unknown => {
-  if (path === '/festivals/f1') return { id: 'f1', name: 'F', stages: [], days: [] };
+  if (path === '/festivals/f1') return { id: 'f1', name: 'F', stages: [], days: [{ id: 'd1', sets: [{ id: 'set-1' }] }] };
   if (path === '/crews/c1') return { id: 'c1', name: 'C', members: [] };
   return path.endsWith('/days') ? { days: [] } : [];
 };
 const respond = <T,>(path: string, value: T) => {
   gets.push(path);
+  const failure = failures.indexOf(path);
+  if (failure >= 0) failures.splice(failure, 1);
   return new Promise<T>((resolve, reject) =>
-    setTimeout(() => (festivalFails && path === '/festivals/f1' ? reject(new Error('bad body')) : resolve(value)), RTT),
+    setTimeout(() => (failure >= 0 ? reject(new Error('bad body')) : resolve(value)), RTT),
   );
 };
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
@@ -81,12 +84,13 @@ const backgrounded = async (gapMs = 6000) => {
 beforeEach(() => {
   vi.useFakeTimers();
   gets = [];
-  festivalFails = false;
+  failures = [];
   vi.spyOn(api, 'get').mockImplementation(((path: string) => respond(path, answer(path))) as never);
   vi.spyOn(api, 'getEnvelope').mockImplementation(((path: string) => respond(path, { data: [], meta: {} })) as never);
   useAuthStore.setState({ user: { id: 'u1' }, userToken: 't' } as never);
   useModerationStore.setState({ loaded: true } as never);
-  useFestivalDataStore.setState({ currentFestivalId: 'f1' });
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  useFestivalDataStore.setState({ currentFestivalId: 'f1', _cachedFestivalId: 'f1', refreshFailed: false });
   useCrewStore.setState({ activeCrew: { id: 'c1' } } as never);
 });
 
@@ -140,10 +144,23 @@ describe('foreground resume reads each data set once', () => {
 });
 
 it('still reads the profiles when the festival read fails', async () => {
-  festivalFails = true;
+  failures = ['/festivals/f1'];
   const { result, unmount } = await backgrounded();
   act(() => result.current.backfill());
   await wait(5000);
   expect(reads()).toEqual(ONCE);
+  unmount();
+});
+
+it.each([
+  ['clears the stale notice when that read works', ['/profiles/f1'], false],
+  ['stops there and shows the stale notice when that read fails too', ['/profiles/f1', '/profiles/f1'], true],
+])('reads the profiles once more when only the profile read fails, and %s', async (_name, failing, stale) => {
+  const { result, unmount } = await backgrounded();
+  failures = failing;
+  act(() => result.current.backfill());
+  await wait(10_000);
+  expect(reads()).toEqual({ ...ONCE, profiles: 2 });
+  expect(useFestivalDataStore.getState().refreshFailed).toBe(stale);
   unmount();
 });
