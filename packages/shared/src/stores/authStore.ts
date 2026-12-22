@@ -9,6 +9,7 @@ import { validateAvatarFile, type AvatarUploadFile } from '../utils/avatarFile';
 import { getStorage, getSecureStorage, hasSecureStorage } from '../platform/storage';
 import { resetAllStores } from './resetStores';
 import { resetGuestSections } from './offlineReadinessStore';
+import { claimNotificationPrefs } from './notificationPrefsStore';
 import { useFestivalDataStore } from './festivalDataStore';
 import {
   User,
@@ -701,4 +702,9 @@ export const useAuthStore = create<AuthStore>()(
 // `sessionChecked` keeps a cold-start rehydration (null -> persisted user) from counting as a guest signing in.
 useAuthStore.subscribe((state, prev) => {
   if (prev.sessionChecked && !prev.user && state.user) resetGuestSections();
+});
+
+// A session can end without logout (a 401), which skips resetAllStores, so the saved prefs check their owner here.
+useAuthStore.subscribe((state) => {
+  if (state.user) claimNotificationPrefs(state.user.id);
 });
