@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api, registerOfflineQueue, type OfflineQueueBridge } from '@festie/shared/services';
-import { useOfflineQueue } from './useOfflineQueue';
+import { rememberKey } from '@festie/shared/utils/inFlightRows';
+import { useOfflineQueue, type SentWrite } from './useOfflineQueue';
 
 const CREW_LIST_KEYS: Record<string, string[]> = {
   expenses: ['expenses', 'expense-balances', 'settlement-plan'],
@@ -58,7 +59,9 @@ export function useOfflineQueueBridge(): OfflineQueueBridge {
       // would otherwise start up to 3N refetches. The finally keeps a failed drain honest.
       processQueue: async () => {
         const sentKeys = new Map<string, QueryKey>();
-        const onSent = ({ url }: { url: string; method: string }) => {
+        const onSent = ({ url, created }: SentWrite) => {
+          // The refetch below covers this row, so its socket echo has nothing to add.
+          if (created) rememberKey(created.id, created.clientId);
           for (const queryKey of queryKeysForSentUrl(url)) sentKeys.set(JSON.stringify(queryKey), queryKey);
         };
         try {

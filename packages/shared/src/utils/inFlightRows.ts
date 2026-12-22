@@ -89,8 +89,11 @@ export function whenInFlightSettled(listKey: string, capMs = 2000): Promise<void
 const MAX_KEYS = 500;
 const keyById = new Map<string, string>();
 
-/** The real (or queued) row now answers to the placeholder's key, so React keeps the element. */
-function rememberKey(id: string, key: string): void {
+/**
+ * The real (or queued) row now answers to the placeholder's key, so React keeps the element. It also marks
+ * the row as settled here (`settledHere`). `settleRow` calls it; an offline drain calls it for a replayed create.
+ */
+export function rememberKey(id: string, key: string): void {
   if (id === key) return;
   keyById.set(id, keyById.get(key) ?? key);
   if (keyById.size > MAX_KEYS) keyById.delete(keyById.keys().next().value as string);

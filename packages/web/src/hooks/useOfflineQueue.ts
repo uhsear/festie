@@ -57,6 +57,13 @@ interface QueuedMutation {
 /** `onlyIfAbsent`: a write already queued under the clientId wins, and this one is not queued. Never stored. */
 type NewMutation = Omit<QueuedMutation, 'status' | 'retries' | 'createdAt'> & { onlyIfAbsent?: boolean };
 
+/** A write the server accepted. `created` pairs a replayed create's queued id with the id the server gave it. */
+export interface SentWrite {
+  url: string;
+  method: string;
+  created?: { clientId: string; id: string };
+}
+
 interface UseOfflineQueueReturn {
   /** Resolves with the clientId, or null when the write was not queued. */
   queueMutation: (mutation: NewMutation) => Promise<string | null>;
@@ -68,7 +75,7 @@ interface UseOfflineQueueReturn {
       data: Record<string, unknown>,
       ack: (response: { ok: boolean; error?: string }) => void,
     ) => void,
-    onSent?: (sent: { url: string; method: string }) => void,
+    onSent?: (sent: SentWrite) => void,
   ) => Promise<DrainResult>;
   discard: (matches: (entry: PendingEntry) => boolean) => Promise<string[]>;
   clearQueue: () => Promise<void>;
@@ -553,7 +560,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         data: Record<string, unknown>,
         ack: (response: { ok: boolean; error?: string }) => void,
       ) => void,
-      onSent?: (sent: { url: string; method: string }) => void,
+      onSent?: (sent: SentWrite) => void,
     ): Promise<DrainResult> => {
       if (_processing) return { busy: true, deferredUntil: null };
       _processing = true;
@@ -609,17 +616,20 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               });
               if (wiped()) break;
               await removeSent(mutation);
+              const sent: SentWrite = { url: mutation.url, method: mutation.method || 'POST' };
               if ((mutation.method || 'POST').toUpperCase() === 'POST') {
                 const realId = extractRealId(result);
                 if (realId && realId !== mutation.clientId) {
                   realIds.set(mutation.clientId, realId);
                   await rewritePendingUrls(mutation.clientId, realId);
+                  // A POST inside an existing row (a poll vote) answers with that row: it created nothing.
+                  if (!mutation.url.includes(realId)) sent.created = { clientId: mutation.clientId, id: realId };
                 }
               }
               // Post-send hook: lets the caller refresh lists showing this write as pending.
               // Never let it affect the queue outcome.
               try {
-                onSent?.({ url: mutation.url, method: mutation.method || 'POST' });
+                onSent?.(sent);
               } catch (hookErr) {
                 console.warn('Offline queue: onSent hook failed', hookErr);
               }

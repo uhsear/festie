@@ -708,7 +708,7 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     const rate = (set: string) => ({ clientId: `rate-${set}`, idempotencyKey: `k-${set}`, type: 'api' as const, url: `/ratings/${set}`, method: 'POST', body: { rating: 1 } });
 
     /** Two writes of account A, the first in flight. `end` runs before it is answered. */
-    async function drainWhile(end: (clearOfflineQueue: () => Promise<void>, queue: ReturnType<typeof useOfflineQueue>) => Promise<void>, status?: number) {
+    async function drainWhile(end: (clearOfflineQueue: () => Promise<void>, queue: ReturnType<typeof useOfflineQueue>) => Promise<void>, failure?: number) {
       const { queue, stored, clearOfflineQueue: wipe } = await mountQueue(backend);
       const { apiFn, sent, settle } = holdFirstCall();
       const onSent = vi.fn();
@@ -718,7 +718,7 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
         const drain = queue().processQueue(apiFn, undefined, onSent);
         await sent();
         await end(wipe, queue());
-        if (status) settle().reject(Object.assign(new Error('Authentication required'), { status }));
+        if (failure) settle().reject(Object.assign(new Error('Authentication required'), { status: failure }));
         else settle().resolve({ id: 'r1' });
         await drain;
       });
@@ -839,6 +839,23 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored()).toEqual([]);
     expect(ui.failedSync.map((f) => f.clientId)).toEqual(maybeSent ? [] : ['del-1']);
     expect(onSent.mock.calls).toEqual(maybeSent ? [[{ url: '/crews/abc/polls/p1', method: 'DELETE' }]] : []);
+  });
+
+  it('names the queued id and the real id to onSent for a create, but not for a write inside an existing row', async () => {
+    const { queue } = await mountQueue(backend);
+    const onSent = vi.fn();
+    const apiFn = vi.fn().mockResolvedValueOnce({ expense: { id: 'e1' } }).mockResolvedValueOnce({ poll: { id: 'p1' } }).mockResolvedValueOnce({ id: 'e2' });
+    await act(async () => {
+      await queue().queueMutation({ clientId: 'tmp-e1', type: 'api', url: '/crews/abc/expenses', method: 'POST', body: {} });
+      await queue().queueMutation({ clientId: 'vote-1', type: 'api', url: '/crews/abc/polls/p1/vote', method: 'POST', body: {} });
+      await queue().queueMutation({ clientId: 'edit-1', type: 'api', url: '/crews/abc/expenses/e2', method: 'PUT', body: {} });
+      await queue().processQueue(apiFn, undefined, onSent);
+    });
+    expect(onSent.mock.calls.map((c) => c[0])).toEqual([
+      { url: '/crews/abc/expenses', method: 'POST', created: { clientId: 'tmp-e1', id: 'e1' } },
+      { url: '/crews/abc/polls/p1/vote', method: 'POST' },
+      { url: '/crews/abc/expenses/e2', method: 'PUT' },
+    ]);
   });
 });
 

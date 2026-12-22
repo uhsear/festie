@@ -6,7 +6,7 @@ import { createTestQueryClient } from '../test-utils';
 import { useCrewRealtime } from '@festie/shared/hooks/useCrewRealtime';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { api } from '@festie/shared';
-import { beginInFlight, endInFlight, inFlightListKey, placeFirst, settleRow } from '@festie/shared/utils/inFlightRows';
+import { beginInFlight, endInFlight, inFlightListKey, placeFirst, rememberKey, settleRow } from '@festie/shared/utils/inFlightRows';
 import { buildCrewQuerySink } from './useCrewQuerySink';
 
 /**
@@ -106,6 +106,22 @@ describe('expense echo', () => {
     fake.fire('crew:expense-added', { _v: 1, crewId: CREW, expense: { id: 'e1' } });
     vi.advanceTimersByTime(300);
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('skips every invalidation for a replayed offline expense the refetch after the drain already loaded', () => {
+    rememberKey('e8', 'POST:/crews/crew-1/expenses:u1');
+    qc.setQueryData(['expenses', CREW], [expense('e8')]);
+    fake.fire('crew:expense-added', { _v: 1, crewId: CREW, expense: { id: 'e8' } });
+    vi.advanceTimersByTime(300);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('reloads for a replayed offline expense when that refetch has not landed yet', () => {
+    rememberKey('e9', 'POST:/crews/crew-1/expenses:u2');
+    qc.setQueryData(['expenses', CREW], []);
+    fake.fire('crew:expense-added', { _v: 1, crewId: CREW, expense: { id: 'e9' } });
+    vi.advanceTimersByTime(300);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['settlement-plan', CREW] });
   });
 
   it('reloads for a held expense this client did not create, since its balances may predate it', () => {
