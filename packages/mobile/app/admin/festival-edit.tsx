@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, View, Text, ScrollView, type HostInstance, type ScrollViewInstance } from 'react-native';
 import AppPressable from '../../components/AppPressable';
+import Button from '../../components/Button';
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -60,7 +61,7 @@ import {
   type SelectOption,
 } from '../../components/admin';
 import { colors } from '@festie/shared/tokens';
-import { useTokens } from '../../hooks/useTokens';
+import { MAX_FONT_SCALE, useTokens } from '../../hooks/useTokens';
 import {
   addStage as addStageReducer,
   removeStage as removeStageReducer,
@@ -829,6 +830,8 @@ export default function FestivalEditScreen() {
               )
             : s.artist.trim(),
           ...(s.artists.length ? { artists: artistsPayload(s) } : {}),
+          // Left out when unset: the server reads null as "clear the stored name".
+          ...(s.displayName ? { displayName: s.displayName } : {}),
           stageId: s.stageId || null,
           startTime: normTime(s.startTime),
           endTime: normTime(s.endTime),
@@ -1289,6 +1292,7 @@ export default function FestivalEditScreen() {
                       isOwner: isOrgOwner(orgRole),
                       submitsForReview,
                       busy,
+                      dirty,
                       canWrite: !readOnly,
                       orgId: org?.id ?? orgId,
                       verified: org?.verified === true,
@@ -1439,28 +1443,23 @@ export default function FestivalEditScreen() {
           },
         ]}
       >
-        <AppPressable
+        <Button
+          label="Cancel"
+          variant="secondary"
           onPress={() => (touched ? setShowCancelConfirm(true) : goBack())}
-          style={[styles.actionBtn, styles.cancelBtn]}
-          activeOpacity={0.7}
           disabled={saving}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel"
-        >
-          <Text style={styles.cancelBtnText}>Cancel</Text>
-        </AppPressable>
-        <AppPressable
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={styles.flexBtn}
+        />
+        <Button
+          label={saveLabel}
+          loadingLabel="Saving…"
+          loading={saving}
           onPress={() => void handleSave()}
-          style={[styles.actionBtn, styles.saveBtn, (saving || (!!editingId && changes.total === 0)) && styles.btnDisabled]}
-          activeOpacity={0.7}
-          disabled={saving || (!!editingId && changes.total === 0)}
-          accessibilityRole="button"
-          accessibilityLabel={saving ? 'Saving…' : saveLabel}
-        >
-          <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
-            {saving ? 'Saving…' : saveLabel}
-          </Text>
-        </AppPressable>
+          disabled={!!editingId && changes.total === 0}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={styles.flexBtn}
+        />
       </View>}
 
       <ConfirmDialog

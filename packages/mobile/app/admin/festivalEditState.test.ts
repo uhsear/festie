@@ -308,7 +308,14 @@ describe('announced lineup helpers', () => {
     expect(next[0]!.sets.map((s) => s.id)).toEqual(['set-new', 'a']);
     expect(next[0]!.sets[0]).toMatchObject({ artist: 'A b2b B', stageId: 'st1', startTime: '', endTime: '' });
     expect(next[0]!.sets[0]!.artists.map((a) => a.name)).toEqual(['A', 'B']);
+    expect(next[0]!.sets[0]).not.toHaveProperty('displayName');
     expect(next[1]).toBe(d2);
+  });
+
+  it('copyActToDay keeps the poster name of the act', () => {
+    const entry = draft({ artists: [{ name: 'A' }, { name: 'B' }], displayName: 'A and B (live)' });
+    const next = copyActToDay([day({ id: 'd1' })], 0, entry, 'st1', 'b2b', 'set-new');
+    expect(next[0]!.sets[0]).toMatchObject({ artist: 'A b2b B', displayName: 'A and B (live)' });
   });
 
   it('lineupForSave sends nothing for a new or absent lineup and for an unchanged one', () => {

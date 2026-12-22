@@ -144,6 +144,17 @@ describe('FestivalStatusPanel in organizer mode', () => {
     expect(onPublished).toHaveBeenCalled();
   });
 
+  it('locks Withdraw while the form has unsaved edits, because a withdraw reloads the form', () => {
+    const meta = { publishedAt: null, publishRequestedAt: '2026-11-02T12:00:00.000Z', checklist: [...done] };
+    const { unmount } = renderPanel(ctx(), meta, { dirty: true });
+    expect(screen.getByRole('button', { name: 'Withdraw request' })).toBeDisabled();
+    expect(screen.getByText('Save your changes first.')).toBeInTheDocument();
+    unmount();
+    renderPanel(ctx(), meta);
+    expect(screen.getByRole('button', { name: 'Withdraw request' })).toBeEnabled();
+    expect(screen.queryByText('Save your changes first.')).not.toBeInTheDocument();
+  });
+
   it('shows the decline note and offers Submit again', () => {
     renderPanel(ctx(), { publishedAt: null, publishReviewNote: 'Add the stage map.', checklist: [...done] });
     expect(screen.getByText('Changes requested')).toBeInTheDocument();

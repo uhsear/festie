@@ -300,29 +300,8 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
     marginTop: t.spacing[2],
   },
-  actionBtn: {
+  flexBtn: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: t.radii.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[4],
-  },
-  cancelBtn: {
-    backgroundColor: t.colors.bg.secondary,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-  },
-  cancelBtnText: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.primary,
-  },
-  saveBtn: {
-    backgroundColor: t.colors.accent.aqua,
-  },
-  saveBtnText: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.onLightAccent,
   },
   btnDisabled: {
     opacity: 0.6,

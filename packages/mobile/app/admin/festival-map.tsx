@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, View, Text, ScrollView, type ScrollViewInstance } from 'react-native';
 import AppPressable from '../../components/AppPressable';
+import Button from '../../components/Button';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,7 +41,7 @@ import LoadingState from '../../components/LoadingState';
 import { ConfirmDialog, useNoticeScroll } from '../../components/admin';
 import type { AuthoringMode } from '../../lib/webviewBridge';
 import { colors } from '@festie/shared/tokens';
-import { useTokens } from '../../hooks/useTokens';
+import { MAX_FONT_SCALE, useTokens } from '../../hooks/useTokens';
 import MapAuthoringPane from '../../components/admin/festival-map/MapAuthoringPane';
 import {
   MAP_SAVED_REFRESH_FAILED_MESSAGE,
@@ -826,28 +827,22 @@ export default function FestivalMapEditorScreen() {
           },
         ]}
       >
-        <AppPressable
+        <Button
+          label={dirty ? 'Cancel' : 'Done'}
+          variant="secondary"
           onPress={() => (dirty ? setShowCancelConfirm(true) : goBack())}
-          style={[styles.actionBtn, styles.cancelBtn]}
-          activeOpacity={0.7}
           disabled={saving}
-          accessibilityRole="button"
-          accessibilityLabel={dirty ? 'Cancel' : 'Done'}
-        >
-          <Text style={styles.cancelBtnText}>{dirty ? 'Cancel' : 'Done'}</Text>
-        </AppPressable>
-        <AppPressable
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={styles.flexBtn}
+        />
+        <Button
+          label="Save map"
+          loadingLabel="Saving…"
+          loading={saving}
           onPress={() => void handleSave()}
-          style={[styles.actionBtn, styles.saveBtn, saving && styles.btnDisabled]}
-          activeOpacity={0.7}
-          disabled={saving}
-          accessibilityRole="button"
-          accessibilityLabel="Save map"
-        >
-          <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
-            {saving ? 'Saving…' : 'Save map'}
-          </Text>
-        </AppPressable>
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={styles.flexBtn}
+        />
       </View>
 
       <ConfirmDialog

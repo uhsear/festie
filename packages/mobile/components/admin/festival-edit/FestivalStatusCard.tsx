@@ -1,8 +1,9 @@
 import { View, Text } from 'react-native';
 import AppPressable from '../../AppPressable';
+import Button from '../../Button';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTokens } from '../../../hooks/useTokens';
+import { MAX_FONT_SCALE, useTokens } from '../../../hooks/useTokens';
 import { type ChecklistItem } from '@festie/shared/utils';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { ORGANIZER_COPY } from '@festie/shared/constants/organizerCopy';
@@ -39,6 +40,8 @@ interface OrganizerStatusProps {
   isOwner: boolean;
   submitsForReview: boolean;
   busy: boolean;
+  /** Unsaved edits: a withdraw reloads the form, so it waits for a save. `publishHint` says so. */
+  dirty: boolean;
   /** Not a viewer and the organization is not suspended. */
   canWrite: boolean;
   orgId: string | undefined;
@@ -96,13 +99,13 @@ export default function FestivalStatusCard({
       {inReview && organizer?.isOwner ? (
         <AppPressable
           onPress={organizer.onWithdraw}
-          disabled={organizer.busy}
-          style={styles.locationBtn}
+          disabled={organizer.busy || organizer.dirty}
+          style={[styles.locationBtn, organizer.dirty && { borderColor: t.colors.border.default }]}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel={MANAGE_EDIT_COPY.withdraw}
         >
-          <Text style={styles.locationBtnText}>{MANAGE_EDIT_COPY.withdraw}</Text>
+          <Text style={[styles.locationBtnText, organizer.dirty && { color: t.colors.text.disabled }]}>{MANAGE_EDIT_COPY.withdraw}</Text>
         </AppPressable>
       ) : null}
       {isDraft ? (
@@ -160,19 +163,12 @@ export default function FestivalStatusCard({
             </View>
           ))}
           {!organizer || organizer.isOwner ? (
-            <AppPressable
+            <Button
+              label={publishLabel}
               onPress={() => setConfirmPublish(true)}
-              style={[styles.actionBtn, styles.saveBtn, !canPublish && styles.btnDisabled]}
-              activeOpacity={0.7}
               disabled={!canPublish}
-              accessibilityRole="button"
-              accessibilityLabel={publishLabel}
-              accessibilityState={{ disabled: !canPublish }}
-            >
-              <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
-                {publishLabel}
-              </Text>
-            </AppPressable>
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            />
           ) : null}
           {publishHint ? <Text style={styles.emptyHint}>{publishHint}</Text> : null}
         </>

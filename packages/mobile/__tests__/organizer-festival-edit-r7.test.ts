@@ -50,6 +50,11 @@ describe('festival editor, organizer scope', () => {
     expect(card).toContain('organizer.view.text');
   });
 
+  it('locks Withdraw while the form has unsaved edits, because a withdraw reloads the form', () => {
+    expect(card).toContain('disabled={organizer.busy || organizer.dirty}');
+    expect(screen).toMatch(/busy,\s*dirty,/);
+  });
+
   it('shows the stale-save message of a 409', () => {
     expect(screen).toContain("err.code === 'FESTIVAL_CHANGED'");
     expect(screen).toContain('describeStaleSave(err.details)');
