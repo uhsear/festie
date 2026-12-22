@@ -1,6 +1,6 @@
 import { create, StateCreator } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { api } from '../services/api';
+import { api, randomId } from '../services/api';
 import { registerCreateReconciler } from '../services/offlineQueue';
 import { mapErrorToUserMessage } from '../services/errors';
 import { getStorage } from '../platform/storage';
@@ -1236,6 +1236,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const res = await api.put<{ item: CrewPackingItem } | (UpdateCrewPackingItemRequest & { _optimistic: true })>(
         `/crews/${crewId}/packing/${itemId}`,
         request,
+        // The body is a partial patch: a shared per-item id would let "packed" replace the queued claim it needs.
+        { clientId: `PUT:/crews/${crewId}/packing/${itemId}:${randomId()}` },
       );
 
       // Offline: synthetic optimistic result — merge the request fields onto the
