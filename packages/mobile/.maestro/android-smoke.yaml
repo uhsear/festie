@@ -105,10 +105,6 @@ env:
 - assertVisible:
     id: "segment-cards"
     selected: true
-- extendedWaitUntil:
-    visible:
-      id: "set-card-.*"
-    timeout: 30000
 # The default day depends on the run date, so pick Friday before asserting it.
 - tapOn:
     text: "Day: Friday.*"
@@ -117,7 +113,17 @@ env:
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
+# The setup checklist and the status cards can push the first card below the screen for a signed-in user.
+- scrollUntilVisible:
+    element:
+      id: "set-card-.*"
+    timeout: 30000
 - takeScreenshot: 06-cards
+- scrollUntilVisible:
+    element:
+      text: "Day: Saturday.*"
+    direction: UP
+    timeout: 30000
 - tapOn:
     text: "Day: Saturday.*"
 - assertVisible:
@@ -125,11 +131,17 @@ env:
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: "set-card-.*"
     timeout: 30000
 - takeScreenshot: 07-cards-saturday
+# Back to the top, so the "Set times are not out yet" check below can see its card.
+- scrollUntilVisible:
+    element:
+      text: "Day: Saturday.*"
+    direction: UP
+    timeout: 30000
 - openLink: "festie://timeline"
 # A festival with no set times yet stays on Cards and says why; one with times must open the timeline.
 - runFlow:
@@ -186,7 +198,7 @@ env:
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      text: "No crew picks yet|Couldn't load crew picks|No picks on this day yet|Day: Saturday.*"
+      text: "Invite a crewmate to compare|No crew picks yet|Couldn't load crew picks|No picks on this day yet|Day: Saturday.*"
     timeout: 30000
 - assertNotVisible:
     text: "^No crew$"
@@ -223,7 +235,7 @@ env:
     timeout: 6000
 - takeScreenshot: 17-compass
 - openLink: "festie://plan-share"
-- assertVisible: "Share picks"
+- assertVisible: "Share offline"
 - tapOn:
     id: "plan-share-tab-text"
 - assertVisible:
@@ -237,8 +249,8 @@ env:
     timeout: 6000
 - takeScreenshot: 18-plan-share
 - openLink: "festie://privacy"
-- extendedWaitUntil:
-    visible: "1. Who runs Festie"
+- scrollUntilVisible:
+    element: "1. Who runs Festie"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000

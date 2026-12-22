@@ -1,4 +1,6 @@
-import { Redirect } from 'expo-router';
+import TabsRedirect from '../components/TabsRedirect';
+
+const HREF = { pathname: '/(tabs)', params: { scheduleView: 'timeline' } } as const;
 
 // Deep-link shim: a shared web /timeline link should resolve on mobile instead
 // of 404ing. Mobile has no standalone /timeline route — Timeline is a Schedule
@@ -6,5 +8,5 @@ import { Redirect } from 'expo-router';
 // festival default overwrite the shared link. PUBLIC: not in AuthGate's
 // guestBlocked.
 export default function TimelineDeepLink() {
-  return <Redirect href={{ pathname: '/(tabs)', params: { scheduleView: 'timeline' } }} />;
+  return <TabsRedirect href={HREF} />;
 }

@@ -80,7 +80,7 @@ export default function ArtistSheetHost({ inSetSheet = false }: { inSetSheet?: b
     <SheetShell visible={isOpen && shown !== null && onSetRoute === inSetSheet} onClose={close} backdropLabel="Close" maxHeight="85%">
       {shown ? (
         <>
-          <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text style={styles.title} testID="artist-sheet-title" accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {shown.title}
           </Text>
           <ScrollView style={styles.sheetList} contentContainerStyle={styles.sheetListContent}>

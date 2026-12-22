@@ -1,7 +1,7 @@
 # Guest-level, read-only iOS check of the artist (set detail) sheet: open a public
 # festival, tap the first set card, wait for the sheet, close it. It needs no
 # account and mutates nothing. Selectors are testIDs only (set-card-<id>,
-# set-sheet, set-sheet-close); Maestro matches `id` as a regex.
+# set-sheet, set-sheet-close, artist-sheet-title); Maestro matches `id` as a regex.
 appId: us.festie.app
 # Always keep a last screenshot, so a failed run shows where it stopped.
 onFlowComplete:
@@ -46,18 +46,31 @@ onFlowComplete:
 - takeScreenshot: 01-cards
 - tapOn:
     id: "set-card-.*"
+# A set opens the set sheet; an announced act with no set yet opens the artist sheet.
 - extendedWaitUntil:
     visible:
-      id: "set-sheet"
+      id: "set-sheet|artist-sheet-title"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: 02-artist-sheet
-- tapOn:
-    id: "set-sheet-close"
+- runFlow:
+    when:
+      visible:
+        id: "set-sheet-close"
+    commands:
+      - tapOn:
+          id: "set-sheet-close"
+- runFlow:
+    when:
+      visible:
+        id: "artist-sheet-title"
+    commands:
+      - tapOn:
+          text: "Close"
 - extendedWaitUntil:
     notVisible:
-      id: "set-sheet"
+      id: "set-sheet|artist-sheet-title"
     timeout: 30000
 - assertVisible:
     id: "schedule-screen"

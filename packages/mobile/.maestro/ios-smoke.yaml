@@ -124,10 +124,6 @@ env:
 - assertVisible:
     id: "segment-cards"
     selected: true
-- extendedWaitUntil:
-    visible:
-      id: "set-card-.*"
-    timeout: 30000
 # The default day depends on the run date, so pick Friday before asserting it.
 - tapOn:
     text: "Day: Friday.*"
@@ -136,7 +132,17 @@ env:
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
+# The setup checklist and the status cards can push the first card below the screen for a signed-in user.
+- scrollUntilVisible:
+    element:
+      id: "set-card-.*"
+    timeout: 30000
 - takeScreenshot: screenshots/06-cards
+- scrollUntilVisible:
+    element:
+      text: "Day: Saturday.*"
+    direction: UP
+    timeout: 30000
 - tapOn:
     text: "Day: Saturday.*"
 - assertVisible:
@@ -144,11 +150,17 @@ env:
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: "set-card-.*"
     timeout: 30000
 - takeScreenshot: screenshots/07-cards-saturday
+# Back to the top, so the "Set times are not out yet" check below can see its card.
+- scrollUntilVisible:
+    element:
+      text: "Day: Saturday.*"
+    direction: UP
+    timeout: 30000
 
 # Switch the Picks/Crew/Lineup NativeTabs by their label, exactly as the
 # passing Android smoke does. Each screenshot is taken BEFORE its assertion so a
@@ -220,7 +232,7 @@ env:
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      text: "No crew picks yet|Couldn't load crew picks|No picks on this day yet|Day: Saturday.*"
+      text: "Invite a crewmate to compare|No crew picks yet|Couldn't load crew picks|No picks on this day yet|Day: Saturday.*"
     timeout: 30000
 - assertNotVisible:
     text: "^No crew$"
@@ -258,7 +270,7 @@ env:
 - takeScreenshot: screenshots/17-compass
 - openLink: "festie://plan-share"
 - extendedWaitUntil:
-    visible: "Share picks"
+    visible: "Share offline"
     timeout: 30000
 - tapOn:
     id: "plan-share-tab-text"
@@ -273,8 +285,8 @@ env:
     timeout: 6000
 - takeScreenshot: screenshots/18-plan-share
 - openLink: "festie://privacy"
-- extendedWaitUntil:
-    visible: "1. Who runs Festie"
+- scrollUntilVisible:
+    element: "1. Who runs Festie"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000

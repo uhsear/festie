@@ -66,7 +66,7 @@ export default function FestivalLinkScreen() {
       }
       // After a failed switch the tabs show the previous festival, so its remembered view must not change.
       const scheduleView = switched ? scheduleViewForLink(view) : undefined;
-      router.replace(scheduleView ? { pathname: '/(tabs)', params: { scheduleView } } : '/(tabs)');
+      router.dismissTo(scheduleView ? { pathname: '/(tabs)', params: { scheduleView } } : '/(tabs)');
     })();
   }, [slug, view, router, attempt]);
 
@@ -91,7 +91,7 @@ export default function FestivalLinkScreen() {
               setOutcome('busy');
               setAttempt((n) => n + 1);
             }} />
-          <Button label="Go to schedule" variant="ghost" onPress={() => router.replace('/(tabs)')} />
+          <Button label="Go to schedule" variant="ghost" onPress={() => router.dismissTo('/(tabs)')} />
         </>
       ) : missing ? (
         <>
@@ -105,7 +105,7 @@ export default function FestivalLinkScreen() {
               void WebBrowser.openBrowserAsync(`https://festie.us/f/${encodeURIComponent(slug)}`);
             }}
           />
-          <Button label="Go to schedule" variant="ghost" onPress={() => router.replace('/(tabs)')} />
+          <Button label="Go to schedule" variant="ghost" onPress={() => router.dismissTo('/(tabs)')} />
         </>
       ) : (
         <ActivityIndicator accessibilityLabel="Opening festival" />

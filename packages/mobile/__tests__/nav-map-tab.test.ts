@@ -19,7 +19,7 @@ describe('five-tab navigation and the Map tab', () => {
   });
 
   it('the old find hub redirects to the map', () => {
-    expect(read('app/find.tsx')).toContain('<Redirect href="/map"');
+    expect(read('app/find.tsx')).toContain('<TabsRedirect href="/map"');
   });
 
   it('the Map tab is open to guests and uses the Find crew tab', () => {
