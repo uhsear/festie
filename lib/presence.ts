@@ -194,7 +194,7 @@ export function createPresenceManager({ state, redisPresence, redis, log, stores
     if (redisPresence) {
       try {
         const entries = await redisPresence.getOnline(festivalId);
-        const usersById = await stores.users.getByIds([...new Set(entries.map((e: { userId: string }) => e.userId))]);
+        const usersById = await stores.users.getAvatarsByIds([...new Set(entries.map((e: { userId: string }) => e.userId))]);
         return entries.map(({ userId, username }: { userId: string; username: string }) => ({
           userId,
           username,
@@ -213,7 +213,7 @@ export function createPresenceManager({ state, redisPresence, redis, log, stores
       seen.add(userId);
       entries.push({ userId, username });
     }
-    const usersById = await stores.users.getByIds([...seen]);
+    const usersById = await stores.users.getAvatarsByIds([...seen]);
     return entries.map(({ userId, username }) => ({ userId, username, avatarUrl: buildAvatarUrl(usersById.get(userId)) }));
   }
 
