@@ -209,11 +209,13 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `toCents` | `packages/shared/src/utils/money.ts:64` | Decimal string or number to integer cents; 0 when not finite. | `packages/web/src/components/crew/ExpenseForm.tsx:10` |
 | `formatCents / formatAmount / formatBalance` | `packages/shared/src/utils/money.ts:59` | Currency strings for cents, plain amounts and signed balances with a 0.01 settled threshold. | `packages/web/src/components/crew/ExpensesTab.tsx:15` |
-| `evenShares / sharesByDays / sharesError` | `packages/shared/src/utils/expenseSplit.ts:14` | Even split with leftover cents to first ids; split by days attended; validation of typed shares. | `packages/web/src/components/crew/ExpenseForm.tsx:93` |
+| `evenShares / sharesByDays / sharesError` | `packages/shared/src/utils/expenseSplit.ts:14` | Even split with leftover cents to first ids; split by days attended; validation of typed shares. | `packages/shared/src/utils/expenseSplitDraft.ts:52` |
+| `splitDraft / startUneven / splitByDays / checkSplit` | `packages/shared/src/utils/expenseSplitDraft.ts` | State of the "Split between" form block: new or stored split, uneven, by days, even again, and the share error. | `packages/web/src/components/crew/ExpenseForm.tsx` |
 | `owedShares (backend ledger)` | `lib/db/stores/expenses.ts:130` | What each current member owes for one expense; pools shares of members who left. | `lib/db/stores/expenses.ts:349` |
 | `expenseShareCents` | `packages/shared/src/utils/expenseSplit.ts:73` | Client copy of owedShares for one user; null if not in the split or planned. | `packages/shared/src/utils/expenseSplit.ts:114` |
 | `simplifyDebts` | `lib/db/stores/expenses.ts:41` | Turns per-member cent balances into the minimum settle-up transfers. | `routes/expenses.ts:344` |
 | `payOptionsFor / settlementSentence / createSettleUpFlow` | `packages/shared/src/utils/crewWrites.ts:179` | Payment-app links and sentences for a settlement; shared flow for settle-up. | `packages/web/src/components/crew/ExpensesTab.tsx:18` |
+| `confirmPaidMessage / paymentReceiptMessage / removeExpenseConfirmMessage / undoPaymentConfirmMessage` | `packages/shared/src/utils/crewWrites.ts:194` | Confirm and toast sentences for payments and expenses. | `packages/web/src/components/crew/ExpensesTab.tsx` |
 | `spendingExpenses / settlementPayments / isSettlement / ledgerRows` | `packages/shared/src/utils/money.ts:97` | Separates real spending from planned rows and settle-up payments. | `packages/shared/src/utils/expenseView.ts:50` |
 
 ## Check crew owner, capacity or invite

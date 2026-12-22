@@ -4,15 +4,18 @@ import type { CreateCrewExpenseRequest, CrewExpense } from '@festie/shared/types
 import { EXPENSE_CATEGORIES } from '@festie/shared/constants';
 import {
   evenShares,
-  sharesByDays,
-  sharesError,
+  splitDraft,
+  toggleSplitMember,
+  startUneven,
+  splitEvenly,
+  splitByDays,
+  canSplitByDays,
+  checkSplit,
+  canAddExpense,
   formatCents,
   toCents,
   expenseAmountError,
   MAX_EXPENSE_AMOUNT,
-  centsToInputText,
-  attendingDayCount,
-  hasDayAnswers,
   memberSummary,
 } from '@festie/shared/utils';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
@@ -65,59 +68,26 @@ export default function ExpenseForm({
   const [amountTouched, setAmountTouched] = useState(false);
   const [category, setCategory] = useState<string>(seed?.category ?? 'other');
   const [planned, setPlanned] = useState(seed?.planned === true);
-  // Former members cannot be picked or removed in the form and the server rejects them, so drop them on prefill.
-  const isMember = (id: string) => members.some((m) => m.userId === id);
-  const [paidBy, setPaidBy] = useState(seed?.paid_by && isMember(seed.paid_by) ? seed.paid_by : currentUserId);
-  const [splitWith, setSplitWith] = useState<string[]>(
-    seed ? seed.split_with.filter(isMember) : members.map((m) => m.userId),
-  );
-  const initialShares = seed?.split_amounts;
-  const [uneven, setUneven] = useState(!!initialShares && Object.keys(initialShares).length > 0);
-  const [shareText, setShareText] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(initialShares ?? {}).map(([id, cents]) => [id, centsToInputText(cents)])),
+  const [split, setSplit] = useState(() => splitDraft(members.map((m) => m.userId), seed));
+  const { splitWith, uneven, shareText } = split;
+  // The server rejects a former member as payer, so fall back to the current user on prefill.
+  const [paidBy, setPaidBy] = useState(
+    seed && members.some((m) => m.userId === seed.paid_by) ? seed.paid_by : currentUserId,
   );
 
   const daysIndex = useCrewDaysIndex();
   const dayCount = useFestivalStore((s) => s.days.length);
-  const [removedNames, setRemovedNames] = useState<string[]>([]);
 
   const editing = !!initial;
   const payerLocked = editing && !canChangePayer;
-  const nameOf = (m: FormMember) => m.name || m.username || 'Crewmate';
+  const nameOf = (m?: FormMember) => m?.name || m?.username || 'Crewmate';
   const totalCents = toCents(amount);
-  const shares = splitWith.map((userId) => ({ userId, cents: toCents(shareText[userId] ?? '') }));
-  const error = uneven && totalCents > 0 ? sharesError(totalCents, shares, currency) : null;
-  const assigned = shares.reduce((sum, s) => sum + s.cents, 0);
-
-  function toggleMember(uid: string) {
-    setSplitWith((prev) => (prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]));
-  }
-
-  function startUneven() {
-    setShareText(Object.fromEntries(evenShares(totalCents, splitWith).map((s) => [s.userId, centsToInputText(s.cents)])));
-    setUneven(true);
-  }
-
-  function splitByDays() {
-    const { shares: byDays, removed } = sharesByDays(totalCents, splitWith, (id) =>
-      attendingDayCount(daysIndex, id, dayCount),
-    );
-    if (byDays.length === 0) return;
-    setSplitWith((prev) => prev.filter((id) => !removed.includes(id)));
-    setShareText(Object.fromEntries(byDays.map((s) => [s.userId, centsToInputText(s.cents)])));
-    setRemovedNames(
-      removed.map((id) => {
-        const m = members.find((x) => x.userId === id);
-        return m ? nameOf(m) : 'Crewmate';
-      }),
-    );
-  }
-
-  const canSplitByDays = uneven && totalCents > 0 && dayCount > 0 && hasDayAnswers(daysIndex, splitWith);
+  const { shares, assigned, error } = checkSplit(split, totalCents, currency);
+  const removedNames = split.removed.map((id) => nameOf(members.find((m) => m.userId === id)));
 
   const amountError = expenseAmountError(amount, currency);
 
-  const canSubmit = !!description.trim() && totalCents > 0 && splitWith.length > 0 && !error && !amountError;
+  const canSubmit = canAddExpense(description, Number(amount), splitWith.length) && !error && !amountError;
 
   // Synchronous guard: `busy` flips after a render, so a double click gets past it.
   // It clears when the save settles, so a save that fails before `busy` ever renders can be retried.
@@ -152,7 +122,7 @@ export default function ExpenseForm({
   return (
     <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-text-primary">{editing ? 'Edit expense' : 'New expense'}</h3>
+        <h3 className="text-base font-semibold text-text-primary">{editing ? 'Edit expense' : 'New expense'}</h3>
         <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onCancel} />
       </div>
       <Input
@@ -247,7 +217,7 @@ export default function ExpenseForm({
               <button
                 key={m.userId}
                 type="button"
-                onClick={() => toggleMember(m.userId)}
+                onClick={() => setSplit((s) => toggleSplitMember(s, m.userId))}
                 aria-pressed={active}
                 className={cn(
                   'min-h-11 px-3 rounded-full border text-sm',
@@ -280,7 +250,10 @@ export default function ExpenseForm({
                   step="0.01"
                   min="0.01"
                   value={shareText[m.userId] ?? ''}
-                  onChange={(e) => setShareText((prev) => ({ ...prev, [m.userId]: e.target.value }))}
+                  onChange={(e) => {
+                    const text = e.target.value;
+                    setSplit((s) => ({ ...s, shareText: { ...s.shareText, [m.userId]: text } }));
+                  }}
                   placeholder="0.00"
                 />
               ))}
@@ -294,10 +267,10 @@ export default function ExpenseForm({
                 {error}
               </div>
             )}
-            {canSplitByDays && (
+            {canSplitByDays(split, totalCents, daysIndex, dayCount) && (
               <button
                 type="button"
-                onClick={splitByDays}
+                onClick={() => setSplit((s) => splitByDays(s, totalCents, daysIndex, dayCount))}
                 className="min-h-11 block text-sm text-accent-aqua underline underline-offset-2"
               >
                 By days attending
@@ -310,10 +283,7 @@ export default function ExpenseForm({
             )}
             <button
               type="button"
-              onClick={() => {
-                setUneven(false);
-                setRemovedNames([]);
-              }}
+              onClick={() => setSplit(splitEvenly)}
               className="min-h-11 text-sm text-accent-aqua underline underline-offset-2"
             >
               Split evenly
@@ -322,7 +292,7 @@ export default function ExpenseForm({
         ) : (
           <button
             type="button"
-            onClick={startUneven}
+            onClick={() => setSplit((s) => startUneven(s, totalCents))}
             className="min-h-11 text-sm text-accent-aqua underline underline-offset-2"
           >
             Split unevenly

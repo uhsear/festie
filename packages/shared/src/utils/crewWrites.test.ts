@@ -10,8 +10,11 @@ import {
   payOptionsFor,
   isPending,
   leaveCrewConfirmMessage,
+  paymentReceiptMessage,
+  removeExpenseConfirmMessage,
   rowSyncState,
   scheduleUndoable,
+  undoPaymentConfirmMessage,
   writeOutcomeMessage,
   writeOutcomeOf,
 } from './crewWrites';
@@ -179,6 +182,22 @@ describe('leaveCrewConfirmMessage', () => {
     const msg = leaveCrewConfirmMessage('Alpha');
     expect(msg).toContain('Your picks and notes stay with you.');
     expect(msg.indexOf('stay with you')).toBeLessThan(msg.indexOf('To rejoin'));
+  });
+});
+
+describe('payment and expense sentences', () => {
+  it('tells the payee what the payer now sees', () => {
+    expect(paymentReceiptMessage('Sam', true)).toBe('Thanks. Sam can see you got it.');
+    expect(paymentReceiptMessage('Sam', false)).toBe("Sam has been told it hasn't arrived.");
+  });
+
+  it('says what happens to balances before a remove or an undo', () => {
+    expect(removeExpenseConfirmMessage('Gas', '$60.00')).toBe(
+      'Remove "Gas" ($60.00)? Everyone\'s balance is recalculated without it.',
+    );
+    expect(undoPaymentConfirmMessage('You paid Sam $5.00')).toBe(
+      'You paid Sam $5.00. Undo it only if it was recorded by mistake. Balances go back to what they were before.',
+    );
   });
 });
 

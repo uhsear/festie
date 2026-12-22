@@ -81,6 +81,10 @@ describe('expense edit while the form is open', () => {
     const src = readFileSync(join(__dirname, '../components/CrewExpenses.tsx'), 'utf8');
     expect(src).toMatch(/if \(showForm\) onFormShown\?\.\(formY\.current\);\s*else scrollOnLayout\.current = true;/);
   });
+  it('replaces the whole split, so the note about removed people does not carry over to the next row', () => {
+    const src = readFileSync(join(__dirname, '../components/CrewExpenses.tsx'), 'utf8');
+    expect(src).toMatch(/const startEdit = [\s\S]*?setSplit\(splitDraft\(memberIds, e\)\);[\s\S]*?const handleAmountChange/);
+  });
 });
 
 describe('crew exits show what they forgive', () => {
