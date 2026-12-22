@@ -111,19 +111,19 @@ export default function JoinInviteScreen() {
       setPendingInvite(null);
       if (outcome.kind === 'joined') {
         haptics.success();
-        router.replace({ pathname: '/(tabs)/crew', params: { tab: 'members', joined: outcome.crew.id } });
+        router.dismissTo({ pathname: '/(tabs)/crew', params: { tab: 'members', joined: outcome.crew.id } });
         return;
       }
       if (outcome.kind === 'already') {
         useUIStore.getState().showToast(`You're already in ${outcome.crew.name}`, { kind: 'info' });
-        router.replace({ pathname: '/(tabs)/crew', params: { tab: 'members' } });
+        router.dismissTo({ pathname: '/(tabs)/crew', params: { tab: 'members' } });
         return;
       }
       if (outcome.kind === 'queued') {
         // A toast, not screen text: the global Toaster outlives the replace below.
         useUIStore.getState().showToast("We'll join you when you're back online.", { kind: 'info' });
       }
-      router.replace('/(tabs)/crew');
+      router.dismissTo('/(tabs)/crew');
     } catch {
       // Error is set in the store.
     } finally {
@@ -134,7 +134,7 @@ export default function JoinInviteScreen() {
 
   const leave = () => {
     setPendingInvite(null);
-    router.replace('/(tabs)');
+    router.dismissTo('/(tabs)');
   };
 
   return (
@@ -192,7 +192,7 @@ export default function JoinInviteScreen() {
             variant={full ? 'secondary' : 'primary'}
             onPress={() => {
               setPendingInvite(null);
-              router.replace({ pathname: '/(tabs)/crew', params: { sheet: 'join' } });
+              router.dismissTo({ pathname: '/(tabs)/crew', params: { sheet: 'join' } });
             }}
           />
         ) : null}
@@ -249,7 +249,7 @@ export default function JoinInviteScreen() {
                   keepInvite.current = true;
                   setLineupBusy(true);
                   selectFestival(preview.festivalId!).then(
-                    () => router.replace('/(tabs)'),
+                    () => router.dismissTo('/(tabs)'),
                     (err: unknown) => {
                       Sentry.captureException(err);
                       keepInvite.current = false;
