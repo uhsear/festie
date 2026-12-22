@@ -36,6 +36,7 @@ const setSearchQuery = vi.fn();
 const setOnlyMine = vi.fn();
 const setActiveStages = vi.fn();
 const setActiveGenres = vi.fn();
+const clearScheduleFilters = vi.fn();
 
 function setStore(overrides: Record<string, unknown> = {}) {
   Object.keys(storeState).forEach((k) => delete storeState[k]);
@@ -55,6 +56,7 @@ function setStore(overrides: Record<string, unknown> = {}) {
     setOnlyMine,
     setActiveStages,
     setActiveGenres,
+    clearScheduleFilters,
     ...overrides,
   });
 }
@@ -83,8 +85,7 @@ describe('ScheduleEmptyState', () => {
     render(<ScheduleEmptyState dayLabel="Friday" dayFallback={dayFallback} />);
     expect(screen.getByText('“justice” is hidden by your filters')).toBeInTheDocument();
     screen.getByText('Clear filters').click();
-    expect(setOnlyMine).toHaveBeenCalledWith(false);
-    expect(setActiveStages).toHaveBeenCalledWith([]);
+    expect(clearScheduleFilters).toHaveBeenCalledExactlyOnceWith({ keepSearch: true });
     expect(setSearchQuery).not.toHaveBeenCalled();
   });
 

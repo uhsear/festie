@@ -182,6 +182,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `useNowNext` | `packages/mobile/hooks/useNowNext.ts` | Current and upcoming picked sets, using shared getSetTimeBounds (rollover-safe). | `packages/mobile/components/NowNextStrip.tsx:45` |
 | `signalStateFor / signalAgeNumeral / FreshnessChip` | `packages/shared/src/utils/signalState.ts` | Maps cache age and offline mode to the signal state (live, aging, stale, offline; 5 and 60 minute thresholds) and the age numeral. Web draws it with `SignalDot`. | `packages/mobile/components/FreshnessChip.tsx:54` |
 | `shared time and set maths` | `packages/shared/src/utils/festivalTime.ts` | getSetTimeBounds, getSetStatus, resolveFestivalTimeZone, timeAgo and related helpers. The one place for time rules. | `packages/mobile/components/CrewPolls.tsx:432` |
+| `clearScheduleFilters / scheduleEmptyReason` | `packages/shared/src/stores/festivalUIStore.ts, packages/shared/src/utils/scheduleFilters.ts` | Resets every schedule filter in one write (keepSearch keeps the search text), and names the filter that narrows the day ('day' means none). Add a new filter to both. | `packages/web/src/components/layout/ScheduleResultsRow.tsx` |
 
 ## Pick a set or detect clashes
 
@@ -338,6 +339,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `sanitizeAmountInput / parseHomeBaseTime` | `packages/shared/src/utils/expenseView.ts:25` | Input sanitising and validation for money and clock text fields. parseHomeBaseTime is in lib/homeBaseTime.ts. | `packages/mobile/components/CrewHomeBase.tsx:57` |
 | `Sheet pattern (to be BottomSheet)` | `packages/mobile/components/FestivalChoiceSheet.tsx` | The reference bottom sheet: Modal slide, shade[9] backdrop, paddingBottom spacing[5]+insets.bottom. Copy this shape until a shared BottomSheet exists. Prefer `SheetShell` (`packages/mobile/components/SheetShell.tsx`): scrim, grabber as the one named Close, safe-area padding and the toast host; the OfflineBanner review sheet uses it. | `packages/mobile/components/FestivalChoiceSheet.tsx` |
 | `FadeScrollRow / EndFade / useScrollMore` | `packages/mobile/components/EndFade.tsx` | Horizontal ScrollView with a fade and chevron on each side with hidden content. Use EndFade with useScrollMore when the row needs its own ScrollView ref. | `packages/mobile/components/schedule/ScheduleControls.tsx` |
+| `StageChips` | `packages/mobile/components/schedule/StageChips.tsx` | "All stages" plus one filter chip per stage, with the selection haptic. Put it inside a FadeScrollRow. | `packages/mobile/app/grid.tsx` |
 | `ConfirmDialog` | `packages/mobile/components/admin/ConfirmDialog.tsx` | Centred confirm or cancel dialog on core Modal, with a sibling backdrop for a11y. | `packages/mobile/app/admin/users.tsx:507` |
 | `useReauthPrompt / ReauthDialog` | `packages/mobile/components/admin/ReauthDialog.tsx` | Re-authentication prompt. useReauthPrompt() returns ask() and a reauthDialog node to render once. | `packages/mobile/components/AccountDangerSection.tsx:66` |
 

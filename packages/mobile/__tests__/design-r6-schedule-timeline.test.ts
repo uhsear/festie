@@ -22,7 +22,8 @@ describe('design r6 schedule and grid (source-level guards)', () => {
   it('R6-4/5: the grid hints at off-screen stages and filters them in place', () => {
     const src = read('app/grid.tsx');
     expect(src).toContain('<EndFade visible=');
-    expect(src).toContain('toggleStageFilter(activeStages');
+    expect(src).toContain('<StageChips');
+    expect(read('components/schedule/StageChips.tsx')).toContain('toggleStageFilter(activeStages');
   });
 
   it('R6-6: a cell names the crew members and their picks', () => {

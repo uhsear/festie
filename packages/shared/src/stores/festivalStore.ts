@@ -169,6 +169,7 @@ useFestivalStore.setState = (partial: Partial<FestivalStore>) => {
     'setHiddenDays',
     'dismissPhaseBand',
     'setScheduleGroupBy',
+    'clearScheduleFilters',
     'restoreForFestival',
   ]);
 
