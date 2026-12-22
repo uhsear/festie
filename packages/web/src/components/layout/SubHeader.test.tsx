@@ -435,7 +435,7 @@ describe('SubHeader loading skeletons', () => {
   };
 
   it('holds the day and stage rows while the festival list loads', () => {
-    expect(placeholders({ festivalsLoaded: false, error: null })).toBeGreaterThan(0);
+    expect(placeholders({ festivalsLoaded: false, error: null })).toBe(7);
   });
 
   it.each([{ festivalsLoaded: false, error: 'offline' }, { festivalsLoaded: true, error: null }])(
