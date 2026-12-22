@@ -29,13 +29,29 @@ else
 fi
 
 CONFIG="${REPO_ROOT}/config/lighthouserc.json"
-if [ "${1:-}" = "localhost" ]; then
-  CONFIG="${REPO_ROOT}/config/lighthouserc.localhost.json"
-fi
 
 if ! [ -f "$CONFIG" ]; then
   echo "[lhci] FATAL: config not found at $CONFIG"
   exit 2
+fi
+
+# mktemp -d plus fixed file names: BSD mktemp has no --suffix.
+TMP_DIR="$(mktemp -d)"
+LOCAL_CONFIG="$TMP_DIR/lighthouserc.localhost.json"
+MOBILE_CONFIG="$TMP_DIR/lighthouserc.mobile.json"
+trap 'rm -f "$LOCAL_CONFIG" "$MOBILE_CONFIG"; rmdir "$TMP_DIR"' EXIT
+
+# The local backend speaks plain HTTP/1.1, so the HTTPS and HTTP/2 audits are off there.
+if [ "${1:-}" = "localhost" ]; then
+  node -e '
+const fs = require("fs");
+const [src, dest] = process.argv.slice(1);
+const c = JSON.parse(fs.readFileSync(src, "utf8"));
+c.ci.collect.url = c.ci.collect.url.map((u) => "http://127.0.0.1:4000" + new URL(u).pathname);
+Object.assign(c.ci.assert.assertions, { "is-on-https": "off", "redirects-http": "off", "uses-http2": "off" });
+fs.writeFileSync(dest, JSON.stringify(c));
+' "$CONFIG" "$LOCAL_CONFIG"
+  CONFIG="$LOCAL_CONFIG"
 fi
 
 # Run both passes even when the first fails, then exit with the worse code.
@@ -44,10 +60,6 @@ npx --yes @lhci/cli@0.14.x autorun --config="$CONFIG" || DESKTOP_RC=$?
 
 # Second run with Lighthouse's default mobile preset (slow 4G, 4x CPU), which is what festival-goers use.
 # Measured mobile performance is 46-51 and mobile CLS 0.26, so the floors sit just under those numbers.
-# mktemp -d plus a fixed file name: BSD mktemp has no --suffix.
-MOBILE_DIR="$(mktemp -d)"
-MOBILE_CONFIG="$MOBILE_DIR/lighthouserc.mobile.json"
-trap 'rm -f "$MOBILE_CONFIG"; rmdir "$MOBILE_DIR"' EXIT
 node -e '
 const fs = require("fs");
 const [src, dest] = process.argv.slice(1);

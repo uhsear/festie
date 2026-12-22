@@ -3,11 +3,14 @@
 // so files that truncate tables cannot see each other. Run npm run test:db:migrate first.
 // Redis pub/sub is shared by every client on the server, so each file also claims its own Redis db
 // slot (tests/_redis-slot-preload.mjs) when REDIS_URL is set. Run one parallel run per Redis server.
-// CI runs this from scripts/ci/test-shard.mjs; TEST_PARALLEL_TAP=<file> adds a TAP report there.
+// CI runs this from scripts/ci/test-shard.mjs.
 // Usage: node scripts/test-parallel.mjs [concurrency] [test files...]
 import { spawnSync } from 'node:child_process';
-import { availableParallelism } from 'node:os';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import path from 'node:path';
 import pg from 'pg';
+import { failedTests } from './ci/tap-failures.mjs';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !process.env.DATABASE_URL) {
@@ -33,7 +36,11 @@ async function dropCopies() {
     }
     const prefix = `${template.slice(0, -'_test'.length)}_f`;
     const { rows } = await client.query('SELECT datname FROM pg_database WHERE datname LIKE $1', [`${prefix}%_test`]);
-    for (const { datname } of rows) await client.query(`DROP DATABASE IF EXISTS "${datname}" WITH (FORCE)`);
+    for (const { datname } of rows) {
+      // In LIKE, "_" matches any character. Only a pid in the middle marks a copy this runner made.
+      if (!/^\d+$/.test(datname.slice(prefix.length, -'_test'.length))) continue;
+      await client.query(`DROP DATABASE IF EXISTS "${datname}" WITH (FORCE)`);
+    }
   } finally {
     await client.end();
   }
@@ -57,16 +64,24 @@ async function emptyTemplate() {
 
 await dropCopies();
 await emptyTemplate();
-const tapFile = process.env.TEST_PARALLEL_TAP;
-const reporters = tapFile
-  ? ['--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=tap', `--test-reporter-destination=${tapFile}`]
-  : [];
+// spec for the log, TAP to a file that is checked for hook failures after the run.
+const tapDir = mkdtempSync(path.join(tmpdir(), 'test-parallel-'));
+const tapFile = path.join(tapDir, 'results.tap');
 const r = spawnSync(
   process.execPath,
   ['--import', 'tsx/esm', '--import', './tests/_db-per-file.mjs', '--import', './tests/_redis-slot-preload.mjs',
-    '--test', '--test-force-exit', `--test-concurrency=${concurrency}`, ...reporters,
+    '--test', '--test-force-exit', `--test-concurrency=${concurrency}`,
+    '--test-reporter=spec', '--test-reporter-destination=stdout',
+    '--test-reporter=tap', `--test-reporter-destination=${tapFile}`,
     ...(files.length ? files : ['tests/*.test.ts'])],
   { stdio: 'inherit', env: { ...process.env, TEST_DB_PER_FILE: '1' } },
 );
 await dropCopies();
+const failed = r.status === 0 ? failedTests(readFileSync(tapFile, 'utf8')) : [];
+rmSync(tapDir, { recursive: true, force: true });
+if (failed.length) {
+  console.error(`test-parallel: exit 0 but ${failed.length} failing entries (hook failure):`);
+  for (const f of failed) console.error(`  ${f}`);
+  process.exit(1);
+}
 process.exit(r.status ?? 1);

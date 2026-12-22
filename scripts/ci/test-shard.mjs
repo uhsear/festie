@@ -12,12 +12,10 @@
 // copy of the test database and its own Redis db slot. TEST_SHARD_CONCURRENCY overrides the count.
 // The coverage floors are checked once, on the merged report, by the `test` job.
 
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { failedTests } from './tap-failures.mjs';
 
 // Startup cost of one node --test child, added to every file's measured time.
 const FILE_OVERHEAD_MS = 1000;
@@ -70,8 +68,6 @@ function main() {
   console.log(`Shard ${shard}/${total}: ${mine.length} of ${files.length} files`);
   for (const f of mine) console.log(`  ${f}`);
 
-  // spec for the log, TAP to a file that is checked for hook failures after the run.
-  const tapFile = path.join(mkdtempSync(path.join(tmpdir(), 'shard-')), 'results.tap');
   const result = spawnSync(
     'npx',
     [
@@ -85,15 +81,9 @@ function main() {
       String(CONCURRENCY),
       ...mine,
     ],
-    { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, TEST_PARALLEL_TAP: tapFile } },
+    { stdio: 'inherit', shell: process.platform === 'win32' },
   );
-  if (result.status !== 0) process.exit(result.status ?? 1);
-
-  const failed = failedTests(readFileSync(tapFile, 'utf8'));
-  if (failed.length === 0) process.exit(0);
-  console.error(`Shard ${shard}/${total}: exit 0 but ${failed.length} failing entries (hook failure):`);
-  for (const f of failed) console.error(`  ${f}`);
-  process.exit(1);
+  process.exit(result.status ?? 1);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
