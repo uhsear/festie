@@ -229,6 +229,20 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     return (await stores.moderation.blockedIds(userId)).map((id: string) => `user:${id}`);
   }
 
+  /**
+   * End a live share to `crewId`: tell peers the marker is gone, evict the cached
+   * position so a later snapshot can't show it, and free this socket's sharing slot.
+   * Call it before the socket leaves its rooms. The slot is freed only when this
+   * socket is the sharer: location:stop also comes from sockets that only joined.
+   */
+  function endShare(socket: RealtimeSocket, crewId: string, userId: string, reason: LocationPeerStoppedReason) {
+    socket.to(`crew:${crewId}`).emit('location:peer-stopped', { _v: 1, crewId, userId, reason });
+    void dropLivePosition(redis, crewId, userId);
+    if (socket.data.sharingCrewId !== crewId) return;
+    delete socket.data.sharingCrewId;
+    void unregisterSharingSocket(redis, userId, socket.id);
+  }
+
   // ── Shared auth + room join helper ─────────────────────────────────
   // Used by both join:festival and reconnect:restore to avoid ~40 lines
   // of duplicated auth validation, room management, and presence logic.
@@ -370,22 +384,14 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
           return;
         }
         const festivalId = leaveFestivalRealtime(socket, io);
-        // Tell peers a sharing marker is gone before the room is left.
         const { crewId, sharingCrewId, userId } = socket.data ?? {};
-        if (sharingCrewId) {
-          socket.to(`crew:${sharingCrewId}`).emit('location:peer-stopped', { _v: 1, crewId: sharingCrewId, userId, reason: 'left' });
-          unregisterSharingSocket(redis, userId, socket.id).catch((err: Error) =>
-          log.warn('unregisterSharingSocket failed', { error: err.message, socketId: socket.id }),
-        );
-          void dropLivePosition(redis, sharingCrewId, userId as string);
-        }
+        if (sharingCrewId) endShare(socket, sharingCrewId, userId as string, 'left');
         for (const room of socket.rooms) {
           if (room !== socket.id) socket.leave(room);
         }
         // Every crew room is gone, so the location:share/sync gates (which read
         // socket.data.crewId) must refuse until join:crew runs again.
         if (crewId) delete socket.data.crewId;
-        delete socket.data.sharingCrewId;
         resetCrewMembershipCache(socket.data);
         if (festivalId) emitPresence(festivalId, io);
       } catch (error) {
@@ -468,23 +474,8 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
 
         if (!consumeSocketRateLimit(`crew-leave:${session.userId}`, config.SOCKET_LEAVE_RATE_LIMIT)) return;
 
-        // If this socket was sharing live GPS to the crew it's leaving, tear that
-        // down too (L2): tell peers the marker is gone, clear the sharing stamp,
-        // and drop the concurrent-sharing registration BEFORE leaving the room.
-        if (socket.data?.sharingCrewId === crewId) {
-          socket.to(`crew:${crewId}`).emit('location:peer-stopped', {
-            _v: 1,
-            crewId,
-            userId: session.userId,
-            reason: 'left',
-          });
-          delete socket.data.sharingCrewId;
-          unregisterSharingSocket(redis, session.userId, socket.id).catch((err: Error) =>
-          log.warn('unregisterSharingSocket failed', { error: err.message, socketId: socket.id }),
-        );
-          // Phase 3C: evict the cached position on crew-leave.
-          void dropLivePosition(redis, crewId, session.userId);
-        }
+        // If this socket was sharing live GPS to the crew it's leaving, tear that down too (L2).
+        if (socket.data?.sharingCrewId === crewId) endShare(socket, crewId, session.userId, 'left');
 
         socket.leave(`crew:${crewId}`);
         socket.leave(crewDeltaRoom(crewId));
@@ -642,23 +633,10 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
           delete socket.data.blockedRooms;
           const stillMember = await stores.crews.getMember(crewId, userId);
           if (!stillMember) {
-            // Tear down: tell peers, clear sharing state, drop registration.
-            socket.to('crew:' + crewId).emit('location:peer-stopped', {
-              _v: 1,
-              crewId,
-              userId,
-              reason: 'kicked' satisfies LocationPeerStoppedReason,
-            });
-            delete socket.data.sharingCrewId;
+            endShare(socket, crewId, userId, 'kicked');
             socket.leave('crew:' + crewId);
             socket.leave(crewDeltaRoom(crewId));
             if (socket.data?.crewId === crewId) delete socket.data.crewId;
-            unregisterSharingSocket(redis, userId, socket.id).catch((err: Error) =>
-          log.warn('unregisterSharingSocket failed', { error: err.message, socketId: socket.id }),
-        );
-            // Phase 3C: evict the cached position so the snapshot can't reveal a
-            // revoked member's last-known GPS.
-            void dropLivePosition(redis, crewId, userId);
             socket.emit('error', { message: 'No longer a member of this crew', code: 'NOT_A_MEMBER' });
             return;
           }
@@ -702,24 +680,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
           return respond({ ok: false, error: 'NOT_IN_CREW_ROOM', code: 'NOT_IN_CREW_ROOM' });
         }
 
-        if (socket.data?.sharingCrewId === crewId) {
-          delete socket.data.sharingCrewId;
-          unregisterSharingSocket(redis, userId, socket.id).catch((err: Error) =>
-          log.warn('unregisterSharingSocket failed', { error: err.message, socketId: socket.id }),
-        );
-        }
-        // Phase 3C: evict the cached position so a snapshot won't show a member
-        // who just stopped (peer-stopped already tells currently-connected peers).
-        if (userId) void dropLivePosition(redis, crewId, userId);
-
-        if (userId) {
-          socket.to('crew:' + crewId).emit('location:peer-stopped', {
-            _v: 1,
-            crewId,
-            userId,
-            reason: 'stop',
-          });
-        }
+        if (userId) endShare(socket, crewId, userId, 'stop');
         log.debug('location:stop', { userId, crewId });
         respond({ ok: true });
       } catch (error) {
@@ -850,21 +811,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // + auto-stop-on-disconnect). Broadcast BEFORE the socket leaves rooms.
         const sharingCrewId = socket.data?.sharingCrewId;
         const sharingUserId = socket.data?.sharingUserId ?? socket.data?.userId;
-        if (sharingCrewId && sharingUserId) {
-          socket.to('crew:' + sharingCrewId).emit('location:peer-stopped', {
-            _v: 1,
-            crewId: sharingCrewId,
-            userId: sharingUserId,
-            reason: 'disconnect',
-          });
-          // M3: drop the concurrent-sharing registration for this socket.
-          unregisterSharingSocket(redis, sharingUserId, socket.id).catch((err: Error) =>
-          log.warn('unregisterSharingSocket failed', { error: err.message, socketId: socket.id }),
-        );
-          // Phase 3C: evict the cached position so a force-quit sharer's marker
-          // isn't served in a later snapshot (the staleness filter is a backstop).
-          void dropLivePosition(redis, sharingCrewId, sharingUserId);
-        }
+        if (sharingCrewId && sharingUserId) endShare(socket, sharingCrewId, sharingUserId, 'disconnect');
         // Crew room cleanup happens automatically when socket disconnects (Socket.IO removes from all rooms)
         removeSocketPresence(socket);
         clearSocketSession(socket);

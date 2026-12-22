@@ -994,6 +994,48 @@ describe('routes/socket', () => {
     assert.equal(hdel.mock.calls[0]!.arguments[1], 'user-1');
   });
 
+  const joined = { userId: 'user-1', crewId: 'crew-1' };
+  const sharing = { ...joined, sharingCrewId: 'crew-1' };
+  const shareEndings: { name: string; event: string; arg?: unknown; data: Record<string, unknown>; reason: string; unregisters: number }[] = [
+    { name: 'leave:festival', event: 'leave:festival', data: sharing, reason: 'left', unregisters: 1 },
+    { name: 'leave:crew', event: 'leave:crew', arg: { crewId: 'crew-1' }, data: sharing, reason: 'left', unregisters: 1 },
+    { name: 'location:update after removal', event: 'location:update', arg: { crewId: 'crew-1', lat: 41.9, lng: -87.6, capturedAt: new Date().toISOString() }, data: sharing, reason: 'kicked', unregisters: 1 },
+    { name: 'location:stop while sharing', event: 'location:stop', arg: { crewId: 'crew-1' }, data: sharing, reason: 'stop', unregisters: 1 },
+    { name: 'location:stop while only joined', event: 'location:stop', arg: { crewId: 'crew-1' }, data: joined, reason: 'stop', unregisters: 0 },
+    // disconnectSocket clears userId before the disconnect event and leaves the sharer's id in sharingUserId.
+    { name: 'disconnect after the session was cleared', event: 'disconnect', arg: 'server namespace disconnect', data: { ...sharing, userId: null, sharingUserId: 'user-1' }, reason: 'disconnect', unregisters: 1 },
+  ];
+  for (const { name, event, arg, data, reason, unregisters } of shareEndings) {
+    test(`${name} — ends the live share once, before the crew room is left`, async () => {
+      const redis = { hdel: mock.fn(async (..._args: any[]) => 1), zrem: mock.fn(async (..._args: any[]) => 1) };
+      const deps = buildSocketDeps({ redis });
+      deps.stores.crews.getMember = mock.fn(async () => null);
+      const handlers = await setupAndGetHandlers(deps);
+      const socket: any = makeSocket();
+      const stops: any[] = [];
+      socket.to = mock.fn((room: string) => ({
+        emit: (emitted: string, payload: unknown) => stops.push({ room, emitted, payload, inRoom: socket.rooms.has('crew:crew-1') }),
+      }));
+      const socketHandlers: Record<string, any> = {};
+      socket.on = mock.fn((registered: any, handler: any) => {
+        socketHandlers[registered] = handler;
+      });
+
+      handlers.connection(socket);
+      Object.assign(socket.data, data);
+      socket.join('crew:crew-1');
+      await socketHandlers[event](arg);
+      await new Promise((r) => setImmediate(r));
+
+      assert.deepEqual(stops, [
+        { room: 'crew:crew-1', emitted: 'location:peer-stopped', payload: { _v: 1, crewId: 'crew-1', userId: 'user-1', reason }, inRoom: true },
+      ]);
+      assert.deepEqual(redis.hdel.mock.calls.map((c) => c.arguments), [['loc:pos:crew-1', 'user-1']]);
+      assert.deepEqual(redis.zrem.mock.calls.map((c) => c.arguments), Array(unregisters).fill(['loc:sharing:user-1', 'socket-1']));
+      if (event !== 'disconnect') assert.equal(socket.data.sharingCrewId, undefined);
+    });
+  }
+
   test('leave:festival — rate limit rejection', async () => {
     const deps = buildSocketDeps();
     deps.consumeSocketRateLimit = mock.fn(() => false);
