@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { seedFestival, skip, startArtistServer, withPool, type ArtistServer } from './_artist-helpers';
 import { loginUser, registerUser, TRUSTED_MUTATION_HEADER } from './_integration-helpers';
+import { pollAuditRows } from './_audit-rows';
 
 let app: ArtistServer;
 const wipe = () =>
@@ -92,8 +93,10 @@ describe('artist backfill endpoint', { skip }, () => {
     assert.equal(counts.festivalsToWrite, 0);
     assert.equal(counts.ownersToWrite, 0);
 
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const { rows } = await withPool((pool) => pool.query(`SELECT target_type, details_json FROM audit_log WHERE action = 'artist.backfill.run'`));
+    await new Promise((resolve) => setTimeout(resolve, 200)); // time for a wrong second row, which the poll does not wait for
+    const rows = await pollAuditRows(() =>
+      withPool((pool) => pool.query(`SELECT target_type, details_json FROM audit_log WHERE action = 'artist.backfill.run'`)),
+    );
     assert.equal(rows.length, 1);
     assert.equal(rows[0].target_type, 'artist_backfill');
   });

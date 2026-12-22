@@ -19,6 +19,7 @@ import express from 'express';
 import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { pollAuditRows } from './_audit-rows';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 
@@ -217,18 +218,8 @@ async function setup() {
 async function auditCount(server: TestServer, action: string, targetId: string) {
   const pool = new h.Pool({ connectionString: server.databaseUrl });
   try {
-    // audit() is fire-and-forget after the response, so poll (bounded).
-    let count = 0;
-    for (let i = 0; i < 50; i++) {
-      if (i > 0) await new Promise((resolve) => setTimeout(resolve, 20));
-      const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM audit_log WHERE action = $1 AND target_id = $2', [
-        action,
-        targetId,
-      ]);
-      count = rows[0].n;
-      if (count > 0) break;
-    }
-    return count;
+    const rows = await pollAuditRows(() => pool.query('SELECT id FROM audit_log WHERE action = $1 AND target_id = $2', [action, targetId]));
+    return rows.length;
   } finally {
     await pool.end();
   }

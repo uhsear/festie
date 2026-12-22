@@ -10,6 +10,7 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { after, afterEach, describe, test } from 'node:test';
 import { skip } from './_test-schema';
+import { pollAuditRows } from './_audit-rows';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
@@ -35,15 +36,8 @@ async function boot(overrides: Record<string, any> = {}) {
   return { server, adminToken, admin: o.as(server, adminToken) };
 }
 
-// The audit insert of a route that does not await it lands a moment later.
-async function auditRows(server: TestServer, where: string, params: unknown[]) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const { rows } = await o.sql(server, `SELECT * FROM audit_log WHERE ${where} ORDER BY created_at`, params);
-    if (rows.length > 0) return rows;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return [];
-}
+const auditRows = (server: TestServer, where: string, params: unknown[]) =>
+  pollAuditRows(() => o.sql(server, `SELECT * FROM audit_log WHERE ${where} ORDER BY created_at`, params));
 
 describe('organizations: admin routes', { skip }, () => {
   test('an admin creates an organization as pending, lists it, activates it, verifies it and suspends it', async () => {

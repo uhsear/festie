@@ -15,6 +15,7 @@ import { DISCORD_CONSENT_VERSION } from '../packages/shared/src/constants/discor
 import { schemas, validateQuery } from '../lib/schemas';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 import type { TestServer } from './_boot-server';
+import { pollAuditRows } from './_audit-rows';
 
 const helpers = skip ? null : await import('./_integration-helpers');
 
@@ -364,11 +365,10 @@ describe('bot API picks and Discord share toggle (database)', { concurrency: 1, 
     const put = (enabled: boolean) => mutate(s.request.put('/api/v1/account/discord-sharing').set('x-user-token', u.token)).send(enabled ? { enabled, copyVersion: DISCORD_CONSENT_VERSION } : { enabled });
     assert.equal((await put(true)).status, 200);
     assert.equal((await put(false)).status, 200);
-    let rows: any[] = [];
-    for (let i = 0; i < 40 && rows.length < 2; i++) {
-      rows = (await pool.query("SELECT details_json::jsonb AS d FROM audit_log WHERE actor_id = $1 AND details_json::jsonb ? 'enabled' ORDER BY created_at", [u.id])).rows;
-      if (rows.length < 2) await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    const rows = await pollAuditRows(
+      () => pool.query("SELECT details_json::jsonb AS d FROM audit_log WHERE actor_id = $1 AND details_json::jsonb ? 'enabled' ORDER BY created_at", [u.id]),
+      (found) => found.length >= 2,
+    );
     assert.deepEqual(rows.map((r) => r.d), [{ enabled: true, copyVersion: DISCORD_CONSENT_VERSION }, { enabled: false }]);
   });
 

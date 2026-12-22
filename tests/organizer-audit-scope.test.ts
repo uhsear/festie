@@ -9,6 +9,7 @@ import { after, afterEach, describe, test } from 'node:test';
 import { artistNameKey } from '../lib/artist-key';
 import { skip } from './_test-schema';
 import type { TestServer } from './_boot-server';
+import { pollAuditRows } from './_audit-rows';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
@@ -78,9 +79,11 @@ describe('the activity view of an organization', { skip }, () => {
     const create = (name: string) => o.as(server, users.ownerP.token).post(`${MANAGE}/festivals`, { organizationId: 'org-p', name });
     assert.equal((await create('Second Draft')).status, 201);
     assert.equal((await create('Third Draft')).status, 403);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    const generic = await o.sql(server, "SELECT status FROM audit_log WHERE action = 'festivals.created' AND organization_id = 'org-p'");
-    assert.deepEqual(generic.rows.map((r: any) => r.status), ['failure'], 'the refused write left its generic row');
+    await new Promise((resolve) => setTimeout(resolve, 500)); // time for a wrong second row, which the poll does not wait for
+    const generic = await pollAuditRows(() =>
+      o.sql(server, "SELECT status FROM audit_log WHERE action = 'festivals.created' AND organization_id = 'org-p'"),
+    );
+    assert.deepEqual(generic.map((r) => r.status), ['failure'], 'the refused write left its generic row');
 
     const audit = await o.as(server, users.ownerP.token).get(`${MANAGE}/organizations/org-p/audit`);
     assert.equal(audit.status, 200, JSON.stringify(audit.body));

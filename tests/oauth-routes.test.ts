@@ -22,6 +22,7 @@ import { open } from '../lib/oauth/secretbox';
 import { sha256hex } from '../lib/oauth/verify';
 import { bootServer } from './_boot-server';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { pollAuditRows } from './_audit-rows';
 
 
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
@@ -243,15 +244,9 @@ describe('provider sign-in routes (database)', { skip, concurrency: 1 }, () => {
 
     // The audit row names the provider and carries no token.
     const requestId = done.headers['x-request-id'];
-    let audit: any = null;
-    for (let i = 0; i < 20 && !audit; i += 1) {
-      audit = await withPool(
-        async (pool) =>
-          (await pool.query('SELECT details_json FROM audit_log WHERE request_id = $1', [requestId])).rows[0] ?? null,
-      );
-      if (!audit) await new Promise((r) => setTimeout(r, 50));
-    }
-    assert.ok(audit, 'audit row written');
+    const [audit] = await pollAuditRows(() =>
+      withPool((pool) => pool.query('SELECT details_json FROM audit_log WHERE request_id = $1', [requestId])),
+    );
     assert.equal(audit.details_json.provider, 'google');
     assert.equal(audit.details_json.outcome, 'created');
     assert.ok(!JSON.stringify(audit.details_json).includes(data.signupToken));
