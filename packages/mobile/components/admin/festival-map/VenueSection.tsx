@@ -56,7 +56,7 @@ export default function VenueSection({
             setVenueText(v);
             setVenueError(null);
           }}
-          placeholder="Paste coordinates, e.g. 28.53834, -81.37923"
+          placeholder="e.g. 28.53834, -81.37923"
           autoCapitalize="none"
           error={venueError}
           onSubmitEditing={applyVenueText}

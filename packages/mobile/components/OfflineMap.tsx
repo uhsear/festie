@@ -250,8 +250,8 @@ interface OfflineMapProps {
    * Authoring mode for the admin map editor (Phase D). 'off' (default) is the
    * normal crew-map behaviour. 'stage' / 'amenity' tint the map cursor so the
    * admin knows the next placement tap will set a stage location or drop an
-   * amenity. The tap itself still flows through `onMapPress` (the existing
-   * placement/`map-longpress` path) — authoring only annotates intent.
+   * amenity. Any mode but 'off' also arms placement; the tap flows through
+   * `onMapPress` (the existing placement/`map-longpress` path).
    */
   authoringMode?: AuthoringMode;
   /**
@@ -1118,8 +1118,9 @@ export default function OfflineMap({
         setAmenitiesZoomHidden(msg.hidden === true);
       } else if (msg.type === 'placement') {
         // The WebView confirms the true placement state (it auto-exits after a
-        // drop) — mirror it so the toggle button reflects reality.
-        setPlacing(!!msg.on);
+        // drop) — mirror it so the toggle button reflects reality. Not while authoring: the
+        // editor owns that placement, and Android Back would disarm the page behind its banner.
+        if (authoringMode === 'off') setPlacing(!!msg.on);
       } else if (msg.type === 'map-longpress') {
         // Tap-to-create: relay the tapped coord to the screen, which opens the
         // existing meeting-point form prefilled with it. The WebView has already
@@ -1165,7 +1166,7 @@ export default function OfflineMap({
           handleLoadFailure();
       }
     },
-    [applyRecovery, handleLoadFailure, onMapPress, interactive, allPins, selectPin, localArchive],
+    [applyRecovery, handleLoadFailure, onMapPress, authoringMode, interactive, allPins, selectPin, localArchive],
   );
 
   // Arm a load timeout on load start: if the document never signals 'ready'
@@ -1315,21 +1316,18 @@ export default function OfflineMap({
     webRef.current.injectJavaScript(buildSetAuthoringScript(authoringMode));
   }, [phase, docGen, authoringMode]);
 
-  // Zone drawing + site-plan corner placement need placement ARMED across multiple
-  // taps (one vertex/corner per tap), so entering a multi-tap mode arms placement
-  // automatically and leaving it disarms. Scoped to multi-tap transitions only —
-  // stage/amenity placement (driven by the "Add meeting point" toggle) is never touched,
-  // preserving their one-shot behaviour.
-  const isMultiTapMode = (m: AuthoringMode) => m === 'zone' || m === 'siteplan';
+  // An armed editor target arms placement, and disarming it disarms placement. The document
+  // decides how many taps that gives: one for a stage or amenity, any number for a zone or site
+  // plan. While the mode stays 'off' nothing is sent, so the crew's own placement is not cancelled.
   const prevAuthRef = useRef<AuthoringMode>('off');
   useEffect(() => {
     if (phase !== 'map' || !webRef.current) {
       prevAuthRef.current = authoringMode;
       return;
     }
-    if (isMultiTapMode(authoringMode)) {
+    if (authoringMode !== 'off') {
       webRef.current.injectJavaScript('window.__festieSetPlacement && window.__festieSetPlacement(true); true;');
-    } else if (isMultiTapMode(prevAuthRef.current)) {
+    } else if (prevAuthRef.current !== 'off') {
       webRef.current.injectJavaScript('window.__festieSetPlacement && window.__festieSetPlacement(false); true;');
     }
     prevAuthRef.current = authoringMode;
