@@ -429,12 +429,15 @@ function PicksViewInner() {
   // Notes and Reminders list every set with one, picked or not, so only the text search narrows them.
   const searchRow = <div className="flex flex-wrap items-center gap-2 mb-3">{searchBox}</div>;
 
+  // Picks live in a zustand store, not react-query, so a pull reloads the store.
+  const refreshable = { onRefresh: () => selectFestival(currentFestival.id), className: 'pb-5 h-full' };
+
   // Reminders and notes can exist without picks, so these lists skip the empty state.
   if (view === 'reminders' || view === 'notes') {
     const listItems = view === 'reminders' ? reminderItems : noteItems;
     const shownItems = filterPlanListItems(listItems, search, stages);
     return (
-      <RefreshableView queryKeys={[['picks'], ['profiles']]} className="pb-5 h-full">
+      <RefreshableView {...refreshable}>
         <div role="region" aria-label="My picks" className="max-w-[600px] mx-auto w-full">
           {guestBanner}
           {viewToolbar}
@@ -461,7 +464,7 @@ function PicksViewInner() {
   // rather than stacked hint blocks which looked like broken/stuck UI on first visit.
   if (stats.total === 0) {
     return (
-      <RefreshableView queryKeys={[['picks'], ['profiles']]} className="pb-5 h-full">
+      <RefreshableView {...refreshable}>
         <div role="region" aria-label="My picks" className="max-w-[600px] mx-auto w-full">
           {guestBanner}
           {viewToolbar}
@@ -493,7 +496,7 @@ function PicksViewInner() {
   }
 
   return (
-    <RefreshableView queryKeys={[['picks'], ['profiles']]} className="pb-5 h-full">
+    <RefreshableView {...refreshable}>
       <div role="region" aria-label="My picks" className="flex flex-col max-w-[600px] mx-auto w-full">
         <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
         {guestBanner}

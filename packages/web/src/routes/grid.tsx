@@ -241,6 +241,9 @@ function GridViewInner() {
     );
   }
 
+  // The lineup lives in a zustand store, not react-query, so a pull reloads the store.
+  const refreshable = { onRefresh: () => selectFestival(currentFestival.id), className: 'timeline-view' };
+
   // Sets still in flight: a skeleton, not "No sets scheduled".
   if (lineupLoading && !sets?.length) return <TimelineSkeleton />;
 
@@ -248,7 +251,7 @@ function GridViewInner() {
   if (timedSets.length === 0 && timelessSets.length > 0) {
     const timesNotOut = dayTimesNotOut(currentFestival, days, (sets ?? []).filter((s) => s.dayIndex === selectedDay));
     return (
-      <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
+      <RefreshableView {...refreshable}>
         <div
           className="relative flex flex-col overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain"
           role="region"
@@ -278,7 +281,7 @@ function GridViewInner() {
   // The announced lineup stands in for "No sets scheduled for this day" only when the day has no sets at all.
   if (lineupReplacesEmptyState(announced, searchQuery)) {
     return (
-      <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
+      <RefreshableView {...refreshable}>
         <div
           className="relative overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain pt-4"
           role="region"
@@ -294,7 +297,7 @@ function GridViewInner() {
   const timesOff = !!timeBounds && gridTimesOff(timeBounds.totalSlots);
   if (!allDaySets.length || !timeBounds || timeBounds.totalSlots <= 0 || timesOff) {
     return (
-      <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
+      <RefreshableView {...refreshable}>
         {allDaySets.length ? (
           // Sets exist but the day cannot be drawn: wrong end times make a huge span, so say that and offer Cards.
           <EmptyState
@@ -334,7 +337,7 @@ function GridViewInner() {
     // No stages at all is not a filter: "Show all stages" would do nothing, so send the person to Cards.
     if (!stages.length) {
       return (
-        <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
+        <RefreshableView {...refreshable}>
           <EmptyState
             icon={<Music className="w-9 h-9" aria-hidden="true" />}
             title={COPY.grid.noStagesTitle}
@@ -345,7 +348,7 @@ function GridViewInner() {
       );
     }
     return (
-      <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
+      <RefreshableView {...refreshable}>
         <EmptyState
           icon={<Filter className="w-9 h-9" aria-hidden="true" />}
           title={COPY.grid.stagesFilteredTitle}
@@ -357,7 +360,7 @@ function GridViewInner() {
   }
 
   return (
-    <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
+    <RefreshableView {...refreshable}>
       <div
         ref={scrollRef}
         onScroll={() => {

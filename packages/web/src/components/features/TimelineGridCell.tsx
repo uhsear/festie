@@ -9,6 +9,7 @@ import { cn } from '../../lib/utils';
 import PriorityIcon from '../ui/PriorityIcon';
 import ClashHatch from '../ui/ClashHatch';
 import Avatar from '../ui/Avatar';
+import TimelinePickButton from '../timeline/TimelinePickButton';
 import ArtistName from './ArtistName';
 
 // Pick-icon ink per priority for the compact cell (no pick buttons there).
@@ -286,36 +287,18 @@ function TimelineGridCell({
               {PICK_BUTTONS.map((p) => {
                 const active = myPick === p;
                 return (
-                  <button
+                  <TimelinePickButton
                     key={p}
+                    priority={p}
+                    active={active}
                     className={cn(
-                      'relative',
-                      'bg-[var(--color-overlay-2)] border border-[var(--color-border)]',
-                      'rounded-xs',
-                      'text-[var(--color-text-secondary)] cursor-pointer',
                       'text-[length:var(--font-size-12)] px-1.5 py-[3px] leading-none',
-                      'transition-[color,border-color,background-color] duration-(--duration-slow) ease-(--ease-standard)',
-                      'hover:text-[var(--color-text-primary)] hover:border-[var(--color-accent-aqua)] hover:bg-[var(--color-overlay-4)]',
-                      'focus-visible:outline-2 focus-visible:outline-[var(--color-accent-aqua)] focus-visible:outline-offset-1',
                       // Hit-slop pseudo-element. 2px reaches the midpoint of the 4px gap, so neighbouring
                       // targets touch but never overlap. Full 44px does not fit a set tile; the set sheet is the 44px path.
                       'after:content-[""] after:absolute after:inset-[-2px]',
-                      // Active priority states
-                      active &&
-                        p === 'must' &&
-                        // Filled coral is reserved for SOS.
-                        'text-text-primary border-priority-must opacity-100',
-                      active &&
-                        p === 'want-to-see' &&
-                        'bg-[var(--color-priority-want)] text-[var(--text-on-light-accent)] border-[var(--color-priority-want)] opacity-100',
-                      active &&
-                        p === 'maybe' &&
-                        'bg-[var(--color-priority-maybe)] text-[var(--text-on-light-accent)] border-[var(--color-priority-maybe)] opacity-100',
                     )}
-                    type="button"
                     onKeyDown={(e) => onNavKey(e, set.id)}
                     tabIndex={tabIndex}
-                    aria-pressed={active ? 'true' : 'false'}
                     aria-label={`${pickLabel(p)}: ${dn}`}
                     title={pickLabel(p)}
                     onClick={(e) => {
@@ -324,9 +307,7 @@ function TimelineGridCell({
                       onActivate(set.id);
                       onSavePick(set.id, active ? null : p);
                     }}
-                  >
-                    <PriorityIcon priority={p} className={cn('w-4 h-4', active && p === 'must' && 'text-priority-must')} filled={active} />
-                  </button>
+                  />
                 );
               })}
             </div>

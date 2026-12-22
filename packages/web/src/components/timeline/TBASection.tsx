@@ -2,10 +2,10 @@ import React, { useMemo } from 'react';
 import { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
 import { artistDisplayName, getAvatarColor, getInitials, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS, COPY } from '@festie/shared/constants';
-import PriorityIcon from '../ui/PriorityIcon';
 import { cn } from '../../lib/utils';
 import { avatarInk } from '../../lib/avatarInk';
 import ArtistName from '../features/ArtistName';
+import TimelinePickButton from './TimelinePickButton';
 
 export interface TBASectionProps {
   sets: FestivalSet[];
@@ -140,31 +140,11 @@ export default function TBASection({
                   {(['must', 'want-to-see', 'maybe'] as const).map((p) => {
                     const active = myPick === p;
                     return (
-                      <button
+                      <TimelinePickButton
                         key={p}
-                        className={cn(
-                          'relative',
-                          'bg-[var(--color-overlay-2)] border border-[var(--color-border)]',
-                          'rounded-xs',
-                          'text-[var(--color-text-secondary)] cursor-pointer',
-                          'inline-flex items-center gap-1 min-h-11 px-2.5 text-[length:var(--font-size-12)] font-semibold leading-none',
-                          'transition-[color,border-color,background-color] duration-(--duration-slow) ease-(--ease-standard)',
-                          'hover:text-[var(--color-text-primary)] hover:border-[var(--color-accent-aqua)] hover:bg-[var(--color-overlay-4)]',
-                          'focus-visible:outline-2 focus-visible:outline-[var(--color-accent-aqua)] focus-visible:outline-offset-1',
-                          // Active priority states
-                          active &&
-                            p === 'must' &&
-                            // Filled coral is reserved for SOS.
-                            'text-text-primary border-priority-must opacity-100',
-                          active &&
-                            p === 'want-to-see' &&
-                            'bg-[var(--color-priority-want)] text-[var(--text-on-light-accent)] border-[var(--color-priority-want)] opacity-100',
-                          active &&
-                            p === 'maybe' &&
-                            'bg-[var(--color-priority-maybe)] text-[var(--text-on-light-accent)] border-[var(--color-priority-maybe)] opacity-100',
-                        )}
-                        type="button"
-                        aria-pressed={active ? 'true' : 'false'}
+                        priority={p}
+                        active={active}
+                        className="inline-flex items-center gap-1 min-h-11 px-2.5 text-[length:var(--font-size-12)] font-semibold leading-none"
                         aria-label={`${PRIORITY_SYMBOLS[p].label}: ${dn}`}
                         onClick={(e) => {
                           e.preventDefault();
@@ -172,9 +152,8 @@ export default function TBASection({
                           onSavePick(s.id, active ? null : p);
                         }}
                       >
-                        <PriorityIcon priority={p} className={cn('w-4 h-4', active && p === 'must' && 'text-priority-must')} filled={active} />
                         <span>{PRIORITY_SYMBOLS[p].short}</span>
-                      </button>
+                      </TimelinePickButton>
                     );
                   })}
                 </div>

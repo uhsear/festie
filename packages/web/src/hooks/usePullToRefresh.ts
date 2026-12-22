@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useHaptics } from './useHaptics';
 
 const AXIS_LOCK_PX = 8;
@@ -26,31 +25,26 @@ interface UsePullToRefreshProps {
    */
   resetDelay?: number;
   /**
-   * Query keys to invalidate on refresh
+   * Reloads the screen's data. A rejection is ignored here, so the caller's store must record the failure.
    */
-  queryKeys?: readonly unknown[][];
-  /**
-   * Runs on refresh for data that lives outside react-query (zustand stores).
-   * When set and no queryKeys are given, the invalidate-everything default is skipped.
-   */
-  onRefresh?: () => void | Promise<unknown>;
+  onRefresh: () => void | Promise<unknown>;
 }
 
 /**
- * Pull-to-refresh hook for TanStack Query
- * Detects pull-down gesture when scrolled to top and invalidates queries
+ * Pull-to-refresh hook
+ * Detects pull-down gesture when scrolled to top and calls onRefresh
  * Includes haptic feedback on trigger and visual progress indicator
  *
  * @param props - Configuration object
  * @param props.threshold - Pixel distance to trigger refresh (default: 80)
  * @param props.resetDelay - Time before auto-reset (default: 1500ms)
- * @param props.queryKeys - Query keys to invalidate (default: invalidates all)
+ * @param props.onRefresh - Reloads the screen's data
  * @returns Object with pull progress (0-1), refresh state, and touch event handlers
  *
  * @example
  * const { pullProgress, isRefreshing, bind } = usePullToRefresh({
  *   threshold: 80,
- *   queryKeys: [['sets'], ['festival']],
+ *   onRefresh: () => selectFestival(festivalId),
  * });
  * return (
  *   <div {...bind} className="overscroll-none">
@@ -61,10 +55,8 @@ interface UsePullToRefreshProps {
 export function usePullToRefresh({
   threshold = 80,
   resetDelay = 1500,
-  queryKeys = [],
   onRefresh,
-}: UsePullToRefreshProps = {}): UsePullToRefreshReturn {
-  const queryClient = useQueryClient();
+}: UsePullToRefreshProps): UsePullToRefreshReturn {
   const { success } = useHaptics();
 
   const [pullProgress, setPullProgress] = useState(0);
@@ -143,17 +135,7 @@ export function usePullToRefresh({
       setPullProgress(1);
       success(); // Haptic feedback
 
-      if (onRefresh) void Promise.resolve(onRefresh()).catch(() => {});
-
-      // Invalidate queries
-      if (queryKeys.length > 0) {
-        queryKeys.forEach((key) => {
-          queryClient.invalidateQueries({ queryKey: key });
-        });
-      } else if (!onRefresh) {
-        // Invalidate all queries if no specific keys provided
-        queryClient.invalidateQueries();
-      }
+      void Promise.resolve(onRefresh()).catch(() => {});
 
       // Auto-reset after delay
       resetTimeoutRef.current = setTimeout(() => {
@@ -165,7 +147,7 @@ export function usePullToRefresh({
       // Reset if threshold not met
       publishProgress(0);
     }
-  }, [threshold, queryKeys, onRefresh, queryClient, success, resetDelay, publishProgress]);
+  }, [threshold, onRefresh, success, resetDelay, publishProgress]);
 
   // Cleanup timeout on unmount
   useEffect(() => {
