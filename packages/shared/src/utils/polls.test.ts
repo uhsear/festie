@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import type { CrewMember, CrewPoll, FestivalSet } from '../types/domain';
+import type { CrewMember, CrewPoll, FestivalDay, FestivalSet } from '../types/domain';
 import {
   tallyPoll,
   buildPollSlots,
+  buildSchedulePoll,
+  defaultPickedSets,
+  togglePickedSet,
   schedulePollQuestion,
   questionAfterSlotChange,
   scheduleSlotsEmptyReason,
@@ -180,6 +183,55 @@ describe('buildPollSlots', () => {
 
   it('drops single-set, untimed and dayless slots', () => {
     expect(buildPollSlots([set('a', 0, '20:00'), { id: 'b', dayIndex: 0 } as unknown as FestivalSet])).toEqual([]);
+  });
+});
+
+describe('schedule poll picks', () => {
+  const slot = {
+    startTime: '21:00',
+    dayIndex: 0,
+    sets: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }) as unknown as FestivalSet),
+  };
+
+  it('ticks the first four sets of a slot', () => {
+    expect(defaultPickedSets(slot)).toEqual({ a: true, b: true, c: true, d: true, e: false });
+  });
+
+  it('ignores a fifth tick and allows it after an untick', () => {
+    const full = defaultPickedSets(slot);
+    expect(togglePickedSet(full, 'e')).toBe(full);
+    const three = togglePickedSet(full, 'a');
+    expect(three.a).toBe(false);
+    expect(togglePickedSet(three, 'e')).toEqual({ a: false, b: true, c: true, d: true, e: true });
+  });
+});
+
+describe('buildSchedulePoll', () => {
+  const days = [{ date: '2026-06-06' }] as FestivalDay[];
+  const now = Date.parse('2026-06-06T12:00:00.000Z');
+  const set = (over: Partial<FestivalSet>) =>
+    ({ id: 'a', artist: 'Act', dayIndex: 0, startTime: '21:00', stageId: 's1', ...over }) as FestivalSet;
+  const stageName = (id: string) => (id === 's1' ? 'Main' : undefined);
+
+  it('keeps options and refs index-aligned and closes at the earliest set', () => {
+    const sets = [
+      set({ id: 'a', artist: 'Late' }),
+      set({ id: 'b', artist: 'Early', startTime: '20:00', stageId: 'gone', stageName: 'Old stage' }),
+      set({ id: 'c', artist: 'Undated', dayIndex: 9, stageId: 'gone' }),
+    ];
+    expect(buildSchedulePoll(sets, days, stageName, 'America/New_York', 'setStart', now)).toEqual({
+      options: ['Late', 'Early', 'Undated'],
+      setRefs: [
+        { setId: 'a', label: 'Late', stageReference: 'Main', meetAt: '2026-06-07T01:00:00.000Z' },
+        { setId: 'b', label: 'Early', stageReference: 'Old stage', meetAt: '2026-06-07T00:00:00.000Z' },
+        { setId: 'c', label: 'Undated', stageReference: null, meetAt: null },
+      ],
+      closesAt: '2026-06-07T00:00:00.000Z',
+    });
+  });
+
+  it('has no set-start close when no set has a date', () => {
+    expect(buildSchedulePoll([set({})], [], stageName, undefined, 'setStart', now).closesAt).toBeUndefined();
   });
 });
 

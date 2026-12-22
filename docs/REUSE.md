@@ -171,7 +171,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `festivalStartMinutes / setMinuteRange` | `packages/shared/src/utils/setStatus.ts:13` | Minutes from the logical day midnight; starts before 06:00 count as after midnight and ends roll forward. | `packages/web/src/components/features/TimelineGrid.tsx:4` |
 | `FESTIVAL_DAY_START_HOUR / startsAfterMidnight` | `packages/shared/src/utils/setStatus.ts:6` | The 06:00 day boundary constant and an after-midnight test for a start time. | `packages/web/src/components/admin/SetEditor.tsx:19` |
 | `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts` | Server re-export of the shared functions. | `lib/festival-page.ts` |
-| `getSetTimeBounds / isSetScheduled / isAfterMidnight` | `packages/shared/src/utils/setStatus.ts:184` | Epoch bounds for a set from its day and zone; checks the set dayIndex is a real day. | `packages/web/src/components/crew/SchedulePollComposer.tsx:8` |
+| `getSetTimeBounds / isSetScheduled / isAfterMidnight` | `packages/shared/src/utils/setStatus.ts:184` | Epoch bounds for a set from its day and zone; checks the set dayIndex is a real day. | `packages/shared/src/utils/polls.ts` |
 | `logicalDayIndexAt` | `packages/shared/src/utils/dayOf.ts:75` | Index of the logical festival day that holds a given instant in the festival zone. | `packages/web/src/components/layout/SubHeader.tsx:18` |
 | `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts` | Set start epoch for reminders: reads a stored day and time, then calls getSetTimeBounds. | `lib/reminder-scheduler.ts` |
 
@@ -199,6 +199,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `useSetCrew` | `packages/shared/src/hooks/useSetCrew.ts` | Who else picked a set and the crew notes on it, limited to the open crew and without blocked members. | `packages/web/src/components/features/useDetailPanelData.ts` |
 | `ensureSetFestivalLoaded` | `packages/shared/src/services/setFestival.ts` | Finds the festival of a linked set and selects it unless it is fully loaded. The caller passes the select. | `packages/web/src/routes/set.tsx` |
 | `buildPickConflicts / buildCrewSplits` | `packages/shared/src/utils/pickConflicts.ts:114` | Groups overlapping picks and finds tight changes; crew version lists who splits up. | `packages/web/src/components/features/PickConflicts.tsx:11` |
+| `buildPollSlots / defaultPickedSets / togglePickedSet / buildSchedulePoll` | `packages/shared/src/utils/polls.ts` | Schedule poll rules: clash slots, the default and capped picks, and the options, set refs and close time to send. `MAX_POLL_OPTIONS` and `SCHEDULE_POLL_REMINDER_LEAD` live beside them. | `packages/web/src/components/crew/SchedulePollComposer.tsx` |
 | `overlappingClashes` | `lib/helpers/pick-clashes.ts:22` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts:251` |
 | `stageOverlapWarnings` | `lib/helpers/validation.ts:292` | Messages for sets that overlap on one stage when a festival is saved. | `lib/helpers/validation.ts:292` |
 | `setSearchMatcher / setMatchesSearch` | `packages/shared/src/utils/setSearch.ts` | Artist, B2B and stage search for sets. Build setSearchMatcher once to filter a list; setMatchesSearch tests a single set. | `packages/shared/src/utils/scheduleFilters.ts` |

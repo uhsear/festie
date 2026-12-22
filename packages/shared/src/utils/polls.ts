@@ -1,6 +1,12 @@
-import type { CrewMember, CrewPoll, FestivalSet } from '../types/domain';
-import { festivalStartMinutes } from './setStatus';
-import { formatTime } from './format';
+import type { CrewMember, CrewPoll, FestivalDay, FestivalSet, PollSetRef } from '../types/domain';
+import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
+import { artistDisplayName, formatTime } from './format';
+
+/** The server rejects a poll with more options than this. */
+export const MAX_POLL_OPTIONS = 4;
+
+/** Minutes before the winning set for the reminder seeded when a schedule poll closes. */
+export const SCHEDULE_POLL_REMINDER_LEAD = 15;
 
 interface PollTally {
   counts: number[];
@@ -114,7 +120,7 @@ export function meetWherePollOptions(input: {
     if (!text || seen.has(key)) continue;
     seen.add(key);
     out.push(text);
-    if (out.length === 4) break;
+    if (out.length === MAX_POLL_OPTIONS) break;
   }
   return out;
 }
@@ -172,6 +178,44 @@ export function schedulePollQuestion(startTime: string): string {
  */
 export function questionAfterSlotChange(current: string, lastAuto: string | null, startTime: string): string {
   return !current.trim() || current === lastAuto ? schedulePollQuestion(startTime) : current;
+}
+
+/** Which sets start ticked when a slot is chosen: the first ones, up to the option cap. */
+export function defaultPickedSets(slot: PollSlot): Record<string, boolean> {
+  return Object.fromEntries(slot.sets.map((set, i) => [set.id, i < MAX_POLL_OPTIONS]));
+}
+
+/** Tick or untick a set. Returns `picked` unchanged when ticking would pass the option cap. */
+export function togglePickedSet(picked: Record<string, boolean>, setId: string): Record<string, boolean> {
+  const wouldSelect = !picked[setId];
+  if (wouldSelect && Object.values(picked).filter(Boolean).length >= MAX_POLL_OPTIONS) return picked;
+  return { ...picked, [setId]: wouldSelect };
+}
+
+/** The options, index-aligned set refs and close time of a schedule poll. "At set start" means the earliest set. */
+export function buildSchedulePoll(
+  chosenSets: FestivalSet[],
+  days: FestivalDay[],
+  stageName: (stageId: string) => string | null | undefined,
+  timeZone: string | undefined,
+  endChoice: PollEndChoice,
+  nowMs: number,
+): { options: string[]; setRefs: PollSetRef[]; closesAt: string | undefined } {
+  const setRefs = chosenSets.map((set) => {
+    const bounds = getSetTimeBounds(set, days, timeZone);
+    return {
+      setId: set.id,
+      label: artistDisplayName(set),
+      stageReference: stageName(set.stageId) ?? set.stageName ?? null,
+      meetAt: bounds ? new Date(bounds.startMs).toISOString() : null,
+    };
+  });
+  const starts = setRefs.flatMap((r) => (r.meetAt ? [Date.parse(r.meetAt)] : []));
+  return {
+    options: setRefs.map((r) => r.label),
+    setRefs,
+    closesAt: pollClosesAt(endChoice, nowMs, starts.length ? Math.min(...starts) : null),
+  };
 }
 
 /** Why the schedule poll composer has no timeslot to offer. */

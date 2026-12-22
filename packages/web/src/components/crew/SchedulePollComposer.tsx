@@ -5,14 +5,16 @@ import {
   useFestival,
   artistDisplayName,
   formatTime,
-  getSetTimeBounds,
   resolveFestivalTimeZone,
-  pollClosesAt,
   buildPollSlots,
+  buildSchedulePoll,
+  defaultPickedSets,
+  togglePickedSet,
   questionAfterSlotChange,
   scheduleSlotsEmptyReason,
+  MAX_POLL_OPTIONS,
+  SCHEDULE_POLL_REMINDER_LEAD,
   type PollEndChoice,
-  type PollSetRef,
 } from '@festie/shared';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
@@ -31,9 +33,6 @@ interface Props {
   onCreated: () => void;
   onCancel: () => void;
 }
-
-const REMINDER_LEAD_MINUTES = 15;
-const MAX_OPTIONS = 4;
 
 /**
  * Schedule-aware poll composer (M2). BEFORE-planning helper: the crew picks a
@@ -85,12 +84,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
       setAutoQuestion(null);
       return;
     }
-    // Default: include the first MAX_OPTIONS sets, prefill a friendly question.
-    const next: Record<string, boolean> = {};
-    slot.sets.forEach((set, i) => {
-      next[set.id] = i < MAX_OPTIONS;
-    });
-    setPicked(next);
+    setPicked(defaultPickedSets(slot));
     const nextQuestion = questionAfterSlotChange(question, autoQuestion, slot.startTime);
     if (nextQuestion !== question) setAutoQuestion(nextQuestion);
     setQuestion(nextQuestion);
@@ -101,35 +95,15 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
     [selectedSlot, picked],
   );
 
-  function toggle(setId: string) {
-    setPicked((prev) => {
-      const wouldSelect = !prev[setId];
-      const count = Object.values(prev).filter(Boolean).length;
-      if (wouldSelect && count >= MAX_OPTIONS) return prev; // cap at 4 options
-      return { ...prev, [setId]: wouldSelect };
-    });
-  }
-
-  const atMaxOptions = chosenSets.length >= MAX_OPTIONS;
-  const canCreate = !!question.trim() && chosenSets.length >= 2 && chosenSets.length <= MAX_OPTIONS;
+  const atMaxOptions = chosenSets.length >= MAX_POLL_OPTIONS;
+  const canCreate = !!question.trim() && chosenSets.length >= 2 && chosenSets.length <= MAX_POLL_OPTIONS;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!festivalIsCurrent || !canCreate || busy) return;
     setBusy(true);
     try {
-      const options = chosenSets.map((set) => artistDisplayName(set));
-      const setRefs: (PollSetRef | null)[] = chosenSets.map((set) => {
-        const bounds = getSetTimeBounds(set, days, timeZone);
-        return {
-          setId: set.id,
-          label: artistDisplayName(set),
-          stageReference: getStageName(set.stageId) ?? set.stageName ?? null,
-          meetAt: bounds ? new Date(bounds.startMs).toISOString() : null,
-        };
-      });
-      const metAt = setRefs.flatMap((r) => (r?.meetAt ? [Date.parse(r.meetAt)] : []));
-      const closesAt = pollClosesAt(endChoice, Date.now(), metAt.length ? Math.min(...metAt) : null);
+      const { options, setRefs, closesAt } = buildSchedulePoll(chosenSets, days, getStageName, timeZone, endChoice, Date.now());
       await createPoll(crewId, { question: question.trim(), options, closesAt, multiAnswer }, setRefs);
       toast('Schedule poll created', 'success');
       onCreated();
@@ -144,7 +118,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
     return (
       <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-text-primary flex items-center gap-2">
+          <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
             <CalendarClock className="w-4 h-4" aria-hidden="true" /> Schedule poll
           </h3>
           <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onCancel} />
@@ -159,7 +133,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
   return (
     <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-text-primary flex items-center gap-2">
+        <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
           <CalendarClock className="w-4 h-4" aria-hidden="true" /> Schedule poll
         </h3>
         <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onCancel} />
@@ -202,7 +176,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
             required
           />
           <fieldset>
-            <legend className="block text-sm font-medium text-text-primary mb-2">Options (pick 2–{MAX_OPTIONS})</legend>
+            <legend className="block text-sm font-medium text-text-primary mb-2">Options (pick 2–{MAX_POLL_OPTIONS})</legend>
             <div className="space-y-2">
               {selectedSlot.sets.map((set) => {
                 const checked = !!picked[set.id];
@@ -216,7 +190,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
                     trailing={stage && <span className="text-xs text-text-muted truncate">{stage}</span>}
                     checked={checked}
                     disabled={blocked}
-                    onChange={() => toggle(set.id)}
+                    onChange={() => setPicked((prev) => togglePickedSet(prev, set.id))}
                     aria-label={`Include ${artistDisplayName(set)}`}
                     aria-describedby={blocked ? 'schedule-poll-cap-note' : undefined}
                   />
@@ -225,7 +199,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
             </div>
             {atMaxOptions && (
               <p id="schedule-poll-cap-note" className="mt-1 text-xs text-text-muted">
-                Up to {MAX_OPTIONS} options. Uncheck one to add another.
+                Up to {MAX_POLL_OPTIONS} options. Uncheck one to add another.
               </p>
             )}
           </fieldset>
@@ -246,7 +220,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
           )}
           <p className="text-xs text-text-muted">
             When the poll closes, the winning set becomes a meeting point for the whole crew. Whoever closes it gets a
-            reminder {REMINDER_LEAD_MINUTES} min before.
+            reminder {SCHEDULE_POLL_REMINDER_LEAD} min before.
           </p>
         </>
       )}
