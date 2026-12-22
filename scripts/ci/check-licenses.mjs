@@ -50,12 +50,18 @@ let buf = '';
 process.stdin.on('data', (c) => (buf += c)).on('end', () => {
   let data;
   try { data = JSON.parse(buf || '{}'); } catch { console.error('check-licenses: invalid JSON on stdin'); process.exit(2); }
-  const { fails, warns } = classify(normalize(data));
+  const items = normalize(data);
+  // Zero means the lister failed: the workflow pipes without pipefail, so its exit code is lost.
+  if (!items.length) {
+    console.error('check-licenses: no packages on stdin, so nothing was checked. Run the license lister alone and fix its error or output shape.');
+    process.exit(2);
+  }
+  const { fails, warns } = classify(items);
   for (const w of warns) console.warn(`::warning::copyleft (review): ${w.license} — ${w.id}`);
   if (fails.length) {
     for (const f of fails) console.error(`::error::disallowed license ${f.license} — ${f.id}`);
     console.error(`check-licenses: ${fails.length} disallowed (AGPL/SSPL) license(s)`);
     process.exit(1);
   }
-  console.log(`check-licenses: OK — ${normalize(data).length} pkgs, ${warns.length} warn(s), 0 poison`);
+  console.log(`check-licenses: OK — ${items.length} pkgs, ${warns.length} warn(s), 0 poison`);
 });

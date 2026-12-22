@@ -319,7 +319,7 @@ npm run lhci             # bash scripts/lhci-run.sh — audits festie.us
 npm run lhci:localhost   # bash scripts/lhci-run.sh localhost — audits http://localhost:4000
 ```
 
-Both scripts run a desktop pass and then a mobile pass. They exit non-zero when either pass fails its budget. `lhci:localhost` reads `config/lighthouserc.localhost.json`. There is no `lighthouserc.localhost.json` at the repo root, and none is needed. Start the backend before you run it.
+Both scripts run a desktop pass and then a mobile pass. They exit non-zero when either pass fails its budget. `lhci:localhost` derives its config from `config/lighthouserc.json`: it points the URLs at `http://127.0.0.1:4000` and turns off the three HTTPS and HTTP/2 audits. Start the backend before you run it.
 
 ---
 
