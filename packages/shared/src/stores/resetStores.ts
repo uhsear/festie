@@ -81,6 +81,7 @@ export function resetAllStores(): void {
     loaded: false,
     isLoading: false,
     error: null,
+    ownerId: undefined,
   });
   useFollowStore.setState({ festivalIds: [], loaded: false });
   useModerationStore.setState({ blockedUserIds: [], blockedUsers: [], loaded: false });

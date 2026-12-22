@@ -6,6 +6,8 @@ vi.mock('../services/api', () => ({
 }));
 
 import { api } from '../services/api';
+import type { User } from '../types';
+import { useAuthStore } from './authStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from './notificationPrefsStore';
 import { resetAllStores } from './resetStores';
 
@@ -91,6 +93,37 @@ describe('notificationPrefsStore', () => {
     first.reject(new Error('429'));
     await expect(failing).rejects.toThrow();
     expect(useNotificationPrefsStore.getState().prefs.mustSeeReminderMinutes).toBe(30);
+  });
+
+  it.each([
+    ['a switch', { setReminders: false }, { setReminders: true }],
+    ['the must-see lead', { mustSeeReminderMinutes: 15 }, { mustSeeReminderMinutes: 30 }],
+  ] as const)('two failed saves of %s return to the server value, in memory and on disk', async (_name, one, two) => {
+    const saves = [deferred<unknown>(), deferred<unknown>()] as const;
+    mockApi.put.mockReturnValueOnce(saves[0].promise).mockReturnValueOnce(saves[1].promise);
+    const { updatePrefs } = useNotificationPrefsStore.getState();
+    const results = [updatePrefs(one), updatePrefs(two)] as const;
+    saves[0].reject(new Error('timed out'));
+    await expect(results[0]).rejects.toThrow();
+    expect(useNotificationPrefsStore.getState().prefs).toMatchObject(two);
+    saves[1].reject(new Error('timed out'));
+    await expect(results[1]).rejects.toThrow();
+    expect(useNotificationPrefsStore.getState().prefs).toEqual(DEFAULT_NOTIFICATION_PREFS);
+    expect(JSON.parse(localStorage.getItem('festie-notification-prefs')!).state.prefs).toEqual(DEFAULT_NOTIFICATION_PREFS);
+  });
+
+  it('a load that answers during a save keeps the change, and a failure returns to the loaded value', async () => {
+    const save = deferred<unknown>();
+    mockApi.put.mockReturnValueOnce(save.promise);
+    const saving = useNotificationPrefsStore.getState().updatePrefs({ mustSeeReminderMinutes: 30 });
+    mockApi.get.mockResolvedValueOnce({ mustSeeReminderMinutes: 5 });
+    await useNotificationPrefsStore.getState().loadPrefs();
+    expect(useNotificationPrefsStore.getState().prefs.mustSeeReminderMinutes).toBe(30);
+    // A kill here must not leave a value on disk that the server never accepted.
+    expect(JSON.parse(localStorage.getItem('festie-notification-prefs')!).state.prefs.mustSeeReminderMinutes).toBe(5);
+    save.reject(new Error('timed out'));
+    await expect(saving).rejects.toThrow();
+    expect(useNotificationPrefsStore.getState().prefs.mustSeeReminderMinutes).toBe(5);
   });
 
   it('a failed quiet-hours save restores the zone it pinned', async () => {
@@ -217,6 +250,69 @@ describe('notificationPrefsStore persistence', () => {
       await expect(saving).rejects.toThrow();
       expect(savedPrefs()).toEqual(DEFAULT_NOTIFICATION_PREFS);
       expect(useNotificationPrefsStore.getState().error).toBeNull();
+    });
+  });
+
+  describe('when a session ends without a sign-out', () => {
+    const signIn = (id: string) => useAuthStore.getState().setUser({ id, username: id } as User);
+    const endSession = () => useAuthStore.getState().setUser(null);
+
+    /** Account A saved its settings; then a new process reads the disk with nobody signed in. */
+    async function restartAfterA() {
+      signIn('a');
+      mockApi.get.mockResolvedValueOnce({ mustSeeReminderMinutes: 30, setReminders: 0 });
+      await useNotificationPrefsStore.getState().loadPrefs();
+      const disk = localStorage.getItem(KEY)!;
+      endSession();
+      resetAllStores();
+      localStorage.setItem(KEY, disk);
+      await useNotificationPrefsStore.persist.rehydrate();
+    }
+
+    afterEach(() => endSession());
+
+    it('gives the next account the defaults, in memory and on disk', async () => {
+      await restartAfterA();
+      signIn('b');
+      expect(useNotificationPrefsStore.getState()).toMatchObject({ prefs: DEFAULT_NOTIFICATION_PREFS, loaded: false });
+      expect(savedPrefs()).toEqual(DEFAULT_NOTIFICATION_PREFS);
+    });
+
+    it('keeps the settings when the same account comes back', async () => {
+      await restartAfterA();
+      signIn('a');
+      expect(useNotificationPrefsStore.getState().prefs).toMatchObject({ mustSeeReminderMinutes: 30, setReminders: false });
+    });
+
+    it('ignores another account\'s settings when the disk answers after the sign-in', async () => {
+      await restartAfterA();
+      const disk = localStorage.getItem(KEY)!;
+      resetAllStores();
+      signIn('b');
+      localStorage.setItem(KEY, disk);
+      await useNotificationPrefsStore.persist.rehydrate();
+      expect(useNotificationPrefsStore.getState().prefs).toEqual(DEFAULT_NOTIFICATION_PREFS);
+      expect(savedPrefs()).toEqual(DEFAULT_NOTIFICATION_PREFS);
+    });
+
+    it('drops a load of the old account that answers after the next one signed in', async () => {
+      signIn('a');
+      const answer = deferred<unknown>();
+      mockApi.get.mockReturnValueOnce(answer.promise);
+      const loading = useNotificationPrefsStore.getState().loadPrefs();
+      endSession();
+      signIn('b');
+      answer.resolve({ setReminders: 0 });
+      await loading;
+      expect(savedPrefs()).toEqual(DEFAULT_NOTIFICATION_PREFS);
+    });
+
+    it('forgets the owner at sign-out', () => {
+      signIn('a');
+      expect(JSON.parse(localStorage.getItem(KEY)!).state.ownerId).toBe('a');
+      endSession();
+      resetAllStores();
+      expect(JSON.parse(localStorage.getItem(KEY)!).state).not.toHaveProperty('ownerId');
     });
   });
 });
