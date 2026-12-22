@@ -810,6 +810,39 @@ describe('email: sendLineupDropEmail copy', () => {
   });
 });
 
+describe('email: marketing senders escape markup in html only', () => {
+  it('festival name, crew name, day labels and admin note', async () => {
+    const { _client, sent } = captureClient();
+    const base = {
+      to: 'esc@example.com',
+      userId: 'u1',
+      username: 'u',
+      festivalName: '<i>Fest</i>',
+      config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' }),
+      log: createMockLog(),
+      _client,
+    };
+    await sendWrapReadyEmail(base);
+    await sendLineupDropEmail(base);
+    await sendDaysOutEmail(base);
+    await sendSetTimesOutEmail({ ...base, dayLabels: ['<i>Fri</i>'], note: '<i>note</i>' });
+    await sendCrewReformEmail({ ...base, crewName: '<i>Crew</i>' });
+    assert.equal(sent().length, 5);
+    for (const { html, text } of sent()) {
+      assert.ok(!html.includes('<i>'), 'html escaped');
+      assert.ok(html.includes('&lt;i&gt;Fest&lt;/i&gt;'));
+      assert.ok(text.includes('<i>Fest</i>'), 'text plain');
+    }
+    const [, , , setTimes, crew] = sent();
+    for (const raw of ['Fri', 'note']) {
+      assert.ok(setTimes.html.includes(`&lt;i&gt;${raw}&lt;/i&gt;`));
+      assert.ok(setTimes.text.includes(`<i>${raw}</i>`));
+    }
+    assert.ok(crew.html.includes('&lt;i&gt;Crew&lt;/i&gt;'));
+    assert.ok(crew.text.includes('<i>Crew</i>'));
+  });
+});
+
 describe('email: brand shell', () => {
   const config = createMockConfig();
   const sendAll = async () => {
