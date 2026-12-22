@@ -42,8 +42,10 @@ describe('crew stale-data note (design r6 R6gaps-69)', () => {
     const src = read('app/(tabs)/crew.tsx');
     expect(src).toContain("import StaleRow from '../../components/StaleRow';");
     expect(src).toMatch(/<StaleRow\s+show\s/);
+    expect(src).toContain('style={styles.staleRow}');
     const row = read('components/StaleRow.tsx');
     expect(row).toContain('STATUS_ROW_COPY.staleRefresh');
+    expect(row).toContain('style={[s.row, style]}');
     expect(row).toContain('label={RETRY_LABEL}');
     expect(row).toContain('accessibilityLiveRegion="polite"');
     expect(src).not.toContain('Showing saved data. $');
