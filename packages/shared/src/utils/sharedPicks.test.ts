@@ -5,7 +5,12 @@ import {
   parseSharedPicksRef,
   compareSharedPicks,
   planSharedPicksAdd,
+  defaultSharedPickTicks,
+  sharedPicksErrorText,
+  isSharedPicksRetryable,
+  SHARED_PICKS_BAD_LINK,
 } from './sharedPicks';
+import { ApiClientError } from '../services/apiError';
 
 const set = (id: string, startTime: string, stageId = 'st'): FestivalSet => ({
   id, festivalId: 'f', stageId, startTime, endTime: '', artist: id.toUpperCase(), createdAt: '', updatedAt: '',
@@ -77,6 +82,30 @@ describe('compareSharedPicks', () => {
     expect(byId.b!.addable).toBe(false);
     const r2 = compareSharedPicks(payload(theirs), { c: 'maybe' });
     expect(r2.days[0]!.rows.find((x) => x.setId === 'c')!.addable).toBe(true);
+  });
+});
+
+describe('defaultSharedPickTicks', () => {
+  it('ticks only the addable Must See picks', () => {
+    const cmp = compareSharedPicks(payload({ a: 'must', b: 'maybe', d: 'must' }), { a: 'must' });
+    expect([...defaultSharedPickTicks(cmp)]).toEqual(['d']);
+    expect(defaultSharedPickTicks(null).size).toBe(0);
+  });
+});
+
+describe('shared picks errors', () => {
+  const cases: Array<[unknown, string, boolean]> = [
+    [new ApiClientError('nope', 404), 'This link no longer works. Ask your friend for a new one.', false],
+    [new ApiClientError('bad', 0, 'INVALID_INPUT'), SHARED_PICKS_BAD_LINK, false],
+    [new ApiClientError('net', 0, undefined, null, true), 'Connect to the internet to see these picks.', true],
+    [new ApiClientError('boom', 500), 'Something went wrong on our side. Try again in a minute.', true],
+    [null, 'Something went wrong. Try again.', true],
+  ];
+  it('gives each failure its own words and offers a retry only when one can help', () => {
+    for (const [err, text, retry] of cases) {
+      expect(sharedPicksErrorText(err)).toBe(text);
+      expect(isSharedPicksRetryable(err)).toBe(retry);
+    }
   });
 });
 

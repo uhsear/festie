@@ -1,5 +1,6 @@
 import type { FestivalSet, Priority } from '../types/domain';
 import type { SharedPicksPayload } from '../services/sharing';
+import { isApiClientError, mapErrorToUserMessage } from '../services/errors';
 import { PRIORITY_WEIGHT } from './crewNudges';
 import { artistDisplayName, formatTime } from './format';
 import { byStartTime, formatDayChip } from './scheduleFormat';
@@ -85,6 +86,30 @@ export function compareSharedPicks(
 
   const missing = Object.keys(theirs).filter((id) => !seen.has(id)).length;
   return { days, counts, missing };
+}
+
+/** Their Must See picks start ticked. */
+export function defaultSharedPickTicks(comparison: SharedPicksComparison | null): Set<string> {
+  return new Set(
+    (comparison?.days ?? []).flatMap((d) => d.rows.filter((r) => r.addable && r.theirs === 'must').map((r) => r.setId)),
+  );
+}
+
+export const SHARED_PICKS_BAD_LINK = "This link can't be read. Ask your friend to send it again.";
+
+const isDeadLink = (err: unknown) => isApiClientError(err) && err.status === 404;
+const isBadLink = (err: unknown) => isApiClientError(err) && err.status === 0 && err.code === 'INVALID_INPUT';
+
+export function sharedPicksErrorText(err: unknown): string {
+  if (isDeadLink(err)) return 'This link no longer works. Ask your friend for a new one.';
+  if (isBadLink(err)) return SHARED_PICKS_BAD_LINK;
+  if (isApiClientError(err) && err.status === 0) return 'Connect to the internet to see these picks.';
+  return mapErrorToUserMessage(err);
+}
+
+/** A bad or dead link never fixes itself; offline and generic failures can. */
+export function isSharedPicksRetryable(err: unknown): boolean {
+  return !isDeadLink(err) && !isBadLink(err);
 }
 
 export function planSharedPicksAdd(

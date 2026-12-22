@@ -3,12 +3,17 @@ import Checkbox from '../components/ui/Checkbox';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { selectMyPicks, useAuthStore, useFestivalStore } from '@festie/shared/stores';
-import { fetchSharedPicks, mapErrorToUserMessage, isApiClientError } from '@festie/shared/services';
+import { fetchSharedPicks } from '@festie/shared/services';
 import {
+  SHARED_PICKS_BAD_LINK as BAD_LINK,
+  bulkSaveByPriority,
   compareSharedPicks,
+  defaultSharedPickTicks,
+  isSharedPicksRetryable,
   parseSharedPicksRef,
   planSharedPicksAdd,
   resolveStageColor,
+  sharedPicksErrorText,
   type ComparedSet,
 } from '@festie/shared/utils';
 import { COPY, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
@@ -19,24 +24,6 @@ import StageBadge from '../components/ui/StageBadge';
 import PriorityIcon from '../components/ui/PriorityIcon';
 import { useToast } from '../lib/toastContext';
 import { ArtistNameButton } from '../components/features/ArtistName';
-
-const BAD_LINK = "This link can't be read. Ask your friend to send it again.";
-const NOT_FOUND = 'This link no longer works. Ask your friend for a new one.';
-const OFFLINE = 'Connect to the internet to see these picks.';
-
-function errorText(err: unknown): string {
-  if (isApiClientError(err)) {
-    if (err.status === 404) return NOT_FOUND;
-    if (err.status === 0 && err.code === 'INVALID_INPUT') return BAD_LINK;
-    if (err.status === 0) return OFFLINE;
-  }
-  return mapErrorToUserMessage(err);
-}
-
-// A bad or dead link never fixes itself; offline and generic failures can.
-function isRetryable(err: unknown): boolean {
-  return !(isApiClientError(err) && (err.status === 404 || (err.status === 0 && err.code === 'INVALID_INPUT')));
-}
 
 export default function FriendPicksView() {
   return (
@@ -193,14 +180,7 @@ function FriendPicksInner() {
   const [userTicks, setUserTicks] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const ticked = useMemo(() => {
-    if (userTicks) return userTicks;
-    const initial = new Set<string>();
-    for (const day of comparison?.days ?? []) {
-      for (const row of day.rows) if (row.addable && row.theirs === 'must') initial.add(row.setId);
-    }
-    return initial;
-  }, [userTicks, comparison]);
+  const ticked = useMemo(() => userTicks ?? defaultSharedPickTicks(comparison), [userTicks, comparison]);
 
   useEffect(() => {
     // RouteAnnouncer leaves this route's title alone, so set the generic one until the payload loads.
@@ -220,8 +200,8 @@ function FriendPicksInner() {
   if (query.isError || !payload || !comparison) {
     return (
       <Message
-        text={errorText(query.error)}
-        onRetry={query.isError && isRetryable(query.error) ? () => void query.refetch() : undefined}
+        text={sharedPicksErrorText(query.error)}
+        onRetry={query.isError && isSharedPicksRetryable(query.error) ? () => void query.refetch() : undefined}
       />
     );
   }
@@ -245,11 +225,7 @@ function FriendPicksInner() {
     if (busy || plan.total === 0) return;
     setBusy(true);
     try {
-      const store = useFestivalStore.getState();
-      let added = 0;
-      for (const [priority, ids] of Object.entries(plan.byPriority) as Array<[Priority, string[]]>) {
-        added += await store.bulkSavePicks(ids, priority);
-      }
+      const added = await bulkSaveByPriority(plan.byPriority, useFestivalStore.getState().bulkSavePicks);
       setUserTicks(new Set());
       // The Add bar and checkboxes unmount once nothing is addable; hand focus to the section heading.
       document.getElementById('add-heading')?.focus();

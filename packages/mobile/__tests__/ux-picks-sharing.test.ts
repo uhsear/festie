@@ -46,7 +46,7 @@ describe('picks and sharing UX source guards', () => {
     expect(src).not.toContain('setTicked');
     expect(src).toContain('setUserTicks(new Set())');
     expect(src).toContain("label: 'Try again'");
-    expect(src).toContain('isRetryable(err)');
+    expect(src).toContain('isSharedPicksRetryable(err)');
   });
 
   it('crew-compare: a failed refresh keeps the grid, guests get Sign in, names take two lines', () => {

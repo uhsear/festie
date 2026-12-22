@@ -6,9 +6,14 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { selectMyPicks, useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { fetchSharedPicks, mapErrorToUserMessage, type SharedPicksPayload } from '@festie/shared/services';
 import {
+  SHARED_PICKS_BAD_LINK as BAD_LINK,
+  bulkSaveByPriority,
   compareSharedPicks,
+  defaultSharedPickTicks,
+  isSharedPicksRetryable,
   parseSharedPicksRef,
   planSharedPicksAdd,
+  sharedPicksErrorText,
   type ComparedSet,
 } from '@festie/shared/utils';
 import { COPY, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
@@ -26,25 +31,7 @@ import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
 import { ArtistNameButton } from '../components/ArtistName';
 
-const BAD_LINK = "This link can't be read. Ask your friend to send it again.";
-const NOT_FOUND = 'This link no longer works. Ask your friend for a new one.';
-const OFFLINE = 'Connect to the internet to see these picks.';
-
 type Item = { kind: 'day'; key: string; label: string } | { kind: 'row'; key: string; row: ComparedSet };
-
-// A bad or dead link never fixes itself; offline and generic failures can.
-function isRetryable(err: unknown): boolean {
-  const e = err as { status?: number; code?: string } | null;
-  return e?.status !== 404 && !(e?.status === 0 && e.code === 'INVALID_INPUT');
-}
-
-function errorText(err: unknown): string {
-  const e = err as { status?: number; code?: string } | null;
-  if (e?.status === 404) return NOT_FOUND;
-  if (e?.status === 0 && e.code === 'INVALID_INPUT') return BAD_LINK;
-  if (e?.status === 0) return OFFLINE;
-  return mapErrorToUserMessage(err, BAD_LINK);
-}
 
 export default function FriendPicksScreen() {
   const t = useTokens();
@@ -87,8 +74,8 @@ export default function FriendPicksScreen() {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(errorText(err));
-        setRetryable(isRetryable(err));
+        setError(sharedPicksErrorText(err));
+        setRetryable(isSharedPicksRetryable(err));
         setLoading(false);
       });
     return () => {
@@ -109,13 +96,7 @@ export default function FriendPicksScreen() {
     [comparison],
   );
 
-  // Their Must See picks start ticked.
-  const ticked = useMemo(() => {
-    if (userTicks) return userTicks;
-    return new Set(
-      (comparison?.days ?? []).flatMap((d) => d.rows.filter((r) => r.addable && r.theirs === 'must').map((r) => r.setId)),
-    );
-  }, [userTicks, comparison]);
+  const ticked = useMemo(() => userTicks ?? defaultSharedPickTicks(comparison), [userTicks, comparison]);
 
   const toggle = useCallback(
     (setId: string) => {
@@ -135,10 +116,7 @@ export default function FriendPicksScreen() {
     setBusy(true);
     try {
       const store = useFestivalDataStore.getState();
-      let added = 0;
-      for (const priority of Object.keys(plan.byPriority) as Priority[]) {
-        added += await store.bulkSavePicks(plan.byPriority[priority] ?? [], priority);
-      }
+      const added = await bulkSaveByPriority(plan.byPriority, store.bulkSavePicks);
       setUserTicks(new Set());
       // The add bar and checkboxes unmount once nothing is addable; hand screen-reader focus to the section heading.
       const heading = findNodeHandle(addHeadingRef.current);
