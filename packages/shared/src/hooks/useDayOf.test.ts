@@ -58,11 +58,12 @@ describe('useWrapUpBalance', () => {
     rerender({ crewId: 'c2' });
     expect(result.current).toEqual({ balance: null, balanceLoad: 'loading' });
 
-    loadExpenses.mockReturnValueOnce(new Promise<void>(() => {}));
     rerender({ crewId: 'c3' });
+    await flush();
+    expect(result.current.balanceLoad).toBe('ready');
     resolveSecond();
     await flush();
-    expect(result.current).toEqual({ balance: null, balanceLoad: 'loading' });
+    expect(result.current).toEqual({ balance: -24, balanceLoad: 'ready' });
   });
 });
 
