@@ -1036,6 +1036,26 @@ describe('routes/socket', () => {
     });
   }
 
+  test('location:stop — a failed peer notice still clears the stored position and the stamp', async () => {
+    const redis = { hdel: mock.fn(async (..._args: any[]) => 1), zrem: mock.fn(async (..._args: any[]) => 1) };
+    const handlers = await setupAndGetHandlers(buildSocketDeps({ redis }));
+    const socket: any = makeSocket();
+    socket.to = mock.fn(() => ({ emit: () => { throw new Error('adapter down'); } }));
+    const socketHandlers: Record<string, any> = {};
+    socket.on = mock.fn((registered: any, handler: any) => {
+      socketHandlers[registered] = handler;
+    });
+
+    handlers.connection(socket);
+    Object.assign(socket.data, sharing);
+    await socketHandlers['location:stop']({ crewId: 'crew-1' });
+    await new Promise((r) => setImmediate(r));
+
+    assert.equal(redis.hdel.mock.calls.length, 1);
+    assert.equal(redis.zrem.mock.calls.length, 1);
+    assert.equal(socket.data.sharingCrewId, undefined);
+  });
+
   test('leave:festival — rate limit rejection', async () => {
     const deps = buildSocketDeps();
     deps.consumeSocketRateLimit = mock.fn(() => false);

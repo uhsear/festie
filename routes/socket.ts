@@ -230,17 +230,19 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
   }
 
   /**
-   * End a live share to `crewId`: tell peers the marker is gone, evict the cached
-   * position so a later snapshot can't show it, and free this socket's sharing slot.
+   * End a live share to `crewId`: evict the cached position so a later snapshot can't
+   * show it, free this socket's sharing slot, and tell peers the marker is gone.
    * Call it before the socket leaves its rooms. The slot is freed only when this
    * socket is the sharer: location:stop also comes from sockets that only joined.
    */
   function endShare(socket: RealtimeSocket, crewId: string, userId: string, reason: LocationPeerStoppedReason) {
-    socket.to(`crew:${crewId}`).emit('location:peer-stopped', { _v: 1, crewId, userId, reason });
+    // State first: a failed emit must not leave a stopped sharer with a stamp or a cached position.
     void dropLivePosition(redis, crewId, userId);
-    if (socket.data.sharingCrewId !== crewId) return;
-    delete socket.data.sharingCrewId;
-    void unregisterSharingSocket(redis, userId, socket.id);
+    if (socket.data.sharingCrewId === crewId) {
+      delete socket.data.sharingCrewId;
+      void unregisterSharingSocket(redis, userId, socket.id);
+    }
+    socket.to(`crew:${crewId}`).emit('location:peer-stopped', { _v: 1, crewId, userId, reason });
   }
 
   // ── Shared auth + room join helper ─────────────────────────────────

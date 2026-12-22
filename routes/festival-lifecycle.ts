@@ -64,9 +64,11 @@ export function registerFestivalLifecycleRoutes(
     try {
       const crews: { id: string }[] = await stores.crews.listByFestival(festivalId);
       const crewIds = crews.map((crew) => crew?.id).filter(Boolean);
-      for (const crewId of crewIds) emitter.toCrew(crewId, 'crew:deleted', { crewId, festivalId });
       // Together, not in turn: in a Redis outage every eviction waits for its timeout, and the HTTP delete waits for them all.
-      const evictions = await Promise.allSettled(crewIds.map((crewId) => evictCrewRoomSockets(io, crewId)));
+      const evictions = await Promise.allSettled(crewIds.map(async (crewId) => {
+        emitter.toCrew(crewId, 'crew:deleted', { crewId, festivalId });
+        await evictCrewRoomSockets(io, crewId);
+      }));
       evictions.forEach((result, i) => {
         if (result.status === 'rejected') log.warn('festival crew room eviction failed', { error: result.reason?.message, festivalId, crewId: crewIds[i] });
       });
