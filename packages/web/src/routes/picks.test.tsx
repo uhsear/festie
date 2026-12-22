@@ -46,7 +46,10 @@ vi.mock('../components/ui/EmptyState', () => ({
 }));
 
 vi.mock('../components/layout/RefreshableView', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div data-testid="refreshable-view">{children}</div>,
+  // The gesture has its own test; here a touchend stands for a full pull.
+  default: ({ children, onRefresh }: { children: React.ReactNode; onRefresh?: () => void }) => (
+    <div data-testid="refreshable-view" onTouchEnd={() => onRefresh?.()}>{children}</div>
+  ),
 }));
 
 // OfflineReadinessCard, PickBulkActions, CrewSuggestionStrip, PicksPlanRow and
@@ -762,6 +765,20 @@ describe('PicksView', () => {
     expect(screen.getByText("Couldn't refresh. Showing saved data.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(selectFestival).toHaveBeenCalledWith('f1');
+  });
+
+  it.each([
+    ['the plan', { s1: 'must' }, {}, null],
+    ['the empty state', {}, {}, null],
+    ['the notes list', { s1: 'must' }, { s1: 'Bring water' }, /^Notes/],
+  ] as const)('reloads the festival from the store on a pull over %s', (_name, picks, notes, tab) => {
+    const selectFestival = vi.fn(() => Promise.resolve());
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: { ...picksOf(picks), notes } });
+    useFestivalDataStore.setState({ selectFestival } as never);
+    render(<PicksView />);
+    if (tab) fireEvent.click(screen.getByRole('tab', { name: tab }));
+    fireEvent.touchEnd(screen.getByTestId('refreshable-view'));
+    expect(selectFestival).toHaveBeenCalledExactlyOnceWith('f1');
   });
 
   it('shows no stale row when the refresh worked', () => {
