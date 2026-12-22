@@ -73,6 +73,7 @@ export {
   resolveArtistIds,
   lockArtistRows,
   isCurrentOrUpcoming,
+  mergeSynced,
   type ArtistRecord,
   type ArtistActor,
   type ArtistUse,

@@ -76,8 +76,8 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
     paramKey: 'id',
   });
 
-  // One place adds the display fields to audit rows, so the audit list and the
-  // user detail page show the same actor names. An unknown actor falls back to its id.
+  // One place adds the display fields to audit rows, so the dashboard, the audit list and
+  // the user detail page show the same actor names. An unknown actor falls back to its id.
   const enrichAuditEntries = async (rows: any[]) => {
     const actorIds = [...new Set<string>(rows.map((r: any) => r.actorId).filter(Boolean))];
     const users: Map<string, any> = await stores.users.getByIds(actorIds);
@@ -98,30 +98,6 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
             (row.targetType === 'organization' && organizationNames.get(row.targetId)) ||
             `${row.targetType} ${row.targetId ?? ''}`.trim(),
     }));
-  };
-
-  // Collapse consecutive audit entries with same action+actorId within 5-minute window
-  const groupAuditActivity = (entries: any[]) => {
-    if (!entries || entries.length === 0) return [];
-    const grouped: any[] = [];
-    let current: any = null;
-
-    for (const entry of entries) {
-      if (
-        current &&
-        current.action === entry.action &&
-        current.actorId === entry.actorId &&
-        new Date(entry.createdAt).getTime() - new Date(current.createdAt).getTime() < 5 * 60 * 1000
-      ) {
-        current.count = (current.count || 1) + 1;
-        current.createdAt = entry.createdAt; // Update to most recent
-      } else {
-        if (current) grouped.push(current);
-        current = { ...entry, count: 1 };
-      }
-    }
-    if (current) grouped.push(current);
-    return grouped;
   };
 
   // POST /login, /verify, /logout removed — admin auth is role-based via user session (v2.1)
@@ -147,30 +123,9 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
         stores.auditLog.query({ limit: 20, actorType: 'admin' }).then(({ rows }: any) => rows),
       ]);
 
-      // Only the people in the last 20 rows need a name.
-      const actorIds = [...new Set<string>(recentActivity.map((a: any) => a.actorId).filter(Boolean))];
-      const userMap: Map<string, any> = await stores.users.getByIds(actorIds);
-
-      // Resolve actorId to username for each activity entry
-      const enrichedActivity = recentActivity.map((a: any) => ({
-        id: a.id,
-        action: a.action,
-        actorType: a.actorType,
-        actorId: a.actorId,
-        actorUsername: userMap.get(a.actorId)?.username || a.actorId,
-        targetType: a.targetType,
-        targetId: a.targetId,
-        details: a.details,
-        status: a.status,
-        createdAt: a.createdAt,
-      }));
-
-      // Group activity for frontend aggregation support
-      const groupedActivity = groupAuditActivity(
-        enrichedActivity.map((a: any) => ({
-          ...a,
-          count: 1,
-        })),
+      // The dashboard shows no network details, so those stay on the audit page.
+      const dashboardActivity = (await enrichAuditEntries(recentActivity)).map(
+        ({ ip: _ip, userAgent: _userAgent, detailsJson: _detailsJson, ...entry }: any) => entry,
       );
 
       return sendSuccess(res, {
@@ -192,8 +147,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
           onlineRooms: deps.state.onlineUsers.size,
           recent: recentRequestTotals(deps.state?.metrics),
         },
-        recentActivity: enrichedActivity,
-        groupedActivity,
+        recentActivity: dashboardActivity,
       });
     } catch (error) {
       log.error('admin dashboard load failed', { error: (error as NodeJS.ErrnoException).message });

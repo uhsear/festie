@@ -16,7 +16,7 @@
  */
 
 import * as spotify from './spotify.js';
-import type { SyncedFestival } from './db/stores/artists.js';
+import { mergeSynced, type SyncedFestival } from './db/stores/artists.js';
 
 /** The longest Spotify photo and genres stay in the database before they are read again. */
 export const SPOTIFY_MAX_AGE_DAYS = 30;
@@ -105,10 +105,7 @@ export async function refreshStaleSpotifyArtists({
           continue;
         }
         result.updated++;
-        for (const festival of outcome.synced as SyncedFestival[]) {
-          const have = synced.get(festival.id);
-          synced.set(festival.id, have ? { ...have, setIds: [...have.setIds, ...festival.setIds] } : festival);
-        }
+        mergeSynced(synced, outcome.synced);
       } catch (error) {
         result.failed++;
         log.error?.('spotify stale refresh failed for an artist', { artistId: row.id, error: (error as Error)?.message });

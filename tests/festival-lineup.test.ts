@@ -144,6 +144,20 @@ describe('festival lineup saves', () => {
     assert.equal(res.body.error.code, 'FESTIVAL_CHANGED');
   });
 
+  for (const code of ['40P01', '40001']) {
+    test(`a PUT that Postgres aborts with ${code} answers 503 busy`, async () => {
+      const update = mock.fn(async () => {
+        throw Object.assign(new Error('aborted'), { code });
+      });
+      const app = appFor({ festivals: { update } });
+      const res = await request(app)
+        .put('/f1')
+        .send({ lineup: [{ artists: [{ name: 'A' }] }], expectedUpdatedAt: '2026-11-01T00:00:00.000Z' })
+        .expect(503);
+      assert.equal(res.body.error.message, 'Festie is busy. Try again.');
+    });
+  }
+
   test('a PUT with lineup writes normalized entries and keeps a re-pasted id', async () => {
     const update = updateStore();
     const app = appFor({ festivals: { update } });

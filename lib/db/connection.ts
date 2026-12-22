@@ -40,7 +40,10 @@ export async function withTransaction<T>(pool: Pool, fn: (client: PoolClient) =>
 }
 
 // 40P01 deadlock detected, 40001 serialization failure: the database aborted this transaction only.
-const RETRYABLE_TX_CODES = new Set(['40P01', '40001']);
+const RETRYABLE_TX_CODES = new Set<unknown>(['40P01', '40001']);
+
+/** True when Postgres aborted the transaction for a deadlock or a serialization failure, so the same work can run again. */
+export const isRetryableTxError = (error: unknown): boolean => RETRYABLE_TX_CODES.has((error as { code?: string } | null)?.code);
 
 /**
  * withTransaction, retried when Postgres aborts it for a deadlock (40P01) or a serialization
@@ -53,9 +56,8 @@ export async function withTransactionRetry<T>(pool: Pool, fn: (client: PoolClien
     try {
       return await withTransaction(pool, fn);
     } catch (err) {
-      const code = (err as { code?: string } | null)?.code;
-      if (attempt >= attempts || !code || !RETRYABLE_TX_CODES.has(code)) throw err;
-      txLog.warn('withTransactionRetry:retry', { code, attempt });
+      if (attempt >= attempts || !isRetryableTxError(err)) throw err;
+      txLog.warn('withTransactionRetry:retry', { code: (err as { code: string }).code, attempt });
       await new Promise((resolve) => setTimeout(resolve, 20 * attempt + Math.floor(Math.random() * 30)));
     }
   }

@@ -3,14 +3,17 @@
 
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
+import { isRetryableTxError } from '../lib/db/connection.js';
 import {
   ArtistError,
   artistTitle,
   isCurrentOrUpcoming,
   liveArtistsBySpotifyId,
+  mergeSynced,
   publicArtist,
   type SyncedFestival,
 } from '../lib/db/stores/artists.js';
+import { createArtistErrorSender } from '../lib/helpers/artist-error.js';
 import * as spotify from '../lib/spotify.js';
 import { refreshStaleSpotifyArtists } from '../lib/spotify-refresh.js';
 import { applyBackfillPlan, planBackfill, planHash, verifyBackfill } from '../lib/artist-backfill.js';
@@ -57,20 +60,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
 
   const router = express.Router();
 
-  function sendArtistError(res: Response, error: unknown, what: string) {
-    if (error instanceof ArtistError) {
-      return sendError(res, error.status, error.message, ErrorCodes[error.code], error.details);
-    }
-    if ((error as NodeJS.ErrnoException)?.code === 'SPOTIFY_RATE_LIMITED') {
-      return sendError(res, 503, 'Spotify is busy right now. Try again in a minute.', ErrorCodes.SPOTIFY_RATE_LIMITED);
-    }
-    // The database gave up on a deadlock or a serialization failure after the retries.
-    if ((error as NodeJS.ErrnoException)?.code === '40P01' || (error as NodeJS.ErrnoException)?.code === '40001') {
-      return sendError(res, 503, 'Festie is busy. Try again.', ErrorCodes.SERVICE_UNAVAILABLE);
-    }
-    log.error(what, { error: (error as NodeJS.ErrnoException)?.message });
-    return sendError(res, 500, `Failed to ${what}`, ErrorCodes.INTERNAL_ERROR);
-  }
+  const sendArtistError = createArtistErrorSender(log);
 
   // After the response, and a failure only logs: claim the generic middleware's slot first.
   function audit(action: string, artistId: string, req: Request, details: Record<string, unknown>, targetType = 'artist') {
@@ -233,10 +223,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
               results.push({ ...result, status: 'shared', alsoOn: outcome.alsoOn });
               continue;
             }
-            for (const festival of outcome.synced) {
-              const have = synced.get(festival.id);
-              synced.set(festival.id, have ? { ...have, setIds: [...have.setIds, ...festival.setIds] } : festival);
-            }
+            mergeSynced(synced, outcome.synced);
             // The store wrote the audit row in the pick's transaction.
             if (req.res?.locals) req.res.locals.auditWritten = true;
             results.push({ ...result, status: 'saved', artist: publicArtist(outcome.artist), festivalsUpdated: outcome.synced.length });
@@ -308,10 +295,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
               results.push({ artistId: row.id, status: 'skipped' });
               continue;
             }
-            for (const festival of outcome.synced) {
-              const have = synced.get(festival.id);
-              synced.set(festival.id, have ? { ...have, setIds: [...have.setIds, ...festival.setIds] } : festival);
-            }
+            mergeSynced(synced, outcome.synced);
             if (req.res?.locals) req.res.locals.auditWritten = true;
             updated++;
             results.push({ artistId: row.id, status: 'updated' });
@@ -379,7 +363,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
     }
     const counts = plan.report.counts;
     if (failure) {
-      const busy = failure?.code === '40P01' || failure?.code === '40001';
+      const busy = isRetryableTxError(failure);
       log.error('artist backfill failed', { runId, error: failure?.message });
       audit(AUDIT_ACTIONS.ARTIST_BACKFILL_RUN, runId, req, { runId, status: 'failed', error: String(failure?.code ?? 'INTERNAL_ERROR'), counts }, 'artist_backfill');
       return sendError(

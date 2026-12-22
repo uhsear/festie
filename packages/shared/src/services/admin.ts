@@ -88,36 +88,6 @@ export async function fetchAdminAnalytics(festivalId?: string): Promise<Analytic
   );
 }
 
-type LineupRowStatus = 'new' | 'update' | 'unchanged' | 'skipped' | 'error';
-
-interface LineupImportCounts {
-  new: number;
-  update: number;
-  unchanged: number;
-  error: number;
-}
-
-export interface LineupImportResult {
-  dryRun: boolean;
-  counts: LineupImportCounts;
-  rows: Array<{
-    line: number;
-    artist: string;
-    stageName: string | null;
-    dayLabel: string | null;
-    startTime: string | null;
-    endTime: string | null;
-    status: LineupRowStatus;
-    message?: string;
-  }>;
-  missing: Array<{ id: string; artist: string; dayLabel: string }>;
-  errors: string[];
-  warnings: string[];
-  imported: number;
-  updated: number;
-  spotifyMatched: number;
-}
-
 export { REAUTH_COPY, withReauth, type ReauthBody } from './reauth';
 
 export interface RemovalSummary {

@@ -366,6 +366,14 @@ export interface SyncedFestival {
   setIds: string[];
 }
 
+/** Adds one artist's synced festivals to a batch's, so a festival that several artists changed is refreshed once. */
+export function mergeSynced(into: Map<string, SyncedFestival>, festivals: SyncedFestival[]) {
+  for (const festival of festivals) {
+    const have = into.get(festival.id);
+    into.set(festival.id, have ? { ...have, setIds: [...have.setIds, ...festival.setIds] } : festival);
+  }
+}
+
 /** Writes festivals.lineup for several festivals in one round trip. */
 async function writeLineups(client: any, writes: Array<{ id: string; lineup: string }>) {
   if (writes.length === 0) return;

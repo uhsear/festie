@@ -100,12 +100,15 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `withTransaction` | `lib/db/connection.ts:21` | Runs fn(client) between BEGIN and COMMIT, rolls back on error without masking it, and releases the client. | `lib/db/stores/crews.ts:146` |
-| `withTransactionRetry` | `lib/db/connection.ts:51` | withTransaction retried up to 3 times on deadlock (40P01) or serialization failure (40001); fn must touch only the database. | `lib/db/stores/festivals.ts:743` |
+| `withTransactionRetry` | `lib/db/connection.ts:54` | withTransaction retried up to 3 times on deadlock (40P01) or serialization failure (40001); fn must touch only the database. | `lib/db/stores/festivals.ts:743` |
+| `isRetryableTxError` | `lib/db/connection.ts:46` | True for the two codes withTransactionRetry retries; a route answers them with 503 `Festie is busy. Try again.` | `routes/festivals.ts` |
+| `createArtistErrorSender` | `lib/helpers/artist-error.ts:8` | Returns `sendArtistError(res, error, what)`: the status, code and message every artist route sends for a failure. | `routes/manage-artists.ts` |
+| `mergeSynced` | `lib/db/stores/artists-helpers.ts:370` | Adds one artist's synced festivals to a batch, so a festival that several artists changed is refreshed once. | `lib/spotify-refresh.ts` |
 | `lockFestivalAny` | `lib/db/stores/festival-lock.ts:20` | SELECT ... FOR UPDATE on a festival row including soft-deleted ones. Global lock order is festivals by id, then artists by id. | `lib/db/stores/artists-helpers.ts:332` |
 | `festivalIdsUsingAny` | `lib/db/stores/artists-helpers.ts:318` | Lists the festivals (archived included) that list the given artists, in id order, taking no locks, so they can be locked in the right order. It is file-private. | `lib/db/stores/artists-helpers.ts:331` |
 | `createStores` | `lib/db/index.ts:40` | Wires every store factory to the pool and returns the stores object; a new store is registered here. | `lib/app-context/index.ts:138` |
 | `createUtils (mapProfileRow, parseMessageRow, toISOString, buildFestivalRecords)` | `lib/db/utils.ts:40` | Shared row mappers and the single-query festival tree (stages, days, sets) built with json_agg. | `lib/db/stores/profiles.ts:14` |
-| `parseJsonObject / serializeJson` | `lib/db/connection.ts:66` | Reads a JSON or JSONB column into an object with a fallback and a small cache, and writes one back as a string. | `lib/db/utils.ts:46` |
+| `parseJsonObject / serializeJson` | `lib/db/connection.ts:68` | Reads a JSON or JSONB column into an object with a fallback and a small cache, and writes one back as a string. | `lib/db/utils.ts:46` |
 | `createDbLatencyTracker` | `lib/db/latency.ts:10` | Records per-query latency for the pool. | `lib/app-context/index.ts:139` |
 | `buildFestivalRecords` | `lib/db/utils.ts:60` | Returns every non-deleted festival with stages, days and sets in one query. | `lib/db/stores/festivals.ts:8` |
 | `splitSqlStatements` | `lib/db/sql-split.ts:41` | Splits a migration file into statements for the runner; also exports stripSqlComments and usesConcurrently. | `lib/planner-db-pg.ts:260` |
@@ -243,7 +246,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 ## Keep a backend copy of a shared rule in sync
 
-Import the shared file by relative path when its own imports are type-only or relative (`lib/lineup.ts`, `lib/time-zone.ts`). Keep a copy only when that is not possible.
+Import the shared file by relative path when its own imports are type-only or relative (`lib/lineup.ts`, `lib/time-zone.ts`, `lib/constants.ts`). Keep a copy only when that is not possible.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|

@@ -678,26 +678,26 @@ describe('routes/admin-metrics.js', () => {
     assert.ok(res.text.includes('SELECT users'));
   });
 
-  test('GET /metrics includes client Web Vitals when samples exist', async () => {
+  test('GET /metrics, /admin/health and /admin/status count festivals and profiles without loading them', async () => {
     const { default: createAdminMetricsRoutes } = await import('../routes/admin-metrics.js');
+    const { default: createAdminStatusRoutes } = await import('../routes/admin-status.js');
     const deps = makeDeps();
-    deps.clientMetrics = { samples: 10, lcpSum: 20000, fidSum: 500, clsSum: 1.5, renderMsSum: 3000, renderCount: 10 };
-    deps.clientMetricsBuckets = {
-      lcp_under_2500: 8,
-      lcp_over_2500: 2,
-      fid_under_100: 9,
-      fid_over_100: 1,
-      render_under_500: 7,
-      render_over_500: 3,
-    };
-    const { router } = createAdminMetricsRoutes(deps);
-    const app = buildApp(router);
+    deps.stores.festivals.count = mock.fn(async () => 4321);
+    deps.stores.profiles.countAll = mock.fn(async () => ({ profiles: 8765, picks: 3 }));
+    const app = buildApp(createAdminMetricsRoutes(deps).router);
+    app.use(createAdminStatusRoutes(deps).router);
 
-    const res = await request(app).get('/metrics').expect(200);
-    assert.ok(res.text.includes('fp_client_lcp_avg_ms'));
-    assert.ok(res.text.includes('fp_client_fid_avg_ms'));
-    assert.ok(res.text.includes('fp_client_cls_avg'));
-    assert.ok(res.text.includes('fp_client_samples 10'));
+    const metrics = await request(app).get('/metrics').expect(200);
+    assert.match(metrics.text, /^fp_festivals_total 4321$/m);
+    assert.match(metrics.text, /^fp_profiles_total 8765$/m);
+    const health = await request(app).get('/admin/health').expect(200);
+    assert.equal(health.body.data.festivals, 4321);
+    assert.equal(health.body.data.profiles, 8765);
+    const status = await request(app).get('/admin/status').expect(200);
+    assert.match(status.text, /4321/);
+    assert.match(status.text, /8765/);
+    assert.equal(deps.getFestivals.mock.callCount(), 0);
+    assert.equal(deps.getProfiles.mock.callCount(), 0);
   });
 
   test('GET /internal/metrics-json returns 403 for non-localhost', async () => {
@@ -1700,7 +1700,23 @@ describe('routes/admin.js', () => {
     assert.ok(typeof res.body.data.health.uptime === 'number');
     assert.deepEqual(res.body.data.health.recent, { minutes: 15, requests: 0, serverErrors: 0 });
     assert.ok(res.body.data.recentActivity);
-    assert.ok(res.body.data.groupedActivity);
+  });
+
+  test('GET /dashboard labels each activity row and leaves out its network details', async () => {
+    const deps = makeDeps();
+    const row = {
+      id: 'a1', action: 'festival.updated', actorType: 'admin', actorId: 'user-1', targetType: 'festival', targetId: 'f1',
+      details: { name: 'Bonnaroo' }, requestId: 'req-1', status: 'success', createdAt: '2026-01-01',
+    };
+    deps.stores.auditLog.query = mock.fn(async () => ({
+      rows: [{ ...row, detailsJson: { name: 'Bonnaroo' }, ip: '203.0.113.9', userAgent: 'curl' }],
+      nextCursor: null,
+    }));
+    const { default: createAdminRoutes } = await import('../routes/admin.js');
+    const app = buildApp(createAdminRoutes(deps));
+
+    const res = await request(app).get('/dashboard').expect(200);
+    assert.deepEqual(res.body.data.recentActivity, [{ ...row, actorUsername: 'admin', targetLabel: 'Bonnaroo' }]);
   });
 
   test('GET /dashboard resolves activity usernames', async () => {
