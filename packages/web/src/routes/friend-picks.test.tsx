@@ -138,7 +138,7 @@ describe('FriendPicksView', () => {
   it('pins the add bar outside the add section so it spans the whole list', async () => {
     const { container } = renderView();
     const bar = (await screen.findByRole('button', { name: 'Add 1 to my picks' })).parentElement!;
-    expect(bar).toHaveClass('sticky', 'bottom-0');
+    expect(bar).toHaveClass('sticky', '-bottom-4');
     expect(container.querySelector('#add')!.contains(bar)).toBe(false);
   });
 
