@@ -16,6 +16,7 @@ import type {
   CrewUpdatedPayload,
   CrewMemberEventPayload,
   CrewStatusUpdatedPayload,
+  ServerToClientEvents,
 } from '../types/socket-events';
 
 const RECONNECT_FESTIVAL_RELOAD_GAP_MS = 60_000;
@@ -135,7 +136,9 @@ function createReloaders() {
 /**
  * Bridge Socket.IO festival/profile/crew events to the shared stores. One owner
  * for web and mobile; each event has one source of truth:
- *   - pick:* / note:saved / profile:* -> festivalDataStore (patch in place, else reload)
+ *   - profile:updated -> festivalDataStore (patch in place, else reload)
+ *   - profile:deleted (loaded profiles only) -> festivalDataStore profile reload
+ *   - profile:identity -> festivalDataStore profile reload and crewStore reload
  *   - crew:updated / crew:member-* -> crewStore reload; crew:status-updated patches it
  *   - festival:created -> festival picker list reload
  *   - festival:updated (current festival only) / festival:set-* -> full festival reload
@@ -191,16 +194,19 @@ export function useRealtimeStoreSync({
       if (!patched) reloadProfiles();
     };
 
-    const handlePickUpdated = (data: ProfileUpdatedPayload) => patchOrReload(data);
-    const handlePickRemoved = (_data: ProfileDeletedPayload) => reloadProfiles();
-    // note:saved carries no notes (notes are per-viewer): full reload.
-    const handleNoteSaved = (_data: ProfileUpdatedPayload) => reloadProfiles();
-    // Legacy event name kept during transition (server still emits picks:updated).
-    const handlePicksUpdated = (data: ProfileUpdatedPayload) => patchOrReload(data);
-
     const handleProfileUpdated = (data: ProfileUpdatedPayload) => patchOrReload(data);
-    const handleProfileJoined = (_data: ProfileUpdatedPayload) => reloadProfiles();
-    const handleProfileLeft = (_data: ProfileDeletedPayload) => reloadProfiles();
+    // Profiles carry the avatar, crew members the display name, so both reload.
+    const handleProfileIdentity: ServerToClientEvents['profile:identity'] = (data) => {
+      if (data?.festivalId !== useFestivalDataStore.getState().currentFestivalId) return;
+      reloadProfiles();
+      reloadCrews();
+    };
+    // Goes to the whole festival room: only a client that shows the profile re-reads, not every one.
+    const handleProfileDeleted = (data: ProfileDeletedPayload) => {
+      const { currentFestivalId, allProfiles } = useFestivalDataStore.getState();
+      if (data?.festivalId !== currentFestivalId) return;
+      if (allProfiles.some((p) => p.id === data.profileId)) reloadProfiles();
+    };
 
     const handleCrewUpdated = (data: CrewUpdatedPayload) => reloadCrews(data?.crewId ?? data?.id);
     const handleCrewMemberAdded = (data: CrewMemberEventPayload) => reloadCrews(data?.crewId);
@@ -291,13 +297,9 @@ export function useRealtimeStoreSync({
     };
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisible);
 
-    socket.on('pick:updated', handlePickUpdated);
-    socket.on('pick:removed', handlePickRemoved);
-    socket.on('note:saved', handleNoteSaved);
-    socket.on('picks:updated', handlePicksUpdated);
     socket.on('profile:updated', handleProfileUpdated);
-    socket.on('profile:joined', handleProfileJoined);
-    socket.on('profile:left', handleProfileLeft);
+    socket.on('profile:identity', handleProfileIdentity);
+    socket.on('profile:deleted', handleProfileDeleted);
     socket.on('crew:updated', handleCrewUpdated);
     socket.on('crew:member-joined', handleCrewMemberAdded);
     socket.on('crew:member-left', handleCrewMemberRemoved);
@@ -314,13 +316,9 @@ export function useRealtimeStoreSync({
     if (socket.connected) emitJoinFestival();
 
     return () => {
-      socket.off('pick:updated', handlePickUpdated);
-      socket.off('pick:removed', handlePickRemoved);
-      socket.off('note:saved', handleNoteSaved);
-      socket.off('picks:updated', handlePicksUpdated);
       socket.off('profile:updated', handleProfileUpdated);
-      socket.off('profile:joined', handleProfileJoined);
-      socket.off('profile:left', handleProfileLeft);
+      socket.off('profile:identity', handleProfileIdentity);
+      socket.off('profile:deleted', handleProfileDeleted);
       socket.off('crew:updated', handleCrewUpdated);
       socket.off('crew:member-joined', handleCrewMemberAdded);
       socket.off('crew:member-left', handleCrewMemberRemoved);

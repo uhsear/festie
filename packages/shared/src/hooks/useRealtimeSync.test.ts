@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   for (const fn of [loadFestivals, loadProfiles, selectFestival, loadCrews, selectCrew]) fn.mockResolvedValue(undefined);
   applyProfilePatch.mockReturnValue(true);
-  useFestivalDataStore.setState({ currentFestivalId: 'f1', loadFestivals, loadProfiles, selectFestival, applyProfilePatch } as never);
+  useFestivalDataStore.setState({ currentFestivalId: 'f1', allProfiles: [{ id: 'p1' }], loadFestivals, loadProfiles, selectFestival, applyProfilePatch } as never);
   useCrewStore.setState({ activeCrew: { id: 'c1' }, loadCrews, selectCrew, applyStatusUpdate } as never);
   useUIStore.setState({ setConnected, setOnlineUsers } as never);
   socket = new FakeSocket();
@@ -249,7 +249,7 @@ describe('useRealtimeStoreSync: hidden tab reconnect', () => {
 describe('useRealtimeStoreSync: event handlers', () => {
   it('patches picks in place and does not reload when the profile is loaded', () => {
     mount();
-    socket.fire('pick:updated', { profileId: 'p1', picks: { s1: 'must' }, interestsChanged: false });
+    socket.fire('profile:updated', { profileId: 'p1', picks: { s1: 'must' }, interestsChanged: false });
     expect(applyProfilePatch).toHaveBeenCalledWith({ profileId: 'p1', picks: { s1: 'must' }, interestsChanged: false });
     flush();
     expect(loadProfiles).not.toHaveBeenCalled();
@@ -276,17 +276,45 @@ describe('useRealtimeStoreSync: event handlers', () => {
     applyProfilePatch.mockReturnValue(false);
     mount();
     socket.fire('profile:updated', { profileId: 'new' });
-    socket.fire('picks:updated', { profileId: 'new' });
+    socket.fire('profile:updated', { profileId: 'newer' });
     flush();
     expect(loadProfiles).toHaveBeenCalledTimes(1);
     expect(loadProfiles).toHaveBeenCalledWith('f1');
   });
 
   it('coalesces a burst of events into one reload', () => {
+    applyProfilePatch.mockReturnValue(false);
     mount();
-    for (const e of ['pick:removed', 'note:saved', 'profile:joined', 'profile:left']) socket.fire(e, {});
+    for (const e of ['profile:updated', 'profile:identity', 'profile:deleted']) socket.fire(e, { festivalId: 'f1', profileId: 'p1' });
     flush();
     expect(loadProfiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads profiles and the open crew when a crewmate changes name or avatar', () => {
+    mount();
+    socket.fire('profile:identity', { festivalId: 'f1', profileId: 'p1', username: 'ann', name: 'Ann' });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledWith('f1');
+    expect(loadCrews).toHaveBeenCalledTimes(1);
+    expect(selectCrew).toHaveBeenCalledWith('c1');
+  });
+
+  it('re-reads profiles when a loaded profile is deleted, and not for one it never loaded', () => {
+    mount();
+    socket.fire('profile:deleted', { festivalId: 'f1', profileId: 'stranger' });
+    flush();
+    expect(loadProfiles).not.toHaveBeenCalled();
+    socket.fire('profile:deleted', { festivalId: 'f1', profileId: 'p1' });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores profile:identity and profile:deleted for another festival', () => {
+    mount();
+    for (const e of ['profile:identity', 'profile:deleted']) socket.fire(e, { festivalId: 'other', profileId: 'p1' });
+    flush();
+    expect(loadProfiles).not.toHaveBeenCalled();
+    expect(loadCrews).not.toHaveBeenCalled();
   });
 
   it('reloads the festival only when festival:updated names the current festival', () => {
@@ -443,7 +471,7 @@ describe('useRealtimeStoreSync: backfill and teardown', () => {
 
   it('removes every listener and cancels pending reloads on unmount', () => {
     const { unmount } = mount();
-    socket.fire('pick:removed', {});
+    socket.fire('profile:deleted', { festivalId: 'f1', profileId: 'p1' });
     unmount();
     expect(socket.off).toHaveBeenCalledTimes(socket.on.mock.calls.length);
     act(() => void vi.advanceTimersByTime(1000));
