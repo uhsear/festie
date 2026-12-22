@@ -670,22 +670,21 @@ export default function LineupImportScreen() {
               variant="ghost"
               icon="document-text-outline"
               onPress={() => setImportText(LINEUP_SAMPLE_CSV)}
-              style={styles.flexBtn}
+              style={styles.helperBtn}
             />
             <Button
               label="Export lineup CSV"
               variant="ghost"
               icon="share-outline"
               onPress={() => void handleExport()}
-              style={styles.flexBtn}
-            />
-            <Button
-              label="Next: match columns"
-              onPress={handleNext}
-              disabled={importText.trim().length === 0}
-              style={styles.flexBtn}
+              style={styles.helperBtn}
             />
           </View>
+          <Button
+            label="Next: match columns"
+            onPress={handleNext}
+            disabled={importText.trim().length === 0}
+          />
           <Button
             label="Check as a list of names"
             variant="secondary"
@@ -1290,6 +1289,8 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 1,
     flexBasis: 110,
   },
+  // No basis: each helper takes its label's width, so the two stack instead of wrapping a label.
+  helperBtn: { flexGrow: 1 },
   banner: {
     borderRadius: t.radii.default,
     borderWidth: 1,

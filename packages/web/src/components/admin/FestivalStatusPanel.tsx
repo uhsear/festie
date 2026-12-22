@@ -206,9 +206,13 @@ export default function FestivalStatusPanel({
           )}
           {inReview && <p className="text-xs text-text-muted">Festie usually reviews within 2 working days. We will email you.</p>}
           {inReview && isOwner && (
-            <button type="button" disabled={busy} onClick={() => void withdraw()} className={actionClass}>
-              Withdraw request
-            </button>
+            <div className="flex items-center gap-3">
+              {/* A withdraw reloads the form, which would drop unsaved edits. */}
+              <button type="button" disabled={busy || dirty} onClick={() => void withdraw()} className={actionClass}>
+                Withdraw request
+              </button>
+              {dirty && <span className="text-xs text-text-muted">Save your changes first.</span>}
+            </div>
           )}
         </div>
       )}

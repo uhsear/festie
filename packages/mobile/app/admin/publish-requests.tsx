@@ -325,7 +325,7 @@ export default function AdminPublishRequestsScreen() {
                     label="Decline"
                     loadingLabel="Declining…"
                     loading={isWorking('decline', r.festivalId)}
-                    variant="danger"
+                    variant="dangerOutline"
                     style={styles.flexBtn}
                     disabled={note.trim().length === 0 || busy}
                     onPress={() => setConfirm({ kind: 'decline', request: r })}

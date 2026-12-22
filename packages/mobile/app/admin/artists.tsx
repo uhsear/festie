@@ -25,7 +25,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import TextField from '../../components/TextField';
-import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
+import { ArtistMergePanel, ConfirmDialog, FilterChip, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -214,16 +214,14 @@ export default function AdminArtistsScreen() {
             { label: 'Unverified', active: unverifiedOnly, toggle: () => setUnverifiedOnly((v) => !v) },
           ] as const
         ).map(({ label, active, toggle }) => (
-          <AppPressable
+          <FilterChip
             key={label}
+            label={label}
+            active={active}
             onPress={toggle}
-            style={[styles.chip, active ? styles.chipActive : null]}
-            activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-          >
-            <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{label}</Text>
-          </AppPressable>
+          />
         ))}
       </View>
       {scope === 'all' && searching && !loading ? (
@@ -515,18 +513,6 @@ const useStyles = makeStyles((t) => ({
   header: { gap: t.spacing[3] },
   coverage: { ...typeStyle('body', 600), color: t.colors.text.primary },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: t.spacing[4],
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: t.colors.accent.aqua, borderColor: t.colors.accent.aqua },
-  chipText: { ...typeStyle('caption', 600), color: t.colors.text.secondary },
-  chipTextActive: { color: t.colors.text.onLightAccent },
   searchRow: {
     width: '100%',
     maxWidth: 600,

@@ -444,7 +444,7 @@ export default function AdminUsersScreen() {
                         {!isSelf ? (
                           <Button
                             label="Delete user"
-                            variant="danger"
+                            variant="dangerOutline"
                             size="sm"
                             icon="trash-outline"
                             onPress={() => requestDelete(user)}

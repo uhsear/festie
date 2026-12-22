@@ -7,10 +7,14 @@ const SCREENS = ['audit', 'analytics', 'organizations', 'reports', 'user-detail'
 const SHARED = ['NoticeBanner', 'ConfirmDialog', 'UserPicker'].map((n) => `components/admin/${n}.tsx`);
 
 describe('admin core r6', () => {
-  it.each([...SCREENS, ...SHARED])('%s uses AppPressable for the Android ripple', (file) => {
+  it.each([...SCREENS, ...SHARED])('%s uses a pressable with the Android ripple', (file) => {
     const src = read(file);
     expect(src).not.toContain('TouchableOpacity');
-    expect(src).toContain('AppPressable');
+    expect(src).toMatch(/<(AppPressable|FilterChip)\b/);
+  });
+  it('the shared chip has the Android ripple too', () => {
+    expect(read('components/admin/FilterChip.tsx')).toContain('<PressableScale');
+    expect(read('components/PressableScale.tsx')).toContain('android_ripple=');
   });
   it('the icon-only hits use a borderless ripple', () => {
     expect(read('components/admin/NoticeBanner.tsx')).toContain('borderless');
@@ -43,7 +47,8 @@ describe('admin core r6', () => {
     expect(src).toContain('Search organizations');
     expect(src).toContain('accessibilityRole="radio"');
     expect(src).toContain('accessibilityState={{ checked: kind === k.value }}');
-    expect(src).toMatch(/chipActive: \{[^}]*backgroundColor: t\.colors\.ring\.aqua/);
+    expect(src).toContain('<FilterChip');
+    expect(read('components/admin/FilterChip.tsx')).toMatch(/chipActive: \{[^}]*backgroundColor: t\.colors\.ring\.aqua/);
   });
   it('audit hides raw JSON, wraps the scope row and scrolls to the entries heading', () => {
     const src = read('app/admin/audit.tsx');

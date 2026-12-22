@@ -18,6 +18,7 @@ import {
   mergeLineupPaste,
   parseLineupJson,
   parseLineupText,
+  setFromLineupEntry,
 } from '@festie/shared/utils';
 import type { LineupDraft } from '@festie/shared/utils';
 import type { Artist, LineupEntry } from '@festie/shared/types';
@@ -367,15 +368,8 @@ export default function AnnouncedNames<D extends FormDay>({
     if (copyFor === null) return;
     const entry = lineup[copyFor]!;
     const dayIndex = Number(copyDay);
-    const set: FormSet = {
-      id: `set-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      artist: joinNames(entry, sep),
-      stageId: copyStage,
-      startTime: '',
-      endTime: '',
-      artists: entry.artists.map((a) => ({ ...a })),
-      ...(entry.displayName ? { displayName: entry.displayName } : {}),
-    };
+    const id = `set-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const set: FormSet = setFromLineupEntry(entry, id, copyStage, sep);
     onChange(lineup, days.map((d, i) => (i === dayIndex ? { ...d, sets: [set, ...(d.sets ?? [])] } : d)));
     setUnsaved(true);
     setCopyFor(null);

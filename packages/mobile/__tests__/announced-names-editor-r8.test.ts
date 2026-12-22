@@ -16,6 +16,10 @@ describe('announced names editor (R4-291, R6-244)', () => {
     expect(edit).toContain('saveEditBackup(backupStorage, editingId, form)');
   });
 
+  it('the save body carries a set poster name only when it is set, because null clears the stored one', () => {
+    expect(edit).toContain('...(s.displayName ? { displayName: s.displayName } : {})');
+  });
+
   it('the loaded lineup goes into the form as the server returned it', () => {
     expect(edit).toContain('...(Array.isArray(full.lineup) ? { lineup: full.lineup } : {})');
   });
