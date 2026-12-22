@@ -76,6 +76,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'pages.ts GET /delete-account': 'Static page; deletion instructions that must be readable without signing in.',
   'pages.ts GET /security-whitepaper': 'Static page.',
   'pages.ts GET /discord/signin': 'Entry link in the Discord server, for a signed-out visitor; only redirects to the start route, which does the checks.',
+  'pages.ts GET /festival/:id': 'Link in the meeting-point text message; only redirects to the SPA festival selector.',
   'pages.ts GET /{*splat}': 'SPA shell fallback; the API routes do the auth.',
   'ratings.ts GET /festival/:festivalId/all': 'Per-set counts and averages only; no user ids or notes.',
   'share.ts GET /u/:username/og.png': SHARE,

@@ -24,6 +24,8 @@ export const NAVIGATE_FALLBACK_DENYLIST = [
   // which means the token never reaches the server and the flow breaks.
   /^\/reset(\/|-password)/,
   /^\/join\//,
+  // The texted festival link, which the server redirects. The trailing slash leaves /festival-mode to the SPA.
+  /^\/festival\//,
   // Server-rendered share pages and calendar feeds (/s/<token>, /s/u/<username>, /f/<slug>, /cal/<token>.ics).
   /^\/s\//,
   /^\/f\//,
