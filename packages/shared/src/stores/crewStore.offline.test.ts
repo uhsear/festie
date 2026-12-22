@@ -637,4 +637,34 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       expect(useCrewStore.getState().packingItems).toHaveLength(0);
     });
   });
+
+  // ── Packing PUTs are partial, so each one must reach the server, in order ──
+  describe('offline packing edits of one item', () => {
+    const claim = { claimed: true, broughtBy: 'u1' };
+    const packed = { packed: true };
+    const release = { claimed: false, broughtBy: null };
+    const rename = { label: 'Big tent' };
+
+    it.each([
+      ['claim then packed', [claim, packed]],
+      ['rename then claim', [rename, claim]],
+      ['claim, packed, then release', [claim, packed, release]],
+    ])('%s: queues every patch and replays them in order', async (_name, patches) => {
+      useUIStore.setState({ offlineMode: true });
+      for (const patch of patches) await useCrewStore.getState().updatePackingItem('crew-1', 'p1', patch);
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+      const q = readQueue();
+      expect(q.map((m) => m.body)).toEqual(patches);
+      expect(new Set(q.map((m) => m.clientId)).size).toBe(patches.length);
+
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValue(envelope({ item: { id: 'p1' } }));
+      await drainQueue();
+
+      const sent = fetchSpy.mock.calls.map(([url, init]) => [init.method, String(url), JSON.parse(init.body)]);
+      expect(sent).toEqual(patches.map((p) => ['PUT', expect.stringMatching(/\/crews\/crew-1\/packing\/p1$/), p]));
+      expect(readQueue()).toHaveLength(0);
+    });
+  });
 });
