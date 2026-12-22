@@ -23,7 +23,7 @@ describe('app/f/[slug] festival link route', () => {
     expect(src).toContain('Open on web');
   });
   it('gives every dead-end state a way to the schedule, and drops the view after a failed switch', () => {
-    expect(src.match(/router\.replace\('\/\(tabs\)'\)/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(src.match(/router\.dismissTo\('\/\(tabs\)'\)/g)?.length).toBeGreaterThanOrEqual(2);
     expect(src).toContain('switched ? scheduleViewForLink(view) : undefined');
     expect(src).toContain("Couldn&apos;t load festivals");
   });
