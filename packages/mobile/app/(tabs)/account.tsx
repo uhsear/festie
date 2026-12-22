@@ -484,7 +484,7 @@ function AccountScreen() {
         <AccountIdentityCard />
 
         {offlineMode ? (
-          <View style={styles.offlineNote} accessible accessibilityRole="status" accessibilityLiveRegion="polite">
+          <View style={styles.offlineNote} accessible accessibilityLiveRegion="polite">
             <Ionicons name="cloud-offline-outline" size={t.iconSize.compact} color={t.colors.accent.amber} />
             <Text style={styles.offlineNoteText}>{ACCOUNT_COPY.offlineNote}</Text>
           </View>
