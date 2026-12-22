@@ -42,6 +42,9 @@ describe('Now & Next strip concurrent live sets', () => {
     expect(src).toContain('`+${current.length - 1} more live`');
     expect(src).toContain('testID="now-next-more"');
   });
+  it('passes empty picks, not none, so it never reads the whole lineup', () => {
+    expect(src).toContain('selectNowNext({ sets, days, picks: picks ?? {}, nowMs, timeZone, upcomingLimit: 1 })');
+  });
   it('announces the count in the accessibility label', () => {
     expect(src).toContain("${moreLabel ? ` ${moreLabel}.` : ''} Open Now & Next.");
   });

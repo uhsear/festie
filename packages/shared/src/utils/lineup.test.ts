@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Festival, FestivalDay, FestivalSet, LineupEntry, Stage } from '../types/domain';
 import { coverLineup } from './lineupCover';
 import {
-  announcedActsLine,
   buildAnnouncedLineupModel,
   lineupIsOver,
   groupLineupAlphabetically,
@@ -324,18 +323,6 @@ describe('dayTimesNotOut', () => {
     expect(dayTimesNotOut(festival, days, untimed, BEFORE)).toBe(true);
     expect(dayTimesNotOut(festival, days, timed, BEFORE)).toBe(false);
     expect(dayTimesNotOut(festival, days, untimed, AFTER)).toBe(false);
-  });
-});
-
-describe('announcedActsLine', () => {
-  it('counts announced acts and skips cancelled ones', () => {
-    expect(announcedActsLine([{ status: 'announced' }, { status: 'announced' }, { status: 'cancelled' }])).toBe(
-      '2 announced acts. Edit them on the web.',
-    );
-    expect(announcedActsLine([{ status: 'announced' }])).toBe('1 announced act. Edit them on the web.');
-    expect(announcedActsLine([{ status: 'cancelled' }])).toBeNull();
-    expect(announcedActsLine([])).toBeNull();
-    expect(announcedActsLine(undefined)).toBeNull();
   });
 });
 

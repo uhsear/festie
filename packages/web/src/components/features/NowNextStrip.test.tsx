@@ -87,6 +87,8 @@ describe('NowNextStrip', () => {
     expect(
       screen.getByRole('button', { name: 'Now playing: Beta at Main Stage, 10m left. +2 more live. Open Now and Next.' }),
     ).toBeInTheDocument();
+    // The count drops to its own line before it cuts the stage name.
+    expect(screen.getByTestId('now-next-more').parentElement).toHaveClass('flex-wrap');
   });
 
   it('shows no count when only one pick is live', () => {

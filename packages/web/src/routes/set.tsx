@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { locateSet } from '@festie/shared/services';
+import { ensureSetFestivalLoaded } from '@festie/shared/services/setFestival';
 import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { classifySetLinkError, pickDefaultFestival } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
@@ -57,13 +57,7 @@ export default function SetDeepLink() {
         }
         let set = useFestivalStore.getState().sets.find((s) => s.id === setId);
         if (!set) {
-          const { festivalId } = await locateSet(setId);
-          // currentFestivalId is set before the festival arrives, so only a loaded festival can be skipped.
-          const st = useFestivalStore.getState();
-          const alreadyLoaded = st.currentFestival?.id === festivalId && st.days.length > 0 && !st.isLoading;
-          if (festivalId && !alreadyLoaded) {
-            await shareSelect(st.selectFestival, festivalId);
-          }
+          await ensureSetFestivalLoaded(setId, (id) => shareSelect(store.selectFestival, id));
           set = useFestivalStore.getState().sets.find((s) => s.id === setId);
         }
         found = Boolean(set);
@@ -90,7 +84,7 @@ export default function SetDeepLink() {
     const offline = failure === 'offline';
     const copy = SET_SHEET_COPY.setLink[failure];
     return (
-      <div ref={alertRef} tabIndex={-1} role="alert" className="outline-none">
+      <div ref={alertRef} tabIndex={-1} role="alert" data-focus-sink>
         <EmptyState
           illustration={offline ? 'offline' : 'loadError'}
           headingLevel={1}

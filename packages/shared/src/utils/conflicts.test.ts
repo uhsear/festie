@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
-import { clashBadgeBySetId, detectConflicts, getConflictingSetIds, hasConflict, isHardConflict } from './conflicts';
+import { clashBadgeBySetId, clashingSets, detectConflicts, getConflictingSetIds, hasConflict, isHardConflict } from './conflicts';
 import type { FestivalSet, Priority } from '../types/domain';
 
 function makeSet(overrides: Partial<FestivalSet> & { id: string }): FestivalSet {
@@ -145,6 +145,25 @@ describe('getConflictingSetIds', () => {
     const ids = getConflictingSetIds(sets, getMyPick);
     expect(ids.has('s1')).toBe(true);
     expect(ids.has('s2')).toBe(true);
+  });
+});
+
+describe('clashingSets', () => {
+  const sets = [
+    makeSet({ id: 's1', startTime: '14:00', endTime: '15:00' }),
+    makeSet({ id: 's2', startTime: '14:30', endTime: '16:00' }),
+    makeSet({ id: 's3', startTime: '15:30', endTime: '17:00' }),
+  ];
+  const picks: Record<string, Priority> = { s1: 'must', s2: 'maybe', s3: 'want-to-see' };
+
+  it('returns the other side of each clash, whichever side the set is on', () => {
+    expect(clashingSets(sets, picks, 's2').map((s) => s.id)).toEqual(['s1', 's3']);
+    expect(clashingSets(sets, picks, 's1').map((s) => s.id)).toEqual(['s2']);
+  });
+
+  it('returns nothing for an unpicked set or without picks', () => {
+    expect(clashingSets(sets, { s1: 'must', s3: 'must' }, 's2')).toEqual([]);
+    expect(clashingSets(sets, null, 's2')).toEqual([]);
   });
 });
 

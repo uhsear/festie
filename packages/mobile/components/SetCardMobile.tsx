@@ -332,7 +332,7 @@ function SetCardMobileImpl({
   const timeLabel = formatSetTimeRange(set) || COPY.tba.time;
   const lateNight = isAfterMidnight(set, days);
 
-  // R19: live state drives the aqua border AND the coral "now" progress bar.
+  // R19: live state drives the green border AND the green "now" progress bar.
   const isLive = setStatus.status === 'live';
   // Spell out how far through a live set we are so the body's accessible name
   // carries the same "now" context the visual progress bar does for sighted users.
@@ -500,10 +500,10 @@ function SetCardMobileImpl({
         </View>
       ) : null}
 
-      {/* Live "now" progress — a thin coral fill that tracks how far through the
+      {/* Live "now" progress — a thin green fill that tracks how far through the
           currently-playing set we are (setStatus.progress, 60s tick). Mirrors a
           media scrubber so the card reads as "happening right now" at a glance,
-          beyond the static aqua border. Only mounts while the set is live. */}
+          beyond the static green border. Only mounts while the set is live. */}
       {isLive ? <LiveProgressBar progress={setStatus.progress} /> : null}
     </View>
   );
@@ -511,8 +511,7 @@ function SetCardMobileImpl({
 
 /**
  * Thin live-progress bar for a currently-playing set. The fill scales (scaleX from the left edge, no relayout)  to
- * the new fraction on each status tick (Reduce Motion jumps instantly). Coral
- * is the deliberate "now" exception already used by the live badge + NOW line.
+ * the new fraction on each status tick (Reduce Motion jumps instantly).
  */
 function LiveProgressBar({ progress }: { progress: number }) {
   const styles = useStyles();
@@ -678,13 +677,13 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'baseline',
     gap: t.spacing[2],
   },
-  // R19: Live state — static 1.5px aqua border. Mobile: static border
+  // R19: Live state — static 1.5px green border. Mobile: static border
   // (no conic-gradient in RN without deps).
   cardLive: {
     borderWidth: 1.5,
-    borderColor: t.colors.accent.aqua,
+    borderColor: t.colors.live.fill,
   },
-  // Live progress scrubber: a recessed track with a coral fill, full content
+  // Live progress scrubber: a recessed track with a green fill, full content
   // width, docked under the footer. radii.pill keeps both ends rounded.
   progressTrack: {
     height: 3,
@@ -698,7 +697,7 @@ const useStyles = makeStyles((t) => ({
     width: '100%',
     transformOrigin: 'left',
     borderRadius: t.radii.pill,
-    backgroundColor: t.colors.accent.coral,
+    backgroundColor: t.colors.live.fill,
   },
   bodyTop: {
     alignSelf: 'stretch',

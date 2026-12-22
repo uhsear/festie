@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-// The backend does not depend on @festie/shared, so setMinuteRange is mirrored in
-// lib/time-zone.ts. The parity test below imports the shared copy by relative path.
+// lib/time-zone.ts re-exports the shared festival-day helpers and wraps the shared zonedWallTimeToMs.
+// The tests below that compare the two import the shared file by relative path.
 import { register } from 'tsx/cjs/api';
 
 import { formatClock12, festivalStartMinutes, setMinuteRange, zonedWallTimeToMs } from '../lib/time-zone.js';
@@ -48,6 +48,16 @@ describe('time-zone: setMinuteRange', () => {
 });
 
 describe('time-zone: zonedWallTimeToMs', () => {
+  it('returns NaN, never throws, for an unknown zone or a NaN part', () => {
+    assert.ok(Number.isNaN(zonedWallTimeToMs(2026, 6, 15, 12, 0, 'Not/AZone')));
+    assert.ok(Number.isNaN(zonedWallTimeToMs(NaN, 6, 15, 12, 0, 'UTC')));
+    assert.ok(Number.isNaN(zonedWallTimeToMs(2026, 6, 15, NaN, 0, 'UTC')));
+  });
+
+  it('rolls a day past the end of the month, as callers that pass day + 1 need', () => {
+    assert.equal(zonedWallTimeToMs(2026, 12, 32, 6, 0, 'UTC'), Date.UTC(2027, 0, 1, 6, 0));
+  });
+
   it('matches the shared zonedWallTimeToMs, including DST transitions', () => {
     const zones = ['America/New_York', 'America/Los_Angeles', 'Europe/London', 'Asia/Kolkata', 'UTC'];
     const dates = ['2026-03-08', '2026-03-29', '2026-06-15', '2026-11-01', '2026-10-25'];

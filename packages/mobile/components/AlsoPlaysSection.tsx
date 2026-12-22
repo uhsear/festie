@@ -64,7 +64,7 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
               accessibilityLabel={`${COPY.alsoPlays.row(slot.when)}${stage ? `, ${stage}` : ''}. Open this set.`}
             >
               <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {COPY.alsoPlays.row(slot.when)}
+                {slot.when}
               </Text>
               {stage ? (
                 <Text style={styles.stage} maxFontSizeMultiplier={MAX_FONT_SCALE}>

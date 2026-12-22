@@ -36,7 +36,7 @@ describe('device sweep 3', () => {
       'components/PlanQRScan.tsx',
       'app/festival-mode.tsx',
       'app/grid.tsx',
-      'hooks/useNowNext.ts',
+      'components/NowNextStrip.tsx',
       'components/CaughtNowCard.tsx',
     ]) {
       const src = read(file);
