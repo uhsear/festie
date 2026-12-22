@@ -401,7 +401,7 @@ function SectionRail({ sections, onBeforeJump }: { sections: readonly RailSectio
       <nav aria-label="Account sections" className="hidden lg:block sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
         {list}
       </nav>
-      <details className="lg:hidden rounded-xl border border-border-light bg-bg-card">
+      <details className="mb-4 lg:hidden rounded-xl border border-border-light bg-bg-card">
         <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-text-secondary">
           {ACCOUNT_COPY.railJump}
         </summary>

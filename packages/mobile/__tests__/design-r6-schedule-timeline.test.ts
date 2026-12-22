@@ -19,6 +19,13 @@ describe('design r6 schedule and grid (source-level guards)', () => {
     expect(read('app/(tabs)/index.tsx')).not.toContain("'this day'");
   });
 
+  it('Timeline refresh sits in the status row at every width, so the header keeps its room for the festival title', () => {
+    const controls = read('components/schedule/ScheduleControls.tsx');
+    expect(controls).toContain('{timeline ? (');
+    expect(controls).not.toContain('width < 400');
+    expect(read('components/schedule/ScheduleHeaderActions.tsx')).not.toContain('refreshSchedule');
+  });
+
   it('R6-4/5: the grid hints at off-screen stages and filters them in place', () => {
     const src = read('app/grid.tsx');
     expect(src).toContain('<EndFade visible=');

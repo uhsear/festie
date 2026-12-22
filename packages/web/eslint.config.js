@@ -85,7 +85,6 @@ const PRIMITIVE_ALLOWLIST = [
   'src/components/features/ArtistSheetHost.tsx',
   'src/components/features/CrewSuggestionStrip.tsx',
   'src/components/features/FestivalModeToggle.tsx',
-  'src/components/features/OfflineReadinessCard.tsx',
   'src/components/features/RatingButtons.tsx',
   'src/components/layout/ScheduleViewSwitcher.tsx',
   'src/components/layout/SubHeader.tsx',

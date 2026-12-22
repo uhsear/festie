@@ -253,7 +253,7 @@ export default function CrewPlanTab({
       </AppPressable>
 
       <View style={styles.sectionLabelRow} onLayout={(e) => { planSectionY.current.polls = e.nativeEvent.layout.y; }}>
-        <SectionLabel>Polls</SectionLabel>
+        <SectionLabel style={styles.sectionLabelFlush}>Polls</SectionLabel>
         {openPollCount > 0 ? (
           <View
             style={styles.countBadge}
@@ -270,7 +270,7 @@ export default function CrewPlanTab({
           Plan (moved out of the mid-festival "Find" cluster). The count
           pills give an at-a-glance "what's outstanding" without expanding. */}
       <View style={styles.sectionLabelRow} onLayout={(e) => { planSectionY.current.packing = e.nativeEvent.layout.y; }}>
-        <SectionLabel>Packing</SectionLabel>
+        <SectionLabel style={styles.sectionLabelFlush}>Packing</SectionLabel>
         {packingDone ? (
           <View style={styles.donePill} accessible accessibilityLabel="All packing items claimed">
             <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
@@ -289,7 +289,7 @@ export default function CrewPlanTab({
       <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner && !readOnly} onFormShown={(y) => scrollToForm('packing', y)} />
 
       <View style={styles.sectionLabelRow} onLayout={(e) => { planSectionY.current.rides = e.nativeEvent.layout.y; }}>
-        <SectionLabel>Rides</SectionLabel>
+        <SectionLabel style={styles.sectionLabelFlush}>Rides</SectionLabel>
         {rideCount > 0 ? (
           <View
             style={styles.countBadge}

@@ -68,5 +68,5 @@ const useStyles = makeStyles((t) => ({
   face: { width: 80, alignItems: 'center', gap: t.spacing[1] },
   name: { ...typeStyle('caption', 600), color: t.colors.text.primary, textAlign: 'center' },
   caption: { ...typeStyle('caption'), color: t.colors.text.secondary, textAlign: 'center' },
-  sos: { color: t.colors.text.danger, fontWeight: '700' },
+  sos: { ...typeStyle('caption', 700), color: t.colors.text.danger },
 }));
