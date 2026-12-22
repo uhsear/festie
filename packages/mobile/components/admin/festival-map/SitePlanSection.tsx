@@ -54,6 +54,8 @@ export default function SitePlanSection({
 }: SitePlanSectionProps) {
   const styles = useStyles();
   const t = useTokens();
+  // Waiting corners block Save, so the way back to their Cancel button stays open without a valid link.
+  const startBlocked = !isHttpsUrl(siteplanUrl) && draftCorners.length === 0;
   return (
     <>
       <SectionLabel>Site plan overlay</SectionLabel>
@@ -133,8 +135,8 @@ export default function SitePlanSection({
         ) : (
           <AppPressable
             onPress={startSiteplanCorners}
-            disabled={!isHttpsUrl(siteplanUrl)}
-            style={[styles.armBtn, styles.zoneStartBtn, !isHttpsUrl(siteplanUrl) ? styles.btnDisabled : null]}
+            disabled={startBlocked}
+            style={[styles.armBtn, styles.zoneStartBtn, startBlocked ? styles.btnDisabled : null]}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel={committedSiteplan ? 'Re-place site-plan corners' : 'Set site-plan corners'}

@@ -14,6 +14,7 @@ import {
   setZoneLabel as renameZone,
   parseLatLng,
   LAT_LNG_ERROR,
+  mapSaveBlocker,
   stageCoordFromTap,
   humanizeAmenityType,
   buildZoneFeature,
@@ -90,6 +91,8 @@ const MAX_SITEPLAN_BYTES = 10 * 1024 * 1024;
 
 interface FestivalMapEditorProps {
   festivalId: string;
+  /** The map was saved, so any copy of the festival the parent holds is old. */
+  onSaved?: () => void;
   /** Back to the festival list/edit view. */
   onClose: () => void;
   /** Leave the map for the festival editor (shown when the festival has no stages). */
@@ -98,7 +101,7 @@ interface FestivalMapEditorProps {
   scope?: 'admin' | 'manage';
 }
 
-export default function FestivalMapEditor({ festivalId, onClose, onEditFestival, scope = 'admin' }: FestivalMapEditorProps) {
+export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEditFestival, scope = 'admin' }: FestivalMapEditorProps) {
   const { toast, toastError } = useToast();
 
   const [name, setName] = useState('');
@@ -147,11 +150,11 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   const [basemapUrl, setBasemapUrl] = useState('');
   const [basemapCredit, setBasemapCredit] = useState('');
   const isPlacingSiteplan = armed?.kind === 'siteplan';
-  // Snapshot of what was loaded or last saved; the editor is dirty when it differs.
+  // Snapshot of what was loaded or last saved; the editor is dirty when it differs, or when started work is not applied.
   const [snapshot, setSnapshot] = useState<string | null>(null);
+  const saveBlocker = mapSaveBlocker({ draftVertices, draftCorners, venueText, stageText });
   const dirty =
-    snapshot !== null &&
-    (JSON.stringify({ stages, mapConfig }) !== snapshot || venueDirty || draftVertices.length > 0 || draftCorners.length > 0);
+    snapshot !== null && (JSON.stringify({ stages, mapConfig }) !== snapshot || venueDirty || saveBlocker !== null);
   const { confirmLeave, guardDialog } = useUnsavedChangesGuard(dirty);
 
   const load = useCallback(async () => {
@@ -380,10 +383,8 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
     if (sp) editMapConfig((prev) => setSiteplan(prev, sp));
     return !!sp;
   };
-  const startSiteplanCorners = () => {
-    setDraftCorners([]);
-    setArmed({ kind: 'siteplan' });
-  };
+  // Resumes corners that wait since another tool took over the map.
+  const startSiteplanCorners = () => setArmed({ kind: 'siteplan' });
   const undoCorner = () => setDraftCorners((prev) => prev.slice(0, -1));
   const cancelSiteplanCorners = () => {
     setDraftCorners([]);
@@ -447,8 +448,8 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
 
   const handleSave = async () => {
     if (!detail || basemapInvalid) return;
-    if (draftVertices.length > 0) {
-      toast('Finish or cancel the zone you are drawing, then save the map.', 'error');
+    if (saveBlocker) {
+      toast(saveBlocker, 'error');
       return;
     }
     const payload: Record<string, unknown> = {
@@ -476,10 +477,9 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
       toast('Festival map saved', 'success');
       setSnapshot(JSON.stringify({ stages, mapConfig }));
       setVenueDirty(false);
-      setDraftVertices([]);
-      setDraftCorners([]);
       setArmed(null);
       setJustSaved(true);
+      onSaved?.();
       // Stay on the map. A fresh updatedAt keeps the next save from failing the stale-version check.
       try {
         setDetail(await api.get<FestivalDetail>(`/${scope}/festivals/${festivalId}`));
@@ -742,7 +742,8 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         onApplyCoordinate={handleMapClick}
       />
 
-      <div className="sticky bottom-0 z-10 flex gap-2 justify-end border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
+      {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. */}
+      <div className="sticky -bottom-4 z-10 flex gap-2 justify-end border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
         {justSaved && !dirty && (
           <p role="status" className="mr-auto self-center text-sm text-text-secondary">
             Saved

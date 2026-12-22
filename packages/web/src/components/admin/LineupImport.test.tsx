@@ -94,8 +94,8 @@ beforeEach(() => {
   });
 });
 
-async function pasteSampleAndCheck() {
-  render(<LineupImport festivalId="f1" festivalName="Fest" />);
+async function pasteSampleAndCheck(props: Partial<React.ComponentProps<typeof LineupImport>> = {}) {
+  render(<LineupImport festivalId="f1" festivalName="Fest" {...props} />);
   fireEvent.change(screen.getByLabelText(/paste cells from google sheets/i), { target: { value: LINEUP_SAMPLE_CSV } });
   await userEvent.click(screen.getByRole('button', { name: 'Next: match columns' }));
   await userEvent.click(screen.getByRole('button', { name: 'Check rows' }));
@@ -253,6 +253,35 @@ describe('LineupImport', () => {
     expect(screen.getByText(/Skipped 2 rows that name another day/)).toBeInTheDocument();
     expect(screen.queryByText(/Spotify linked/)).toBeNull();
     expect(screen.getByText('Row 7: link dropped')).toBeInTheDocument();
+  });
+
+  it('reports a committed import and an undo to its parent, before Done is pressed', async () => {
+    const onSaved = vi.fn();
+    const p = plan([planRow()], { new: 3 });
+    api.preview.mockResolvedValue(p);
+    api.history.mockResolvedValue({
+      festivalName: 'Fest',
+      imports: [
+        { id: 'imp-9', createdAt: '2026-11-01T10:00:00Z', createdBy: 'asir', counts: { created: 3, updated: 0, newStages: 0, newDays: 0 }, undoneAt: null, canUndo: true },
+      ],
+    });
+    api.commit.mockResolvedValueOnce({ committed: false, plan: p });
+    api.commit.mockResolvedValueOnce({
+      committed: true,
+      plan: p,
+      result: { importId: 'i1', created: 3, updated: 0, unchanged: 0, skipped: 0, newStages: 0, newDays: 0, spotifyMatched: 0, rows: [], warnings: [] },
+    });
+    api.undo.mockResolvedValue({ removed: 3, restored: 0, removedStages: 0, removedDays: 0, kept: [] });
+    await pasteSampleAndCheck({ onSaved });
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(onSaved).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    await userEvent.click(await screen.findByRole('button', { name: /^Undo import from / }));
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Undo import' })).at(-1)!);
+    expect(onSaved).toHaveBeenCalledTimes(2);
   });
 
   it('undoes the newest import from history', async () => {

@@ -8,6 +8,7 @@ import AdminFestivals from './AdminFestivals';
 
 const toast = vi.fn();
 const setSearch = vi.fn();
+const askPassword = vi.fn();
 let search: Record<string, string> = {};
 const routes: string[] = [];
 
@@ -24,7 +25,7 @@ vi.mock('../../lib/toastContext', () => ({
   useToast: () => ({ toast, toastError: vi.fn() }),
 }));
 vi.mock('../../hooks/useReauthPrompt', () => ({
-  useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }),
+  useReauthPrompt: () => ({ askPassword, reauthDialog: null }),
 }));
 vi.mock('../../hooks/useUnsavedChangesGuard', () => ({
   useUnsavedChangesGuard: () => ({ confirmLeave: (fn: () => void) => fn(), guardDialog: null }),
@@ -208,6 +209,48 @@ describe('AdminFestivals in organizer mode', () => {
     await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(2));
     expect(mockPut.mock.calls[1]![0]).toBe('/manage/festivals/f1');
     expect(mockPut.mock.calls[1]![1]).toMatchObject({ confirmRemovals: true });
+  });
+
+  it('backs up the edits and offers a reload when someone else saved before Remove and save', async () => {
+    mockPut.mockRejectedValueOnce(
+      new ApiClientError('removes sets', 409, 'CONFIRM_REMOVALS', undefined, undefined, {
+        removal: { days: 0, sets: 3, picks: 12, ratings: 0 },
+      }),
+    );
+    mockPut.mockRejectedValueOnce(
+      new ApiClientError('changed', 409, 'FESTIVAL_CHANGED', undefined, undefined, {
+        updatedBy: 'Sam at Venue A',
+        updatedAt: '2026-10-02T15:30:00.000Z',
+      }),
+    );
+    // Verified: the confirmed removal must not ask for the head count again.
+    render([org({ verified: true })]);
+    await userEvent.click(await screen.findByRole('button', { name: 'fill form' }));
+    await userEvent.click(screen.getByRole('button', { name: 'save form' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove and save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sam at Venue A saved this festival');
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(screen.queryByText('Remove sets with picks?')).not.toBeInTheDocument();
+    expect(JSON.stringify({ ...window.localStorage })).toContain('Typed name');
+    expect(mockPut).toHaveBeenCalledTimes(2);
+    expect(mockPut.mock.calls[1]![1]).toMatchObject({ confirmRemovals: true });
+    expect(mockPut.mock.calls[1]![1]).not.toHaveProperty('dryRun');
+  });
+
+  it('keeps the removal dialog open when the password prompt is cancelled', async () => {
+    mockPut.mockRejectedValueOnce(
+      new ApiClientError('removes sets', 409, 'CONFIRM_REMOVALS', undefined, undefined, {
+        removal: { days: 0, sets: 3, picks: 12, ratings: 0 },
+      }),
+    );
+    mockPut.mockRejectedValueOnce(new ApiClientError('password', 403, 'REAUTH_REQUIRED'));
+    askPassword.mockResolvedValueOnce(null);
+    render([org()]);
+    await userEvent.click(await screen.findByRole('button', { name: 'save form' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove and save' }));
+    await waitFor(() => expect(askPassword).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove and save' })).toBeEnabled());
+    expect(toast).not.toHaveBeenCalled();
   });
 
   describe('a verified organization', () => {

@@ -36,10 +36,12 @@ describe('admin festival screens, design sweep r6', () => {
     expect(src).toContain('MAP_SAVED_REFRESH_FAILED_MESSAGE');
   });
 
-  it('blocks map Save on half-placed corners and unapplied coordinates', () => {
-    const src = read('app/admin/festival-map.tsx');
-    expect(src).toContain('UNFINISHED_SITEPLAN_MESSAGE');
-    expect(src).toContain('PENDING_COORDINATES_MESSAGE');
+  // The rule itself is tested in shared (adminFestivalTools.test.ts); this pins that Save asks it before the request.
+  it('blocks map Save on unapplied corners and coordinates', () => {
+    const src = readOne('app/admin/festival-map.tsx');
+    expect(src).toMatch(
+      /const blocker = mapSaveBlocker\(\{ draftVertices, draftCorners, venueText, stageText \}\);\s+setFormError\(blocker\);\s+if \(blocker\) return;[\s\S]*await api\.put/,
+    );
   });
 
   it('keeps the reject dialog open on failure so the note survives', () => {

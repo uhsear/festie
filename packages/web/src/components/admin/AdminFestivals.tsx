@@ -134,8 +134,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const [saving, setSaving] = useState(false);
   // The save response is the only place the server reports a weak venue match; it is not stored.
   const [venueGuessedFor, setVenueGuessedFor] = useState<string | null>(null);
-  // Bumped by Discard to remount the form: SetEditor keeps artist-name drafts in local state.
-  const [discardCount, setDiscardCount] = useState(0);
+  // Bumped when Discard or Restore replaces the form data, to remount the form: SetEditor keeps artist-name drafts in local state.
+  const [formMount, setFormMount] = useState(0);
   const [initialExpandedDays, setInitialExpandedDays] = useState<Set<string>>(new Set());
   // The box keeps what was typed (the URL value is trimmed); the URL follows after a pause.
   const [searchQuery, setSearchQuery] = useState(q ?? '');
@@ -152,7 +152,6 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null);
   // A verified organization confirms the head count before a save tells people their picks changed (plan-v3 6.2).
   const [pendingAlert, setPendingAlert] = useState<{ text: string } | null>(null);
-  const [removalBusy, setRemovalBusy] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [archiveBusy, setArchiveBusy] = useState(false);
@@ -266,7 +265,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   // Seeds the form from the saved festival once. A background refetch never overwrites edits.
   // Every day gets an id (the list endpoint omits them) and each day's sets sort by stage, then start time.
   useEffect(() => {
-    if (!festivalId || !editing || seededId === festivalId || !detail.data || detail.isFetching) return;
+    if (!festivalId || !editing || seededId === festivalId || !detail.data || detail.isFetching || detail.isError) return;
     const {
       checklist,
       publishedAt,
@@ -310,7 +309,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       setBanner({ kind: 'restore', text: `Your edits${when} were kept on this device when someone else saved first.` });
     }
     setSeededId(festivalId);
-  }, [festivalId, editing, seededId, detail.data, detail.isFetching, organizer]);
+  }, [festivalId, editing, seededId, detail.data, detail.isFetching, detail.isError, organizer]);
 
   // Refreshes every admin read, then seeds the form again from the saved festival.
   const reloadEditor = async () => {
@@ -354,8 +353,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
 
   const handleSave = () => save();
 
-  // `confirmed` is a verified organization's yes to the head count of the people the save would alert.
-  const save = async (confirmed = false) => {
+  // `alertConfirmed` is a verified organization's yes to the head count of the people the save would alert.
+  // `confirmRemovals` is the yes to removing sets with picks; it never asks for the head count as well.
+  const save = async ({ alertConfirmed = false, confirmRemovals = false } = {}) => {
     if (!formData.name || !formData.location) {
       toast('Name and location are required.', 'error');
       return;
@@ -374,7 +374,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     setBanner(null);
     try {
       if (festivalId) {
-        if (verifiedMember && notifyPickers && !confirmed) {
+        if (verifiedMember && notifyPickers && !alertConfirmed && !confirmRemovals) {
           const dry = await updateAdminFestival(
             festivalId,
             { ...festivalBody(), expectedUpdatedAt: formData.updatedAt, notify: true, dryRun: true },
@@ -386,19 +386,26 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             return;
           }
         }
-        const res = await updateAdminFestival(
-          festivalId,
-          {
-            ...festivalBody(),
-            expectedUpdatedAt: formData.updatedAt,
-            // An unverified organization's alert is held for an admin, so the server needs the request to hold it.
-            notify: organizer && !verifiedMember ? true : notifyPickers,
-          },
-          scope,
-        );
-        setVenueGuessedFor(res?.venueGuessed ? festivalId : null);
+        // Wrapped, because withReauth answers null for a cancelled password prompt and a save may answer nothing.
+        const put = async () => ({
+          res: await updateAdminFestival(
+            festivalId,
+            {
+              ...festivalBody(),
+              expectedUpdatedAt: formData.updatedAt,
+              ...(confirmRemovals && { confirmRemovals }),
+              // An unverified organization's alert is held for an admin, so the server needs the request to hold it.
+              notify: organizer && !verifiedMember ? true : notifyPickers,
+            },
+            scope,
+          ),
+        });
+        const done = confirmRemovals ? await withReauth(put, askPassword, { retryWrongPassword: true }) : await put();
+        if (done === null) return;
+        setPendingRemoval(null);
+        setVenueGuessedFor(done.res?.venueGuessed ? festivalId : null);
         clearEditBackup(window.localStorage, festivalId);
-        await afterEditSave(res?.scheduleNotice);
+        await afterEditSave(done.res?.scheduleNotice);
       } else {
         const created = organizer
           ? await createManageFestival({ ...formData, organizationId: targetOrgId })
@@ -414,6 +421,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         go(created?.id ? { tab: 'festivals', festival: created.id, view: 'edit' } : { tab: 'festivals' });
       }
     } catch (err: unknown) {
+      // The removal dialog would cover the banner, the highlights and the toast below.
+      setPendingRemoval(null);
       // The form keeps its values: only a banner appears, and Reload is the member's choice (plan-v3 5.6, 5.9).
       if (organizer && festivalId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
         // The edits go to local storage first, so a reload that reseeds the form cannot lose them (plan-v3 5.9).
@@ -440,34 +449,6 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       else toastError(err, "Couldn't save festival. Try again.");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const confirmRemovals = async () => {
-    if (!festivalId) return;
-    setRemovalBusy(true);
-    try {
-      const done = await withReauth(async () => {
-        const res = await updateAdminFestival(
-          festivalId,
-          {
-            ...festivalBody(),
-            expectedUpdatedAt: formData.updatedAt,
-            confirmRemovals: true,
-            notify: organizer && !verifiedMember ? true : notifyPickers,
-          },
-          scope,
-        );
-        return { notice: res?.scheduleNotice };
-      }, askPassword, { retryWrongPassword: true });
-      if (done === null) return;
-      setPendingRemoval(null);
-      await afterEditSave(done.notice);
-    } catch (err: unknown) {
-      setPendingRemoval(null);
-      toastError(err, "Couldn't save festival. Try again.");
-    } finally {
-      setRemovalBusy(false);
     }
   };
 
@@ -549,10 +530,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     }
   };
 
-  // The map editor saves on its own; refresh the festival so the form picks up the new save time.
+  // The map and import views save on their own; refresh the festival so the form picks up the new save time.
+  // They call this at each save, because browser Back leaves them without any handler here.
+  const refreshFestival = () => queryClient.invalidateQueries({ queryKey: adminKeys.festival(festivalId ?? '') });
+
   const closeMap = async () => {
     if (!festivalId) return;
-    await queryClient.invalidateQueries({ queryKey: adminKeys.festival(festivalId) });
+    await refreshFestival();
     setAdminSearch({ tab: 'festivals', festival: festivalId, view: 'edit' });
   };
 
@@ -619,7 +603,10 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const restoreEdits = () => {
     if (!festivalId) return;
     const kept = loadEditBackup(window.localStorage, festivalId);
-    if (kept) setFormData((prev) => ({ ...(kept.form as Partial<FormFestival>), updatedAt: prev.updatedAt }));
+    if (kept) {
+      setFormData((prev) => ({ ...(kept.form as Partial<FormFestival>), updatedAt: prev.updatedAt }));
+      setFormMount((n) => n + 1);
+    }
     clearEditBackup(window.localStorage, festivalId);
     setBanner(null);
   };
@@ -743,7 +730,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       )}
       <Suspense fallback={<LoadingState label="Loading festival…" />}>
         <FestivalEditForm
-          key={`${festivalId ?? 'new'}-${discardCount}`}
+          key={`${festivalId ?? 'new'}-${formMount}`}
           formData={formData}
           setFormData={setFormData}
           editingId={festivalId ?? null}
@@ -769,7 +756,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             if (festivalId) clearEditBackup(window.localStorage, festivalId);
             setFormData(original ?? {});
             setIssues([]);
-            setDiscardCount((n) => n + 1);
+            setFormMount((n) => n + 1);
           }}
           onCancel={() => leave({ tab: 'festivals', ...(q && { q }) })}
         />
@@ -809,32 +796,34 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   // The new-festival form, or one festival with its Details, Map and Import lineup views.
   if (openView) {
     const missing = orgMissing || (detail.error instanceof ApiClientError && detail.error.status === 404);
+    // A failed refresh after a map save or an import must not close that view: it can hold newer unsaved work.
+    const loadFailed = detail.isError && (editing || !detail.data);
     return (
       <div className="space-y-4">
         {backButton}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="type-heading text-text-primary">{festivalId ? (missing ? 'Festival' : savedName) : 'New festival'}</h2>
-          {organizer && festivalId && !detail.isError && (
+          {organizer && festivalId && !loadFailed && (
             <Button size="sm" variant="secondary" onClick={() => leave({ preview: festivalId })}>
               Preview
             </Button>
           )}
         </div>
-        {festivalId && !detail.isError && (
+        {festivalId && !loadFailed && (
           <AdminFestivalSubTabs
             current={openView}
             views={canWrite ? undefined : ['edit']}
             onSelect={(v) => {
               // An import or a map save changes what the checklist reads, so Details loads the festival again.
-              if (v === 'edit') void queryClient.invalidateQueries({ queryKey: adminKeys.festival(festivalId) });
+              if (v === 'edit') void refreshFestival();
               leave({ tab: 'festivals', festival: festivalId, view: v });
             }}
           />
         )}
         <div
-          {...(festivalId && !detail.isError ? { role: 'tabpanel', id: FESTIVAL_PANEL_ID, 'aria-labelledby': festivalTabId(openView) } : {})}
+          {...(festivalId && !loadFailed ? { role: 'tabpanel', id: FESTIVAL_PANEL_ID, 'aria-labelledby': festivalTabId(openView) } : {})}
         >
-          {festivalId && (detail.isError || orgMissing) ? (
+          {festivalId && (loadFailed || orgMissing) ? (
             missing ? (
               <EmptyState
                 headingLevel={3}
@@ -853,7 +842,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             )
           ) : openView === 'map' && festivalId ? (
             <Suspense fallback={<LoadingState label="Loading map…" />}>
-              <FestivalMapEditor festivalId={festivalId} onClose={closeMap} onEditFestival={closeMap} scope={scope} />
+              <FestivalMapEditor
+                festivalId={festivalId}
+                onSaved={() => void refreshFestival()}
+                onClose={closeMap}
+                onEditFestival={closeMap}
+                scope={scope}
+              />
             </Suspense>
           ) : openView === 'import' && festivalId ? (
             <Suspense fallback={<LoadingState label="Loading import…" />}>
@@ -861,6 +856,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
                 key={festivalId}
                 festivalId={festivalId}
                 festivalName={savedName}
+                onSaved={() => void refreshFestival()}
                 onDone={() => void refreshAdmin()}
                 scope={scope}
                 canAnnounce={verifiedOwner && formOrg?.status === 'active'}
@@ -880,8 +876,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           description={pendingRemoval ?? ''}
           confirmLabel="Remove and save"
           destructive
-          busy={removalBusy}
-          onConfirm={confirmRemovals}
+          busy={saving}
+          onConfirm={() => save({ confirmRemovals: true })}
         />
         <ConfirmDialog
           open={pendingAlert !== null}
@@ -892,7 +888,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           busy={saving}
           onConfirm={() => {
             setPendingAlert(null);
-            void save(true);
+            void save({ alertConfirmed: true });
           }}
         />
         {reauthDialog}

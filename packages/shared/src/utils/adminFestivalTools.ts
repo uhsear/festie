@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 /**
- * adminFestivalTools.ts: pure helpers for the admin per-set engagement labels and venue coordinate parsing.
+ * adminFestivalTools.ts: pure helpers for the admin per-set engagement labels, coordinate parsing and the map save guard.
  * Shared by web and mobile so both apps show the same text.
  */
 
@@ -25,4 +25,21 @@ export function parseLatLng(text: string): { latitude: number; longitude: number
   if (!m) return null;
   const coord = { latitude: Number(m[1]), longitude: Number(m[2]) };
   return isValidLatLng(coord) ? coord : null;
+}
+
+/**
+ * Why the festival map cannot be saved yet: the save would leave this started work out without a word.
+ * Null when nothing waits. A map with a blocker also counts as unsaved.
+ */
+export function mapSaveBlocker(draft: {
+  draftVertices: readonly unknown[];
+  draftCorners: readonly unknown[];
+  venueText: string;
+  stageText: Readonly<Record<string, string>>;
+}): string | null {
+  if (draft.draftVertices.length > 0) return 'Finish or cancel the zone you are drawing, then save the map.';
+  if (draft.draftCorners.length > 0) return 'Place and apply all 4 site-plan corners, or cancel them, then save the map.';
+  if ([draft.venueText, ...Object.values(draft.stageText)].some((text) => text.trim() !== ''))
+    return 'You typed coordinates that are not on the map yet. Apply them or clear the field, then save the map.';
+  return null;
 }

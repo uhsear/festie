@@ -697,7 +697,11 @@ export default function FestivalEditForm({
           separator={formData.b2bSeparator}
           savedAt={formData.updatedAt}
           interestCounts={interestCounts}
-          onChange={(lineup, days) => setFormData({ ...formData, lineup, ...(days ? { days } : {}) })}
+          onChange={(lineup, days) => {
+            // AnnouncedNames also calls this after a server match, when this render's formData is old.
+            const { formData: form, setFormData: save } = latest.current;
+            save({ ...form, lineup, ...(days ? { days } : {}) });
+          }}
         />
       )}
 
@@ -838,7 +842,8 @@ export default function FestivalEditForm({
 
       </fieldset>
 
-      <div ref={actionBarRef} className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
+      {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. */}
+      <div ref={actionBarRef} className="sticky -bottom-4 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
         {editingId && (
           <span className="w-full text-sm text-text-muted sm:mr-auto sm:w-auto">
             {total > 0 ? `${plural(total, 'unsaved change')}` : 'All changes saved'}

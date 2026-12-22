@@ -18,6 +18,7 @@ import {
   setZoneLabel as renameZone,
   parseLatLng,
   LAT_LNG_ERROR,
+  mapSaveBlocker,
   stageCoordFromTap,
   buildZoneFeature,
   appendZone,
@@ -42,12 +43,7 @@ import type { AuthoringMode } from '../../lib/webviewBridge';
 import { colors } from '@festie/shared/tokens';
 import { useTokens } from '../../hooks/useTokens';
 import MapAuthoringPane from '../../components/admin/festival-map/MapAuthoringPane';
-import {
-  MAP_SAVED_REFRESH_FAILED_MESSAGE,
-  PENDING_COORDINATES_MESSAGE,
-  UNFINISHED_SITEPLAN_MESSAGE,
-  UNFINISHED_ZONE_MESSAGE,
-} from '../../components/admin/festival-map/zoneDrawing';
+import { MAP_SAVED_REFRESH_FAILED_MESSAGE } from '../../components/admin/festival-map/zoneDrawing';
 import VenueSection from '../../components/admin/festival-map/VenueSection';
 import StageLocationsSection from '../../components/admin/festival-map/StageLocationsSection';
 import ZonesSection from '../../components/admin/festival-map/ZonesSection';
@@ -489,10 +485,8 @@ export default function FestivalMapEditorScreen() {
     if (sp) updateMapConfig((prev) => setSiteplan(prev, sp));
     return !!sp;
   };
-  const startSiteplanCorners = () => {
-    setDraftCorners([]);
-    setArmed({ kind: 'siteplan' });
-  };
+  // Resumes corners that wait since another tool took over the map.
+  const startSiteplanCorners = () => setArmed({ kind: 'siteplan' });
   const undoCorner = () => setDraftCorners((prev) => prev.slice(0, -1));
   const cancelSiteplanCorners = () => {
     setDraftCorners([]);
@@ -563,19 +557,9 @@ export default function FestivalMapEditorScreen() {
   // ── Save ────────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     if (!editingId || !detail) return;
-    setFormError(null);
-    if (draftVertices.length > 0) {
-      setFormError(UNFINISHED_ZONE_MESSAGE);
-      return;
-    }
-    if (draftCorners.length > 0 && draftCorners.length < SITEPLAN_CORNER_COUNT) {
-      setFormError(UNFINISHED_SITEPLAN_MESSAGE);
-      return;
-    }
-    if (pendingCoords) {
-      setFormError(PENDING_COORDINATES_MESSAGE);
-      return;
-    }
+    const blocker = mapSaveBlocker({ draftVertices, draftCorners, venueText, stageText });
+    setFormError(blocker);
+    if (blocker) return;
     const payload: Record<string, unknown> = {
       name: detail.name?.trim() || name.trim(),
       location: detail.location?.trim() || '',
