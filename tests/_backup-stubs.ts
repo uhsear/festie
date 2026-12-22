@@ -38,6 +38,11 @@ export function writeStub(binDir: string, name: string, body: string): void {
 // Names the stubs that count as "a database command" for refusal assertions.
 export const DB_STUBS = ['psql', 'pg_restore', 'createdb', 'dropdb', 'pg_dump'];
 
+/** A password that breaks naive URL splitting, percent-decoding and shell quoting. */
+export const AWKWARD_PASSWORD = 'p@s:s/w?#r%41 $HOME`id`"q\'\\e&!';
+export const urlWithPassword = (password: string) =>
+  `postgres://festival:${encodeURIComponent(password)}@127.0.0.1:5432/festival_planner`;
+
 export function stubEnv(binDir: string, logFile: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   return { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH}`, STUB_LOG: logFile, ...extra };
 }

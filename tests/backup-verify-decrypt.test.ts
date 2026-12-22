@@ -1,21 +1,21 @@
 /**
- * scripts/backup-verify.sh and scripts/backup-verify-restore.sh read on-host dumps, which are GPG-encrypted
- * (fp_*.dump.gpg). Both decrypt to a temporary file, check it and delete it. Real gpg; database tools are stubs.
+ * scripts/backup-verify-restore.sh reads on-host dumps, which are GPG-encrypted (fp_*.dump.gpg). It decrypts
+ * to a temporary file, restores it and deletes it. Real gpg; database tools are stubs.
  */
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { hasCommand, makeTempDir, repoRoot, stubEnv, writeStub } from './_backup-stubs';
+import { AWKWARD_PASSWORD, hasCommand, makeTempDir, repoRoot, stubEnv, urlWithPassword, writeStub } from './_backup-stubs';
 
 const skip = hasCommand('gpg') && hasCommand('find') ? false : 'needs gpg and GNU find (Linux)';
 
 // A skipped suite is not counted in the summary, so report the skip as a skipped test too.
-if (skip) it('scripts/backup-verify*.sh suite', { skip }, () => {});
+if (skip) it('scripts/backup-verify-restore.sh suite', { skip }, () => {});
 
-describe('backup verify scripts on encrypted dumps', { skip }, () => {
+describe('scripts/backup-verify-restore.sh on encrypted dumps', { skip }, () => {
   let repo: string;
   let backupDir: string;
   let tmp: string;
@@ -34,11 +34,11 @@ describe('backup verify scripts on encrypted dumps', { skip }, () => {
     mkdirSync(path.join(repo, 'scripts'), { recursive: true });
     mkdirSync(backupDir, { recursive: true });
     mkdirSync(tmp, { recursive: true });
-    for (const f of ['backup-verify.sh', 'backup-verify-restore.sh']) cpSync(path.join(repoRoot, 'scripts', f), path.join(repo, 'scripts', f));
+    cpSync(path.join(repoRoot, 'scripts', 'backup-verify-restore.sh'), path.join(repo, 'scripts', 'backup-verify-restore.sh'));
     cpSync(path.join(repoRoot, 'scripts', 'lib'), path.join(repo, 'scripts', 'lib'), { recursive: true });
     const bin = path.join(work, 'bin');
-    // pg_restore --list must be handed plaintext: it fails on the encrypted file.
-    writeStub(bin, 'pg_restore', 'for a in "$@"; do [ -f "$a" ] && head -c 5 "$a" | grep -q PGDMP || continue; exit 0; done; case "$*" in *--list*) exit 1;; *) exit 0;; esac');
+    // pg_restore must be handed plaintext: it fails on the encrypted file.
+    writeStub(bin, 'pg_restore', 'for a in "$@"; do [ -f "$a" ] && head -c 5 "$a" | grep -q PGDMP || continue; exit 0; done; exit 1');
     writeStub(bin, 'createdb', 'exit 0');
     writeStub(bin, 'dropdb', 'exit 0');
     writeStub(bin, 'psql', 'echo 5');
@@ -61,25 +61,34 @@ describe('backup verify scripts on encrypted dumps', { skip }, () => {
     assert.equal(enc.status, 0, String(enc.stderr));
   });
 
-  it('backup-verify.sh decrypts the newest dump, passes it, and leaves no plaintext behind', () => {
-    const r = run('backup-verify.sh');
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /PASS: pg_restore --list OK/);
-    assert.deepEqual(readdirSync(backupDir).filter((f) => f.startsWith('.verify')), []);
-  });
-
-  it('backup-verify.sh fails with a wrong passphrase', () => {
-    const r = run('backup-verify.sh', { BACKUP_GPG_PASSPHRASE: 'wrong' });
+  it('backup-verify-restore.sh fails with a wrong passphrase and leaves no plaintext behind', () => {
+    const r = run('backup-verify-restore.sh', { BACKUP_GPG_PASSPHRASE: 'wrong' });
     assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stdout, /could not decrypt/);
-    assert.deepEqual(readdirSync(backupDir).filter((f) => f.startsWith('.verify')), []);
+    assert.match(r.stderr, /Could not decrypt/);
+    assert.deepEqual(readdirSync(tmp), []);
   });
 
   it('backup-verify-restore.sh restores the decrypted dump and deletes the plaintext at exit', () => {
     const r = run('backup-verify-restore.sh');
     assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /pg_restore completed successfully/, 'pg_restore was handed plaintext');
     assert.match(r.stdout, /verification PASSED/);
     assert.deepEqual(readdirSync(tmp), [], 'no plaintext temp file is left');
+  });
+
+  it('backup-verify-restore.sh decodes the database password from the repo .env, and exits non-zero without one', () => {
+    delete env.PGPASSWORD;
+    delete env.DATABASE_URL;
+    const missing = run('backup-verify-restore.sh');
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /Could not resolve database password/);
+
+    writeFileSync(path.join(repo, '.env'), `DATABASE_URL=${urlWithPassword(AWKWARD_PASSWORD)}\n`);
+    const r = run('backup-verify-restore.sh');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const passwords = readFileSync(`${env.STUB_LOG}.pw`, 'utf8').split('\n').filter(Boolean);
+    assert.ok(passwords.includes(`createdb ${AWKWARD_PASSWORD}`));
+    for (const p of [AWKWARD_PASSWORD, encodeURIComponent(AWKWARD_PASSWORD)]) assert.ok(!(r.stdout + r.stderr).includes(p), 'the password is never logged');
   });
 
   it('backup-verify-restore.sh accepts a given .gpg file and refuses to run without the passphrase', () => {

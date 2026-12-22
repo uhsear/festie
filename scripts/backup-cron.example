@@ -35,7 +35,6 @@ APP_DIR=/opt/festie
 # Weekly restore drill from the off-site repo, Sunday 4:00 AM
 # Needs ~/.config/festie-drill-db.env (see the script header). The script pings
 # DRILL_HEALTHCHECK_URL itself on success, so this line has no curl suffix.
-# backup-verify.sh is not scheduled: the drill replaced it.
 0 4 * * 0 cd $APP_DIR && DRILL_HEALTHCHECK_URL=https://hc-ping.com/<uuid> bash scripts/backup-restore-drill.sh >> logs/backup-restore-drill.log 2>&1
 
 # Hourly dump plus off-site push, at :20. Scheduled always; the script does nothing
@@ -58,7 +57,7 @@ APP_DIR=/opt/festie
 30 3 * * * cd $APP_DIR && bash scripts/e2e-nightly.sh >> logs/e2e-nightly.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null https://hc-ping.com/<uuid>
 
 # Recommended: liveness check every 5 minutes (alerts via webhook, auto-restarts after 3
-# fails). Not on the live crontab yet, so it stays commented here. Matches scripts/setup-crons.sh.
+# fails). Not on the live crontab yet, so it stays commented here.
 # */5 * * * * cd $APP_DIR && bash scripts/health-check.sh >> logs/health-check.log 2>&1
 
 # ── Maintenance ──────────────────────────────────────────────────────────────

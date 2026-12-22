@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  DB_STUBS, dumpStamp, hasCommand, makeTempDir, runScript, stubEnv, writeStub,
+  AWKWARD_PASSWORD, DB_STUBS, dumpStamp, hasCommand, makeTempDir, runScript, stubEnv, urlWithPassword, writeStub,
 } from './_backup-stubs';
 
 // The drill requires mode 600 on its credentials file, which Windows cannot represent.
@@ -233,6 +233,18 @@ describe('scripts/backup-restore-drill.sh', { skip }, () => {
     const r = run();
     assert.equal(r.status, 1);
     assert.match(r.stderr, /equals the production database password/);
+    assert.deepEqual(dbCommands(), []);
+  });
+
+  it('compares the decoded production password, so a percent-escaped equal password is refused', () => {
+    writeFileSync(path.join(work, 'prod.env'), `DATABASE_URL=${urlWithPassword(AWKWARD_PASSWORD)}\nBACKUP_GPG_PASSPHRASE=secret\n`);
+    // The credentials file is sourced, so the password is single-quoted for the shell.
+    const quoted = `'${AWKWARD_PASSWORD.replaceAll("'", "'\\''")}'`;
+    writeFileSync(path.join(work, 'drill-db.env'), `DB_USER=festie\nPGPASSWORD=${quoted}\nDB_NAME=festie_test\n`);
+    const r = run();
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /equals the production database password/);
+    for (const p of [AWKWARD_PASSWORD, encodeURIComponent(AWKWARD_PASSWORD)]) assert.ok(!(r.stdout + r.stderr).includes(p), 'the password is never logged');
     assert.deepEqual(dbCommands(), []);
   });
 
