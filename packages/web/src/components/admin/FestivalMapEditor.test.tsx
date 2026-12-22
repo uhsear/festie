@@ -175,7 +175,7 @@ describe('FestivalMapEditor', () => {
     fireEvent.click(screen.getByText('Save map'));
     expect(put).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^You typed coordinates/), 'error');
-    fireEvent.click(screen.getByText('Back'));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
