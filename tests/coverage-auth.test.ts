@@ -20,9 +20,17 @@ import crypto from 'crypto';
 import { afterEach, describe, test } from 'node:test';
 import request from 'supertest';
 import { Pool } from 'pg';
-import { DEFAULT_PASSWORD, TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServer, servers } from './_coverage-auth-helpers';
-import { registerUser } from './_integration-helpers';
+import type { TestServer } from './_boot-server';
+import { TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, registerUser, startServer as startSharedServer, truncateAllTables } from './_integration-helpers';
 
+// NB: must not contain a common email local-part like "test" — several fixtures
+// register with email test@example.com, and checkPasswordPolicy rejects a
+// password that contains the email's local-part.
+const DEFAULT_PASSWORD = 'Str0ng!Cipher92';
+
+const startServer = () => startSharedServer({ AUTH_RATE_LIMIT_MAX: 1000 }, () => truncateAllTables(TEST_DATABASE_URL));
+
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();

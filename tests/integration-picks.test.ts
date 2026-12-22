@@ -10,13 +10,13 @@ import {
   TEST_DATABASE_URL,
   createFestivalPlanner,
   startServer,
-  ensureTestSchema,
   truncateAllTables,
   seedTestData,
   registerUser,
   joinFestivalProfile,
   loginAdmin,
 } from './_integration-helpers';
+import { ensureTestSchema } from './_test-schema';
 import type { TestServer } from './_boot-server';
 
 const servers: TestServer[] = [];
@@ -244,7 +244,7 @@ describe('Integration — Picks', { concurrency: 1 }, () => {
   });
 
   test('persists sessions and profile data across server restart', async () => {
-    await ensureTestSchema();
+    await ensureTestSchema(TEST_DATABASE_URL);
     await truncateAllTables(TEST_DATABASE_URL);
     await seedTestData(TEST_DATABASE_URL);
 
@@ -255,6 +255,7 @@ describe('Integration — Picks', { concurrency: 1 }, () => {
       NODE_ENV: 'test',
       REDIS_ENABLED: 'false',
       PUBLIC_ORIGIN: '',
+      RESEND_API_KEY: '',
     });
     await new Promise<void>((resolve) => first.server.listen(0, '127.0.0.1', resolve));
     const firstRequest = request(first.app);
@@ -289,6 +290,7 @@ describe('Integration — Picks', { concurrency: 1 }, () => {
       NODE_ENV: 'test',
       REDIS_ENABLED: 'false',
       PUBLIC_ORIGIN: '',
+      RESEND_API_KEY: '',
     });
     await new Promise<void>((resolve) => second.server.listen(0, '127.0.0.1', resolve));
     const secondRequest = request(second.app);

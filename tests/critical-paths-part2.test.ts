@@ -2,8 +2,19 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import request from 'supertest';
 import { Pool } from 'pg';
-import { TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServer, registerUser, joinFestival, shareToken, loginAdmin, servers } from './_critical-paths-helpers';
+import type { TestServer } from './_boot-server';
+import { TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServer, registerUser, joinFestivalProfile, loginAdmin } from './_integration-helpers';
 
+async function shareToken(server: TestServer, userToken: string, festivalId: string = 'fest-1') {
+  const res = await server.request
+    .post(`/api/v1/account/share-link/${festivalId}`)
+    .set('x-user-token', userToken)
+    .set(TRUSTED_MUTATION_HEADER, '1')
+    .expect(200);
+  return res.body.data.token as string;
+}
+
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
@@ -64,7 +75,7 @@ describe('redis unavailable fallback', { concurrency: 1 }, () => {
     assert.ok(user.token);
 
     // Profile CRUD should work
-    const profile = await joinFestival(server, user.token);
+    const profile = await joinFestivalProfile(server, user.token);
     assert.ok(profile.id);
   });
 });
@@ -191,7 +202,7 @@ describe('shareable pick links', { concurrency: 1 }, () => {
     const server = await startServer();
     servers.push(server);
     const user = await registerUser(server, 'sharer');
-    const profile = await joinFestival(server, user.token);
+    const profile = await joinFestivalProfile(server, user.token);
 
     // Save some picks
     await server.request
@@ -214,7 +225,7 @@ describe('shareable pick links', { concurrency: 1 }, () => {
     const server = await startServer();
     servers.push(server);
     const user = await registerUser(server, 'jsonsharer');
-    const profile = await joinFestival(server, user.token);
+    const profile = await joinFestivalProfile(server, user.token);
 
     await server.request
       .put(`/api/v1/profiles/${profile.id}`)
@@ -249,7 +260,7 @@ describe('shareable pick links', { concurrency: 1 }, () => {
     const server = await startServer();
     servers.push(server);
     const user = await registerUser(server, 'cachesharer');
-    await joinFestival(server, user.token);
+    await joinFestivalProfile(server, user.token);
 
     const res = await server.request.get(`/s/${await shareToken(server, user.token)}`).expect(200);
     assert.equal(res.headers['cache-control'], 'private, no-cache');

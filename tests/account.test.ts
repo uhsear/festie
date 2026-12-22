@@ -30,44 +30,14 @@ const AVATAR_FIXTURE = Buffer.from(
 // Set TEST_DATABASE_URL to run them (always set in CI). See tests/README.md.
 // The shared helpers exit the process without a test database, so load them only when it exists.
 const helpers = skip ? null : await import('./_integration-helpers');
-const { registerFlatUser: registerUser } = (helpers ?? {}) as NonNullable<typeof helpers>;
+const { registerFlatUser: registerUser, truncateAllTables, seedTestData } = (helpers ?? {}) as NonNullable<typeof helpers>;
 
 const RUN_TAG = `acct-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
-async function truncateAllTables() {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    await pool.query(`
-      TRUNCATE TABLE
-        email_verification_tokens, password_reset_tokens,
-        audit_log, notification_topic_subs, notification_counts, notification_log,
-        notification_preferences, device_tokens,
-        crew_members, crews, festival_profile_notes,
-        festival_profile_picks, festival_profiles, festival_sets, festival_days,
-        festival_stages, festivals, user_sessions, user_roles, users
-      CASCADE
-    `);
-  } finally {
-    await pool.end();
-  }
-}
-
-async function seedTestData() {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    await pool.query(
-      'INSERT INTO festivals (id, name, location, created_at, updated_at) VALUES ($1, $2, $3, NOW(), NOW()) ON CONFLICT (id) DO NOTHING',
-      [`fest-${RUN_TAG}`, 'Account Fest', 'Ground'],
-    );
-  } finally {
-    await pool.end();
-  }
-}
-
 async function startServer(overrides: any = {}) {
   return bootServer(TEST_DATABASE_URL!, { AUTH_RATE_LIMIT_MAX: 1000, ...overrides }, async () => {
-      await truncateAllTables();
-      await seedTestData();
+      await truncateAllTables(TEST_DATABASE_URL!);
+      await seedTestData(TEST_DATABASE_URL!, [{ id: `fest-${RUN_TAG}`, name: 'Account Fest', location: 'Ground' }]);
     });
 }
 

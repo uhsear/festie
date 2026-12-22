@@ -361,10 +361,10 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `createFestivalPlanner boot helpers: startServer, ensureTestSchema, truncateAllTables, seedTestData, createFestivalFixture` | `tests/_integration-helpers.ts:74` | Boots the app on port 0 against TEST_DATABASE_URL with a seeded two-set fixture and returns { baseUrl, planner, request, close }; exits the process unless the database URL contains _test. Use the local test database, never production. | `tests/integration-festivals.test.ts:8` |
-| `ensureTestSchema(databaseUrl)` | `tests/_test-schema.ts:43` | Runs the migrations once per URL and throws unless the database name ends in _test. | `tests/account-lifecycle.test.ts:79` |
-| `markTrustedMutation(requestBuilder) and TRUSTED_MUTATION_HEADER` | `tests/_integration-helpers.ts:240` | Adds the x-festie-request header that mutating routes require. | `tests/integration-auth.test.ts:17` |
-| `connectSocket, waitForEvent` | `tests/_integration-helpers.ts:226` | Opens a socket.io client against a started server and awaits one matching event with a timeout. | `tests/draft-leak.test.ts:153` |
+| `createFestivalPlanner boot helpers: startServer, truncateAllTables, seedTestData, createFestivalFixture` | `tests/_integration-helpers.ts:72` | Boots the app on port 0 against TEST_DATABASE_URL with a seeded two-set fixture and returns { baseUrl, planner, request, close }; exits the process unless the database URL contains _test. Use the local test database, never production. | `tests/integration-festivals.test.ts:8` |
+| `ensureTestSchema(databaseUrl)` | `tests/_test-schema.ts:43` | Runs the migrations once per URL and throws unless the database name ends in _test. | `tests/integration-picks.test.ts:247` |
+| `markTrustedMutation(requestBuilder) and TRUSTED_MUTATION_HEADER` | `tests/_integration-helpers.ts:231` | Adds the x-festie-request header that mutating routes require. | `tests/integration-auth.test.ts:17` |
+| `connectSocket, waitForEvent` | `tests/_integration-helpers.ts:217` | Opens a socket.io client against a started server and awaits one matching event with a timeout. | `tests/draft-leak.test.ts:153` |
 | `startArtistServer, seedFestival, createArtist, setRow, festivalRow, formBody, dropFestivalCache, withPool, skip` | `tests/_artist-helpers.ts:93` | Seeds a typed festival with days and sets, boots the artist API server and reads rows back; exports the DB skip flag and a short-lived pool. | `tests/artists-routes.test.ts:8` |
 | `Pool on TEST_DATABASE_URL with a skip guard (per-file)` | `tests/migration-104.test.ts:27` | Pattern for running a migration against a private test database. Prefer the endsWith _test rule from _test-schema.ts. | `tests/migration-104.test.ts:27` |
 
@@ -372,7 +372,7 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `registerUser, loginUser, loginAdmin, joinFestivalProfile, uploadAvatar` | `tests/_integration-helpers.ts:141` | Registers or logs in a user through the real API and returns the response data. The shared registerUser does not send the trusted-mutation header. | `tests/integration-admin.test.ts:7` |
+| `registerUser, loginUser, loginAdmin, joinFestivalProfile, uploadAvatar` | `tests/_integration-helpers.ts:132` | Registers or logs in a user through the real API and returns the response data. | `tests/integration-admin.test.ts:7` |
 
 ## Add a route or script test without a database
 
@@ -388,7 +388,7 @@ Import the shared file by relative path when its own imports are type-only or re
 |---|---|---|---|
 | `pickInsightFixture, lockscreen fixture` | `packages/shared/src/utils/pickInsight.fixture.ts:4` | Typed fixture objects imported by shared and web tests as @festie/shared/utils/pickInsight.fixture. | `packages/web/src/components/admin/FestivalPickInsight.test.tsx:7` |
 | `web test-setup.ts global stubs and the toBeAccessible matcher` | `packages/web/src/test-setup.ts:1` | Loads jest-dom, registers sa11y toBeAccessible and stubs browser APIs jsdom lacks. | `packages/web/src/components/ui/Button.a11y.test.tsx:21` |
-| `QueryClientProvider wrapper with retry:false (per-file renderX helper)` | `packages/web/src/components/crew/PollsTab.test.tsx:94` | Renders the component inside a fresh QueryClient with retries off. Copy this form until a shared helper exists. | `packages/web/src/components/crew/PollsTab.test.tsx:94` |
+| `renderWithQueryClient, queryClientWrapper, createTestQueryClient` | `packages/web/src/test-utils.tsx:5` | Renders a component, or wraps a hook, inside a fresh QueryClient with retries off. Pass your own client to read or seed the cache. | `packages/web/src/components/crew/ExpensesTab.test.tsx:59` |
 | `makeSet(overrides) FestivalSet factory (per-file)` | `packages/shared/src/utils/conflicts.test.ts:6` | Returns a valid FestivalSet with default 14:00-15:00 times and fixed timestamps. Copy it until a shared factory exists. | `packages/shared/src/utils/conflicts.test.ts:19` |
 | `raw-colour-guard with raw-colour-allowlist.json` | `packages/mobile/__tests__/raw-colour-guard.test.ts:32` | Scans mobile source files for raw colour literals against an allowlist; the model for a repo-scanning guard test. | `packages/mobile/__tests__/raw-colour-guard.test.ts:33` |
 | `Existing socket and queue test suites to copy fixtures from` | `packages/shared/src/hooks/useCrewRealtime.test.ts:1` | Fake-socket patterns for hooks; see also services/__tests__/socket.test.ts, offlineQueue.test.ts, apiOffline.test.ts, web hooks/useRealtimeSync.test.ts and tests/middleware.test.ts. | `packages/web/src/hooks/useRealtimeSync.test.ts:1` |

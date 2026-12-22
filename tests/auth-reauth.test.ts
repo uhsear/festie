@@ -68,6 +68,7 @@ describe('re-auth window (admin festival delete)', { skip, concurrency: 1 }, () 
       NODE_ENV: 'test',
       REDIS_ENABLED: 'false',
       PUBLIC_ORIGIN: '',
+      RESEND_API_KEY: '',
       GOOGLE_WEB_CLIENT_ID: '',
     });
     await new Promise<void>((resolve) => planner.server.listen(0, '127.0.0.1', resolve));

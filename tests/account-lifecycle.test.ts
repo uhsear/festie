@@ -74,8 +74,6 @@ async function startServer() {
     TEST_DATABASE_URL!,
     {
       AUTH_RATE_LIMIT_MAX: 1000,
-      // Empty key keeps every email send on the skip path (no network).
-      RESEND_API_KEY: '',
       EMAIL_FROM: 'test@example.com',
     },
     resetData,

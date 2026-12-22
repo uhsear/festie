@@ -71,6 +71,7 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
       NODE_ENV: 'test',
       REDIS_ENABLED: 'false',
       PUBLIC_ORIGIN: '',
+      RESEND_API_KEY: '',
     });
     await new Promise<void>((resolve) => planner.server.listen(0, '127.0.0.1', resolve));
     try {

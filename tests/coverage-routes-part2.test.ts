@@ -5,8 +5,51 @@ import { afterEach, after as afterAll, describe, test } from 'node:test';
 import request from 'supertest';
 import { Pool } from 'pg';
 import { io as createSocketClient } from 'socket.io-client';
-import { DEFAULT_PASSWORD, TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServer, registerUser, joinFestival, createCrew, joinCrew, loginAdmin, servers } from './_coverage-routes-helpers';
+import { DEFAULT_PASSWORD, TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, createFestivalFixture, truncateAllTables, seedTestData, startServer as startSharedServer, registerUser, joinFestivalProfile, loginAdmin } from './_integration-helpers';
 
+const PHASE2_FESTIVAL = {
+  id: 'fest-p2', name: 'Phase2 Fest', location: 'Test Grounds',
+  stages: [
+    { id: 'main', name: 'Main Stage', color: '#ff3366' },
+    { id: 'forest', name: 'Forest', color: '#33ff66' },
+  ],
+  days: [{
+    label: 'Saturday', date: '2026-06-06',
+    sets: [
+      { id: 'set-1', artist: 'Excision', stageId: 'main', startTime: '22:00', endTime: '23:30' },
+      { id: 'set-2', artist: 'Kompany', stageId: 'forest', startTime: '20:00', endTime: '21:00' },
+      { id: 'set-3', artist: 'HVDES', stageId: 'main', startTime: '18:00', endTime: '19:00' },
+    ],
+  }],
+};
+
+const startServer = (overrides: Record<string, unknown> = {}) =>
+  startSharedServer({ AUTH_RATE_LIMIT_MAX: 1000, ...overrides }, async () => {
+    await truncateAllTables(TEST_DATABASE_URL);
+    await seedTestData(TEST_DATABASE_URL, [...createFestivalFixture(), PHASE2_FESTIVAL]);
+  });
+
+async function createCrew(server: TestServer, token: any, name = 'Test Crew', festivalId = 'fest-p2') {
+  const res = await server.request
+    .post('/api/v1/crews')
+    .set('x-user-token', token)
+    .set(TRUSTED_MUTATION_HEADER, '1')
+    .send({ name, festivalId })
+    .expect(201);
+  return res.body.data;
+}
+
+async function joinCrew(server: TestServer, token: any, inviteCode: any) {
+  const res = await server.request
+    .post('/api/v1/crews/join')
+    .set('x-user-token', token)
+    .set(TRUSTED_MUTATION_HEADER, '1')
+    .send({ inviteCode })
+    .expect(200);
+  return res.body.data;
+}
+
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
@@ -153,7 +196,7 @@ describe('Crew Polls', () => {
   test('full poll lifecycle: create → list → vote → close', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_polls');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const crew = await createCrew(server, alice.token);
 
     const createRes = await server.request
@@ -200,7 +243,7 @@ describe('Crew Polls', () => {
   test('rejects poll creation with invalid data', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_bad');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const crew = await createCrew(server, alice.token);
 
     // No question
@@ -231,7 +274,7 @@ describe('Crew Polls', () => {
   test('enforces max 3 active polls per crew (409)', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_max');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const crew = await createCrew(server, alice.token);
 
     for (let i = 0; i < 3; i++) {
@@ -255,8 +298,8 @@ describe('Crew Polls', () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_nm');
     const bob = await registerUser(server, 'bob_nm');
-    await joinFestival(server, alice.token, 'fest-p2');
-    await joinFestival(server, bob.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, bob.token, 'fest-p2');
     const crew = await createCrew(server, alice.token);
 
     await server.request
@@ -275,7 +318,7 @@ describe('Crew Polls', () => {
   test('vote changes are idempotent (upsert)', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_upsert');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const crew = await createCrew(server, alice.token);
 
     const createRes = await server.request
@@ -313,7 +356,7 @@ describe('Crew Polls', () => {
   test('rejects vote with out-of-bounds option index', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_oob');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const crew = await createCrew(server, alice.token);
 
     const createRes = await server.request
@@ -343,8 +386,8 @@ describe('Crew Polls', () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_multi');
     const bob = await registerUser(server, 'bob_multi');
-    await joinFestival(server, alice.token, 'fest-p2');
-    await joinFestival(server, bob.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, bob.token, 'fest-p2');
     const crew = await createCrew(server, alice.token);
     await joinCrew(server, bob.token, crew.inviteCode);
 
@@ -387,7 +430,7 @@ describe('Spotify preview route', () => {
   test('returns null embedType for set without Spotify link', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_spot1');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const res = await server.request
       .get('/api/v1/spotify/preview/set-1')
       .set('x-user-token', alice.token)
@@ -398,7 +441,7 @@ describe('Spotify preview route', () => {
   test('returns 404 for nonexistent set', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_spot2');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const res = await server.request
       .get('/api/v1/spotify/preview/set-nonexistent')
       .set('x-user-token', alice.token)
@@ -416,7 +459,7 @@ describe('Spotify preview route', () => {
   test('returns null embedType for set with empty artists array', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_spot3');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const res = await server.request
       .get('/api/v1/spotify/preview/set-1')
       .set('x-user-token', alice.token)
@@ -428,7 +471,7 @@ describe('Spotify preview route', () => {
   test('returns null embedType for set with artist but no Spotify link', async () => {
     const server = await startServer(); servers.push(server);
     const alice = await registerUser(server, 'alice_spot4');
-    await joinFestival(server, alice.token, 'fest-p2');
+    await joinFestivalProfile(server, alice.token, 'fest-p2');
     const pool = new Pool({ connectionString: TEST_DATABASE_URL });
     try {
       await pool.query(
