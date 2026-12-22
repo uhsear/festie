@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { STATUS_ROW_COPY } from '@festie/shared/constants/statusRowCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -8,18 +9,20 @@ interface StaleRowProps {
   /** True while a refresh failed over cached data (festivalDataStore.refreshFailed). */
   show: boolean;
   onRetry: () => void;
+  /** Added to the row, for a parent that already pads its content. */
+  style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Quiet row under a screen header when a background refresh failed and saved data is on screen.
- * Matches the crew row and web StaleNote. The sentence is a polite live region, on the Text because Android ignores one on a View that is not accessible.
+ * Quiet row under a screen header or at the top of a crew tab when a background refresh failed and saved data is on screen.
+ * Matches web StaleNote. The sentence is a polite live region, on the Text because Android ignores one on a View that is not accessible.
  */
-export default function StaleRow({ show, onRetry }: StaleRowProps) {
+export default function StaleRow({ show, onRetry, style }: StaleRowProps) {
   const s = useStyles();
   return (
     <View testID="stale-row">
       {show ? (
-        <View style={s.row}>
+        <View style={[s.row, style]}>
           <Text style={s.text} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {STATUS_ROW_COPY.staleRefresh}
           </Text>
