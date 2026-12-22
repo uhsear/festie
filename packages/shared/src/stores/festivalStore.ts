@@ -100,85 +100,16 @@ export const useFestivalStore: UseFestivalStore = (<T>(selector?: (state: Festiv
 useFestivalStore.getState = getMergedState;
 
 useFestivalStore.setState = (partial: Partial<FestivalStore>) => {
-  // Route each field to its owning store
-  const dataKeys = new Set<string>([
-    'festivals',
-    'archivedFestivals',
-    'archivedLoaded',
-    'archivedError',
-    'archivedLoading',
-    'festivalsLoaded',
-    'currentFestivalId',
-    'currentFestival',
-    'currentProfile',
-    'allProfiles',
-    'pickCounts',
-    'sets',
-    'stages',
-    'days',
-    'isLoading',
-    'error',
-    'refreshFailed',
-    '_festivalCachedAt',
-    '_profilesCachedAt',
-    '_cachedFestivalId',
-    'pickSync',
-    'savesInFlight',
-    'lastSavedAt',
-    'guestPicks',
-    'guestInterests',
-    'mergeGuestPicks',
-    'mergeGuestInterests',
-    'toggleInterest',
-    'setInterestPriority',
-    'convertGuestInterests',
-    'loadFestivals',
-    'selectFestival',
-    'loadProfiles',
-    'joinFestival',
-    'setCurrentProfile',
-    'applyProfilePatch',
-    'savePick',
-    'bulkSavePicks',
-    'removePick',
-    'saveNote',
-    'saveReminder',
-    'retryPick',
-    'restorePicks',
-    'setError',
-  ]);
-  const uiKeys = new Set<string>([
-    'selectedDay',
-    'activeStages',
-    'activeGenres',
-    'searchQuery',
-    'onlyMine',
-    'scheduleView',
-    'hiddenDays',
-    'dismissedPhase',
-    'scheduleGroupBy',
-    'prefsFestivalId',
-    'prefsScope',
-    'byFestival',
-    'setSelectedDay',
-    'setActiveStages',
-    'setActiveGenres',
-    'setSearchQuery',
-    'setOnlyMine',
-    'setScheduleView',
-    'setHiddenDays',
-    'dismissPhaseBand',
-    'setScheduleGroupBy',
-    'restoreForFestival',
-  ]);
-
+  // Both stores define every field at creation, so their state says which one owns a key.
+  const dataState = useFestivalDataStore.getState();
+  const uiState = useFestivalUIStore.getState();
   const dataPart: Record<string, unknown> = {};
   const uiPart: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(partial)) {
-    if (dataKeys.has(key)) {
+    if (key in dataState) {
       dataPart[key] = value;
-    } else if (uiKeys.has(key)) {
+    } else if (key in uiState) {
       uiPart[key] = value;
     }
   }

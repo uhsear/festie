@@ -139,6 +139,22 @@ describe('festivalStore (facade)', () => {
       expect(useFestivalUIStore.getState().searchQuery).toBe('rock');
     });
 
+    it('routes every field either store owns, with no key list to maintain', () => {
+      const loadArchivedFestivals = useFestivalDataStore.getState().loadArchivedFestivals;
+      const mockLoad = vi.fn();
+      useFestivalStore.setState({ viewAsProfileId: 'prof-2', daySetAt: 5, loadArchivedFestivals: mockLoad });
+      expect(useFestivalUIStore.getState().viewAsProfileId).toBe('prof-2');
+      expect(useFestivalUIStore.getState().daySetAt).toBe(5);
+      expect(useFestivalDataStore.getState().loadArchivedFestivals).toBe(mockLoad);
+      useFestivalStore.setState({ viewAsProfileId: null, daySetAt: 0, loadArchivedFestivals });
+    });
+
+    it('writes an unknown field to neither store', () => {
+      useFestivalStore.setState({ unknownField: 'value' } as Partial<never>);
+      expect(useFestivalDataStore.getState()).not.toHaveProperty('unknownField');
+      expect(useFestivalUIStore.getState()).not.toHaveProperty('unknownField');
+    });
+
     it('routes mixed fields to their respective stores', () => {
       useFestivalStore.setState({
         currentFestivalId: 'fest-42',

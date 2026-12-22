@@ -858,12 +858,13 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       setGuestFestivalPicks(get, set, festivalId, next);
       return;
     }
+    const failureText = request.priority ? 'Failed to save pick' : 'Failed to remove pick';
     // Join first: a server profile can already hold picks, so snapshot after it.
     if (!get().currentProfile) {
       try {
         await joinBeforeWrite(get, request.festivalId);
       } catch (err) {
-        set({ error: mapErrorToUserMessage(err, 'Failed to save pick') });
+        set({ error: mapErrorToUserMessage(err, failureText) });
         // A failed join shows the failed-pick chip; its Retry joins again. A guest gets no chip.
         if (canJoin(get, request.festivalId)) {
           set({ pickSync: { ...get().pickSync, [request.setId]: { state: 'failed', priority: request.priority } } });
@@ -913,7 +914,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       );
       swapPickSync(get, set, request.setId, syncEntry, outcome === 'queued' ? { ...syncEntry, state: 'queued' } : undefined);
     } catch (err) {
-      const message = mapErrorToUserMessage(err, 'Failed to save pick');
+      const message = mapErrorToUserMessage(err, failureText);
       // Roll back ONLY this set's pick against the LATEST state so the UI never
       // shows a pick as saved when the write failed, WITHOUT discarding a
       // concurrent sibling mutation that committed while this PUT was in flight.
@@ -1000,56 +1001,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     }
   },
 
-  // PUT /profiles/:profileId with a null delta for this set (removes the pick).
-  removePick: async (festivalId: string, setId: string) => {
-    refuseIfArchived(get);
-    if (isGuestWrite(get)) {
-      const key = guestFestivalKey(festivalId);
-      const { [setId]: _removed, ...rest } = get().guestPicks[key] ?? {};
-      setGuestFestivalPicks(get, set, key, rest);
-      return;
-    }
-    // Snapshot only the removed key, not the whole profile (see rollbackKeys).
-    const prevPriority = get().currentProfile?.picks[setId];
-    const syncEntry: PickSyncEntry = { state: 'saving', priority: null };
-    let started = false;
-    set({ error: null });
-    try {
-      const { currentProfile } = get();
-      if (!currentProfile) {
-        throw new Error('No active profile -- select a festival first');
-      }
-
-      const mergedPicks = Object.fromEntries(Object.entries(currentProfile.picks).filter(([id]) => id !== setId));
-
-      set({
-        currentProfile: {
-          ...currentProfile,
-          picks: mergedPicks,
-        },
-        pickSync: { ...get().pickSync, [setId]: syncEntry },
-      });
-      started = true;
-
-      // Same clientId as savePick so a toggle-on-then-off offline sequence
-      // collapses to one PUT whose delta is the latest for this set.
-      const outcome = await trackedPut(
-        get,
-        set,
-        `/profiles/${currentProfile.id}`,
-        pickDeltaBody({ [setId]: null }),
-        `pick-${currentProfile.id}-${setId}`,
-      );
-      swapPickSync(get, set, setId, syncEntry, outcome === 'queued' ? { ...syncEntry, state: 'queued' } : undefined);
-    } catch (err) {
-      const message = mapErrorToUserMessage(err, 'Failed to remove pick');
-      // Roll back only this set's pick against the latest state.
-      rollbackKeys(get, set, 'picks', { [setId]: prevPriority }, message);
-      if (started) swapPickSync(get, set, setId, syncEntry, { ...syncEntry, state: 'failed' });
-      throw err;
-    }
-    await clearReminderAfterPick(get, festivalId, setId);
-  },
+  removePick: (festivalId: string, setId: string) => get().savePick({ festivalId, setId, priority: null }),
 
   // FIX: PUT /profiles/:profileId with full notes map.
   //      Was incorrectly hitting PUT /profiles/:festivalId/notes.
@@ -1213,17 +1165,10 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   // Per festival: POST /profiles gets or creates the profile, then the guest's open marks that are still
   // in the lineup and not already on the account go up as interestAdd deltas. A 404 means the festival is
   // gone, so its marks clear. Any other error keeps them for the next sign-in or app start.
+  // mergeGuestPicks has already waited for store hydration, so this does not wait again.
   mergeGuestInterests: () => {
     if (guestInterestMergeInFlight) return guestInterestMergeInFlight;
     guestInterestMergeInFlight = (async () => {
-      if (!useFestivalDataStore.persist.hasHydrated()) {
-        await new Promise<void>((resolve) => {
-          const unsub = useFestivalDataStore.persist.onFinishHydration(() => {
-            unsub();
-            resolve();
-          });
-        });
-      }
       if (!useAuthStore.getState().user) return;
       let mergedCurrent = false;
       for (const festivalId of Object.keys(get().guestInterests)) {
