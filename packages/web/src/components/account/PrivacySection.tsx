@@ -83,7 +83,8 @@ export default function PrivacySection() {
       await Promise.all(
         [SHARING_STATUS_KEY, DISCORD_SHARING_KEY].map((queryKey) => queryClient.cancelQueries({ queryKey })),
       );
-      queryClient.setQueryData<SharingStatus>(SHARING_STATUS_KEY, (old) => ({
+      // Not setQueryData: if the user has left the page, that would add an entry that outlives the hook's gcTime.
+      queryClient.setQueriesData<SharingStatus>({ queryKey: SHARING_STATUS_KEY }, (old) => ({
         linksResetAt: null,
         ...old,
         publicSchedule: false,

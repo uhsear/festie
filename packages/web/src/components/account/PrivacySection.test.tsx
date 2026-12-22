@@ -4,14 +4,15 @@ import userEvent from '@testing-library/user-event';
 import PrivacySection from './PrivacySection';
 import PublicScheduleSection from './PublicScheduleSection';
 import SignInMethodsSection from './SignInMethodsSection';
-import { renderWithQueryClient } from '../../test-utils';
+import type { QueryClient } from '@tanstack/react-query';
+import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import { api } from '@festie/shared/services/api';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useModerationStore } from '@festie/shared/stores/moderationStore';
-import { MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 
 const mockToast = vi.fn();
 vi.mock('../../lib/toastContext', () => ({
@@ -149,6 +150,41 @@ describe('PrivacySection', () => {
     expect(screen.queryByText(PRIVACY_COPY.stopHintNone)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: PRIVACY_COPY.checkRetry }));
     expect(await screen.findByText(PRIVACY_COPY.stopHintNone)).toBeInTheDocument();
+  });
+
+  const comeBackOnSlowNetwork = async (client: QueryClient) => {
+    // Query drops an unused entry in a timer, also at gcTime 0.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    mockFetchStatus.mockReturnValue(new Promise(() => undefined));
+    renderWithQueryClient(<PrivacySection />, client);
+  };
+
+  it('checks again on a later visit instead of showing the last answer', async () => {
+    const client = createTestQueryClient();
+    const { unmount } = renderWithQueryClient(<PrivacySection />, client);
+    expect(await screen.findByText(PRIVACY_COPY.stopHintNone)).toBeInTheDocument();
+    unmount();
+    await comeBackOnSlowNetwork(client);
+    expect(screen.getByText(ACCOUNT_COPY.checkingSharing)).toBeInTheDocument();
+    expect(screen.queryByText(PRIVACY_COPY.stopHintNone)).not.toBeInTheDocument();
+  });
+
+  it('keeps no answer when the page is left before Stop all sharing finishes', async () => {
+    let finishStop = (_result: { clearedStatusLocations: number }) => {};
+    mockStop.mockReturnValue(new Promise((resolve) => { finishStop = resolve; }));
+    setUser({ publicSchedule: true });
+    const client = createTestQueryClient();
+    const { unmount } = renderWithQueryClient(<PrivacySection />, client);
+    await userEvent.click(screen.getByRole('button', { name: PRIVACY_COPY.stopButton }));
+    await userEvent.click(await screen.findByRole('button', { name: PRIVACY_COPY.confirmButton }));
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finishStop({ clearedStatusLocations: 0 });
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(PRIVACY_COPY.done, 'success'));
+    setUser();
+    await comeBackOnSlowNetwork(client);
+    expect(screen.getByText(ACCOUNT_COPY.checkingSharing)).toBeInTheDocument();
+    expect(screen.queryByText(PRIVACY_COPY.stopHintNone)).not.toBeInTheDocument();
   });
 });
 

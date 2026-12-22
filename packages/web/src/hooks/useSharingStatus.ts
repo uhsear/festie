@@ -15,6 +15,8 @@ export function useSharingStatus(enabled = true) {
     queryFn: loadSharingStatus,
     enabled,
     staleTime: 0,
+    // Other screens change sharing too (a crew status with a location), so a later visit must not show the last answer.
+    gcTime: 0,
     // Without a network the check must fail, not pause: a paused one would say "checking" for good.
     networkMode: 'always',
   });
