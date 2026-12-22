@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useMobilePush, unregisterPushOnSignOut } from '../../hooks/useMobilePush';
-import { useAuth } from '@festie/shared/hooks';
 import { buildSupportMailto } from '@festie/shared/utils';
 import {
   ACCOUNT_COPY,
@@ -88,8 +87,7 @@ function AccountScreen() {
   // Admin entry is gated on the derived isAdmin flag (role-based).
   const isAdmin = useAuthStore((s) => s.isAdmin);
   const user = useAuthStore((s) => s.user);
-  // Logout is exposed via the shared useAuth hook per the contract.
-  const { logout } = useAuth();
+  const logout = useAuthStore((s) => s.logout);
 
   // Theme choice: persisted device preference. `theme` is what is painted;
   // themeModeOf adds the "Match system" state on top of it.

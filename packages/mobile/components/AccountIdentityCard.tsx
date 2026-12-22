@@ -4,7 +4,6 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { File } from 'expo-file-system';
-import { useAuth } from '@festie/shared/hooks';
 import { AVATAR_COPY, ACCOUNT_COPY, AVATAR_SIZE_PX } from '@festie/shared/constants';
 import { getApiBase, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
@@ -21,10 +20,10 @@ import Avatar from './Avatar';
  * photo), name, @handle, email, status chips, and the upload state line.
  *
  * Wired to the shared, platform-neutral store methods:
- *   - useAuth().uploadAvatar(file) → POST /account/avatar (FormData field
+ *   - uploadAvatar(file) → POST /account/avatar (FormData field
  *     `avatar`), updates user.avatarUrl with rollback. The size and type check
  *     lives inside uploadAvatar, so its message reaches the error line here.
- *   - useAuth().removeAvatar()     → DELETE /account/avatar.
+ *   - removeAvatar()     → DELETE /account/avatar.
  *
  * Only the file-acquisition step is native-specific. expo-image-picker is loaded
  * lazily via dynamic import() so the bundle/typecheck does not hard-depend on it;
@@ -71,7 +70,8 @@ export default function AccountIdentityCard() {
   const styles = useStyles();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
-  const { uploadAvatar, removeAvatar } = useAuth();
+  const uploadAvatar = useAuthStore((s) => s.uploadAvatar);
+  const removeAvatar = useAuthStore((s) => s.removeAvatar);
   const user = useAuthStore((s) => s.user);
   const isAdmin = useAuthStore((s) => s.isAdmin);
 

@@ -127,42 +127,42 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
 
       {open ? (
         <View style={styles.form}>
-          <Text style={styles.inputLabel}>{ACCOUNT_COPY.emailNewLabel}</Text>
-          <TextField
-            style={styles.emailInput}
-            value={email}
-            onChangeText={setEmail}
-            placeholder={ACCOUNT_COPY.emailNewLabel}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="emailAddress"
-            editable={!submitting}
-            accessibilityLabel={ACCOUNT_COPY.emailNewLabel}
-            returnKeyType={hasPassword ? 'next' : 'go'}
-            onSubmitEditing={() => (hasPassword ? passwordRef.current?.focus() : void submit())}
-            blurOnSubmit={!hasPassword}
-          />
-          {hasPassword ? (
-            <>
-            <Text style={styles.inputLabel}>{ACCOUNT_COPY.emailCurrentPasswordLabel}</Text>
+          <View>
             <TextField
-              inputRef={passwordRef}
+              label={ACCOUNT_COPY.emailNewLabel}
               style={styles.emailInput}
-              value={password}
-              onChangeText={setPassword}
-              placeholder={ACCOUNT_COPY.emailCurrentPasswordLabel}
-              secure
+              value={email}
+              onChangeText={setEmail}
+              placeholder={ACCOUNT_COPY.emailNewLabel}
+              keyboardType="email-address"
               autoCapitalize="none"
-              autoComplete="current-password"
-              textContentType="password"
+              autoCorrect={false}
+              autoComplete="email"
+              textContentType="emailAddress"
               editable={!submitting}
-              accessibilityLabel={ACCOUNT_COPY.emailCurrentPasswordLabel}
-              returnKeyType="go"
-              onSubmitEditing={() => void submit()}
+              returnKeyType={hasPassword ? 'next' : 'go'}
+              onSubmitEditing={() => (hasPassword ? passwordRef.current?.focus() : void submit())}
+              blurOnSubmit={!hasPassword}
             />
-            </>
+          </View>
+          {hasPassword ? (
+            <View>
+              <TextField
+                label={ACCOUNT_COPY.emailCurrentPasswordLabel}
+                inputRef={passwordRef}
+                rowStyle={styles.emailInput}
+                value={password}
+                onChangeText={setPassword}
+                placeholder={ACCOUNT_COPY.emailCurrentPasswordLabel}
+                reveal
+                autoCapitalize="none"
+                autoComplete="current-password"
+                textContentType="password"
+                editable={!submitting}
+                returnKeyType="go"
+                onSubmitEditing={() => void submit()}
+              />
+            </View>
           ) : null}
           <Text style={styles.rowHint}>{ACCOUNT_COPY.emailExplainer}</Text>
 
@@ -246,10 +246,6 @@ const useStyles = makeStyles((t) => ({
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
     paddingTop: t.spacing[3],
-  },
-  inputLabel: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
   },
   emailInput: {
     marginBottom: 0,
