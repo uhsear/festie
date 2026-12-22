@@ -11,8 +11,11 @@ describe('section headings', () => {
 describe('Plan tab', () => {
   const src = read('components/crew/CrewPlanTab.tsx');
 
-  it('puts the open count in the jump chip label', () => {
-    expect(src).toContain('`Jump to ${label}, ${count} open`');
+  it('says what each jump chip count means', () => {
+    expect(src).toContain('`Jump to ${label}, ${count} ${suffix}`');
+    expect(src).toContain("count: openPollCount, suffix: 'open' }");
+    expect(src).toContain("count: packingLeft, suffix: 'unclaimed' }");
+    expect(src).toContain("count: rideCount, suffix: 'on the board' }");
   });
 
   it('makes the count badges accessible so iOS reads their labels', () => {
