@@ -28,7 +28,9 @@ vi.mock('@festie/shared/stores', () => ({ useFestivalStore: { getState: () => fe
 vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: { getState: () => ({ setDetailSet: mockSetDetailSet }) },
 }));
-vi.mock('@festie/shared/services', () => ({ locateSet: (...a: unknown[]) => mockApiGet(...a) }));
+// The real ensureSetFestivalLoaded runs, on this lookup and this store.
+vi.mock('@festie/shared/services/ratings', () => ({ locateSet: (...a: unknown[]) => mockApiGet(...a) }));
+vi.mock('@festie/shared/stores/festivalDataStore', () => ({ useFestivalDataStore: { getState: () => festivalState } }));
 vi.mock('../components/ui/EmptyState', () => ({
   default: ({ title, description, cta, secondaryCta }: { title: string; description?: string; cta?: { label: string; onClick: () => void }; secondaryCta?: { label: string; onClick: () => void } }) => (
     <div>
@@ -103,7 +105,10 @@ describe('SetDeepLink', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockToast).not.toHaveBeenCalled();
     // Focus moves to the message, and Back to schedule is an escape.
-    await waitFor(() => expect(screen.getByText("Couldn't open this set").closest('[tabindex="-1"]')).toHaveFocus());
+    const alert = screen.getByText("Couldn't open this set").closest('[tabindex="-1"]');
+    await waitFor(() => expect(alert).toHaveFocus());
+    // The global focus ring skips focus sinks; an outline utility class does not beat it.
+    expect(alert).toHaveAttribute('data-focus-sink');
     await userEvent.click(screen.getByRole('button', { name: 'Back to schedule' }));
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true });
   });

@@ -20,6 +20,7 @@ export * from './adminArtistSuggestions';
 export * from './adminArtistReview';
 export * from './checkin';
 export * from './ratings';
+export * from './setFestival';
 export * from './announcements';
 export * from './oauth';
 export * from './liveLocation';
