@@ -152,7 +152,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `formatTime` | `packages/shared/src/utils/format.ts:113` | Turns an HH:MM string into a 12-hour label for the UI. | `packages/web/src/components/account/NotificationSection.tsx:5` |
-| `formatClock12 (backend)` | `lib/time-zone.ts:82` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts:18` |
+| `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts:18` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts:132` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx:7` |
 
@@ -162,13 +162,13 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `resolveFestivalTimeZone` | `packages/shared/src/utils/festivalTime.ts:42` | Returns the festival valid IANA zone or undefined for device-local. | `packages/web/src/components/crew/ActivityTab.tsx:39` |
 | `zonedWallTimeToMs (shared)` | `packages/shared/src/utils/setStatus.ts:142` | DST-safe epoch ms for a date string and time in an IANA zone. | `packages/shared/src/utils/offlineReminder.ts:73` |
-| `zonedWallTimeToMs (backend)` | `lib/time-zone.ts:25` | Backend mirror taking year, month, day, hour, minute, zone; returns NaN on bad input. No parity test yet. | `lib/reminder-scheduler.ts:125` |
+| `zonedWallTimeToMs (backend)` | `lib/time-zone.ts` | Wrapper of the shared function taking year, month, day, hour, minute, zone; returns NaN on bad input. | `lib/festival-archive.ts` |
 | `festivalStartMinutes / setMinuteRange` | `packages/shared/src/utils/setStatus.ts:13` | Minutes from the logical day midnight; starts before 06:00 count as after midnight and ends roll forward. | `packages/web/src/components/features/TimelineGrid.tsx:4` |
 | `FESTIVAL_DAY_START_HOUR / startsAfterMidnight` | `packages/shared/src/utils/setStatus.ts:6` | The 06:00 day boundary constant and an after-midnight test for a start time. | `packages/web/src/components/admin/SetEditor.tsx:19` |
-| `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts:59` | Backend mirror, parity-tested against shared in tests/time-zone.test.ts. | `lib/festival-page.ts:76` |
+| `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts` | Server re-export of the shared functions. | `lib/festival-page.ts` |
 | `getSetTimeBounds / isSetScheduled / isAfterMidnight` | `packages/shared/src/utils/setStatus.ts:184` | Epoch bounds for a set from its day and zone; checks the set dayIndex is a real day. | `packages/web/src/components/crew/SchedulePollComposer.tsx:8` |
 | `logicalDayIndexAt` | `packages/shared/src/utils/dayOf.ts:75` | Index of the logical festival day that holds a given instant in the festival zone. | `packages/web/src/components/layout/SubHeader.tsx:18` |
-| `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts:63` | Set start epoch in the festival zone with the 06:00 next-day rule. | `lib/reminder-scheduler.ts:115` |
+| `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts` | Set start epoch for reminders: reads a stored day and time, then calls getSetTimeBounds. | `lib/reminder-scheduler.ts` |
 
 ## Show set or festival status
 
@@ -229,10 +229,12 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 ## Keep a backend copy of a shared rule in sync
 
+Import the shared file by relative path when its own imports are type-only or relative (`lib/lineup.ts`, `lib/time-zone.ts`). Keep a copy only when that is not possible.
+
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `parity tests` | `tests/time-zone.test.ts` | Pattern: import the shared file by relative path via tsx register and compare outputs (also tests/ics-parity.test.ts, tests/constants-parity.test.ts, tests/invite-copy-parity.test.ts). | `tests/time-zone.test.ts` |
-| `coverLineup / lineupNameKey / entryDayIndex` | `packages/shared/src/utils/lineupCover.ts:68` | Client cover rule; backend copy in lib/lineup.ts:197 shares tests/fixtures/lineup-cover.json. | `lib/lineup.ts:229` |
+| `parity tests` | `tests/ics-parity.test.ts` | Pattern: import the shared file by relative path via tsx register and compare outputs (also tests/constants-parity.test.ts, tests/invite-copy-parity.test.ts). | `tests/ics-parity.test.ts` |
+| `coverLineup / lineupNameKey / planInterestConversion` | `packages/shared/src/utils/lineupCover.ts` | Lineup name keys and cover rule (conversion rule in `guestPicks.ts`). The server imports them through `lib/lineup.ts`. | `lib/festival-page.ts` |
 
 ## Add a web route or screen
 
