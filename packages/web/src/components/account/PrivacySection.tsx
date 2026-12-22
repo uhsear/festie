@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
@@ -8,17 +9,13 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import { ACCOUNT_COPY, MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { buildPrivacySummary } from '@festie/shared/utils/privacySummary';
-import {
-  fetchSharingStatus,
-  stopAllSharing,
-  type SharingStatus,
-} from '@festie/shared/services/sharing';
+import { stopAllSharing, type SharingStatus } from '@festie/shared/services/sharing';
+import { DISCORD_SHARING_KEY, SHARING_STATUS_KEY } from '../../hooks/useDiscordSharing';
+import { useSharingStatus } from '../../hooks/useSharingStatus';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { Card } from '../ui/Card';
-
-type StatusLocations = NonNullable<SharingStatus['statusLocations']>;
 
 const formatClock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -26,47 +23,20 @@ const formatClock = (iso: string) =>
 /** "Who can see what": one place that lists every way the user's data is shared, with a stop-all button. */
 export default function PrivacySection() {
   const { toast, toastError } = useToast();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const shareIntent = useLiveLocationStore((s) => s.shareIntent);
   const crews = useCrewStore((s) => s.crews);
   const activeCrew = useCrewStore((s) => s.activeCrew);
   const crewStatuses = useCrewStore((s) => s.crewStatuses);
   const offlineMode = useUIStore((s) => s.offlineMode);
-  const [statusLocations, setStatusLocations] = useState<StatusLocations | null>(null);
-  const [discordSharing, setDiscordSharing] = useState<boolean | undefined>(undefined);
-  const [statusLoading, setStatusLoading] = useState(true);
-  const [statusFailed, setStatusFailed] = useState(false);
+  const { status, loading: statusLoading, failed: statusFailed, refetch: refetchStatus } = useSharingStatus();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
   const blockedUsers = useModerationStore((s) => s.blockedUsers);
   const blockedLoaded = useModerationStore((s) => s.loaded);
   const [blockedFailed, setBlockedFailed] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
-
-  const loadStatus = useCallback(() => {
-    fetchSharingStatus()
-      .then((s) => {
-        setStatusLocations(s.statusLocations ?? null);
-        setDiscordSharing(s.sharePicksDiscord);
-      })
-      .catch((err) => {
-        console.error('Could not load sharing status', err);
-        setStatusLocations(null);
-        setDiscordSharing(undefined);
-        setStatusFailed(true);
-      })
-      .finally(() => setStatusLoading(false));
-  }, []);
-
-  const retryStatus = () => {
-    setStatusLoading(true);
-    setStatusFailed(false);
-    loadStatus();
-  };
-
-  useEffect(() => {
-    loadStatus();
-  }, [loadStatus]);
 
   const loadBlocked = useCallback(() => {
     if (!user) return;
@@ -86,14 +56,14 @@ export default function PrivacySection() {
   const { rows, canStop, statusKnown } = buildPrivacySummary({
     user,
     shareIntent,
-    statusLocations,
+    statusLocations: status?.statusLocations ?? null,
     myStatus,
     crewNameById: (id) => crews.find((c) => c.id === id)?.name ?? null,
     activeCrewName: activeCrew?.name ?? null,
     formatClock,
     statusLoading,
     statusFailed,
-    discordSharing,
+    discordSharing: status?.sharePicksDiscord,
   });
 
   const stopDescribedBy =
@@ -109,13 +79,23 @@ export default function PrivacySection() {
     setStopping(true);
     try {
       await stopAllSharing();
-      setStatusLocations([]);
-      setDiscordSharing(false);
-      setStatusFailed(false);
+      // A read that started before the stop would put the old answer back.
+      await Promise.all(
+        [SHARING_STATUS_KEY, DISCORD_SHARING_KEY].map((queryKey) => queryClient.cancelQueries({ queryKey })),
+      );
+      queryClient.setQueryData<SharingStatus>(SHARING_STATUS_KEY, (old) => ({
+        linksResetAt: null,
+        ...old,
+        publicSchedule: false,
+        publicFestival: null,
+        sharePicksDiscord: false,
+        statusLocations: [],
+      }));
+      queryClient.setQueryData(DISCORD_SHARING_KEY, { enabled: false });
       toast(PRIVACY_COPY.done, 'success');
     } catch {
       toast(PRIVACY_COPY.error, 'error');
-      loadStatus();
+      void refetchStatus();
     } finally {
       setStopping(false);
       setConfirmOpen(false);
@@ -162,7 +142,7 @@ export default function PrivacySection() {
       {statusFailed && (
         <div className="flex items-center justify-between gap-3">
           <p role="alert" className="text-sm text-text-danger">{PRIVACY_COPY.checkFailed}</p>
-          <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={retryStatus}>
+          <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void refetchStatus()}>
             {PRIVACY_COPY.checkRetry}
           </Button>
         </div>

@@ -46,7 +46,8 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
     setStatusFailed(false);
     fetchSharingStatus()
       .then((s) => live && setStatus(s))
-      .catch(() => {
+      .catch((err) => {
+        console.error('Could not load sharing status', err);
         if (!live) return;
         setStatus(null);
         setStatusFailed(true);
@@ -120,6 +121,7 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
           testID="public-schedule-switch"
         />
       </View>
+      {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
       {on ? (
         <>
           <Text style={styles.link} selectable>
@@ -180,7 +182,6 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
           testID="reset-share-links"
         />
       </View>
-      {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
     </View>
   );
 }

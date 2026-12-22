@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -13,7 +13,7 @@ import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
-import { notifyDiscordSharingChanged } from '../lib/discordConsent';
+import { notifyDiscordSharingChanged, useDiscordSharingVersion } from '../lib/discordConsent';
 
 const formatClock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -29,6 +29,8 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
   const haptics = useHaptics();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const userId = user?.id;
+  const sharingVersion = useDiscordSharingVersion();
   const shareIntent = useLiveLocationStore((s) => s.shareIntent);
   const crews = useCrewStore((s) => s.crews);
   const activeCrew = useCrewStore((s) => s.activeCrew);
@@ -44,19 +46,26 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
   const [blockedFailed, setBlockedFailed] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
+  // Only the newest read may set state: one that started before a change would put the old answer back.
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
+    const id = ++latestLoad.current;
     fetchSharingStatus()
       .then((s) => {
+        if (id !== latestLoad.current) return;
         setStatusLocations(s.statusLocations ?? null);
         setDiscordSharing(s.sharePicksDiscord);
+        setStatusFailed(false);
+        setStatusLoading(false);
       })
       .catch((err) => {
         console.error('Could not load sharing status', err);
+        if (id !== latestLoad.current) return;
         setStatusLocations(null);
         setDiscordSharing(undefined);
         setStatusFailed(true);
-      })
-      .finally(() => setStatusLoading(false));
+        setStatusLoading(false);
+      });
   }, []);
 
   const retry = () => {
@@ -66,16 +75,16 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
   };
 
   useEffect(() => {
-    if (user) load();
-  }, [user, load]);
+    if (userId) load();
+  }, [userId, sharingVersion, load]);
 
   const loadBlocked = useCallback(() => {
-    if (!user) return;
+    if (!userId) return;
     useModerationStore.getState().load().catch((err) => {
       console.error('Could not load blocked people', err);
       setBlockedFailed(true);
     });
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     loadBlocked();
@@ -83,11 +92,11 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
 
   // Pull-to-refresh on the Account tab bumps refreshSignal; the mount load already covers signal 0.
   useEffect(() => {
-    if (refreshSignal > 0 && user) {
+    if (refreshSignal > 0 && userId) {
       load();
       loadBlocked();
     }
-  }, [refreshSignal, user, load, loadBlocked]);
+  }, [refreshSignal, userId, load, loadBlocked]);
 
   const summary = useMemo(
     () =>

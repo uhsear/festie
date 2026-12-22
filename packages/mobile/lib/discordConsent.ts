@@ -8,7 +8,7 @@ const set = (value: boolean) => {
   listeners.forEach((l) => l());
 };
 
-// Bumped when sharing changes from outside the settings row (the consent modal), so the row refetches.
+// Bumped after every change to Discord sharing, so the settings row and the privacy summary both refetch.
 let sharingVersion = 0;
 export const notifyDiscordSharingChanged = () => {
   sharingVersion += 1;

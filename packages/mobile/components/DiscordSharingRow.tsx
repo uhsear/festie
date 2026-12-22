@@ -7,7 +7,7 @@ import { getDiscordSharing, setDiscordSharing } from '@festie/shared/services/di
 import AppPressable from './AppPressable';
 import AppSwitch from './AppSwitch';
 import LiveText from './LiveText';
-import { useDiscordSharingVersion } from '../lib/discordConsent';
+import { notifyDiscordSharingChanged, useDiscordSharingVersion } from '../lib/discordConsent';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
 
 /** "Share my picks in Discord" for an account that linked Discord. Off until the user turns it on. */
@@ -46,6 +46,7 @@ export default function DiscordSharingRow({ disabled }: { disabled?: boolean }) 
     setError(null);
     try {
       setEnabled(await setDiscordSharing(next));
+      notifyDiscordSharingChanged();
     } catch (err) {
       setError(mapErrorToUserMessage(err, DISCORD_MOBILE_COPY.sharingFailed));
     } finally {
