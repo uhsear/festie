@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { hasCommand, makeTempDir, repoRoot, stubEnv, writeStub } from './_backup-stubs';
+import { AWKWARD_PASSWORD, hasCommand, makeTempDir, repoRoot, stubEnv, urlWithPassword, writeStub } from './_backup-stubs';
 
 const skip = hasCommand('flock') && hasCommand('gpg') ? false : 'needs util-linux flock (Linux) and gpg';
 
@@ -97,6 +97,30 @@ describe('scripts/backup-pg.sh encryption and retention', { skip }, () => {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const [dump] = names('.dump.gpg');
     assert.equal(decrypt(dump!, 'from env file').status, 0);
+  });
+
+  it('decodes the database password from DATABASE_URL, in the environment or the repo .env, and never logs it', () => {
+    delete env.PGPASSWORD;
+    delete env.DATABASE_URL;
+    const pgDumpPassword = () => readFileSync(`${env.STUB_LOG}.pw`, 'utf8').split('\n').filter((l) => l.startsWith('pg_dump ')).at(-1);
+    writeFileSync(path.join(repo, '.env'), `DATABASE_URL=${urlWithPassword(AWKWARD_PASSWORD)}\n`);
+    const fromFile = run();
+    assert.equal(fromFile.status, 0, fromFile.stdout + fromFile.stderr);
+    assert.equal(pgDumpPassword(), `pg_dump ${AWKWARD_PASSWORD}`);
+    assert.ok(!(fromFile.stdout + fromFile.stderr).includes(AWKWARD_PASSWORD));
+
+    env.DATABASE_URL = urlWithPassword('from-environment');
+    assert.equal(run().status, 0);
+    assert.equal(pgDumpPassword(), 'pg_dump from-environment', 'the environment wins over .env');
+  });
+
+  it('exits non-zero and makes no dump when no database password can be resolved', () => {
+    delete env.PGPASSWORD;
+    delete env.DATABASE_URL;
+    const r = run();
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /Could not resolve database password/);
+    assert.deepEqual(readdirSync(backupDir), []);
   });
 
   it('encrypts plaintext dumps that an older version left behind, weekly copies included, and deletes the plaintext', () => {

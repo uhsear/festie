@@ -61,6 +61,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# shellcheck source=lib/backup-gpg.sh
+source "$SCRIPT_DIR/lib/backup-gpg.sh"
+
 env_value() { { grep -m1 "^$1=" "$2" | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//'; } || true; }
 
 # ── Refusals (no database command runs before these pass) ───────────────────
@@ -91,7 +94,7 @@ export DB_USER DB_HOST DB_PORT DB_NAME PGPASSWORD
 [ -f "$FESTIE_ENV_FILE" ] || die "Production .env not found at $FESTIE_ENV_FILE -- cannot prove the container password differs from production's"
 PROD_DATABASE_URL="$(env_value DATABASE_URL "$FESTIE_ENV_FILE")"
 [ -n "$PROD_DATABASE_URL" ] || die "DATABASE_URL not set in $FESTIE_ENV_FILE -- cannot prove the container password differs from production's"
-PROD_PASSWORD="$(sed -n 's|.*://[^:]*:\([^@]*\)@.*|\1|p' <<<"$PROD_DATABASE_URL")"
+PROD_PASSWORD="$(url_password "$PROD_DATABASE_URL")"
 [ -n "$PROD_PASSWORD" ] || die "Could not read a password from DATABASE_URL in $FESTIE_ENV_FILE -- cannot prove the container password differs from production's"
 [ "$PGPASSWORD" != "$PROD_PASSWORD" ] || die "Container password equals the production database password -- refusing"
 unset PROD_DATABASE_URL
@@ -127,8 +130,7 @@ DUMP_EPOCH="$(date -d "${STAMP:0:8} ${STAMP:9:2}:${STAMP:11:2}:${STAMP:13:2}" +%
 log "Newest off-site dump: ${ENC_NAME}"
 
 DUMP="$WORK/$DUMP_NAME"
-gpg --batch --yes --quiet --pinentry-mode loopback --no-symkey-cache --passphrase-fd 3 \
-  --output "$DUMP" --decrypt "$ENC" 3<<<"$BACKUP_GPG_PASSPHRASE" || die "Could not decrypt ${ENC_NAME} -- is the passphrase copy current?"
+backup_decrypt "$ENC" "$DUMP" || die "Could not decrypt ${ENC_NAME} -- is the passphrase copy current?"
 unset BACKUP_GPG_PASSPHRASE
 
 # ── Restore ─────────────────────────────────────────────────────────────────
