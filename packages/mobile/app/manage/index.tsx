@@ -255,7 +255,7 @@ export default function ManageScreen() {
   }
 
   return shell(
-    <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}>
+    <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
       {confirmBanner}
       {organizations.length > 1 ? <Text style={styles.meta}>{COPY.organization}</Text> : null}
       {organizations.length > 1 ? (
