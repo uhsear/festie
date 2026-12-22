@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import { useCrewStore } from '../stores/crewStore';
 import { useFestivalStore } from '../stores/festivalStore';
+import type { Priority } from '../types/domain';
 import { useFestival } from './useFestival';
 
 describe('useFestival getStageName', () => {
@@ -55,5 +57,30 @@ describe('useFestival getFilteredSets identity', () => {
     expect(result.current.getFilteredSets().map((s) => s.id)).toEqual(['a']);
     act(() => useFestivalStore.setState({ currentProfile: profile({ a: 'must', b: 'maybe' }) }));
     expect(result.current.getFilteredSets().map((s) => s.id)).toEqual(['a', 'b']);
+  });
+
+  it("reads a crew mate's pick update only while View as is on", () => {
+    useFestivalStore.setState({
+      viewAsProfileId: null,
+      allProfiles: [{ id: 'p2', userId: 'u2', name: 'Ana', picks: { a: 'must' } }] as never,
+    });
+    useCrewStore.setState({ crewMembers: [{ userId: 'u2' }] });
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useFestival();
+    });
+    const patch = (picks: Record<string, Priority>) =>
+      act(() => {
+        expect(useFestivalStore.getState().applyProfilePatch({ profileId: 'p2', picks })).toBe(true);
+      });
+
+    patch({ b: 'must' });
+    expect(renders).toBe(1);
+
+    act(() => useFestivalStore.getState().setViewAs('p2'));
+    expect(result.current.getFilteredSets().map((s) => s.id)).toEqual(['b']);
+    patch({ a: 'must' });
+    expect(result.current.getFilteredSets().map((s) => s.id)).toEqual(['a']);
   });
 });
