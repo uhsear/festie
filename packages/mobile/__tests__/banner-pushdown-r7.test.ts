@@ -29,4 +29,11 @@ describe('banners push the navigator down', () => {
     expect(layout.indexOf('<SafeAreaInsetsContext.Provider')).toBeLessThan(layout.indexOf('<Stack\n'));
     expect(layout.indexOf('</SafeAreaInsetsContext.Provider>')).toBeGreaterThan(layout.indexOf('</Stack>'));
   });
+
+  it('on Android keeps the real inset and hides the header padding under the banner', () => {
+    // Android native headers pad by the window inset, so a zero context inset leaves an empty strip.
+    expect(layout).toContain("!IS_ANDROID && topBannerHeight > 0 ? { ...insets, top: 0 } : insets");
+    expect(layout).toContain('IS_ANDROID && topBannerHeight > 0 && { marginTop: -insets.top }');
+    expect(layout).toMatch(/navigator: \{[^}]*zIndex: -1/);
+  });
 });
