@@ -40,3 +40,5 @@ export { useNoticeScroll } from './useNoticeScroll';
 export { useUnsavedGuard } from './useUnsavedGuard';
 export { default as PromptDialog } from './PromptDialog';
 export type { PromptDialogProps } from './PromptDialog';
+export { default as FilterChip } from './FilterChip';
+export type { FilterChipProps } from './FilterChip';

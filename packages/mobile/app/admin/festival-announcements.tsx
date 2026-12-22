@@ -22,7 +22,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import NoticeBanner from '../../components/admin/NoticeBanner';
-import { ConfirmDialog, DateField, LabeledTextInput, ModalSelect, TimeField } from '../../components/admin';
+import { ConfirmDialog, DateField, FilterChip, LabeledTextInput, ModalSelect, TimeField } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -324,17 +324,8 @@ export default function FestivalAnnouncementsScreen() {
 }
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  const styles = useStyles();
   return (
-    <AppPressable
-      onPress={onPress}
-      style={[styles.chip, active ? styles.chipActive : null]}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: active }}
-      accessibilityLabel={label}
-    >
-      <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{label}</Text>
-    </AppPressable>
+    <FilterChip label={label} active={active} onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: active }} />
   );
 }
 
@@ -363,18 +354,6 @@ const useStyles = makeStyles((t) => ({
   hint: { ...typeStyle('caption'), color: t.colors.text.muted },
   itemTitle: { ...typeStyle('body', 600), color: t.colors.text.primary },
   urgent: { color: t.colors.text.danger },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: t.spacing[4],
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: t.colors.accent.aqua, borderColor: t.colors.accent.aqua },
-  chipText: { ...typeStyle('caption', 600), color: t.colors.text.secondary },
-  chipTextActive: { color: t.colors.text.onLightAccent },
   primaryBtn: {
     minHeight: 44,
     paddingHorizontal: t.spacing[4],

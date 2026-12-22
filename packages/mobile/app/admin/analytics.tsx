@@ -23,6 +23,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import SectionLabel from '../../components/SectionLabel';
+import FilterChip from '../../components/admin/FilterChip';
 import PickInsight from '../../components/admin/PickInsight';
 
 /**
@@ -193,21 +194,17 @@ export default function AdminAnalyticsScreen() {
         {pills.map((f) => {
           const selected = f.id === festivalId;
           return (
-            <AppPressable
+            <FilterChip
               key={f.id ?? 'all'}
-              style={[styles.filterPill, selected && styles.filterPillActive]}
+              label={f.name}
+              active={selected}
               onPress={() => setFestivalId(f.id)}
               onLayout={(e) => {
                 pillX.current[f.id ?? 'all'] = e.nativeEvent.layout.x;
               }}
               accessibilityRole="button"
-              accessibilityLabel={f.name}
               accessibilityState={{ selected }}
-            >
-              <Text style={[styles.filterPillText, selected && styles.filterPillTextActive]} numberOfLines={1}>
-                {f.name}
-              </Text>
-            </AppPressable>
+            />
           );
         })}
       </ScrollView>
@@ -645,27 +642,6 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  filterPill: {
-    minHeight: 44,
-    paddingHorizontal: t.spacing[4],
-    borderRadius: t.radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  filterPillActive: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
-  filterPillText: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.secondary,
-  },
-  filterPillTextActive: {
-    color: t.colors.accent.aqua,
   },
   refreshError: {
     ...typeStyle('caption'),

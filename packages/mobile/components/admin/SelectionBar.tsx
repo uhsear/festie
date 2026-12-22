@@ -39,7 +39,7 @@ export default function SelectionBar({ count, actionLabel, onAction, onClear, bu
         <Button label="Clear" variant="ghost" size="sm" onPress={onClear} disabled={busy} style={styles.touch} />
         <Button
           label={actionLabel}
-          variant="danger"
+          variant="dangerOutline"
           size="sm"
           onPress={onAction}
           loading={busy}

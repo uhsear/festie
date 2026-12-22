@@ -24,6 +24,7 @@ import {
   auditActionLabel,
   describeAuditChanges,
   parseAuditQuery,
+  pluralize,
   removeAuditQueryToken,
   setAuditQueryAction,
 } from '@festie/shared/utils';
@@ -36,6 +37,7 @@ import LoadingState from '../../components/LoadingState';
 import SectionLabel from '../../components/SectionLabel';
 import { useNoticeScroll } from '../../components/admin';
 import { FieldError } from '../../components/admin/AdminFields';
+import FilterChip from '../../components/admin/FilterChip';
 import Button from '../../components/Button';
 
 /**
@@ -312,7 +314,7 @@ export default function AdminAuditScreen() {
 
       {total !== null ? (
         <Text style={styles.headerSubtitle} numberOfLines={1}>
-          {total.toLocaleString()} entries{hasActiveFilters ? ' (filtered)' : ''}
+          {total.toLocaleString()} {total === 1 ? 'entry' : 'entries'}{hasActiveFilters ? ' (filtered)' : ''}
         </Text>
       ) : null}
 
@@ -320,17 +322,14 @@ export default function AdminAuditScreen() {
         {(['admin', 'user'] as const).map((value) => {
           const active = scope === value;
           return (
-            <AppPressable
+            <FilterChip
               key={value}
-              style={[styles.scopeBtn, active && styles.scopeBtnActive]}
+              label={value === 'admin' ? 'Admin actions' : 'User activity'}
+              active={active}
               onPress={() => changeScope(value)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.scopeLabel, active && styles.scopeLabelActive]}>
-                {value === 'admin' ? 'Admin actions' : 'User activity'}
-              </Text>
-            </AppPressable>
+            />
           );
         })}
       </View>
@@ -384,15 +383,14 @@ export default function AdminAuditScreen() {
         ) : (
           <View style={styles.chipWrap}>
             {parsed.tokens.map((token) => (
-              <AppPressable
+              <FilterChip
                 key={token.raw}
-                style={[styles.scopeBtn, styles.scopeBtnActive]}
+                label={`${token.raw} ×`}
+                active
                 onPress={() => removeChip(token.raw)}
                 accessibilityRole="button"
                 accessibilityLabel={`Remove filter ${token.raw}`}
-              >
-                <Text style={[styles.scopeLabel, styles.scopeLabelActive]}>{token.raw} ×</Text>
-              </AppPressable>
+              />
             ))}
           </View>
         )}
@@ -411,15 +409,14 @@ export default function AdminAuditScreen() {
           {AUDIT_ACTION_FILTERS.map((chip) => {
             const active = (parsed.filters.action ?? '') === chip.prefix;
             return (
-              <AppPressable
+              <FilterChip
                 key={chip.label}
-                style={[styles.scopeBtn, active && styles.scopeBtnActive]}
+                label={chip.label}
+                active={active}
                 onPress={() => applyQuery(setAuditQueryAction(applied, chip.prefix))}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-              >
-                <Text style={[styles.scopeLabel, active && styles.scopeLabelActive]}>{chip.label}</Text>
-              </AppPressable>
+              />
             );
           })}
         </View>
@@ -442,13 +439,13 @@ export default function AdminAuditScreen() {
               </Text>
             ) : null}
             <View onLayout={(e) => (entriesY.current = e.nativeEvent.layout.y)}>
-              <SectionLabel>
-                {entries.length === 0
-                  ? 'No entries'
-                  : isPrevAvailable || nextCursor
+              {entries.length > 0 ? (
+                <SectionLabel>
+                  {isPrevAvailable || nextCursor
                     ? `Page ${pageNumber}. Showing ${(pageNumber - 1) * PAGE_SIZE + 1}–${(pageNumber - 1) * PAGE_SIZE + entries.length}${total !== null ? ` of ${total.toLocaleString()}` : ''}`
-                    : `${entries.length} entries`}
-              </SectionLabel>
+                    : pluralize(entries.length, 'entry', 'entries')}
+                </SectionLabel>
+              ) : null}
             </View>
 
             {entries.length === 0 ? (
@@ -657,7 +654,7 @@ const useFilterStyles = makeStyles((t) => ({
   input: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
-    backgroundColor: t.colors.bg.primary,
+    backgroundColor: t.colors.bg.input,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.input,
@@ -711,26 +708,9 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[3],
   },
-  scopeBtn: {
-    minHeight: 44,
-    paddingHorizontal: t.spacing[4],
-    borderRadius: t.radii.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  scopeBtnActive: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
   scopeLabel: {
     ...typeStyle('label', 600),
     color: t.colors.text.secondary,
-  },
-  scopeLabelActive: {
-    color: t.colors.accent.aqua,
   },
   searchRow: {
     flexDirection: 'row',

@@ -24,7 +24,7 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import NoticeBanner from '../../components/admin/NoticeBanner';
 import SpotifyCandidatesPanel from '../../components/admin/SpotifyCandidatesPanel';
-import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
+import { ArtistMergePanel, ConfirmDialog, FilterChip, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -257,17 +257,15 @@ export default function FestivalArtistsScreen() {
 
         <View style={styles.toolbar} accessibilityRole="radiogroup">
           {SHOW_OPTIONS.map(({ key, label }) => (
-            <AppPressable
+            <FilterChip
               key={key}
+              label={label}
+              active={show === key}
               onPress={() => setShow(key)}
-              style={[styles.chip, show === key ? styles.chipActive : null]}
-              activeOpacity={0.7}
               accessibilityRole="radio"
               accessibilityState={{ checked: show === key }}
               accessibilityLabel={`Show artists: ${label}`}
-            >
-              <Text style={[styles.chipText, show === key ? styles.chipTextActive : null]}>{label}</Text>
-            </AppPressable>
+            />
           ))}
         </View>
 
@@ -475,26 +473,6 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: t.spacing[2],
-  },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: t.spacing[4],
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipActive: {
-    backgroundColor: t.colors.accent.aqua,
-    borderColor: t.colors.accent.aqua,
-  },
-  chipText: {
-    ...typeStyle('caption', 600),
-    color: t.colors.text.secondary,
-  },
-  chipTextActive: {
-    color: t.colors.text.onLightAccent,
   },
   secondaryBtn: {
     minHeight: 44,
