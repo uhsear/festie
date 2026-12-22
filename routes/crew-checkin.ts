@@ -9,7 +9,8 @@ import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
 import type { checkinStartSchema, crewIdParams } from '../lib/schemas';
 import { clearCheckin, getCheckin, startCheckin } from '../lib/checkin.js';
-import { coarse } from '../lib/sos-raise.js';
+import { logCrewActivity } from '../lib/db/stores/activity.js';
+import { coarsePosition } from '../lib/sos-raise.js';
 
 /**
  * Crew check-in timers. A member starts a timer before walking somewhere alone;
@@ -30,27 +31,15 @@ export default function createCrewCheckinRoutes(deps: RouteDeps) {
     sendError,
     ErrorCodes,
     rateLimit,
-    stores,
     schemas,
     validate,
     validateParams,
     redis,
-    emitter,
   } = deps;
   const crewMember = crewMembership(deps);
 
   const router = Router({ mergeParams: true });
   const UNAVAILABLE = 'Check-in timers are not available right now.';
-
-  async function logActivity(crewId: string, userId: string, type: string, detail: string | null) {
-    try {
-      const id = (await stores.activity.log({ crewId, userId, type, detail })) as string;
-      if (id) emitter.crewActivityLogged({ crewId, item: { id, crewId, userId, type, detail } });
-    } catch (err: any) {
-      // The timer state is already saved; the feed row is a nicety.
-      log.warn('checkin activity log failed', { error: err?.message, crewId, type });
-    }
-  }
 
   router.post(
     '/:crewId/checkin',
@@ -71,19 +60,12 @@ export default function createCrewCheckinRoutes(deps: RouteDeps) {
         const username = req.user.username || 'A crew member';
 
 
-        const position = body.position
-          ? {
-              lat: coarse(body.position.lat),
-              lng: coarse(body.position.lng),
-              accuracy: body.position.accuracy,
-              capturedAt: body.position.capturedAt,
-            }
-          : undefined;
+        const position = body.position ? coarsePosition(body.position) : undefined;
 
         const started = await startCheckin(redis, { crewId, userId, username, minutes: body.minutes, position });
         if (!started) return sendError(res, 503, UNAVAILABLE, ErrorCodes.SERVICE_UNAVAILABLE);
 
-        await logActivity(crewId, userId, 'checkin-started', `${body.minutes} min`);
+        await logCrewActivity(deps, { crewId, userId, type: 'checkin-started', detail: `${body.minutes} min` });
         return sendSuccess(res, { dueAt: new Date(started.dueAt).toISOString(), minutes: body.minutes });
       } catch (err) {
         log.error('checkin start failed', {
@@ -111,7 +93,7 @@ export default function createCrewCheckinRoutes(deps: RouteDeps) {
 
 
         const cleared = await clearCheckin(redis, crewId, userId);
-        if (cleared) await logActivity(crewId, userId, 'checkin-done', null);
+        if (cleared) await logCrewActivity(deps, { crewId, userId, type: 'checkin-done', detail: null });
         return sendSuccess(res, { cleared });
       } catch (err) {
         log.error('checkin done failed', {

@@ -28,11 +28,9 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingBottom: t.spacing[2],
   },
-  staleNote: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: t.spacing[2],
+  // Every crew tab body already pads its sides.
+  staleRow: {
+    paddingHorizontal: 0,
   },
   // Members-tab header: the invite bar (setup) moved out of the pinned chrome.
   membersHeader: {
@@ -349,28 +347,11 @@ export const useStyles = makeStyles((t) => ({
   memberList: {
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[6],
-    gap: t.spacing[3],
   },
-  // Cold-start skeleton (mirrors the member-row geometry so nothing jumps).
+  // Cold-start skeleton under the tab bar, in the order of Find (the default tab).
   skeletonList: {
     gap: t.spacing[3],
     marginTop: t.spacing[3],
-  },
-  skeletonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  skeletonRowBody: {
-    flex: 1,
-    gap: t.spacing[2],
   },
   sectionLabelRow: {
     flexDirection: 'row',

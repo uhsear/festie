@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { COPY } from '@festie/shared/constants';
-import { useCrewDayOf, useCrewPickLine, useFestival } from '@festie/shared/hooks';
+import { refreshDayOf, useCrewDayOf, useCrewPickLine, useFestival, useWrapUpBalance } from '@festie/shared/hooks';
 import {
   festivalLoadState,
   isFixRecent,
@@ -79,24 +79,7 @@ function FestivalModeViewInner() {
   const { crew, whereabouts, meet, crewStatus, retryCrews } = useCrewDayOf(nowMs, days, timeZone);
   const after = selection.phase === 'after';
   const crewId = crew?.id;
-  const expenseBalances = useCrewStore((s) => s.expenseBalances);
-  // "All settled up" is only true once this crew's balances loaded, so the card waits for the fetch.
-  const [loaded, setLoaded] = useState<{ crewId: string; status: 'ready' | 'failed' } | null>(null);
-  const balanceLoad = loaded && loaded.crewId === crewId ? loaded.status : 'loading';
-  const balance = balanceLoad === 'ready' ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? 0) : null;
-
-  useEffect(() => {
-    if (!after || !crewId) return;
-    let cancelled = false;
-    useCrewStore
-      .getState()
-      .loadExpenses(crewId)
-      .then(() => !cancelled && setLoaded({ crewId, status: 'ready' }))
-      .catch(() => !cancelled && setLoaded({ crewId, status: 'failed' }));
-    return () => {
-      cancelled = true;
-    };
-  }, [after, crewId]);
+  const { balance, balanceLoad } = useWrapUpBalance(crewId, after, user?.id);
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
   const festivalCount = useFestivalStore((s) => s.festivals.length);
@@ -110,19 +93,9 @@ function FestivalModeViewInner() {
     loadFestivals().catch(() => {});
   }, [currentFestival, festivalCount, catalogueBusy, loadFestivals]);
 
-  // Set times and crew positions change during the day. This page reads zustand stores, not react-query,
-  // so a pull reloads the festival, then the crew's day-of data (the same as the phone app).
+  // This page reads zustand stores, not react-query, so a pull reloads the stores.
   const refresh = useCallback(async () => {
-    if (!currentFestival) return;
-    try {
-      await useFestivalStore.getState().selectFestival(currentFestival.id);
-    } catch {
-      // The persisted copy keeps rendering; FreshnessChip shows how old it is.
-    }
-    if (crewId) {
-      const store = useCrewStore.getState();
-      await Promise.allSettled([store.loadStatuses(crewId), store.loadMeetingPoints(crewId)]);
-    } else if (crewStatus === 'failed') retryCrews();
+    if (currentFestival) await refreshDayOf(currentFestival.id, crewId, crewStatus, retryCrews);
   }, [currentFestival, crewId, crewStatus, retryCrews]);
 
   if (!currentFestival) {

@@ -45,19 +45,22 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `userAuth` | `lib/app-context/session.ts:335` | Resolves session token, sets req.user/userToken/userAuthSource or sends 401 AUTH_REQUIRED. | `routes/crew-polls.ts:24` |
-| `rateLimit(max, scope)` | `lib/rate-limiting.ts:190` | Per-user/per-IP scoped limiter; use a unique scope string per route. | `routes/crew-polls.ts:30` |
-| `validate / validateQuery / validateParams` | `lib/schemas/middleware.ts:30` | Zod middleware; 400 VALIDATION_ERROR with fields; sets req.validatedBody/Query/Params. | `routes/crew-polls.ts:33` |
-| `sendSuccess / sendError / ErrorCodes` | `lib/response.ts:83` | Builds the { data, error } envelope; sendError at line 100; ErrorCodes at line 7. | `routes/crew-polls.ts:27` |
-| `crewIdParams, festivalIdParams, genericIdParams` | `lib/schemas/params.ts:8` | Zod param schemas; festivalIdParams at 46. | `routes/crew-polls.ts:50` |
+| `userAuth` | `lib/app-context/session.ts:348` | Resolves session token, sets req.user/userToken/userAuthSource or sends 401 AUTH_REQUIRED. | `routes/crew-polls.ts:25` |
+| `rateLimit(max, scope)` | `lib/rate-limiting.ts:190` | Per-user/per-IP scoped limiter; use a unique scope string per route. | `routes/crew-polls.ts:31` |
+| `validate / validateQuery / validateParams` | `lib/schemas/middleware.ts:30` | Zod middleware; 400 VALIDATION_ERROR with fields; sets req.validatedBody/Query/Params. | `routes/crew-polls.ts:34` |
+| `sendSuccess / sendError / ErrorCodes` | `lib/response.ts:83` | Builds the { data, error } envelope; sendError at line 100; ErrorCodes at line 7. | `routes/crew-polls.ts:28` |
+| `crewIdParams, festivalIdParams, genericIdParams` | `lib/schemas/params.ts:8` | Zod param schemas; festivalIdParams at 46. | `routes/crew-polls.ts:51` |
 | `Zod request schemas` | `lib/schemas.ts` | Server-side validation for every API input; web shares types via @festie/shared. | `lib/app-context/index.ts:43` |
 
 ## Add a crew-scoped route
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `crewMembership(deps)` | `lib/app-context/session.ts:83` | Route middleware for one crew. Calls `stores.crews.getMember`, sends 403 'Not a crew member' and sets `req.membership`. Mount after userAuth and validateParams(crewIdParams). Build it once per route file, as `crewMember`. | `routes/crew-polls.ts:38` |
+| `crewMembership(deps)` | `lib/app-context/session.ts:83` | Route middleware for one crew. Calls `stores.crews.getMember`, sends 403 'Not a crew member' and sets `req.membership`. Mount after userAuth and validateParams(crewIdParams). Build it once per route file, as `crewMember`. | `routes/crew-polls.ts:39` |
 | `resolveCrewOwnership` | `routes/crews.ts:94` | Loads a crew, sends 404 if it is missing and 403 unless the caller owns it. Local to routes/crews.ts. | `routes/crew-invites.ts:26` |
+| `logCrewActivity(deps, entry)` | `lib/db/stores/activity.ts:7` | Writes a crew feed row and pushes it to the crew room. Never throws: it logs a failure. Use `void` when the response must not wait. | `routes/crew-polls.ts` |
+| `ensureFestivalProfile / profileRefusal` | `lib/festival-profile.ts` | Gets or creates the caller's profile in the crew's festival; profileRefusal maps its error to the status, code and message to send. | `routes/crew-invites.ts` |
+| `coarsePosition` | `lib/sos-raise.ts` | The only position shape an SOS or a check-in timer may keep or send: 4 decimals, accuracy and capture time. | `routes/crew-sos.ts` |
 
 ## Add an admin or festival-scoped admin route
 
@@ -96,7 +99,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `withTransaction` | `lib/db/connection.ts:21` | Runs fn(client) between BEGIN and COMMIT, rolls back on error without masking it, and releases the client. | `lib/db/stores/crews.ts:122` |
+| `withTransaction` | `lib/db/connection.ts:21` | Runs fn(client) between BEGIN and COMMIT, rolls back on error without masking it, and releases the client. | `lib/db/stores/crews.ts:146` |
 | `withTransactionRetry` | `lib/db/connection.ts:51` | withTransaction retried up to 3 times on deadlock (40P01) or serialization failure (40001); fn must touch only the database. | `lib/db/stores/festivals.ts:743` |
 | `lockFestivalAny` | `lib/db/stores/festival-lock.ts:20` | SELECT ... FOR UPDATE on a festival row including soft-deleted ones. Global lock order is festivals by id, then artists by id. | `lib/db/stores/artists-helpers.ts:332` |
 | `festivalIdsUsingAny` | `lib/db/stores/artists-helpers.ts:318` | Lists the festivals (archived included) that list the given artists, in id order, taking no locks, so they can be locked in the right order. It is file-private. | `lib/db/stores/artists-helpers.ts:331` |
@@ -112,7 +115,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `createSocketEmitter (crewExpenseAdded and siblings)` | `lib/emitter.ts:84` | Central broadcast layer that stamps _v and batches profile events; crew helpers at :377-390. Add new crew/festival events here, not inline in a route. | `routes/expenses.ts:135` |
+| `createSocketEmitter (crewExpenseAdded and siblings)` | `lib/emitter.ts:84` | Central broadcast layer that stamps _v and batches profile events; crew helpers at :377-390. Add new crew/festival events here, not inline in a route. | `routes/expenses.ts:137` |
 | `ServerToClientEvents typed event map` | `packages/shared/src/types/socket-events.ts:275` | Names every server-to-client event and its payload type; add the event and payload interface here first. | `packages/shared/src/hooks/useCrewRealtime.ts` |
 | `route* pure routers (crewEventRouter)` | `packages/shared/src/realtime/crewEventRouter.ts:289` | Turns a raw payload into an intent after the active-crew guard; add a routeX plus an intent type per event. | `packages/shared/src/hooks/useCrewRealtime.ts:31` |
 | `CrewRealtimeSink and createStoreSink` | `packages/shared/src/realtime/crewRealtimeSink.ts:63` | Destination seam; implement the new method in the store sink (mobile, createStoreSink at :115) and the query sink (web). | `packages/mobile/hooks/useRealtimeSync.ts:71` |
@@ -126,7 +129,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `SOCKET_RECONNECTION_CONFIG` | `packages/shared/src/constants/config.ts:521` | Single reconnection backoff setting for every client. | `packages/shared/src/services/socket.ts:27` |
 | `setLiveSocket / useLiveSocket` | `packages/mobile/lib/liveSocket.ts:28` | Module-level holder so the live-location publisher can read the one socket useRealtimeSync owns. | `packages/mobile/hooks/useRealtimeSync.ts:104` |
 | `onReconnectResync / onSosResync sink hooks` | `packages/shared/src/hooks/useCrewRealtime.ts:279` | Re-read crew data on a reconnect (connectedBefore flag); sinks skip while offline writes are queued. | `packages/web/src/hooks/useCrewQuerySink.ts:119` |
-| `RECONNECT_FESTIVAL_RELOAD_GAP_MS pattern` | `packages/shared/src/hooks/useRealtimeSync.ts:19` | Profiles and crews reload on every reconnect; the full festival reloads only after a 60 s gap. Web and mobile both get it through useRealtimeStoreSync. | `packages/shared/src/hooks/useRealtimeSync.ts:214` |
+| `RECONNECT_FESTIVAL_RELOAD_GAP_MS pattern` | `packages/shared/src/hooks/useRealtimeSync.ts:21` | Profiles and crews reload on every reconnect; the full festival reloads only after a 60 s gap. Web and mobile both get it through useRealtimeStoreSync. A pending festival reload covers the profiles and reads them once more if that part fails. A foreground backfill waits up to 2 s for a reconnecting socket. | `packages/shared/src/hooks/useRealtimeSync.ts:264` |
 | `removeProfileSockets / removeFestivalSockets / disconnectUserSockets` | `lib/presence.ts:337` | Server-side socket revocation helpers for festival presence and sessions. | `routes/profiles.ts:19` |
 | `useRevocationRealtime and applyCrewAccessRevoked` | `packages/shared/src/hooks/useRevocationRealtime.ts:46` | Handles session:revoked, crew:access-revoked, crew:member-kicked; the caller supplies only navigation or toast. | `packages/web/src/hooks/useRealtimeSync.ts:65` |
 | `useLiveLocationPublisher` | `packages/shared/src/hooks/useLiveLocationPublisher.ts:98` | Emits location:share/update/stop on the shared socket with ack handling. | `packages/shared/src/hooks/useLiveShareSession.ts:37` |
@@ -141,8 +144,10 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `Idempotency-Key header and createIdempotencyMiddleware` | `lib/idempotency-middleware.ts:43` | Mounted on /api/v1. The server caches the JSON response per principal and key within IDEMPOTENCY_TTL and replays it; 5xx is never cached. | `packages/shared/src/services/offlineQueue.ts:60` |
 | `drainQueue (native)` | `packages/shared/src/services/offlineQueue.ts:504` | Oldest-first, re-entrancy-guarded replay with no-silent-drops handling. | `packages/mobile/components/OfflineBanner.tsx:57` |
 | `useOfflineQueueBridge (web) / window.__festieQueue` | `packages/web/src/hooks/useOfflineQueueBridge.ts:31` | Installs the web IndexedDB queue bridge and drains on mount and on the online event. | `packages/shared/src/services/api.ts:228` |
-| `registerCreateReconciler and extractRealId` | `packages/shared/src/services/offlineQueue.ts:395` | Swaps the optimistic placeholder for the server entity after a replayed POST; extractRealId reads the id from envelopes. | `packages/shared/src/stores/crewStore.ts:2164` |
-| `beginInFlight, settleRow, rowKey, mergeInFlight` | `packages/shared/src/utils/inFlightRows.ts:50` | In-flight placeholder for an online crew create: the row shows at once, the POST answer takes its index and React key, a failed POST removes it. Not the offline `_optimistic` row. | `packages/shared/src/stores/crewStore.ts:801` |
+| `registerCreateReconciler and extractRealId` | `packages/shared/src/services/offlineQueue.ts:395` | Swaps the optimistic placeholder for the server entity after a replayed POST; extractRealId reads the id from envelopes. | `packages/shared/src/stores/crewStore.ts:2232` |
+| `beginInFlight, settleRow, rowKey, mergeInFlight` | `packages/shared/src/utils/inFlightRows.ts:50` | In-flight placeholder for an online crew create: the row shows at once, the POST answer takes its index and React key, a failed POST removes it. Not the offline `_optimistic` row. | `packages/shared/src/stores/crewStore.ts:788` |
+| `unlessHeld, holdsAll, settledHere` | `packages/shared/src/utils/inFlightRows.ts:112` | Skips the reload when a socket echo names only rows the list already holds; waits for an open create first. Both crew sinks use it. | `packages/shared/src/realtime/crewRealtimeSink.ts:142` |
+| `withMyVotes` | `packages/shared/src/stores/crewStore.ts:93` | Replaces one member's votes on a poll with the chosen indexes, for an optimistic vote or a crew:poll-voted event. | `packages/web/src/hooks/useCrewQuerySink.ts:107` |
 | `surfaceFailedSync, hydrateFailedSync, retryFailed` | `packages/shared/src/services/offlineQueue.ts:186` | Persists failed items so they survive a restart and supports retry or dismiss; retryFailed (:467) re-enqueues and drains. | `packages/mobile/components/OfflineBanner.tsx:41` |
 | `parseRetryAfterMs, isEdgeUnavailable` | `packages/shared/src/services/errors.ts:25` | Shared retry vocabulary; isEdgeUnavailable at :99. MAX_RETRIES is exported from errors.ts:117 and re-exported by offlineQueue.ts:40. MAX_QUEUE_AGE_MS is exported from offlineQueue.ts:38. | `packages/shared/src/hooks/useCrewSections.ts:3` |
 | `useOffline` | `packages/shared/src/hooks/useOffline.ts:9` | Seeds and tracks uiStore.offlineMode from window online/offline events (web); mobile uses NetInfo in OfflineBanner. | `packages/web/src/components/layout/AppShell.tsx:138` |
@@ -152,7 +157,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `formatTime` | `packages/shared/src/utils/format.ts:113` | Turns an HH:MM string into a 12-hour label for the UI. | `packages/web/src/components/account/NotificationSection.tsx:5` |
-| `formatClock12 (backend)` | `lib/time-zone.ts:82` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts:18` |
+| `formatClock12 (backend)` | `lib/time-zone.ts` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts:18` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts:132` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx:7` |
 
@@ -162,13 +167,13 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `resolveFestivalTimeZone` | `packages/shared/src/utils/festivalTime.ts:42` | Returns the festival valid IANA zone or undefined for device-local. | `packages/web/src/components/crew/ActivityTab.tsx:39` |
 | `zonedWallTimeToMs (shared)` | `packages/shared/src/utils/setStatus.ts:142` | DST-safe epoch ms for a date string and time in an IANA zone. | `packages/shared/src/utils/offlineReminder.ts:73` |
-| `zonedWallTimeToMs (backend)` | `lib/time-zone.ts:25` | Backend mirror taking year, month, day, hour, minute, zone; returns NaN on bad input. No parity test yet. | `lib/reminder-scheduler.ts:125` |
+| `zonedWallTimeToMs (backend)` | `lib/time-zone.ts` | Wrapper of the shared function taking year, month, day, hour, minute, zone; returns NaN on bad input. | `lib/festival-archive.ts` |
 | `festivalStartMinutes / setMinuteRange` | `packages/shared/src/utils/setStatus.ts:13` | Minutes from the logical day midnight; starts before 06:00 count as after midnight and ends roll forward. | `packages/web/src/components/features/TimelineGrid.tsx:4` |
 | `FESTIVAL_DAY_START_HOUR / startsAfterMidnight` | `packages/shared/src/utils/setStatus.ts:6` | The 06:00 day boundary constant and an after-midnight test for a start time. | `packages/web/src/components/admin/SetEditor.tsx:19` |
-| `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts:59` | Backend mirror, parity-tested against shared in tests/time-zone.test.ts. | `lib/festival-page.ts:76` |
+| `festivalStartMinutes / setMinuteRange (backend)` | `lib/time-zone.ts` | Server re-export of the shared functions. | `lib/festival-page.ts` |
 | `getSetTimeBounds / isSetScheduled / isAfterMidnight` | `packages/shared/src/utils/setStatus.ts:184` | Epoch bounds for a set from its day and zone; checks the set dayIndex is a real day. | `packages/shared/src/utils/polls.ts` |
 | `logicalDayIndexAt` | `packages/shared/src/utils/dayOf.ts:75` | Index of the logical festival day that holds a given instant in the festival zone. | `packages/web/src/components/layout/SubHeader.tsx:18` |
-| `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts:63` | Set start epoch in the festival zone with the 06:00 next-day rule. | `lib/reminder-scheduler.ts:115` |
+| `computeSetStartMs (in reminder-scheduler)` | `lib/reminder-scheduler.ts` | Set start epoch for reminders: reads a stored day and time, then calls getSetTimeBounds. | `lib/reminder-scheduler.ts` |
 
 ## Show set or festival status
 
@@ -179,7 +184,8 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `useSetStatus / getStageName` | `packages/web/src/hooks/useSetStatus.ts, packages/shared/src/hooks/useFestival.ts:67` | Live/upcoming/past set state; stage name lookup (returns undefined when unknown). | `packages/web/src/components/features/SetCard.tsx:8` |
 | `festivalStatus / isFestivalOver / festivalPhase / hasSetStarted` | `packages/shared/src/utils/festivalTime.ts:92` | Festival-level upcoming/ongoing/past state and whether a given set has started. | `packages/web/src/components/layout/SubHeader.tsx:154` |
 | `useNow` | `packages/mobile/hooks/useNow.ts` | One shared interval clock that snaps to real time on app foreground. Use it instead of per-component setInterval. | `packages/mobile/hooks/useSetStatus.ts:15` |
-| `useNowNext` | `packages/mobile/hooks/useNowNext.ts` | Current and upcoming picked sets, using shared getSetTimeBounds (rollover-safe). | `packages/mobile/components/NowNextStrip.tsx:45` |
+| `selectNowNext` | `packages/shared/src/utils/dayOf.ts:133` | Current and upcoming picked sets plus the festival phase. Pass `picks ?? {}` for a signed-in viewer, because no picks means the whole lineup. | `packages/mobile/components/NowNextStrip.tsx:51` |
+| `useWrapUpBalance / refreshDayOf` | `packages/shared/src/hooks/useDayOf.ts:148` | The crew wrap-up balance with its load state, and the pull-to-refresh of the Now & Next page. | `packages/web/src/routes/festival-mode.tsx:82` |
 | `signalStateFor / signalAgeNumeral / FreshnessChip` | `packages/shared/src/utils/signalState.ts` | Maps cache age and offline mode to the signal state (live, aging, stale, offline; 5 and 60 minute thresholds) and the age numeral. Web draws it with `SignalDot`. | `packages/mobile/components/FreshnessChip.tsx:54` |
 | `shared time and set maths` | `packages/shared/src/utils/festivalTime.ts` | getSetTimeBounds, getSetStatus, resolveFestivalTimeZone, timeAgo and related helpers. The one place for time rules. | `packages/mobile/components/CrewPolls.tsx:432` |
 | `clearScheduleFilters / scheduleEmptyReason` | `packages/shared/src/stores/festivalUIStore.ts, packages/shared/src/utils/scheduleFilters.ts` | Resets every schedule filter in one write (keepSearch keeps the search text), and names the filter that narrows the day ('day' means none). Add a new filter to both. | `packages/web/src/components/layout/ScheduleResultsRow.tsx` |
@@ -196,6 +202,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `buildPollSlots / defaultPickedSets / togglePickedSet / buildSchedulePoll` | `packages/shared/src/utils/polls.ts` | Schedule poll rules: clash slots, the default and capped picks, and the options, set refs and close time to send. `MAX_POLL_OPTIONS` and `SCHEDULE_POLL_REMINDER_LEAD` live beside them. | `packages/web/src/components/crew/SchedulePollComposer.tsx` |
 | `overlappingClashes` | `lib/helpers/pick-clashes.ts:22` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts:251` |
 | `stageOverlapWarnings` | `lib/helpers/validation.ts:292` | Messages for sets that overlap on one stage when a festival is saved. | `lib/helpers/validation.ts:292` |
+| `setSearchMatcher / setMatchesSearch` | `packages/shared/src/utils/setSearch.ts` | Artist, B2B and stage search for sets. Build setSearchMatcher once to filter a list; setMatchesSearch tests a single set. | `packages/shared/src/utils/scheduleFilters.ts` |
 | `PRIORITY_WEIGHT / PRIORITY_RANK` | `packages/shared/src/utils/crewNudges.ts:30` | Numeric order must > want-to-see > maybe (3/2/1 weight, 0/1/2 rank). Also exported from constants/index.ts. Reuse these instead of a new table. | `packages/mobile/components/SetCardMobile.tsx:18` |
 | `PRIORITY_SYMBOLS` | `packages/shared/src/constants/config.ts:14` | The one icon key, long and short label and colour token per priority. | `packages/web/src/components/features/SetCard.tsx` |
 | `PRIORITY_LABEL / PRIORITY_OPTIONS / PRIORITY_LABELS` | `packages/shared/src/constants/config.ts:28` | Short label, ordered option list with sort, and full labels. | `packages/mobile/app/friend-picks.tsx` |
@@ -208,11 +215,13 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `toCents` | `packages/shared/src/utils/money.ts:64` | Decimal string or number to integer cents; 0 when not finite. | `packages/web/src/components/crew/ExpenseForm.tsx:10` |
 | `formatCents / formatAmount / formatBalance` | `packages/shared/src/utils/money.ts:59` | Currency strings for cents, plain amounts and signed balances with a 0.01 settled threshold. | `packages/web/src/components/crew/ExpensesTab.tsx:15` |
-| `evenShares / sharesByDays / sharesError` | `packages/shared/src/utils/expenseSplit.ts:14` | Even split with leftover cents to first ids; split by days attended; validation of typed shares. | `packages/web/src/components/crew/ExpenseForm.tsx:93` |
+| `evenShares / sharesByDays / sharesError` | `packages/shared/src/utils/expenseSplit.ts:14` | Even split with leftover cents to first ids; split by days attended; validation of typed shares. | `packages/shared/src/utils/expenseSplitDraft.ts:52` |
+| `splitDraft / startUneven / splitByDays / checkSplit` | `packages/shared/src/utils/expenseSplitDraft.ts` | State of the "Split between" form block: new or stored split, uneven, by days, even again, and the share error. | `packages/web/src/components/crew/ExpenseForm.tsx` |
 | `owedShares (backend ledger)` | `lib/db/stores/expenses.ts:130` | What each current member owes for one expense; pools shares of members who left. | `lib/db/stores/expenses.ts:349` |
 | `expenseShareCents` | `packages/shared/src/utils/expenseSplit.ts:73` | Client copy of owedShares for one user; null if not in the split or planned. | `packages/shared/src/utils/expenseSplit.ts:114` |
-| `simplifyDebts` | `lib/db/stores/expenses.ts:41` | Turns per-member cent balances into the minimum settle-up transfers. | `routes/expenses.ts:344` |
+| `simplifyDebts` | `lib/db/stores/expenses.ts:41` | Turns per-member cent balances into the minimum settle-up transfers. | `routes/expenses.ts:348` |
 | `payOptionsFor / settlementSentence / createSettleUpFlow` | `packages/shared/src/utils/crewWrites.ts:179` | Payment-app links and sentences for a settlement; shared flow for settle-up. | `packages/web/src/components/crew/ExpensesTab.tsx:18` |
+| `confirmPaidMessage / paymentReceiptMessage / removeExpenseConfirmMessage / undoPaymentConfirmMessage` | `packages/shared/src/utils/crewWrites.ts:194` | Confirm and toast sentences for payments and expenses. | `packages/web/src/components/crew/ExpensesTab.tsx` |
 | `spendingExpenses / settlementPayments / isSettlement / ledgerRows` | `packages/shared/src/utils/money.ts:97` | Separates real spending from planned rows and settle-up payments. | `packages/shared/src/utils/expenseView.ts:50` |
 
 ## Check crew owner, capacity or invite
@@ -221,9 +230,9 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `crewOwnerInfo` | `packages/shared/src/utils/crewPlan.ts:284` | Returns isOwner and owner name from crew owner id and member roles. | `packages/shared/src/hooks/useCrewHub.ts:11` |
 | `crewCapState / memberCountLabel` | `packages/shared/src/utils/crewManage.ts:170` | Per-festival crew cap state with text, and the N of M members label. | `packages/web/src/components/crew/CreateCrewDialog.tsx:47` |
-| `addMember with maxMembers (server)` | `lib/db/stores/crews.ts:347` | Atomic insert that returns full or locked under a row lock. | `routes/crew-invites.ts:103` |
+| `addMember with maxMembers (server)` | `lib/db/stores/crews.ts:291` | Atomic insert that returns full or locked under a row lock. | `routes/crew-invites.ts:91` |
 | `parseInviteCode / inviteShareMessage` | `packages/shared/src/utils/invite.ts:11` | Extracts a code from a raw code or invite link; builds the share message. | `packages/web/src/routes/crew.tsx:52` |
-| `generateUniqueInviteCode / inviteExpiryFor` | `lib/invite-code.ts:46` | Server-side random code (32-char alphabet) and expiry = max(now+7d, last day+2d). | `routes/crews.ts:308` |
+| `generateUniqueInviteCode / inviteExpiryFor` | `lib/invite-code.ts:46` | Server-side random code (32-char alphabet) and expiry = max(now+7d, last day+2d). | `routes/crews.ts:298` |
 
 ## Schedule a reminder or export a calendar
 
@@ -234,10 +243,12 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 ## Keep a backend copy of a shared rule in sync
 
+Import the shared file by relative path when its own imports are type-only or relative (`lib/lineup.ts`, `lib/time-zone.ts`). Keep a copy only when that is not possible.
+
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `parity tests` | `tests/time-zone.test.ts` | Pattern: import the shared file by relative path via tsx register and compare outputs (also tests/ics-parity.test.ts, tests/constants-parity.test.ts, tests/invite-copy-parity.test.ts). | `tests/time-zone.test.ts` |
-| `coverLineup / lineupNameKey / entryDayIndex` | `packages/shared/src/utils/lineupCover.ts:68` | Client cover rule; backend copy in lib/lineup.ts:197 shares tests/fixtures/lineup-cover.json. | `lib/lineup.ts:229` |
+| `parity tests` | `tests/ics-parity.test.ts` | Pattern: import the shared file by relative path via tsx register and compare outputs (also tests/constants-parity.test.ts, tests/invite-copy-parity.test.ts). | `tests/ics-parity.test.ts` |
+| `coverLineup / lineupNameKey / planInterestConversion` | `packages/shared/src/utils/lineupCover.ts` | Lineup name keys and cover rule (conversion rule in `guestPicks.ts`). The server imports them through `lib/lineup.ts`. | `lib/festival-page.ts` |
 
 ## Add a web route or screen
 
@@ -257,6 +268,8 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `RefreshableView` | `packages/web/src/components/layout/RefreshableView.tsx` | Pull-to-refresh wrapper that invalidates the given query keys. | `packages/web/src/routes/picks.tsx:422` |
 | `useRovingTabs` | `packages/web/src/hooks/useRovingTabs.ts` | Arrow-key roving focus for a role=tablist element. | `packages/web/src/components/crew/CrewTabBar.tsx:26` |
 | `useRevealForm` | `packages/web/src/hooks/useRevealForm.ts` | Scrolls a create/edit form into view, focuses its first field, and returns focus to the row's Edit button on close. | `packages/web/src/components/crew/RidesTab.tsx` |
+| `useCrewToolLoad` | `packages/web/src/components/crew/useCrewToolLoad.ts` | Loading, error and retry state for one crew tool; reloads a failed load after a reconnect once queued writes are sent. | `packages/web/src/components/crew/PackingTab.tsx` |
+| `rideFormFrom / rideFormRequest` | `packages/shared/src/utils/crewLogistics.ts` | Fills the ride form from a saved ride, and builds the create or edit request (null when the form is empty). | `packages/mobile/components/CrewRides.tsx` |
 | `useFormShown` | `packages/mobile/hooks/useFormShown.ts` | onLayout handler that reports a form's y offset once per open so the parent ScrollView can scroll to it. | `packages/mobile/components/CrewRides.tsx` |
 | `useMediaQuery` | `packages/web/src/hooks/useMediaQuery.ts` | useSyncExternalStore over matchMedia with a window guard; use for min-width and prefers-reduced-motion. | `packages/web/src/components/features/DetailPanel.tsx:53` |
 | `adminKeys / ADMIN_QUERY_OPTIONS / useAdminSearch` | `packages/web/src/components/admin/adminQueries.ts, packages/web/src/components/admin/useAdminSearch.ts` | Query-key factory, shared react-query options and URL-backed search state. | `packages/web/src/components/admin/AdminDashboard.tsx:40` |

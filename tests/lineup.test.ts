@@ -177,6 +177,12 @@ describe('todayInZone', () => {
     assert.equal(todayInZone('Not/AZone', lateUtc), '2026-11-20');
   });
 
+  test('lineupEntryKey tolerates a missing entry, artist list or artist', () => {
+    assert.equal(lineupEntryKey(undefined as any), '');
+    assert.equal(lineupEntryKey({}), '');
+    assert.equal(lineupEntryKey({ artists: [null] } as any), '');
+  });
+
   test('lineupEntryKey is stable under artist order', () => {
     assert.equal(
       lineupEntryKey({ artists: [{ name: 'B' }, { name: 'A' }] }),

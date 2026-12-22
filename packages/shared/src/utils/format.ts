@@ -155,7 +155,11 @@ export function minutesToTime(minutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-export function artistDisplayName(set: FestivalSet, separator?: string): string {
+// Takes only the fields it reads, because the server passes stored rows (lib/artist-key.ts shownSetName).
+export function artistDisplayName(
+  set: { displayName?: string | null; artist?: string | null; artists?: { name?: string }[] | null },
+  separator?: string,
+): string {
   if (set.displayName) return set.displayName;
   const sep = separator || 'b2b';
   const joined = set.artists?.length ? set.artists.map((a) => a.name).join(` ${sep} `) : '';

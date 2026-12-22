@@ -598,6 +598,25 @@ describe('festivalDataStore', () => {
     });
   });
 
+  describe('selectFestival with unsynced picks', () => {
+    const reselect = async () => {
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+      useFestivalDataStore.setState({ currentProfile: { ...mockProfile, picks: { 'set-offline': 'want-to-see' } } });
+      vi.mocked(api.get).mockResolvedValueOnce({ ...mockFestival, stages: [], days: [] }).mockResolvedValueOnce([mockProfile]);
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+      return useFestivalDataStore.getState().currentProfile?.picks;
+    };
+
+    it('keeps the picks of a queued write, because the server profile predates its replay', async () => {
+      useUIStore.setState({ pendingSync: 1 });
+      expect(await reselect()).toEqual({ 'set-offline': 'want-to-see' });
+    });
+
+    it('takes the server picks once nothing is pending', async () => {
+      expect(await reselect()).toEqual(mockProfile.picks);
+    });
+  });
+
   describe('setCurrentProfile', () => {
     it('sets the current profile', () => {
       useFestivalDataStore.getState().setCurrentProfile(mockProfile);
@@ -1268,6 +1287,19 @@ describe('festivalDataStore', () => {
       vi.mocked(api.get).mockResolvedValueOnce(detail);
       await useFestivalDataStore.getState().selectFestival('fest-1');
       expect(useFestivalDataStore.getState().refreshFailed).toBe(false);
+    });
+
+    it.each([
+      ['turns true over saved profiles of the same festival', 'fest-1', true],
+      ['stays false with nothing saved for the festival', 'fest-OTHER', false],
+    ])('when only the profile read fails, %s', async (_name, cachedId, expected) => {
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+      useFestivalDataStore.setState({ allProfiles: [mockProfile], _cachedFestivalId: cachedId, refreshFailed: false });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.mocked(api.get).mockResolvedValueOnce(detail).mockRejectedValueOnce(new Error('offline'));
+      await useFestivalDataStore.getState().selectFestival('fest-1');
+      expect(useFestivalDataStore.getState().refreshFailed).toBe(expected);
+      warn.mockRestore();
     });
   });
 

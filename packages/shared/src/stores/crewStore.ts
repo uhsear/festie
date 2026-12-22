@@ -5,7 +5,9 @@ import { registerCreateReconciler } from '../services/offlineQueue';
 import { mapErrorToUserMessage } from '../services/errors';
 import { getStorage } from '../platform/storage';
 import { writeOutcomeOf, type WriteOutcome } from '../utils/crewWrites';
-import { expenseFromCreate } from '../services/crewExpenses';
+import { expenseFromCreate, fetchCrewSettlementPlan } from '../services/crewExpenses';
+import { fetchCrewPolls } from '../services/crewPolls';
+import { fetchMeetingPoints } from '../services/meetingPoints';
 import {
   beginInFlight,
   endInFlight,
@@ -53,7 +55,6 @@ import {
   UpdateCrewExpenseRequest,
   SettleCrewExpenseRequest,
   CrewSettlement,
-  CrewSettlementPlan,
   CrewActivityEntry,
 } from '../types';
 
@@ -89,7 +90,7 @@ function keepIfSameActivity(prev: CrewActivityEntry[], next: CrewActivityEntry[]
 }
 
 /** Replace the user's votes on a poll with one entry per chosen index. */
-function withMyVotes(p: CrewPoll, userId: string, optionIndexes: number[]): CrewPoll {
+export function withMyVotes(p: CrewPoll, userId: string, optionIndexes: number[]): CrewPoll {
   const others = (p.votes ?? []).filter((v) => v.user_id !== userId);
   return { ...p, votes: [...others, ...optionIndexes.map((option) => ({ option, user_id: userId }))] };
 }
@@ -309,6 +310,38 @@ const idleSections = (): Record<CrewSectionKey, CrewSectionStatus> => ({
   expenses: 'idle',
 });
 
+/**
+ * Every field that belongs to one crew, emptied. Add a new per-crew field here, so that a crew
+ * switch, a lost crew and sign-out all clear it. The cache stamps (`_cached*`) and `remindedOn`
+ * stay out: a crew switch must keep them.
+ */
+export const emptyCrewData = () =>
+  ({
+    crewMembers: [],
+    crewOverlap: {},
+    polls: [],
+    meetingPoints: [],
+    packingItems: [],
+    rideOffers: [],
+    crewStatuses: [],
+    crewDays: [],
+    expenses: [],
+    expenseBalances: [],
+    settlements: [],
+    expenseCurrency: 'USD',
+    activity: [],
+    activityNextCursor: null,
+    sectionStatus: idleSections(),
+  }) satisfies Partial<CrewState>;
+
+/** Merges a patch onto a crew wherever the store holds it: the open crew and its row in the list. */
+function patchCrew(state: CrewState, crewId: string, patch: Partial<Crew>): Pick<CrewState, 'activeCrew' | 'crews'> {
+  return {
+    activeCrew: state.activeCrew?.id === crewId ? { ...state.activeCrew, ...patch } : state.activeCrew,
+    crews: state.crews.map((c) => (c.id === crewId ? { ...c, ...patch } : c)),
+  };
+}
+
 // A refresh never drops a section back to loading or error once it has loaded:
 // the data on screen is still the last good copy.
 function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatus): void {
@@ -325,10 +358,8 @@ function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatu
 // by the expense mutations so each refetches an authoritative plan after
 // writing.
 async function loadBalances(set: CrewSet, crewId: string): Promise<void> {
-  const res = await api.get<CrewSettlementPlan>(`/crews/${crewId}/expenses/settlement-plan`);
-  const expenseBalances = res?.balances ?? [];
-  const settlements = res?.settlements ?? [];
-  set({ expenseBalances, settlements, expenseCurrency: res?.currency ?? 'USD' });
+  const { balances, settlements, currency } = await fetchCrewSettlementPlan(crewId);
+  set({ expenseBalances: balances, settlements, expenseCurrency: currency ?? 'USD' });
 }
 
 // ── Persisted read-cache size bounds ──────────────────────────────────────
@@ -378,24 +409,10 @@ function selectCrewFestivalIfNone(crews: Crew[], activeCrew: Crew | null): void 
 }
 
 const crewStore: StateCreator<CrewStore> = (set, get) => ({
+  ...emptyCrewData(),
   crews: [],
   activeCrew: null,
-  crewMembers: [],
-  crewOverlap: {},
-  polls: [],
-  meetingPoints: [],
-  packingItems: [],
-  rideOffers: [],
-  crewStatuses: [],
-  crewDays: [],
-  expenses: [],
-  expenseBalances: [],
-  settlements: [],
-  expenseCurrency: 'USD',
-  activity: [],
-  activityNextCursor: null,
   remindedOn: {},
-  sectionStatus: idleSections(),
   crewLoading: false,
   error: null,
   loadError: null,
@@ -431,20 +448,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         // screen while the request is in flight (or forever when offline / 429).
         // A different target still clears immediately to prevent cross-crew data.
         activeCrew: sameActiveCrew ? state.activeCrew : null,
-        crewMembers: sameCrew ? state.crewMembers : [],
-        polls: sameCrew ? state.polls : [],
-        meetingPoints: sameCrew ? state.meetingPoints : [],
-        packingItems: sameCrew ? state.packingItems : [],
-        rideOffers: sameCrew ? state.rideOffers : [],
-        crewStatuses: sameCrew ? state.crewStatuses : [],
-        crewDays: sameCrew ? state.crewDays : [],
-        expenses: sameCrew ? state.expenses : [],
-        expenseBalances: sameCrew ? state.expenseBalances : [],
-        settlements: sameCrew ? state.settlements : [],
-        expenseCurrency: sameCrew ? state.expenseCurrency : 'USD',
-        activity: sameCrew ? state.activity : [],
-        activityNextCursor: sameCrew ? state.activityNextCursor : null,
-        sectionStatus: sameCrew ? state.sectionStatus : idleSections(),
+        // The overlap stays: useCrewOverlapStatus remembers which crew it loaded, so a blank
+        // one would show as "ready" and empty after an A to B to A switch.
+        ...(sameCrew ? {} : { ...emptyCrewData(), crewOverlap: state.crewOverlap }),
       };
     });
     try {
@@ -487,20 +493,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // rehydrating the lost crew's meeting points, polls and expenses.
       return {
         ...base,
+        ...emptyCrewData(),
         activeCrew: null,
-        crewMembers: [],
-        sectionStatus: idleSections(),
-        polls: [],
-        meetingPoints: [],
-        packingItems: [],
-        rideOffers: [],
-        crewStatuses: [],
-        expenses: [],
-        expenseBalances: [],
-        settlements: [],
-        activity: [],
-        activityNextCursor: null,
-        crewOverlap: {},
         error: null,
         _cachedAt: null,
         _cachedCrewId: null,
@@ -538,10 +532,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const res = await api.put<Crew | { crew: Crew }>(`/crews/${crewId}`, request);
       const crew = (res && typeof res === 'object' && 'crew' in res ? res.crew : res) as Crew;
-      set((state) => ({
-        activeCrew: state.activeCrew?.id === crewId ? { ...state.activeCrew, ...crew } : state.activeCrew,
-        crews: state.crews.map((c) => (c.id === crewId ? { ...c, ...crew } : c)),
-      }));
+      set((state) => patchCrew(state, crewId, crew));
       return crew;
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to update crew');
@@ -601,11 +592,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     set({ error: null });
     try {
       await api.delete(`/crews/${crewId}/leave`);
-      set((state) => ({
-        crews: state.crews.filter((c) => c.id !== crewId),
-        activeCrew: state.activeCrew?.id === crewId ? null : state.activeCrew,
-        crewMembers: state.activeCrew?.id === crewId ? [] : state.crewMembers,
-      }));
+      get().forgetCrew(crewId);
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to leave crew');
       set({ error: message });
@@ -714,10 +701,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     set({ error: null });
     try {
       await api.delete(`/crews/${crewId}`);
-      set((state) => ({
-        crews: state.crews.filter((c) => c.id !== crewId),
-        activeCrew: state.activeCrew?.id === crewId ? null : state.activeCrew,
-      }));
+      get().forgetCrew(crewId);
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to delete crew');
       set({ error: message });
@@ -773,17 +757,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 
   // ── Polls ──────────────────────────────────────────────────────
   // GET /crews/:crewId/polls -> { polls } (api unwraps the data envelope).
-  // Normalize votes the way the web PollsTab does so counts stay consistent.
   loadPolls: async (crewId: string) => {
     set({ error: null });
     markSection(set, 'polls', 'loading');
     try {
-      const res = await api.get<{ polls: CrewPoll[] } | CrewPoll[]>(`/crews/${crewId}/polls`);
-      const list = Array.isArray(res) ? res : (res?.polls ?? []);
-      const polls = list.map((p) => ({
-        ...p,
-        votes: (p.votes || []).filter((v) => v && v.user_id && typeof v.option === 'number'),
-      }));
+      const polls = await fetchCrewPolls(crewId);
       // Authoritative server list — drop any lingering optimistic placeholders
       // so a refetch can't duplicate an offline-created poll (reload-dedup).
       set({ polls: mergeInFlight(inFlightListKey('polls', crewId), dropOptimistic(polls), placeFirst) });
@@ -979,10 +957,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     set({ error: null });
     markSection(set, 'meetingPoints', 'loading');
     try {
-      const res = await api.get<{ meetingPoints: CrewMeetingPoint[] } | CrewMeetingPoint[]>(
-        `/crews/${crewId}/meeting-points`,
-      );
-      const meetingPoints = Array.isArray(res) ? res : (res?.meetingPoints ?? []);
+      const meetingPoints = await fetchMeetingPoints(crewId);
       // Reload-dedup: discard lingering optimistic placeholders.
       set({
         meetingPoints: mergeInFlight(
@@ -1765,13 +1740,15 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   loadExpenses: async (crewId: string) => {
     set({ error: null });
     markSection(set, 'expenses', 'loading');
-    try {
+    const loadList = async () => {
       const res = await api.get<CrewExpense[] | { expenses: CrewExpense[] }>(`/crews/${crewId}/expenses`);
       const expenses = Array.isArray(res) ? res : (res?.expenses ?? []);
       // Reload-dedup: discard lingering optimistic placeholders so an
       // offline-created expense isn't duplicated once the server list arrives.
       set({ expenses: mergeInFlight(inFlightListKey('expenses', crewId), dropOptimistic(expenses), placeFirst) });
-      await loadBalances(set, crewId);
+    };
+    try {
+      await Promise.all([loadList(), loadBalances(set, crewId)]);
       markSection(set, 'expenses', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load expenses');
@@ -2035,10 +2012,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Queued offline: there is no returned crew to merge yet.
       if (writeOutcomeOf(res) === 'queued') return 'queued';
       const { crew } = res;
-      set((state) => ({
-        activeCrew: state.activeCrew?.id === crewId ? { ...state.activeCrew, ...crew } : state.activeCrew,
-        crews: state.crews.map((c) => (c.id === crewId ? { ...c, ...crew } : c)),
-      }));
+      set((state) => patchCrew(state, crewId, crew));
       return 'sent';
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to update home base');
@@ -2054,10 +2028,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     set({ error: null });
     try {
       const { crew } = await api.put<{ crew: Crew }>(`/crews/${crewId}/photo-album`, payload);
-      set((state) => ({
-        activeCrew: state.activeCrew?.id === crewId ? { ...state.activeCrew, ...crew } : state.activeCrew,
-        crews: state.crews.map((c) => (c.id === crewId ? { ...c, ...crew } : c)),
-      }));
+      set((state) => patchCrew(state, crewId, crew));
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to update photo album');
       set({ error: message });
@@ -2067,13 +2038,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 
   // M6: merge a remote photo-album change onto the active crew + crews list.
   applyPhotoAlbumUpdate: (crewId: string, payload: { photoAlbumUrl: string | null }) => {
-    set((state) => ({
-      activeCrew:
-        state.activeCrew?.id === crewId
-          ? { ...state.activeCrew, photoAlbumUrl: payload.photoAlbumUrl }
-          : state.activeCrew,
-      crews: state.crews.map((c) => (c.id === crewId ? { ...c, photoAlbumUrl: payload.photoAlbumUrl } : c)),
-    }));
+    set((state) => patchCrew(state, crewId, { photoAlbumUrl: payload.photoAlbumUrl }));
   },
 
   // ── Socket-driven setters (additive) ──────────────────────────
@@ -2081,27 +2046,13 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // socket payload carries `location` / `time`; map them onto the serialized
   // crew's homeBaseLocation / homeBaseTime fields.
   applyHomeBaseUpdate: (crewId: string, payload: { location: string | null; time: string | null; planB?: string | null }) => {
-    set((state) => ({
-      activeCrew:
-        state.activeCrew?.id === crewId
-          ? {
-              ...state.activeCrew,
-              homeBaseLocation: payload.location,
-              homeBaseTime: payload.time,
-              ...('planB' in payload ? { homeBasePlanB: payload.planB ?? null } : {}),
-            }
-          : state.activeCrew,
-      crews: state.crews.map((c) =>
-        c.id === crewId
-          ? {
-              ...c,
-              homeBaseLocation: payload.location,
-              homeBaseTime: payload.time,
-              ...('planB' in payload ? { homeBasePlanB: payload.planB ?? null } : {}),
-            }
-          : c,
-      ),
-    }));
+    set((state) =>
+      patchCrew(state, crewId, {
+        homeBaseLocation: payload.location,
+        homeBaseTime: payload.time,
+        ...('planB' in payload ? { homeBasePlanB: payload.planB ?? null } : {}),
+      }),
+    );
   },
 
   // Insert or replace a meeting point from a remote create/update event.
@@ -2247,6 +2198,24 @@ export function followFestivalCrew(): void {
   selectCrew(match.id).catch((err) => console.warn('crew follow festival failed', err));
 }
 
+type PlaceholderKey = 'polls' | 'meetingPoints' | 'packingItems' | 'rideOffers';
+
+/** Puts the server's row at the head of its list in place of the queued create's placeholder. */
+function swapPlaceholder<K extends PlaceholderKey>(
+  key: K,
+  clientId: string,
+  entity: CrewState[K][number] | null | undefined,
+): void {
+  useCrewStore.setState((state) => {
+    const rows: CrewState[PlaceholderKey][number][] = state[key];
+    if (!rows.some((row) => row.id === clientId)) return {};
+    const rest = rows.filter((row) => row.id !== clientId);
+    // The real row may already be here (e.g. from a socket event), so never add a second copy.
+    const add = entity && typeof entity.id === 'string' && !rest.some((row) => row.id === entity.id);
+    return { [key]: add ? [{ ...entity, _optimistic: false }, ...rest] : rest } as Partial<CrewState>;
+  });
+}
+
 // ── Offline create reconciliation (Phase 2) ────────────────────────────────
 // When a queued offline POST replays successfully on reconnect, the offline
 // queue calls this with the temp clientId (which is the optimistic entity's id)
@@ -2285,63 +2254,22 @@ registerCreateReconciler((clientId, serverResponse) => {
 
   if (clientId.includes('/polls')) {
     const poll = (res?.poll ?? res) as CrewPoll | undefined;
-    useCrewStore.setState((state) => {
-      const temp = state.polls.find((p) => p.id === clientId);
-      if (!temp) return {};
-      const real: CrewPoll | null =
-        poll && typeof poll.id === 'string'
-          ? {
-              ...poll,
-              votes: poll.votes ?? [],
-              _optimistic: false,
-            }
-          : null;
-      const withoutTemp = state.polls.filter((p) => p.id !== clientId);
-      // Guard against a real entity that somehow already arrived (e.g. via a
-      // socket applyPollCreated) so we never end up with two copies.
-      const realAlreadyPresent = real ? withoutTemp.some((p) => p.id === real.id) : false;
-      return { polls: real && !realAlreadyPresent ? [real, ...withoutTemp] : withoutTemp };
-    });
+    swapPlaceholder('polls', clientId, poll && { ...poll, votes: poll.votes ?? [] });
     return;
   }
 
   if (clientId.includes('/meeting-points')) {
-    const mp = (res?.meetingPoint ?? res) as CrewMeetingPoint | undefined;
-    useCrewStore.setState((state) => {
-      const hasTemp = state.meetingPoints.some((m) => m.id === clientId);
-      if (!hasTemp) return {};
-      const real: CrewMeetingPoint | null = mp && typeof mp.id === 'string' ? { ...mp, _optimistic: false } : null;
-      const withoutTemp = state.meetingPoints.filter((m) => m.id !== clientId);
-      const realAlreadyPresent = real ? withoutTemp.some((m) => m.id === real.id) : false;
-      return { meetingPoints: real && !realAlreadyPresent ? [real, ...withoutTemp] : withoutTemp };
-    });
+    swapPlaceholder('meetingPoints', clientId, (res?.meetingPoint ?? res) as CrewMeetingPoint | undefined);
     return;
   }
 
   if (clientId.includes('/packing')) {
-    const item = (res?.item ?? res) as CrewPackingItem | undefined;
-    useCrewStore.setState((state) => {
-      const hasTemp = state.packingItems.some((it) => it.id === clientId);
-      if (!hasTemp) return {};
-      const real: CrewPackingItem | null = item && typeof item.id === 'string' ? { ...item, _optimistic: false } : null;
-      const withoutTemp = state.packingItems.filter((it) => it.id !== clientId);
-      const realAlreadyPresent = real ? withoutTemp.some((it) => it.id === real.id) : false;
-      return { packingItems: real && !realAlreadyPresent ? [real, ...withoutTemp] : withoutTemp };
-    });
+    swapPlaceholder('packingItems', clientId, (res?.item ?? res) as CrewPackingItem | undefined);
     return;
   }
 
   if (clientId.includes('/rides')) {
-    const offer = (res?.offer ?? res) as CrewRideOffer | undefined;
-    useCrewStore.setState((state) => {
-      const hasTemp = state.rideOffers.some((o) => o.id === clientId);
-      if (!hasTemp) return {};
-      const real: CrewRideOffer | null =
-        offer && typeof offer.id === 'string' ? { ...offer, _optimistic: false } : null;
-      const withoutTemp = state.rideOffers.filter((o) => o.id !== clientId);
-      const realAlreadyPresent = real ? withoutTemp.some((o) => o.id === real.id) : false;
-      return { rideOffers: real && !realAlreadyPresent ? [real, ...withoutTemp] : withoutTemp };
-    });
+    swapPlaceholder('rideOffers', clientId, (res?.offer ?? res) as CrewRideOffer | undefined);
     return;
   }
 

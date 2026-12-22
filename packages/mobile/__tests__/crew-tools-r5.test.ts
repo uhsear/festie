@@ -31,7 +31,10 @@ describe('crew tools design sweep round 5', () => {
   });
 
   it('sends a null departure time when an edit clears day and time (R5-87)', () => {
-    expect(read('components/CrewRides.tsx')).toContain('departTime: null');
+    // The rule itself is unit tested in shared crewLogistics.test.ts.
+    const src = read('components/CrewRides.tsx');
+    expect(src).toContain('const request = rideFormRequest(');
+    expect(src).toContain('savedDepartTime: offers.find((o) => o.id === editingId)?.depart_time');
   });
 
   it('uses the danger text colour for trash icons (R5-103)', () => {

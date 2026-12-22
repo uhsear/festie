@@ -3,7 +3,7 @@ import type { WrapCaughtSet, WrapPlannedSet, WrapResponse } from '../types/wrap'
 import { COPY } from '../constants/copy';
 import { resolveFestivalTimeZone } from './festivalTime';
 import { artistDisplayName } from './format';
-import { setMatchesSearch } from './setSearch';
+import { setSearchMatcher } from './setSearch';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
 import { isWrapUnlocked } from './wrap';
 
@@ -149,12 +149,13 @@ export function findSetsToAdd(input: {
 }): { sets: FestivalSet[]; truncated: boolean } {
   const { lineup, days, excludeIds, query, stages, nowMs, timeZone, festivalOver, limit = ADD_SET_LIMIT } = input;
   if (!query.trim()) return { sets: [], truncated: false };
+  const matchesSearch = setSearchMatcher(query, stages);
   const matches = lineup
     .filter((set) => {
       if (excludeIds.has(set.id)) return false;
       const b = getSetTimeBounds(set, days, timeZone);
       if (b ? b.startMs > nowMs : !festivalOver) return false;
-      return setMatchesSearch(set, query, stages);
+      return matchesSearch(set);
     })
     .sort(
       (a, b) =>

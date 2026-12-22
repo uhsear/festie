@@ -33,7 +33,7 @@ const cover = (state: LineupCover['state'], setIds: string[] = []): LineupCover 
 const plan = (input: Partial<Parameters<typeof planInterestConversion>[0]>) =>
   planInterestConversion({ marks: {}, picks: {}, cover: {}, existingSetIds: new Set<string>(), maxPicks: 500, now: NOW, ...input });
 
-// The same cases as tests/lineup-interest.test.ts: this is the device copy of the server rule.
+// The same cases as tests/lineup-interest.test.ts: the server and the devices run this one rule.
 describe('planInterestConversion', () => {
   it('converts an open mark on a covered act onto every covering set', () => {
     const r = plan({ marks: { a: { state: 'open' } }, cover: { a: cover('scheduled', ['s1', 's2']) }, existingSetIds: new Set(['s1', 's2']) });

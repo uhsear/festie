@@ -1,6 +1,6 @@
 import type { FestivalSet, Stage, Priority, Profile } from '../types/domain';
 import type { FestivalPhase } from './festivalTime';
-import { foldLetters, setMatchesSearch } from './setSearch';
+import { foldLetters, setSearchMatcher } from './setSearch';
 import { byStartTime } from './scheduleFormat';
 import { artistDisplayName } from './format';
 import { setGenres } from './discover';
@@ -49,9 +49,9 @@ function azName(set: FestivalSet, b2bSeparator?: string): string {
   return (set.artists && set.artists.length > 1 ? set.artists[0]!.name : artistDisplayName(set, b2bSeparator)).trim();
 }
 
-/** First letter (accents folded) of the A-Z name, or "#" for a digit or symbol. */
-function azGroupKey(set: FestivalSet, b2bSeparator?: string): string {
-  const ch = foldLetters(azName(set, b2bSeparator)).charAt(0).toLocaleUpperCase();
+/** First letter (accents folded) of an azName, or "#" for a digit or symbol. */
+function azGroupKey(name: string): string {
+  const ch = foldLetters(name).charAt(0).toLocaleUpperCase();
   return /\p{L}/u.test(ch) ? ch : '#';
 }
 
@@ -106,14 +106,19 @@ export function groupScheduleSets(
     );
   }
   if (groupBy === 'az') {
-    const keyOf = (s: FestivalSet) => azGroupKey(s, b2bSeparator);
+    const filed = new Map(
+      sets.map((s) => {
+        const filedName = azName(s, b2bSeparator);
+        return [s, { name: filedName, key: azGroupKey(filedName) }] as const;
+      }),
+    );
     const sorted = [...sets].sort((a, b) => {
-      const ka = keyOf(a);
-      const kb = keyOf(b);
+      const { name: na, key: ka } = filed.get(a)!;
+      const { name: nb, key: kb } = filed.get(b)!;
       if (ka !== kb) return ka === '#' ? 1 : kb === '#' ? -1 : ka.localeCompare(kb);
-      return name(a, b);
+      return compareNames(na, nb);
     });
-    return groupRuns(sorted, keyOf, (key) => key);
+    return groupRuns(sorted, (s) => filed.get(s)!.key, (key) => key);
   }
   const sorted = [...sets].sort((a, b) => byStartTime(a, b) || name(a, b));
   return groupRuns(
@@ -216,12 +221,13 @@ export function filterScheduleSets(
   const stageOn = isStageFilterActive(o.activeStages, o.stages.length);
   const viewAsOn = o.viewAsPicks !== undefined;
   const mineOn = !viewAsOn && o.onlyMine && hasAnyPickOrMark(o.picks, o.marks);
+  const matchesSearch = setSearchMatcher(o.query, o.stages);
   return sets.filter((set) => {
     if (stageOn && !o.activeStages.includes(set.stageId)) return false;
     if (wantedGenres.size > 0 && !setGenres(set).some((g) => wantedGenres.has(g.toLocaleLowerCase()))) return false;
     if (viewAsOn && !o.viewAsPicks?.[set.id]) return false;
     if (mineOn && !o.picks?.[set.id]) return false;
-    return setMatchesSearch(set, o.query, o.stages as Stage[]);
+    return matchesSearch(set);
   });
 }
 
@@ -342,7 +348,7 @@ export function searchHiddenByFilters(
   query: string,
   stages: readonly Stage[],
 ): boolean {
-  return query.trim() !== '' && daySets.some((s) => setMatchesSearch(s, query, stages as Stage[]));
+  return query.trim() !== '' && daySets.some(setSearchMatcher(query, stages));
 }
 
 /** True when the festival has sets but none has a start time yet (a days-only festival): nothing can be timed or downloaded. */

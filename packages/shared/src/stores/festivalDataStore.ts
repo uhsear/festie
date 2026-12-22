@@ -466,6 +466,20 @@ async function trackedPut(
 }
 
 /**
+ * The server's own profile, with the local picks/notes/reminders/marks (the full optimistic PUT
+ * payload) kept while a write is unsynced. With offline writes still queued, the server profile is
+ * pre-drain (stale), so a mid-drain reload (e.g. an AppState foreground return) must not clobber
+ * them. The drain's socket event (profile:updated) re-syncs when it lands. A PUT still awaiting
+ * its ack (savesInFlight) is the same case: this fetch may predate it.
+ */
+function keepUnsyncedEdits(server: Profile | null, prev: FestivalDataStore): Profile | null {
+  const hasPendingWrites = useUIStore.getState().pendingSync > 0 || prev.savesInFlight > 0;
+  const local = prev.currentProfile;
+  if (!hasPendingWrites || !server || local?.id !== server.id) return server;
+  return { ...server, picks: local.picks, notes: local.notes, reminders: local.reminders, interests: local.interests };
+}
+
+/**
  * Move a set's pick-sync entry from `from` to `to` (undefined deletes it). A
  * no-op when a newer write for the same set already replaced `from`, so an
  * older write that finishes late never hides the newer write's state.
@@ -646,7 +660,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const fetchedProfile = userId ? profiles.find((p) => p.userId === userId) || null : null;
       const prevState = get();
       const currentProfile =
-        fetchedProfile ??
+        keepUnsyncedEdits(fetchedProfile, prevState) ??
         (profilesFetchFailed && prevState.currentProfile?.festivalId === festivalId ? prevState.currentProfile : null);
       // Offline-preserve: when the /profiles fetch failed (offline / session blip)
       // keep the in-memory or rehydrated crew profiles INSTEAD of an empty list —
@@ -700,7 +714,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         pickCounts: pickCounts ?? (prevState._cachedFestivalId === festivalId ? prevState.pickCounts : {}),
         currentProfile,
         isLoading: false,
-        refreshFailed: false,
+        refreshFailed: profilesFetchFailed && prevState._cachedFestivalId === festivalId,
         _festivalCachedAt: festivalCachedAt,
         _cachedFestivalId: festivalId,
         _profilesCachedAt: profilesAreFresh ? Date.now() : prevState._profilesCachedAt,
@@ -739,23 +753,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const userId = useAuthStore.getState().user?.id;
       const serverProfile = userId ? profiles.find((p) => p.userId === userId) || null : null;
       const prevState = get();
-      // Guard: if offline queue has pending writes, the server profile is pre-drain
-      // (stale). Preserve local picks/notes/reminders (the full optimistic PUT payload)
-      // so a mid-drain reloadProfiles call — e.g. from AppState foreground return —
-      // doesn't clobber optimistic state that hasn't been synced yet. The drain's
-      // socket event (profile:updated) re-syncs when it lands.
-      // A PUT still awaiting its ack (savesInFlight) is the same case: this fetch may predate it.
-      const hasPendingWrites = useUIStore.getState().pendingSync > 0 || prevState.savesInFlight > 0;
-      const currentProfile =
-        hasPendingWrites && serverProfile && prevState.currentProfile?.id === serverProfile.id
-          ? {
-              ...serverProfile,
-              picks: prevState.currentProfile.picks,
-              notes: prevState.currentProfile.notes,
-              reminders: prevState.currentProfile.reminders,
-              interests: prevState.currentProfile.interests,
-            }
-          : serverProfile;
+      const currentProfile = keepUnsyncedEdits(serverProfile, prevState);
       // One toast per reload: marks that turned from open to converted since the last read.
       if (prevState.currentProfile?.id === currentProfile?.id) {
         showConvertedToast(newlyConvertedCount(prevState.currentProfile?.interests, currentProfile?.interests));

@@ -2,7 +2,7 @@
  * Packing claims and ride seats: the copy and rules web and mobile share so a
  * claimed item and a taken seat read the same on both platforms.
  */
-import type { CrewMember, CrewPackingItem, CrewRideOffer, FestivalDay } from '../types';
+import type { CreateCrewRideOfferRequest, CrewMember, CrewPackingItem, CrewRideOffer, FestivalDay } from '../types';
 import { formatClock } from './format';
 import { createDateInLocalFrame, zonedWallTimeToMs } from './setStatus';
 
@@ -114,6 +114,64 @@ export function rideTimeParts(departTime: string, timeZone?: string): { date: st
   }).formatToParts(new Date(ms));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
+}
+
+/** The ride form's fields as typed. */
+interface RideForm {
+  driver: string;
+  direction: 'to_festival' | 'home';
+  day: string;
+  time: string;
+  seats: string;
+  departFrom: string;
+  departAt: string;
+  note: string;
+}
+
+/** The form fields that show a saved ride, for editing it. */
+export function rideFormFrom(offer: CrewRideOffer, timeZone?: string): RideForm {
+  const parts = offer.depart_time ? rideTimeParts(offer.depart_time, timeZone) : null;
+  return {
+    driver: offer.driver ?? '',
+    direction: offer.direction ?? 'to_festival',
+    day: parts?.date ?? '',
+    time: parts?.time ?? '',
+    seats: typeof offer.seats === 'number' ? String(offer.seats) : '',
+    departFrom: offer.depart_from ?? '',
+    departAt: offer.depart_at ?? '',
+    note: offer.note ?? '',
+  };
+}
+
+/**
+ * The create or edit request for a ride form, or null when every field is empty (direction alone
+ * does not count). `hasFrame`: the form shows the day and time picker, not the free-text "When".
+ * `savedDepartTime`: the departure time already on the ride being edited.
+ */
+export function rideFormRequest(
+  form: RideForm,
+  { hasFrame, timeZone, savedDepartTime }: { hasFrame: boolean; timeZone?: string; savedDepartTime?: string | null },
+): CreateCrewRideOfferRequest | null {
+  const driver = form.driver.trim() || null;
+  const departFrom = form.departFrom.trim() || null;
+  const departAt = form.departAt.trim() || null;
+  const note = form.note.trim() || null;
+  const typedSeats = form.seats.trim() ? Number(form.seats) : NaN;
+  const seats = Number.isFinite(typedSeats) ? Math.max(0, Math.floor(typedSeats)) : null;
+  const departTime = hasFrame && form.day && form.time ? rideDepartIso(form.day, form.time, timeZone) : null;
+  if (!driver && !departFrom && !departAt && !note && seats === null && !departTime) return null;
+  const clearsSavedTime = hasFrame && !form.day && !form.time && !!savedDepartTime;
+  return {
+    driver,
+    direction: form.direction,
+    seats,
+    departFrom,
+    note,
+    // PUT is partial: leave out the time fields the form did not set, so an edit never wipes them.
+    ...(hasFrame ? {} : { departAt }),
+    // Clearing the day and time on an edit must clear the saved departure too.
+    ...(departTime || clearsSavedTime ? { departTime } : {}),
+  };
 }
 
 /** "Fri 2:00 PM" in the festival zone, else the legacy free-text `depart_at`, else null. */

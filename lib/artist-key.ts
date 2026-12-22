@@ -12,6 +12,11 @@
 
 import { foldNameCore } from './lineup';
 
+// The name a set shows. It honours displayName and a flat artist that differs from the joined artist
+// names. The backend artistDisplayName in lib/schemas.ts only joins names: use it to compare a typed
+// name with the joined artists, and use this function to show a name.
+export { artistDisplayName as shownSetName } from '../packages/shared/src/utils/format';
+
 export function artistNameKey(name: string): string {
   return foldNameCore(name);
 }
@@ -25,23 +30,4 @@ const SET_TAG = /\s*\((?:[^()]*\bset|live)\)\s*$/i;
  */
 export function stripSetTag(name: string): string {
   return name.replace(SET_TAG, '').trim() || name;
-}
-
-/**
- * The name a set shows, a backend copy of shared artistDisplayName (packages/shared/src/utils/format.ts).
- * It honours displayName and a flat artist that differs from the joined artist names. The backend
- * artistDisplayName in lib/schemas.ts only joins names: use it to compare a typed name with the
- * joined artists, and use this function to show a name.
- */
-export function shownSetName(
-  set: { displayName?: string | null; artist?: string | null; artists?: Array<{ name?: string }> | null },
-  separator?: string,
-): string {
-  if (set.displayName) return set.displayName;
-  const sep = separator || 'b2b';
-  const joined = set.artists?.length ? set.artists.map((a) => a.name).join(` ${sep} `) : '';
-
-  if (set.artist && (!joined || set.artist !== joined)) return set.artist;
-  if (joined) return joined;
-  return set.artist || 'Unknown';
 }

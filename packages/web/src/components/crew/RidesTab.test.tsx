@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import RidesTab from './RidesTab';
 
 const { state } = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
@@ -119,6 +119,23 @@ describe('RidesTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText(/Couldn't refresh/)).toBeNull());
     expect(loadRides).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads after a reconnect once the queued writes have been sent', async () => {
+    useUIStore.setState({ offlineMode: true, pendingSync: 1 });
+    try {
+      const loadRides = vi.fn().mockRejectedValueOnce(offlineError()).mockResolvedValue(undefined);
+      setup([offer({})], false, 'fest-1', loadRides);
+      await screen.findByText(/Couldn't refresh/);
+      // A reload while the queue drains would drop the row added offline.
+      act(() => useUIStore.setState({ offlineMode: false }));
+      expect(loadRides).toHaveBeenCalledTimes(1);
+      act(() => useUIStore.setState({ pendingSync: 0 }));
+      await waitFor(() => expect(screen.queryByText(/Couldn't refresh/)).toBeNull());
+      expect(loadRides).toHaveBeenCalledTimes(2);
+    } finally {
+      useUIStore.setState({ offlineMode: false, pendingSync: 0 });
+    }
   });
 
   it('ignores a Retry that settles after the crew changed', async () => {

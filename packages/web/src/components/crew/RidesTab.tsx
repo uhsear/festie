@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   useCrewStore,
   isPending,
@@ -8,9 +8,10 @@ import {
   ridePassengersLine,
   rideDirectionLabel,
   rideDayOptions,
-  rideDepartIso,
-  rideTimeParts,
+  rideFormFrom,
+  rideFormRequest,
   rideTimeLabel,
+  resolveFestivalTimeZone,
 } from '@festie/shared';
 import { useFestivalStore } from '@festie/shared/stores';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
@@ -25,8 +26,8 @@ import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import IconButton from '../ui/IconButton';
 import SyncMarker from './SyncMarker';
 import StaleNote from './StaleNote';
+import { useCrewToolLoad } from './useCrewToolLoad';
 import { useUndoableRemove } from './useUndoableRemove';
-import { loadErrorMessage } from './loadErrorMessage';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import { Car, MapPin, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -70,7 +71,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const festivalDays = useFestivalStore((s) => s.days) as FestivalDay[];
   const festival = currentFestival?.id === activeCrew?.festivalId ? currentFestival : null;
-  const timeZone = festival?.timeZone;
+  const timeZone = resolveFestivalTimeZone(festival);
   const dayOptions = festival ? rideDayOptions(festivalDays, timeZone) : [];
   const hasFrame = !!festival && dayOptions.length > 0;
 
@@ -92,32 +93,8 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
   );
   const visibleOffers = offers.filter((o) => !hiddenIds.has(o.id));
 
-  // The store's error is shared across crew tabs, so the load state lives here (as in PackingTab).
   const offlineMode = useUIStore((s) => s.offlineMode);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  // Bumped by Retry so the load effect (and its cancelled flag) handles the retry too.
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    if (!crewId) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
-    loadRides(crewId)
-      .catch((err) => {
-        if (!cancelled) setLoadError(loadErrorMessage(err, RIDES_LOAD_FAILED));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [crewId, loadRides, reloadKey]);
+  const { loading, loadError, retry } = useCrewToolLoad(crewId, loadRides, RIDES_LOAD_FAILED);
 
   const formRef = useRevealForm<HTMLFormElement>(showForm ? (editingId ?? 'new') : null, 'edit-ride-');
   const myName = members.find((m) => m.userId === currentUserId);
@@ -143,44 +120,28 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
   }
 
   function openEdit(offer: CrewRideOffer) {
-    const parts = offer.depart_time ? rideTimeParts(offer.depart_time, timeZone) : null;
+    const form = rideFormFrom(offer, timeZone);
     setEditingId(offer.id);
-    setDriver(offer.driver ?? '');
-    setDirection(offer.direction ?? 'to_festival');
-    setDay(parts?.date ?? '');
-    setTime(parts?.time ?? '');
-    setSeats(typeof offer.seats === 'number' ? String(offer.seats) : '');
-    setDepartFrom(offer.depart_from ?? '');
-    setDepartAt(offer.depart_at ?? '');
-    setNote(offer.note ?? '');
+    setDriver(form.driver);
+    setDirection(form.direction);
+    setDay(form.day);
+    setTime(form.time);
+    setSeats(form.seats);
+    setDepartFrom(form.departFrom);
+    setDepartAt(form.departAt);
+    setNote(form.note);
     setShowForm(true);
   }
 
+  const request = rideFormRequest(
+    { driver, direction, day, time, seats, departFrom, departAt, note },
+    { hasFrame, timeZone, savedDepartTime: offers.find((o) => o.id === editingId)?.depart_time },
+  );
+  const canSubmit = request !== null;
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (createBusy) return;
-    const d = driver.trim();
-    const from = departFrom.trim();
-    const at = departAt.trim();
-    const n = note.trim();
-    const seatsNum = seats.trim() ? Number(seats.trim()) : null;
-    const departTime = hasFrame && day && time ? rideDepartIso(day, time, timeZone) : null;
-    const clearsSavedTime =
-      !!editingId && hasFrame && !day && !time && !!offers.find((o) => o.id === editingId)?.depart_time;
-    // Require at least one meaningful field so we don't post an empty offer.
-    if (!d && !from && !at && !n && !departTime && seatsNum == null) return;
-    const request = {
-      driver: d || null,
-      direction,
-      seats: seatsNum != null && Number.isFinite(seatsNum) ? seatsNum : null,
-      departFrom: from || null,
-      note: n || null,
-      // PUT is partial: leave out the time fields the form did not set, so an edit never wipes them.
-      ...(hasFrame ? {} : { departAt: at || null }),
-      ...(departTime ? { departTime } : {}),
-      // Clearing the day and time on an edit must clear the saved departure too.
-      ...(!departTime && clearsSavedTime ? { departTime: null } : {}),
-    };
+    if (createBusy || !request) return;
     setCreateBusy(true);
     try {
       if (editingId) {
@@ -216,14 +177,6 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
     }
   }
 
-  const canSubmit =
-    !!driver.trim() ||
-    !!departFrom.trim() ||
-    !!departAt.trim() ||
-    !!note.trim() ||
-    !!seats.trim() ||
-    (hasFrame && !!day && !!time);
-
   return (
     <div className="space-y-3">
       {readOnly ? (
@@ -235,7 +188,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
       ) : (
         <form ref={formRef} onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-glass-border space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-text-primary">{editingId ? 'Edit ride' : 'New ride'}</h3>
+            <h3 className="text-base font-semibold text-text-primary">{editingId ? 'Edit ride' : 'New ride'}</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
           </div>
           <Input
@@ -356,7 +309,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
           description={offlineMode ? 'Rides loads once you\'re back online.' : loadError}
           cta={{
             label: RETRY_LABEL,
-            onClick: () => setReloadKey((k) => k + 1),
+            onClick: retry,
           }}
         />
       ) : visibleOffers.length === 0 ? (
@@ -368,7 +321,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
         />
       ) : (
         <>
-        <StaleNote show={!!loadError} onRetry={() => setReloadKey((k) => k + 1)} />
+        <StaleNote show={!!loadError} onRetry={retry} />
         <ul className="space-y-2">
           {visibleOffers.map((offer) => {
             // A queued create has no server id yet, so it cannot be removed or edited.

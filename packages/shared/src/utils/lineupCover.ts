@@ -1,30 +1,46 @@
 import type { LineupEntry } from '../types/domain';
 
-// The announced lineup's name key, cover rule and day resolution. lib/lineup.ts (root backend) holds
-// a copy because the server cannot import this package at run time. Both run against
-// tests/fixtures/lineup-cover.json, so they cannot drift.
+// The announced lineup's name key, cover rule and day resolution. The server uses these too:
+// lib/lineup.ts re-exports them by relative path, so keep this file's imports type-only.
 
 const KEY_SEPARATOR = '\u0001';
 
-/** Folds a name for matching: "Zed's Dead" = "Zeds Dead", "roi*" = "roi", "The X" = "X". */
-export function lineupNameKey(name: string): string {
-  const folded = String(name ?? '')
+/** The fold core: accents, case, curly quotes and spacing only. "The X" and "X" stay apart, so imports never merge them. */
+export function lineupFoldKey(name: string): string {
+  return String(name ?? '')
     .normalize('NFKD')
     // Marks go only after Latin, Greek or Cyrillic letters, so Japanese and Indic marks keep names apart.
     // Explicit ranges, no lookbehind or Script= escapes: this runs in the mobile bundle too.
     .replace(/([A-Za-z\u00c0-\u024f\u1e00-\u1eff\u0370-\u03ff\u1f00-\u1fff\u0400-\u04ff])\p{M}+/gu, '$1')
     .toLowerCase()
+    .replace(/[’ʼ]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * The fold core: lineupFoldKey, then "&" as "and", apostrophes and periods deleted, other symbols as
+ * spaces. It keeps a leading "the". An empty result falls back to the lower-cased input.
+ * The server stores this output as artists.name_key (lib/artist-key.ts): a change here needs a key rebuild.
+ */
+export function foldNameCore(name: string): string {
+  const folded = lineupFoldKey(name)
     .replace(/&/g, ' and ')
-    .replace(/['’ʼ.]/g, '')
+    .replace(/['.]/g, '')
     .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
     .trim();
-  if (!folded) return String(name ?? '').trim().toLowerCase();
-  return folded.replace(/^the (?=\S)/, '');
+  return folded || String(name ?? '').trim().toLowerCase();
+}
+
+/** Folds a name for matching: "Zed's Dead" = "Zeds Dead", "roi*" = "roi", "The X" = "X". */
+export function lineupNameKey(name: string): string {
+  return foldNameCore(name).replace(/^the (?=\S)/, '');
 }
 
 /** One billing line is one key: the sorted name keys of its artists, so B2B order does not matter. */
 export function lineupEntryKey(entry: { artists?: { name: string }[] }): string {
-  const keys = (entry.artists ?? []).map((artist) => lineupNameKey(artist.name));
+  // The server keys request bodies before cleaning them, so a missing entry or artist must not throw.
+  const keys = (entry?.artists ?? []).map((artist) => lineupNameKey(artist?.name));
   return [...new Set(keys)].sort().join(KEY_SEPARATOR);
 }
 
@@ -60,7 +76,8 @@ function setNames(set: CoverSet, separator: string): string[] {
     .filter(Boolean);
 }
 
-// Editor and store sets are replaced on edit, never mutated, so a set object and separator fix its key.
+// Editor and store sets are replaced on edit, never mutated, and the server mutates no set after keying it,
+// so a set object and separator fix its key.
 const setKeyCache = new WeakMap<CoverSet, Map<string, string>>();
 
 function setKey(set: CoverSet, separator: string): string {

@@ -19,7 +19,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalStore, useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { useActiveCrew, useCrewSections, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import {
   buildJoinUrl,
   formatInviteExpiry,
@@ -51,6 +50,7 @@ import { useListBottomInset } from '../../hooks/useListBottomInset';
 import Button from '../../components/Button';
 import AppPressable from '../../components/AppPressable';
 import ScreenHeader from '../../components/ScreenHeader';
+import StaleRow from '../../components/StaleRow';
 import CrewSwitcherSheet from '../../components/CrewSwitcherSheet';
 import SosControl, { SOS_CONTROL_CLEARANCE } from '../../components/SosControl';
 import FestivalChoiceSheet from '../../components/FestivalChoiceSheet';
@@ -692,7 +692,7 @@ function CrewScreen() {
   if (!user) return <CrewGuestState tabBodyStyle={tabBodyStyle} />;
 
   // Initial load — no crews fetched yet. Show a skeleton that matches the crew
-  // chrome + member-row geometry instead of a bare spinner, so the layout
+  // chrome + Find tab geometry instead of a bare spinner, so the layout
   // doesn't jump when data lands. (Cached crews render immediately and skip
   // this branch entirely — this is the cold-start case only.)
   if (status === 'loading') return <CrewLoadingState tabletInset={tabletInset} tabBodyStyle={tabBodyStyle} />;
@@ -761,21 +761,15 @@ function CrewScreen() {
   // Quiet stale row; each tab renders it as the first item of its scroll body.
   const staleNote =
     (error && error === loadError) || (stale && !error) || sectionLoadError ? (
-      <View style={styles.staleNote} accessibilityLiveRegion="polite">
-        <Text style={styles.formHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          Couldn't refresh. Showing saved data.
-        </Text>
-        {/* retry() only reloads the crew; it cannot redo a failed mutation. */}
-        <Button
-          label={RETRY_LABEL}
-          variant="ghost"
-          size="sm"
-          onPress={() => {
-            if ((error && error === loadError) || (stale && !error)) retry();
-            if (sectionLoadError) reloadCrewSections();
-          }}
-        />
-      </View>
+      <StaleRow
+        show
+        style={styles.staleRow}
+        // retry() only reloads the crew; it cannot redo a failed mutation.
+        onRetry={() => {
+          if ((error && error === loadError) || (stale && !error)) retry();
+          if (sectionLoadError) reloadCrewSections();
+        }}
+      />
     ) : null;
 
   // Shared pull-to-refresh control (only one tab renders at a time).

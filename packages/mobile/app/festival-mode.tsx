@@ -3,7 +3,7 @@ import { View, Text, ScrollView, BackHandler, RefreshControl } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, Stack } from 'expo-router';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
-import { useCrewDayOf, useCrewPickLine, useFestival } from '@festie/shared/hooks';
+import { refreshDayOf, useCrewDayOf, useCrewPickLine, useFestival, useWrapUpBalance } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
 import type { FestivalSet } from '@festie/shared/types';
 import {
@@ -87,7 +87,6 @@ export default function FestivalModeScreen() {
   const days = useFestivalDataStore((s) => s.days);
   const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
-  const expenseBalances = useCrewStore((s) => s.expenseBalances);
   const { getStageName, getStageColor } = useFestival();
   const getCrewLine = useCrewPickLine();
   const nowMs = useNow(60_000);
@@ -113,39 +112,13 @@ export default function FestivalModeScreen() {
   // While sets are live the hero cards are compact, so the next set follows them straight away instead of sitting below the crew.
   const liveNow = selection.current.length > 0;
   const crewId = crew?.id;
-  // "All settled up" is only true once this crew's balances loaded, so the card waits for the fetch.
-  const [loaded, setLoaded] = useState<{ crewId: string; status: 'ready' | 'failed' } | null>(null);
-  const balanceLoad = loaded && loaded.crewId === crewId ? loaded.status : 'loading';
-  const balance = balanceLoad === 'ready' ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? 0) : null;
+  const { balance, balanceLoad } = useWrapUpBalance(crewId, after, user?.id);
 
-  // The wrap-up card shows my balance, so refresh it once the festival is over.
-  useEffect(() => {
-    if (!after || !crewId) return;
-    let cancelled = false;
-    useCrewStore
-      .getState()
-      .loadExpenses(crewId)
-      .then(() => !cancelled && setLoaded({ crewId, status: 'ready' }))
-      .catch(() => !cancelled && setLoaded({ crewId, status: 'failed' }));
-    return () => {
-      cancelled = true;
-    };
-  }, [after, crewId]);
-
-  // Set times and crew positions change during the day, so a pull reloads the festival, then the crew's day-of data.
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     if (!currentFestival) return;
     setRefreshing(true);
-    try {
-      await useFestivalDataStore.getState().selectFestival(currentFestival.id);
-    } catch {
-      // The persisted copy keeps rendering; FreshnessChip shows how old it is.
-    }
-    if (crewId) {
-      const store = useCrewStore.getState();
-      await Promise.allSettled([store.loadStatuses(crewId), store.loadMeetingPoints(crewId)]);
-    } else if (crewStatus === 'failed') retryCrews();
+    await refreshDayOf(currentFestival.id, crewId, crewStatus, retryCrews);
     setRefreshing(false);
   }, [currentFestival, crewId, crewStatus, retryCrews]);
 

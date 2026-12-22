@@ -199,6 +199,14 @@ describe('Header', () => {
     expect(crewLink().className).toBe(withoutBadge);
   });
 
+  it('draws the Crew count solid, so the tab word does not show through', () => {
+    mockBadge.value = { count: 2, dot: false, label: '2' };
+    render(<Header />);
+    const badge = screen.getByText('2');
+    expect(badge).toHaveClass('bg-accent-aqua', 'ring-2');
+    expect(badge).not.toHaveClass('bg-accent-aqua/20');
+  });
+
   it('keeps the visible text (label, then count) inside the Crew tab name', () => {
     mockBadge.value = { count: 12, dot: false, label: '9+' };
     render(<Header />);

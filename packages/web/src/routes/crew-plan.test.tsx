@@ -218,6 +218,11 @@ describe('CrewPlanView', () => {
     expect(meet.parentElement).toHaveClass('border-b-0');
   });
 
+  it('sizes card titles below the page title, not at the browser default', () => {
+    render(<CrewPlanView />);
+    for (const heading of screen.getAllByRole('heading', { level: 2 })) expect(heading).toHaveClass('type-title');
+  });
+
   it('uses the page gutter, like the crew page, with no extra inset', () => {
     const { container } = render(<CrewPlanView />);
     const page = container.firstElementChild!;

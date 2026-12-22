@@ -106,6 +106,19 @@ describe('crewStore', () => {
     });
   });
 
+  it('photo album changes reach the open crew and its list row, and no other crew', async () => {
+    const other = { ...mockCrew, id: 'crew-2' };
+    const albums = () => [useCrewStore.getState().activeCrew, ...useCrewStore.getState().crews].map((c) => c?.photoAlbumUrl);
+    useCrewStore.setState({ crews: [mockCrew, other], activeCrew: mockCrew });
+    vi.mocked(api.put).mockResolvedValueOnce({ crew: { ...mockCrew, photoAlbumUrl: 'https://a.example' } });
+    await useCrewStore.getState().updatePhotoAlbum('crew-1', { photoAlbumUrl: 'https://a.example' });
+    expect(albums()).toEqual(['https://a.example', 'https://a.example', undefined]);
+    useCrewStore.getState().applyPhotoAlbumUpdate('crew-1', { photoAlbumUrl: null });
+    expect(albums()).toEqual([null, null, undefined]);
+    useCrewStore.getState().applyPhotoAlbumUpdate('crew-2', { photoAlbumUrl: 'https://b.example' });
+    expect(albums()).toEqual([null, null, 'https://b.example']);
+  });
+
   describe('updateHomeBase outcome', () => {
     const payload = { location: 'Gate', time: null };
     it('returns sent and merges the returned crew', async () => {
@@ -346,6 +359,56 @@ describe('crewStore', () => {
       vi.mocked(api.delete).mockRejectedValueOnce('string error');
       await expect(useCrewStore.getState().leaveCrew('crew-1')).rejects.toBe('string error');
       expect(useCrewStore.getState().error).toBe('Failed to leave crew');
+    });
+  });
+
+  describe('dropping the open crew', () => {
+    const openCrew = () =>
+      useCrewStore.setState({
+        crews: [mockCrew],
+        activeCrew: mockCrew,
+        crewMembers: mockMembers,
+        crewOverlap: { s1: { setId: 's1', memberCount: 2, members: [] } },
+        crewDays: [{ userId: 'user-2', dayIndex: 0, answer: 'no' }],
+        polls: [{ id: 'p1' } as CrewPoll],
+        expenses: [{ id: 'e1' } as never],
+        expenseCurrency: 'EUR',
+        _cachedAt: 1,
+        _cachedCrewId: 'crew-1',
+      });
+
+    it.each(['forgetCrew', 'leaveCrew', 'deleteCrew'] as const)('%s clears its data and the saved copy', async (action) => {
+      openCrew();
+      await useCrewStore.getState()[action]('crew-1');
+      expect(useCrewStore.getState()).toMatchObject({
+        crews: [],
+        activeCrew: null,
+        crewMembers: [],
+        crewDays: [],
+        polls: [],
+        expenses: [],
+        expenseCurrency: 'USD',
+        _cachedAt: null,
+        _cachedCrewId: null,
+      });
+      expect(useCrewStore.getState().crewOverlap).toEqual({});
+    });
+
+    it('selecting another crew clears its data but keeps the overlap until the new one loads', async () => {
+      openCrew();
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('offline'));
+      await expect(useCrewStore.getState().selectCrew('crew-2')).rejects.toThrow('offline');
+      expect(useCrewStore.getState()).toMatchObject({
+        activeCrew: null,
+        crewMembers: [],
+        crewDays: [],
+        polls: [],
+        expenses: [],
+        expenseCurrency: 'USD',
+        _cachedCrewId: 'crew-1',
+      });
+      // useCrewOverlapStatus reports "ready" from its own record of the loaded crew, so a blank here would show.
+      expect(Object.keys(useCrewStore.getState().crewOverlap)).toEqual(['s1']);
     });
   });
 
@@ -603,6 +666,23 @@ describe('crewStore', () => {
       vi.mocked(api.get).mockRejectedValueOnce(new Error('boom'));
       await expect(useCrewStore.getState().loadExpenses('crew-1')).rejects.toThrow('boom');
       expect(useCrewStore.getState().error).toBe('boom');
+    });
+
+    it('asks for the plan before the list answers, and keeps the list when the plan fails', async () => {
+      let answerList!: (rows: unknown) => void;
+      vi.mocked(api.get)
+        .mockReturnValueOnce(new Promise((resolve) => (answerList = resolve)))
+        .mockRejectedValueOnce(new Error('plan failed'));
+      const load = useCrewStore.getState().loadExpenses('crew-1');
+      const failed = expect(load).rejects.toThrow('plan failed');
+      expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).toEqual([
+        '/crews/crew-1/expenses',
+        '/crews/crew-1/expenses/settlement-plan',
+      ]);
+      answerList([{ id: 'e1' }]);
+      await failed;
+      await vi.waitFor(() => expect(useCrewStore.getState().expenses.map((e) => e.id)).toEqual(['e1']));
+      expect(useCrewStore.getState().sectionStatus.expenses).toBe('error');
     });
   });
 

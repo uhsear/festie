@@ -37,7 +37,7 @@ export interface InterestPlan {
  * are all gone reopens, then converts onto whatever covers the act now. An open mark on a covered,
  * non-cancelled act becomes `converted` with picks at the mark's priority (want-to-see by default) on every covering set. A pick that
  * already exists is never touched, so a `must` is never downgraded. An act that would take the picks
- * past `maxPicks` stays open. lib/lineup.ts (planInterestConversion) is the server copy of this rule.
+ * past `maxPicks` stays open. The server runs this same function (lib/lineup.ts).
  */
 export function planInterestConversion(input: {
   marks: Record<string, InterestMark>;

@@ -6,7 +6,7 @@ import type { Params, Query } from '../lib/types/app-context';
 
 import { DEFAULT_CREW_MAX_MEMBERS, MAX_CREWS_PER_FESTIVAL } from '../lib/constants.js';
 import { planReformRoster } from '../lib/crew-reform.js';
-import { ensureFestivalProfile } from '../lib/festival-profile.js';
+import { ensureFestivalProfile, profileRefusal } from '../lib/festival-profile.js';
 import { generateUniqueInviteCode, inviteExpiryFor } from '../lib/invite-code.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
 import createInviteRoutes from './crew-invites.js';
@@ -289,19 +289,9 @@ export default function createCrewRoutes(deps: RouteDeps) {
       // Create the caller's profile in this festival if it is missing, as join
       // does. Runs after the cap check so a refused create leaves no stray profile.
       const profileResult = await ensureFestivalProfile(deps, req.user, cleanFestivalId);
-      if (profileResult.error === 'festival-unavailable') {
-        return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-      }
-      if (profileResult.error === 'limit') {
-        return sendError(
-          res,
-          400,
-          'This festival has reached its member limit on Festie.',
-          ErrorCodes.MAX_LIMIT_REACHED,
-        );
-      }
-      if (profileResult.error === 'user-missing') {
-        return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
+      if (profileResult.error) {
+        const denied = profileRefusal(profileResult.error);
+        return sendError(res, denied.status, denied.message, denied.code);
       }
 
       const crewId = createOpaqueId('crew');
@@ -413,19 +403,9 @@ export default function createCrewRoutes(deps: RouteDeps) {
           // Owning a crew there needs a profile: create it as POST / and join do, instead
           // of refusing. After the cap check, so a refused reform leaves no stray profile.
           const profileResult = await ensureFestivalProfile(deps, req.user, targetFestivalId);
-          if (profileResult.error === 'festival-unavailable') {
-            return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-          }
-          if (profileResult.error === 'limit') {
-            return sendError(
-              res,
-              400,
-              'This festival has reached its member limit on Festie.',
-              ErrorCodes.MAX_LIMIT_REACHED,
-            );
-          }
-          if (profileResult.error === 'user-missing') {
-            return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
+          if (profileResult.error) {
+            const denied = profileRefusal(profileResult.error);
+            return sendError(res, denied.status, denied.message, denied.code);
           }
           const newCrewId = createOpaqueId('crew');
           const inviteCode = await generateUniqueInviteCode(stores);

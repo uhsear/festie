@@ -24,7 +24,7 @@ describe('crew hub design sweep round 6', () => {
   it('passes the hook error to the load-error card and shows a stale row (R6-58)', () => {
     expect(screen).toContain('error: activeCrewError, stale');
     expect(screen).toContain('<CrewLoadErrorState error={activeCrewError}');
-    expect(screen).toContain('Showing saved data.');
+    expect(screen).toMatch(/<StaleRow\s+show\s/);
   });
 
   it('reports a failed crew action in an alert beside the tap (R6-59)', () => {
