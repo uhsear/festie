@@ -149,21 +149,25 @@ function createPinoLogger(prefix = '', bindings: any = {}) {
   if (prefix) pinoBindings.scope = prefix;
   const child = pinoRoot.child(pinoBindings);
 
-  const wrap = (fn: any) => (message: string, meta?: any) => {
-    if (meta !== undefined && meta !== null && typeof meta === 'object') {
-      fn.call(child, sanitizeLogMeta(meta), message);
-    } else if (meta !== undefined) {
-      fn.call(child, { meta }, message);
-    } else {
-      fn.call(child, message);
-    }
+  const wrap = (level: string) => {
+    const fn = child[level];
+    return (message: string, meta?: any) => {
+      if (!child.isLevelEnabled(level)) return;
+      if (meta !== undefined && meta !== null && typeof meta === 'object') {
+        fn.call(child, sanitizeLogMeta(meta), message);
+      } else if (meta !== undefined) {
+        fn.call(child, { meta }, message);
+      } else {
+        fn.call(child, message);
+      }
+    };
   };
 
   return {
-    error: wrap(child.error),
-    warn:  wrap(child.warn),
-    info:  wrap(child.info),
-    debug: wrap(child.debug),
+    error: wrap('error'),
+    warn:  wrap('warn'),
+    info:  wrap('info'),
+    debug: wrap('debug'),
     child(extra: any) { return createPinoLogger(prefix, { ...bindings, ...extra }); },
     /** Escape hatch — the raw pino instance, useful for pino-http. */
     _pino: child,

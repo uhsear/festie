@@ -39,7 +39,9 @@ import {
 } from './schemas';
 import { discordCallbackQuerySchema, discordLinkTicketSchema, discordRedeemSchema, discordStartQuerySchema } from './schemas/oauth-discord';
 import { botPicksQuerySchema } from './schemas/bot';
-import { discordSharingSchema } from './schemas/account';
+import { deleteTokenSchema, discordSharingSchema, notificationPrefsSchema, pushTokenSchema } from './schemas/account';
+import { crewJoinSchema } from './schemas/crew';
+import { joinFestivalSchema, profileUpdateSchema } from './schemas/profile';
 import { blockCreateSchema, reportCreateSchema, setReportCreateSchema } from './schemas/moderation';
 import { responseSchemas } from './responseSchemas';
 
@@ -72,8 +74,9 @@ function zodResponseSchema(schema: z.ZodType): Record<string, any> {
  * These OVERRIDE the prior hand-written User/Festival/Stage placeholders and add
  * the previously-missing entities. Each is self-contained (nested schemas are
  * inlined by `createSchema`), so the spec needs no cross-component $refs here.
+ * A function, so production, which never serves the spec, skips the conversions.
  */
-const responseComponents: Record<string, Record<string, any>> = {
+const responseComponents = (): Record<string, Record<string, any>> => ({
   User: zodResponseSchema(responseSchemas.user),
   Stage: zodResponseSchema(responseSchemas.stage),
   Artist: zodResponseSchema(responseSchemas.artist),
@@ -102,7 +105,7 @@ const responseComponents: Record<string, Record<string, any>> = {
   // RefreshTokenResponse component (same wire shape: { user, token?, refreshToken? }).
   AuthEnvelope: zodResponseSchema(responseSchemas.authEnvelope),
   RefreshTokenResponse: zodResponseSchema(responseSchemas.authEnvelope),
-};
+});
 
 /** A `200`/`201` response body that $refs a registered response component. */
 function jsonResponseRef(name: string) {
@@ -236,7 +239,7 @@ export function generateOpenAPISpec(config: any) {
         },
         // User, Stage, Festival (and Artist/FestivalSet/FestivalDepth1/Crew/
         // CrewMember/MeetingPoint) are derived from lib/responseSchemas.ts and
-        // spread in via `...responseComponents` at the end of this block.
+        // spread in via `...responseComponents()` at the end of this block.
         Day: {
           type: 'object',
           properties: {
@@ -252,14 +255,14 @@ export function generateOpenAPISpec(config: any) {
             linkUrl: { type: 'string', nullable: true },
           },
         },
-        // Profile and RefreshTokenResponse are now DERIVED (see responseComponents:
+        // Profile and RefreshTokenResponse are now DERIVED (see responseComponents():
         // Profile ⇐ profileResponseSchema, RefreshTokenResponse ⇐ authEnvelopeResponseSchema)
         // and spread in below, so their hand-written placeholders were removed.
         // Derived response components (override User/Stage/Festival placeholders
         // above and add Artist/FestivalSet/FestivalDepth1/Crew/CrewMember/
         // MeetingPoint + the Phase-2 breadth entities). Spread LAST so the
         // derived definitions win.
-        ...responseComponents,
+        ...responseComponents(),
       },
     },
     paths: {
@@ -373,18 +376,19 @@ export function generateOpenAPISpec(config: any) {
       '/api/v1/profiles/{festivalId}': {
         get: { tags: ['Profiles'], summary: 'List the caller and their crew mates for a festival (picks of crew mates only; meta.pickCounts holds anonymous per-set counts of all other attendees)', security: [{ bearerAuth: [] }], parameters: [{ name: 'festivalId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Profile list', ...jsonResponseArrayRef('Profile') } } },
       },
-      '/api/v1/profiles/{festivalId}/join': {
-        post: { tags: ['Profiles'], summary: 'Join festival', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Profile created', ...jsonResponseRef('Profile') } } },
+      '/api/v1/profiles': {
+        post: { tags: ['Profiles'], summary: 'Join a festival (returns the existing profile on a repeat)', security: [{ bearerAuth: [] }], requestBody: jsonBody(joinFestivalSchema), responses: { 200: { description: 'My profile', ...jsonResponseRef('Profile') }, 400: { description: 'Invalid festival ID, or too many profiles' }, 404: { description: 'Festival not found' } } },
       },
-      '/api/v1/profiles/{festivalId}/picks': {
-        put: { tags: ['Profiles'], summary: 'Update picks (with ETag concurrency)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Picks updated', ...jsonResponseRef('Profile') }, 409: { description: 'Version mismatch' } } },
+      '/api/v1/profiles/{id}': {
+        put: { tags: ['Profiles'], summary: 'Update my profile; fields left out keep their value. Send If-Match with the last ETag to detect conflicts', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], requestBody: jsonBody(profileUpdateSchema), responses: { 200: { description: 'Profile updated', ...jsonResponseRef('Profile') }, 400: { description: 'Invalid update, or a pick or note for an unknown set' }, 403: { description: 'Not your profile' }, 404: { description: 'Profile not found' }, 409: { description: 'VERSION_MISMATCH: the profile changed since the If-Match version' } } },
+        patch: { tags: ['Profiles'], summary: 'Same as PUT', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], requestBody: jsonBody(profileUpdateSchema), responses: { 200: { description: 'Profile updated', ...jsonResponseRef('Profile') }, 400: { description: 'Invalid update, or a pick or note for an unknown set' }, 403: { description: 'Not your profile' }, 404: { description: 'Profile not found' }, 409: { description: 'VERSION_MISMATCH: the profile changed since the If-Match version' } } },
       },
       '/api/v1/crews': {
         get: { tags: ['Crews'], summary: 'List user crews', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Crew list', ...jsonResponseArrayRef('Crew') } } },
         post: { tags: ['Crews'], summary: 'Create crew', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Crew created', ...jsonResponseRef('Crew') } } },
       },
-      '/api/v1/crews/join/{code}': {
-        post: { tags: ['Crews'], summary: 'Join crew by invite code', security: [{ bearerAuth: [] }], parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Joined crew' }, 403: { description: 'CREW_LOCKED: the crew is not taking new members' } } },
+      '/api/v1/crews/join': {
+        post: { tags: ['Crews'], summary: 'Join crew by invite code', security: [{ bearerAuth: [] }], requestBody: jsonBody(crewJoinSchema), responses: { 200: { description: 'Joined crew (alreadyMember is true on a repeat)', ...jsonResponseRef('Crew') }, 400: { description: 'Invalid code, crew full, or too many crews for this festival' }, 403: { description: 'CREW_LOCKED: the crew is not taking new members' }, 404: { description: 'Unknown invite code' }, 410: { description: 'Invite expired' } } },
       },
       '/api/v1/crews/{crewId}/overlap': {
         get: { tags: ['Crews'], summary: 'Get crew pick overlap analysis', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Overlap data' } } },
@@ -435,12 +439,14 @@ export function generateOpenAPISpec(config: any) {
       '/api/v1/moderation/blocks/{userId}': {
         delete: { tags: ['Moderation'], summary: 'Unblock a member (idempotent, online only)', security: [{ bearerAuth: [] }], parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Unblocked', content: { 'application/json': { schema: blockedFlag } } } } },
       },
-      '/api/v1/notifications/tokens': {
-        post: { tags: ['Notifications'], summary: 'Register FCM push token', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Token registered' } } },
+      '/api/v1/notifications/token': {
+        post: { tags: ['Notifications'], summary: 'Register a device push token', security: [{ bearerAuth: [] }], requestBody: jsonBody(pushTokenSchema), responses: { 200: { description: 'Token registered' }, 400: { description: 'Invalid push token' } } },
+        delete: { tags: ['Notifications'], summary: 'Unregister a device push token', security: [{ bearerAuth: [] }], requestBody: jsonBody(deleteTokenSchema), responses: { 200: { description: 'Token unregistered' }, 400: { description: 'Token required' } } },
       },
-      '/api/v1/notifications/preferences': {
+      '/api/v1/notifications/prefs': {
         get: { tags: ['Notifications'], summary: 'Get notification preferences', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Preferences', ...jsonResponseRef('NotificationPrefs') } } },
-        put: { tags: ['Notifications'], summary: 'Update notification preferences', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Updated', ...jsonResponseRef('NotificationPrefs') } } },
+        put: { tags: ['Notifications'], summary: 'Update notification preferences; fields left out keep their value', security: [{ bearerAuth: [] }], requestBody: jsonBody(notificationPrefsSchema), responses: { 200: { description: 'Updated', ...jsonResponseRef('NotificationPrefs') }, 400: { description: 'Invalid or empty update' } } },
+        patch: { tags: ['Notifications'], summary: 'Same as PUT', security: [{ bearerAuth: [] }], requestBody: jsonBody(notificationPrefsSchema), responses: { 200: { description: 'Updated', ...jsonResponseRef('NotificationPrefs') }, 400: { description: 'Invalid or empty update' } } },
       },
       '/api/v1/admin/bulk/deactivate': {
         post: { tags: ['Admin'], summary: 'Bulk deactivate users', security: [{ bearerAuth: [] }], requestBody: jsonBody(adminBulkDeactivateSchema), responses: { 200: { description: 'Results' } } },
