@@ -145,7 +145,6 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
           crewId,
           crewName: kickCrew.name,
           userIds: [targetUserId],
-          kind: 'member',
           gone: true,
           text: `You were removed from ${kickCrew.name}.`,
         });

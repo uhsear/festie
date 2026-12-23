@@ -168,7 +168,6 @@ describe('crew notifier', () => {
       crewId: 'crew1',
       crewName: 'Gone',
       userIds: ['b'],
-      kind: 'member',
       text: 'You were removed from Gone.',
     });
     assert.equal(sent()[0].title, 'Gone');
@@ -181,7 +180,6 @@ describe('crew notifier', () => {
       crewId: 'crew1',
       crewName: 'Gone',
       userIds: ['b'],
-      kind: 'member',
       gone: true,
       text: 'You were removed from Gone.',
     });
@@ -205,14 +203,14 @@ describe('crew notifier', () => {
       return { sent: 1 };
     });
     const { notifier, warn } = make({ send });
-    await notifier.toUsers({ crewId: 'crew1', userIds: ['a', 'b', 'c'], kind: 'poll', text: 't' });
+    await notifier.toUsers({ crewId: 'crew1', userIds: ['a', 'b', 'c'], text: 't' });
     assert.equal(send.mock.callCount(), 3);
     assert.equal(warn.mock.callCount(), 1);
   });
 
   test('still sends when no push provider is configured, so the inbox row is written', async () => {
     const { notifier, sent } = make({ configured: false });
-    await notifier.toUsers({ crewId: 'crew1', userIds: ['a'], kind: 'poll', text: 't' });
+    await notifier.toUsers({ crewId: 'crew1', userIds: ['a'], text: 't' });
     assert.equal(sent().length, 1);
   });
 });

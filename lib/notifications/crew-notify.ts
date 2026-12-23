@@ -200,7 +200,6 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
     crewName?: string;
     userIds: string[];
     text: string;
-    kind: 'member' | 'poll';
     type?: 'crew_update' | 'crew_nudge';
     /** The recipient can no longer open the crew (removed, crew deleted): link to the crew list and name no crew. */
     gone?: boolean;
