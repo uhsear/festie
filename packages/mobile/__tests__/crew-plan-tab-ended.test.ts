@@ -18,7 +18,8 @@ describe('crew header', () => {
   it('shows the meta row only with a totem or low power, and keeps the freshness chip out of it', () => {
     expect(screen).toContain('const showMetaRow = hasTotem || lowPowerMode;');
     expect(screen).toMatch(/\{showMetaRow \? \(\s*<View style=\{styles\.crewMetaRow\}>/);
-    const chrome = screen.slice(screen.indexOf('<View style={[styles.crewChrome, tabletInset]}>'), screen.indexOf('<CrewTabBar'));
+    const start = screen.indexOf('<View style={[styles.crewChrome, tabletInset]}>');
+    const chrome = screen.slice(start, screen.indexOf('<View style={tabBodyStyle}>', start));
     expect(chrome).toContain('<LowPowerIndicator />');
     expect(chrome).not.toContain('<FreshnessChip');
   });

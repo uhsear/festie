@@ -842,18 +842,6 @@ function CrewScreen() {
         </View>
       ) : null}
 
-      {/* P1-2 — segmented crew tab bar (web parity). The screen's many sections
-          become Members / Plan / Logistics / Money tabs instead of one long
-          scroll; every prior section is still reachable inside a tab. */}
-      <CrewTabBar
-        activeTab={crewTab}
-        onTabChange={(tab) => {
-          setError(null);
-          setCrewTab(tab);
-        }}
-        badges={{ plan: openPolls, money: unsettled }}
-      />
-
       <View style={tabBodyStyle}>
         {crewTab === 'members' ? (
           <CrewMembersTab
@@ -945,7 +933,17 @@ function CrewScreen() {
             user={user}
           />
         )}
-        <SosControl docked crewId={crew.id} />
+        {/* The crew tabs stand beside SOS, so the two share one row and the body gets the rest. */}
+        <SosControl docked crewId={crew.id}>
+          <CrewTabBar
+            activeTab={crewTab}
+            onTabChange={(tab) => {
+              setError(null);
+              setCrewTab(tab);
+            }}
+            badges={{ plan: openPolls, money: unsettled }}
+          />
+        </SosControl>
       </View>
     </View>
   );

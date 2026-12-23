@@ -9,8 +9,11 @@ describe('T26 mobile crew layout', () => {
     expect(crew).toContain('crew-action-share-plan-planning');
   });
 
-  it('the SOS row stands after the tab body in flow, and no list pads for it', () => {
-    expect(crew).toMatch(/<CrewMoneyTab[^>]*\/>\s*\)\}\s*<SosControl docked crewId=\{crew\.id\} \/>\s*<\/View>/);
+  it('the row with the crew tabs and SOS stands after the tab body in flow, and no list pads for it', () => {
+    expect(crew).toMatch(
+      /<CrewMoneyTab[^>]*\/>\s*\)\}\s*\{\/\*[^*]*\*\/\}\s*<SosControl docked crewId=\{crew\.id\}>\s*<CrewTabBar\s+activeTab=\{crewTab\}[\s\S]{0,250}?\/>\s*<\/SosControl>\s*<\/View>/,
+    );
+    expect(crew.match(/<CrewTabBar\s/g)).toHaveLength(1);
     expect(crew).not.toContain('SOS_CONTROL_CLEARANCE');
     expect(crew).toContain('const listBottomPad = useListBottomInset({ includeSafeArea: false });');
     expect(crew.match(/\{ paddingBottom: listBottomPad \}/g)).toHaveLength(3);

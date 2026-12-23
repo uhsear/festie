@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
@@ -52,6 +52,8 @@ interface SosControlProps {
   bottomInset?: number;
   /** Takes its own row in the layout flow, so a scroll body ends above it. Without it the control floats. */
   docked?: boolean;
+  /** Fills the docked row left of the button, and stays when the button hides. */
+  children?: ReactNode;
 }
 
 /**
@@ -59,7 +61,7 @@ interface SosControlProps {
  * SOS_CONTROL.holdMs fills the ring and opens the confirm. With a screen reader on, a double-tap
  * opens the same confirm and needs no hold. It hides while your own SOS is live.
  */
-export default function SosControl({ crewId, bottomInset = 0, docked = false }: SosControlProps) {
+export default function SosControl({ crewId, bottomInset = 0, docked = false, children }: SosControlProps) {
   const t = useTokens();
   const s = useStyles();
   const reduceMotion = useReduceMotion();
@@ -86,14 +88,15 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false }: 
     return { opacity: 0.15 + v * 0.35, transform: [{ scale: 1 + v * 0.18 }] };
   });
 
-  if (!userId || !crewId || crewSos.some((e) => e.userId === userId)) return null;
+  const hidden = !userId || !crewId || crewSos.some((e) => e.userId === userId);
+  if (hidden && !(docked && children)) return null;
 
   const release = () => {
     cancelAnimation(hold);
     hold.value = reduceMotion ? 0 : withTiming(0, { duration: durationEffects.fast });
   };
 
-  const control = (
+  const control = hidden ? null : (
     <View style={[s.wrap, !docked && [s.floating, { bottom: bottomInset + BOTTOM_GAP }]]} pointerEvents="box-none">
       {alerting ? <Animated.View pointerEvents="none" style={[s.alertRing, alertStyle]} /> : null}
       <Pressable
@@ -153,6 +156,7 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false }: 
   return docked ? (
     <View style={s.docked}>
       <EndFade visible side="bottom" />
+      {children ? <View style={s.beside}>{children}</View> : null}
       {control}
     </View>
   ) : (
@@ -174,10 +178,19 @@ const useStyles = makeStyles((t) => ({
     right: t.spacing[4],
   },
   docked: {
-    alignItems: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: t.spacing[2],
     paddingHorizontal: t.spacing[4],
     paddingTop: t.spacing[1],
     paddingBottom: t.spacing[2],
+  },
+  // As high as the button, so the row does not jump when the button hides.
+  beside: {
+    flex: 1,
+    minHeight: SIZE,
+    justifyContent: 'center',
   },
   alertRing: {
     position: 'absolute',

@@ -1,5 +1,50 @@
-import { describe, it, expect } from 'vitest';
+// @ts-expect-error -- @types/react-dom is not a mobile dependency; the call below is typed by usage
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement, type ReactNode } from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import SosControl from '../components/SosControl';
 import { read } from './read-source';
+
+const mocks = vi.hoisted(() => {
+  const state: Record<string, unknown> = {};
+  const token: object = new Proxy({}, { get: () => token });
+  return {
+    state,
+    token,
+    store: (selector: (s: Record<string, unknown>) => unknown) => selector(state),
+    host: ({ children }: { children?: ReactNode }) => children ?? null,
+  };
+});
+
+vi.mock('react-native', () => ({
+  AccessibilityInfo: {},
+  ActivityIndicator: () => null,
+  Pressable: ({ testID }: { testID: string }) => `[${testID}]`,
+  Text: mocks.host,
+  View: mocks.host,
+}));
+vi.mock('react-native-reanimated', () => ({
+  default: { View: mocks.host, createAnimatedComponent: () => mocks.host },
+  useAnimatedProps: () => ({}),
+  useAnimatedStyle: () => ({}),
+  useSharedValue: (value: number) => ({ value }),
+}));
+vi.mock('react-native-svg', () => ({ default: mocks.host, Circle: mocks.host }));
+vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+vi.mock('@festie/shared/stores', () => ({
+  useAuthStore: mocks.store,
+  useLiveLocationStore: mocks.store,
+  useUIStore: mocks.store,
+}));
+vi.mock('../hooks/useTokens', () => ({
+  MAX_FONT_SCALE: 1,
+  makeStyles: () => () => mocks.token,
+  typeStyle: () => ({}),
+  useTokens: () => mocks.token,
+}));
+vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
+vi.mock('../hooks/useSosRaise', () => ({ useSosRaise: () => ({ confirmRaise: () => {}, raising: false }) }));
+vi.mock('../components/EndFade', () => ({ default: () => null }));
 
 describe('the one SOS control (DP-38)', () => {
   const control = read('components/SosControl.tsx');
@@ -71,7 +116,9 @@ describe('the one SOS control (DP-38)', () => {
   it('floats on the map and stands in its own row under the crew and Now & Next bodies', () => {
     expect(control).toContain('bottom: bottomInset + BOTTOM_GAP');
     expect(control).toContain('!docked && [s.floating, {');
-    expect(control).toMatch(/return docked \? \(\s*<View style=\{s\.docked\}>\s*<EndFade visible side="bottom" \/>\s*\{control\}\s*<\/View>\s*\) : \(\s*control\s*\);/);
+    expect(control).toMatch(
+      /return docked \? \(\s*<View style=\{s\.docked\}>\s*<EndFade visible side="bottom" \/>\s*\{children \? <View style=\{s\.beside\}>\{children\}<\/View> : null\}\s*\{control\}\s*<\/View>\s*\) : \(\s*control\s*\);/,
+    );
     // One absolute wrapper (floating); the other two are the pulse and the hold ring inside the button.
     expect(control.match(/position: 'absolute'/g)).toHaveLength(3);
     expect(control).toMatch(/floating: \{\s*position: 'absolute',/);
@@ -83,6 +130,9 @@ describe('the one SOS control (DP-38)', () => {
     expect(block('docked')).toContain('paddingBottom: t.spacing[2]');
     expect(block('docked')).not.toContain('border');
     expect(block('docked')).not.toContain('position');
+    // The button keeps its corner with or without tabs beside it, and the row its height without the button.
+    expect(block('docked')).toContain("justifyContent: 'flex-end'");
+    expect(block('beside')).toContain('minHeight: SIZE');
     for (const file of ['app/(tabs)/crew.tsx', 'app/festival-mode.tsx']) {
       expect(read(file), file).toMatch(/<SosControl docked /);
     }
@@ -103,5 +153,29 @@ describe('the one SOS control (DP-38)', () => {
     // The last card clears the spacing[6] fade once the page is scrolled to its end.
     expect(now).toContain('paddingBottom: sosRow ? t.spacing[6] : Math.max(t.spacing[4], insets.bottom + t.spacing[2])');
     expect(now.indexOf('</ScrollView>')).toBeLessThan(now.indexOf('{sosRow ? <SosControl docked'));
+  });
+
+  describe('what stands beside the button', () => {
+    const row = (sosUserId: string | null, props: { docked?: boolean; children?: string }) => {
+      mocks.state.user = { id: 'me' };
+      mocks.state.activeSosList = sosUserId ? [{ crewId: 'c1', userId: sosUserId }] : [];
+      return renderToStaticMarkup(createElement(SosControl, { crewId: 'c1', ...props }));
+    };
+
+    it('comes before the button, also while a crew member has a live SOS', () => {
+      for (const sender of [null, 'friend']) {
+        expect(row(sender, { docked: true, children: '[tabs]' })).toMatch(/^\[tabs\]\[sos-control\]/);
+      }
+    });
+
+    it('stays while your own SOS is live, without the button', () => {
+      expect(row('me', { docked: true, children: '[tabs]' })).toBe('[tabs]');
+    });
+
+    it('leaves nothing behind during your own SOS when there is nothing beside the button', () => {
+      expect(row(null, { docked: true })).toContain('[sos-control]');
+      expect(row('me', { docked: true })).toBe('');
+      expect(row('me', {})).toBe('');
+    });
   });
 });
