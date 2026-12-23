@@ -244,7 +244,7 @@ export function buildMapHtml(
       width: 26px; height: 26px; border-radius: 8px;
       background: var(--festie-aqua); color: ${brand.aquaInk}; border: 2px solid var(--festie-ink);
       display: flex; align-items: center; justify-content: center;
-      /* Rank, not add order, decides overlap: amenity 0, stage 1, meeting point 3, peer 4, self 5, SOS 6. */
+      /* Rank, not add order, decides overlap: amenity 0, stage 1, chosen place 2, meeting point 3, peer 4, self 5, SOS 6. */
       z-index: 3;
     }
     /* Live peer: round aqua avatar disc with the member's initials + a pulsing ring,
@@ -322,6 +322,11 @@ export function buildMapHtml(
     }
     /* First aid stays the largest disc, the only one with room for a glyph that grows with the text. */
     .festie-medical { width: 24px; height: 24px; font-size: ${px(13)}; }
+    /* The chosen place: a ring, never a scale, because MapLibre positions the marker with transform. */
+    .festie-amenity.festie-selected, .festie-marker.festie-selected, .festie-selected .festie-stage-tag {
+      box-shadow: 0 0 0 2px var(--festie-ink), 0 0 0 5px var(--festie-aqua);
+    }
+    .festie-amenity.festie-selected, .festie-stage.festie-selected { z-index: 2; }
     /* A 44px invisible tap target around each small marker, as on web. A stage's covers its whole signpost. */
     .festie-marker::after, .festie-peer::after, .festie-sos::after, .festie-stage::after, .festie-amenity::after {
       content: ''; position: absolute; top: 50%; left: 50%;
@@ -467,6 +472,19 @@ export function buildMapHtml(
       }
     }
 
+    // The place the open card or the way bar is about, as 'kind:id'. Kept here because renderPins and
+    // renderMapData rebuild every element, which would drop the ring.
+    var SELECTED = null;
+    function markSelected() {
+      PIN_MARKERS.concat(MAPDATA_MARKERS).forEach(function (m) {
+        m.getElement().classList.toggle('festie-selected', m.festiePlace === SELECTED);
+      });
+    }
+    window.__festieSetSelected = function (kind, id) {
+      SELECTED = kind ? kind + ':' + id : null;
+      markSelected();
+    };
+
     // Meeting-point markers. renderPins is now called repeatedly (pins are pushed
     // in after load via __festieSetPins), so we track + remove the previous batch
     // to avoid stacking duplicates on re-push.
@@ -517,6 +535,7 @@ export function buildMapHtml(
         var marker = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 2] })
           .setLngLat([p.longitude, p.latitude])
           .addTo(map);
+        marker.festiePlace = 'meeting-point:' + p.id;
         PIN_MARKERS.push(marker);
         if (!bounds) {
           bounds = new maplibregl.LngLatBounds([p.longitude, p.latitude], [p.longitude, p.latitude]);
@@ -524,6 +543,7 @@ export function buildMapHtml(
           bounds.extend([p.longitude, p.latitude]);
         }
       });
+      markSelected();
       if (bounds && pins.length > 1 && !FRAMED_PINS) {
         FRAMED_PINS = true;
         fitTo(map, bounds, 16, 0);
@@ -669,8 +689,10 @@ export function buildMapHtml(
         var marker = new maplibregl.Marker({ element: el, anchor: p.kind === 'stage' ? 'bottom' : 'center' })
           .setLngLat([p.longitude, p.latitude])
           .addTo(map);
+        marker.festiePlace = (p.kind === 'stage' ? 'stage:' : 'amenity:') + p.id;
         MAPDATA_MARKERS.push(marker);
       });
+      markSelected();
     }
 
     // Zone polygons (Phase 4A). A single GeoJSON source + a fill + outline layer
@@ -865,6 +887,24 @@ export function buildMapHtml(
           try {
             if (home) HOME = { center: [lng, lat], zoom: zoom };
             map.flyTo({ center: [lng, lat], zoom: zoom || 16, duration: ${durationSpatial.slow} });
+          } catch (err) { post({ type: 'error', reason: 'flyto' }); }
+        };
+
+        // Moves an opened place into the area its card leaves clear: below top, above the tab bar. Without a
+        // zoom it moves only a place that is covered. offset, not padding, because padding would persist.
+        window.__festieReveal = function (lng, lat, top, zoom) {
+          try {
+            var height = map.getContainer().clientHeight;
+            var clearTop = top + 24;
+            var clearBottom = height - INSET.bottom - 24;
+            var y = map.project([lng, lat]).y;
+            if (!zoom && y >= clearTop && y <= clearBottom) return;
+            map.easeTo({
+              center: [lng, lat],
+              zoom: zoom || map.getZoom(),
+              offset: [0, (clearTop + clearBottom - height) / 2],
+              duration: ${durationSpatial.slow}
+            });
           } catch (err) { post({ type: 'error', reason: 'flyto' }); }
         };
 

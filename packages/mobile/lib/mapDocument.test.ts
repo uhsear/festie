@@ -339,9 +339,9 @@ describe('map document live markers', () => {
       class LngLatBounds {
         extend() {}
       }
-      const start = html.indexOf('var PIN_MARKERS');
+      const start = html.indexOf('var SELECTED');
       const code = html.slice(start, html.indexOf('// Zone polygons (Phase 4A).', start));
-      const win = {};
+      const win = {} as { __festieSetSelected: (kind: string | null, id: string | null) => void };
       const create = () => new StubElement();
       const api = new Function(
         'window', 'document', 'maplibregl', 'post', 'fitTo',
@@ -350,7 +350,9 @@ describe('map document live markers', () => {
         'renderPins' | 'renderMapData',
         (map: unknown, places: Place[]) => void
       >;
-      return { ...api, markers };
+      const ringed = () =>
+        markers.filter((m) => m.getElement().classes.has('festie-selected')).map((m) => m.getElement().attrs['aria-label']);
+      return { ...api, markers, ringed, select: win.__festieSetSelected };
     }
 
     const place = (kind: string, id: string, over: Partial<Place> = {}): Place => ({
@@ -378,6 +380,37 @@ describe('map document live markers', () => {
       expect(tag.children).toEqual([]);
       expect(el.attrs['aria-label']).toBe('<b>Totem</b>');
       expect(html.slice(html.indexOf('var PINS = [];'))).not.toContain('innerHTML');
+    });
+
+    it('keeps the ring on the chosen place when both layers are pushed again, and moves or clears it on request', () => {
+      const doc = loadPlaces();
+      const pushMapData = () => doc.renderMapData({}, [place('stage', 'x'), place('amenity', 'x'), place('amenity', 'y')]);
+      const pushPins = () => doc.renderPins({}, [place('meeting-point', 'x')]);
+      pushMapData();
+      pushPins();
+      expect(doc.ringed()).toEqual([]);
+      // The same id under another kind is another place.
+      for (const [kind, label] of [['stage', 'Stage: x'], ['amenity', 'Amenity: x'], ['meeting-point', 'x']] as const) {
+        doc.select(kind, 'x');
+        expect(doc.ringed()).toEqual([label]);
+        // Each push alone: the app re-sends one layer at a time, so neither may count on the other.
+        for (const push of [pushMapData, pushPins]) {
+          push();
+          expect(doc.ringed()).toEqual([label]);
+        }
+      }
+      doc.select(null, null);
+      expect(doc.ringed()).toEqual([]);
+    });
+
+    it('rings without a transform and lifts a chosen stage or amenity over its neighbours only', () => {
+      expect(zIndex('festie-stage\\.festie-selected')).toBe(2);
+      const own = html.slice(html.indexOf(':root {'), html.indexOf('<div id="map">'));
+      const rules = own.match(/[^{}]*\.festie-selected[^{}]*\{[^}]*\}/g)!;
+      expect(rules).toHaveLength(2);
+      expect(rules[0]).toMatch(/\.festie-marker\.festie-selected[\s\S]*box-shadow: 0 0 0 2px var\(--festie-ink\), 0 0 0 5px var\(--festie-aqua\)/);
+      expect(rules[1]).not.toContain('.festie-marker');
+      expect(rules.join()).not.toMatch(/(transform|scale)\s*:/);
     });
 
     it('draws first aid larger than the other amenities', () => {
@@ -486,6 +519,36 @@ describe('map document place taps and camera padding', () => {
     // A new festival fit is the new home, so its own moveend is not measured against the old one.
     const fitter = html.slice(html.indexOf('window.__festieFitBounds ='));
     expect(fitter.slice(0, 700)).toMatch(/HOME = null;[^\n]*\n\s*fitTo\([^\n]*\n\s*HOME = \{ center: map\.getCenter\(\), zoom: map\.getZoom\(\) \};\n\s*checkAway\(map\);/);
+  });
+
+  it('moves an opened place only when its card or the tab bar covers it, and always when a zoom is asked for', () => {
+    const start = html.indexOf('window.__festieReveal =');
+    const code = html.slice(start, html.indexOf('// Sent before the first fit', start));
+    const moves: { zoom: number; offset: number[] }[] = [];
+    let y = 0;
+    const map = {
+      getContainer: () => ({ clientHeight: 600 }),
+      project: () => ({ y }),
+      getZoom: () => 15,
+      easeTo: (o: { zoom: number; offset: number[] }) => moves.push(o),
+    };
+    const win: Record<string, (...args: (number | null)[]) => void> = {};
+    new Function('window', 'map', 'INSET', 'post', code)(win, map, { bottom: 80 }, (msg: unknown) => {
+      throw new Error(JSON.stringify(msg));
+    });
+    const reveal = (at: number, zoom: number | null = null) => {
+      y = at;
+      win.__festieReveal!(-81.4, 28.5, 200, zoom);
+      return moves.splice(0);
+    };
+    // The clear area runs from 224 to 496, so its middle is 60 below the middle of the map.
+    expect(reveal(224)).toEqual([]);
+    expect(reveal(496)).toEqual([]);
+    expect(reveal(223)).toMatchObject([{ center: [-81.4, 28.5], zoom: 15, offset: [0, 60] }]);
+    expect(reveal(497)).toHaveLength(1);
+    expect(reveal(300, 17)).toMatchObject([{ zoom: 17, offset: [0, 60] }]);
+    // padding would stay on the map and shift every later move.
+    expect(code).not.toContain('padding:');
   });
 
   it('lifts the credit over the tab bar and shows zoom buttons only on request, in the theme colours', () => {
