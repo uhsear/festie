@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { colors, durationCelebration } from '@festie/shared/tokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 
@@ -19,7 +19,8 @@ function Piece({ index, progress }: { index: number; progress: SharedValue<numbe
     };
   }, [index]);
   const style = useAnimatedStyle(() => ({
-    opacity: 1 - progress.value,
+    // Solid while the pieces fly out; the ease-out covers 0.7 of the way in the first third.
+    opacity: interpolate(progress.value, [0, 0.7, 1], [1, 1, 0]),
     transform: [
       { translateX: spec.dx * progress.value },
       { translateY: spec.dy * progress.value + 60 * progress.value * progress.value },
