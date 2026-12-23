@@ -18,7 +18,9 @@ describe('crew hub design sweep r5', () => {
   it.each(pressableFiles)('%s uses AppPressable, not TouchableOpacity or bare Pressable', (file) => {
     const src = read(file);
     expect(src).not.toMatch(/TouchableOpacity|<Pressable\b/);
-    expect(src).toContain('AppPressable');
+    // The crew screen itself has no touchable of its own any more; its parts below do.
+    if (file.startsWith('components/')) expect(src).toContain('AppPressable');
+    else expect(src).not.toMatch(/<(?:AppPressable|Touchable\w*)\b/);
   });
 
   it('dismisses an action error instead of reloading the crew', () => {
