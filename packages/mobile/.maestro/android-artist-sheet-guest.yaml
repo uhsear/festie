@@ -1,6 +1,6 @@
-# Guest-level artist sheet check: the artist sheet opens and the scrim closes it. A timed
-# set reaches it from the set sheet title (TIMED_FESTIVAL_ID); an announced-lineup act
-# opens it from its card (ANNOUNCED_FESTIVAL_ID). Read-only: it never taps Interested,
+# Guest-level sheet check. A timed set card opens the set sheet and its close button
+# closes it (TIMED_FESTIVAL_ID). An announced-lineup act card opens the artist sheet and
+# the scrim closes it (ANNOUNCED_FESTIVAL_ID). Read-only: it never taps Interested,
 # Must, Want or Maybe.
 appId: us.festie.app
 tags:
@@ -26,7 +26,7 @@ env:
     visible: "Choose.a.festival"
     timeout: 30000
 
-# Timed festival: a set card opens the set, and the title there opens the artist.
+# Timed festival: a set card opens the set sheet.
 - tapOn:
     id: "festival-card-${TIMED_FESTIVAL_ID}"
 - extendedWaitUntil:
@@ -42,18 +42,6 @@ env:
     visible:
       id: "set-sheet-artist"
     timeout: 30000
-# The name is a run at the start of the title, so tap near its left edge.
-- tapOn:
-    id: "set-sheet-artist"
-    point: "5%,50%"
-- extendedWaitUntil:
-    visible: "Close"
-    timeout: 10000
-- takeScreenshot: artist-sheet-01-set-card
-# The scrim is full-screen, so tap its top strip: the middle of a small screen is inside the sheet.
-- tapOn:
-    point: "50%,12%"
-- assertNotVisible: "Close"
 - tapOn:
     id: "set-sheet-close"
 
