@@ -27,6 +27,7 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
     io,
     emitter,
     invalidateUserSessions,
+    removeFestivalSockets,
     requireRecentAuth,
     getUserById,
   } = deps;
@@ -154,6 +155,17 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
         }
         if (deps.invalidateFestivalListCache) deps.invalidateFestivalListCache();
         deps.invalidateFestivalCache?.();
+        // Outside the delete loop: a client refetches on the event, so the caches must be cold, and a socket
+        // failure must not report a deleted festival as failed.
+        for (const { festivalId, status } of results) {
+          if (status !== 'archived') continue;
+          try {
+            await removeFestivalSockets(festivalId, io);
+          } catch (error: any) {
+            log.warn('bulk delete: festival socket removal failed', { festivalId, error: error?.message });
+          }
+          emitter.festivalDeleted({ id: festivalId });
+        }
         for (const r of results) {
           await writeAdminAudit(req, res, {
             action: AUDIT_ACTIONS.FESTIVAL_ARCHIVED,
