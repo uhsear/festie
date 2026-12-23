@@ -68,21 +68,6 @@ export function detectConflicts(sets: FestivalSet[], getMyPick: GetMyPickFn): Co
   return conflicts;
 }
 
-export function getConflictingSetIds(sets: FestivalSet[], getMyPick: GetMyPickFn): Set<string> {
-  const conflicts = detectConflicts(sets, getMyPick);
-  const ids = new Set<string>();
-  conflicts.forEach(({ setA, setB }) => {
-    ids.add(setA.id);
-    ids.add(setB.id);
-  });
-  return ids;
-}
-
-export function hasConflict(setId: string, sets: FestivalSet[], getMyPick: GetMyPickFn): boolean {
-  const conflictIds = getConflictingSetIds(sets, getMyPick);
-  return conflictIds.has(setId);
-}
-
 /** The picked sets that overlap `setId`. Empty when that set is not picked itself. */
 export function clashingSets(
   sets: FestivalSet[],

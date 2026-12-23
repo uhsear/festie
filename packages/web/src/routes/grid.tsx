@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores';
-import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
-import { usePicks, useCanPick, useFestival, useDayClashes, usePickClear, useViewAs, useCrew } from '@festie/shared/hooks';
+import {
+  usePicks,
+  useCanPick,
+  useFestival,
+  useDayClashes,
+  usePickClear,
+  useViewAs,
+  useCrew,
+  useCurrentFestivalCrew,
+} from '@festie/shared/hooks';
 import { Priority } from '@festie/shared/types';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
@@ -79,7 +87,7 @@ function GridViewInner() {
   const lowPowerMode = useFestivalModeStore((state) => state.lowPowerMode);
   const { getMyPick, getOtherPicks, savePick } = usePicks();
   const { getCrewScopedOtherPicks } = useCrew();
-  const hasActiveCrew = useCrewStore((s) => !!s.activeCrew);
+  const hasActiveCrew = !!useCurrentFestivalCrew();
   const allProfiles = useFestivalStore((state) => state.allProfiles);
   const clearPick = usePickClear(useUndoNotifier());
   const { toast } = useToast();
@@ -98,7 +106,6 @@ function GridViewInner() {
     allDaySets,
     timedSets,
     timelessSets,
-    conflictIds,
     timeBounds,
   } = useTimelineFilters();
 
@@ -247,6 +254,17 @@ function GridViewInner() {
   // Sets still in flight: a skeleton, not "No sets scheduled".
   if (lineupLoading && !sets?.length) return <TimelineSkeleton />;
 
+  const otherDayMatches =
+    otherDayGroups.length > 0 ? (
+      <OtherDayMatches
+        groups={otherDayGroups}
+        dayLabels={dayLabels}
+        stages={stages}
+        b2bSeparator={currentFestival.b2bSeparator}
+        onSelectDay={setSelectedDay}
+      />
+    ) : undefined;
+
   // Filters left only untimed sets. The "times aren't out yet" copy fits only when the whole day has no times.
   if (timedSets.length === 0 && timelessSets.length > 0) {
     const timesNotOut = dayTimesNotOut(currentFestival, days, (sets ?? []).filter((s) => s.dayIndex === selectedDay));
@@ -265,13 +283,13 @@ function GridViewInner() {
             stages={stages}
             getMyPick={getMyPick}
             getOtherPicks={getOtherPicks}
-            conflictIds={conflictIds}
             canPick={canPick}
             currentFestival={currentFestival}
             getStageColor={getStageColor}
             onSavePick={handleSavePick}
             onOpenDetail={setDetailSet}
           />
+          {otherDayMatches && <div className="max-md:px-6 pb-5">{otherDayMatches}</div>}
           <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
         </div>
       </RefreshableView>
@@ -314,17 +332,7 @@ function GridViewInner() {
                 ? { title: COPY.grid.noSetsTitle, description: COPY.grid.noSetsBody }
                 : { title: COPY.grid.lineupNotOutTitle, description: COPY.grid.lineupNotOutBody }
             }
-            otherDayMatches={
-              otherDayGroups.length > 0 ? (
-                <OtherDayMatches
-                  groups={otherDayGroups}
-                  dayLabels={dayLabels}
-                  stages={stages}
-                  b2bSeparator={currentFestival?.b2bSeparator}
-                  onSelectDay={setSelectedDay}
-                />
-              ) : undefined
-            }
+            otherDayMatches={otherDayMatches}
           />
         )}
         {/* A search lists the matching announced acts under the set results, even when no set matches. */}
@@ -454,7 +462,6 @@ function GridViewInner() {
               stages={stages}
               getMyPick={getMyPick}
               getOtherPicks={getOtherPicks}
-              conflictIds={conflictIds}
               canPick={canPick}
               currentFestival={currentFestival}
               getStageColor={getStageColor}
