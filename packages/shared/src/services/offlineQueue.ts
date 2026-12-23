@@ -750,6 +750,8 @@ export async function drainQueue(): Promise<DrainResult> {
     const archivedDrops: ArchivedDrop[] = [];
     // Dropped archived creates (clientId -> festival): their children can never sync, so drop them too.
     const archivedParents = new Map<string, string | undefined>();
+    // "METHOD url" that answered 429 in this pass -> its notBefore. The server limits each method on a route separately.
+    const limitedRoutes = new Map<string, number>();
     for (const queued of snapshot) {
       // Re-read: since the snapshot, a temp-id remap or a newer edit may have rewritten this one, or a dismiss removed it.
       const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId);
@@ -769,6 +771,13 @@ export async function drainQueue(): Promise<DrainResult> {
         continue;
       }
       if (referencesClientId(m, unsent)) continue;
+      const limitedUntil = limitedRoutes.get(`${m.method} ${m.url}`);
+      if (limitedUntil !== undefined) {
+        await patchQueued(m, { notBefore: limitedUntil });
+        defer(limitedUntil);
+        unsent.add(m.clientId);
+        continue;
+      }
       try {
         const serverResponse = await replay(m);
         await removeSent(m);
@@ -818,6 +827,7 @@ export async function drainQueue(): Promise<DrainResult> {
           await patchQueued(m, { notBefore });
           defer(notBefore);
           unsent.add(m.clientId);
+          limitedRoutes.set(`${m.method} ${m.url}`, notBefore);
         } else if (outcome === 'hold-network' || outcome === 'hold-edge') {
           // Weak signal, not a server verdict (an edge 5xx means the origin is down): keep the
           // entry, retry next drain, and without burning MAX_RETRIES. The attempt may have
