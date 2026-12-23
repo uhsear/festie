@@ -40,6 +40,30 @@ export default function DetailReminderNotePanel({
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const readOnly = useFestivalReadOnly();
+  // Nothing can be written after the festival, so only an existing note is worth showing.
+  if (readOnly && !personalNote) return null;
+  // Built once: a read-only sheet shows it directly, a live one behind the expander.
+  const note = (
+    <div>
+      <SectionLabel as="label" htmlFor={`${panelId}-note`} className="block">
+        Your note
+      </SectionLabel>
+      <Textarea
+        id={`${panelId}-note`}
+        placeholder={readOnly ? undefined : 'Private note, e.g. "meet at the rail"'}
+        aria-describedby={readOnly ? `${panelId}-note-readonly` : undefined}
+        className={cn('min-h-[80px] resize-y', readOnly && READ_ONLY_FIELD)}
+        value={personalNote}
+        maxLength={NOTE_MAX_LENGTH}
+        readOnly={readOnly}
+        onFocus={onExpand}
+        onChange={(e) => onPersonalChange(e.target.value)}
+      />
+      {readOnly && <span id={`${panelId}-note-readonly`} className="sr-only">{SET_SHEET_COPY.readOnlyNote}</span>}
+      <NoteStatusLine status={personalStatus} onRetry={onRetryPersonal} />
+    </div>
+  );
+  if (readOnly) return note;
   return (
     <div>
       <Button
@@ -67,24 +91,7 @@ export default function DetailReminderNotePanel({
               onReminderClick={onReminderClick}
             />
           )}
-          <div>
-            <SectionLabel as="label" htmlFor={`${panelId}-note`} className="block">
-              Your note
-            </SectionLabel>
-            <Textarea
-              id={`${panelId}-note`}
-              placeholder={readOnly ? undefined : 'Private note, e.g. "meet at the rail"'}
-              aria-describedby={readOnly ? `${panelId}-note-readonly` : undefined}
-              className={cn('min-h-[80px] resize-y', readOnly && READ_ONLY_FIELD)}
-              value={personalNote}
-              maxLength={NOTE_MAX_LENGTH}
-              readOnly={readOnly}
-              onFocus={onExpand}
-              onChange={(e) => onPersonalChange(e.target.value)}
-            />
-            {readOnly && <span id={`${panelId}-note-readonly`} className="sr-only">{SET_SHEET_COPY.readOnlyNote}</span>}
-            <NoteStatusLine status={personalStatus} onRetry={onRetryPersonal} />
-          </div>
+          {note}
         </div>
       )}
     </div>

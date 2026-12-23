@@ -16,8 +16,10 @@ describe('set sheet (source-level guards)', () => {
   });
 
   it('labels artist links and groups them per artist for B2B sets', () => {
-    expect(sheet).toContain('platformLabel(key)');
+    expect(sheet).toContain('artistLinkEntries(entry.links)');
+    expect(sheet).toContain('label={link.label}');
     expect(sheet).not.toContain('{key}</Text>');
+    expect(sheet).not.toContain('label={link.key}');
     expect(sheet).toContain('isB2B ?');
   });
 
