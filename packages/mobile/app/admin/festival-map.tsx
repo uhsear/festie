@@ -174,16 +174,21 @@ export default function FestivalMapEditorScreen() {
     };
   }, []);
   const armedFromRoute = useRef(false);
+  // Counts edits, so a save can tell whether the map changed after its request was built.
+  const edits = useRef(0);
   const setVenue = useCallback((next: { latitude: number; longitude: number }) => {
+    edits.current += 1;
     setTouched(true);
     setVenueDirty(true);
     setVenueState(next);
   }, []);
   const updateStages = useCallback((updater: (prev: StageEdit[]) => StageEdit[]) => {
+    edits.current += 1;
     setTouched(true);
     setStages(updater);
   }, []);
   const updateMapConfig = useCallback((updater: (prev: FestivalMapConfig | null) => FestivalMapConfig | null) => {
+    edits.current += 1;
     setTouched(true);
     setMapConfig(updater);
   }, []);
@@ -239,11 +244,9 @@ export default function FestivalMapEditorScreen() {
       const existingSp = extractSiteplan(full.mapConfig ?? null);
       setSiteplanUrl(existingSp?.imageUrl ?? '');
       setSiteplanOpacity(existingSp?.opacity ?? SITEPLAN_DEFAULT_OPACITY);
-      return true;
     } catch (err: unknown) {
       if (isApiClientError(err) && err.status === 403) setForbidden(true);
       else setLoadError(true);
-      return false;
     }
   }, [editingId, routeStageId, scope]);
 
@@ -578,15 +581,23 @@ export default function FestivalMapEditorScreen() {
       ...(venueDirty && venue ? { latitude: venue.latitude, longitude: venue.longitude } : {}),
     };
 
+    const editsSent = edits.current;
+
     setSaving(true);
     try {
       await api.put<void>(`/${scope}/festivals/${editingId}`, payload);
-      // Stay on the map: reload so the next save carries the new updatedAt, and let Done be the exit.
-      const reloaded = await load();
-      setTouched(false);
-      setVenueDirty(false);
-      if (reloaded) setFormNotice({ text: 'Map saved.', ok: true });
-      else setFormError(MAP_SAVED_REFRESH_FAILED_MESSAGE);
+      if (edits.current === editsSent) {
+        setTouched(false);
+        setVenueDirty(false);
+      }
+      // Stay on the map, and let Done be the exit. Only `detail` is refreshed (the next save needs its
+      // updatedAt): loading the server copy into the map would drop edits made since the save started.
+      try {
+        setDetail(await api.get<FestivalDetail>(`/${scope}/festivals/${editingId}`));
+        setFormNotice({ text: 'Map saved.', ok: true });
+      } catch {
+        setFormError(MAP_SAVED_REFRESH_FAILED_MESSAGE);
+      }
     } catch (err: unknown) {
       setFormError(mapErrorToUserMessage(err, "Couldn't save the map. Try again."));
     } finally {

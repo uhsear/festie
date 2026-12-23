@@ -205,7 +205,10 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
   const editMapConfig = useCallback((updater: (prev: FestivalMapConfig | null) => FestivalMapConfig | null) => {
     setMapConfig(updater);
   }, []);
+  // Counts venue edits, so a save can tell whether the venue moved after its request was built.
+  const venueEdits = useRef(0);
   const applyVenue = useCallback((next: Vertex) => {
+    venueEdits.current += 1;
     setVenueDirty(true);
     setVenue(next);
   }, []);
@@ -471,13 +474,14 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
       payload.latitude = venue.latitude;
       payload.longitude = venue.longitude;
     }
+    const venueEditsSent = venueEdits.current;
 
     setSaving(true);
     try {
       await api.put<void>(`/${scope}/festivals/${festivalId}`, payload);
       toast('Festival map saved', 'success');
       setSnapshot(JSON.stringify({ stages, mapConfig }));
-      setVenueDirty(false);
+      if (venueEdits.current === venueEditsSent) setVenueDirty(false);
       setArmed(null);
       setJustSaved(true);
       onSaved?.();

@@ -2,7 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import * as sharedUtils from '@festie/shared/utils';
+import { MAP_SAVED_REFRESH_FAILED_MESSAGE } from '../components/admin/festival-map/zoneDrawing';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
@@ -61,5 +64,134 @@ describe('lineup import and map editor review fixes', () => {
     expect(read('components/admin/festival-map/AmenitiesSection.tsx')).toContain('Place by coordinates');
     expect(read('components/admin/festival-map/SitePlanSection.tsx')).toContain('Add corner by coordinates');
     expect(read('components/admin/festival-map/SitePlanSection.tsx')).not.toContain('organiser');
+  });
+});
+
+describe('map edits made while a save runs', () => {
+  const src = read('app/admin/festival-map.tsx');
+  const between = (from: string, to: string) => {
+    const start = src.indexOf(from);
+    const end = src.indexOf(to, start);
+    expect(start, `marker not found: ${from}`).toBeGreaterThanOrEqual(0);
+    expect(end, `marker not found: ${to}`).toBeGreaterThan(start);
+    return src.slice(start, end);
+  };
+
+  type Row = Record<string, unknown>;
+  type Handlers = {
+    setVenue: (next: { latitude: number; longitude: number }) => void;
+    updateStages: (updater: () => Row[]) => void;
+    updateMapConfig: (updater: () => Row) => void;
+    handleSave: () => Promise<void>;
+  };
+
+  const saved = (updatedAt: string) => ({
+    id: 'f1',
+    name: 'Fest',
+    location: 'Orlando',
+    updatedAt,
+    latitude: 1,
+    longitude: 1,
+    mapConfig: { version: 1 },
+    stages: [{ id: 'st1', name: 'Main', color: '#fff', latitude: null, longitude: null }],
+  });
+
+  /** Runs the screen's own edit, load and save code over one bag of state. Each `screen()` call is one render. */
+  function mapScreen() {
+    const code = [
+      between('const setVenue = useCallback(', 'const [armed, setArmed]'),
+      between('const load = useCallback(', 'useEffect('),
+      between('const handleSave = async', 'const goToFestivalEditor'),
+    ].join('\n');
+    const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    const state: Row = {
+      detail: saved('v1'),
+      stages: saved('v1').stages,
+      mapConfig: { version: 1 },
+      venue: null,
+      venueDirty: false,
+      touched: false,
+      notice: null,
+    };
+    const set = (key: string) => (next: unknown) => {
+      state[key] = typeof next === 'function' ? next(state[key]) : next;
+    };
+    const api = {
+      get: vi.fn(async (_url: string) => saved('v2')),
+      put: vi.fn(async (_url: string, _body: unknown) => {}),
+    };
+    const edits = { current: 0 };
+    const screen = () => {
+      const scope: Row = {
+        ...sharedUtils, ...state, api, edits, MAP_SAVED_REFRESH_FAILED_MESSAGE,
+        editingId: 'f1', routeStageId: undefined, scope: 'admin', name: 'Fest', draftVertices: [], draftCorners: [], venueText: '', stageText: {},
+        useCallback: (fn: unknown) => fn,
+        isApiClientError: () => false,
+        mapErrorToUserMessage: (_err: unknown, text: string) => text,
+        setDetail: set('detail'), setStages: set('stages'), setMapConfig: set('mapConfig'), setVenueState: set('venue'),
+        setVenueDirty: set('venueDirty'), setTouched: set('touched'), setFormNotice: set('notice'),
+        setFormError: (text: string | null) => set('notice')(text && { text }),
+        setName: vi.fn(), setSaving: vi.fn(), setLoadError: vi.fn(), setForbidden: vi.fn(),
+        setSiteplanUrl: vi.fn(), setSiteplanOpacity: vi.fn(),
+      };
+      const run = new Function(...Object.keys(scope), `${js}; return { setVenue, updateStages, updateMapConfig, handleSave };`);
+      return run(...Object.values(scope)) as Handlers;
+    };
+    return { state, api, screen };
+  }
+
+  const moved = [{ id: 'st1', name: 'Main', color: '#fff', latitude: 5, longitude: 6 }];
+  const editAll = (s: Handlers) => {
+    s.updateStages(() => moved);
+    s.updateMapConfig(() => ({ version: 1, edited: true }));
+    s.setVenue({ latitude: 7, longitude: 8 });
+  };
+
+  it.each(['put', 'get'] as const)('keeps edits that land during the %s, and the next save sends them', async (step) => {
+    const { state, api, screen } = mapScreen();
+    api[step].mockImplementationOnce(async () => {
+      editAll(screen());
+      return saved('v2');
+    });
+    await screen().handleSave();
+    expect(state).toMatchObject({ touched: true, venueDirty: true, stages: moved, venue: { latitude: 7, longitude: 8 } });
+    expect(state.notice).toEqual({ text: 'Map saved.', ok: true });
+    await screen().handleSave();
+    expect(api.put.mock.calls[1]![1]).toMatchObject({
+      expectedUpdatedAt: 'v2',
+      stages: moved,
+      mapConfig: { version: 1, edited: true },
+      latitude: 7,
+      longitude: 8,
+    });
+    expect(state).toMatchObject({ touched: false, venueDirty: false });
+  });
+
+  it.each([
+    ['a stage edit', (s: Handlers) => s.updateStages(() => moved)],
+    ['a map item edit', (s: Handlers) => s.updateMapConfig(() => ({ version: 1 }))],
+    ['a venue edit', (s: Handlers) => s.setVenue({ latitude: 7, longitude: 8 })],
+  ])('%s alone keeps the map unsaved', async (_name, edit) => {
+    const { state, api, screen } = mapScreen();
+    api.put.mockImplementationOnce(async () => edit(screen()));
+    await screen().handleSave();
+    expect(state.touched).toBe(true);
+  });
+
+  it('says when the map saved but only the refresh failed', async () => {
+    const { state, api, screen } = mapScreen();
+    editAll(screen());
+    api.get.mockRejectedValueOnce(new Error('down'));
+    await screen().handleSave();
+    expect(state).toMatchObject({ touched: false, venueDirty: false, notice: { text: MAP_SAVED_REFRESH_FAILED_MESSAGE } });
+  });
+
+  it('keeps the map unsaved when the save fails', async () => {
+    const { state, api, screen } = mapScreen();
+    editAll(screen());
+    api.put.mockRejectedValueOnce(new Error('down'));
+    await screen().handleSave();
+    expect(state).toMatchObject({ touched: true, venueDirty: true, notice: { text: "Couldn't save the map. Try again." } });
+    expect(api.get).not.toHaveBeenCalled();
   });
 });
