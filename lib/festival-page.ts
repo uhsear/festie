@@ -154,7 +154,7 @@ const PAGE_STYLE = `
     body { min-height: 100vh; }
     .fp-container { max-width: 75rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
     .fp-header { max-width: 40rem; padding: 1rem 0 1.5rem; }
-    .fp-header .ds-lockup { margin-bottom: 1.5rem; }
+    .fp-header .ds-lockup, .fp-error .ds-lockup { margin-bottom: 1.5rem; }
     h1 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.05; overflow-wrap: anywhere; }
     .fp-line { font-size: 1rem; color: var(--ds-text-secondary); margin-top: 0.5rem; }
     .fp-header .ds-cta { margin-top: 1.25rem; }

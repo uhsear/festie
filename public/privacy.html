@@ -57,8 +57,9 @@ time, .ds-time { font-variant-numeric: tabular-nums; }
 .ds-lockup { display: inline-flex; align-items: center; color: var(--ds-text); text-decoration: none; }
 .ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
 .ds-lockup svg.ds-brand-mark, svg.ds-brand-mark { width: 2rem; height: 2rem; }
-.ds-lockup svg.ds-brand-name { width: 10.8rem; height: auto; aspect-ratio: 541.3 / 143; }
-.ds-lockup svg.ds-brand-display { width: 14rem; height: auto; aspect-ratio: 532.7 / 195.5; }
+.ds-lockup svg.ds-brand-name { width: 10.8rem; height: auto; aspect-ratio: 541.3 / 143; margin-inline: -0.4rem; }
+.ds-lockup svg.ds-brand-display { width: 14rem; height: auto; aspect-ratio: 532.7 / 195.5; margin-inline: -0.525rem; }
+.ds-lockup svg.ds-brand-mark { margin-left: -0.25rem; }
 
 /* Legal pages. The values above come from the shared tokens; the rules below only place them. */
 body { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; font-size: 1rem; line-height: 1.6; overflow-wrap: break-word; }
@@ -72,7 +73,7 @@ a { color: var(--ds-accent); text-underline-offset: 3px; }
 a:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 strong { color: var(--ds-text); }
 .legal-nav { display: flex; align-items: center; min-height: 44px; margin-bottom: 1.5rem; }
-.legal-nav .ds-lockup { justify-content: center; min-width: 44px; min-height: 44px; }
+.legal-nav .ds-lockup { min-width: 44px; min-height: 44px; }
 .skip-link:not(:focus) { position: absolute; left: -9999px; }
 .skip-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; margin-bottom: 0.5rem; background: var(--ds-card); border: 1px solid var(--ds-border); border-radius: 8px; }
 .effective-date a { display: inline-block; padding: 0.75rem 0; margin: -0.75rem 0; }
