@@ -130,6 +130,13 @@ export function BeaconRow() {
           <Text style={styles.rowTitle}>{BEACON_COPY.button}</Text>
           <Text style={styles.rowSub}>{BEACON_COPY.buttonHint}</Text>
         </View>
+        <Ionicons
+          name="chevron-forward"
+          size={t.iconSize.sm}
+          color={t.colors.accent.aqua}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
       </AppPressable>
       <Modal
         visible={open}

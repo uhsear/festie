@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text } from 'react-native';
+import { StyleSheet, View, Text } from 'react-native';
 import * as Sentry from '@sentry/react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -77,7 +77,7 @@ const FALLBACK_VISUAL = { icon: 'ellipse-outline' as IconName, tint: 'muted' as 
  * producer ages out to shipped clients (mirrors the web ActivityTab). Reads
  * from the shared crewStore; the initial load is kicked off here on mount.
  *
- * Each row carries a typed icon badge (join / spend / poll / removal …) so the
+ * Each row carries a typed, tinted icon (join / spend / poll / removal …) so the
  * feed is scannable at a glance, and collapses past COLLAPSED_LIMIT behind a
  * "Show more" toggle to stay tidy on a long-running crew.
  */
@@ -162,16 +162,20 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
     if (loadState === 'loading') {
       return (
         <View style={styles.container} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading activity">
-          <Skeleton card height={56} />
-          <Skeleton card height={56} />
-          <Skeleton card height={56} />
+          <View>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={[styles.row, i === 2 && styles.rowLast]}>
+                <Skeleton height={40} />
+              </View>
+            ))}
+          </View>
         </View>
       );
     }
     if (loadState === 'error') {
       return (
         <View style={styles.emptyBox}>
-          <Ionicons name="cloud-offline-outline" size={t.iconSize.md} color={t.colors.text.muted} />
+          <Ionicons name="cloud-offline-outline" size={t.iconSize.md} color={t.colors.text.muted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={styles.empty} accessibilityRole="alert" accessibilityLiveRegion="polite">
             Couldn&apos;t load activity.
           </Text>
@@ -181,7 +185,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
     }
     return (
       <View style={styles.emptyBox}>
-        <Ionicons name="pulse-outline" size={t.iconSize.md} color={t.colors.text.muted} />
+        <Ionicons name="pulse-outline" size={t.iconSize.md} color={t.colors.text.muted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         <Text style={styles.empty}>
           {crewCopy.activityEmptyTitle}. {crewCopy.activityEmptyBody}
         </Text>
@@ -209,44 +213,45 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
           <Button label={RETRY_LABEL} variant="secondary" size="sm" onPress={fetchFeed} />
         </View>
       ) : null}
-      {visible.map((it, idx) => {
-        const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
-        const visual = ACTIVITY_VISUAL[it.type] ?? FALLBACK_VISUAL;
-        const color = tintColor[visual.tint];
-        // R22 staggered reveal — staggerDelay caps the step so a full page never feels slow;
-        // gated on reduce-motion (a plain View = instant).
-        const entering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
-        return (
-          <Animated.View key={it.id} entering={entering} style={styles.row}>
-            <View style={[styles.iconBadge, { borderColor: color }]}>
-              <Ionicons name={visual.icon} size={t.iconSize.compact} color={color} />
-            </View>
-            <View style={styles.info}>
-              {/* One stop for who, what and when; the Show on map button stays its own element. */}
-              <View
-                accessible
-                accessibilityLabel={`${it.username || crewCopy.activityActor} ${verb}${detail ? `: ${detail}` : ''}, ${timeAgoFromIso(it.created_at)}`}
-              >
-              <Text style={styles.line}>
-                <Text style={styles.name}>{it.username || crewCopy.activityActor}</Text> <Text style={styles.verb}>{verb}</Text>
-                {detail ? <Text style={styles.verb}>: {detail}</Text> : null}
-              </Text>
-              <Text style={styles.time}>{timeAgoFromIso(it.created_at)}</Text>
+      <View>
+        {visible.map((it, idx) => {
+          const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
+          const visual = ACTIVITY_VISUAL[it.type] ?? FALLBACK_VISUAL;
+          // R22 staggered reveal — staggerDelay caps the step so a full page never feels slow;
+          // gated on reduce-motion (a plain View = instant).
+          const entering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
+          return (
+            <Animated.View key={it.id} entering={entering} style={[styles.row, idx === visible.length - 1 && styles.rowLast]}>
+              <View style={styles.iconColumn} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Ionicons name={visual.icon} size={t.iconSize.sm} color={tintColor[visual.tint]} />
               </View>
-              {action === 'show-sos' ? (
-                <Button
-                  label="Show on map"
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => router.push(SOS_MAP_HREF)}
-                  accessibilityHint="Shows this SOS on the crew map"
-                  style={styles.sosButton}
-                />
-              ) : null}
-            </View>
-          </Animated.View>
-        );
-      })}
+              <View style={styles.info}>
+                {/* One stop for who, what and when; the Show on map button stays its own element. */}
+                <View
+                  accessible
+                  accessibilityLabel={`${it.username || crewCopy.activityActor} ${verb}${detail ? `: ${detail}` : ''}, ${timeAgoFromIso(it.created_at)}`}
+                >
+                  <Text style={styles.line}>
+                    <Text style={styles.name}>{it.username || crewCopy.activityActor}</Text> <Text style={styles.verb}>{verb}</Text>
+                    {detail ? <Text style={styles.verb}>: {detail}</Text> : null}
+                  </Text>
+                  <Text style={styles.time}>{timeAgoFromIso(it.created_at)}</Text>
+                </View>
+                {action === 'show-sos' ? (
+                  <Button
+                    label="Show on map"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => router.push(SOS_MAP_HREF)}
+                    accessibilityHint="Shows this SOS on the crew map"
+                    style={styles.sosButton}
+                  />
+                ) : null}
+              </View>
+            </Animated.View>
+          );
+        })}
+      </View>
 
       {hasMore ? (
         <AppPressable
@@ -297,12 +302,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.secondary,
+    paddingVertical: t.spacing[2],
   },
   staleRow: {
     flexDirection: 'row',
@@ -313,24 +313,14 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: t.spacing[3],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.secondary,
+    paddingVertical: t.spacing[2],
+    // A flat divided line, not a card: an event is not tappable.
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.colors.border.default,
   },
-  // Typed icon badge — a circular tinted ring keyed to the event category. The
-  // border carries the tint (set inline) so the fill stays a calm neutral.
-  iconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.colors.bg.input,
-  },
+  rowLast: { borderBottomWidth: 0 },
+  // Fixed width, so the text lines up under icons of different widths.
+  iconColumn: { width: 24, alignItems: 'center' },
   info: {
     flex: 1,
     gap: t.spacing[1],
