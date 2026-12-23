@@ -65,7 +65,9 @@ describe('set sheet design sweep round 4', () => {
   });
 
   it('leads with the time and shows a check on the active reminder chip', () => {
-    expect(sheet.indexOf('<Text style={styles.time}>')).toBeLessThan(sheet.indexOf('Priority picker'));
+    const time = sheet.indexOf('<Text style={[styles.time, nameScrolledOff && styles.timeCovered]}');
+    expect(time).toBeGreaterThan(-1);
+    expect(time).toBeLessThan(sheet.indexOf('Priority picker'));
     expect(sheet).toContain('name="checkmark"');
   });
 

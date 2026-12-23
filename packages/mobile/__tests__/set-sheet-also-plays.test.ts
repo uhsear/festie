@@ -30,13 +30,20 @@ describe('set sheet (source-level guards)', () => {
     expect(read('components/set-detail/styles.ts')).not.toMatch(/ {2}crewName: \{[^}]*flex: 1,/);
   });
 
+  it('gives the name the whole line at large text, and caps the priority beside it', () => {
+    expect(read('components/set-detail/styles.ts')).toMatch(/ {2}crewInfoLarge: \{\s*flexBasis: '100%',/);
+    expect(sheet).toMatch(/styles\.crewPriority[^>]*maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/);
+    expect(sheet).toContain('<Text style={styles.crewName}>{o.name}</Text>');
+  });
+
   it('offers no empty crew note and no clash to settle on an archived festival', () => {
     expect(sheet).toContain('set && !readOnly ? clashingSets(');
     expect(sheet).toContain('{currentProfile && (!readOnly || crew.value) ? (');
   });
 
   it('keeps the View as button outside the accessible info group', () => {
-    const start = sheet.indexOf('style={styles.crewInfo}');
+    const start = sheet.indexOf('style={[styles.crewInfo, largeText && styles.crewInfoLarge]}');
+    expect(start).toBeGreaterThan(-1);
     const end = sheet.indexOf('</View>', sheet.indexOf('meta.label}</Text>', start));
     const info = sheet.slice(start, end);
     expect(info).toContain('accessible');

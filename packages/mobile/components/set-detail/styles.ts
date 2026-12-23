@@ -4,6 +4,9 @@ import { makeStyles, typeStyle } from '../../hooks/useTokens';
 /** Touch target floor: 44pt on iOS, 48dp on Android (mobile DESIGN.md Targets). */
 export const MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
 
+/** Three pick pills share one row: above this scale "Maybe" broke in two on a small phone. */
+export const PICK_FONT_SCALE = 1.2;
+
 export const useStyles = makeStyles((t) => ({
   // R4: glass sheet surface — bg.elevated + 24px top-corner radii +
   // 1px glass.border + inset top highlight hairline.
@@ -114,6 +117,20 @@ export const useStyles = makeStyles((t) => ({
   time: {
     ...typeStyle('body', undefined, { tabular: true }),
     color: t.colors.text.primary,
+  },
+  timeCovered: {
+    opacity: 0,
+  },
+  // Artist and time on one line over the hidden date line: a long name shortens, the time never does.
+  scrolledLine: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+  },
+  scrolledArtist: {
+    flexShrink: 1,
   },
   moved: {
     ...typeStyle('caption'),
@@ -288,6 +305,10 @@ export const useStyles = makeStyles((t) => ({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: t.spacing[2],
+  },
+  // Large text: the name takes the whole line and "View as" drops below it.
+  crewInfoLarge: {
+    flexBasis: '100%',
   },
   viewAsButton: {
     minHeight: MIN_TARGET,
