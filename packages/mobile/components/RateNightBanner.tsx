@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { fetchWrap } from '@festie/shared/services';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { festivalPhase, selectSetsToRate } from '@festie/shared/utils';
@@ -20,7 +21,8 @@ export default function RateNightBanner() {
   const [count, setCount] = useState(0);
   const festivalId = festival?.id;
   const phase = festivalPhase(festival, days);
-  const eligible = !!user && !!festivalId && (phase === 'live' || phase === 'post');
+  const readOnly = useFestivalReadOnly();
+  const eligible = !!user && !!festivalId && !readOnly && (phase === 'live' || phase === 'post');
 
   useFocusEffect(
     useCallback(() => {
