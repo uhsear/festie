@@ -687,117 +687,117 @@ export default function SetDetailScreen() {
         {ended ? ratingBlock : null}
         {/* The clash belongs to the pick, so the two share one block. */}
         {showPick || conflicts.length > 0 ? (
-        <View style={styles.pickGroup}>
-        {/* Priority picker: guests pick on this device */}
-        {showPick ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel} accessibilityRole="header">
-              Your pick
-            </Text>
-            <View style={styles.priorityRow}>
-              {PRIORITY_BUTTONS.map((option) => {
-                const active = myPick === option.value;
-                const accent = priorityColor(t, option.value);
-                if (readOnly) {
-                  return active ? (
-                    <View key={option.value} style={styles.statusRow} accessible accessibilityLabel={option.label}>
-                      <Ionicons name={option.icon} size={t.iconSize.sm} color={accent} />
-                      <Text style={styles.pickLabel}>{option.label}</Text>
-                    </View>
-                  ) : null;
-                }
-                const pending = pickSync?.state === 'saving' || pickSync?.state === 'queued';
-                const isMust = option.value === 'must';
-                // Filled coral is reserved for SOS: an active must pick is a coral outline with a filled coral glyph.
-                const activeStyle = active
-                  ? isMust
-                    ? { borderColor: accent }
-                    : { backgroundColor: accent, borderColor: accent }
-                  : null;
-                const activeInk = isMust ? t.colors.text.primary : t.colors.text.onLightAccent;
-                const disabled = priorityBusy;
-                return (
-                  <PressableScale
-                    key={option.value}
-                    style={[styles.priorityButton, activeStyle, disabled && !active && styles.controlLocked]}
-                    onPress={() => handlePriority(active ? null : option.value)}
-                    disabled={disabled}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active, disabled, busy: priorityBusy && !active }}
-                    accessibilityLabel={
-                      active && pending
-                        ? `${option.label}, ${pickSync?.state === 'queued' ? 'waiting to sync' : 'saving'}`
-                        : option.label
+          <View style={styles.pickGroup}>
+            {/* Priority picker: guests pick on this device */}
+            {showPick ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel} accessibilityRole="header">
+                  Your pick
+                </Text>
+                <View style={styles.priorityRow}>
+                  {PRIORITY_BUTTONS.map((option) => {
+                    const active = myPick === option.value;
+                    const accent = priorityColor(t, option.value);
+                    if (readOnly) {
+                      return active ? (
+                        <View key={option.value} style={styles.statusRow} accessible accessibilityLabel={option.label}>
+                          <Ionicons name={option.icon} size={t.iconSize.sm} color={accent} />
+                          <Text style={styles.pickLabel}>{option.label}</Text>
+                        </View>
+                      ) : null;
                     }
-                  >
-                    <Ionicons
-                      name={option.icon}
-                      size={t.iconSize.sm}
-                      color={active ? (isMust ? accent : t.colors.text.onLightAccent) : t.colors.text.muted}
-                    />
-                    {active && pending ? (
-                      <Ionicons name="time-outline" size={t.iconSize.compact} color={activeInk} />
-                    ) : null}
-                    <Text
-                      style={[
-                        styles.priorityText,
-                        active && { color: activeInk },
-                        disabled && !active && styles.controlLockedText,
-                      ]}
-                      maxFontSizeMultiplier={MAX_FONT_SCALE}
-                      textBreakStrategy="simple"
+                    const pending = pickSync?.state === 'saving' || pickSync?.state === 'queued';
+                    const isMust = option.value === 'must';
+                    // Filled coral is reserved for SOS: an active must pick is a coral outline with a filled coral glyph.
+                    const activeStyle = active
+                      ? isMust
+                        ? { borderColor: accent }
+                        : { backgroundColor: accent, borderColor: accent }
+                      : null;
+                    const activeInk = isMust ? t.colors.text.primary : t.colors.text.onLightAccent;
+                    const disabled = priorityBusy;
+                    return (
+                      <PressableScale
+                        key={option.value}
+                        style={[styles.priorityButton, activeStyle, disabled && !active && styles.controlLocked]}
+                        onPress={() => handlePriority(active ? null : option.value)}
+                        disabled={disabled}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active, disabled, busy: priorityBusy && !active }}
+                        accessibilityLabel={
+                          active && pending
+                            ? `${option.label}, ${pickSync?.state === 'queued' ? 'waiting to sync' : 'saving'}`
+                            : option.label
+                        }
+                      >
+                        <Ionicons
+                          name={option.icon}
+                          size={t.iconSize.sm}
+                          color={active ? (isMust ? accent : t.colors.text.onLightAccent) : t.colors.text.muted}
+                        />
+                        {active && pending ? (
+                          <Ionicons name="time-outline" size={t.iconSize.compact} color={activeInk} />
+                        ) : null}
+                        <Text
+                          style={[
+                            styles.priorityText,
+                            active && { color: activeInk },
+                            disabled && !active && styles.controlLockedText,
+                          ]}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          textBreakStrategy="simple"
+                        >
+                          {option.short + ' '}
+                        </Text>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+                {myPick && !readOnly ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    label="Remove pick"
+                    disabled={priorityBusy}
+                    onPress={() => handlePriority(null)}
+                  />
+                ) : null}
+                {!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (
+                  <View style={styles.statusRow} accessibilityLiveRegion="polite">
+                    <Text style={retryingPick ? styles.statusWarn : styles.statusFailed}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
+                    <AppPressable
+                      style={styles.statusAction}
+                      onPress={handleRetryPick}
+                      disabled={retryingPick}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${RETRY_LABEL}: save your pick`}
                     >
-                      {option.short + ' '}
-                    </Text>
-                  </PressableScale>
-                );
-              })}
-            </View>
-            {myPick && !readOnly ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                label="Remove pick"
-                disabled={priorityBusy}
-                onPress={() => handlePriority(null)}
-              />
-            ) : null}
-            {!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (
-              <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                <Text style={retryingPick ? styles.statusWarn : styles.statusFailed}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
-                <AppPressable
-                  style={styles.statusAction}
-                  onPress={handleRetryPick}
-                  disabled={retryingPick}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${RETRY_LABEL}: save your pick`}
-                >
-                  <Text style={styles.statusActionText}>{SET_SHEET_COPY.status.retry}</Text>
-                </AppPressable>
+                      <Text style={styles.statusActionText}>{SET_SHEET_COPY.status.retry}</Text>
+                    </AppPressable>
+                  </View>
+                ) : null}
               </View>
             ) : null}
+            {/* Single conflict card (DC3 Option A). ClashPrompt IS the merged
+                  card — it names both acts and offers per-pair Keep/Switch actions
+                  ("Keep {other}" clears the current pick = a Switch). The passive
+                  "N scheduling conflicts" box that used to sit below was the
+                  duplicate coral surface and has been removed. ClashPrompt also keeps a
+                  quiet "Clashes with" line after "Keep both". */}
+            {conflicts.length > 0 ? (
+              <ClashPrompt
+                currentSet={set}
+                conflicts={conflicts}
+                b2bSeparator={b2bSeparator}
+                days={days}
+                timeZone={timeZone}
+                stages={stages}
+                getPriority={getMyPick}
+                onClear={handleClashClear}
+                readOnly={readOnly}
+              />
+            ) : null}
           </View>
-        ) : null}
-        {/* Single conflict card (DC3 Option A). ClashPrompt IS the merged
-              card — it names both acts and offers per-pair Keep/Switch actions
-              ("Keep {other}" clears the current pick = a Switch). The passive
-              "N scheduling conflicts" box that used to sit below was the
-              duplicate coral surface and has been removed. ClashPrompt also keeps a
-              quiet "Clashes with" line after "Keep both". */}
-        {conflicts.length > 0 ? (
-          <ClashPrompt
-            currentSet={set}
-            conflicts={conflicts}
-            b2bSeparator={b2bSeparator}
-            days={days}
-            timeZone={timeZone}
-            stages={stages}
-            getPriority={getMyPick}
-            onClear={handleClashClear}
-            readOnly={readOnly}
-          />
-        ) : null}
-        </View>
         ) : null}
         {!ended ? ratingBlock : null}
 
