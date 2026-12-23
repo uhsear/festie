@@ -131,7 +131,11 @@ export default function InboxScreen() {
         ))}
       </View>
     ) : error && items.length === 0 ? (
-      <LoadErrorState title={error} action={{ label: INBOX_COPY.retry, onPress: () => void load() }} />
+      <LoadErrorState
+        title={INBOX_COPY.error}
+        message={error === INBOX_COPY.error ? undefined : error}
+        action={{ label: INBOX_COPY.retry, onPress: () => void load() }}
+      />
     ) : (
       <FlatList
         data={items}
@@ -192,9 +196,9 @@ const useStyles = makeStyles((t) => ({
   rowBody: { ...typeStyle('label', 400), color: t.colors.text.secondary },
   rowTime: { ...typeStyle('caption'), color: t.colors.text.secondary },
   artistLine: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
-  artistPrefix: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  artistPrefix: { ...typeStyle('label', 400),color: t.colors.text.secondary },
   artistName: { flexShrink: 1 },
-  artistLink: { ...typeStyle('caption', 600), color: t.colors.accent.aqua },
+  artistLink: { ...typeStyle('label', 600),color: t.colors.accent.aqua },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: t.colors.border.light },
   message: { padding: t.spacing[4], gap: t.spacing[2], alignItems: 'flex-start' },
   errorText: { ...typeStyle('body'), color: t.colors.text.secondary },
