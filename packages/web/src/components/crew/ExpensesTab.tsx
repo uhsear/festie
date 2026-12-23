@@ -43,6 +43,7 @@ import {
 import { CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '@/lib/utils';
+import { inlineFormCard } from '../../lib/styles';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import StaleNote from './StaleNote';
@@ -499,7 +500,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
 
       {/* Payments the current user was paid, waiting on "Got it" / "Not received". */}
       {!readOnly && toConfirm.length > 0 && (
-        <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+        <div className={inlineFormCard}>
           <h3 className="text-xs text-text-muted uppercase tracking-wide">Payments to confirm</h3>
           {toConfirm.map((p) => {
             const payer = nameOf(p.paid_by) ?? p.paid_by_name ?? 'A crewmate';

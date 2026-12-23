@@ -16,6 +16,7 @@ import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { Card } from '../ui/Card';
+import SectionTitle from './SectionTitle';
 
 const formatClock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -117,10 +118,7 @@ export default function PrivacySection() {
 
   return (
     <Card variant="section" className="space-y-3">
-      <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
-        <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-        {PRIVACY_COPY.title}
-      </h3>
+      <SectionTitle icon={ShieldCheck}>{PRIVACY_COPY.title}</SectionTitle>
 
       <dl className="space-y-2">
         {rows.map((row) => (

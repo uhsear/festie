@@ -9,6 +9,7 @@ import Button from '../ui/Button';
 import Input from '../ui/Input';
 import { Wallet } from 'lucide-react';
 import { Card } from '../ui/Card';
+import SectionTitle from './SectionTitle';
 
 type Key = (typeof PAYMENT_FIELDS)[number]['key'];
 type Values = Record<Key, string>;
@@ -61,10 +62,7 @@ export default function PaymentHandlesSection() {
 
   return (
     <Card variant="section" className="space-y-3">
-      <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
-        <Wallet className="w-4 h-4" aria-hidden="true" />
-        {PAYMENT_COPY.title}
-      </h3>
+      <SectionTitle icon={Wallet}>{PAYMENT_COPY.title}</SectionTitle>
       <p className="text-xs text-text-muted">{PAYMENT_COPY.intro}</p>
 
       <form onSubmit={handleSave} className="space-y-3">

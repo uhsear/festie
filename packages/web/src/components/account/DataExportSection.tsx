@@ -7,6 +7,7 @@ import { downloadExport } from '../../lib/downloadExport';
 import Button from '../ui/Button';
 import { Download } from 'lucide-react';
 import { Card } from '../ui/Card';
+import SectionTitle from './SectionTitle';
 
 export default function DataExportSection() {
   const { toast } = useToast();
@@ -27,10 +28,7 @@ export default function DataExportSection() {
 
   return (
     <Card variant="section" className="space-y-3">
-      <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
-        <Download className="w-4 h-4" aria-hidden="true" />
-        {DATA_COPY.title}
-      </h3>
+      <SectionTitle icon={Download}>{DATA_COPY.title}</SectionTitle>
 
       <p className="text-sm text-text-muted">{DATA_COPY.hint}</p>
 

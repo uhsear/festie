@@ -7,6 +7,7 @@ import Input from '../ui/Input';
 import Button from '../ui/Button';
 import Switch from '../ui/Switch';
 import IconButton from '../ui/IconButton';
+import { inlineFormCard } from '../../lib/styles';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 
 interface MeetingPointFormProps {
@@ -70,7 +71,7 @@ export default function MeetingPointForm({
     labelInputRef.current = document.getElementById(labelId) as HTMLInputElement | null;
   }, [labelInputRef, labelId]);
   return (
-  <form ref={formRef} onSubmit={onSubmit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+  <form ref={formRef} onSubmit={onSubmit} className={inlineFormCard}>
     <div className="flex items-center justify-between">
       <h3 className="text-base font-semibold text-text-primary">
         {editing ? COPY.meetingPoint.edit : COPY.meetingPoint.add}

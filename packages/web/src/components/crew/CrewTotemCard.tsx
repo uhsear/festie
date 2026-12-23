@@ -81,7 +81,13 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
 
   if (editing) {
     return (
-      <div className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+        className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3"
+      >
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
             <Flag className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
@@ -93,7 +99,7 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
           Totem name
           <input
             ref={nameRef}
-            className={`${inputBase} min-h-11`}
+            className={inputBase}
             placeholder="Giant inflatable flamingo"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -104,7 +110,7 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
           <label className="block space-y-1 text-xs text-text-muted">
             Totem emoji
             <input
-              className={`${inputBase} min-h-11`}
+              className={inputBase}
               placeholder="Emoji"
               value={emoji}
               onChange={(e) => setEmoji(e.target.value)}
@@ -116,15 +122,15 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
           </p>
         </div>
         <Button
+          type="submit"
           variant="primary"
           isLoading={busy}
           disabled={busy || (!name.trim() && !emoji.trim())}
-          onClick={save}
           className="w-full min-h-11"
         >
           Save totem
         </Button>
-      </div>
+      </form>
     );
   }
 

@@ -9,6 +9,7 @@ import Button from '../ui/Button';
 import Input from '../ui/Input';
 import { AtSign, User } from 'lucide-react';
 import { Card } from '../ui/Card';
+import SectionTitle from './SectionTitle';
 
 const DISPLAY_NAME_MAX = 50;
 
@@ -52,10 +53,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
     <>
       {/* Display name section */}
       <Card variant="section" className="space-y-3">
-        <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
-          <User className="w-4 h-4" aria-hidden="true" />
-          {ACCOUNT_COPY.displayNameLabel}
-        </h3>
+        <SectionTitle icon={User}>{ACCOUNT_COPY.displayNameLabel}</SectionTitle>
 
         <form onSubmit={handleDisplayNameChange} className="flex items-start gap-2">
           <Input

@@ -4,6 +4,7 @@ import { HandCoins } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Button from '../ui/Button';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
+import { inlineFormCard } from '../../lib/styles';
 
 export interface Balance {
   userId: string;
@@ -53,7 +54,7 @@ export default function SettleUpCard({
   readOnly = false,
 }: SettleUpCardProps) {
   return (
-  <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+  <div className={inlineFormCard}>
     <h3 className="text-xs text-text-muted uppercase tracking-wide">Settle up</h3>
     <SegmentedTablist
       label="Settle-up view"

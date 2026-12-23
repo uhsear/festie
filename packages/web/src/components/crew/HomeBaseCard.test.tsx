@@ -136,4 +136,21 @@ describe('HomeBaseCard', () => {
     render(<HomeBaseCard crewId="c1" currentLocation="Ferris wheel" currentTime={null} isOwner />);
     expect(screen.getByRole('button')).toBeEnabled();
   });
+
+  it('saves when Enter is pressed in a field', async () => {
+    const user = userEvent.setup();
+    renderCard('18:00');
+    await user.click(screen.getByRole('button'));
+    await user.keyboard('{Enter}');
+    expect(updateHomeBase).toHaveBeenCalledTimes(1);
+    expect(updateHomeBase).toHaveBeenCalledWith('c1', { location: 'Camp', time: '18:00', planB: null });
+  });
+
+  it('sends only the remove payload from Remove Home Base', async () => {
+    const user = userEvent.setup();
+    renderCard('18:00');
+    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('button', { name: 'Remove Home Base' }));
+    expect(updateHomeBase.mock.calls).toEqual([['c1', { location: null, time: null, planB: null }]]);
+  });
 });

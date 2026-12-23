@@ -11,6 +11,7 @@ import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import Button from '../ui/Button';
 import ChangeEmailModal from '../layout/ChangeEmailModal';
 import { Card } from '../ui/Card';
+import SectionTitle from './SectionTitle';
 
 export default function EmailSection() {
   const { toast } = useToast();
@@ -54,10 +55,7 @@ export default function EmailSection() {
 
   return (
     <Card variant="section" className="space-y-3">
-      <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
-        <Mail className="w-4 h-4" aria-hidden="true" />
-        {ACCOUNT_COPY.emailLabel}
-      </h3>
+      <SectionTitle icon={Mail}>{ACCOUNT_COPY.emailLabel}</SectionTitle>
       {user.email ? (
         <p className="text-sm text-text-primary truncate" title={user.email}>{user.email}</p>
       ) : (

@@ -41,7 +41,7 @@ import {
   Coffee,
   LifeBuoy,
 } from 'lucide-react';
-import { inputBase } from '../../lib/styles';
+import { inlineFormCard, inputBase } from '../../lib/styles';
 import Select from '../ui/Select';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -281,7 +281,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
       </p>
 
       {showPresets && (
-        <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+        <div className={inlineFormCard}>
           <div className="flex items-center justify-between">
             <span className="font-semibold text-sm text-text-primary">Share my status</span>
             <button
@@ -314,7 +314,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
       )}
 
       {showForm && (
-        <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+        <form onSubmit={submit} className={inlineFormCard}>
           <div className="flex items-center justify-between">
             <span className="font-semibold text-sm text-text-primary">On my way</span>
             <button
@@ -364,7 +364,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
                 min={0}
                 max={1440}
                 inputMode="numeric"
-                className={`${inputBase} min-h-11 w-28`}
+                className={`${inputBase} w-28`}
                 placeholder="ETA min"
                 aria-label="ETA in minutes"
                 value={manualEta}
@@ -374,7 +374,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
           </div>
 
           <input
-            className={`${inputBase} min-h-11`}
+            className={inputBase}
             placeholder="Note (optional, e.g. 'grabbing water first')"
             aria-label="Status note"
             value={note}
@@ -460,7 +460,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
                           href={`https://maps.google.com/?q=${s.latitude},${s.longitude}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[length:var(--font-size-12)] text-text-secondary hover:text-accent-aqua mt-0.5 inline-flex items-center gap-1"
+                          className="text-[length:var(--font-size-12)] text-text-secondary hover:text-accent-aqua min-h-11 inline-flex items-center gap-1"
                         >
                           <MapPin className="w-4 h-4" aria-hidden="true" />
                           last seen {formatStaleness(s.location_captured_at)}

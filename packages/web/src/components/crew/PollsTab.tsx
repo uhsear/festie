@@ -27,6 +27,7 @@ import {
 import { useToast } from '../../lib/toastContext';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import { useHaptics } from '../../hooks/useHaptics';
+import { inlineFormCard } from '../../lib/styles';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Checkbox from '../ui/Checkbox';
@@ -319,6 +320,27 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
 
   const canCreate = !!question.trim() && options.filter((o) => o.trim()).length >= 2;
 
+  const renderPoll = (p: (typeof openPolls)[number], idx: number) => (
+    <li key={rowKey(p)}>
+      <PollItem
+        poll={p}
+        index={idx}
+        currentUserId={currentUserId}
+        isOwner={isOwner}
+        readOnly={readOnly}
+        isVotePending={(vote.isPending && vote.variables?.pollId === p.id) || isInFlight(p)}
+        isClosePending={(close.isPending && close.variables === p.id) || isInFlight(p)}
+        members={members}
+        timeZone={timeZone}
+        picks={picks}
+        onVote={handleVote}
+        onClose={setConfirmClosePollId}
+        onNudge={nudge.mutate}
+        onAddToPicks={crewFestivalIsCurrent ? addToPicks : undefined}
+      />
+    </li>
+  );
+
   return (
     <div className="space-y-3">
       <StaleNote show={isError} onRetry={() => void refetch()} />
@@ -376,7 +398,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
           )}
         </div>
       ) : (
-        <form ref={pollFormRef} onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+        <form ref={pollFormRef} onSubmit={submit} className={inlineFormCard}>
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-text-primary">New poll</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
@@ -456,26 +478,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
         />
       ) : (
         <ul className="space-y-3">
-          {openPolls.map((p, idx) => (
-            <li key={rowKey(p)}>
-            <PollItem
-              poll={p}
-              index={idx}
-              currentUserId={currentUserId}
-              isOwner={isOwner}
-              readOnly={readOnly}
-              isVotePending={(vote.isPending && vote.variables?.pollId === p.id) || isInFlight(p)}
-              isClosePending={(close.isPending && close.variables === p.id) || isInFlight(p)}
-              members={members}
-              timeZone={timeZone}
-              picks={picks}
-              onVote={handleVote}
-              onClose={setConfirmClosePollId}
-              onNudge={nudge.mutate}
-              onAddToPicks={crewFestivalIsCurrent ? addToPicks : undefined}
-            />
-            </li>
-          ))}
+          {openPolls.map(renderPoll)}
           {decided.length > 0 && (
             <li>
             <button
@@ -489,27 +492,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
             </button>
             </li>
           )}
-          {showDecided &&
-            decided.map((p, idx) => (
-              <li key={rowKey(p)}>
-              <PollItem
-                poll={p}
-                index={idx}
-                currentUserId={currentUserId}
-                isOwner={isOwner}
-                readOnly={readOnly}
-                isVotePending={(vote.isPending && vote.variables?.pollId === p.id) || isInFlight(p)}
-                isClosePending={(close.isPending && close.variables === p.id) || isInFlight(p)}
-                members={members}
-                timeZone={timeZone}
-                picks={picks}
-                onVote={handleVote}
-                onClose={setConfirmClosePollId}
-                onNudge={nudge.mutate}
-                onAddToPicks={crewFestivalIsCurrent ? addToPicks : undefined}
-              />
-              </li>
-            ))}
+          {showDecided && decided.map(renderPoll)}
         </ul>
       )}
       <ConfirmDialog
