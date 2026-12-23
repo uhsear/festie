@@ -349,11 +349,11 @@ describe('isWrapUpcoming', () => {
 
 describe('wrapByline', () => {
   it('joins handle and dates', () => {
-    expect(wrapByline(festival, 'asir', true)).toBe('@asir · Apr 24 – Apr 26, 2026');
+    expect(wrapByline(festival, 'asir', true)).toBe('@asir · Apr 24–26, 2026');
   });
   it('drops the handle when hidden or missing', () => {
-    expect(wrapByline(festival, 'asir', false)).toBe('Apr 24 – Apr 26, 2026');
-    expect(wrapByline(festival, null, true)).toBe('Apr 24 – Apr 26, 2026');
+    expect(wrapByline(festival, 'asir', false)).toBe('Apr 24–26, 2026');
+    expect(wrapByline(festival, null, true)).toBe('Apr 24–26, 2026');
   });
   it('shows only the handle when there are no days', () => {
     expect(wrapByline({ ...festival, days: [] }, 'asir', true)).toBe('@asir');

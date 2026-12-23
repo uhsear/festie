@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { CalendarPlus } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { useCrewStore } from '@festie/shared/stores';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import type { ReformCrewResponse } from '@festie/shared/types';
 import { crewFestivalChoices } from '@festie/shared/utils';
+import { COPY } from '@festie/shared/constants';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import { useToast } from '../../lib/toastContext';
@@ -20,7 +21,7 @@ interface Props {
 }
 
 /**
- * "Reform this crew for {festival}" — crews are festival-scoped, so this creates
+ * "Take this crew to another festival" — crews are festival-scoped, so this creates
  * a NEW crew in the chosen festival and brings the prior roster across (members
  * with a profile in the target are auto-added; the rest get the invite link).
  * Consent-safe: nobody is silently added to a festival they haven't joined.
@@ -55,11 +56,11 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
       const added = res.reform?.autoAdded?.length ?? 0;
       const invited = res.reform?.invited?.length ?? 0;
       const fest = options.find((f) => f.id === target)?.name ?? 'the festival';
-      toast(`Reformed for ${fest} — ${added} added, ${invited} to invite via the link.`, 'success');
+      toast(`New crew for ${fest}: ${added} added, ${invited} to invite with the link.`, 'success');
       setOpen(false);
       setTarget('');
     } catch (err) {
-      toastError(err, "Couldn't reform crew. Try again.");
+      toastError(err, "Couldn't start the new crew. Try again.");
     } finally {
       setBusy(false);
     }
@@ -68,12 +69,12 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
   return (
     <>
       <Button variant="secondary" fullWidth className="min-h-11" onClick={() => setOpen(true)}>
-        <CalendarPlus className="w-4 h-4" aria-hidden="true" /> Reform this crew for another festival
+        <Users className="w-4 h-4" aria-hidden="true" /> {COPY.crewReform.action}
       </Button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
-        title="Reform crew"
+        title={COPY.crewReform.sheetTitle}
         description={`Start “${crewName}” fresh for another festival. Members who’ve already joined that festival are added automatically; share the invite link with everyone else.`}
       >
         <form onSubmit={submit} className="space-y-3" {...(busy ? { 'aria-busy': true } : {})}>
@@ -106,7 +107,7 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
               disabled={!target || busy}
               className="flex-1 min-h-11"
             >
-              Reform
+              {COPY.crewReform.submit}
             </Button>
           </div>
         </form>

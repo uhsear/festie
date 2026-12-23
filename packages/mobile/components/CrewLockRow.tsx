@@ -48,6 +48,8 @@ export default function CrewLockRow({ crewId, isOwner }: CrewLockRowProps) {
     }
   };
 
+  const hint = locked ? COPY.crewLock.hintOn : COPY.crewLock.hintOff;
+
   return (
     <View style={styles.row}>
       <View style={styles.text}>
@@ -55,7 +57,7 @@ export default function CrewLockRow({ crewId, isOwner }: CrewLockRowProps) {
           {COPY.crewLock.label}
         </Text>
         <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {COPY.crewLock.hint}
+          {hint}
         </Text>
       </View>
       <AppSwitch
@@ -63,7 +65,7 @@ export default function CrewLockRow({ crewId, isOwner }: CrewLockRowProps) {
         onValueChange={onChange}
         disabled={busy}
         accessibilityLabel={COPY.crewLock.label}
-        accessibilityHint={COPY.crewLock.hint}
+        accessibilityHint={hint}
       />
     </View>
   );

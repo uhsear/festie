@@ -94,7 +94,7 @@ export function organizerFestivalStatus(f: StatusInput, origin?: string): Organi
   return { state: 'draft', chip: 'Draft', text: 'Only your team and Festie can see it.' };
 }
 
-/** The date line of a festival row: "May 1 – May 2, 2026", or "Dates not set" while no day has a date. */
+/** The date line of a festival row: "May 1–2, 2026", or "Dates not set" while no day has a date. */
 export const organizerFestivalDates = (f: { startDate?: string | null; endDate?: string | null }) =>
   formatFestivalDateRange(f.startDate, f.endDate) ?? 'Dates not set';
 
