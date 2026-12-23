@@ -11,6 +11,8 @@ import {
   findFreeTogether,
   assignCrewColors,
   crewPlanTitle,
+  crewPickCountLabel,
+  CREW_TOP_PICKS_TITLE,
   compareAloneCopy,
   formatGapLength,
   crewOwnerInfo,
@@ -362,6 +364,17 @@ describe('compareAloneCopy', () => {
   });
   it('offers nothing for a past festival with no other festival', () => {
     expect(compareAloneCopy(old, null, [old], 'Old Fest').cta).toBeNull();
+  });
+});
+
+describe('crew pick wording', () => {
+  it('counts pickers without a denominator and never claims they are going', () => {
+    expect(crewPickCountLabel(3, 'picked')).toBe('3 of you picked it');
+    expect(crewPickCountLabel(3, 'want')).toBe('3 of you want this');
+  });
+
+  it('titles the after-festival card by what it lists', () => {
+    expect(CREW_TOP_PICKS_TITLE).toBe("Your crew's top picks");
   });
 });
 

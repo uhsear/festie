@@ -326,21 +326,21 @@ describe('CrewPlanView', () => {
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
   });
 
-  it('hides How the crew did for a crew of one', () => {
+  it("hides Your crew's top picks for a crew of one", () => {
     Object.assign(hubState, baseHub({ isPast: true, upNext: [], memberCount: 1 }));
     render(<CrewPlanView />);
-    expect(screen.queryByText('How the crew did')).not.toBeInTheDocument();
+    expect(screen.queryByText("Your crew's top picks")).not.toBeInTheDocument();
     expect(screen.queryByText('Up next')).not.toBeInTheDocument();
   });
 
-  it('after the festival, shows How the crew did and the Wrap link, not the add-picks links', () => {
+  it("after the festival, shows Your crew's top picks and the Wrap link, not the add-picks links", () => {
     Object.assign(hubState, baseHub({ isPast: true, upNext: [], howWeDid: [{ set: setS1, count: 2, total: 2 }] }));
     render(<CrewPlanView />);
-    expect(screen.getByText('How the crew did')).toBeInTheDocument();
+    expect(screen.getByText("Your crew's top picks")).toBeInTheDocument();
     expect(screen.getByText('See your Festival Wrap')).toBeInTheDocument();
     // The wrap link is an outlined 44px pill like the buttons around it, not underlined text.
     expect(screen.getByText('See your Festival Wrap')).toHaveClass('rounded-full', 'min-h-11', 'border');
-    expect(screen.getByText('2 of 2 picked it')).toBeInTheDocument();
+    expect(screen.getByText('2 of you picked it')).toBeInTheDocument();
     expect(screen.queryByText('Browse the lineup')).not.toBeInTheDocument();
   });
 
@@ -412,15 +412,15 @@ describe('CrewPlanView', () => {
     hubState.mix = [{ set: setS1, count: 3, total: 5 }];
     render(<CrewPlanView />);
     expect(screen.getByText('Crew mix')).toBeInTheDocument();
-    expect(screen.getByText('3 of 5 want this')).toBeInTheDocument();
+    expect(screen.getByText('3 of you want this')).toBeInTheDocument();
   });
 
-  it('opens the set panel in place from Crew mix and How the crew did', () => {
+  it("opens the set panel in place from Crew mix and Your crew's top picks", () => {
     hubState.mix = [{ set: setS1, count: 3, total: 5 }];
     const { unmount } = render(<CrewPlanView />);
     setDetailSet.mockClear();
-    const mixLink = screen.getByText('3 of 5 want this');
-    expect(mixLink).toHaveAccessibleName(/^Disclosure, 3 of 5 want this/);
+    const mixLink = screen.getByText('3 of you want this');
+    expect(mixLink).toHaveAccessibleName(/^Disclosure, 3 of you want this/);
     expect(fireEvent.click(mixLink)).toBe(false);
     expect(setDetailSet).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }));
     unmount();
@@ -428,7 +428,7 @@ describe('CrewPlanView', () => {
     Object.assign(hubState, baseHub({ isPast: true, upNext: [], mix: [], howWeDid: [{ set: setS1, count: 2, total: 2 }] }));
     setDetailSet.mockClear();
     render(<CrewPlanView />);
-    const pickedLink = screen.getByText('2 of 2 picked it');
+    const pickedLink = screen.getByText('2 of you picked it');
     expect(pickedLink.textContent).not.toMatch(/^·/);
     expect(fireEvent.click(pickedLink)).toBe(false);
     expect(setDetailSet).toHaveBeenCalledTimes(1);
@@ -475,6 +475,20 @@ describe('CrewPlanView', () => {
     render(<CrewPlanView />);
     expect(screen.queryByText('Add meeting point')).not.toBeInTheDocument();
     expect(screen.queryByText('Set Home Base')).not.toBeInTheDocument();
-    expect(screen.getAllByText('None set')).toHaveLength(2);
+    expect(screen.queryByRole('heading', { name: 'Meet up' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Home Base' })).not.toBeInTheDocument();
+    expect(screen.queryByText('None set')).not.toBeInTheDocument();
+  });
+
+  it('keeps a set meeting point and Home Base readable once the festival is over', () => {
+    Object.assign(
+      hubState,
+      baseHub({ isPast: true, upNext: [], meetingPoint: { label: 'Ferris wheel', location: 'North side', meet_at: null } }),
+    );
+    render(<CrewPlanView />);
+    expect(screen.getByRole('heading', { name: 'Meet up' })).toBeInTheDocument();
+    expect(screen.getByText('Ferris wheel')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Home Base' })).toBeInTheDocument();
+    expect(screen.getByText('Back by 2am')).toBeInTheDocument();
   });
 });

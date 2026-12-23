@@ -14,6 +14,8 @@ import {
   noFestivalCrewCopy,
   crewPickAddedMessage,
   crewPlanTitle,
+  crewPickCountLabel,
+  CREW_TOP_PICKS_TITLE,
   resolveFestivalTimeZone,
   whereaboutLine,
 } from '@festie/shared/utils';
@@ -28,7 +30,7 @@ import PriorityIcon from '../components/ui/PriorityIcon';
 import CrewPlanSkeleton from '../components/ui/skeletons/CrewPlanSkeleton';
 import { Card } from '../components/ui/Card';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { Check, MapPin, Home, CalendarClock, Users, ArrowLeft, Trophy, Sparkles, Vote, Navigation } from 'lucide-react';
+import { Check, MapPin, Home, CalendarClock, Users, ArrowLeft, Star, Sparkles, Vote, Navigation } from 'lucide-react';
 import ArtistName from '../components/features/ArtistName';
 
 // The plan renders from the persisted cache first (useCrewHub reads the stores),
@@ -171,6 +173,9 @@ function CrewPlanContent() {
 
   const openCrew = (tab: 'find' | 'members' | 'plan') => navigate({ to: '/crew', search: { tab } }).catch(() => {});
   const memberLabel = `${hub.memberCount} ${hub.memberCount === 1 ? 'member' : 'members'}`;
+  // After the festival an empty section has nothing to show and nothing left to add.
+  const showMeetUp = !isPast || !!meetingPoint;
+  const showHomeBase = !isPast || !!(crew.homeBaseLocation || crew.homeBaseTime);
 
   return (
     <div className="space-y-4 pb-6 max-w-[600px] mx-auto w-full min-w-0">
@@ -190,84 +195,84 @@ function CrewPlanContent() {
       <CrewFacesRow />
 
       {/* Where the crew meets: the next meeting point, and the standing Home Base. */}
-      <Card padding="md" className="divide-y divide-border-light">
-        <section className="pb-4" aria-labelledby="plan-meetup-heading">
-          <Card.Header className={CARD_HEADER}>
-            <MapPin className={CARD_ICON} aria-hidden="true" />
-            <h2 id="plan-meetup-heading" className={CARD_TITLE}>Meet up</h2>
-          </Card.Header>
-        <Card.Body>
-          {meetingPoint ? (
-            <div className="space-y-1">
-              <p className="text-text-primary font-medium break-words">{meetingPoint.label}</p>
-              <p className="type-label text-text-secondary break-words">{meetingPoint.location}</p>
-              {meetingPoint.meet_at && (
-                <p className="type-label text-accent-aqua font-medium">
-                  {
-                    meetingTimeDisplay(
-                      meetingPoint.meet_at,
-                      meetingPoint.recurs_daily,
-                      festivalDays,
-                      new Date(),
-                      resolveFestivalTimeZone(currentFestival),
-                    ).label
-                  }
-                </p>
-              )}
-            </div>
-          ) : (
-            isPast ? (
-              <p className="type-label text-text-secondary">None set</p>
-            ) : (
-              <div className="space-y-2">
-                <p className="type-label text-text-secondary">No meeting point yet.</p>
-                <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
-                  Add meeting point
-                </Button>
-              </div>
-            )
+      {(showMeetUp || showHomeBase) && (
+        <Card padding="md" className="divide-y divide-border-light">
+          {showMeetUp && (
+            <section className="pb-4 last:pb-0" aria-labelledby="plan-meetup-heading">
+              <Card.Header className={CARD_HEADER}>
+                <MapPin className={CARD_ICON} aria-hidden="true" />
+                <h2 id="plan-meetup-heading" className={CARD_TITLE}>Meet up</h2>
+              </Card.Header>
+              <Card.Body>
+                {meetingPoint ? (
+                  <div className="space-y-1">
+                    <p className="text-text-primary font-medium break-words">{meetingPoint.label}</p>
+                    <p className="type-label text-text-secondary break-words">{meetingPoint.location}</p>
+                    {meetingPoint.meet_at && (
+                      <p className="type-label text-accent-aqua font-medium">
+                        {
+                          meetingTimeDisplay(
+                            meetingPoint.meet_at,
+                            meetingPoint.recurs_daily,
+                            festivalDays,
+                            new Date(),
+                            resolveFestivalTimeZone(currentFestival),
+                          ).label
+                        }
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="type-label text-text-secondary">No meeting point yet.</p>
+                    <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
+                      Add meeting point
+                    </Button>
+                  </div>
+                )}
+              </Card.Body>
+            </section>
           )}
-        </Card.Body>
-        </section>
-        <section className="pt-4" aria-labelledby="plan-homebase-heading">
-          <Card.Header className={CARD_HEADER}>
-            <Home className={CARD_ICON} aria-hidden="true" />
-            <h2 id="plan-homebase-heading" className={CARD_TITLE}>{COPY.homeBase.name}</h2>
-          </Card.Header>
-        <Card.Body>
-          {crew.homeBaseLocation || crew.homeBaseTime ? (
-            <div className="space-y-1">
-              {crew.homeBaseLocation && <p className="text-text-primary font-medium break-words">{crew.homeBaseLocation}</p>}
-              {crew.homeBaseTime && (
-                <p className="type-label text-text-secondary break-words">
-                  {formatTimeOrRaw(crew.homeBaseTime)}
-                </p>
-              )}
-            </div>
-          ) : isPast ? (
-            <p className="type-label text-text-secondary">None set</p>
-          ) : isOwner ? (
-            <div className="space-y-2">
-              <p className="type-label text-text-secondary">No Home Base yet.</p>
-              <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
-                {COPY.homeBase.set}
-              </Button>
-            </div>
-          ) : (
-            <p className="type-label text-text-secondary">
-              No Home Base yet. Ask {ownerName ?? 'the crew owner'} to set one.
-            </p>
+          {showHomeBase && (
+            <section className="pt-4 first:pt-0" aria-labelledby="plan-homebase-heading">
+              <Card.Header className={CARD_HEADER}>
+                <Home className={CARD_ICON} aria-hidden="true" />
+                <h2 id="plan-homebase-heading" className={CARD_TITLE}>{COPY.homeBase.name}</h2>
+              </Card.Header>
+              <Card.Body>
+                {crew.homeBaseLocation || crew.homeBaseTime ? (
+                  <div className="space-y-1">
+                    {crew.homeBaseLocation && <p className="text-text-primary font-medium break-words">{crew.homeBaseLocation}</p>}
+                    {crew.homeBaseTime && (
+                      <p className="type-label text-text-secondary break-words">
+                        {formatTimeOrRaw(crew.homeBaseTime)}
+                      </p>
+                    )}
+                  </div>
+                ) : isOwner ? (
+                  <div className="space-y-2">
+                    <p className="type-label text-text-secondary">No Home Base yet.</p>
+                    <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
+                      {COPY.homeBase.set}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="type-label text-text-secondary">
+                    No Home Base yet. Ask {ownerName ?? 'the crew owner'} to set one.
+                  </p>
+                )}
+              </Card.Body>
+            </section>
           )}
-        </Card.Body>
-        </section>
-      </Card>
+        </Card>
+      )}
 
       {/* A crew of one has nobody to compare with. */}
       {isPast && hub.memberCount > 1 && (
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
-            <Trophy className={CARD_ICON} aria-hidden="true" />
-            <h2 className={CARD_TITLE}>How the crew did</h2>
+            <Star className={CARD_ICON} aria-hidden="true" />
+            <h2 className={CARD_TITLE}>{CREW_TOP_PICKS_TITLE}</h2>
           </Card.Header>
           <Card.Body className="space-y-2">
             {howWeDid.length === 0 ? (
@@ -283,10 +288,10 @@ function CrewPlanContent() {
                       to="/set/$setId"
                       params={{ setId: e.set.id }}
                       onClick={openSetInPlace(setDetailSet, e.set)}
-                      aria-label={`${artistDisplayName(e.set)}, ${e.count} of ${e.total} picked it. Open set`}
+                      aria-label={`${artistDisplayName(e.set)}, ${crewPickCountLabel(e.count, 'picked')}. Open set`}
                       className="text-text-secondary hover:underline"
                     >
-                      {e.count} of {e.total} picked it
+                      {crewPickCountLabel(e.count, 'picked')}
                     </Link>
                   </li>
                 ))}
@@ -421,10 +426,10 @@ function CrewPlanContent() {
                     to="/set/$setId"
                     params={{ setId: e.set.id }}
                     onClick={openSetInPlace(setDetailSet, e.set)}
-                    aria-label={`${artistDisplayName(e.set)}, ${e.count} of ${e.total} want this. Open set`}
+                    aria-label={`${artistDisplayName(e.set)}, ${crewPickCountLabel(e.count, 'want')}. Open set`}
                     className="text-text-secondary hover:underline"
                   >
-                    {e.count} of {e.total} want this
+                    {crewPickCountLabel(e.count, 'want')}
                   </Link>
                 </li>
               ))}

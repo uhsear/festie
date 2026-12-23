@@ -45,10 +45,10 @@ describe('design sweep r4: plan share, scan, link, SMS and crew plan', () => {
     expect(src).not.toContain('horizontal');
   });
 
-  it('crew plan shows the faces row, the shared title, slot headers and an Added chip', () => {
+  it('crew plan shows the faces row, the crew name line, slot headers and an Added chip', () => {
     const src = read('app/crew-plan.tsx');
     expect(src).toContain('<CrewFacesRow />');
-    expect(src).toContain('crewPlanTitle(crew.name)');
+    expect(src).toContain('[crew.name, hub.festivalName ?? festivalName, memberCountLabel(hub.memberCount)]');
     expect(src).not.toContain("'s plan`");
     expect(src).toContain('styles.slotTime} accessibilityRole="header"');
     expect(src).toContain('Added');
