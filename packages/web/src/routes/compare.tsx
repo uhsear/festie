@@ -300,7 +300,8 @@ function CompareViewInner() {
                     ))}
                   </tr>
                 </thead>
-                <tbody>
+                {/* The pinned header is opaque: a control tabbed to from below must stop under it, not behind it. */}
+                <tbody className="[&_:is(a,button)]:scroll-mt-25">
                   {rows.map(({ set, picks, mine, topPriority, pickers }) => (
                     <CompareRow
                       key={set.id}

@@ -144,7 +144,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         evicted.forEach(clearTimer);
         return list;
       });
-      announce(`${message}. ${UNDO_SHORTCUT_HINT}`, 'info');
+      announce(`${message.replace(/\.$/, '')}. ${UNDO_SHORTCUT_HINT}`, 'info');
 
       if (duration > 0) {
         scheduleRemoval(id, duration);

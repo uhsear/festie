@@ -38,6 +38,15 @@ describe('VerifyEmailBanner', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it('wraps both buttons together, so Dismiss never drops to its own row', () => {
+    render(<VerifyEmailBanner />);
+    const group = screen.getByRole('button', { name: 'Dismiss' }).parentElement!;
+    expect(group).toContainElement(screen.getByRole('button', { name: 'Send link' }));
+    expect(group).toHaveClass('ml-auto');
+    expect(group.parentElement).toHaveClass('flex-wrap');
+    expect(screen.getByRole('status')).toHaveClass('min-w-[8rem]');
+  });
+
   it('hides after dismiss', () => {
     render(<VerifyEmailBanner />);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));

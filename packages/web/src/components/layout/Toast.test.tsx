@@ -293,6 +293,7 @@ describe('ToastProvider live regions', () => {
         <button onClick={() => toast('Careful', 'warning')}>warning</button>
         <button onClick={() => toastUndo('Removed', () => undoSpy())}>undo</button>
         <button onClick={() => toastError(new Error('Boom'), 'Fallback')}>toastError</button>
+        <button onClick={() => toastUndo('Kept Alpha.', () => undefined)}>undoSentence</button>
       </div>
     );
   }
@@ -343,6 +344,13 @@ describe('ToastProvider live regions', () => {
     const undo = screen.getByRole('button', { name: 'Undo: Removed' });
     for (let i = 0; i < 10 && document.activeElement !== undo; i++) await user.tab();
     expect(undo).toHaveFocus();
+  });
+
+  it('announces a message that ends in a period without doubling it', async () => {
+    const { polite } = renderProvider();
+    await userEvent.setup().click(screen.getByText('undoSentence'));
+    await waitFor(() => expect(polite).toHaveTextContent('Kept Alpha. Press Control or Command Z to undo.'));
+    expect(screen.getByRole('button', { name: 'Undo: Kept Alpha.' })).toBeInTheDocument();
   });
 
   it('Ctrl+Z fires the newest Undo toast once, from anywhere on the page', async () => {

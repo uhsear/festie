@@ -117,6 +117,12 @@ describe('CompareView', () => {
     expect(cls).toMatch(/\blg:max-h-none\b/);
   });
 
+  it('scrolls a focused row control clear of the pinned header', () => {
+    render(<CompareView />);
+    const body = screen.getByRole('table').querySelector('tbody');
+    expect(body?.className).toContain('[&_:is(a,button)]:scroll-mt-25');
+  });
+
   it('tells a solo crew to wait for crewmates instead of showing an empty grid', () => {
     mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [], alone: true });
     render(<CompareView />);
