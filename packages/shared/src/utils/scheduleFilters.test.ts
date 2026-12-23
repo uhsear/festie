@@ -330,10 +330,10 @@ describe('splitDaySets', () => {
     set(id, stageId, artist, { startTime: '20:00', endTime: '21:00' });
   const day = [timed('1', 'A', 'Zed'), timed('2', 'GONE', 'Orphan'), set('3', 'B', 'Alpha'), set('4', 'A', 'Beta', { startTime: '20:00' })];
 
-  it('sends a timed set on an unknown stage to the TBA list, sorted by name', () => {
+  it('sends a timed set on an unknown stage to the TBA list', () => {
     const r = splitDaySets(day, stages);
     expect(ids(r.timedSets)).toEqual(['1']);
-    expect(ids(r.timelessSets)).toEqual(['3', '4', '2']);
+    expect(ids(r.timelessSets)).toEqual(['2', '3', '4']);
   });
 
   it('keeps every timed set when the festival has no stages', () => {

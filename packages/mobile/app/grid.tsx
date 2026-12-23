@@ -218,8 +218,8 @@ export default function GridScreen() {
   // My picks, search) as the Schedule tab. Timed sets on a stage with no column
   // join the untimed (TBA) list instead of vanishing.
   const { timedSets, timelessSets: untimedSets } = useMemo(
-    () => splitDaySets(getFilteredSets(), stages, currentFestival?.b2bSeparator),
-    [getFilteredSets, stages, currentFestival?.b2bSeparator],
+    () => splitDaySets(getFilteredSets(), stages),
+    [getFilteredSets, stages],
   );
 
   // Pre-compute stageId -> sets once per render instead of filtering inside each

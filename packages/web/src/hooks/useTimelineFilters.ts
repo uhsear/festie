@@ -36,8 +36,8 @@ export function useTimelineFilters() {
 
   // Timed sets on a stage with no column join the TBA list, so they are not drawn nowhere or counted in the time range.
   const { timedSets, timelessSets } = useMemo(
-    () => splitDaySets(allDaySets, stages, currentFestival?.b2bSeparator),
-    [allDaySets, stages, currentFestival?.b2bSeparator],
+    () => splitDaySets(allDaySets, stages),
+    [allDaySets, stages],
   );
 
   // Calculate time bounds

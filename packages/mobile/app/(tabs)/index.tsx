@@ -493,8 +493,8 @@ export default function TimelineScreen() {
   // useTimelineFilters logic, adapted to mobile's stores.
   // Timed sets on a stage with no column join the TBA list instead of vanishing.
   const { timedSets, timelessSets } = useMemo(
-    () => splitDaySets(filteredSets, stages, currentFestival?.b2bSeparator),
-    [filteredSets, stages, currentFestival?.b2bSeparator],
+    () => splitDaySets(filteredSets, stages),
+    [filteredSets, stages],
   );
 
   const timeBounds = useMemo<TimeBounds | null>(() => {

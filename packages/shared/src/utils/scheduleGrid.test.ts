@@ -110,6 +110,10 @@ describe('groupUntimedByStage', () => {
     expect(out.map((g) => g.stage?.id ?? null)).toEqual(['s1', 's2', null]);
     expect(out[0]!.sets.map((s) => s.artist)).toEqual(['alice', 'Bob']);
   });
+  it('orders names like the rest of the schedule: accents and case do not count', () => {
+    const sets = ['Zed', 'Élan', 'Elan', 'alpha'].map((artist, i) => makeSet(String(i), { artist, stageId: 's1' }));
+    expect(groupUntimedByStage(sets, stages)[0]!.sets.map((s) => s.artist)).toEqual(['alpha', 'Élan', 'Elan', 'Zed']);
+  });
 });
 
 describe('gridNeighbour', () => {

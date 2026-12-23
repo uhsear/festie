@@ -1,5 +1,6 @@
 import type { FestivalSet, Priority, Stage } from '../types/domain';
 import type { ConflictGroup } from './pickConflicts';
+import { compareNames } from './collate';
 import { artistDisplayName } from './format';
 import { setMinuteRange } from './setStatus';
 import { clashesWith } from '../constants/copy';
@@ -119,8 +120,8 @@ export function groupUntimedByStage(
   stages: Stage[],
   b2bSeparator?: string,
 ): UntimedStageGroup[] {
-  const name = (s: FestivalSet) => artistDisplayName(s, b2bSeparator).toLowerCase();
-  const byName = (a: FestivalSet, b: FestivalSet) => name(a).localeCompare(name(b));
+  const byName = (a: FestivalSet, b: FestivalSet) =>
+    compareNames(artistDisplayName(a, b2bSeparator), artistDisplayName(b, b2bSeparator));
   const known = new Set(stages.map((s) => s.id));
   const groups: UntimedStageGroup[] = stages.map((stage) => ({
     stage,
