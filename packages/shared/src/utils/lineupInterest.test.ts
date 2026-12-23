@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import type { FestivalDay, FestivalSet, LineupEntry, Stage } from '../types/domain';
 import type { LineupCover } from './lineupCover';
-import { interestedRows, markedWithoutSet } from './lineupInterest';
+import { interestStatusText, interestedRows, markedWithoutSet } from './lineupInterest';
+
+describe('interestStatusText', () => {
+  it.each([
+    ['waiting', null],
+    ['has-set', 'Has a set now'],
+    ['in-picks', 'In your picks · Fri · 10:00 PM'],
+    ['not-in-picks', 'Not in your picks'],
+    ['cancelled', null],
+  ] as const)('%s reads %s', (status, text) => {
+    expect(interestStatusText({ status, pickedWhen: status === 'in-picks' ? 'Fri · 10:00 PM' : null })).toBe(text);
+  });
+});
 
 const entry = (id: string, name: string): LineupEntry => ({
   id,

@@ -9,8 +9,6 @@ import {
   QUIET_HOURS_PRESETS,
   quietHoursHint,
   quietPresetLabel,
-  reminderDeliveryProblem,
-  type ReminderPermission,
   timeZoneCity,
   TOPIC_GLOBAL_KEY,
   visibleNotificationRows,
@@ -18,9 +16,11 @@ import {
 import { useNotificationTopics } from '@festie/shared/hooks';
 import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { notificationSaveErrorMessage } from '@festie/shared/stores/notificationSaveError';
 import { isApiClientError } from '@festie/shared/services/api';
 import { useToast } from '../../lib/toastContext';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
+import { reminderDeliveryState } from '../../lib/reminderDeliveryState';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
@@ -85,7 +85,7 @@ function usePrefsUpdater() {
   return (patch: Parameters<typeof updatePrefs>[0]) =>
     updatePrefs(patch).catch((err) => {
       console.warn('Notification prefs update failed', err);
-      toast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, 'error');
+      toast(notificationSaveErrorMessage(), 'error');
     });
 }
 
@@ -147,7 +147,7 @@ function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
               checked={!globalOff && subs[topic]}
               disabled={globalOff || offlineMode}
               onChange={(v) =>
-                setTopic(topic, v).catch(() => toast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, 'error'))
+                setTopic(topic, v).catch(() => toast(notificationSaveErrorMessage(), 'error'))
               }
             />
           );
@@ -434,20 +434,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
   const win = lastWindow.current;
 
   // Web reminders travel by push, so the switch does nothing while this browser is not subscribed.
-  const reminderPermission: ReminderPermission = push.isSupported
-    ? push.permission
-    : push.unsupportedReason === 'ios-needs-install'
-      ? 'ios-needs-install'
-      : 'unsupported';
-  const reminderNeedsPush =
-    !push.checking &&
-    reminderDeliveryProblem({
-      hasReminder: true,
-      permission: reminderPermission,
-      setRemindersPref: prefs.setReminders,
-      pushSubscribed: push.subscribed,
-    }) !== null &&
-    prefs.setReminders;
+  const reminderNeedsPush = reminderDeliveryState(push, true, prefs.setReminders) !== null && prefs.setReminders;
 
   const quietHint = quietHoursHint(
     windowLabel(win.start, win.end),

@@ -53,11 +53,11 @@ describe('EmailSection', () => {
   it('shows Resend only for an unverified email', () => {
     setAuth({ id: 'u1', email: 'a@x.us', emailVerified: false });
     const { unmount } = render(<EmailSection />);
-    expect(screen.getByRole('button', { name: ACCOUNT_COPY.emailResend })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ACCOUNT_COPY.verifySendA11y })).toBeInTheDocument();
     unmount();
     setAuth({ id: 'u1', email: 'a@x.us', emailVerified: true });
     render(<EmailSection />);
-    expect(screen.queryByRole('button', { name: ACCOUNT_COPY.emailResend })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ACCOUNT_COPY.verifySendA11y })).not.toBeInTheDocument();
   });
 
   it('shows Add email with no address', () => {

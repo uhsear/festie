@@ -83,6 +83,10 @@ beforeEach(() => {
     keyError: false,
     unsupportedReason: null,
     permission: 'default',
+    // Derived as the hook derives it, so a test that changes `permission` or `isSupported` moves this too.
+    get permissionState() {
+      return this.isSupported ? this.permission : 'unsupported';
+    },
     subscribed: false,
     retry,
     requestPermission,

@@ -4,8 +4,8 @@ import { Check } from 'lucide-react';
 import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
-import { reminderDeliveryProblem, type ReminderPermission } from '@festie/shared/utils';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
+import { reminderDeliveryState } from '../../lib/reminderDeliveryState';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import SectionLabel from './SectionLabel';
@@ -41,7 +41,8 @@ export default function DetailReminderPicker({
   // An archived festival is read-only: the controls stay visible but disabled, and the note at the top of the sheet says why.
   const readOnly = useFestivalReadOnly();
   const { toastError } = useToast();
-  const { permissionState, unsupportedReason, requestPermission, registerToken, subscribed, checking } = usePushNotifications();
+  const push = usePushNotifications();
+  const { unsupportedReason, requestPermission, registerToken } = push;
   const setRemindersPref = useNotificationPrefsStore((s) => s.prefs.setReminders);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
 
@@ -49,21 +50,7 @@ export default function DetailReminderPicker({
     loadPrefs().catch((err) => console.warn('Could not load notification preferences', err));
   }, [loadPrefs]);
 
-  const permission: ReminderPermission =
-    permissionState === 'unsupported'
-      ? unsupportedReason === 'ios-needs-install'
-        ? 'ios-needs-install'
-        : 'unsupported'
-      : permissionState;
-  // While the subscription is unknown, `subscribed` is false and would flash a false "not-subscribed" problem.
-  const problem = checking
-    ? null
-    : reminderDeliveryProblem({
-        hasReminder: myReminder != null,
-        permission,
-        setRemindersPref,
-        pushSubscribed: subscribed,
-      });
+  const problem = reminderDeliveryState(push, myReminder != null, setRemindersPref);
 
   // Ask only from this button, after the user set a reminder; never on mount.
   const turnOn = async () => {
