@@ -56,6 +56,16 @@ describe('PaymentHandlesSection', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
+  it('shows the normalized stored value after a successful save', async () => {
+    const { rerender } = render(<PaymentHandlesSection />);
+    await userEvent.type(screen.getByLabelText('Venmo username'), '@sam');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    storeUser = { id: 'u1', venmoHandle: 'sam' };
+    rerender(<PaymentHandlesSection />);
+    expect(screen.getByLabelText('Venmo username')).toHaveValue('sam');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
   it('saves the refreshed handle, not the old one, when another field is edited', async () => {
     storeUser = { id: 'u1', venmoHandle: 'old' };
     const { rerender } = render(<PaymentHandlesSection />);
