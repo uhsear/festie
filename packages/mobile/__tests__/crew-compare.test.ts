@@ -19,12 +19,29 @@ describe('crew compare source guards', () => {
     expect(src).toContain('compareRowHeight(useWindowDimensions().fontScale)');
     expect(src).not.toMatch(/height: ROW_H,/);
   });
-  it.each([1, 1.4])('a row fits three name lines plus the time, picked and stage lines at font scale %f', (scale) => {
+  it('the pinned cell sets the row height and the grid half follows the measured value', () => {
     const src = read('app/crew-compare.tsx');
-    expect(src).toContain('return Math.ceil(ROW_H * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));');
-    const rowH = Number(src.match(/const ROW_H = (\d+);/)?.[1]);
-    const line = (role: 'label' | 'caption') => Math.round(typeRoles[role].size * typeRoles[role].lineHeight) * scale;
-    expect(Math.ceil(rowH * scale)).toBeGreaterThanOrEqual(3 * line('label') + 3 * line('caption') + 3 * 2);
+    expect(src).toContain('{ width: rowHeaderW, minHeight: rowHeight },');
+    expect(src).not.toMatch(/\bheight: rowHeight\b/);
+    expect(src).toContain('onLayout={(e) => measureRow(set.id, e.nativeEvent.layout.height)}');
+    expect(src).toContain('styles.gridRowHeight, { height: heights[set.id] ?? rowHeight }]');
+    expect(src).toContain('styles.addCell, { width: cellW, height: heights[set.id] ?? rowHeight }]');
+  });
+  const line = (role: 'label' | 'caption') => Math.round(typeRoles[role].size * typeRoles[role].lineHeight);
+  const constant = (name: string) => Number(read('app/crew-compare.tsx').match(new RegExp(`const ${name} = (\\d+);`))?.[1]);
+  it.each([1, 1.4])('a row fits one name line plus the time, picked and stage lines at font scale %f', (scale) => {
+    expect(read('app/crew-compare.tsx')).toContain('return Math.ceil(ROW_H * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));');
+    // three 2 dp gaps, 6 dp above and below, the 1 dp hairline
+    expect(Math.ceil(constant('ROW_H') * scale)).toBeGreaterThanOrEqual((line('label') + 3 * line('caption')) * scale + 6 + 12 + 1);
+  });
+  it.each([1, 1.4])('a wide row fits two name lines plus the time and picked lines at font scale %f', (scale) => {
+    // two 2 dp gaps, 2 dp above and below, the 1 dp hairline
+    expect(Math.ceil(constant('WIDE_ROW_H') * scale)).toBeGreaterThanOrEqual(2 * (line('label') + line('caption')) * scale + 4 + 4 + 1);
+  });
+  it('widens the set column only from 600 dp and only when every member still fits', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toContain('const twoPane = width >= 600;');
+    expect(src).toContain('twoPane && width - 2 * t.spacing[4] - columns.length * minCellW >= wideHeaderW');
   });
   it('every pull-to-refresh spinner has a themed background', () => {
     const files = ['crew-compare', 'admin/analytics', 'admin/audit', 'admin/crews', 'admin/index',
