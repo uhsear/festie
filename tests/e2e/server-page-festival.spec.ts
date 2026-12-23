@@ -69,10 +69,8 @@ for (const scheme of ['dark', 'light'] as const) {
         const columns = await page.locator('.fp-days').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
         expect(columns).toBeGreaterThanOrEqual(2);
         await expect(page.locator('.fp-full > summary')).toBeHidden();
-        await expect(page.locator('.fp-set').first()).toBeVisible();
-      } else {
-        await expect(page.locator('.fp-set').first()).toBeVisible();
       }
+      await expect(page.locator('.fp-set').first()).toBeVisible();
 
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
