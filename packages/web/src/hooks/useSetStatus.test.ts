@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import { renderHook, act } from '@testing-library/react';
-import { getSetStatus, useNow } from './useSetStatus';
-import type { FestivalSet, FestivalDay } from '@festie/shared/types';
+import { getSetStatus, useNow, useSetStatus } from './useSetStatus';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalStore';
+import type { Festival, FestivalSet, FestivalDay } from '@festie/shared/types';
 
 function makeSet(overrides: Partial<FestivalSet> = {}): FestivalSet {
   return makeFestivalSet(overrides);
@@ -295,6 +296,60 @@ describe('getSetStatus', () => {
       expect(result.status).toBe('live');
       expect(result.progress).toBeCloseTo(0.5, 1);
     });
+  });
+});
+
+describe('useSetStatus', () => {
+  const before = useFestivalDataStore.getState();
+  afterEach(() => {
+    useFestivalDataStore.setState({ days: before.days, currentFestival: before.currentFestival });
+    vi.useRealTimers();
+  });
+
+  function countRenders(startTime: string, endTime: string, now: string) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(now));
+    useFestivalDataStore.setState({
+      days: [makeDay()],
+      currentFestival: { id: 'fest-1', timeZone: 'UTC' } as unknown as Festival,
+    });
+    const set = makeSet({ dayIndex: 0, startTime, endTime });
+    let renders = 0;
+    const { result, unmount } = renderHook(() => {
+      renders += 1;
+      return useSetStatus(set);
+    });
+    const atMount = renders;
+    const minute = () => act(() => void vi.advanceTimersByTime(60_000));
+    return { result, unmount, minute, ticks: () => renders - atMount };
+  }
+
+  it('does not render a "later" card on a minute tick', () => {
+    const { result, unmount, minute, ticks } = countRenders('22:00', '23:00', '2026-06-15T12:00:00Z');
+    expect(result.current.status).toBe('later');
+    for (let i = 0; i < 10; i++) minute();
+    expect(ticks()).toBe(0);
+    unmount();
+  });
+
+  it('renders a "soon" card on each minute tick, with the new countdown', () => {
+    const { result, unmount, minute, ticks } = countRenders('14:00', '15:00', '2026-06-15T13:40:00Z');
+    expect(result.current).toMatchObject({ status: 'soon', label: 'In 20m' });
+    minute();
+    expect(result.current.label).toBe('In 19m');
+    minute();
+    expect(result.current.label).toBe('In 18m');
+    expect(ticks()).toBe(2);
+    unmount();
+  });
+
+  it('wakes a "later" card when its status changes', () => {
+    const { result, unmount, minute, ticks } = countRenders('14:01', '15:00', '2026-06-15T12:00:00Z');
+    expect(result.current.status).toBe('later');
+    minute();
+    expect(result.current).toMatchObject({ status: 'upcoming', label: 'In 2h' });
+    expect(ticks()).toBe(1);
+    unmount();
   });
 });
 

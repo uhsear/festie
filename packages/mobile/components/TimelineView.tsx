@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   FlatList,
-  AppState,
   useWindowDimensions,
   type ListRenderItem,
   type ScrollViewInstance,
@@ -31,6 +30,7 @@ import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
+import { useNow } from '../hooks/useNow';
 import { useNowIndicator, type TimeBounds } from '../hooks/useNowIndicator';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useQuickPick } from '../hooks/useQuickPick';
@@ -413,22 +413,9 @@ export default function TimelineView({
   }, [timedSets, getOtherPicks]);
 
   // --- Live mode ----------------------------------------------------------
-  // 60s device-clock tick drives the "up next" countdown + the auto-scroll.
+  // The shared clock drives the "up next" countdown + the auto-scroll, on the same tick as the NOW line.
   // Offline-native: only cached sets + the local clock, never the network.
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 60_000);
-    // iOS suspends JS timers while backgrounded, so the tick stops and the
-    // countdown/auto-scroll go stale. Snap to the real clock the moment the app
-    // returns to the foreground, alongside the interval.
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setNowMs(Date.now());
-    });
-    return () => {
-      clearInterval(id);
-      sub.remove();
-    };
-  }, []);
+  const nowMs = useNow();
 
   // Next picked set across all days, via the SHARED selectNowNext (TZ-safe,
   // post-midnight rollover), the same selector web's timeline uses.

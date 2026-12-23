@@ -87,6 +87,17 @@ describe('useNow shared clock', () => {
     expect(getNow()).toBe(start + 30_000);
   });
 
+  it('refreshes the shared now value when a timer starts, so a new cadence never reads a stale tick', () => {
+    const start = new Date(2026, 5, 15, 12, 0, 0).getTime();
+    vi.setSystemTime(start);
+    subscribeInterval(60_000, vi.fn());
+
+    vi.advanceTimersByTime(59_000);
+    subscribeInterval(30_000, vi.fn());
+
+    expect(getNow()).toBe(start + 59_000);
+  });
+
   it('re-creates a bucket if all subscribers left and a new one arrives later', () => {
     const setIntervalSpy = vi.spyOn(global, 'setInterval');
     const unsubscribe = subscribeInterval(60_000, vi.fn());

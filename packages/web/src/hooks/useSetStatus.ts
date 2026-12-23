@@ -1,13 +1,12 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { FestivalSet } from '@festie/shared/types';
-import { getSetStatus, resolveFestivalTimeZone } from '@festie/shared/utils';
+import { parseStatusKey, resolveFestivalTimeZone, statusKey, type CardSetStatus } from '@festie/shared/utils';
 import { useFestivalStore, useFestivalDataStore } from '@festie/shared/stores/festivalStore';
 
 // Status logic now lives in @festie/shared/utils as the single source of truth
 // shared with mobile. Re-exported here so existing web imports keep working.
 export { getSetStatus } from '@festie/shared/utils';
 export type { SetStatus, SetStatusResult } from '@festie/shared/utils';
-import type { SetStatusResult } from '@festie/shared/utils';
 import { startVisibleInterval } from './useVisibleInterval';
 
 // ── Shared 60s clock ────────────────────────────────────────────────────────
@@ -57,25 +56,17 @@ export function useNow(): number {
 
 /**
  * Hook that computes set status relative to current time.
- * Updates on a shared 60-second clock (see useNow).
- * Memoized to avoid recomputing on every render.
+ * Follows the shared 60-second clock (see useNow) but re-renders only when the
+ * status a card would show changes (see the shared statusKey).
  */
-export function useSetStatus(set: FestivalSet): SetStatusResult;
-export function useSetStatus(sets: FestivalSet[]): SetStatusResult[];
-export function useSetStatus(sets: FestivalSet | FestivalSet[]): SetStatusResult | SetStatusResult[] {
-  const nowMs = useNow();
+export function useSetStatus(set: FestivalSet): CardSetStatus {
   const days = useFestivalStore((s) => s.days);
+  const festival = useFestivalDataStore((s) => s.currentFestival);
   // Validate through the shared resolver so a garbage IANA id can never reach
   // Intl and crash the SetCard/timeline render (undefined → device-local frame).
   const timeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
-  const isSingleSet = !Array.isArray(sets);
-  const setsArray = useMemo(() => (isSingleSet ? [sets] : sets), [isSingleSet, sets]);
 
-  // Memoize the computation
-  const results = useMemo(() => {
-    const now = new Date(nowMs);
-    return setsArray.map((set) => getSetStatus(set, now, days, timeZone));
-  }, [setsArray, nowMs, days, timeZone]);
-
-  return isSingleSet ? results[0]! : results;
+  const getKey = () => statusKey(set, _now, days, timeZone, festival);
+  const key = useSyncExternalStore(subscribe, getKey, getKey);
+  return useMemo(() => parseStatusKey(key), [key]);
 }

@@ -36,6 +36,8 @@ let _appStateRefCount = 0;
 
 function createBucket(intervalMs: number): IntervalBucket {
   const listeners = new Set<() => void>();
+  // The last tick can be a slower bucket's, up to a minute ago.
+  _now = Date.now();
   const timer = setInterval(() => {
     _now = Date.now();
     for (const listener of listeners) listener();
