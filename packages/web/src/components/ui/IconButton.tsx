@@ -6,10 +6,8 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   icon: ReactNode;
   /** Required — maps to aria-label. Falls back to title for tooltip. */
   label: string;
-  /** default: muted → primary on hover; danger: muted → coral on hover; ghost: same as default, slightly lighter baseline. */
-  variant?: 'default' | 'ghost' | 'danger';
-  /** md = 44×44 (WCAG 2.5.5 AAA); sm = 44×44 (WCAG AA minimum). Both render the same target. */
-  size?: 'sm' | 'md';
+  /** default: muted → primary on hover; danger: muted → coral on hover. */
+  variant?: 'default' | 'danger';
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -23,7 +21,6 @@ function IconButton({
   icon,
   label,
   variant = 'default',
-  size: _size,
   className,
   type = 'button',
   ref,

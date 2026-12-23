@@ -170,14 +170,6 @@ export function haversineMeters(a: Coord | null | undefined, b: Coord | null | u
   return haversineDistance(a, b);
 }
 
-/**
- * Initial bearing a→b in degrees CW from true north [0, 360) — alias of
- * `bearing` for the pursuit API. NaN for invalid coords.
- */
-export function initialBearingDeg(a: Coord | null | undefined, b: Coord | null | undefined): number {
-  return bearing(a, b);
-}
-
 /** The Ionicons "navigate" glyph points NE: subtract this from a bearing so a due-north target points straight up. */
 export const NAVIGATE_GLYPH_OFFSET_DEG = 45;
 

@@ -35,7 +35,6 @@ export const colorsDaylight = {
     // Every Daylight accent fill is dark, so ink on a fill is white (web: --text-on-light-accent).
     onLightAccent: '#ffffff',
     onDark: '#000000',
-    onPoster: '#ffffff',
     danger: '#a3001f',
     disabled: '#5f5f74',
     placeholder: '#5a5a70',
@@ -70,7 +69,6 @@ export const colorsDaylight = {
   },
   hover: {
     aqua: '#004a41',
-    coral: '#8f0023',
     coralStrong: '#8a0019',
   },
   tint: {
@@ -141,14 +139,6 @@ export const colorsDaylight = {
   spotify: {
     brand: '#1DB954',
   },
-  cookieBanner: {
-    textLight: '#1f2937',
-  },
-  wrapPoster: {
-    bg1: '#0a0a1a',
-    bg2: '#1a0a2e',
-    bg3: '#0a1a2e',
-  },
   // On a light ground a coloured glow vanishes; state is a crisp 2px ring.
   glow: {
     coral: `0 0 0 2px rgba(${CORAL}, 0.45)`,
@@ -197,6 +187,5 @@ export const colorsDaylight = {
   },
   rgb: {
     coral: CORAL,
-    spotify: '29, 185, 84',
   },
 } as const satisfies { [K in keyof Colors]: Colors[K] extends string ? string : { [P in keyof Colors[K]]: string } };

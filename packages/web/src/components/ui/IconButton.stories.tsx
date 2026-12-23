@@ -9,11 +9,7 @@ const meta = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['default', 'ghost', 'danger'],
-    },
-    size: {
-      control: 'select',
-      options: ['sm', 'md'],
+      options: ['default', 'danger'],
     },
     disabled: { control: 'boolean' },
     label: { control: 'text' },
@@ -42,37 +38,11 @@ export const DefaultVariant: Story = {
   },
 };
 
-export const Ghost: Story = {
-  args: {
-    icon: <MoreVertical className="w-5 h-5" />,
-    label: 'More options',
-    variant: 'ghost',
-  },
-};
-
 export const Danger: Story = {
   args: {
     icon: <Trash2 className="w-5 h-5" />,
     label: 'Delete',
     variant: 'danger',
-  },
-};
-
-// -- Sizes --
-
-export const SmallSize: Story = {
-  args: {
-    icon: <X className="w-4 h-4" />,
-    label: 'Close',
-    size: 'sm',
-  },
-};
-
-export const MediumSize: Story = {
-  args: {
-    icon: <X className="w-5 h-5" />,
-    label: 'Close',
-    size: 'md',
   },
 };
 
@@ -96,7 +66,6 @@ export const AllVariants: Story = {
   render: () => (
     <div className="flex items-center gap-3">
       <IconButton icon={<Settings className="w-5 h-5" />} label="Settings" variant="default" />
-      <IconButton icon={<MoreVertical className="w-5 h-5" />} label="More" variant="ghost" />
       <IconButton icon={<Trash2 className="w-5 h-5" />} label="Delete" variant="danger" />
     </div>
   ),
