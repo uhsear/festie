@@ -183,8 +183,10 @@ export default function TimelineScreen() {
   const { getMyPick, getOtherPicks, savePick } = usePicks();
   const clearPick = usePickClear(undoNotifier);
   const clearInterest = useInterestClear(undoNotifier);
-  const lineupNowMs = useNow(60_000);
-  const announced = useAnnouncedLineup(lineupNowMs);
+  // useNow ticks, so the "today" dot follows the festival's own day (06:00
+  // cutoff, festival zone) rather than the device calendar.
+  const nowMs = useNow(60_000);
+  const announced = useAnnouncedLineup(nowMs);
   // Acts with no set yet render as the same set card, without stage or time, in a last group.
   const entryCards = useUnscheduledCards(announced);
   const myMarks = useMyInterests();
@@ -203,9 +205,6 @@ export default function TimelineScreen() {
   const { shown: showScrollTop, onScroll: handleCardsScroll, hide: hideScrollTop } = useScrollTopReveal();
   // Sets that ended earlier today fold into one row; collapsed by default.
   const [earlierOpen, setEarlierOpen] = useState(false);
-  // useNow ticks, so the "today" dot follows the festival's own day (06:00
-  // cutoff, festival zone) rather than the device calendar.
-  const nowMs = useNow();
 
   // The swap button opens the festival picker over the loaded lineup instead of
   // clearing it, so a failed or cancelled switch (or no signal) loses nothing.
@@ -383,7 +382,7 @@ export default function TimelineScreen() {
     // getFilteredSets is recreated when day/stage/My picks/search/sets change.
     [getFilteredSets, currentFestival?.b2bSeparator, festivalDays, nowMs, festivalTimeZone],
   );
-  // The 30 s tick rebuilds both lists but they usually hold the same sets: keep the old arrays then, so
+  // The 60 s tick rebuilds both lists but they usually hold the same sets: keep the old arrays then, so
   // everything below (rows, clashes, the list itself) sees no change.
   const earlierSets = useStableValue(split.earlier, reuseItems);
   const restSets = useStableValue(split.rest, reuseItems);
