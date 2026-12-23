@@ -13,12 +13,22 @@ describe('Now & Next lead object (DP-37)', () => {
     expect(src).toContain('COPY.nowNext.comingUp');
     expect(src).toContain('festivalStartCopy(startsAt, startsAtTimed, nowMs, timeZone)');
   });
-  it('counts down before the festival and shows a Wrap thumbnail after it', () => {
+  it('counts down before the festival and shows a card with the Wrap icon after it, not a thumbnail', () => {
     expect(src).toContain("typeStyle('display-lg', undefined, { tabular: true })");
-    expect(src).toContain('<WrapThumb festivalName={festivalName} />');
+    expect(src).toContain('icon={CONCEPT_IONICON.wrap}');
+    expect(src).not.toMatch(/WrapThumb|wrapThumb|festivalTint/);
   });
   it('never prints the festival name inside the hero', () => {
-    expect(src).not.toMatch(/<Text[^>]*>\s*\{festivalName\}/);
+    expect(src).not.toContain('festivalName');
+  });
+  it('drops the Now heading after the festival and makes the wrap title the header', () => {
+    expect(src).toMatch(/\{phase === 'after' \? null : \(\s*<View style=\{s\.headingRow\}>/);
+    expect(src).toMatch(/<Quiet\s+heading\s+icon=\{CONCEPT_IONICON\.wrap\}\s+title="That's a wrap"/);
+    expect(src).toContain("accessibilityRole={heading ? 'header' : undefined}");
+  });
+  it('fills one button after the festival: Wrap, plus Settle up only while money is owed', () => {
+    expect(src).toContain('<Button label={COPY.wrap.open} onPress={onWrap} />');
+    expect(src).toContain("variant={unsettled ? 'primary' : 'secondary'}");
   });
 });
 
