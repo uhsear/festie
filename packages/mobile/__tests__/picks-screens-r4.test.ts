@@ -28,4 +28,15 @@ describe('design sweep r4 picks screens', () => {
     expect(read('components/picks/PicksCalendarButton.tsx')).toContain('if (noPicks) return null;');
     expect(read('components/picks/PicksHeader.tsx')).toContain('{noPicks ? null : (');
   });
+
+  it('hides the whole header row with no picks and offers the scanner in the empty state', () => {
+    expect(read('components/picks/PicksHeader.tsx')).toMatch(/\{noPicks \? null : \(\s+<View style=\{\[styles\.headerActions/);
+    expect(read('app/(tabs)/picks.tsx')).toContain("router.push({ pathname: '/plan-share', params: { tab: 'scan' } })");
+  });
+
+  it('sends an ended festival with no picks to the Crew Wrap, not to picking', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src).toContain("params: { festival: wrapFestivalId, tab: 'crew' }");
+    expect(src).toContain('stats.total === 0 && readOnly');
+  });
 });

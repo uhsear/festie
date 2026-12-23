@@ -188,6 +188,7 @@ function PicksScreen() {
   const days = useMemo(() => getDays(), [getDays]);
   const conflictIds = plan.clashIds;
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
+  const crewFestivalId = useCrewStore((s) => s.activeCrew?.festivalId);
   const festivalTimeZone = resolveFestivalTimeZone(currentFestival);
   const separator = currentFestival?.b2bSeparator;
   // My day replaces the day/priority grouping; a plan list replaces the whole plan.
@@ -589,7 +590,7 @@ function PicksScreen() {
       noPicks={noPicks}
     />;
 
-  // One share hub (link, QR, scan, text). Open even with no picks so Scan QR is reachable.
+  // One share hub (link, QR, scan, text). The header hides it with no picks; the empty state offers the scanner.
   // The share link is a server page, so a guest is asked to sign in first.
   const handleSharePicks = useCallback(() => {
     haptics.tap();
@@ -773,6 +774,10 @@ function PicksScreen() {
     />
   );
 
+  // The wrap is offered only for a crew at this festival.
+  const wrapFestivalId = currentFestival && crewFestivalId === currentFestival.id ? currentFestival.id : null;
+  const browseAction = { label: 'Browse the lineup', onPress: () => router.navigate('/(tabs)') };
+
   // Distinguish "you have no picks at all" from "your filter/search hid them" so
   // the empty state is honest and offers the right next action.
   const emptyComponent =
@@ -783,12 +788,30 @@ function PicksScreen() {
         message={`Nothing matches “${search.trim()}”.`}
         action={{ label: 'Clear filters', onPress: clearFilters }}
       />
+    ) : stats.total === 0 && readOnly ? (
+      <EmptyState
+        illustration="noPicks"
+        title="You had no picks here"
+        action={
+          wrapFestivalId
+            ? {
+                label: `See the ${COPY.wrap.crewName}`,
+                onPress: () => router.push({ pathname: '/wrap', params: { festival: wrapFestivalId, tab: 'crew' } }),
+              }
+            : browseAction
+        }
+      />
     ) : stats.total === 0 ? (
       <EmptyState
         ghostRow="picks"
         title="No picks yet"
-        message="Browse the lineup and tap the sets you want to see."
-        action={{ label: 'Browse the lineup', onPress: () => router.navigate('/(tabs)') }}
+        message="Tap the sets you want to see and they show up here."
+        action={browseAction}
+        secondaryAction={{
+          label: "Scan a friend's QR",
+          variant: 'ghost',
+          onPress: () => router.push({ pathname: '/plan-share', params: { tab: 'scan' } }),
+        }}
       />
     ) : (
       <EmptyState

@@ -267,7 +267,7 @@ env:
 - takeScreenshot: screenshots/17-compass
 - openLink: "festie://plan-share"
 - extendedWaitUntil:
-    visible: "Share offline"
+    visible: "Share"
     timeout: 30000
 - tapOn:
     id: "plan-share-tab-text"

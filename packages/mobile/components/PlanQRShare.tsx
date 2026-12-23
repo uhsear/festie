@@ -12,7 +12,8 @@ import {
   buildPlanQrUrl,
   MAX_ENCODED_LENGTH,
 } from '@festie/shared/utils';
-import { COPY, planBLine } from '@festie/shared/constants';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { planBLine, SET_SHEET_COPY } from '@festie/shared/constants';
 import { colors } from '@festie/shared/tokens';
 import type { CrewMeetingPoint, Priority } from '@festie/shared/types';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
@@ -33,9 +34,10 @@ import EmptyState from './EmptyState';
  * (PlanQRScan) to import the plan onto their own device with NO internet on
  * either phone.
  */
-export default function PlanQRShare() {
+export default function PlanQRShare({ onScan }: { onScan: () => void }) {
   const styles = useStyles();
   const bottomPad = useListBottomInset();
+  const readOnly = useFestivalReadOnly();
 
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   // A guest's picks live outside currentProfile, so read the viewer's picks through the selector.
@@ -102,9 +104,10 @@ export default function PlanQRShare() {
     return (
       <EmptyState
         icon="qr-code-outline"
-        title="No picks to share yet"
-        message="Add a few picks, then come back to share them."
-        action={{ label: 'Browse lineup', onPress: () => router.navigate('/(tabs)') }}
+        title={readOnly ? 'No picks to share' : 'No picks to share yet'}
+        message={readOnly ? SET_SHEET_COPY.picksClosed : 'Add a few picks, then come back to share them.'}
+        action={{ label: "Scan a friend's QR", onPress: onScan }}
+        secondaryAction={readOnly ? undefined : { label: 'Browse the lineup', onPress: () => router.navigate('/(tabs)') }}
       />
     );
   }
@@ -134,11 +137,7 @@ export default function PlanQRShare() {
         />
       </View>
 
-      <Text style={styles.instructions}>Point any phone camera here to open these picks in a browser.</Text>
-      <Text style={styles.instructions}>
-        Friends with Festie can scan it in {COPY.picks.share} › Scan QR, then choose which picks to add. Works offline —
-        nothing is sent over the internet. It's a snapshot, not a live link.
-      </Text>
+      <Text style={styles.instructions}>Any phone camera can open this. No signal? Scan it in Festie.</Text>
     </ScrollView>
   );
 }

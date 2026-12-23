@@ -236,7 +236,7 @@ env:
     timeout: 6000
 - takeScreenshot: 17-compass
 - openLink: "festie://plan-share"
-- assertVisible: "Share offline"
+- assertVisible: "Share"
 - tapOn:
     id: "plan-share-tab-text"
 - assertVisible:

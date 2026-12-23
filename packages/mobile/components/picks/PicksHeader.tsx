@@ -56,9 +56,9 @@ export default function PicksHeader({
 <View>
   {refreshErrorBanner}
   {!user ? <GuestPicksBanner pickCount={pickCount} /> : null}
+  {noPicks ? null : (
   <View style={[styles.headerActions, largeText && styles.headerActionsLarge]}>
     {calendarButton}
-    {noPicks ? null : (
     <AppPressable
       style={[styles.calendarButton, largeText && styles.calendarButtonLarge]}
       onPress={() => router.push('/picks-image')}
@@ -70,7 +70,6 @@ export default function PicksHeader({
         {COPY.picks.saveImage}
       </Text>
     </AppPressable>
-    )}
     <AppPressable
       style={[styles.calendarButton, largeText && styles.calendarButtonLarge, !currentFestival && styles.calendarButtonDisabled]}
       onPress={handleSharePicks}
@@ -86,6 +85,7 @@ export default function PicksHeader({
       </Text>
     </AppPressable>
   </View>
+  )}
   {summaryRow}
   {controlsRow}
   {orderRow}

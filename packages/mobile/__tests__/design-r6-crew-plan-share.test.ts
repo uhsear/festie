@@ -44,12 +44,20 @@ describe('design sweep r6: crew plan card and plan sharing', () => {
     expect(src).toContain('<LoadingState');
     expect(src).toContain('label="Share link"');
     expect(src).toContain('label="Copy link"');
-    expect(src).toContain('label="Open link"');
+    expect(src).not.toContain('label="Open link"');
   });
 
-  it('share copy says picks, and the offline entry is titled Share offline', () => {
+  it('share copy says picks, and the share screen keeps one title on every tab', () => {
     expect(read('components/PlanQRShare.tsx')).toContain('No picks to share yet');
     expect(read('components/PlanQRShare.tsx')).not.toContain('No plan to share yet');
-    expect(read('app/plan-share.tsx')).toContain("tab === 'link' ? COPY.picks.share : COPY.picks.shareOffline");
+    expect(read('app/plan-share.tsx')).toContain("title: 'Share',");
+    expect(read('app/plan-share.tsx')).not.toMatch(/title: tab/);
+    expect(read('components/PlanQRShare.tsx')).not.toContain('Works with no signal');
+  });
+
+  it('a read-only festival says picks are closed instead of asking for more', () => {
+    expect(read('components/PlanQRShare.tsx')).toContain('SET_SHEET_COPY.picksClosed');
+    expect(read('components/PlanLinkPanel.tsx')).toContain('SET_SHEET_COPY.picksClosed');
+    expect(read('components/SmsHandoff.tsx')).toContain("'This festival has ended.'");
   });
 });
