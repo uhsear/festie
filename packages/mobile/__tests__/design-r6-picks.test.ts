@@ -62,4 +62,41 @@ describe('design sweep r6: mobile picks (source-level guards)', () => {
     expect(menu).toContain('accessibilityLabel={COPY.picks.share}');
     expect(menu).toContain("'Sign in to share a link or QR'");
   });
+
+  it('a read-only clash link selects Clashes, clears the search and returns to the top', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    const select = src.slice(src.indexOf('const selectClashFilter'), src.indexOf("if (show !== 'clashes'"));
+    expect(select).toContain('setPlanList(null);');
+    expect(select).toContain("if (effectiveFilter !== 'clashes') toggleFilter('clashes');");
+    expect(select).toContain("setSearch('');");
+    expect(select).toContain('setSearchOpen(false);');
+    const branch = src.slice(src.indexOf('if (readOnly) {'), src.indexOf('offset: clashY'));
+    expect(branch).toContain('selectClashFilter()');
+    expect(branch).toContain('scrollToOffset({ offset: 0, animated: !reduceMotion })');
+  });
+
+  it('My day leads the chips, toggles back to the grouping, and All leaves it', () => {
+    const row = read('components/picks/PicksSummaryRow.tsx');
+    expect(row).toContain('const myDayActive = myDayMode && !activePlanList;');
+    expect(row).toContain('accessibilityState={{ selected: myDayActive }}');
+    expect(row.indexOf('COPY.myDay.name')).toBeLessThan(row.indexOf('label="All"'));
+    expect(row).toContain("active={effectiveFilter === 'all' && !activePlanList && !myDayMode}");
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src).toContain("setGroupModeHaptic(myDayMode && !activePlanList ? groupMode : 'myday')");
+    expect(src).toContain("if (next === 'all') setMyDayMode(false);");
+  });
+
+  it('the options fold starts closed and its icon reports expanded and active', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src).toContain('const [optionsOpen, setOptionsOpen] = useState(false);');
+    expect(src).toContain("optionsActive={search.length > 0 || groupMode !== 'day' || order !== 'openers'}");
+    const header = read('components/picks/PicksHeader.tsx');
+    expect(header).toContain('const optionsTinted = optionsOpen || optionsActive;');
+    expect(header).toContain('accessibilityState={{ expanded: optionsOpen }}');
+    expect(header).toContain("list options${optionsActive ? ', active' : ''}");
+  });
+
+  it('the stacked large-text group control is not a pill', () => {
+    expect(read('components/picks/styles.ts')).toMatch(/segmentLarge: \{[^}]*borderRadius: t\.radii\.default/);
+  });
 });

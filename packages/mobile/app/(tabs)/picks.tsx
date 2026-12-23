@@ -181,6 +181,9 @@ function PicksScreen() {
   const [clashY, setClashY] = useState<number | null>(null);
   const selectClashFilter = useEffectEvent(() => {
     setPlanList(null);
+    // A kept search would hide clashing sets, behind a field the closed fold does not show.
+    setSearch('');
+    setSearchOpen(false);
     if (effectiveFilter !== 'clashes') toggleFilter('clashes');
   });
   useEffect(() => {
@@ -189,6 +192,8 @@ function PicksScreen() {
     if (readOnly) {
       // A frame later: a state change does not belong in the effect body.
       requestAnimationFrame(() => selectClashFilter());
+      // The tab stays mounted, and an old offset would land past the shorter list.
+      listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     } else {
       listRef.current?.scrollToOffset({ offset: clashY, animated: !reduceMotion });
     }

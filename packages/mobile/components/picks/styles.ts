@@ -168,6 +168,8 @@ export const useStyles = makeStyles((t) => ({
   // Large text: the two modes stack, so "By priority" keeps one line.
   segmentLarge: {
     flexDirection: 'column',
+    // A pill this tall curves in past the stacked buttons.
+    borderRadius: t.radii.default,
   },
   segmentBtnLarge: {
     flex: 0,
