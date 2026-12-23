@@ -107,8 +107,10 @@ interface TimelineScrollOptions {
   scrollRef: RefObject<ScrollViewInstance | null>;
   controlsH: number;
   viewportH: number;
-  /** False while there is no timeline, or while the person works in the controls. */
+  /** False while there is no timeline, or while search is open. */
   autoScroll: boolean;
+  /** True once the person opens the filter panel. A panel that a saved filter holds open does not count. */
+  filtersOpenedByHand: boolean;
 }
 
 /** Where NOW sits on the page, the jump to it, and the automatic jump on each clock tick. */
@@ -120,6 +122,7 @@ export function useTimelineScroll({
   controlsH,
   viewportH,
   autoScroll,
+  filtersOpenedByHand,
 }: TimelineScrollOptions) {
   const [stripH, setStripH] = useState(DOT_TARGET_H);
   const [rowsH, setRowsH] = useState<number | null>(null);
@@ -129,8 +132,8 @@ export function useTimelineScroll({
   const { nowIndicator, scrollToNow } = useNowIndicator(timeBounds, ROW_HEIGHT, scrollRef, gridOffset, dayDate, timeZone);
 
   const pageYRef = useRef(0);
-  // Never pull a reading user back: once they drag, auto-scroll stays off for the
-  // life of the page, and it only fires when the NOW line is off-screen.
+  // Never pull a reading user back: once they drag or open the filters, auto-scroll stays
+  // off for the life of the page, and it only fires when the NOW line is off-screen.
   const userScrolledRef = useRef(false);
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     pageYRef.current = e.nativeEvent.contentOffset.y;
@@ -140,6 +143,7 @@ export function useTimelineScroll({
   }, []);
 
   useEffect(() => {
+    if (filtersOpenedByHand) userScrolledRef.current = true;
     if (!autoScroll || nowIndicator === null || gridOffset === null || userScrolledRef.current) return;
     const id = requestAnimationFrame(() => {
       if (userScrolledRef.current || !timeBounds) return;
@@ -150,7 +154,7 @@ export function useTimelineScroll({
       scrollToNow();
     });
     return () => cancelAnimationFrame(id);
-  }, [autoScroll, nowIndicator, gridOffset, timeBounds, viewportH, stripH, scrollToNow]);
+  }, [autoScroll, filtersOpenedByHand, nowIndicator, gridOffset, timeBounds, viewportH, stripH, scrollToNow]);
 
   return { nowIndicator, scrollToNow, setStripH, setRowsH, onScroll, onScrollBeginDrag };
 }

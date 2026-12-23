@@ -59,10 +59,20 @@ describe('mobile timeline auto-scroll', () => {
     expect(timeline()).toContain('controlsH + rowsH');
     expect(read('../hooks/useNowIndicator.ts')).toContain('gridOffset + ');
   });
-  it('stops for good after a drag of the page and waits while search or filters are open', () => {
+  it('stops for good after a drag of the page and waits while search is open', () => {
     expect(timeline()).toContain('onScrollBeginDrag');
     expect(timeline()).not.toContain('userScrolledRef.current = false');
-    expect(page()).toContain('autoScroll: hasTimeline && !searchOpen && !filtersOpen');
+    expect(page()).toContain('autoScroll: hasTimeline && !searchOpen,');
+  });
+  it('stops for good when the person opens the filters, but not for a panel a saved filter holds open', () => {
+    // An active filter forces the panel open, so open with no active filter means a tap on the toggle.
+    expect(page()).toContain(
+      'filtersOpenedByHand: filtersOpen && !mineActive && !stageFilterActive && !genreFilterActive,',
+    );
+    // Latched before the gate, so the filter the person then picks does not start the jump again.
+    expect(timeline()).toMatch(
+      /if \(filtersOpenedByHand\) userScrolledRef\.current = true;\s*if \(!autoScroll \|\|[^\n]*userScrolledRef\.current\) return;/,
+    );
   });
 });
 

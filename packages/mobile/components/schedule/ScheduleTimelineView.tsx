@@ -86,7 +86,7 @@ export default function ScheduleTimelineView({
   const styles = useStyles();
   const [activePage, setActivePage] = useState(0);
   const carouselRef = useRef<FlatList<Stage>>(null);
-  const { searchOpen, filtersOpen } = controls.props;
+  const { searchOpen, filtersOpen, mineActive, stageFilterActive, genreFilterActive } = controls.props;
   const { nowIndicator, scrollToNow, setStripH, setRowsH, onScroll, onScrollBeginDrag } = useTimelineScroll({
     timeBounds,
     dayDate: days[selectedDay]?.date,
@@ -94,8 +94,10 @@ export default function ScheduleTimelineView({
     scrollRef: timelineScrollRef,
     controlsH: timelineControlsH,
     viewportH: timelineViewportH || height,
-    // Search and filters scroll the controls into view; a jump to now would take them away again.
-    autoScroll: hasTimeline && !searchOpen && !filtersOpen,
+    // Opening search or the filters scrolls the controls into view; a jump to now would take them away again.
+    autoScroll: hasTimeline && !searchOpen,
+    // An active filter forces the panel open, also one saved from an earlier launch.
+    filtersOpenedByHand: filtersOpen && !mineActive && !stageFilterActive && !genreFilterActive,
   });
   // The lineup can hold hundreds of acts; a swipe to the next stage must not render them again.
   const lineup = useMemo(() => <AnnouncedLineup model={announced} hPad={hPad} />, [announced, hPad]);
