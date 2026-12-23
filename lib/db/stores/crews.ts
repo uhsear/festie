@@ -8,6 +8,7 @@ import { createCrewPackingStore } from './crews-packing.js';
 import { createCrewRidesStore } from './crews-rides.js';
 import { createCrewStatusStore } from './crews-status.js';
 import { createCrewDaysStore } from './crews-days.js';
+import { notBlockedBy } from './moderation';
 
 const log = createLogger('db:crews');
 
@@ -517,7 +518,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
       return handedOver;
     },
 
-    async getCrewPickOverlap(festivalId: string, crewId: string) {
+    async getCrewPickOverlap(festivalId: string, crewId: string, viewerId?: string) {
       const result = await pool.query(
         `
         SELECT
@@ -534,8 +535,9 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
           fp.festival_id = $1
           AND cm.crew_id = $2
           AND fp.deleted_at IS NULL
+          ${viewerId ? `AND ${notBlockedBy('fp.user_id', '$3')}` : ''}
       `,
-        [festivalId, crewId],
+        viewerId ? [festivalId, crewId, viewerId] : [festivalId, crewId],
       );
       return result.rows;
     },

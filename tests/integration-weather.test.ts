@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, test } from 'node:test';
 import {
   assert,
@@ -134,6 +136,96 @@ describe('Integration — Weather', { concurrency: 1 }, () => {
       assert.ok(urls[0]?.includes('latitude=0&longitude=0'));
     } finally {
       globalThis.fetch = realFetch;
+    }
+  });
+
+  test('overlapping requests share one upstream fetch, and a failed one is retried', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const erin = await registerUser(server, 'weather-erin-' + Date.now());
+    const festivalId = 'weather-shared-' + Date.now();
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await seedFestival(pool, { id: festivalId, published: true, sets: [] });
+      await pool.query('UPDATE festivals SET latitude = 10, longitude = 10 WHERE id = $1', [festivalId]);
+    } finally {
+      await pool.end();
+    }
+
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    let upstreamDown = true;
+    globalThis.fetch = (async () => {
+      calls++;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (upstreamDown) throw new TypeError('fetch failed');
+      return new Response(JSON.stringify({ timezone: 'GMT' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+    const getTwice = () =>
+      Promise.all(
+        [1, 2].map(() => server.request.get('/api/v1/weather/' + festivalId).set('x-user-token', erin.token))
+      );
+    try {
+      const failed = await getTwice();
+      assert.deepEqual(failed.map((r) => r.status), [500, 500]);
+
+      upstreamDown = false;
+      calls = 0;
+      const ok = await getTwice();
+      assert.deepEqual(ok.map((r) => r.body.data?.available), [true, true]);
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  test('a stalled upstream body times out, and the next request fetches again', async () => {
+    const server = await startServer({ WEATHER_API_TIMEOUT_MS: 1000 });
+    servers.push(server);
+
+    const frank = await registerUser(server, 'weather-frank-' + Date.now());
+    const festivalId = 'weather-stalled-' + Date.now();
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await seedFestival(pool, { id: festivalId, published: true, sets: [] });
+      await pool.query('UPDATE festivals SET latitude = 20, longitude = 20 WHERE id = $1', [festivalId]);
+    } finally {
+      await pool.end();
+    }
+
+    // A real local upstream, so the real fetch decides how an abort during the body rejects.
+    let calls = 0;
+    const upstream = createServer((_req, res) => {
+      calls++;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      if (calls === 1) res.write('{"timezone":');
+      else res.end('{"timezone":"GMT"}');
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const { port } = upstream.address() as AddressInfo;
+
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = ((_input: any, init?: RequestInit) =>
+      realFetch(`http://127.0.0.1:${port}/`, init)) as typeof fetch;
+    const getWeather = () =>
+      server.request.get('/api/v1/weather/' + festivalId).set('x-user-token', frank.token).timeout(5000);
+    try {
+      const stalled = await getWeather().expect(200);
+      assert.deepEqual(stalled.body.data, { available: false, reason: 'Weather request timed out' });
+
+      const retried = await getWeather().expect(200);
+      assert.equal(retried.body.data.available, true);
+      assert.equal(calls, 2);
+    } finally {
+      globalThis.fetch = realFetch;
+      upstream.closeAllConnections();
+      upstream.close();
     }
   });
 

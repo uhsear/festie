@@ -26,6 +26,7 @@ import type { schemas } from '../schemas';
 import type { Profile } from './contracts';
 import type { PublicUser } from '../helpers';
 import type { createStores } from '../db/index';
+import type { createCrewNotifier } from '../notifications/crew-notify';
 
 export type { PublicUser };
 
@@ -72,7 +73,6 @@ export interface AppState {
   rateLimits: Map<string, RateLimitEntry>;
   routeRateLimits: Map<string, RateLimitEntry>;
   authRateLimits: Map<string, RateLimitEntry>;
-  adminAuthRateLimits: Map<string, RateLimitEntry>;
   loginIpRateLimits: Map<string, RateLimitEntry>;
   socketConnectRateLimits: Map<string, RateLimitEntry>;
   socketRateLimits: Map<string, RateLimitEntry>;
@@ -158,32 +158,6 @@ export interface AppContext {
   [key: string]: any;
 }
 
-/** Crew push notifier (lib/notifications/crew-notify.ts). Never throws into a route. */
-interface CrewNotify {
-  queue(item: { crewId: string; actorId: string | null; kind: 'member' | 'poll'; text: string }): void;
-  now(item: {
-    crewId: string;
-    actorId: string | null;
-    kind: 'meeting-point';
-    text: string;
-    key: string;
-    meetAt?: string | null;
-    userIds?: string[];
-  }): Promise<void>;
-  toUsers(item: {
-    crewId: string;
-    crewName?: string;
-    userIds: string[];
-    text: string;
-    kind: 'member' | 'poll';
-    type?: 'crew_update' | 'crew_nudge';
-    actorId?: string | null;
-    /** The recipient can no longer open the crew: link to the crew list and name no crew. */
-    gone?: boolean;
-  }): Promise<void>;
-  flushAll(): Promise<void>;
-}
-
 /** Poll closer (lib/poll-close.ts): shared by the manual end route and the expiry sweep. */
 interface PollCloser {
   announce(
@@ -200,7 +174,7 @@ interface PollCloser {
 export type RouteDeps = AppContext & {
   io: Server;
   emitter: SocketEmitter;
-  crewNotify?: CrewNotify;
+  crewNotify?: ReturnType<typeof createCrewNotifier>;
   pollCloser?: PollCloser;
 };
 

@@ -8,9 +8,8 @@ import type { z } from 'zod';
 
 import type { RouteDeps } from '../lib/types';
 import type { crewIdParams, sosClearSchema, sosLocationSchema, sosRaiseSchema, sosSeenSchema } from '../lib/schemas';
+import { SOS_RAISE_LIMIT, SOS_RAISE_MIN_GAP } from '../lib/rate-limiting.js';
 import {
-  SOS_RAISE_LIMIT,
-  SOS_RAISE_MIN_GAP,
   clearSosActive,
   listActiveSos,
   isSosActive,
@@ -18,7 +17,7 @@ import {
   updateSosPosition,
   listSosSeen,
   clearSosSeen,
-} from '../lib/rate-limiting.js';
+} from '../lib/sos-state.js';
 import { sanitizeString } from '../lib/helpers/sanitize.js';
 import { coarsePosition, createSosRaiser } from '../lib/sos-raise.js';
 

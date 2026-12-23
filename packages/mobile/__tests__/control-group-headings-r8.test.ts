@@ -35,6 +35,7 @@ describe('control group headings', () => {
     expect(read('components/CrewMyDays.tsx')).toContain('showHeading={false}');
     expect(read('components/schedule/ScheduleControls.tsx')).toContain('showHeading={false}');
     expect(read('app/caught.tsx')).toContain('showHeading={false}');
+    expect(read('app/set/[setId].tsx')).toContain('showHeading={false}');
   });
 
   it('picks-image retry uses the shared label', () => {

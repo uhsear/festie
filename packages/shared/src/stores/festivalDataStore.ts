@@ -1,5 +1,5 @@
 import { create, StateCreator } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, type PersistStorage } from 'zustand/middleware';
 import { api } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
 import { festivalArchivedError, onFestivalArchivedConflict } from '../services/festivalArchive';
@@ -276,7 +276,9 @@ function slimProfileForCache(p: Profile): Pick<Profile, 'id' | 'userId' | 'name'
  * or an applyProfilePatch socket push) can commit its own change to the SAME
  * currentProfile; a whole-object restore silently erased it. `prev` maps each
  * touched key to its pre-call value — `undefined` means the key did not exist, so
- * it is deleted on rollback. Restores nothing (only surfaces the error) if the
+ * it is deleted on rollback. `written` maps each key to the value the call wrote
+ * (`undefined` for a removal): a key that no longer holds it has a newer write, so
+ * it keeps that value. Restores nothing (only surfaces the error) if the
  * profile is gone at catch time (navigated away / logged out mid-flight).
  */
 function rollbackKeys<T>(
@@ -284,6 +286,7 @@ function rollbackKeys<T>(
   set: (partial: Partial<FestivalDataStore>) => void,
   field: 'picks' | 'notes' | 'reminders' | 'interests',
   prev: Record<string, T | undefined>,
+  written: Record<string, T | undefined>,
   message: string,
 ): void {
   const cur = get().currentProfile;
@@ -293,12 +296,17 @@ function rollbackKeys<T>(
   }
   const next: Record<string, T> = { ...((cur[field] as Record<string, T> | undefined) ?? {}) };
   for (const key of Object.keys(prev)) {
+    if (next[key] !== written[key]) continue;
     const value = prev[key];
     if (value === undefined) delete next[key];
     else next[key] = value;
   }
   set({ currentProfile: { ...cur, [field]: next } as Profile, error: message });
 }
+
+// The newest savePick per set that has not failed. Not read from pickSync, because selectFestival empties that
+// while a write is in flight.
+const newestPickWrite = new Map<string, PickSyncEntry>();
 
 let _lastSelectFestivalId: string | null = null;
 
@@ -381,6 +389,7 @@ async function writeInterest(
   }
   // Snapshot only the one key this call owns (see rollbackKeys).
   const prevMark = get().currentProfile?.interests?.[entryId];
+  let writtenMark: InterestMark | undefined;
   set({ error: null });
   try {
     const { currentProfile } = get();
@@ -388,6 +397,7 @@ async function writeInterest(
       throw new Error('No active profile -- select a festival first');
     }
     const { mark, body } = plan(currentProfile.interests?.[entryId]);
+    writtenMark = mark;
     const interests = { ...(currentProfile.interests ?? {}) };
     if (mark) interests[entryId] = mark;
     else delete interests[entryId];
@@ -395,7 +405,8 @@ async function writeInterest(
     set({ currentProfile: { ...currentProfile, interests } });
     await trackedPut(get, set, `/profiles/${currentProfile.id}`, body, `interest-${currentProfile.id}-${entryId}`);
   } catch (err) {
-    rollbackKeys(get, set, 'interests', { [entryId]: prevMark }, mapErrorToUserMessage(err, 'Failed to save your mark'));
+    const message = mapErrorToUserMessage(err, 'Failed to save your mark');
+    rollbackKeys(get, set, 'interests', { [entryId]: prevMark }, { [entryId]: writtenMark }, message);
     throw err;
   }
 }
@@ -470,12 +481,18 @@ async function trackedPut(
  * payload) kept while a write is unsynced. With offline writes still queued, the server profile is
  * pre-drain (stale), so a mid-drain reload (e.g. an AppState foreground return) must not clobber
  * them. The drain's socket event (profile:updated) re-syncs when it lands. A PUT still awaiting
- * its ack (savesInFlight) is the same case: this fetch may predate it.
+ * its ack (savesInFlight) is the same case: this fetch may predate it. So is a write acknowledged
+ * since the fetch started, when lastSavedAt is no longer `savedAtBefore`, its value just before the fetch.
  */
-function keepUnsyncedEdits(server: Profile | null, prev: FestivalDataStore): Profile | null {
-  const hasPendingWrites = useUIStore.getState().pendingSync > 0 || prev.savesInFlight > 0;
+function keepUnsyncedEdits(
+  server: Profile | null,
+  prev: FestivalDataStore,
+  savedAtBefore: number | null,
+): Profile | null {
+  const mayPredateWrite =
+    useUIStore.getState().pendingSync > 0 || prev.savesInFlight > 0 || prev.lastSavedAt !== savedAtBefore;
   const local = prev.currentProfile;
-  if (!hasPendingWrites || !server || local?.id !== server.id) return server;
+  if (!mayPredateWrite || !server || local?.id !== server.id) return server;
   return { ...server, picks: local.picks, notes: local.notes, reminders: local.reminders, interests: local.interests };
 }
 
@@ -625,6 +642,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       let profiles: Profile[] = [];
       let pickCounts: Record<string, number> | null = null;
       let profilesFetchFailed = false;
+      const savedAtBefore = get().lastSavedAt;
       const viewerId = useAuthStore.getState().user?.id;
       _lastSelectViewer = { festivalId, viewer: viewerId ?? 'guest' };
       if (useAuthStore.getState().user) {
@@ -660,7 +678,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const fetchedProfile = userId ? profiles.find((p) => p.userId === userId) || null : null;
       const prevState = get();
       const currentProfile =
-        keepUnsyncedEdits(fetchedProfile, prevState) ??
+        keepUnsyncedEdits(fetchedProfile, prevState, savedAtBefore) ??
         (profilesFetchFailed && prevState.currentProfile?.festivalId === festivalId ? prevState.currentProfile : null);
       // Offline-preserve: when the /profiles fetch failed (offline / session blip)
       // keep the in-memory or rehydrated crew profiles INSTEAD of an empty list —
@@ -749,11 +767,12 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   loadProfiles: async (festivalId: string) => {
     set({ isLoading: true, error: null });
     try {
+      const savedAtBefore = get().lastSavedAt;
       const { profiles, pickCounts } = await fetchProfiles(festivalId);
       const userId = useAuthStore.getState().user?.id;
       const serverProfile = userId ? profiles.find((p) => p.userId === userId) || null : null;
       const prevState = get();
-      const currentProfile = keepUnsyncedEdits(serverProfile, prevState);
+      const currentProfile = keepUnsyncedEdits(serverProfile, prevState, savedAtBefore);
       // One toast per reload: marks that turned from open to converted since the last read.
       if (prevState.currentProfile?.id === currentProfile?.id) {
         showConvertedToast(newlyConvertedCount(prevState.currentProfile?.interests, currentProfile?.interests));
@@ -900,6 +919,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         pickSync: { ...get().pickSync, [request.setId]: syncEntry },
       });
       started = true;
+      newestPickWrite.set(request.setId, syncEntry);
 
       const outcome = await trackedPut(
         get,
@@ -916,7 +936,12 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       // Roll back ONLY this set's pick against the LATEST state so the UI never
       // shows a pick as saved when the write failed, WITHOUT discarding a
       // concurrent sibling mutation that committed while this PUT was in flight.
-      rollbackKeys(get, set, 'picks', { [request.setId]: prevPriority }, message);
+      // A newer write owns the pick even when it set the same value again (must, clear, must).
+      const newest = newestPickWrite.get(request.setId);
+      const superseded = newest !== undefined && newest !== syncEntry;
+      if (!superseded) newestPickWrite.delete(request.setId);
+      const prev = superseded ? {} : { [request.setId]: prevPriority };
+      rollbackKeys(get, set, 'picks', prev, { [request.setId]: request.priority ?? undefined }, message);
       if (started) swapPickSync(get, set, request.setId, syncEntry, { ...syncEntry, state: 'failed' });
       throw err;
     }
@@ -994,7 +1019,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to save picks');
       // Roll back only the picks this call changed, against the latest state.
-      rollbackKeys(get, set, 'picks', prevValues, message);
+      const written = Object.fromEntries(Object.keys(prevValues).map((setId) => [setId, priority]));
+      rollbackKeys(get, set, 'picks', prevValues, written, message);
       throw err;
     }
   },
@@ -1036,7 +1062,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to save note');
       // Roll back only this set's note against the latest state.
-      rollbackKeys(get, set, 'notes', { [request.setId]: prevNote }, message);
+      rollbackKeys(get, set, 'notes', { [request.setId]: prevNote }, { [request.setId]: request.note }, message);
       throw err;
     }
   },
@@ -1082,7 +1108,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to save reminder');
       // Roll back only this set's reminder against the latest state.
-      rollbackKeys(get, set, 'reminders', { [request.setId]: prevReminder }, message);
+      const written = { [request.setId]: request.minutes ?? undefined };
+      rollbackKeys(get, set, 'reminders', { [request.setId]: prevReminder }, written, message);
       throw err;
     }
   },
@@ -1140,7 +1167,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       );
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to restore picks');
-      rollbackKeys(get, set, 'picks', rollback, message);
+      rollbackKeys(get, set, 'picks', rollback, prev, message);
       throw err;
     }
   },
@@ -1328,10 +1355,57 @@ function withoutGuestUnpicked(picks: Record<string, Record<string, Priority>>) {
   return out;
 }
 
+/**
+ * persist runs partialize and a full stringify on every set(), also for fields it does not store (error, pickSync,
+ * savesInFlight). This returns the previous result while each field in it still comes from the same source value.
+ * partialize may therefore read only fields that it also stores.
+ */
+function reuseUnchanged<S extends object, P extends object>(partialize: (state: S) => P): (state: S) => P {
+  let last: { state: S; out: P } | null = null;
+  return (state) => {
+    const prev = last;
+    if (prev && (Object.keys(prev.out) as (keyof S)[]).every((key) => state[key] === prev.state[key])) return prev.out;
+    last = { state, out: partialize(state) };
+    return last.out;
+  };
+}
+
+/** Skips the stringify and the write for the state object last written (see reuseUnchanged), or still being written. */
+function skipSameState<P>(base: PersistStorage<P> | undefined): PersistStorage<P> | undefined {
+  let last: { state: P; done: unknown } | null = null;
+  return (
+    base && {
+      getItem: (name) => {
+        last = null;
+        return base.getItem(name);
+      },
+      setItem: (name, value) => {
+        if (last?.state === value.state) return last.done;
+        // Dropped first, and again on a rejection, so the next set() retries a write that failed.
+        last = null;
+        const result = base.setItem(name, value);
+        const entry = { state: value.state, done: result };
+        last = entry;
+        // set() returns this value, so a sync storage must stay sync.
+        if (!(result instanceof Promise)) return result;
+        entry.done = result.catch((err: unknown) => {
+          if (last === entry) last = null;
+          throw err;
+        });
+        return entry.done;
+      },
+      removeItem: (name) => {
+        last = null;
+        return base.removeItem(name);
+      },
+    }
+  );
+}
+
 export const useFestivalDataStore = create<FestivalDataStore>()(
   persist(festivalDataStore, {
     name: 'festie-festival',
-    storage: createJSONStorage(() => getStorage()),
+    storage: skipSameState(createJSONStorage(() => getStorage())),
     // Persist the selected festival's schedule + the user's own profile so a
     // cold start with no signal (the festival condition) renders the cached
     // schedule and picks/reminders instantly; selectFestival revalidates when
@@ -1345,7 +1419,7 @@ export const useFestivalDataStore = create<FestivalDataStore>()(
     // festival's picks never bleed into another's views. Required Profile fields
     // not used by those views (notes/reminders/festivalId/updatedAt) are dropped
     // here and backfilled with empties on rehydrate to keep the type valid.
-    partialize: (state) => ({
+    partialize: reuseUnchanged((state: FestivalDataStore) => ({
       currentFestivalId: state.currentFestivalId,
       currentFestival: state.currentFestival,
       sets: state.sets,
@@ -1365,7 +1439,7 @@ export const useFestivalDataStore = create<FestivalDataStore>()(
       _cachedFestivalId: state._cachedFestivalId,
       guestPicks: state.guestPicks,
       guestInterests: state.guestInterests,
-    }),
+    })),
     // Hydration-vs-live-state guard: persist rehydrates ASYNCHRONOUSLY (the
     // AsyncStorage read), so a user can start selecting a festival BEFORE
     // hydration lands. The default merge ({...current, ...persisted}) would

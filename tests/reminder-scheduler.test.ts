@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it, mock } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createReminderScheduler } from '../lib/reminder-scheduler.js';
 
@@ -873,5 +873,60 @@ describe('reminder-scheduler: tick failure log level', () => {
     await scheduler.tick();
     assert.equal(error.mock.calls.length, 1);
     assert.equal(warn.mock.calls.length, 0);
+  });
+});
+
+describe('reminder-scheduler: a set that moves after its reminder fired', () => {
+  const at = (hhmm: string) => Date.parse(`2027-06-05T${hhmm}:00Z`);
+
+  // One user, one set with a 30 minute reminder, in UTC. Set lineup.startTime to move the set.
+  function setup(loggedReminders: any[] = []) {
+    const lineup = { startTime: '20:00' };
+    const queryFn = mock.fn(async (sql: string) => {
+      if (sql.includes('notification_log')) return { rows: loggedReminders };
+      if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date: '2027-06-05' }] };
+      if (sql.includes('festival_sets')) {
+        return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime: lineup.startTime }] };
+      }
+      if (sql.includes('festival_profiles')) return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 30 } }] };
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest', timeZone: 'UTC' }] };
+      return { rows: [] };
+    });
+    const notifyFn = mock.fn(async () => ({ sent: 1 }));
+    const scheduler = createReminderScheduler(makeDeps({ pool: { query: queryFn }, notificationService: { send: notifyFn } }));
+    const sentAfterTick = async (hhmm: string) => {
+      mock.timers.setTime(at(hhmm));
+      await scheduler.tick();
+      return notifyFn.mock.calls.length;
+    };
+    return { lineup, sentAfterTick };
+  }
+
+  beforeEach(() => mock.timers.enable({ apis: ['Date'], now: at('19:00') }));
+  afterEach(() => mock.timers.reset());
+
+  it('reminds again, once, for the new time', async () => {
+    const { lineup, sentAfterTick } = setup();
+    assert.equal(await sentAfterTick('19:30'), 1);
+    lineup.startTime = '21:00';
+    assert.equal(await sentAfterTick('20:30'), 2);
+    assert.equal(await sentAfterTick('20:30'), 2);
+  });
+
+  it('stays silent when the set shifts by a few minutes', async () => {
+    const { lineup, sentAfterTick } = setup();
+    assert.equal(await sentAfterTick('19:30'), 1);
+    lineup.startTime = '20:05';
+    assert.equal(await sentAfterTick('19:35'), 1);
+  });
+
+  it('after a restart, skips the logged fire time and reminds for a moved one', async () => {
+    // data_json->>'fireAtMs' comes back as text.
+    const { lineup, sentAfterTick } = setup([
+      { userId: 'user-1', setId: 'set-1', fireAtMs: String(at('19:30')), firedAt: new Date(at('19:30')) },
+    ]);
+    assert.equal(await sentAfterTick('19:30'), 0);
+    lineup.startTime = '21:00';
+    assert.equal(await sentAfterTick('20:30'), 1);
   });
 });

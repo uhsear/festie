@@ -88,7 +88,6 @@ export default function createAdminStatusRoutes(deps: RouteDeps): { router: Rout
       rateLimits: {
         api: state.rateLimits.size,
         auth: state.authRateLimits.size,
-        adminAuth: state.adminAuthRateLimits.size,
         socketConnect: state.socketConnectRateLimits?.size || 0,
       },
       database: poolStats,

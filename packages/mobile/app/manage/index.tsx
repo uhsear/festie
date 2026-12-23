@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, Share, Platform, TextInput } from 'react-native';
+import { View, Text, ScrollView, Share, Platform, TextInput, type ScrollViewInstance } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deleteAdminFestival, fetchDeleteImpact, mapErrorToUserMessage, withReauth } from '@festie/shared/services';
@@ -17,12 +17,11 @@ import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { ORGANIZER_COPY as COPY } from '@festie/shared/constants/organizerCopy';
 import { useAuthStore } from '@festie/shared/stores';
 import { describeDeleteImpact, filterFestivals, nativeSharePayload } from '@festie/shared/utils';
-import AppPressable from '../../components/AppPressable';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, useReauthPrompt } from '../../components/admin';
+import { ConfirmDialog, FilterChip, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import FestivalLinkQRSheet from '../../components/manage/FestivalLinkQRSheet';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 
@@ -58,7 +57,8 @@ export default function ManageScreen() {
   const [qr, setQr] = useState<{ name: string; link: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [deleteNote, setDeleteNote] = useState<string | null>(null);
+  const [deleteNote, setDeleteNote] = useState<{ text: string; error: true } | null>(null);
+  const scrollRef = useNoticeScroll<ScrollViewInstance>(deleteNote);
   const { askPassword: askReauthPassword, reauthDialog } = useReauthPrompt();
 
   const loadMe = useCallback(async () => {
@@ -114,7 +114,7 @@ export default function ManageScreen() {
     try {
       message = describeDeleteImpact(await fetchDeleteImpact(festival.id, 'manage'), 'manage');
     } catch (error) {
-      setDeleteNote(mapErrorToUserMessage(error, COPY.deleteFailed));
+      setDeleteNote({ text: mapErrorToUserMessage(error, COPY.deleteFailed), error: true });
       return;
     }
     setPendingDelete({ id: festival.id, name: festival.name, message });
@@ -132,7 +132,7 @@ export default function ManageScreen() {
       }, askReauthPassword);
       await loadFestivals();
     } catch (error) {
-      setDeleteNote(mapErrorToUserMessage(error, COPY.deleteFailed));
+      setDeleteNote({ text: mapErrorToUserMessage(error, COPY.deleteFailed), error: true });
     } finally {
       setDeleting(false);
     }
@@ -255,21 +255,20 @@ export default function ManageScreen() {
   }
 
   return shell(
-    <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
       {confirmBanner}
       {organizations.length > 1 ? <Text style={styles.meta}>{COPY.organization}</Text> : null}
       {organizations.length > 1 ? (
         <View style={styles.actions} accessibilityRole="tablist">
           {organizations.map((org) => (
-            <AppPressable
+            <FilterChip
               key={org.id}
-              style={[styles.button, org.id === current?.id ? styles.buttonActive : null]}
+              label={org.name}
+              active={org.id === current?.id}
               accessibilityRole="tab"
               accessibilityState={{ selected: org.id === current?.id }}
               onPress={() => setOrgId(org.id)}
-            >
-              <Text style={styles.buttonText}>{org.name}</Text>
-            </AppPressable>
+            />
           ))}
         </View>
       ) : current ? (
@@ -315,8 +314,8 @@ export default function ManageScreen() {
         <Button label={COPY.newFestival} onPress={() => router.push({ pathname: '/admin/festival-edit', params: { scope: 'manage', orgId: current.id } })} />
       ) : null}
       {deleteNote ? (
-        <Text style={styles.body} accessibilityRole="alert">
-          {deleteNote}
+        <Text style={styles.body} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {deleteNote.text}
         </Text>
       ) : null}
       {searchable && festivals ? (
@@ -360,15 +359,6 @@ const useStyles = makeStyles((t) => ({
   meta: { ...typeStyle('caption'), color: t.colors.text.muted },
   body: { ...typeStyle('body'), color: t.colors.text.primary },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
-  button: {
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: t.spacing[4],
-    justifyContent: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-  },
   searchInput: {
     ...typeStyle('body'),
     minHeight: 44,
@@ -378,7 +368,5 @@ const useStyles = makeStyles((t) => ({
     borderRadius: 12,
     paddingHorizontal: t.spacing[3],
   },
-  buttonActive: { backgroundColor: t.colors.bg.card },
-  buttonText: { ...typeStyle('body', 600), color: t.colors.text.primary },
   start: { alignSelf: 'flex-start' },
 }));

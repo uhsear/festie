@@ -14,7 +14,7 @@
  * shared path later without behavior change).
  */
 
-import type { CrewMemberDay, CrewMeetingPoint, CrewPoll, PeerLocation, SosEntry } from '../types/domain';
+import type { CrewMemberDay, CrewMeetingPoint, PeerLocation, SosEntry } from '../types/domain';
 import type { LocationPeerStoppedReason } from '../types/socket-events';
 import { useUIStore } from '../stores/uiStore';
 import { holdsAll, settledHere, unlessHeld } from '../utils/inFlightRows';
@@ -33,7 +33,6 @@ interface CrewStoreSinkApi {
     applyMeetingPointUpsert: (meetingPoint: CrewMeetingPoint) => void;
     applyMeetingPointRemoval: (mpId: string) => void;
     applyCrewDays: (payload: { crewId: string; userId: string; days: CrewMemberDay[] }) => void;
-    applyPollCreated: (poll: CrewPoll) => void;
     applyPollVote: (pollId: string, userId: string, optionIndexes: number[]) => void;
     applyPollClosed: (pollId: string) => void;
     loadMeetingPoints: (crewId: string) => Promise<void>;

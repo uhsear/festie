@@ -23,6 +23,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
 
   const stageName = (s: FestivalSet) => getStageName(s.stageId) ?? s.stageName ?? '';
 
+  const showAll = showAllOverlaps || overlaps.length <= OVERLAP_PREVIEW_LIMIT + 1;
   const row = (e: SetContextEntry, lead?: string) => {
     const artist = artistDisplayName(e.set, separator);
     const stage = stageName(e.set);
@@ -30,7 +31,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
     return (
       <li key={e.set.id}>
         <div className="relative flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-bg-input">
-          <RowOpenButton label={COPY.setContext.openA11y(artist, stage, e.time)} onClick={() => setDetailSet(e.set)} />
+          <RowOpenButton label={COPY.setContext.openA11y(artist, stage, e.time, lead)} onClick={() => setDetailSet(e.set)} />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-text-primary">
               {lead && <span className="font-normal text-text-muted">{lead}: </span>}
@@ -65,9 +66,9 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
             {COPY.setContext.overlapHeading}
           </SectionLabel>
           <ul className="space-y-1">
-            {(showAllOverlaps ? overlaps : overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)).map((e) => row(e))}
+            {(showAll ? overlaps : overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)).map((e) => row(e))}
           </ul>
-          {!showAllOverlaps && overlaps.length > OVERLAP_PREVIEW_LIMIT && (
+          {!showAll && (
             <button
               type="button"
               className="mt-1 min-h-11 px-3 text-sm font-semibold text-accent-aqua cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"

@@ -39,10 +39,21 @@ const baseButtonClass =
 export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPriorityClick }: Props) {
   const { sync, retry } = usePickSync(setId);
   const titleId = useId();
-  // An archived festival is read-only: the controls stay visible but disabled, and the note at the top of the sheet says why.
+  // An archived festival is read-only: a pick shows as a label, and the note at the top of the sheet says why.
   const readOnly = useFestivalReadOnly();
   const pending = sync?.state === 'saving' || sync?.state === 'queued';
   const pendingSuffix = sync?.state === 'queued' ? ' (saved on this device, will sync)' : ' (saving)';
+  if (readOnly) {
+    const chosen = priorityOptions.find((o) => o.value === myPick);
+    if (!chosen) return null;
+    return (
+      <div data-testid="pick-controls" className="flex items-center gap-2 text-text-primary">
+        <span className="sr-only">Your pick:</span>
+        <chosen.Icon className={cn('w-5 h-5', chosen.value === 'must' && 'text-priority-must')} fill="currentColor" aria-hidden="true" />
+        <span>{chosen.label}</span>
+      </div>
+    );
+  }
   return (
     <div data-testid="pick-controls">
     <span id={titleId} className="sr-only">
@@ -52,8 +63,8 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
       {priorityOptions.map(({ value: p, Icon, label, short }) => {
         const active = myPick === p;
         const isThisBusy = priorityBusy === p;
-        // The active chip stays enabled-looking (aria-disabled) so its fill survives a busy save or an archived festival.
-        const locked = priorityBusy !== null || readOnly;
+        // The active chip stays enabled-looking (aria-disabled) so its fill survives a busy save.
+        const locked = priorityBusy !== null;
         return (
           <button
             key={label}
@@ -87,7 +98,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
       <button
         type="button"
         className="mt-2 text-sm text-text-secondary underline min-h-11 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
-        disabled={priorityBusy !== null || readOnly}
+        disabled={priorityBusy !== null}
         onClick={() => void onPriorityClick(null)}
       >
         Remove pick

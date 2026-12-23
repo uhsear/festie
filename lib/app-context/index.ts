@@ -26,7 +26,6 @@ import {
   createRedisClient,
   createRedisRateLimiter,
   createRedisPresenceStore,
-  createRedisCircuitBreaker,
   redisRateCheck,
 } from '../redis';
 import { ErrorCodes, sendSuccess, sendError } from '../response';
@@ -51,14 +50,12 @@ import {
   validateTime,
   validateColor,
   validateUsername,
-  validatePasswordStrength,
   checkPasswordPolicy,
   validateFestival,
   validateFestivalIssues,
   publishChecklist,
   createOpaqueId,
   createVersionToken,
-  formatTime,
   buildAvatarUrl,
   serializePublicUser,
   escapeHtml,
@@ -67,13 +64,10 @@ import {
   buildExportHtml,
   serializeExportCrewProfile,
   createAuditLog,
-  getLogSafeRequestInfo,
 } from '../helpers';
 import { createLogger } from '../logger';
 import {
-  SCRYPT_KEYLEN,
   hashSessionToken,
-  DUMMY_PASSWORD_SALT,
   DUMMY_PASSWORD_HASH,
   timingSafeEqualString,
   hashPassword,
@@ -83,12 +77,7 @@ import {
 
 import { buildCspPolicies, buildContentSecurityPolicy, collectInlineHashes } from './csp';
 import { createAvatarHelpers } from './avatar';
-import {
-  createRequestHelpers,
-  MUTATING_METHODS,
-  TRUSTED_MUTATION_HEADER,
-  TRUSTED_MUTATION_VALUE,
-} from './request-helpers';
+import { createRequestHelpers, MUTATING_METHODS } from './request-helpers';
 import { createCookieHelpers } from './cookies';
 import { createCacheHelpers } from './cache';
 import { createSessionHelpers } from './session';
@@ -97,8 +86,6 @@ import type { AppContext, AppState, Stores } from '../types/app-context';
 
 const log = createLogger();
 setCryptoLogger(log.child({ module: 'crypto-auth' }));
-
-const DANGEROUS_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /**
  * Create the full application context — config, databases, caches, utility functions.
@@ -155,14 +142,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
 
   // ── Redis ─────────────────────────────────────────────────────────────
   const redis = createRedisClient({ log, enabled: config.REDIS_ENABLED });
-  const redisCircuitBreaker = createRedisCircuitBreaker(redis, { maxFailures: 3, resetTimeMs: 30000, log });
-  const redisRateLimiter = redis
-    ? createRedisRateLimiter(redis, {
-        windowMs: config.RATE_LIMIT_WINDOW,
-        maxRequests: config.RATE_LIMIT_MAX,
-        prefix: 'api',
-      })
-    : null;
   const redisAuthRateLimiter = redis
     ? createRedisRateLimiter(redis, {
         windowMs: config.AUTH_RATE_LIMIT_WINDOW,
@@ -198,10 +177,8 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     getFestivalMap,
     getFestivalById,
     invalidateFestivalCache,
-    getFestivals,
     getProfiles,
     getUsers,
-    getProfileById,
     getUserFestivalProfile,
   } = cacheHelpers;
 
@@ -224,7 +201,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     rateLimits: new Map(),
     routeRateLimits: new Map(),
     authRateLimits: new Map(),
-    adminAuthRateLimits: new Map(),
     loginIpRateLimits: new Map(),
     socketConnectRateLimits: new Map(),
     socketRateLimits: new Map(),
@@ -254,7 +230,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
       { map: state.rateLimits, window: config.RATE_LIMIT_WINDOW, tsField: 'start' as const },
       { map: state.routeRateLimits, window: config.RATE_LIMIT_WINDOW, tsField: 'start' as const },
       { map: state.authRateLimits, window: config.AUTH_RATE_LIMIT_WINDOW, tsField: 'start' as const },
-      { map: state.adminAuthRateLimits, window: config.AUTH_RATE_LIMIT_WINDOW, tsField: 'start' as const },
       { map: state.loginIpRateLimits, window: config.AUTH_RATE_LIMIT_WINDOW, tsField: 'start' as const },
       { map: state.socketConnectRateLimits, window: config.SOCKET_CONNECT_WINDOW, tsField: 'windowStart' as const },
       { map: state.socketRateLimits, window: config.SOCKET_EVENT_WINDOW, tsField: 'windowStart' as const },
@@ -284,8 +259,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
   const {
     avatarPool: _avatarPool,
     avatarDirPath,
-    ensureAvatarDir,
-    getAvatarFilePath,
     processAvatarUpload,
     writeAvatarFile,
     removeAvatarFile,
@@ -316,17 +289,12 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     getRawRequestIp,
     getSocketRequestIp,
     isAllowedOrigin,
-    hasBearerToken,
-    hasDirectAuthHeader,
-    hasSessionCookie,
     enforceAllowedOrigin,
   } = createRequestHelpers({ config, log, sendError, ErrorCodes });
 
   // ── Cookie/session helpers (extracted to ./cookies) ───────────────────
   const {
     setNoStore,
-    setSessionCookie,
-    clearSessionCookie,
     resolveRequestToken,
     resolveSocketToken,
     setUserSessionCookie,
@@ -350,7 +318,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     ErrorCodes,
     hashSessionToken,
     resolveRequestToken,
-    redisRateLimiter,
     redisAuthRateLimiter,
     redisLoginIpRateLimiter,
     redisSocketConnectLimiter,
@@ -362,12 +329,9 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     rateLimit,
     authRateLimit,
     loginIpRateLimit,
-    adminAuthRateLimit,
-    enforceRateLimitMapCap,
     consumeSocketRateLimit,
     consumeUserAuthRateLimit,
     consumeSocketConnectRateLimitAsync,
-    consumeSocketConnectRateLimit,
   } = rateLimiters;
 
   // ── Presence manager ──────────────────────────────────────────────────
@@ -455,9 +419,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     migrationsReady,
     log,
     redis,
-    redisCircuitBreaker,
-    redisPresence,
-    redisRateLimiter,
     cacheBus,
     dbLatencyTracker,
     avatarPool: _avatarPool,
@@ -473,8 +434,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
 
     // Avatar
     avatarDirPath,
-    ensureAvatarDir,
-    getAvatarFilePath,
     processAvatarUpload,
     writeAvatarFile,
     removeAvatarFile,
@@ -490,10 +449,8 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     getFestivalMap,
     getFestivalById,
     invalidateFestivalCache,
-    getFestivals,
     getProfiles,
     getUsers,
-    getProfileById,
     getUserFestivalProfile,
 
     // Session / auth
@@ -517,14 +474,9 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     getSocketRequestIp,
     isAllowedOrigin,
     enforceAllowedOrigin,
-    hasBearerToken,
-    hasDirectAuthHeader,
-    hasSessionCookie,
 
     // Cookie helpers
     setNoStore,
-    setSessionCookie,
-    clearSessionCookie,
     setUserSessionCookie,
     clearUserSessionCookie,
 
@@ -538,12 +490,9 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     rateLimit,
     authRateLimit,
     loginIpRateLimit,
-    adminAuthRateLimit,
-    enforceRateLimitMapCap,
     consumeSocketRateLimit,
     consumeUserAuthRateLimit,
     consumeSocketConnectRateLimitAsync,
-    consumeSocketConnectRateLimit,
 
     // Presence
     emitPresence,
@@ -578,7 +527,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     validateTime,
     validateColor,
     validateUsername,
-    validatePasswordStrength,
     checkPasswordPolicy,
     validateFestival,
     validateFestivalIssues,
@@ -590,10 +538,8 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     buildExportHtml,
     serializeExportCrewProfile,
     escapeHtml,
-    formatTime,
     encodeContentDispositionFilename,
     createAuditLog,
-    getLogSafeRequestInfo,
     schemas,
     validate,
     validateQuery,
@@ -602,13 +548,8 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
 
     // Constants (re-exports)
     MUTATING_METHODS,
-    TRUSTED_MUTATION_HEADER,
-    TRUSTED_MUTATION_VALUE,
-    DANGEROUS_RECORD_KEYS,
     ALLOWED_PICK_PRIORITIES,
     ALLOWED_AVATAR_MIME_TYPES,
-    SCRYPT_KEYLEN,
-    DUMMY_PASSWORD_SALT,
     DUMMY_PASSWORD_HASH,
     ALLOWED_REMINDER_MINUTES,
   };

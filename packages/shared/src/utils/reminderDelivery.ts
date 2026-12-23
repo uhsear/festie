@@ -1,3 +1,10 @@
+/**
+ * The reminder lead times a user can pick, in minutes: the server's allowlist and every picker read this list.
+ * The database also checks must_see_reminder_minutes against these values, so a new one needs a migration first.
+ */
+export const REMINDER_LEAD_MINUTES = [5, 10, 15, 30, 60] as const;
+export type ReminderLead = (typeof REMINDER_LEAD_MINUTES)[number];
+
 /** Notification permission as each app reports it, normalised for the delivery check. */
 export type ReminderPermission = 'granted' | 'denied' | 'default' | 'unsupported' | 'ios-needs-install';
 
