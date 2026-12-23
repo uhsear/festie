@@ -20,6 +20,7 @@ import {
 
 const CENTER = { latitude: 28.5, longitude: -81.4 };
 const RASTER_STYLE = { version: 8, sources: {}, layers: [] };
+const SAVED = { url: 'file:///cache/festie-basemaps/abc.pmtiles' };
 
 /** Pull the CSP out of the document's <meta http-equiv> and split it by directive. */
 function cspOf(html: string): Record<string, string> {
@@ -36,10 +37,10 @@ function cspOf(html: string): Record<string, string> {
 
 /** The four shapes buildMapHtml can produce, by basemap/site-plan configuration. */
 const VARIANTS: [string, string][] = [
-  ['no offline basemap (online OSM raster)', buildMapHtml(CENTER, RASTER_STYLE, null, false, null)],
-  ['remote PMTiles basemap', buildMapHtml(CENTER, RASTER_STYLE, 'festie.us', false, null)],
-  ['local cached PMTiles archive', buildMapHtml(CENTER, RASTER_STYLE, null, true, null)],
-  ['site-plan overlay', buildMapHtml(CENTER, RASTER_STYLE, null, false, 'cdn.example.org')],
+  ['no offline basemap (online OSM raster)', buildMapHtml(CENTER, RASTER_STYLE, null, null)],
+  ['remote PMTiles basemap', buildMapHtml(CENTER, RASTER_STYLE, 'festie.us', null)],
+  ['saved PMTiles archive', buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', SAVED)],
+  ['site-plan overlay', buildMapHtml(CENTER, RASTER_STYLE, null, 'cdn.example.org')],
 ];
 
 describe('map document — no CDN runtime', () => {
@@ -70,9 +71,9 @@ describe('map document — no CDN runtime', () => {
   });
 
   it('inlines the PMTiles UMD only when a vector basemap is configured', () => {
-    const raster = buildMapHtml(CENTER, RASTER_STYLE, null, false, null);
-    const remote = buildMapHtml(CENTER, RASTER_STYLE, 'festie.us', false, null);
-    const local = buildMapHtml(CENTER, RASTER_STYLE, null, true, null);
+    const raster = buildMapHtml(CENTER, RASTER_STYLE, null, null);
+    const remote = buildMapHtml(CENTER, RASTER_STYLE, 'festie.us', null);
+    const local = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', SAVED);
     expect(raster.includes(PMTILES_JS_SRC)).toBe(false);
     expect(remote.includes(`<script>${PMTILES_JS_SRC}</script>`)).toBe(true);
     expect(local.includes(`<script>${PMTILES_JS_SRC}</script>`)).toBe(true);
@@ -81,9 +82,9 @@ describe('map document — no CDN runtime', () => {
 
 describe('map document theme', () => {
   it('keeps the dark ground for Stage and uses Daylight bg.primary for Daylight', () => {
-    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
-    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
-    expect(buildMapHtml(CENTER, RASTER_STYLE, null, false, null)).toBe(stage);
+    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'daylight');
+    expect(buildMapHtml(CENTER, RASTER_STYLE, null, null)).toBe(stage);
     expect(stage).toContain('background: #0a0a0a; }');
     expect(stage).toContain('rgba(10,10,10,0.9)');
     expect(day).toContain(`background: ${colorsDaylight.bg.primary}; }`);
@@ -92,8 +93,8 @@ describe('map document theme', () => {
   });
 
   it('injects the brand colours from the theme tokens as CSS variables, with no off-token hex', () => {
-    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
-    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
+    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'daylight');
     expect(stage).toContain(`--festie-aqua: ${colors.accent.aqua};`);
     expect(stage).toContain(`--festie-self: ${colors.map.self};`);
     expect(day).toContain(`--festie-aqua: ${colorsDaylight.accent.aqua};`);
@@ -104,8 +105,8 @@ describe('map document theme', () => {
   });
 
   it('uses theme chrome borders for the stage-tag and zone-label fallbacks, not the dark white', () => {
-    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
-    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'daylight');
+    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage');
     expect(day).not.toMatch(/'rgba\(255,255,255,0\.(18|25)\)'/);
     expect(day).toContain("(shade(p.color) || 'rgba(0,0,0,0.14)')");
     expect(day).toContain("shade(z.color) || 'rgba(0,0,0,0.25)'");
@@ -113,8 +114,8 @@ describe('map document theme', () => {
   });
 
   it('shades amenity and zone colours and rings markers dark on Daylight only', () => {
-    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
-    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
+    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'daylight');
     expect(day).toContain('var DAYLIGHT = true;');
     expect(stage).toContain('var DAYLIGHT = false;');
     expect(day).toContain(`border: 2px solid ${colorsDaylight.text.primary}; box-shadow`);
@@ -122,8 +123,8 @@ describe('map document theme', () => {
   });
 
   it('paints the stale peer from theme tokens, not fixed hex or a grayscale filter', () => {
-    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
-    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
+    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'daylight');
     expect(stage).toContain(`background: ${colors.text.muted}; color: ${colors.bg.primary};`);
     expect(day).toContain(`background: ${colorsDaylight.text.muted}; color: ${colorsDaylight.bg.primary};`);
     expect(stage).not.toContain('grayscale(1)');
@@ -142,7 +143,7 @@ describe('map document attribution', () => {
     ['stage', colors],
     ['daylight', colorsDaylight],
   ] as const)('themes the credit box and its links (%s)', (theme, c) => {
-    const html = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    const html = buildMapHtml(CENTER, RASTER_STYLE, null, null, theme);
     expect(html).toContain(
       `.maplibregl-ctrl-attrib.maplibregl-compact { background: ${c.bg.primary}; color: ${c.text.primary}; }`,
     );
@@ -198,7 +199,7 @@ describe('map document live markers', () => {
 
   /** Runs the document's own renderLive against stub DOM and MapLibre objects. */
   function load() {
-    const count = { added: 0, removed: 0, elements: 0, fits: 0 };
+    const count = { added: 0, removed: 0, elements: 0, fits: 0, moved: 0, extended: 0 };
     const markers: { el: StubElement; at: number[] }[] = [];
     const posted: unknown[] = [];
     class Marker {
@@ -209,6 +210,7 @@ describe('map document live markers', () => {
         this.el.classList.add('maplibregl-marker');
       }
       setLngLat(at: number[]) {
+        count.moved++;
         this.at = at;
         return this;
       }
@@ -223,7 +225,9 @@ describe('map document live markers', () => {
       }
     }
     class LngLatBounds {
-      extend() {}
+      extend() {
+        count.extended++;
+      }
     }
     const createElement = () => {
       count.elements++;
@@ -246,7 +250,7 @@ describe('map document live markers', () => {
       markers,
       posted,
       push: (items: Item[]) => {
-        Object.assign(count, { added: 0, removed: 0, elements: 0 });
+        Object.assign(count, { added: 0, removed: 0, elements: 0, moved: 0, extended: 0 });
         renderLive({}, { items });
       },
     };
@@ -266,8 +270,10 @@ describe('map document live markers', () => {
     const peers = Array.from({ length: 10 }, (_, i) => peer(i));
     doc.push(peers);
     expect(doc.count).toMatchObject({ added: 10, removed: 0 });
-    doc.push([peer(0, { latitude: 28.51 }), ...peers.slice(1)]);
-    expect(doc.count).toMatchObject({ added: 0, removed: 0, elements: 0 });
+    // Each push parses fresh objects, so "unchanged" must mean equal, not identical.
+    doc.push([peer(0, { latitude: 28.51 }), ...peers.slice(1).map((p) => ({ ...p }))]);
+    // Only the friend who moved is written; the camera still measures all ten.
+    expect(doc.count).toMatchObject({ added: 0, removed: 0, elements: 0, moved: 1, extended: 9 });
     expect(doc.markers[0]!.at).toEqual([-81.3, 28.51]);
     // The camera frames the live layer once, never on a later fix.
     expect(doc.count.fits).toBe(1);
@@ -373,7 +379,7 @@ describe('map document live markers', () => {
     });
 
     it('darkens the stem on Daylight, where it is the only mark of the exact point', () => {
-      const doc = loadPlaces(buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight'));
+      const doc = loadPlaces(buildMapHtml(CENTER, RASTER_STYLE, null, null, 'daylight'));
       // The app sends the Stage-theme aqua for a stage without a colour.
       doc.renderMapData({}, [place('stage', 'main', { color: colors.accent.aqua }), place('stage', 'side')]);
       const stems = doc.markers.map((m) => m.getElement().children[1]!.style.background);
@@ -388,7 +394,7 @@ describe('map document live markers', () => {
       expect(tag.textContent).toBe('<b>Totem</b>');
       expect(tag.children).toEqual([]);
       expect(el.attrs['aria-label']).toBe('<b>Totem</b>');
-      expect(html.slice(html.indexOf('var PINS = [];'))).not.toContain('innerHTML');
+      expect(html.slice(html.indexOf('var CENTER ='))).not.toContain('innerHTML');
     });
 
     it('keeps the ring on the chosen place when both layers are pushed again, and moves or clears it on request', () => {
@@ -437,7 +443,7 @@ describe('map document meeting point', () => {
     ['stage', colors, colors.text.onLightAccent],
     ['daylight', colorsDaylight, colorsDaylight.text.onAccent],
   ] as const)('is an aqua square with a readable flag and no coral (%s)', (theme, c, ink) => {
-    const html = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    const html = buildMapHtml(CENTER, RASTER_STYLE, null, null, theme);
     const rule = html.match(/\.festie-marker \{[^}]*\}/)![0];
     expect(html).toContain(`--festie-aqua: ${c.accent.aqua};`);
     expect(rule).toContain(`background: var(--festie-aqua); color: ${ink};`);
@@ -449,7 +455,7 @@ describe('map document meeting point', () => {
 describe('map document messages', () => {
   it('posts only the message types that OfflineMap reads', () => {
     const html = VARIANTS[0]![1];
-    const bootstrap = html.slice(html.indexOf('var PINS = [];'));
+    const bootstrap = html.slice(html.indexOf('var CENTER ='));
     const types = new Set([...bootstrap.matchAll(/post\(\{ type: '([^']+)'/g)].map((m) => m[1]!));
     const reader = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), '..', 'components', 'OfflineMap.tsx'),
@@ -469,7 +475,7 @@ describe('map document place taps and camera padding', () => {
 
   it('posts place-select and frames every fit through fitTo', () => {
     expect(html).toContain('place-select');
-    const own = html.slice(html.indexOf('var PINS = [];'));
+    const own = html.slice(html.indexOf('var CENTER ='));
     expect(own.match(/(?<!function )fitTo\(map, /g)).toHaveLength(3);
     expect(own.match(/\.fitBounds\(/g)).toHaveLength(1);
     expect(body('fitTo')).toContain('map.fitBounds(bounds, { padding: padding,');
@@ -570,7 +576,7 @@ describe('map document place taps and camera padding', () => {
     expect(html).toContain('.festie-zoom-buttons .maplibregl-ctrl-group { display: block; }');
     expect(html).toContain(`.maplibregl-ctrl-group:not(:empty) { background: ${colors.bg.elevated};`);
     expect(html).toContain('@media (forced-colors: none) { .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); } }');
-    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'daylight');
     expect(day).not.toContain('.maplibregl-ctrl-icon { filter: invert(1); }');
   });
 
@@ -596,7 +602,7 @@ describe('map document place taps and camera padding', () => {
     ['stage', { 'raster-brightness-max': 0.7, 'raster-saturation': -0.25 }],
     ['daylight', {}],
   ] as const)('dims the site plan on the dark theme only, at the opacity the organizer chose (%s)', (theme, dimming) => {
-    const doc = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    const doc = buildMapHtml(CENTER, RASTER_STYLE, null, null, theme);
     const slice = (from: string, to: string) => doc.slice(doc.indexOf(from), doc.indexOf(to, doc.indexOf(from)));
     const code = slice('var DAYLIGHT = ', 'function shade(') + slice('function renderSiteplan(', 'function init(mod)');
     const layers: { paint: unknown }[] = [];
@@ -674,6 +680,10 @@ describe('map document CSP', () => {
       expect(csp['style-src']).toBe("'unsafe-inline'");
       expect(csp['default-src']).toBe("'none'");
     });
+
+    it(`permits no file: scheme in any directive (${name})`, () => {
+      for (const value of Object.values(cspOf(html))) expect(value).not.toContain('file:');
+    });
   }
 
   it('still permits exactly what TILES need', () => {
@@ -687,11 +697,8 @@ describe('map document CSP', () => {
     expect(remote['connect-src']).toContain('https://festie.us');
     expect(remote['img-src']).toContain('https://festie.us');
 
-    // A cached archive is read over file:, and adds no remote origin.
-    const local = cspOf(VARIANTS[2]![1]);
-    expect(local['connect-src']).toContain('file:');
-    expect(local['img-src']).toContain('file:');
-    expect(local['connect-src']).not.toContain('https://festie.us');
+    // A saved archive is read over the bridge, so it adds neither file: nor a remote origin.
+    expect(cspOf(VARIANTS[2]![1])).toEqual(raster);
 
     // MapLibre fetch()es the site-plan image, so its origin and the offline
     // data: copy must be on connect-src as well as img-src.
@@ -760,7 +767,7 @@ describe('vendored runtime', () => {
 
 describe('map document — saved archive read over the bridge', () => {
   const url = 'file:///cache/festie-basemaps/abc.pmtiles';
-  const html = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', { url });
+  const html = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', { url });
 
   it('names the archive and asks React Native for byte ranges instead of embedding it', () => {
     expect(html).not.toContain('id="festie-basemap"');
@@ -824,18 +831,32 @@ describe('map document — saved archive read over the bridge', () => {
   });
 
   it('cannot be broken out of by a hostile archive url', () => {
-    const hostile = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', {
+    const hostile = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', {
       url: 'file:///x.pmtiles</script><script>alert(1)</script>',
     });
     expect(hostile).not.toContain('<script>alert(1)');
   });
 
   it('paints the SOS marker on the deep coral fill with a large glyph', () => {
-    const html = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
+    const html = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage');
     const rule = html.match(/\.festie-sos \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toContain(`background: ${colors.accent.coralStrong}`);
     expect(rule).toContain('font: 700 18px');
     expect(html).toMatch(/\.festie-chip \{[^}]*font: 600 12px/);
+  });
+
+  it.each([
+    ['stage', colors],
+    ['daylight', colorsDaylight],
+  ] as const)('pulses the SOS marker in coral, never in the aqua of a live friend (%s)', (theme, c) => {
+    const doc = buildMapHtml(CENTER, RASTER_STYLE, null, null, theme);
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+    const pulseOf = (cls: string) => {
+      const name = doc.match(new RegExp(`\\.${cls} \\{[^}]*animation: (\\w+) `))![1]!;
+      return [...doc.matchAll(/@keyframes (\w+) \{(?:[^{}]*\{[^}]*\})*/g)].find((m) => m[1] === name)![0];
+    };
+    expect(pulseOf('festie-sos').match(/rgba\([\d,]+/g)).toEqual([`rgba(${rgb(c.accent.coral)},0`, `rgba(${rgb(c.accent.coral)},0`]);
+    expect(pulseOf('festie-peer')).toContain(`rgba(${rgb(c.accent.aqua)},`);
   });
 
   it('leaves marker positioning to MapLibre', () => {
@@ -866,24 +887,24 @@ describe('map document — saved archive read over the bridge', () => {
 
 describe('map document font scale', () => {
   it('keeps the base sizes at scale 1 and multiplies them with the system font scale', () => {
-    const base = buildMapHtml(CENTER, RASTER_STYLE, null, false, null);
+    const base = buildMapHtml(CENTER, RASTER_STYLE, null, null);
     expect(base).toContain('font: 700 11px');
-    const big = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, 1.4);
+    const big = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', null, 1.4);
     expect(big).toContain('font: 700 15.4px');
     expect(big).toContain('font-size: 18.2px');
     expect(big).not.toContain('font: 700 11px');
   });
 
   it('widens stage and zone pills with the text, so larger text does not cut a name', () => {
-    const big = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, 1.4);
+    const big = buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', null, 1.4);
     for (const cls of ['festie-stage-tag', 'festie-zone-label']) {
       expect(big).toMatch(new RegExp(`\\.${cls} \\{[^}]*max-width: 196px`));
     }
   });
 
   it('never shrinks below the base size and ignores a non-finite scale', () => {
-    const base = buildMapHtml(CENTER, RASTER_STYLE, null, false, null);
-    expect(buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, 0.8)).toBe(base);
-    expect(buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, Number.NaN)).toBe(base);
+    const base = buildMapHtml(CENTER, RASTER_STYLE, null, null);
+    expect(buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', null, 0.8)).toBe(base);
+    expect(buildMapHtml(CENTER, RASTER_STYLE, null, null, 'stage', null, Number.NaN)).toBe(base);
   });
 });

@@ -20,9 +20,8 @@ import { createBasemapEnsurer, headContentLength } from '@festie/shared/utils';
 import { checkMapSpace, type MapSpaceCheck } from './offlineMapGuard';
 
 // All cached basemaps live under a single subdir of the OS cache directory so
-// (a) they're co-located + easy to scope `allowingReadAccessToURL` to, and (b)
-// the OS may evict them under storage pressure (cache, not document) — on the
-// next open we simply re-download. Mirrors the AccountDataSection cache usage.
+// (a) they're co-located, and (b) the OS may evict them under storage pressure
+// (cache, not document) — on the next open we simply re-download. Mirrors the AccountDataSection cache usage.
 const CACHE_SUBDIR = 'festie-basemaps';
 
 /**
@@ -154,7 +153,7 @@ function basemapCacheDir(): Directory {
 
 /**
  * The local File handle a given URL WOULD cache to (whether or not it exists yet).
- * Exposed for the caller's `allowingReadAccessToURL` scoping + tests.
+ * Exported for tests.
  */
 export function basemapCacheFile(pmtilesUrl: string): File {
   return new File(basemapCacheDir(), basemapCacheKey(pmtilesUrl));

@@ -15,7 +15,7 @@ function between(text: string, from: string, to: string): string {
 
 // The document's own placement and click handlers, run against a stub map.
 const documentHandlers = between(
-  buildMapHtml({ latitude: 28.5, longitude: -81.4 }, { version: 8, sources: {}, layers: [] }, null, false, null),
+  buildMapHtml({ latitude: 28.5, longitude: -81.4 }, { version: 8, sources: {}, layers: [] }, null),
   '// contextmenu on a finger long-press across iOS/Android WebViews.',
   '// RN-driven recenter',
 );
