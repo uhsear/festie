@@ -56,7 +56,7 @@ describe('admin tools of the organizer platform', { skip }, () => {
 
     const rows = await auditRows(server, 'festival.transferred');
     assert.deepEqual(
-      rows.map((r: any) => [r.target_id, r.organization_id, JSON.parse(r.details_json)]),
+      rows.map((r: any) => [r.target_id, r.organization_id, r.details_json]),
       [
         ['f-plat', 'org-a', { from: null, to: 'org-a' }],
         ['f-plat', 'org-a', { from: 'org-a', to: null }],
@@ -80,8 +80,31 @@ describe('admin tools of the organizer platform', { skip }, () => {
     assert.equal((await admin.put('/api/v1/admin/organizations/org-a/status', { status: 'suspended', reason: 'Chargeback dispute' })).status, 200);
     assert.equal((await admin.put('/api/v1/admin/organizations/org-a/status', { status: 'active' })).status, 200);
     const rows = await auditRows(server, 'organization.suspended');
-    assert.deepEqual(rows.map((r: any) => JSON.parse(r.details_json)), [{ reason: 'Chargeback dispute' }]);
+    assert.deepEqual(rows.map((r: any) => r.details_json), [{ reason: 'Chargeback dispute' }]);
     assert.equal((await admin.put('/api/v1/admin/organizations/org-a/status', { status: 'suspended', reason: '' })).status, 400);
+  });
+
+  test('text with half an emoji, which JSONB rejects, does not lose the audit row', async () => {
+    const { server, adminToken } = await boot();
+    assert.equal((await o.as(server, adminToken).put('/api/v1/admin/organizations/org-a/status', { status: 'suspended', reason: 'Cut \ud83d' })).status, 200);
+    const rows = await auditRows(server, 'organization.suspended');
+    assert.deepEqual(rows.map((r: any) => r.details_json), [{ reason: 'Cut \ufffd' }]);
+  });
+
+  test('the review queue shows the details of a row stored as an object and of an older one stored as a string', async () => {
+    const { server, users, adminToken } = await boot();
+    const details = { name: 'Fest f-a-live', sets: 3 };
+    for (const [id, stored] of [['rd-object', JSON.stringify(details)], ['rd-string', JSON.stringify(JSON.stringify(details))], ['rd-none', null]]) {
+      await o.sql(
+        server,
+        `INSERT INTO audit_log (id, actor_type, actor_id, action, target_type, target_id, details_json, organization_id)
+         VALUES ($1, 'organizer', $2, 'festival.updated', 'festival', 'f-a-live', $3::jsonb, 'org-a')`,
+        [id, users.editorA.id, stored],
+      );
+    }
+    const queue = await o.as(server, adminToken).get('/api/v1/admin/organizations/review-queue');
+    const shown = Object.fromEntries(queue.body.data.recentEdits.map((e: any) => [e.id, e.details]));
+    assert.deepEqual(shown, { 'rd-object': details, 'rd-string': details, 'rd-none': null });
   });
 
   test('the review queue lists recent organizer edits of live festivals only', async () => {

@@ -12,6 +12,7 @@
 import type { Pool } from 'pg';
 import { withTransaction } from '../connection.js';
 import { indexSets, slotMoved, type ScheduleChange } from '../../schedule-diff.js';
+import { parseDetails } from './audit.js';
 
 const ENTRY_PREFIX = 'entry:';
 
@@ -233,14 +234,7 @@ export function createFestivalReviewStore(pool: Pool) {
 `,
         [limit],
       );
-      // audit_log.details_json is text, so parse it the way the audit store does.
-      return rows.map((row: any) => {
-        try {
-          return { ...row, details: row.details ? JSON.parse(row.details) : null };
-        } catch {
-          return { ...row, details: null };
-        }
-      });
+      return rows.map((row: any) => ({ ...row, details: parseDetails(row.details) }));
     },
 
     /** When the festival was last edited by a form save, and by whom. Read for the 409 body. */

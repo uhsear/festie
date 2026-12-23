@@ -208,6 +208,17 @@ describe('POST /admin/policy-notice hardening', () => {
     assert.equal(JSON.parse(insert.mock.calls[0]?.arguments[0].detailsJson).contentHash, hashOf(BODY));
   });
 
+  test('nothing is mailed when the started audit row cannot be written', async () => {
+    const { post, state, sendNotice, insert } = build();
+    state.recent = true;
+    insert.mock.mockImplementationOnce(async () => {
+      throw new Error('audit down');
+    });
+    await post(BODY).expect(500);
+    assert.equal(insert.mock.callCount(), 1);
+    assert.equal(sendNotice.mock.callCount(), 0);
+  });
+
   test('a throw mid-run writes a failure audit row and answers 500', async () => {
     const { post, state, insert } = build({ throwOnSendCall: 2 });
     state.recent = true;
