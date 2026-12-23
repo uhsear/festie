@@ -112,9 +112,9 @@ describe('CrewMembersTab invite code', () => {
 
 describe('CrewMembersTab member menu', () => {
   // The first useState is the open member; hand one in to mount the sheet.
-  const sheet = async (member: { userId: string; role?: string }, over: { isOwner?: boolean; readOnly?: boolean } = {}) => {
+  const sheet = async (member: { userId: string; role?: string }, over: Record<string, unknown> = {}, setMember = vi.fn()) => {
     const react = await import('react');
-    const spy = vi.spyOn(react, 'useState').mockReturnValueOnce([member, () => {}] as never);
+    const spy = vi.spyOn(react, 'useState').mockReturnValueOnce([member, setMember] as never);
     const crew = { id: 'c1', name: 'Crew', owner: 'u1', festivalId: 'f1' };
     const rendered = CrewMembersTab({
       crew,
@@ -129,10 +129,20 @@ describe('CrewMembersTab member menu', () => {
     return find(rendered, 'MemberSafetySheet')!;
   };
 
-  it('gives the owner of a live crew Make owner and Remove for another member', async () => {
-    const props = await sheet({ userId: 'u2' });
-    expect(props.onMakeOwner).toBeTypeOf('function');
-    expect(props.onRemove).toBeTypeOf('function');
+  it.each([
+    ['onMakeOwner', 'handleTransfer', 'handleKick'],
+    ['onRemove', 'handleKick', 'handleTransfer'],
+  ])('runs %s for the open member and closes the sheet only when told', async (action, handler, other) => {
+    const member = { userId: 'u2' };
+    const handlers = { handleTransfer: vi.fn(), handleKick: vi.fn() };
+    const setMember = vi.fn();
+    const props = await sheet(member, handlers, setMember);
+    (props[action] as () => void)();
+    expect(handlers[handler as keyof typeof handlers]).toHaveBeenCalledWith('c1', member, expect.any(Function));
+    expect(handlers[other as keyof typeof handlers]).not.toHaveBeenCalled();
+    expect(setMember).not.toHaveBeenCalled();
+    handlers[handler as keyof typeof handlers].mock.calls[0]![2]();
+    expect(setMember).toHaveBeenCalledWith(null);
   });
 
   it.each([

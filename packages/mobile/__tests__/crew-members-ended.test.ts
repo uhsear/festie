@@ -44,6 +44,12 @@ describe('crew with an expired invite', () => {
     expect(screen).toContain("const inviteExpired = inviteExpiry === 'Expired';");
     expect(screen).toContain('inviteExpired ? null : <CrewInviteCard ');
   });
+
+  it('leaves Add meeting point the filled button when that card is gone', () => {
+    const points = read('components/CrewMeetingPoints.tsx');
+    const selector = points.slice(points.indexOf('const inviteCardShown'), points.indexOf('const { hiddenIds'));
+    expect(selector).toContain("formatInviteExpiry(s.activeCrew.inviteExpiresAt) !== 'Expired'");
+  });
 });
 
 describe('crew lock hint', () => {
