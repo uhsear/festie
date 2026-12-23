@@ -359,6 +359,22 @@ describe('GridView', () => {
     expect(setSelectedDay).toHaveBeenCalledWith(1);
   });
 
+  it('lists the other days of an artist whose only match today has no time yet', () => {
+    const tba = { id: 's1', artist: 'Daft Punk', stageId: 'st1', dayIndex: 0 };
+    Object.assign(storeState, {
+      searchQuery: 'daft',
+      selectedDay: 0,
+      days: [
+        { index: 0, dayIndex: 0, label: 'Friday', date: '2099-06-12' },
+        { index: 1, dayIndex: 1, label: 'Saturday', date: '2099-06-13' },
+      ],
+      sets: [tba, { ...tba, id: 's9', dayIndex: 1 }],
+    });
+    setFilters({ timelessSets: [tba] });
+    render(<GridView />);
+    expect(screen.getByText('Also on Saturday')).toBeInTheDocument();
+  });
+
   it('shows "No sets scheduled" when timeBounds is null', () => {
     storeState.sets = [{ id: 's1', artist: 'Test', stageId: 'st1', dayIndex: 0 }];
     setFilters({

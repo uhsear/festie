@@ -24,6 +24,11 @@ describe('Grid', () => {
     expect(src).toContain('{otherDayMatches}');
   });
 
+  it('lists other-day matches when only TBA sets match today, not only when nothing does', () => {
+    const tbaOnly = src.slice(src.indexOf('if (untimedSets.length > 0) {'), src.indexOf('if (lineupReplacesEmptyState('));
+    expect(tbaOnly).toContain('{otherDayMatches}');
+  });
+
   it('counts a TBA act that a filter hides as hidden, not as missing from the lineup', () => {
     expect(src).toContain('searchHiddenByFilters(getCurrentDaySets(), searchQuery, stages)');
   });

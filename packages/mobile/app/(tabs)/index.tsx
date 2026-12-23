@@ -1007,6 +1007,7 @@ export default function TimelineScreen() {
           lineupStandsIn={lineupStandsIn}
           listBottomPad={listBottomPad}
           myPicks={myPicks}
+          otherDayMatches={otherDayMatches}
           refreshControl={refreshControl}
           resolveStageColor={resolveStageColor}
           scheduleColdLoading={scheduleColdLoading}

@@ -471,6 +471,7 @@ export default function GridScreen() {
               defaultExpanded
               allTba={dayTimesNotOut(currentFestival, festivalDays, getCurrentDaySets())}
             />
+            <View style={{ paddingHorizontal: t.spacing[4] }}>{otherDayMatches}</View>
             <AnnouncedLineup model={announced} hPad={t.spacing[4]} />
           </ScrollView>
         </View>
