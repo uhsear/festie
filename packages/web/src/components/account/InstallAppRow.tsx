@@ -11,7 +11,7 @@ import Button from '../ui/Button';
  */
 export default function InstallAppRow() {
   const [installed, setInstalled] = useState(() => isStandalone());
-  const [canPrompt, setCanPrompt] = useInstallPrompt();
+  const [canPrompt, promptInstall] = useInstallPrompt();
   const [showSteps, setShowSteps] = useState(false);
 
   if (installed) return null;
@@ -19,18 +19,7 @@ export default function InstallAppRow() {
   const ios = !canPrompt && isIOSSafari();
 
   const install = async () => {
-    const evt = window.__festieInstallPrompt;
-    if (!evt) return;
-    let outcome: 'accepted' | 'dismissed' = 'dismissed';
-    try {
-      await evt.prompt();
-      outcome = (await evt.userChoice).outcome;
-    } catch {
-      // Prompt already used or blocked: the browser offers no second prompt.
-    }
-    window.__festieInstallPrompt = null; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
-    setCanPrompt(false);
-    if (outcome === 'accepted') setInstalled(true);
+    if ((await promptInstall()) === 'accepted') setInstalled(true);
   };
 
   return (
