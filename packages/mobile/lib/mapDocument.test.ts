@@ -107,9 +107,9 @@ describe('map document theme', () => {
     const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
     const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
     expect(day).not.toMatch(/'rgba\(255,255,255,0\.(18|25)\)'/);
-    expect(day).toContain("(p.color || 'rgba(0,0,0,0.14)')");
+    expect(day).toContain("(shade(p.color) || 'rgba(0,0,0,0.14)')");
     expect(day).toContain("shade(z.color) || 'rgba(0,0,0,0.25)'");
-    expect(stage).toContain("(p.color || 'rgba(255,255,255,0.14)')");
+    expect(stage).toContain("(shade(p.color) || 'rgba(255,255,255,0.14)')");
   });
 
   it('shades amenity and zone colours and rings markers dark on Daylight only', () => {

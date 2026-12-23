@@ -670,7 +670,7 @@ export function buildMapHtml(
           var tag = document.createElement('span');
           tag.className = 'festie-stage-tag';
           // RN sends aqua for a stage without a colour, so these fallbacks are only a guard.
-          tag.style.border = '2px solid ' + (p.color || '${ui.chipBorder}');
+          tag.style.border = '2px solid ' + (shade(p.color) || '${ui.chipBorder}');
           tag.textContent = p.label;
           el.appendChild(tag);
           var stem = document.createElement('span');
