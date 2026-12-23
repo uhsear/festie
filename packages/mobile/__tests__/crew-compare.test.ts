@@ -195,6 +195,12 @@ describe('crew compare design sweep round 5', () => {
     expect(header.match(/<EndFade/g)).toHaveLength(2);
     expect(src.match(/<EndFade/g)).toHaveLength(2);
   });
+  it('keeps half of the left fade over the empty end of the corner cell, so the first name stays readable', () => {
+    const clip = src.slice(src.indexOf('<View style={styles.headerClip}>'), src.indexOf('styles.gridWrap'));
+    expect(clip.slice(0, clip.indexOf('\n              </View>'))).not.toContain('<EndFade');
+    expect(clip).toContain('left: t.spacing[4] + rowHeaderW - t.spacing[8] / 2');
+    expect(clip).toContain('<EndFade side="left" visible chevron bottom={t.spacing[2]} />');
+  });
   it.each([
     // width, font scale, columns -> cell width, whole columns
     [360, 1, 6, 100, 2],

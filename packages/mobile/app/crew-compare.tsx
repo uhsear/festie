@@ -363,19 +363,22 @@ export default function CrewCompareScreen() {
                     </View>
                   ))}
                 </Animated.View>
-                {maxScrollX > 0 ? (
-                  <Animated.View
-                    pointerEvents="none"
-                    style={[
-                      StyleSheet.absoluteFill,
-                      { opacity: scrollX.interpolate({ inputRange: [0, cellW], outputRange: [0, 1], extrapolate: 'clamp' }) },
-                    ]}
-                  >
-                    <EndFade side="left" visible chevron />
-                  </Animated.View>
-                ) : null}
               </View>
-              {/* Outside the clip, so half of this fade sits in the right margin and the last name stays readable. */}
+              {/* Both fades sit outside the clip: half of each lies over the corner cell's empty end or the right margin, so the first and last names stay readable. */}
+              {maxScrollX > 0 ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      left: t.spacing[4] + rowHeaderW - t.spacing[8] / 2,
+                      opacity: scrollX.interpolate({ inputRange: [0, cellW], outputRange: [0, 1], extrapolate: 'clamp' }),
+                    },
+                  ]}
+                >
+                  <EndFade side="left" visible chevron bottom={t.spacing[2]} />
+                </Animated.View>
+              ) : null}
               {maxScrollX > 0 ? (
                 <Animated.View
                   pointerEvents="none"
