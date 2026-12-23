@@ -201,7 +201,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     setPlanned(e.planned === true);
     setSplit(splitDraft(memberIds, e));
     setPaidBy(storedPayer(memberIds, e));
-    openChangedRows(e.paid_by, splitDraft(memberIds, e));
+    // The stored split, so a plan that drops a former member opens as well.
+    openChangedRows(e.paid_by, { ...splitDraft(memberIds, e), splitWith: e.split_with });
     setShowForm(true);
   };
 

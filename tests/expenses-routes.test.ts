@@ -326,6 +326,20 @@ describe('PUT /crews/:crewId/expenses/:expenseId', () => {
       .expect(400);
   });
 
+  test('a former member in a stored plan is refused, as the ledger never counted them there', async () => {
+    const splitWith = ['user-a', 'user-b', 'user-gone'];
+    const deps = buildDeps({ expense: { ...FOOD, split_with: splitWith, planned: true } });
+    const app = await mount(deps);
+
+    const res = await request(app)
+      .put('/crews/crew-1/expenses/exp-1')
+      .send({ ...edit, splitWith, planned: false })
+      .expect(400);
+
+    assert.equal(res.body.error.message, 'splitWith includes users who are not crew members');
+    assert.equal(deps.stores.expenses.update.mock.callCount(), 0);
+  });
+
   test('a member who neither paid nor added it cannot change who paid', async () => {
     const deps = buildDeps({ expense: FOOD });
     const app = await mount(deps);

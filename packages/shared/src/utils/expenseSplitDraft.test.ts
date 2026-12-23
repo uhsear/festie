@@ -45,6 +45,11 @@ describe('splitDraft', () => {
     expect(checkSplit(draft, 7005).error).toBeNull();
   });
 
+  it('drops former members from a plan, which would give a settled leaver a new debt once it is real', () => {
+    const plan = { split_with: ['a', 'gone', 'b'], planned: true };
+    expect(splitDraft(ids, plan).splitWith).toEqual(['a', 'b']);
+  });
+
   it('loads a row with no stored shares as an even split', () => {
     for (const split_amounts of [undefined, null, {}]) {
       expect(splitDraft(ids, { split_with: ['a'], split_amounts })).toMatchObject({ uneven: false, shareText: {} });
@@ -73,6 +78,11 @@ describe('formerSplitMembers', () => {
       { userId: 'left', name: 'A former member (left the crew)' },
     ]);
     expect(formerSplitMembers(ids, { ...expense, split_with: ['a', 'b'] })).toEqual([]);
+  });
+
+  it('lists nobody for a plan, as its draft holds members only', () => {
+    const plan = { paid_by: 'a', paid_by_name: 'Al', split_with: ['a', 'gone'], planned: true };
+    expect(formerSplitMembers(ids, plan)).toEqual([]);
   });
 });
 

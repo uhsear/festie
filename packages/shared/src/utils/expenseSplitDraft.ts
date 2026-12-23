@@ -25,12 +25,14 @@ const shareTextOf = (shares: Share[]): Record<string, string> =>
 /** The split of a new expense (everyone, evenly), or the one stored on `expense`. */
 export function splitDraft(
   memberIds: string[],
-  expense?: Pick<CrewExpense, 'split_with' | 'split_amounts'>,
+  expense?: Pick<CrewExpense, 'split_with' | 'split_amounts' | 'planned'>,
 ): SplitDraft {
   const stored = Object.entries(expense?.split_amounts ?? {});
+  const splitWith = expense?.split_with ?? memberIds;
   return {
-    // Former members stay: dropping one who had settled up would bring their debt back.
-    splitWith: expense ? expense.split_with : memberIds,
+    // Former members stay: dropping one who had settled up would bring their debt back. Not in a plan: the
+    // ledger never counted it, so keeping them would add a debt once the plan becomes a real expense.
+    splitWith: expense?.planned ? splitWith.filter((id) => memberIds.includes(id)) : splitWith,
     uneven: stored.length > 0,
     shareText: shareTextOf(stored.map(([userId, cents]) => ({ userId, cents }))),
     removed: [],
@@ -54,11 +56,15 @@ export function formerPayerLabel(
   return `${expense.paid_by_name || 'A former member'} (left the crew)`;
 }
 
-/** The people in a stored split who left the crew, to list after the members. Only a payer's name is still known. */
+/**
+ * The people in a stored split who left the crew, to list after the members. Nobody for a plan (see splitDraft).
+ * Only a payer's name is still known.
+ */
 export function formerSplitMembers(
   memberIds: string[],
-  expense: Pick<CrewExpense, 'paid_by' | 'paid_by_name' | 'split_with'>,
+  expense: Pick<CrewExpense, 'paid_by' | 'paid_by_name' | 'split_with' | 'planned'>,
 ): { userId: string; name: string }[] {
+  if (expense.planned) return [];
   return expense.split_with.flatMap((userId) => {
     const name = formerPayerLabel(memberIds, {
       paid_by: userId,
