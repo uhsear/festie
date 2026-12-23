@@ -2,6 +2,7 @@
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import { FIND_FRIEND_COPY } from '@festie/shared/constants';
+import { haversineDistance } from '@festie/shared/utils';
 import { read } from './read-source';
 
 const src = read('components/OfflineMap.tsx');
@@ -130,6 +131,27 @@ describe('way bar layout', () => {
     expect(style('pursueCloseCorner')).toContain("position: 'absolute'");
     // The corner is reserved: 44 for the button, with a gap on both sides.
     expect(style('pursueBarWrap')).toContain('paddingRight: 44 + 2 * t.spacing[2]');
+  });
+});
+
+describe('the offline list order', () => {
+  const pin = (id: string, latitude: number) => ({ id, kind: 'amenity', label: id, amenityType: 'water', latitude, longitude: -81.4 });
+  const amenityPins = [pin('far', 28.6), pin('near', 28.5)];
+  const listed = (phase: string, selfCoord: object | null) => {
+    const distance = vi.fn(haversineDistance);
+    const scope = {
+      phase, selfCoord, stagePins: [], amenityPins, haversineDistance: distance,
+      useMemo: (fn: () => unknown) => fn(), useCallback: (fn: unknown) => fn,
+    };
+    const list = run(between('// Offline list order', '// Amenity rows grouped by category'), scope, 'listedAmenities') as { id: string }[];
+    return { list, sorted: distance.mock.calls.length > 0 };
+  };
+  const me = { latitude: 28.49, longitude: -81.4 };
+
+  it('is nearest first while the list shows, and is not sorted behind the map', () => {
+    expect(listed('fallback', me).list.map((p) => p.id)).toEqual(['near', 'far']);
+    expect(listed('fallback', null).list).toBe(amenityPins);
+    expect(listed('map', me)).toEqual({ list: amenityPins, sorted: false });
   });
 });
 

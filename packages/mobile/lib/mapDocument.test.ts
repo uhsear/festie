@@ -198,7 +198,7 @@ describe('map document live markers', () => {
 
   /** Runs the document's own renderLive against stub DOM and MapLibre objects. */
   function load() {
-    const count = { added: 0, removed: 0, elements: 0, fits: 0 };
+    const count = { added: 0, removed: 0, elements: 0, fits: 0, moved: 0, extended: 0 };
     const markers: { el: StubElement; at: number[] }[] = [];
     const posted: unknown[] = [];
     class Marker {
@@ -209,6 +209,7 @@ describe('map document live markers', () => {
         this.el.classList.add('maplibregl-marker');
       }
       setLngLat(at: number[]) {
+        count.moved++;
         this.at = at;
         return this;
       }
@@ -223,7 +224,9 @@ describe('map document live markers', () => {
       }
     }
     class LngLatBounds {
-      extend() {}
+      extend() {
+        count.extended++;
+      }
     }
     const createElement = () => {
       count.elements++;
@@ -246,7 +249,7 @@ describe('map document live markers', () => {
       markers,
       posted,
       push: (items: Item[]) => {
-        Object.assign(count, { added: 0, removed: 0, elements: 0 });
+        Object.assign(count, { added: 0, removed: 0, elements: 0, moved: 0, extended: 0 });
         renderLive({}, { items });
       },
     };
@@ -266,8 +269,10 @@ describe('map document live markers', () => {
     const peers = Array.from({ length: 10 }, (_, i) => peer(i));
     doc.push(peers);
     expect(doc.count).toMatchObject({ added: 10, removed: 0 });
-    doc.push([peer(0, { latitude: 28.51 }), ...peers.slice(1)]);
-    expect(doc.count).toMatchObject({ added: 0, removed: 0, elements: 0 });
+    // Each push parses fresh objects, so "unchanged" must mean equal, not identical.
+    doc.push([peer(0, { latitude: 28.51 }), ...peers.slice(1).map((p) => ({ ...p }))]);
+    // Only the friend who moved is written; the camera still measures all ten.
+    expect(doc.count).toMatchObject({ added: 0, removed: 0, elements: 0, moved: 1, extended: 9 });
     expect(doc.markers[0]!.at).toEqual([-81.3, 28.51]);
     // The camera frames the live layer once, never on a later fix.
     expect(doc.count.fits).toBe(1);

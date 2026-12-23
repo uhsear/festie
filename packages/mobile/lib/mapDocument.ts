@@ -591,6 +591,7 @@ export function buildMapHtml(
     // element. All text via textContent — never parsed as HTML (security-review H3/L6).
     function updateLiveElement(entry, p) {
       entry.item = p;
+      entry.sig = JSON.stringify(p);
       var aLabel = p.label + (p.sublabel ? ' - ' + p.sublabel : '');
       entry.el.setAttribute('aria-label', aLabel);
       entry.el.setAttribute('title', aLabel);
@@ -618,8 +619,11 @@ export function buildMapHtml(
       items.forEach(function (p) {
         var entry = LIVE_MARKERS[p.id];
         if (entry) {
-          updateLiveElement(entry, p);
-          entry.marker.setLngLat([p.longitude, p.latitude]);
+          // Every push carries the whole crew: write only the friends that changed.
+          if (entry.sig !== JSON.stringify(p)) {
+            updateLiveElement(entry, p);
+            entry.marker.setLngLat([p.longitude, p.latitude]);
+          }
         } else {
           entry = createLiveElement(p.kind);
           updateLiveElement(entry, p);

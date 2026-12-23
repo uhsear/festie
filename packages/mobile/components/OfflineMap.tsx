@@ -403,16 +403,6 @@ export default function OfflineMap({
   const hasAmenities = amenityPins.length > 0;
   const hasZones = zones.length > 0;
   const hasSiteplan = !!siteplan;
-  // Offline list order: nearest first once a fix exists, else as authored.
-  const nearestFirst = useCallback(
-    (list: Pin[]) =>
-      selfCoord
-        ? [...list].sort((a, b) => haversineDistance(selfCoord, a) - haversineDistance(selfCoord, b))
-        : list,
-    [selfCoord],
-  );
-  const listedStages = useMemo(() => nearestFirst(stagePins), [nearestFirst, stagePins]);
-  const listedAmenities = useMemo(() => nearestFirst(amenityPins), [nearestFirst, amenityPins]);
 
   // The full `amenityPins` still feeds the camera and the Nearest search, so Nearest finds a type that is not drawn.
   const aboutPin = mapPlaceRef(place, pursue?.id);
@@ -1571,7 +1561,20 @@ export default function OfflineMap({
 
   const loadFailed = canRenderMap && phase === 'fallback' && hasAnythingToPlot;
 
-  // Amenity rows grouped by category, built once per list change (not on every GPS tick).
+  // Offline list order: nearest first once a fix exists, else as authored. Null while the map shows, so a GPS
+  // tick sorts nothing behind it.
+  const listCoord = phase === 'fallback' ? selfCoord : null;
+  const nearestFirst = useCallback(
+    (list: Pin[]) =>
+      listCoord
+        ? [...list].sort((a, b) => haversineDistance(listCoord, a) - haversineDistance(listCoord, b))
+        : list,
+    [listCoord],
+  );
+  const listedStages = useMemo(() => nearestFirst(stagePins), [nearestFirst, stagePins]);
+  const listedAmenities = useMemo(() => nearestFirst(amenityPins), [nearestFirst, amenityPins]);
+
+  // Amenity rows grouped by category, built once per list change.
   // The nearest-first order inside each group and between groups holds.
   const amenityGroups = useMemo(() => {
     const groups = new Map<string, Pin[]>();
