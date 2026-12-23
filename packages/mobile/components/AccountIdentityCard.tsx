@@ -17,7 +17,8 @@ import Avatar from './Avatar';
 
 /**
  * The one identity block on the Account screen: avatar (tap to change the
- * photo), name, @handle, email, status chips, and the upload state line.
+ * photo), name, @handle, the Admin chip, and the upload state line. The email
+ * and its verified state live on the Account page and in the verify card.
  *
  * Wired to the shared, platform-neutral store methods:
  *   - uploadAvatar(file) → POST /account/avatar (FormData field
@@ -94,8 +95,6 @@ export default function AccountIdentityCard() {
 
   const avatarUrl = absoluteAvatarUrl(user?.avatarUrl, getApiBase().replace(/\/api\/v1\/?$/, ''));
   const displayName = user ? identityLabel(user) : 'Account';
-  const emailVerified = !!user?.emailVerified;
-  const hasEmail = !!user?.email;
 
   const flashSaved = () => {
     haptics.success();
@@ -181,9 +180,6 @@ export default function AccountIdentityCard() {
     }
   };
 
-  const hint =
-    busy === 'upload' ? AVATAR_COPY.uploading : busy === 'remove' ? AVATAR_COPY.removing : AVATAR_COPY.rules;
-
   const Container = reduceMotion ? View : Animated.View;
 
   return (
@@ -198,7 +194,7 @@ export default function AccountIdentityCard() {
         accessibilityState={{ disabled: locked }}
         style={styles.avatarTap}
       >
-        <Avatar name={displayName} image={avatarUrl} size="lg" borderColor={t.colors.bg.secondary} decorative />
+        <Avatar name={displayName} image={avatarUrl} size="lg" borderColor={t.colors.bg.primary} decorative />
         {/* Camera affordance badge so it reads as tappable. */}
         <View style={styles.camBadge}>
           <Ionicons name="camera" size={t.iconSize.xs} color={t.colors.text.onLightAccent} />
@@ -211,9 +207,7 @@ export default function AccountIdentityCard() {
         style={styles.identityGroup}
         accessible
         accessibilityRole="summary"
-        accessibilityLabel={`Signed in as ${displayName}${user?.username ? `, at ${user.username}` : ''}${
-          hasEmail ? `, ${user?.email}, ${emailVerified ? 'verified' : 'not verified'}` : ''
-        }`}
+        accessibilityLabel={`Signed in as ${displayName}${user?.username ? `, at ${user.username}` : ''}`}
       >
         <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
           {displayName}
@@ -223,60 +217,30 @@ export default function AccountIdentityCard() {
             @{user.username}
           </Text>
         ) : null}
-        {hasEmail ? (
-          <View style={styles.identityMeta}>
-            {/* Sacrificial NBSP absorbs Android's final-glyph under-measurement
-                without rendering the visible punctuation used by the old sentinel. */}
-            <Text style={styles.email} numberOfLines={2}>
-              {`${user?.email} `}
+        {isAdmin ? (
+          <View style={styles.chipAdmin} accessible accessibilityRole="text" accessibilityLabel="Administrator">
+            <Ionicons name="shield-half" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.chipIcon} />
+            <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
+              Admin
             </Text>
           </View>
         ) : null}
-        <View style={styles.chips}>
-          {hasEmail ? (
-            <View
-              style={[styles.chip, emailVerified ? styles.chipVerified : styles.chipUnverified]}
-              accessible accessibilityRole="text"
-              accessibilityLabel={emailVerified ? 'Email verified' : 'Email not verified'}
-            >
-              <Ionicons
-                name={emailVerified ? 'checkmark-circle' : 'alert-circle'}
-                size={t.iconSize.xs}
-                color={emailVerified ? t.colors.status.verified : t.colors.accent.amber}
-                style={styles.chipIcon}
-              />
-              <Text
-                style={[styles.chipText, emailVerified ? styles.chipTextVerified : styles.chipTextUnverified]}
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                numberOfLines={1}
-              >
-                {emailVerified ? ACCOUNT_COPY.verified : ACCOUNT_COPY.unverified}
-              </Text>
-            </View>
-          ) : null}
-          {isAdmin ? (
-            <View style={[styles.chip, styles.chipAdmin]} accessible accessibilityRole="text" accessibilityLabel="Administrator">
-              <Ionicons name="shield-half" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.chipIcon} />
-              <Text style={[styles.chipText, styles.chipTextAdmin]} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
-                Admin
-              </Text>
-            </View>
-          ) : null}
-        </View>
       </View>
 
-        <View style={styles.photoLine}>
-          {saved ? (
-            <View style={styles.savedRow}>
-              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
-              <LiveText kind="status" style={styles.savedText}>Saved</LiveText>
-            </View>
-          ) : (
-            <Text style={styles.hint} accessibilityLiveRegion="polite">
-              {hint}
-            </Text>
-          )}
-        </View>
+        {busy || saved ? (
+          <View style={styles.photoLine}>
+            {saved ? (
+              <View style={styles.savedRow}>
+                <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} accessible={false} importantForAccessibility="no" />
+                <LiveText kind="status" style={styles.savedText}>Saved</LiveText>
+              </View>
+            ) : (
+              <LiveText kind="status" style={styles.hint}>
+                {busy === 'upload' ? AVATAR_COPY.uploading : AVATAR_COPY.removing}
+              </LiveText>
+            )}
+          </View>
+        ) : null}
         {error ? (
           <LiveText style={styles.error}>{error}</LiveText>
         ) : null}
@@ -314,7 +278,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[4],
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -335,7 +299,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: t.colors.bg.secondary,
+    // Opaque in both themes; bg.card lets the photo show through in Stage.
+    borderColor: t.colors.bg.primary,
   },
   identityText: {
     flex: 1,
@@ -352,54 +317,23 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.accent.aqua,
   },
-  identityMeta: {
+  chipAdmin: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  email: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-    flexShrink: 1,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.spacing[2],
+    alignSelf: 'flex-start',
     marginTop: t.spacing[1],
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: t.spacing[2],
     paddingVertical: 3,
     borderRadius: t.radii.pill,
     borderWidth: 1,
+    backgroundColor: t.colors.aquaAlpha[10],
+    borderColor: t.colors.aquaAlpha[20],
   },
   chipIcon: {
     marginRight: 4,
   },
   chipText: {
     ...typeStyle('micro'),
-  },
-  chipVerified: {
-    backgroundColor: t.colors.status.verifiedBg,
-    borderColor: t.colors.status.verifiedBg,
-  },
-  chipTextVerified: {
-    color: t.colors.status.verified,
-  },
-  chipUnverified: {
-    backgroundColor: t.colors.amberAlpha[12],
-    borderColor: t.colors.amberAlpha[20],
-  },
-  chipTextUnverified: {
-    color: t.colors.accent.amber,
-  },
-  chipAdmin: {
-    backgroundColor: t.colors.aquaAlpha[10],
-    borderColor: t.colors.aquaAlpha[20],
-  },
-  chipTextAdmin: {
     color: t.colors.accent.aqua,
   },
   photoLine: {

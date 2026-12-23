@@ -17,8 +17,8 @@ describe('mobile account sign-in methods', () => {
     expect(source).toContain('https://festie.us/account');
   });
 
-  it('account screen mounts the sign-in methods card and shares one identities copy', () => {
-    const source = read('..', 'app', '(tabs)', 'account.tsx');
+  it('account page mounts the sign-in methods card and shares one identities copy', () => {
+    const source = read('..', 'app', 'settings', '[section].tsx');
     expect(source).toContain('<AccountSignInMethodsSection');
     expect(source).toContain('identities={identities}');
     expect(source).toContain('onChanged={refreshIdentities}');

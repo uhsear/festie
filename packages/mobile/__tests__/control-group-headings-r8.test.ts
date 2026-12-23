@@ -6,7 +6,7 @@ import { join } from 'node:path';
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 
 const GROUPS: [string, string][] = [
-  ['app/(tabs)/account.tsx', 'ACCOUNT_COPY.themeTitle'],
+  ['app/settings/[section].tsx', 'ACCOUNT_COPY.themeTitle'],
   ['app/crew-compare.tsx', '>Day</Text>'],
   ['components/picks/PicksControlsRow.tsx', 'Group picks by'],
   ['components/picks/PicksOrderRow.tsx', 'Order sets'],

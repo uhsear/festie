@@ -3,7 +3,7 @@ import { read } from './read-source';
 
 describe('design r5 mobile misc (source-level guards)', () => {
   it('Appearance checks the painted theme when "Match system" is hidden', () => {
-    expect(read('app/(tabs)/account.tsx')).toContain("(!canMatchSystem && themeMode === 'system' ? theme : themeMode)");
+    expect(read('app/settings/[section].tsx')).toContain("(!canMatchSystem && themeMode === 'system' ? theme : themeMode)");
   });
 
   it('snooze and first reminder share one title builder, with a started-at form', () => {

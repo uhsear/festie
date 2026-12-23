@@ -18,16 +18,17 @@ interface ArchivedBannerProps {
 
 /**
  * Shown while the festival on screen is archived: kept for good, read-only. The title alone shows; a tap opens the detail.
- * The More tab and the festival picker are not about that festival, so it hides there.
+ * The More tab with its pages and the festival picker are not about that festival, so it hides there.
  */
 export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBannerProps) {
   const t = useTokens();
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const readOnly = useFestivalReadOnly();
-  const onMoreTab = usePathname() === '/account';
+  const path = usePathname();
+  const onMore = path === '/account' || path === '/privacy' || path.startsWith('/settings/');
   const pickerOpen = useFestivalPickerOpen();
-  const visible = readOnly && !onMoreTab && !pickerOpen;
+  const visible = readOnly && !onMore && !pickerOpen;
   const [open, setOpen] = useState(false);
 
   useEffect(() => {

@@ -9,12 +9,12 @@ describe('design sweep r3: mobile a11y misc', () => {
     expect(src.indexOf('{...rest}')).toBeLessThan(src.indexOf('accessibilityState='));
   });
 
-  it('Vibration row sits outside the Appearance radiogroup', () => {
-    const src = read('app/(tabs)/account.tsx');
+  it('Vibration row sits outside the Appearance radiogroup, in its own card', () => {
+    const src = read('app/settings/[section].tsx');
     const group = src.indexOf('accessibilityRole="radiogroup"');
     expect(group).toBeGreaterThan(-1);
     expect(src.indexOf('testID="haptics-switch"')).toBeGreaterThan(group);
-    expect(src.slice(group)).toMatch(/\}\)\}\s*<\/View>\s*<View style=\{styles\.row\}>\s*<View style=\{styles\.rowIcon\}>/);
+    expect(src.slice(group)).toMatch(/\}\)\}\s*<\/View>\s*<\/View>\s*<View style=\{styles\.card\}>\s*<View style=\{styles\.row\}>\s*<View style=\{styles\.rowIcon\}[^>]*>/);
   });
 
   it('join screen has an accessible title', () => {

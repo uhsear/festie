@@ -50,26 +50,18 @@ export async function openPage(path: string) {
   }
 }
 
-/** Privacy, Terms and Help for signed-out visitors. Privacy opens the in-app policy screen. */
-export default function GuestLegalFooter() {
+interface LegalLink {
+  label: string;
+  /** Spoken only: says where the link goes. */
+  hint: string;
+  onPress: () => void;
+}
+
+/** One centred line of quiet text links with dots between them. */
+export function LegalLinks({ items, testID }: { items: LegalLink[]; testID?: string }) {
   const styles = useStyles();
-  const router = useRouter();
-  const { privacy, terms, help, termsPath, helpHref } = GUEST_LEGAL_COPY;
-  const items = [
-    { label: privacy, hint: 'Opens the privacy policy', onPress: () => router.push('/privacy') },
-    { label: terms, hint: 'Opens the terms of service in a browser', onPress: () => void openPage(termsPath) },
-    {
-      label: help,
-      hint: 'Opens an email to support',
-      // No mail account set up: show the address instead of a dead tap (same fallback as Account).
-      onPress: () =>
-        Linking.openURL(helpHref).catch(() =>
-          Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(SUPPORT_EMAIL)),
-        ),
-    },
-  ];
   return (
-    <View style={styles.row} testID="guest-legal-footer">
+    <View style={styles.row} testID={testID}>
       {items.map((item, i) => (
         <View key={item.label} style={{ flexDirection: 'row', alignItems: 'center' }}>
           {i > 0 ? (
@@ -90,4 +82,24 @@ export default function GuestLegalFooter() {
       ))}
     </View>
   );
+}
+
+/** Privacy, Terms and Help for signed-out visitors. Privacy opens the in-app policy screen. */
+export default function GuestLegalFooter() {
+  const router = useRouter();
+  const { privacy, terms, help, termsPath, helpHref } = GUEST_LEGAL_COPY;
+  const items = [
+    { label: privacy, hint: 'Opens the privacy policy', onPress: () => router.push('/privacy') },
+    { label: terms, hint: 'Opens the terms of service in a browser', onPress: () => void openPage(termsPath) },
+    {
+      label: help,
+      hint: 'Opens an email to support',
+      // No mail account set up: show the address instead of a dead tap (same fallback as Account).
+      onPress: () =>
+        Linking.openURL(helpHref).catch(() =>
+          Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(SUPPORT_EMAIL)),
+        ),
+    },
+  ];
+  return <LegalLinks items={items} testID="guest-legal-footer" />;
 }

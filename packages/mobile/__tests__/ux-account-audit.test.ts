@@ -90,7 +90,7 @@ describe('register parity', () => {
 describe('vibration row and share-link reset', () => {
   it('mobile uses the shared vibration hint', () => {
     expect(sharedRead('src/constants/accountSettings.ts')).toContain('SOS alerts always vibrate.');
-    expect(read('app/(tabs)/account.tsx')).toContain('ACCOUNT_COPY.vibrationHint');
+    expect(read('app/settings/[section].tsx')).toContain('ACCOUNT_COPY.vibrationHint');
   });
 
   it('Reset my share links is disabled offline', () => {

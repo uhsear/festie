@@ -18,6 +18,8 @@ describe('design sweep: account, wrap, inbox, rate', () => {
   it('account link rows keep their visible title and hint in the name', () => {
     const src = read('app/(tabs)/account.tsx');
     expect(src).not.toMatch(/<LinkRow[^>]*accessibilityLabel/);
+    expect(read('app/settings/[section].tsx')).not.toMatch(/<LinkRow[^>]*accessibilityLabel/);
+    expect(read('components/settings/LinkRow.tsx')).not.toContain('accessibilityLabel');
     expect(src).toContain('busy: loggingOut');
   });
 

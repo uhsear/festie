@@ -25,6 +25,8 @@ describe('account messages reach VoiceOver', () => {
   it('identity card announces its messages through LiveText', () => {
     const src = read('components/AccountIdentityCard.tsx');
     expect(src).toContain('<LiveText style={styles.error}>');
+    expect(src).toContain('<LiveText kind="status" style={styles.hint}>');
+    expect(src).not.toContain('accessibilityLiveRegion=');
   });
 
   it('identity card keeps Remove photo outside the accessible summary group', () => {

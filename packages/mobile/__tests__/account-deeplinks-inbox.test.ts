@@ -7,15 +7,15 @@ const root = join(__dirname, '..');
 
 describe('design sweep: account deep links and inbox', () => {
   it('pull-to-refresh bumps Devices, Privacy and Public schedule', () => {
-    const src = read('app/(tabs)/account.tsx');
+    const src = read('app/settings/[section].tsx');
     for (const name of ['AccountDevicesSection', 'AccountPrivacySection', 'AccountPublicScheduleSection']) {
       expect(src).toContain(`<${name} refreshSignal={historyReload} />`);
       expect(read(`components/${name}.tsx`)).toMatch(/refreshSignal = 0/);
     }
   });
 
-  it('identity label carries the full email', () => {
-    expect(read('components/AccountIdentityCard.tsx')).toContain('${user?.email}, ${emailVerified');
+  it('the Email row label carries the full email, which the row itself can shorten', () => {
+    expect(read('components/AccountEmailSection.tsx')).toContain('accessibilityLabel={`${ACCOUNT_COPY.emailLabel}: ${current ?? ACCOUNT_COPY.emailNotSet}.');
   });
 
   it('public schedule Open and Share show a loading state', () => {

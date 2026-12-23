@@ -10,6 +10,7 @@ import Button from './Button';
 import LiveText from './LiveText';
 import TextField from './TextField';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { useFormShown } from '../hooks/useFormShown';
 import { useHaptics } from '../hooks/useHaptics';
 
 type Handles = Record<'venmo' | 'cashapp' | 'paypal', string>;
@@ -22,13 +23,20 @@ export function draftHandles(saved: Handles, drafts: Partial<Handles>) {
   return { values, dirty };
 }
 
+interface AccountPaymentHandlesSectionProps {
+  /** Hairline above the row, for stacked rows in one card. */
+  divider?: boolean;
+  /** Called once each time the form opens, so the page can scroll it into view. */
+  onFormShown?: () => void;
+}
+
 /**
  * Payment-handle editor for the Account screen. Sets Venmo / Cash App / PayPal
  * handles used to build prefilled settle-up deep links in the crew expenses
  * tab. All optional; clearing a field removes it. A leading @/$ is normalized
  * server-side. PUT /account/payment-handles → { user } (serializePublicUser).
  */
-export default function AccountPaymentHandlesSection() {
+export default function AccountPaymentHandlesSection({ divider, onFormShown }: AccountPaymentHandlesSectionProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -43,6 +51,7 @@ export default function AccountPaymentHandlesSection() {
   };
 
   const [open, setOpen] = useState(false);
+  const onFormLayout = useFormShown(open, onFormShown);
   const [drafts, setDrafts] = useState<Partial<Handles>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,14 +116,14 @@ export default function AccountPaymentHandlesSection() {
   };
 
   return (
-    <View style={styles.card}>
+    <View style={divider && styles.divider}>
       <AppPressable
         style={styles.row}
         onPress={toggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="wallet-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
@@ -128,11 +137,11 @@ export default function AccountPaymentHandlesSection() {
             <Text style={styles.countText}>{count}</Text>
           </View>
         ) : null}
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {open ? (
-        <View style={styles.form}>
+        <View style={styles.form} onLayout={onFormLayout}>
           <Text style={styles.formIntro}>{PAYMENT_COPY.intro}</Text>
 
           {PAYMENT_FIELDS.map((field) => (
@@ -154,13 +163,13 @@ export default function AccountPaymentHandlesSection() {
 
           {saved ? (
             <View style={styles.savedRow}>
-              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
+              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} accessible={false} importantForAccessibility="no" />
               <LiveText kind="status" style={styles.savedText}>Saved</LiveText>
             </View>
           ) : null}
 
           <Button
-            label="Save handles"
+            label={ACCOUNT_COPY.save}
             onPress={() => void submit()}
             loading={submitting}
             disabled={!dirty || offlineMode}
@@ -236,12 +245,9 @@ function PrefixField({
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
   row: {
     flexDirection: 'row',

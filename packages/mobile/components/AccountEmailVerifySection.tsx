@@ -95,7 +95,7 @@ export default function AccountEmailVerifySection() {
       <View style={styles.accentBar} />
       <View style={styles.inner}>
         <View style={styles.row}>
-          <View style={styles.rowIcon}>
+          <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Ionicons name="mail-unread-outline" size={t.iconSize.md} color={t.colors.accent.amber} />
           </View>
           <View style={styles.rowBody}>
@@ -120,7 +120,7 @@ export default function AccountEmailVerifySection() {
 
         {sent && !error ? (
           <View style={styles.notice}>
-            <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.noticeIcon} />
+            <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.noticeIcon} accessible={false} importantForAccessibility="no" />
             <LiveText kind="status" style={styles.noticeText}>{ACCOUNT_COPY.verifyCardSent}</LiveText>
           </View>
         ) : (
@@ -138,7 +138,7 @@ export default function AccountEmailVerifySection() {
 const useStyles = makeStyles((t) => ({
   card: {
     flexDirection: 'row',
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.amberAlpha[20],

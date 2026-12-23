@@ -34,12 +34,14 @@ env:
     timeout: 20000
 - tapOn: 'More'
 - extendedWaitUntil:
-    visible: 'Settings & preferences.*'
+    visible:
+      id: "account-screen"
     timeout: 20000
 - takeScreenshot: as1-account-loaded
 # Linger — let every Account section fetch settle; then confirm still authed
 - waitForAnimationToEnd
-- assertVisible: 'Settings & preferences.*'
+- assertVisible:
+    id: "account-screen"
 - swipe:
     direction: UP
 - takeScreenshot: as2-account-scrolled

@@ -45,7 +45,7 @@ describe('guest legal footer (source-level guards)', () => {
 
   it('opens Terms through the footer opener from register, complete-signup, Account and the privacy screen', () => {
     expect(src).toMatch(/export async function openPage/);
-    for (const file of ['components/DobTermsFields.tsx', 'app/(tabs)/account.tsx', 'app/privacy.tsx']) {
+    for (const file of ['components/DobTermsFields.tsx', 'app/settings/[section].tsx', 'app/privacy.tsx']) {
       const text = read(file);
       expect(text).toContain('openPage(GUEST_LEGAL_COPY.termsPath)');
       expect(text).not.toMatch(/Linking\.openURL\((TERMS_URL|SUPPORT_URL_TERMS)\)/);

@@ -12,6 +12,7 @@ import TextField from './TextField';
 import PasswordStrengthMeter from './PasswordStrengthMeter';
 import { useReauthPrompt } from './admin';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { useFormShown } from '../hooks/useFormShown';
 import { useHaptics } from '../hooks/useHaptics';
 
 /**
@@ -23,16 +24,23 @@ import { useHaptics } from '../hooks/useHaptics';
  * secure fields, the shared password policy (PASSWORD_RULES) checked before
  * submit, in-flight spinner, and inline errors.
  */
-interface AccountPasswordSectionProps {
+interface RowProps {
+  /** Hairline above the row, for stacked rows in one card. */
+  divider?: boolean;
+  /** Called once each time the form opens, so the page can scroll it into view. */
+  onFormShown?: () => void;
+}
+
+interface AccountPasswordSectionProps extends RowProps {
   /** null = still loading. The Account screen passes true when the load failed; the server still checks. */
   hasPassword: boolean | null;
   /** Reloads the shared sign-in methods after a password is set. */
   onChanged: () => void;
 }
 
-export default function AccountPasswordSection({ hasPassword, onChanged }: AccountPasswordSectionProps) {
+export default function AccountPasswordSection({ hasPassword, onChanged, ...row }: AccountPasswordSectionProps) {
   if (hasPassword === null) return null;
-  return hasPassword ? <ChangePasswordForm /> : <SetPasswordForm onDone={onChanged} />;
+  return hasPassword ? <ChangePasswordForm {...row} /> : <SetPasswordForm onDone={onChanged} {...row} />;
 }
 
 type MatchState = 'none' | 'match' | 'mismatch';
@@ -52,12 +60,12 @@ function MatchRevealRow({ matchState, reveal, onToggle }: { matchState: MatchSta
     <View style={styles.metaRow}>
       {matchState === 'match' ? (
         <View style={styles.matchPill}>
-          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.matchIcon} />
+          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.matchIcon} accessible={false} importantForAccessibility="no" />
           <LiveText kind="status" style={[styles.matchText, { color: t.colors.status.verified }]}>{ACCOUNT_COPY.passwordsMatch}</LiveText>
         </View>
       ) : matchState === 'mismatch' ? (
         <View style={styles.matchPill}>
-          <Ionicons name="close-circle" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.matchIcon} />
+          <Ionicons name="close-circle" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.matchIcon} accessible={false} importantForAccessibility="no" />
           <LiveText style={[styles.matchText, { color: t.colors.text.danger }]}>{ACCOUNT_COPY.passwordsMismatch}</LiveText>
         </View>
       ) : (
@@ -80,7 +88,7 @@ function MatchRevealRow({ matchState, reveal, onToggle }: { matchState: MatchSta
 }
 
 /** A provider-only account has no password to change; this adds one (POST /auth/set-password). */
-function SetPasswordForm({ onDone }: { onDone: () => void }) {
+function SetPasswordForm({ onDone, divider, onFormShown }: RowProps & { onDone: () => void }) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -88,6 +96,7 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
   const offlineMode = useUIStore((s) => s.offlineMode);
   const { ask, reauthDialog } = useReauthPrompt();
   const [open, setOpen] = useState(false);
+  const onFormLayout = useFormShown(open, onFormShown);
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -122,7 +131,7 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <View style={styles.card}>
+    <View style={divider && styles.divider}>
       <AppPressable
         style={styles.row}
         onPress={() => setOpen((o) => !o)}
@@ -130,24 +139,23 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="key-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{PROVIDER_COPY.setPassword}</Text>
           <Text style={styles.rowHint}>So you can also sign in with a password</Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
       {open ? (
-        <View style={styles.form}>
+        <View style={styles.form} onLayout={onFormLayout}>
           <View>
             <TextField
               label={ACCOUNT_COPY.newPasswordLabel}
               style={styles.field}
               value={next}
               onChangeText={setNext}
-              placeholder={ACCOUNT_COPY.newPasswordLabel}
               secure={!reveal}
               autoCapitalize="none"
               autoComplete="password-new"
@@ -168,7 +176,6 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
               invalid={matchState === 'mismatch'}
               value={confirm}
               onChangeText={setConfirm}
-              placeholder={ACCOUNT_COPY.confirmPasswordLabel}
               secure={!reveal}
               autoCapitalize="none"
               autoComplete="password-new"
@@ -195,7 +202,7 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function ChangePasswordForm() {
+function ChangePasswordForm({ divider, onFormShown }: RowProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -204,6 +211,7 @@ function ChangePasswordForm() {
   const user = useAuthStore((s) => s.user);
 
   const [open, setOpen] = useState(false);
+  const onFormLayout = useFormShown(open, onFormShown);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -280,7 +288,7 @@ function ChangePasswordForm() {
   const matchState = matchStateOf(next, confirm);
 
   return (
-    <View style={styles.card}>
+    <View style={divider && styles.divider}>
       <AppPressable
         style={styles.row}
         onPress={toggle}
@@ -288,25 +296,24 @@ function ChangePasswordForm() {
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="key-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{ACCOUNT_COPY.changePasswordTitle}</Text>
           <Text style={styles.rowHint}>{ACCOUNT_COPY.changePasswordHint}</Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {open ? (
-        <View style={styles.form}>
+        <View style={styles.form} onLayout={onFormLayout}>
           <View>
             <TextField
               label={ACCOUNT_COPY.currentPasswordLabel}
               style={styles.field}
               value={current}
               onChangeText={edit(setCurrent)}
-              placeholder={ACCOUNT_COPY.currentPasswordLabel}
               secure={!reveal}
               autoCapitalize="none"
               autoComplete="current-password"
@@ -325,7 +332,6 @@ function ChangePasswordForm() {
               style={styles.field}
               value={next}
               onChangeText={edit(setNext)}
-              placeholder={ACCOUNT_COPY.newPasswordLabel}
               secure={!reveal}
               autoCapitalize="none"
               autoComplete="password-new"
@@ -350,7 +356,6 @@ function ChangePasswordForm() {
               invalid={matchState === 'mismatch'}
               value={confirm}
               onChangeText={edit(setConfirm)}
-              placeholder={ACCOUNT_COPY.confirmPasswordLabel}
               secure={!reveal}
               autoCapitalize="none"
               autoComplete="password-new"
@@ -367,7 +372,7 @@ function ChangePasswordForm() {
 
           {saved ? (
             <View style={styles.savedRow}>
-              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
+              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} accessible={false} importantForAccessibility="no" />
               <LiveText kind="status" style={styles.savedText}>{PASSWORD_CHANGED_MESSAGE}</LiveText>
             </View>
           ) : null}
@@ -387,12 +392,9 @@ function ChangePasswordForm() {
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
   row: {
     flexDirection: 'row',

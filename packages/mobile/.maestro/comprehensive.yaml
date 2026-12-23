@@ -106,19 +106,26 @@ env:
 # --- More (prefs / data / legal) ---
 - tapOn: "More"
 - extendedWaitUntil:
-    visible: "Settings & preferences.*"
+    visible:
+      id: "account-screen"
     timeout: 20000
 - takeScreenshot: c10-account
-- scrollUntilVisible:
-    element:
-      text: "Push notifications"
-    direction: DOWN
+- tapOn:
+    id: "account-row-notifications"
+- extendedWaitUntil:
+    visible: "Push notifications"
     timeout: 20000
 - takeScreenshot: c11-account-prefs
+- pressKey: Back
 - scrollUntilVisible:
     element:
-      text: "Privacy"
+      id: "account-row-help"
     direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "account-row-help"
+- extendedWaitUntil:
+    visible: "Contact support"
     timeout: 20000
 - tapOn: "Privacy"
 - extendedWaitUntil:

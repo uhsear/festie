@@ -23,15 +23,42 @@ describe('design r5 account cluster', () => {
     expect(src).not.toContain('Account password to confirm deletion');
   });
 
-  it('account screen has a jump row, scrolls the danger form into view and catches openURL (R5-186, R5-277; the manage link is in-app since R4-291)', () => {
+  it('More has a row per page, scrolls the danger form into view and catches openURL (R5-186, R5-277; the manage link is in-app since R4-291)', () => {
     const src = read('app/(tabs)/account.tsx');
-    expect(src).toContain('testID={`account-jump-${s.id}`}');
-    expect(src).toContain('scrollRef.current?.scrollTo({ y: sectionTops.current[id] ?? 0 })');
+    expect(src).toContain('testID={`account-row-${s.id}`}');
     expect(src).toContain('scrollToEnd');
-    expect(src).toContain('Linking.openURL(url).catch(');
+    expect(read('app/settings/[section].tsx')).toContain('Linking.openURL(url).catch(');
   });
 
-  it('account forms show a visible label above every field (R5-190)', () => {
+  it('an opened account form scrolls its row to the top of the page', () => {
+    const page = read('app/settings/[section].tsx');
+    expect(page).toContain('scrollTo(cardTop.current + (rowTop.current[row] ?? 0) - t.spacing[2])');
+    expect(page.match(/onFormShown=\{\(\) => showRow\('\w+'\)\}/g)).toHaveLength(4);
+    for (const [name, forms] of [['DisplayName', 1], ['Email', 1], ['Password', 2], ['PaymentHandles', 1]] as const) {
+      const src = read(`components/Account${name}Section.tsx`);
+      expect(src.match(/useFormShown\(open, onFormShown\)/g), name).toHaveLength(forms);
+      expect(src.match(/<View style=\{styles\.form\} onLayout=\{onFormLayout\}>/g), name).toHaveLength(forms);
+    }
+  });
+
+  it('the account rows share one card, so each draws a hairline and not a card of its own', () => {
+    for (const name of ['DisplayName', 'Email', 'Password', 'PaymentHandles']) {
+      const src = read(`components/Account${name}Section.tsx`);
+      expect(src, name).toContain('<View style={divider && styles.divider}>');
+      expect(src, name).not.toContain('styles.card');
+    }
+  });
+
+  it('Save display name is off, from the button and the keyboard, while there is nothing to save', () => {
+    const src = read('components/AccountDisplayNameSection.tsx');
+    expect(src).toContain('const saveDisabled = offlineMode || !trimmed || trimmed === currentName;');
+    expect(src).toContain('onSubmitEditing={() => !saveDisabled && void submit()}');
+    expect(src).toContain('disabled={saveDisabled}');
+  });
+
+  it('account forms show a visible label above every field (R5-190) and do not repeat it as the placeholder', () => {
+    expect(read('components/AccountPasswordSection.tsx')).not.toMatch(/\splaceholder=/);
+    expect(read('components/AccountEmailSection.tsx')).not.toMatch(/\splaceholder=/);
     expect(read('components/AccountPasswordSection.tsx').match(/\slabel=\{ACCOUNT_COPY\.\w+PasswordLabel\}/g)).toHaveLength(5);
     expect(read('components/AccountEmailSection.tsx').match(/\slabel=\{ACCOUNT_COPY\.email\w+Label\}/g)).toHaveLength(2);
     expect(read('components/AccountDisplayNameSection.tsx')).toMatch(/\slabel=\{DISPLAY_NAME_LABEL\}/);
