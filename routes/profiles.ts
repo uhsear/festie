@@ -4,6 +4,7 @@
 import { paginateArray } from '../lib/pagination.js';
 import { ensureFestivalProfile } from '../lib/festival-profile.js';
 import { coverLineup } from '../lib/lineup.js';
+import { REMINDER_MINUTE_VALUES } from '../lib/constants.js';
 import type { RouteDeps } from '../lib/types';
 
 // Id sets derived from a festival's lineup, kept per festival object. The festival cache hands out a new
@@ -22,6 +23,27 @@ function festivalIdSets(festival: any) {
     idSetsByFestival.set(festival, ids);
   }
   return ids;
+}
+
+const MAX_ENTRIES = 200;
+
+// Split { setId: value | null } into the entries to set and the ids to remove. Every key runs through the
+// same checks and cap as a full map; a removal rides through as a placeholder value.
+function splitDeltas(
+  requested: Record<string, any>,
+  placeholder: unknown,
+  normalize: (input: any) => { error?: string; value?: any },
+): { error?: string; value?: any } {
+  const { error, value } = normalize(
+    Object.fromEntries(Object.entries(requested).map(([setId, entry]) => [setId, entry ?? placeholder])),
+  );
+  if (error) return { error };
+  return {
+    value: {
+      set: Object.fromEntries(Object.entries(value).filter(([setId]) => requested[setId] !== null)),
+      remove: Object.keys(value).filter((setId) => requested[setId] === null),
+    },
+  };
 }
 
 export default function createProfilesRoutes(deps: RouteDeps) {
@@ -156,9 +178,10 @@ export default function createProfilesRoutes(deps: RouteDeps) {
     });
   }
 
-  // PUT and PATCH both accept partial payloads. `picks` replaces the whole map (old app builds
-  // still send it); `pickDeltas` changes only the sets it names, so a replayed offline write
-  // cannot clobber picks it never saw. A client that wants conflict detection sends If-Match.
+  // PUT and PATCH both accept partial payloads. `picks`, `notes` and `reminders` replace the whole map
+  // (old app builds still send it); `pickDeltas`, `noteDeltas` and `reminderDeltas` change only the sets
+  // they name, so a replayed offline write cannot clobber entries it never saw. A client that wants
+  // conflict detection sends If-Match.
   async function updateProfile(req: any, res: any) {
     try {
       setNoStore(res);
@@ -170,18 +193,29 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         nextPicks = normalized.value;
       }
 
-      // Deltas: { setId: priority | null }, null removing the pick. Every key runs through the
-      // same checks and cap as a full map; a removal rides through as a placeholder priority.
       let pickDeltas;
       if (req.validatedBody?.pickDeltas !== undefined) {
-        const requested = req.validatedBody.pickDeltas;
-        const normalized = normalizePickPayload(
-          Object.fromEntries(Object.entries(requested).map(([setId, priority]) => [setId, priority ?? 'maybe'])),
+        const split = splitDeltas(req.validatedBody.pickDeltas, 'maybe', normalizePickPayload);
+        if (split.error) return sendError(res, 400, split.error, ErrorCodes.INVALID_INPUT);
+        pickDeltas = split.value;
+      }
+
+      let noteDeltas;
+      if (req.validatedBody?.noteDeltas !== undefined) {
+        // `crew:<setId>` keys are dropped: the notes table takes only real set ids, so they could never be stored.
+        const setNotes = Object.fromEntries(
+          Object.entries(req.validatedBody.noteDeltas).filter(([key]) => !key.startsWith('crew:')),
         );
-        if (normalized.error) return sendError(res, 400, normalized.error, ErrorCodes.INVALID_INPUT);
-        const removals = Object.keys(normalized.value).filter((setId) => requested[setId] === null);
-        const additions = Object.fromEntries(Object.entries(normalized.value).filter(([setId]) => requested[setId] !== null));
-        pickDeltas = { set: additions, remove: removals };
+        const split = splitDeltas(setNotes, '', normalizeNotePayload);
+        if (split.error) return sendError(res, 400, split.error, ErrorCodes.INVALID_INPUT);
+        noteDeltas = split.value;
+      }
+
+      let reminderDeltas;
+      if (req.validatedBody?.reminderDeltas !== undefined) {
+        const split = splitDeltas(req.validatedBody.reminderDeltas, REMINDER_MINUTE_VALUES[0], normalizeReminderPayload);
+        if (split.error) return sendError(res, 400, split.error, ErrorCodes.INVALID_INPUT);
+        reminderDeltas = split.value;
       }
 
       let nextNotes;
@@ -190,8 +224,8 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         if (normalized.error) return sendError(res, 400, normalized.error, ErrorCodes.INVALID_INPUT);
         nextNotes = normalized.value;
         // Validate notes size limits
-        if (Object.keys(nextNotes).length > 200) {
-          return sendError(res, 400, 'Maximum 200 notes per profile', ErrorCodes.INVALID_INPUT);
+        if (Object.keys(nextNotes).length > MAX_ENTRIES) {
+          return sendError(res, 400, `Maximum ${MAX_ENTRIES} notes per profile`, ErrorCodes.INVALID_INPUT);
         }
         for (const [setId, noteText] of Object.entries(nextNotes)) {
           if (typeof noteText === 'string' && noteText.length > 1000) {
@@ -206,8 +240,8 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         if (normalized.error) return sendError(res, 400, normalized.error, ErrorCodes.INVALID_INPUT);
         nextReminders = normalized.value;
         // Validate reminders size limits
-        if (Object.keys(nextReminders).length > 200) {
-          return sendError(res, 400, 'Maximum 200 reminders per profile', ErrorCodes.INVALID_INPUT);
+        if (Object.keys(nextReminders).length > MAX_ENTRIES) {
+          return sendError(res, 400, `Maximum ${MAX_ENTRIES} reminders per profile`, ErrorCodes.INVALID_INPUT);
         }
         for (const [setId, reminderValue] of Object.entries(nextReminders)) {
           if (typeof reminderValue !== 'number' || reminderValue < 1) {
@@ -248,10 +282,15 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       if (nextNotes !== undefined && Object.keys(nextNotes).some((key) => !validSetIds.has(key.startsWith('crew:') ? key.slice(5) : key))) {
         return sendError(res, 400, 'Note references an unknown set', ErrorCodes.INVALID_INPUT);
       }
-      // Drop reminders for sets removed from the lineup; rejecting would make every later save fail.
-      if (nextReminders !== undefined) {
-        nextReminders = Object.fromEntries(Object.entries(nextReminders).filter(([setId]) => validSetIds.has(setId)));
+      // Like picks: a removal passes, and the 400 puts a replayed note in the client's failed list with its text.
+      if (noteDeltas && Object.keys(noteDeltas.set).some((setId) => !validSetIds.has(setId))) {
+        return sendError(res, 400, 'Note references an unknown set', ErrorCodes.INVALID_INPUT);
       }
+      // Drop reminders for sets removed from the lineup; rejecting would make every later save fail.
+      const knownReminders = (map: Record<string, any>) =>
+        Object.fromEntries(Object.entries(map).filter(([setId]) => validSetIds.has(setId)));
+      if (nextReminders !== undefined) nextReminders = knownReminders(nextReminders);
+      if (reminderDeltas) reminderDeltas.set = knownReminders(reminderDeltas.set);
 
       // Interest marks are deltas. Ids outside the festival's lineup are dropped, like reminders: a lineup
       // entry that was removed must not break every later save.
@@ -271,7 +310,9 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       if (pickDeltas) updateFields.pickDeltas = pickDeltas;
       if (nextPicks !== undefined && req.validatedBody?.pickRemove) updateFields.pickRemove = req.validatedBody.pickRemove;
       if (nextNotes !== undefined) updateFields.notes = nextNotes;
+      if (noteDeltas) updateFields.noteDeltas = noteDeltas;
       if (nextReminders !== undefined) updateFields.reminders = nextReminders;
+      if (reminderDeltas) updateFields.reminderDeltas = reminderDeltas;
       if (interestAdd !== undefined) updateFields.interestAdd = interestAdd;
       if (interestRemove !== undefined) updateFields.interestRemove = interestRemove;
       if (interestPriority !== undefined) updateFields.interestPriority = interestPriority;
@@ -280,6 +321,8 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       const profile = await stores.profiles.update(profileId, updateFields, {
         expectedEtag: ifMatch || undefined,
         maxPicks: deps.config?.MAX_PICKS,
+        maxNotes: Math.min(MAX_ENTRIES, deps.config?.MAX_NOTES ?? MAX_ENTRIES),
+        maxReminders: Math.min(MAX_ENTRIES, deps.config?.MAX_REMINDERS ?? MAX_ENTRIES),
       });
       if (!profile) return sendError(res, 500, 'Failed to update profile', ErrorCodes.INTERNAL_ERROR);
 
@@ -312,6 +355,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
     } catch (error: any) {
       if (error.code === 'VERSION_MISMATCH') return sendVersionConflict(res, error.current);
       if (error.code === 'TOO_MANY_PICKS') return sendError(res, 400, 'Too many picks', ErrorCodes.INVALID_INPUT);
+      if (error.code === 'TOO_MANY_ENTRIES') return sendError(res, 400, error.message, ErrorCodes.INVALID_INPUT);
       log.error('profile update failed', { error: error.message, profileId: req.validatedParams?.id });
       return sendError(res, 500, 'Failed to update profile', ErrorCodes.INTERNAL_ERROR);
     }

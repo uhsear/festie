@@ -10,6 +10,23 @@ import {
   interestDeltaSql,
 } from './profiles-helpers.js';
 
+// Merge a delta into the stored map. Only a write that grows the map can break the cap, so an edit or a
+// removal still works on a full one.
+function mergeDeltas(
+  current: Record<string, any>,
+  deltas: { set: Record<string, any>; remove: string[] },
+  max: number | undefined,
+  kind: 'notes' | 'reminders',
+) {
+  const merged = { ...current, ...deltas.set };
+  for (const setId of deltas.remove) delete merged[setId];
+  const size = Object.keys(merged).length;
+  if (max !== undefined && size > max && size > Object.keys(current).length) {
+    throw Object.assign(new Error(`Maximum ${max} ${kind} per profile`), { code: 'TOO_MANY_ENTRIES' });
+  }
+  return merged;
+}
+
 export default function createProfilesStore(pool: Pool, utils: any) {
   const { mapProfileRow } = utils;
 
@@ -331,21 +348,29 @@ export default function createProfilesStore(pool: Pool, utils: any) {
     async update(
       profileId: string,
       fields: any,
-      { expectedEtag, maxPicks }: { expectedEtag?: string; maxPicks?: number } = {},
+      {
+        expectedEtag,
+        maxPicks,
+        maxNotes,
+        maxReminders,
+      }: { expectedEtag?: string; maxPicks?: number; maxNotes?: number; maxReminders?: number } = {},
     ) {
-      // fields: picks, pickRemove, pickDeltas, notes, reminders, interestAdd, interestRemove, interestPriority, userId, name, updatedAt
-      // pickDeltas ({ set: {setId: priority}, remove: [setId] }) changes only the sets it names.
+      // fields: picks, pickRemove, pickDeltas, notes, noteDeltas, reminders, reminderDeltas, interestAdd, interestRemove, interestPriority, userId, name, updatedAt
+      // The deltas ({ set: {setId: value}, remove: [setId] }) change only the sets they name.
       // expectedEtag (the If-Match value) is checked under the row lock, so two writes that both
       // read the same version cannot both pass. A mismatch throws code VERSION_MISMATCH with the
-      // current profile; a delta that pushes the pick map past maxPicks throws TOO_MANY_PICKS.
-      // Either throw rolls the transaction back.
+      // current profile; a delta that pushes the pick map past maxPicks throws TOO_MANY_PICKS,
+      // and a note or reminder delta that grows its map past its cap throws TOO_MANY_ENTRIES.
+      // Any throw rolls the transaction back.
       // Use transaction to ensure main record and normalized tables stay in sync (#CRITICAL)
       return withTransaction(pool, async (client) => {
         const sets: string[] = [];
         const values: any[] = [];
         let idx = 1;
         let deltaPicks: Record<string, string> | undefined;
-        if (fields.pickDeltas !== undefined || expectedEtag) {
+        let { notes, reminders } = fields;
+        const mergesEntries = fields.noteDeltas !== undefined || fields.reminderDeltas !== undefined;
+        if (fields.pickDeltas !== undefined || mergesEntries || expectedEtag) {
           // Lock the row so writes to one profile apply one after the other.
           const locked = await client.query(
             `SELECT ${PROFILE_SELECT} FROM festival_profiles fp WHERE fp.id = $1 AND fp.deleted_at IS NULL FOR UPDATE OF fp`,
@@ -366,6 +391,17 @@ export default function createProfilesStore(pool: Pool, utils: any) {
             throw Object.assign(new Error('Too many picks'), { code: 'TOO_MANY_PICKS' });
           }
         }
+        if (mergesEntries) {
+          // Read again: the locking SELECT's subqueries keep the snapshot from before it waited for the lock.
+          const { rows } = await client.query(`SELECT ${PROFILE_SELECT} FROM festival_profiles fp WHERE fp.id = $1`, [
+            profileId,
+          ]);
+          const current = mapProfileRow(rows[0]);
+          if (fields.noteDeltas !== undefined) notes = mergeDeltas(current.notes, fields.noteDeltas, maxNotes, 'notes');
+          if (fields.reminderDeltas !== undefined) {
+            reminders = mergeDeltas(current.reminders, fields.reminderDeltas, maxReminders, 'reminders');
+          }
+        }
         const picks =
           fields.picks === undefined
             ? undefined
@@ -379,14 +415,14 @@ export default function createProfilesStore(pool: Pool, utils: any) {
           values.push(serializeJson(deltaPicks));
           idx++;
         }
-        if (fields.notes !== undefined) {
+        if (notes !== undefined) {
           sets.push(`notes_json = $${idx}`);
-          values.push(serializeJson(fields.notes));
+          values.push(serializeJson(notes));
           idx++;
         }
-        if (fields.reminders !== undefined) {
+        if (reminders !== undefined) {
           sets.push(`reminders_json = $${idx}`);
-          values.push(serializeJson(fields.reminders));
+          values.push(serializeJson(reminders));
           idx++;
         }
         if (fields.interestAdd !== undefined || fields.interestRemove !== undefined || fields.interestPriority !== undefined) {
@@ -418,9 +454,9 @@ export default function createProfilesStore(pool: Pool, utils: any) {
           const pickRows = Object.entries(picks).map(([setId, priority]) => [profileId, setId, priority]);
           await batchInsert(client, 'festival_profile_picks', ['profile_id', 'set_id', 'priority'], pickRows);
         }
-        if (fields.notes !== undefined) {
+        if (notes !== undefined) {
           await client.query('DELETE FROM festival_profile_notes WHERE profile_id = $1', [profileId]);
-          const noteRows = Object.entries(fields.notes).map(([setId, text]) => [profileId, setId, text]);
+          const noteRows = Object.entries(notes).map(([setId, text]) => [profileId, setId, text]);
           await batchInsert(client, 'festival_profile_notes', ['profile_id', 'set_id', 'text'], noteRows);
         }
         const result = await client.query(
