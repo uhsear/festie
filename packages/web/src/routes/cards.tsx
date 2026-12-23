@@ -132,7 +132,7 @@ function CardsViewInner() {
   const setDetailAutoSpotify = useUIStore((state) => state.setDetailAutoSpotify);
   const { getMyPick, getOtherPicks } = usePicks();
   const canPick = useCanPick();
-  const { getStageColor: getStageColorRaw, getStageName, getDays, getFilteredSets } = useFestival();
+  const { getStageColor: getStageColorRaw, getStageName, getDays, getCurrentDaySets, getFilteredSets } = useFestival();
   // Map shared's platform-neutral fallback sentinel to the web stage-fallback CSS var.
   const getStageColor = useCallback(
     (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-stage-fallback)'),
@@ -213,10 +213,10 @@ function CardsViewInner() {
   }, [getDays]);
   const q = searchQuery.trim();
 
-  // Per-set badge naming the other set it clashes with and the overlap.
+  // Per-set badge naming the other set it clashes with and the overlap. Reads the whole day: a filter must not hide a clash.
   const clashBadges = useMemo(
-    () => clashBadgeBySetId(detectConflicts(filteredSets, getMyPick), currentFestival?.b2bSeparator),
-    [filteredSets, getMyPick, currentFestival?.b2bSeparator],
+    () => clashBadgeBySetId(detectConflicts(getCurrentDaySets(), getMyPick), currentFestival?.b2bSeparator),
+    [getCurrentDaySets, getMyPick, currentFestival?.b2bSeparator],
   );
 
   // P1-5 — festival lifecycle phase (pre / live / post), derived from the

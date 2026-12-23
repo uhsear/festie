@@ -179,7 +179,7 @@ export default function TimelineScreen() {
   const groupBy = useFestivalStore((s) => s.scheduleGroupBy) ?? 'time';
   const setScheduleGroupBy = useFestivalStore((s) => s.setScheduleGroupBy);
 
-  const { getDays, getFilteredSets, getStageColor, getStageName } = useFestival();
+  const { getDays, getCurrentDaySets, getFilteredSets, getStageColor, getStageName } = useFestival();
   const { getMyPick, getOtherPicks, savePick } = usePicks();
   const clearPick = usePickClear(undoNotifier);
   const clearInterest = useInterestClear(undoNotifier);
@@ -427,8 +427,8 @@ export default function TimelineScreen() {
       ? { label: COPY.grid.showAnotherDay, onPress: () => setSelectedDay(otherDayWithSets) }
       : undefined;
 
-  // Each clashing set names its worst overlap; the ids feed TimelineView unchanged.
-  const conflicts = useMemo(() => detectConflicts(filteredSets, getMyPick), [filteredSets, getMyPick]);
+  // Each clashing set names its worst overlap. Reads the whole day: a filter must not hide a clash.
+  const conflicts = useMemo(() => detectConflicts(getCurrentDaySets(), getMyPick), [getCurrentDaySets, getMyPick]);
   const nextClashBadges = useMemo(
     () => clashBadgeBySetId(conflicts, currentFestival?.b2bSeparator),
     [conflicts, currentFestival?.b2bSeparator],
