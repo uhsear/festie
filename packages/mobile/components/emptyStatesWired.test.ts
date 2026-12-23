@@ -7,7 +7,7 @@ describe('empty states are wired to EmptyState with an illustration', () => {
   it.each([
     ['components/crew/CrewNoCrewView.tsx', 'ghostRow="crew"', 'title="No crew yet"'],
     ['app/(tabs)/picks.tsx', 'ghostRow="picks"', 'title="No picks yet"'],
-    ['app/(tabs)/picks.tsx', 'illustration="noPicks"', 'title="You had no picks here"'],
+    ['app/(tabs)/picks.tsx', 'illustration="emptyList"', 'title="You had no picks here"'],
     ['components/CrewExpenses.tsx', 'illustration="emptyList"', 'title="No expenses yet"'],
     ['components/CrewPolls.tsx', 'illustration="emptyList"', 'title="No polls yet"'],
     ['app/inbox.tsx', 'ghostRow="inbox"', 'title={INBOX_COPY.emptyTitle}'],

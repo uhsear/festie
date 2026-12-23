@@ -99,7 +99,8 @@ describe('Lineup controls', () => {
     const styles = read('components/schedule/styles.ts');
     expect(styles).toMatch(/statusLine: \{\s*marginVertical: -6,/);
     expect(styles).toMatch(/statusScrollContent: \{[^}]*paddingVertical: 6,/);
-    expect(styles).toMatch(/compactRefreshButton: \{\s*minWidth: 32,\s*minHeight: 32,/);
+    // Under the pinned day tabs and over the stage strip, the Timeline's chips need their own gap.
+    expect(styles).toMatch(/statusLineTimeline: \{\s*marginVertical: -2,/);
   });
 
   it('keeps the offline chip in the status row, mounted in both views for its reminder, until the festival ends', () => {
@@ -121,10 +122,10 @@ describe('Lineup controls', () => {
     expect(read('components/ScheduleResultsRow.tsx')).toMatch(/\{onClearAll \? \(\s*<AppPressable/);
   });
 
-  it('shows only the day chips and results while searching, hiding the status row without unmounting it', () => {
+  it('shows only the results while searching, hiding the status row without unmounting it', () => {
     expect(controls).toContain('{filtersOpen && !searchOpen && (');
-    expect(controls).toContain(
-      '<View style={searchOpen || (panelOpen && !timeline) ? styles.statusHidden : styles.statusLine}>',
+    expect(controls).toMatch(
+      /<View\s+style=\{searchOpen \|\| panelOpen \? styles\.statusHidden : \[styles\.statusLine, timeline && styles\.statusLineTimeline\]\}\s*>\s*<FadeScrollRow/,
     );
     expect(controls).toContain('{!searchOpen && days.length > 1 && zoneLabel ? (');
     expect(read('components/schedule/ScheduleCardsView.tsx')).toContain(

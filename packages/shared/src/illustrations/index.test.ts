@@ -4,7 +4,7 @@ import * as svgs from './svgs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const PEEPS: IllustrationName[] = ['noPicks', 'noCrew', 'emptyList'];
+const PEEPS: IllustrationName[] = ['emptyList'];
 const TRAILS: IllustrationName[] = ['offline', 'loadError', 'notFound'];
 const NAMES: IllustrationName[] = [...PEEPS, ...TRAILS];
 // The SVG namespace is required for an <img> data URI to render; it is not a fetch.
@@ -31,9 +31,9 @@ describe('illustrations', () => {
   });
 
   it('builds an encoded data URI', () => {
-    const uri = illustrationDataUri('noCrew', '#123456');
+    const uri = illustrationDataUri('emptyList', '#123456');
     expect(uri.startsWith('data:image/svg+xml;utf8,%3Csvg')).toBe(true);
-    expect(decodeURIComponent(uri.slice('data:image/svg+xml;utf8,'.length))).toBe(illustrationSvg('noCrew', '#123456'));
+    expect(decodeURIComponent(uri.slice('data:image/svg+xml;utf8,'.length))).toBe(illustrationSvg('emptyList', '#123456'));
   });
 
   it('has one 160 by 112 slot', () => {
