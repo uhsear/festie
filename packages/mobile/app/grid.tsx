@@ -750,7 +750,7 @@ export default function GridScreen() {
           ) : null}
           <ClashChip count={clashCount} picked={picked} />
           {/* Offline-honest freshness, like the schedule tab and the web grid. */}
-          <FreshnessChip surface="schedule" hideWhenFresh />
+          <FreshnessChip surface="schedule" />
         </View>
         <View style={styles.zoomButtons}>
           <AppPressable

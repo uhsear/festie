@@ -2,9 +2,11 @@ import { View, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { useFestivalReady } from '@festie/shared/hooks';
+import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { FESTIVAL_READY_COPY } from '@festie/shared/constants';
-import type { FestivalReadyKey } from '@festie/shared/utils';
+import { offlineChipState, type FestivalReadyItem, type FestivalReadyKey } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import AppPressable from './AppPressable';
 
 type Route = '/(tabs)/crew' | '/(tabs)/account' | '/(tabs)/picks';
@@ -20,14 +22,64 @@ interface Props {
   ready: ReturnType<typeof useFestivalReady>;
 }
 
+function RowBody({ item, caption, chevron = false }: { item: FestivalReadyItem; caption: string; chevron?: boolean }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <>
+      <Ionicons
+        name={item.done ? 'checkmark-circle' : 'ellipse-outline'}
+        size={t.iconSize.md}
+        color={item.done ? t.colors.accent.aqua : t.colors.text.muted}
+      />
+      <View style={styles.rowText}>
+        <Text
+          style={[styles.rowLabel, !item.done && styles.rowLabelPending]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+        >
+          {item.label}
+        </Text>
+        {item.done ? null : (
+          <Text style={styles.rowHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {caption}
+          </Text>
+        )}
+      </View>
+      {chevron ? <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} /> : null}
+    </>
+  );
+}
+
+/** Starts the same download as OfflineStatusChip, in place. The caption reports it once there is something to say. */
+function OfflineRow({ item, festivalId }: { item: FestivalReadyItem; festivalId: string }) {
+  const styles = useStyles();
+  const offline = useUIStore((s) => s.offlineMode);
+  const { summary, download, isDownloading, hasMap } = useOfflineDownload(festivalId);
+  const { label, busy, blocked } = offlineChipState(summary, { offline, isDownloading, hasMap });
+  const status = busy || blocked || summary.hasError ? label : null;
+  return (
+    <AppPressable
+      style={styles.row}
+      onPress={download}
+      disabled={busy || blocked}
+      accessibilityRole="button"
+      accessibilityLabel={status ? `${item.a11y}, ${status}` : item.a11y}
+      accessibilityState={{ busy, disabled: busy || blocked }}
+    >
+      <RowBody item={item} caption={status ?? item.hint} />
+    </AppPressable>
+  );
+}
+
 /**
  * First-run checklist shown on home before the festival starts. The rules live
  * in shared (`useFestivalReady`); this only renders them. The caller owns the hook.
  */
 export default function FestivalReadyCard({ ready }: Props) {
-  const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const festivalId = useFestivalDataStore((s) => s.currentFestival?.id);
 
   if (!ready.visible) return null;
 
@@ -68,30 +120,11 @@ export default function FestivalReadyCard({ ready }: Props) {
 
       <View style={styles.rows}>
         {items.map((item) => {
+          if (item.key === 'offline' && !item.done && user && festivalId) {
+            return <OfflineRow key={item.key} item={item} festivalId={festivalId} />;
+          }
           const destination = item.done ? undefined : DESTINATION[item.key];
-          const body = (
-            <>
-              <Ionicons
-                name={item.done ? 'checkmark-circle' : 'ellipse-outline'}
-                size={t.iconSize.md}
-                color={item.done ? t.colors.accent.aqua : t.colors.text.muted}
-              />
-              <View style={styles.rowText}>
-                <Text
-                  style={[styles.rowLabel, !item.done && styles.rowLabelPending]}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                >
-                  {item.label}
-                </Text>
-                {item.done ? null : (
-                  <Text style={styles.rowHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {item.hint}
-                  </Text>
-                )}
-              </View>
-              {destination ? <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} /> : null}
-            </>
-          );
+          const body = <RowBody item={item} caption={item.hint} chevron={!!destination} />;
           return destination ? (
             <AppPressable
               key={item.key}

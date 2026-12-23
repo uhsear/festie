@@ -43,7 +43,7 @@ env:
     id: "festival-card-${FESTIVAL_ID}"
 - extendedWaitUntil:
     visible:
-      text: "Timeline|Cards"
+      id: "schedule-screen"
     timeout: 150000
 - assertNotVisible: "Choose a festival"
 - takeScreenshot: screenshots/03-schedule-guest
@@ -121,9 +121,15 @@ env:
     visible:
       id: "schedule-screen"
     timeout: 30000
-- assertVisible:
-    id: "segment-cards"
-    selected: true
+# Only a festival with set times has the view segments; the timeline step below checks which kind this is.
+- runFlow:
+    when:
+      visible:
+        id: "segment-cards"
+    commands:
+      - assertVisible:
+          id: "segment-cards"
+          selected: true
 # The default day depends on the run date, so pick Friday before asserting it.
 - tapOn:
     text: "Day: Friday.*"
@@ -186,20 +192,19 @@ env:
 - waitForAnimationToEnd:
     timeout: 6000
 
-- tapOn:
-    id: "segment-timeline"
-# A festival with no set times yet stays on Cards and says why; one with times must open the timeline.
+# A festival with no set times yet has no view to choose and says why; one with times must open the timeline.
 - runFlow:
     when:
       visible: "Set times are not out yet"
     commands:
-      - assertVisible:
-          id: "segment-cards"
-          selected: true
+      - assertNotVisible:
+          id: "segment-.*"
 - runFlow:
     when:
       notVisible: "Set times are not out yet"
     commands:
+      - tapOn:
+          id: "segment-timeline"
       - extendedWaitUntil:
           visible:
             id: "segment-timeline"

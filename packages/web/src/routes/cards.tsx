@@ -170,7 +170,8 @@ function CardsViewInner() {
   // Sections for the remembered "Group by" (Time, Stage or A-Z).
   const announced = useAnnouncedLineup(nowMs);
   // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
-  const entryCards = useUnscheduledCards(announced);
+  // The sub-header keeps its stage chips before any set exists, so a pressed one must filter.
+  const entryCards = useUnscheduledCards(announced, { filtersNeedSets: false });
   const entryBySetId = useMemo(() => new Map(entryCards.map((card) => [card.set.id, card.entry])), [entryCards]);
   const groups = useMemo(() => {
     const setGroups = groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator);
