@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { hashSessionToken } from '../lib/crypto-auth';
 import { festivalDateRange, festivalEnded, renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage, spaWarmList } from '../lib/festival-page.js';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
-import { renderInviteJoinPage, renderInviteErrorPage, renderInviteLoadErrorPage, renderInviteIcs,INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
+import { renderInviteJoinPage, renderInviteErrorPage, renderInviteLoadErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
 import { actsDayCoverage } from '../lib/lineup.js';
 import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script.js';
