@@ -54,6 +54,29 @@ describe('archived guard lookup', () => {
     assert.equal(lookupFor('POST', '/crews/%4AOIN', { inviteCode: 'abcd12' })?.param, 'ABCD12');
     assert.equal(lookupFor('POST', '/crews/%E0%A4%A/polls', {}), null, 'a bad escape finds nothing: the route answers 400');
   });
+
+  test('a reform checks the target festival, because it only reads the source crew', () => {
+    const body = { targetFestivalId: 'f-next' };
+    const target = lookupFor('POST', '/crews/c1/reform', body);
+    assert.equal(target?.param, 'f-next');
+    assert.equal(target?.sql, lookupFor('POST', '/crews', { festivalId: 'f-next' })?.sql, 'looked up as a festival, not as a crew');
+    assert.equal(lookupFor('POST', '/Crews/c1/Reform/', body)?.param, 'f-next');
+    // The route trims the id, so the guard must check the same festival.
+    assert.equal(lookupFor('POST', '/crews/c1/reform', { targetFestivalId: ' f-next ' })?.param, 'f-next');
+  });
+
+  test('a reform without a usable target, or any other method or path, still checks the source crew', () => {
+    const source = lookupFor('POST', '/crews/c1/polls', {});
+    for (const targetFestivalId of [undefined, null, '', '  ', 7, ['f-next'], { id: 'f-next' }, 'f next', "f'--"]) {
+      assert.deepEqual(lookupFor('POST', '/crews/c1/reform', { targetFestivalId }), source, JSON.stringify(targetFestivalId));
+    }
+    assert.deepEqual(lookupFor('POST', '/crews/c1/reform', undefined), source);
+    const body = { targetFestivalId: 'f-next' };
+    assert.deepEqual(lookupFor('PUT', '/crews/c1/reform', body), source);
+    for (const path of ['/crews/c1', '/crews/c1/polls', '/crews/c1/reform/x', '/crews/c1/reformed', '/crews/c1/polls/reform']) {
+      assert.deepEqual(lookupFor('POST', path, body), source, path);
+    }
+  });
 });
 
 describe('archived festivals', { skip }, () => {
@@ -211,6 +234,35 @@ describe('archived festivals', { skip }, () => {
     assert.equal((await server.request.put(`/api/v1/profiles/${profile.id}`).send({ picks: {} })).status, 401);
     // Reads stay open.
     await asAlice().get(`/api/v1/crews/${crew.id}`).expect(200);
+  });
+
+  test('a crew reforms into an active festival after its own festival is archived', async () => {
+    // The previous test left the festival archived, with a crew that alice owns.
+    assert.ok(await archivedAt(FESTIVAL));
+    const crew = (await sql(`SELECT id FROM crews WHERE festival_id = $1 AND created_by = $2`, [FESTIVAL, alice.id])).rows[0];
+    await seedDated('reform-target', 20);
+    await seedDated('reform-archived', 20);
+    await sql(`UPDATE festivals SET archived_at = NOW() WHERE id = 'reform-archived'`);
+    const reform = (token: string, body: object) => o.as(server, token).post(`/api/v1/crews/${crew.id}/reform`, body);
+    const archived = (res: any) => {
+      assert.equal(res.status, 409, JSON.stringify(res.body));
+      assert.equal(res.body.error.code, 'FESTIVAL_ARCHIVED');
+    };
+
+    const res = await reform(alice.token, { targetFestivalId: 'reform-target' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.festivalId, 'reform-target');
+    assert.equal(res.body.data.reformedFrom, crew.id);
+
+    const outsider = await o.makeUser(server, `outsider-${Date.now()}`);
+    assert.equal((await reform(outsider.token, { targetFestivalId: 'reform-target' })).status, 403, 'only a member reforms a crew');
+
+    archived(await reform(alice.token, { targetFestivalId: 'reform-archived' }));
+    archived(await reform(alice.token, { targetFestivalId: ' reform-archived ' }));
+    archived(await reform(alice.token, {}));
+    // The target id in the body opens nothing else under the archived crew.
+    archived(await asAlice().put(`/api/v1/crews/${crew.id}`, { name: 'Renamed', targetFestivalId: 'reform-target' }));
+    archived(await asAlice().post(`/api/v1/crews/${crew.id}/polls`, { question: 'Where?', options: ['a', 'b'], targetFestivalId: 'reform-target' }));
   });
 
   test('an admin still edits an archived festival, and unarchive reopens writes and exempts it from the job', async () => {

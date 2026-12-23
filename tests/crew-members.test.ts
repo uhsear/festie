@@ -869,12 +869,13 @@ describe('routes/crew-members.js — GET /:crewId/overlap', () => {
       { userId: 'u-1', username: 'alice', picksJson: JSON.stringify({ 'set-A': 1, 'set-B': 2 }) },
       { userId: 'u-2', username: 'bob', picksJson: JSON.stringify({ 'set-A': 3 }) },
     ];
+    const getCrewPickOverlap = mock.fn(async (..._args: string[]) => overlapRows);
     const { app } = await buildApp({
       stores: {
         crews: {
           getById: mock.fn(async () => ({ ...DEFAULT_CREW })),
           getMember: mock.fn(async () => ({ userId: 'user-1', role: 'member' })),
-          getCrewPickOverlap: mock.fn(async () => overlapRows),
+          getCrewPickOverlap,
         },
       },
     });
@@ -883,6 +884,8 @@ describe('routes/crew-members.js — GET /:crewId/overlap', () => {
       .get('/crew-1/overlap');
 
     assert.equal(res.status, 200);
+    // The viewer id lets the store leave out members this user blocked.
+    assert.deepEqual(getCrewPickOverlap.mock.calls[0]!.arguments, ['fest-1', 'crew-1', 'user-1']);
     assert.equal(res.body.error, null);
     assert.equal(res.body.data.crewId, 'crew-1');
     assert.equal(res.body.data.festivalId, 'fest-1');

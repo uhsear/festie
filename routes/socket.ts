@@ -39,17 +39,15 @@ import crypto from 'crypto';
 import { z } from 'zod';
 import { generateTraceId, propagateTraceId } from '../lib/tracing.js';
 import { schemas } from '../lib/schemas.js';
-import {
-  LOCATION_UPDATE_LIMIT,
-  registerSharingSocket,
-  shareWindowError,
-  unregisterSharingSocket,
-} from '../lib/rate-limiting.js';
+import { LOCATION_UPDATE_LIMIT } from '../lib/rate-limiting.js';
 import {
   writeLivePosition,
   dropLivePosition,
   readLiveSnapshot,
   buildPeerUpdatePayload,
+  registerSharingSocket,
+  shareWindowError,
+  unregisterSharingSocket,
   MAX_SHARE_WINDOW_MS,
 } from '../lib/live-location-cache.js';
 import { noteBatteryLevel } from '../lib/battery-low.js';

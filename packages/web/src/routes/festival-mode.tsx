@@ -203,10 +203,12 @@ function FestivalModeViewInner() {
   return (
     <RefreshableView onRefresh={refresh} className="flex grow shrink-0 flex-col">
     <div className={PAGE} data-testid="festival-mode-view">
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden" data-testid="fm-meta-row">
-        <FreshnessChip surface="schedule" />
-        {user && hasScheduleToSave ? <OfflineStatusChip /> : null}
-      </div>
+      {after ? null : (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden" data-testid="fm-meta-row">
+          <FreshnessChip surface="schedule" />
+          {user && hasScheduleToSave ? <OfflineStatusChip /> : null}
+        </div>
+      )}
       {/* The DOM follows the phone order (hero, live Up Next, weather, caught, crew, meet, Up Next) so keyboard and
           screen-reader order match what sighted users see. Desktop pins the left column items to column 1 and the
           crew group to column 2, spanning the rows beside them. A section that renders nothing leaves an empty
@@ -221,7 +223,6 @@ function FestivalModeViewInner() {
             lineupMode={lineupMode}
             getStageName={getStageName}
             getStageColor={getStageColor}
-            festivalName={currentFestival.name}
             onOpenSet={setDetailSet}
             onBrowse={() => navigate({ to: '/cards' })}
             onWrap={user ? () => navigate({ to: '/wrap' }) : undefined}

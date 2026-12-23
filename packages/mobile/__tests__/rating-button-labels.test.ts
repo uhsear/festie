@@ -17,8 +17,8 @@ describe('dp-40 rating meter source guard', () => {
     expect(src).not.toContain("+ '40'");
     expect(src).toContain('aquaAlpha[20]');
   });
-  it('prints a label only on the active step and lets a list hide the caption', () => {
-    expect(src).toContain("{active ? r.label : ''}");
+  it('names every step, a compact row only the active one, and lets a list hide the caption', () => {
+    expect(src).toContain("{active || !compact ? r.label : ''}");
     expect(src).toContain('showCaption');
   });
 });

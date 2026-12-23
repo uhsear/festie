@@ -5,6 +5,8 @@ import { EXPENSE_CATEGORIES } from '@festie/shared/constants';
 import {
   evenShares,
   splitDraft,
+  storedPayer,
+  formerPayerLabel,
   toggleSplitMember,
   startUneven,
   splitEvenly,
@@ -68,12 +70,15 @@ export default function ExpenseForm({
   const [amountTouched, setAmountTouched] = useState(false);
   const [category, setCategory] = useState<string>(seed?.category ?? 'other');
   const [planned, setPlanned] = useState(seed?.planned === true);
-  const [split, setSplit] = useState(() => splitDraft(members.map((m) => m.userId), seed));
+  const memberIds = members.map((m) => m.userId);
+  const [split, setSplit] = useState(() => splitDraft(memberIds, seed));
   const { splitWith, uneven, shareText } = split;
-  // The server rejects a former member as payer, so fall back to the current user on prefill.
-  const [paidBy, setPaidBy] = useState(
-    seed && members.some((m) => m.userId === seed.paid_by) ? seed.paid_by : currentUserId,
-  );
+  // Null = not chosen: only an edit may leave the payer out, a new expense needs a valid one.
+  const [paidBy, setPaidBy] = useState(() => {
+    const stored = seed ? storedPayer(memberIds, seed) : null;
+    return initial ? stored : (stored ?? currentUserId);
+  });
+  const formerPayer = initial ? formerPayerLabel(memberIds, initial) : null;
 
   const daysIndex = useCrewDaysIndex();
   const dayCount = useFestivalStore((s) => s.days.length);
@@ -104,7 +109,7 @@ export default function ExpenseForm({
         splitWith,
         category,
         planned,
-        ...(payerLocked ? {} : { paidBy }),
+        ...(payerLocked || !paidBy ? {} : { paidBy }),
         ...(uneven ? { shares } : {}),
       }),
     )
@@ -153,12 +158,13 @@ export default function ExpenseForm({
         </label>
         <Select
           id="expense-paid-by"
-          value={paidBy}
-          onChange={(e) => setPaidBy(e.target.value)}
+          value={paidBy ?? ''}
+          onChange={(e) => setPaidBy(e.target.value || null)}
           disabled={payerLocked}
           aria-describedby={payerLocked ? 'expense-paid-by-hint' : undefined}
           className="min-h-11"
         >
+          {formerPayer && <option value="">{formerPayer}</option>}
           <option value={currentUserId}>You</option>
           {members
             .filter((m) => m.userId !== currentUserId)

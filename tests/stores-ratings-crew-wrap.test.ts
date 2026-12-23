@@ -299,6 +299,28 @@ describe('createRatingsStore.getCrewWrap — SQL wiring', () => {
     assert.ok(pool.queries[2].sql.includes("'most_loved'"));
   });
 
+  it('hides a member the viewer blocked, but keeps the crew size and the spender name', async () => {
+    const pool = mockPool([
+      {
+        rows: [
+          { userId: 'a', name: 'Alice', visible: true },
+          { userId: 'b', name: 'Bobby', visible: false },
+        ],
+      },
+    ]);
+    const wrap = await createRatingsStore(pool).getCrewWrap('crew-1', 'fest-1', {
+      expenses: [{ amount: '12.00', paid_by: 'b', paid_by_name: 'bob-login' }],
+      viewerId: 'a',
+    });
+
+    assert.deepStrictEqual(wrap.members, [{ userId: 'a', name: 'Alice' }]);
+    assert.deepStrictEqual(wrap.perMember.map((m) => m.userId), ['a']);
+    assert.strictEqual(wrap.memberCount, 2);
+    assert.strictEqual(wrap.biggestSpender!.name, 'Bobby');
+    assert.deepStrictEqual(pool.queries.map((q: any) => q.params), [['crew-1', 'a'], ['crew-1', 'fest-1', 'a'], ['crew-1', 'fest-1', 'a']]);
+    for (const q of pool.queries) assert.match(q.sql, /ub\.blocker_id = \$[23]/);
+  });
+
   it('defaults expenses to empty when omitted', async () => {
     const pool = mockPool([{ rows: [] }, { rows: [] }]);
     const store = createRatingsStore(pool);

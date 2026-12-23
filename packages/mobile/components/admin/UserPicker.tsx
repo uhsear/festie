@@ -127,6 +127,7 @@ export default function UserPicker({
         renderItem={({ item: user }) => {
           const isMember = existingUserIds.includes(user.id);
           const adding = pickingId === user.id;
+          const addBlocked = !!fullMessage || !!pickingId;
           return (
             <View style={styles.row}>
               <View style={styles.meta}>
@@ -141,14 +142,14 @@ export default function UserPicker({
                 <Text style={styles.hint}>Already in crew</Text>
               ) : (
                 <AppPressable
-                  style={[styles.addButton, (!!fullMessage || !!pickingId) && styles.addDisabled]}
-                  disabled={!!fullMessage || !!pickingId}
+                  style={[styles.addButton, addBlocked && styles.addDisabled]}
+                  disabled={addBlocked}
                   onPress={() => void pick(user)}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel={`Add ${user.username}`}
                 >
-                  <Text style={styles.addLabel}>{adding ? 'Adding…' : 'Add'}</Text>
+                  <Text style={[styles.addLabel, addBlocked && styles.addDisabledLabel]}>{adding ? 'Adding…' : 'Add'}</Text>
                 </AppPressable>
               )}
             </View>
@@ -212,7 +213,10 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.accent.aqua,
   },
   addDisabled: {
-    opacity: 0.5,
+    backgroundColor: t.colors.bg.disabled,
+  },
+  addDisabledLabel: {
+    color: t.colors.text.disabled,
   },
   addLabel: {
     ...typeStyle('label', 600),

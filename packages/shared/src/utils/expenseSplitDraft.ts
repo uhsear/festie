@@ -37,6 +37,23 @@ export function splitDraft(
   };
 }
 
+/**
+ * The payer an edit form starts on. Null when they left the crew: the update must then omit `paidBy`,
+ * because the server keeps the stored payer only when none is sent, and rejects a former member.
+ */
+export function storedPayer(memberIds: string[], expense: Pick<CrewExpense, 'paid_by'>): string | null {
+  return memberIds.includes(expense.paid_by) ? expense.paid_by : null;
+}
+
+/** Names a payer who left the crew. Null while the payer is a member. */
+export function formerPayerLabel(
+  memberIds: string[],
+  expense: Pick<CrewExpense, 'paid_by' | 'paid_by_name'>,
+): string | null {
+  if (storedPayer(memberIds, expense)) return null;
+  return `${expense.paid_by_name || 'A former member'} (left the crew)`;
+}
+
 export function toggleSplitMember(draft: SplitDraft, userId: string): SplitDraft {
   const { splitWith } = draft;
   return {

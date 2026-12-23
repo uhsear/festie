@@ -783,6 +783,95 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
     }
   });
 
+  test('a blocked member leaves the crew ratings, overlap and wrap of the blocker only', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const stamp = Date.now();
+    const alice = await registerUser(server, 'block-a-' + stamp);
+    const bob = await registerUser(server, 'block-b-' + stamp);
+    const cat = await registerUser(server, 'block-c-' + stamp);
+    const crew = await createCrew(server, alice.token);
+    for (const u of [bob, cat]) await joinCrew(server, u.token, crew.inviteCode);
+    for (const u of [alice, bob, cat]) {
+      const profile = await joinFestivalProfile(server, u.token);
+      await savePicks(server, u.token, profile.id, { 'set-a': 'must' });
+    }
+    // Before the block Alice shares two loved sets with Bob and one with Cat, and Bob earns "most loved".
+    for (const [u, setIds] of [[alice, ['set-a', 'set-b']], [bob, ['set-a', 'set-b', 'set-c']], [cat, ['set-a']]] as const) {
+      for (const setId of setIds) {
+        await server.request.post(`/api/v1/ratings/${setId}`).set('x-user-token', u.token).send({ rating: 5 }).expect(200);
+      }
+    }
+    await server.request
+      .post(`/api/v1/crews/${crew.id}/expenses`)
+      .set('x-user-token', bob.token)
+      .send({ description: 'Dinner', amount: 30, splitWith: [alice.user.id, bob.user.id, cat.user.id] })
+      .expect(201);
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await pool.query("UPDATE users SET display_name = 'Bobby' WHERE id = $1", [bob.user.id]);
+    } finally {
+      await pool.end();
+    }
+
+    const read = async (token: string) => {
+      const get = async (path: string) => (await server.request.get(`/api/v1${path}`).set('x-user-token', token).expect(200)).body.data;
+      const { ratings } = await get(`/ratings/crew/${crew.id}/festival/fest-1`);
+      const { overlap, memberCount } = await get(`/crews/${crew.id}/overlap`);
+      const { wrap } = await get(`/ratings/crew-wrap/${crew.id}/fest-1`);
+      return {
+        raters: [...new Set(ratings.map((r: any) => r.userId))].sort(),
+        pickers: overlap['set-a'].map((p: any) => p.userId).sort(),
+        overlapCount: memberCount,
+        members: wrap.members.map((m: any) => m.userId).sort(),
+        perMember: wrap.perMember.map((m: any) => m.userId).sort(),
+        topOverlap: [wrap.topOverlap.aUserId, wrap.topOverlap.bUserId].sort(),
+        seenTogether: wrap.setsSeenTogether.map((s: any) => [s.setId, s.count]),
+        awards: wrap.awards.map((a: any) => [a.userId, a.kind]),
+        crewSize: wrap.memberCount,
+        spender: wrap.biggestSpender.name,
+      };
+    };
+    const [a, b, c] = [alice.user.id, bob.user.id, cat.user.id];
+    const everyone = {
+      raters: [a, b, c].sort(),
+      pickers: [a, b, c].sort(),
+      overlapCount: 3,
+      members: [a, b, c].sort(),
+      perMember: [a, b, c].sort(),
+      topOverlap: [a, b].sort(),
+      seenTogether: [['set-a', 3], ['set-b', 2]],
+      awards: [[b, 'most_loved']],
+      crewSize: 3,
+      spender: 'Bobby',
+    };
+    assert.deepEqual(await read(alice.token), everyone);
+
+    await server.request
+      .post('/api/v1/moderation/blocks')
+      .set('x-user-token', alice.token)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ userId: b })
+      .expect(200);
+
+    // Shared money and the crew size stay whole: a block hides neither.
+    assert.deepEqual(await read(alice.token), {
+      raters: [a, c].sort(),
+      pickers: [a, c].sort(),
+      overlapCount: 2,
+      members: [a, c].sort(),
+      perMember: [a, c].sort(),
+      topOverlap: [a, c].sort(),
+      seenTogether: [['set-a', 2]],
+      awards: [],
+      crewSize: 3,
+      spender: 'Bobby',
+    });
+    assert.deepEqual(await read(cat.token), everyone);
+    assert.deepEqual(await read(bob.token), everyone);
+  });
+
   test('rating and marking caught need a profile for the festival, and a published festival (SEC-RATINGS-OPEN)', async () => {
     const server = await startServer();
     servers.push(server);

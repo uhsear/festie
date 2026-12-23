@@ -30,6 +30,7 @@ export default function HandOverSheet({ visible, crewName, candidates, notice = 
   // A stale pick (member left, or a different crew) falls back to the first candidate.
   const picked = candidates.some((m) => m.userId === selectedId) ? selectedId : firstId;
   const close = () => {
+    if (busy) return;
     setSelectedId(firstId);
     onClose();
   };

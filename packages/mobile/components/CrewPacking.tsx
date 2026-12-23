@@ -170,6 +170,9 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
   const canCreate = !!label.trim();
   const visibleItems = items.filter((i) => !hiddenIds.has(i.id));
 
+  // CrewPlanTab hides the label under the same rule.
+  if (readOnly && status === 'loaded' && visibleItems.length === 0) return null;
+
   return (
     <View style={styles.container}>
       {readOnly ? (
@@ -225,8 +228,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
             title="Nothing on the list yet"
             message="Add what your crew needs to bring, like a tent, a cooler or sunscreen."
           />
-          {readOnly ? null : (
-            <>
           <Text style={styles.templateHint}>Start from a list:</Text>
           <View style={styles.templateRow}>
             {PACKING_TEMPLATES.map((tpl) => (
@@ -243,8 +244,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
               </AppPressable>
             ))}
           </View>
-            </>
-          )}
         </>
       ) : (
         visibleItems.map((item) => {

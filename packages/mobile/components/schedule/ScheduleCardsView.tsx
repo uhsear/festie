@@ -69,7 +69,7 @@ export default function ScheduleCardsView({
         ListHeaderComponent={
           <>
             {controls}
-            <SetTimesBanner hPad={hPad} />
+            {searchQuery.trim() === '' ? <SetTimesBanner hPad={hPad} /> : null}
             <DiscoverRow
               hPad={hPad}
               hidden={phase === 'post' || searchQuery.trim() !== '' || stageFilterActive || genreFilterActive}

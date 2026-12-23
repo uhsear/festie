@@ -255,7 +255,7 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
         const membership = await stores.crews.getMember(crewId, req.user.userId);
         if (!membership) return sendError(res, 403, 'Not a member of this crew', ErrorCodes.FORBIDDEN);
 
-        const rows = await stores.crews.getCrewPickOverlap(crew.festivalId, crewId);
+        const rows = await stores.crews.getCrewPickOverlap(crew.festivalId, crewId, req.user.userId);
 
         // Aggregate picks by setId — use null-prototype object to prevent pollution
         const overlap: any = Object.create(null);

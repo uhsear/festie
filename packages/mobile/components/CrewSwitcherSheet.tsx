@@ -8,6 +8,7 @@ import {
   crewCopy,
   groupCrewsByFestival,
   memberCountLabel,
+  mergeFestivals,
   parseInviteCode,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -38,6 +39,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
   const activeCrew = useCrewStore((s) => s.activeCrew);
   const selectCrew = useCrewStore((s) => s.selectCrew);
   const festivals = useFestivalStore((s) => s.festivals);
+  const archivedFestivals = useFestivalStore((s) => s.archivedFestivals);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
 
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -53,10 +55,22 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
     setCodeError(null);
   }, [visible, initialMode]);
 
-  const groups = useMemo(
-    () => groupCrewsByFestival(crews, festivals, currentFestival?.id),
-    [crews, festivals, currentFestival?.id],
-  );
+  // Keyed on `visible` alone: a festival that stays unknown after the load must not fetch again in a loop.
+  useEffect(() => {
+    if (!visible) return;
+    const { festivals, archivedFestivals, currentFestival, loadArchivedFestivals } = useFestivalStore.getState();
+    const known = new Set(mergeFestivals(festivals, archivedFestivals, currentFestival).map((f) => f.id));
+    if (useCrewStore.getState().crews.some((c) => c.festivalId && !known.has(c.festivalId))) {
+      loadArchivedFestivals().catch((err) => Sentry.captureException(err));
+    }
+  }, [visible]);
+
+  const groups = useMemo(() => {
+    const all = mergeFestivals(festivals, archivedFestivals, currentFestival);
+    const list = groupCrewsByFestival(crews, all, currentFestival?.id);
+    // Unnamed crews need their own heading, or they read as part of the group above.
+    return list.map((g) => ({ ...g, heading: g.label ?? (list.length > 1 ? 'Other festivals' : null) }));
+  }, [crews, festivals, archivedFestivals, currentFestival]);
 
   const join = () => {
     const parsed = parseInviteCode(code);
@@ -87,9 +101,9 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
             {groups.map((g) => (
               <View key={g.festivalId ?? 'unknown'} style={styles.group}>
-                {g.label ? (
+                {g.heading ? (
                   <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {g.status === 'past' ? `${g.label} · Past` : g.label}
+                    {g.status === 'past' ? `${g.heading} · Past` : g.heading}
                   </Text>
                 ) : null}
                 {g.crews.map((c) => {

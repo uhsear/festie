@@ -6,7 +6,9 @@ import {
   AMENITY_PALETTE,
   humanizeAmenityType,
 } from '@festie/shared/utils';
+import { useUIStore } from '@festie/shared/stores';
 import type { AmenityType, FestivalMapConfig } from '@festie/shared/types';
+import AmenityIcon from '../../AmenityIcon';
 import AppPressable from '../../AppPressable';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
@@ -44,6 +46,7 @@ export default function AmenitiesSection({
 }: AmenitiesSectionProps) {
   const styles = useStyles();
   const t = useTokens();
+  const theme = useUIStore((s) => s.theme);
   return (
     <>
       <SectionLabel>Amenities</SectionLabel>
@@ -61,7 +64,7 @@ export default function AmenitiesSection({
         />
         <View style={styles.palette}>
           {AMENITY_PALETTE.map((type) => {
-            const { glyph, color } = amenityGlyph(type);
+            const { color } = amenityGlyph(type, theme);
             const isArmed = armed?.kind === 'amenity' && armed.amenityType === type;
             return (
               <AppPressable
@@ -74,7 +77,7 @@ export default function AmenitiesSection({
                 accessibilityLabel={`${isArmed ? 'Cancel placing' : 'Place'} ${humanizeAmenityType(type)}`}
               >
                 <View style={[styles.paletteGlyph, { backgroundColor: color }]}>
-                  <Text style={styles.paletteGlyphText}>{glyph}</Text>
+                  <AmenityIcon type={type} size={t.iconSize.compact} color={t.colors.text.onLightAccent} />
                 </View>
                 <Text style={styles.paletteLabel} numberOfLines={1}>
                   {humanizeAmenityType(type)}
@@ -92,7 +95,7 @@ export default function AmenitiesSection({
         {amenityFeatures.length > 0 ? (
           <View style={styles.placedList}>
             {amenityFeatures.map((f) => {
-              const { glyph, color } = amenityGlyph(f.properties.amenityType);
+              const { color } = amenityGlyph(f.properties.amenityType, theme);
               // A cleared label would leave "Move " and "Remove " with no name.
               const name = f.properties.label.trim() || humanizeAmenityType(f.properties.amenityType);
               const moving = armed?.kind === 'move-amenity' && armed.id === f.properties.id;
@@ -100,7 +103,11 @@ export default function AmenitiesSection({
                 <View key={f.properties.id}>
                 <View style={styles.placedRow}>
                   <View style={[styles.placedGlyph, { backgroundColor: color }]}>
-                    <Text style={styles.paletteGlyphText}>{glyph}</Text>
+                    <AmenityIcon
+                      type={f.properties.amenityType}
+                      size={t.iconSize.compact}
+                      color={t.colors.text.onLightAccent}
+                    />
                   </View>
                   <NameInput
                     label={name}
