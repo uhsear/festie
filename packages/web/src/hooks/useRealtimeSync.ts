@@ -1,18 +1,16 @@
 import { useCallback } from 'react';
-import type { Socket } from 'socket.io-client';
+import type { Socket } from '@festie/shared/services/socket';
 import { useNavigate } from '@tanstack/react-router';
 import { useSocket } from '@festie/shared/hooks/useSocket';
 import { useCrewRealtime } from '@festie/shared/hooks/useCrewRealtime';
 import { useRealtimeStoreSync } from '@festie/shared/hooks/useRealtimeSync';
 import { useRevocationRealtime } from '@festie/shared/hooks';
-import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useToast } from '../lib/toastContext';
 import { useCrewQuerySink } from './useCrewQuerySink';
 
 export interface UseRealtimeSyncReturn {
-  connected: boolean;
   /** The single shared socket, exposed so feature UIs (Live Location) can emit. */
   socket: Socket | null;
 }
@@ -28,8 +26,8 @@ export interface UseRealtimeSyncReturn {
  *   - profile:deleted (loaded profiles only) -> festivalStore.loadProfiles
  *   - profile:identity -> festivalStore.loadProfiles and crewStore
  *   - crew:updated / crew:member-joined / crew:member-left -> crewStore
- *   - festival:updated (only for the current festival id) / festival:set-added /
- *       festival:set-updated -> festivalStore.selectFestival (full reload of festival + sets + stages)
+ *   - festival:updated (only for the current festival id) -> festivalStore.selectFestival
+ *       (full reload of festival + sets + stages)
  *   - presence:update -> uiStore (no refetch; not returned, so the shell does not
  *       re-render on each join or leave)
  *
@@ -38,7 +36,6 @@ export interface UseRealtimeSyncReturn {
  */
 export function useRealtimeSync(): UseRealtimeSyncReturn {
   const currentFestivalId = useFestivalStore((state) => state.currentFestivalId);
-  const connected = useUIStore((state) => state.connected);
 
   const { socket } = useSocket(currentFestivalId || undefined);
 
@@ -73,8 +70,5 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
 
   useRealtimeStoreSync({ socket });
 
-  return {
-    connected,
-    socket,
-  };
+  return { socket };
 }
