@@ -24,7 +24,7 @@ describe('describeSetMove', () => {
 
   it('shows the range when only the end moved', () => {
     const n = describeSetMove({ movedAt, movedFrom: from, startTime: '22:00' }, ctx)!;
-    expect(n.line).toBe('Moved from Sat 10:00 PM - 11:00 PM, Sahara');
+    expect(n.line).toBe('Moved from Sat 10:00 PM – 11:00 PM, Sahara');
   });
 
   it('leaves out a missing stage, day or time', () => {

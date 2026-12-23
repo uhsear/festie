@@ -34,7 +34,7 @@ describe('SetPickControl accessible names', () => {
     setPointer(true);
     render(<SetPickControl artistName="Alpha" myPick={null} onSelect={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /Must See: / })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Set priority for Alpha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pick Alpha' }));
     expect(screen.getByRole('button', { name: 'Must See: Alpha' })).toBeInTheDocument();
   });
 });
