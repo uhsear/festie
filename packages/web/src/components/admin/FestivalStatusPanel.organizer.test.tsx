@@ -169,9 +169,17 @@ describe('FestivalStatusPanel in organizer mode', () => {
     expect(screen.getAllByText('Live').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: /\/f\/fest-2026$/ })).toBeInTheDocument();
     expect(screen.queryByText('Before you submit')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Live at /)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/f\/fest-2026$/));
     expect(toast).toHaveBeenCalledWith('Link copied.', 'success');
+  });
+
+  it('says Live once for a live festival without a public link', () => {
+    renderPanel(ctx(), { publishedAt: '2026-11-03T00:00:00.000Z', checklist: [...done] });
+    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(screen.queryByText('Live.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('lets an owner of a verified organization publish through the organizer route', async () => {
