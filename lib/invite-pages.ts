@@ -19,7 +19,6 @@ import { pageThemeInlineTag } from './page-theme-script.js';
 export const INVITE_ERROR_MESSAGES = {
   expired: inviteStatusMessage('expired', false)!,
   invalid: inviteStatusMessage('invalid', false)!,
-  failed: "We couldn't load this invite. Try again in a moment.",
   locked: inviteStatusMessage('locked', false)!,
 } as const;
 
@@ -180,12 +179,22 @@ export function renderInviteIcs({ festivalName, crewName, startDate, endDate, in
 }
 
 export function renderInviteErrorPage(message: string) {
+  return renderInviteMessagePage("This invite doesn't work", message, '/', 'Open Festie');
+}
+
+/** The 500 page: the link may be fine, so it says to try again. The empty href reloads the same invite URL. */
+export function renderInviteLoadErrorPage() {
+  return renderInviteMessagePage("We couldn't load this invite", 'Try again in a moment.', '', 'Try again');
+}
+
+/** `title` and `action` are fixed copy from this file and go in as they are; `message` is escaped. */
+function renderInviteMessagePage(title: string, message: string, href: string, action: string) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>This invite doesn't work · Festie</title>
+  <title>${title} · Festie</title>
   <meta name="robots" content="noindex">
   ${headSnippet}
   ${pageThemeInlineTag()}
@@ -196,9 +205,9 @@ export function renderInviteErrorPage(message: string) {
   <main>
     <div class="iv">
       ${brandLinkHtml('display', '/')}
-      <h1>This invite doesn't work</h1>
+      <h1>${title}</h1>
       <p>${escapeHtml(message)}</p>
-      <a href="${escapeHtml('/')}" class="ds-cta">Open Festie</a>
+      <a href="${escapeHtml(href)}" class="ds-cta">${action}</a>
       ${LEGAL_NAV_HTML}
     </div>
   </main>

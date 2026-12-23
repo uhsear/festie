@@ -26,7 +26,7 @@ import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rat
 import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
 import { escapeHtml } from '../lib/helpers/sanitize';
 import { brandCss, brandLinkHtml } from '../lib/brand-html';
-import { designCss, headSnippet } from '../lib/design-css';
+import { ctaOutlineCss, designCss, headSnippet } from '../lib/design-css';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { RouteDeps } from '../lib/types';
@@ -473,6 +473,7 @@ ${headSnippet}
 <script src="/page-theme.js"></script>
 <style>
 ${designCss}
+${ctaOutlineCss}
 ${brandCss}
   :root { --ok: ${colors.live.text}; }
   @media (prefers-color-scheme: light) { :root { --ok: ${colorsDaylight.live.text}; } }
@@ -484,7 +485,7 @@ ${brandCss}
   .ds-cta { margin-top: 24px; }
   button.ds-cta { border: 0; cursor: pointer; }
   .hint { margin-top: 16px; font-size: 13px; }
-  .keep { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border: 1px solid var(--ds-border); border-radius: 999px; color: var(--ds-text); font-weight: 600; text-decoration: none; }
+  .hint .ds-cta { margin-top: 0; }
 </style></head>
 <body>
 <main class="card">
@@ -494,7 +495,7 @@ ${brandCss}
   <p>${escapeHtml(message)}</p>
   ${
     form
-      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>${form.keepHref ? `<p class="hint"><a class="keep" href="${escapeHtml(form.keepHref)}">Keep them</a></p>` : ''}`
+      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>${form.keepHref ? `<p class="hint"><a class="ds-cta ds-cta-outline" href="${escapeHtml(form.keepHref)}">Keep them</a></p>` : ''}`
       : `<a class="ds-cta" href="${action.href}">${action.label}</a>`
   }
   ${retryHint}
