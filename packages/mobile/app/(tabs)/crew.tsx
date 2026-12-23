@@ -15,7 +15,7 @@ import {
 import * as Sentry from '@sentry/react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalStore, useFestivalModeStore, useUIStore } from '@festie/shared/stores';
-import { useActiveCrew, useCrewSections, useFestivalReadOnly } from '@festie/shared/hooks';
+import { useActiveCrew, useCrewSections, useFestivalArchivedById, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import {
   buildJoinUrl,
@@ -194,7 +194,9 @@ function CrewScreen() {
 
   // Loads crews and selects the first one; status drives the loading/error/none branches.
   const { status, retry, error: activeCrewError, stale } = useActiveCrew();
-  const festivalReadOnly = useFestivalReadOnly();
+  // The festival on screen can be another one: only the end of the crew's own festival closes this crew.
+  const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
+  const readOnly = useFestivalReadOnly() && crewArchived !== false;
 
   // Reset the transient sub-feature UI whenever the active crew changes. Done
   // with the render-time "previous value" pattern (keyed off the crew id) rather
@@ -682,8 +684,6 @@ function CrewScreen() {
   // Current user's role within this crew drives which admin controls show.
   const isOwner = isCrewOwner(crew, members, user.id);
   const crewFestival = festivalForCrew(crew, currentFestival);
-  // The festival on screen can be another one: its end must not close this crew.
-  const readOnly = festivalReadOnly && !!crewFestival;
   const inviteExpiry = formatInviteExpiry(crew.inviteExpiresAt);
   const inviteExpired = inviteExpiry === 'Expired';
   // The count sits above the member list, so the festival name has this line to itself.

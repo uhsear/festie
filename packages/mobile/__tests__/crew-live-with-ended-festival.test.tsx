@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => {
   const token: object = new Proxy({}, { get: () => token });
   return {
     state,
+    // A festival that is not listed here has not loaded yet: the real hook answers undefined for it.
+    archivedById: { live: false, ended: true, 'also-ended': true } as Record<string, boolean | undefined>,
     store,
     token,
     host: ({ children }: Part) => children ?? null,
@@ -63,6 +65,7 @@ vi.mock('@festie/shared/stores', () => ({
 vi.mock('@festie/shared/hooks', () => ({
   useActiveCrew: () => ({ status: 'ready' }),
   useCrewSections: () => ({}),
+  useFestivalArchivedById: (id: string) => mocks.archivedById[id],
   useFestivalReadOnly: () => !!(mocks.state.currentFestival as { archivedAt?: string } | null)?.archivedAt,
 }));
 vi.mock('../hooks/useTokens', () => ({
@@ -130,6 +133,12 @@ function openCrewOf(festivalId: string) {
   mocks.state.activeCrew = { id: 'c1', name: 'Crew', owner: 'u1', festivalId, inviteCode: 'ABC123' };
 }
 
+const closed = [
+  ['the ended festival', 'ended'],
+  ['another ended festival', 'also-ended'],
+  ['a festival that is not loaded yet', 'not-loaded'],
+] as const;
+
 const sections = [
   ['Polls', CrewPolls, '[Create poll]'],
   ['Packing', CrewPacking, '[Add packing item]'],
@@ -164,8 +173,8 @@ describe('crew hub with an ended festival selected', () => {
     expect(html).toContain('[photos]');
   });
 
-  it('hides them for the crew of the ended festival', () => {
-    openCrewOf('ended');
+  it.each(closed)('hides them for a crew of %s', (_name, festivalId) => {
+    openCrewOf(festivalId);
     const html = renderToStaticMarkup(<CrewTab />);
     expect(html).not.toContain('[invite card]');
     expect(html).not.toContain('[live location]');
@@ -177,8 +186,10 @@ describe('crew hub with an ended festival selected', () => {
     expect(renderToStaticMarkup(<Section crewId="c1" currentUserId="u1" isOwner />)).toContain(action);
   });
 
-  it.each(sections)('%s close for the crew of the ended festival', (_name, Section) => {
-    openCrewOf('ended');
-    expect(renderToStaticMarkup(<Section crewId="c1" currentUserId="u1" isOwner />)).toBe('');
+  describe.each(closed)('for a crew of %s', (_festival, festivalId) => {
+    it.each(sections)('%s close', (_name, Section) => {
+      openCrewOf(festivalId);
+      expect(renderToStaticMarkup(<Section crewId="c1" currentUserId="u1" isOwner />)).toBe('');
+    });
   });
 });
