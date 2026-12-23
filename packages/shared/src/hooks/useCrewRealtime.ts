@@ -8,7 +8,8 @@
  * the pure router (crewEventRouter), and dispatches the resulting intent to an
  * injected `CrewRealtimeSink`. It owns the 300ms trailing debouncer (keyed) for
  * the reload-style intents and, when `joinRoom` is set, emits `join:crew` /
- * `leave:crew` keyed on the active crew id (mirrors mobile's room lifecycle).
+ * `leave:crew` keyed on the active crew id (mirrors mobile's room lifecycle), then
+ * pulls the positions of members who already share (`location:sync`).
  *
  * It does NOT own the socket connection — the caller supplies a connected (or
  * connecting) socket. Mobile keeps connecting via useRealtimeSync; web supplies
@@ -92,6 +93,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
 
   useEffect(() => {
     if (!socket) return;
+    let disposed = false;
 
     // ── Keyed trailing debouncer (300ms) ───────────────────────────────────
     const timers: Record<string, ReturnType<typeof setTimeout>> = {};
@@ -228,9 +230,30 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       if (intent) sink.onLocationPeerUpdate(intent.crewId, intent.peer);
     };
 
+    // Numbers each stop, so a snapshot can tell which peers stopped after it was requested.
+    let stopCount = 0;
+    const lastStop = new Map<string, number>();
     const handleLocationPeerStopped = (data: LocationPeerStoppedPayload) => {
       const intent = routeLocationPeerStopped(data, getActiveCrewId());
-      if (intent) sink.onLocationPeerStopped(intent.crewId, intent.userId, intent.reason);
+      if (!intent) return;
+      lastStop.set(intent.userId, ++stopCount);
+      sink.onLocationPeerStopped(intent.crewId, intent.userId, intent.reason);
+    };
+
+    // Peers who already share send nothing until their next fix, so pull their last positions.
+    // Any failure is ignored: the next live fix still arrives.
+    const requestLocationSnapshot = (crewId: string) => {
+      const stopsBefore = stopCount;
+      socket.emit('location:sync', { _v: 1, crewId }, (res?: { peers?: LocationPeerUpdatePayload[] }) => {
+        if (disposed) return;
+        for (const peer of res?.peers ?? []) {
+          if ((lastStop.get(peer.userId) ?? 0) > stopsBefore) continue;
+          // The server broadcasts a fix before it caches it, so the snapshot can be the older one.
+          const shown = useLiveLocationStore.getState().peers[peer.userId];
+          if (shown && Date.parse(shown.serverAt) >= Date.parse(peer.serverAt)) continue;
+          handleLocationPeerUpdate(peer);
+        }
+      });
     };
 
     const handleSosRaised = (data: SosRaisedPayload) => {
@@ -291,6 +314,12 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     // Join on connect AND immediately (the socket may already be connected when
     // this effect runs, in which case 'connect' won't fire again).
     const joinId = getActiveCrewId();
+    // The server answers location:sync only for a crew room this socket is in, so ask from the join ack.
+    const joinCrewRoom = (crewId: string) => {
+      socket.emit('join:crew', { _v: 1, crewId, profileDelta: true }, (res?: { ok?: boolean }) => {
+        if (res?.ok && !disposed && getActiveCrewId() === crewId) requestLocationSnapshot(crewId);
+      });
+    };
     // The blocked ids must be known before the first peer event. A no-op for guests.
     // A failed load is retried on every reconnect until it succeeds, and logged, never swallowed.
     const loadBlocks = () =>
@@ -310,7 +339,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       const id = getActiveCrewId();
       if (id) {
         if (!useModerationStore.getState().loaded) void loadBlocks();
-        socket.emit('join:crew', { _v: 1, crewId: id, profileDelta: true }, () => {});
+        joinCrewRoom(id);
         sink.onSosResync?.(id);
         if (connectedBefore) {
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') resyncPending = true;
@@ -327,12 +356,11 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     };
     socket.on('connect', handleConnect);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisible);
-    if (joinRoom && joinId && socket.connected) {
-      socket.emit('join:crew', { _v: 1, crewId: joinId, profileDelta: true }, () => {});
-    }
+    if (joinRoom && joinId && socket.connected) joinCrewRoom(joinId);
 
     // ── Cleanup ─────────────────────────────────────────────────────────────
     return () => {
+      disposed = true;
       socket.off('crew:home-base-updated', handleHomeBaseUpdated);
       socket.off('crew:photo-album-updated', handlePhotoAlbumUpdated);
       socket.off('crew:meeting-point-created', handleMeetingPointUpsert);
