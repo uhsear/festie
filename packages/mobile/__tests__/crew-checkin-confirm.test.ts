@@ -120,6 +120,11 @@ describe('CrewCheckIn asks before it starts a timer', () => {
     expect(mocks.alert).toHaveBeenLastCalledWith(CHECKIN_COPY.title, 'could not start');
   });
 
+  // Without skipExiting, a tab switch leaves an empty card box behind while the block fades out.
+  it('fades only on a swap, not when the card mounts or unmounts', () => {
+    expect(JSON.stringify(render())).toContain('"skipEntering":true,"skipExiting":true');
+  });
+
   it('labels the row and each chip as a start action', () => {
     expect(JSON.stringify(render())).toContain('"Start a timer"');
     expect(pressables(render()).map((p) => p.accessibilityLabel)).toEqual([

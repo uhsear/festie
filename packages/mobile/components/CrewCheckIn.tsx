@@ -103,8 +103,8 @@ export default function CrewCheckIn({ crewId, solo }: { crewId: string; solo: bo
           {checkin ? CHECKIN_COPY.activeTitle(clockOf(dueMs)) : CHECKIN_COPY.title}
         </Text>
       </View>
-      {/* Only a swap fades: the card does not fade in when the tab opens. */}
-      <LayoutAnimationConfig skipEntering>
+      {/* Only a swap fades: nothing fades when the card mounts or unmounts, as on a tab switch. */}
+      <LayoutAnimationConfig skipEntering skipExiting>
         {checkin ? (
           <Animated.View
             key="running"
