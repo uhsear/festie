@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { clearSosActive, isSosActive, listActiveSos, markSosActive, updateSosPosition } from '../lib/sos-state.js';
+import {
+  clearSosActive,
+  isSosActive,
+  listActiveSos,
+  listSosSeen,
+  markSosActive,
+  markSosSeen,
+  updateSosPosition,
+} from '../lib/sos-state.js';
 
 describe('sos-state: SOS active state', () => {
   it('listActiveSos skips an unparseable value and sorts newest first', async () => {
@@ -162,5 +170,57 @@ describe('sos-state: writes that fail while Redis is down', () => {
     redis.state.down = true;
     await clearSosActive(redis, 'crew-1', 'user-a');
     assert.deepEqual(await updateSosPosition(redis, 'crew-1', 'user-a', { lat: 3, lng: 4 }), { active: false });
+  });
+
+  describe('seen list of a waiting raise', () => {
+    const SEEN = 'sos:seen:crew-1:user-a';
+    const bob = { userId: 'user-b', username: 'Bob' };
+    const cy = { userId: 'user-c', username: 'Cy' };
+    /** Redis is back, the raise still waits, and a viewer of the previous SOS is still stored. */
+    async function raiseDuringOutage() {
+      const redis = makeFlakyRedis();
+      await redis.hset(SEEN, 'user-old', 'Old');
+      redis.state.down = true;
+      await markSosActive(redis, 'crew-1', sos('user-a'));
+      redis.state.down = false;
+      return redis;
+    }
+
+    it('keeps viewers who acked before the retry, without those of the previous SOS', async () => {
+      const redis = await raiseDuringOutage();
+      assert.deepEqual(await markSosSeen(redis, 'crew-1', 'user-a', bob), [bob]);
+      assert.deepEqual(await markSosSeen(redis, 'crew-1', 'user-a', cy), [bob, cy]);
+      await retry();
+      assert.deepEqual(storedIds(redis), ['user-a']);
+      assert.deepEqual(await listSosSeen(redis, 'crew-1', 'user-a'), [bob, cy]);
+    });
+
+    it('keeps an ack that is in progress when a late position replaces the waiting raise', async () => {
+      const redis = await raiseDuringOutage();
+      const ack = markSosSeen(redis, 'crew-1', 'user-a', bob);
+      redis.state.down = true;
+      const located = updateSosPosition(redis, 'crew-1', 'user-a', { lat: 1, lng: 2 });
+      redis.state.down = false;
+      await Promise.all([ack, located]);
+      await markSosSeen(redis, 'crew-1', 'user-a', cy);
+      await retry();
+      assert.deepEqual(await listSosSeen(redis, 'crew-1', 'user-a'), [bob, cy]);
+    });
+
+    it('drops the old list after an ack that failed', async () => {
+      const redis = await raiseDuringOutage();
+      redis.state.down = true;
+      assert.equal(await markSosSeen(redis, 'crew-1', 'user-a', bob), null);
+      redis.state.down = false;
+      await retry();
+      assert.deepEqual(await listSosSeen(redis, 'crew-1', 'user-a'), []);
+    });
+
+    it('drops the old list when a late position stores the raise before the retry', async () => {
+      const redis = await raiseDuringOutage();
+      await updateSosPosition(redis, 'crew-1', 'user-a', { lat: 1, lng: 2 });
+      assert.deepEqual(storedIds(redis), ['user-a']);
+      assert.deepEqual(await listSosSeen(redis, 'crew-1', 'user-a'), []);
+    });
   });
 });

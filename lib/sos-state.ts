@@ -31,6 +31,8 @@ interface SosWrite {
   raiserId: string;
   entry: any;
   at: number;
+  /** Raises only. One object for every copy of the raise, so an ack in progress marks the current copy too. */
+  oldSeen?: { dropped: boolean };
 }
 
 // shortcut: a process restart loses the waiting writes; move them to Postgres if that ever matters.
@@ -93,9 +95,16 @@ async function retryWrite(redis: any, write: SosWrite): Promise<void> {
     return retryLater(redis, write);
   }
   if (!isLatest(redis, write)) return;
-  // The seen list could not be dropped during the outage either; old viewers must not count for a new SOS.
-  void clearSosSeen(redis, write.crewId, write.raiserId);
+  dropOldSeen(redis, write);
   await sendWrite(redis, write);
+}
+
+/**
+ * The seen list could not be dropped during the outage either, and old viewers must not count for a new SOS.
+ * Once markSosSeen has dropped it, the list holds acks for this raise and must stay.
+ */
+function dropOldSeen(redis: any, write: SosWrite) {
+  if (!write.oldSeen?.dropped) void clearSosSeen(redis, write.crewId, write.raiserId);
 }
 
 /**
@@ -106,7 +115,13 @@ async function retryWrite(redis: any, write: SosWrite): Promise<void> {
  */
 export async function markSosActive(redis: any, crewId: any, entry: any) {
   if (!redis || !crewId || !entry?.userId) return { active: false };
-  const stored = await saveWrite(redis, { crewId, raiserId: entry.userId, entry, at: Date.now() });
+  const stored = await saveWrite(redis, {
+    crewId,
+    raiserId: entry.userId,
+    entry,
+    at: Date.now(),
+    oldSeen: { dropped: false },
+  });
   return { active: stored !== null };
 }
 
@@ -120,6 +135,7 @@ export async function updateSosPosition(redis: any, crewId: any, raiserId: any, 
   const waiting = unsavedWrites(redis).get(writeKey(crewId, raiserId));
   if (waiting) {
     if (!waiting.entry) return { active: false };
+    dropOldSeen(redis, waiting);
     await saveWrite(redis, { ...waiting, entry: { ...waiting.entry, position } });
     return { active: true };
   }
@@ -233,6 +249,11 @@ export async function markSosSeen(redis: any, crewId: any, raiserId: any, viewer
   if (!redis || !crewId || !raiserId || !viewer?.userId) return null;
   try {
     const key = sosSeenKey(crewId, raiserId);
+    const oldSeen = unsavedWrites(redis).get(writeKey(crewId, raiserId))?.oldSeen;
+    if (oldSeen && !oldSeen.dropped) {
+      await redis.del(key);
+      oldSeen.dropped = true;
+    }
     await redis.hset(key, viewer.userId, viewer.username);
     await redis.pexpire(key, SOS_ACTIVE_TTL_MS);
     return toViewers(await redis.hgetall(key));
