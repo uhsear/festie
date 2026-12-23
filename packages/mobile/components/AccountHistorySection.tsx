@@ -448,7 +448,6 @@ const useStyles = makeStyles((t) => ({
   artistName: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
-    flex: 1,
   },
   artistMetaWrap: {
     flexDirection: 'row',

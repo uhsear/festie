@@ -33,4 +33,11 @@ describe('a short privacy row keeps the full sentence for screen readers', () =>
   it('labels every row with its whole value', () => {
     expect(read('components/AccountPrivacySection.tsx')).toContain('accessibilityLabel={`${row.label}: ${row.value}`}');
   });
+
+  it('gives the artist name no flex, which stretched its row over several screens', () => {
+    const history = read('components/AccountHistorySection.tsx');
+    const style = /\n {2}artistName: \{([^}]*)\}/.exec(history)?.[1];
+    expect(style).toContain('t.colors.text.primary');
+    expect(style).not.toMatch(/\bflex/);
+  });
 });
