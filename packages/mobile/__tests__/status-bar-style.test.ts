@@ -1,0 +1,125 @@
+// On iOS the visible Stack screen decides the status bar icons, so the root layout feeds one value to both
+// <StatusBar> and the Stack. The icons flip only over a filled bar, which OfflineBanner reports.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { read } from './read-source';
+
+const ui = vi.hoisted(() => ({
+  offlineMode: false,
+  theme: 'daylight',
+  pendingSync: 0,
+  failedSync: [] as { clientId: string }[],
+  connected: true,
+}));
+const run = vi.hoisted(() => ({ socketDown: false, cleanups: [] as (() => void)[] }));
+
+// The harness has no renderer, so the component is called once as a function and its effects run at once.
+vi.mock('react', () => ({
+  useEffect: (fn: () => void | (() => void)) => {
+    const cleanup = fn();
+    if (cleanup) run.cleanups.push(cleanup);
+  },
+  useRef: (current: unknown) => ({ current }),
+  useState: (v: unknown) => [v, () => {}],
+}));
+vi.mock('react-native', () => ({
+  AccessibilityInfo: { announceForAccessibility: () => {} },
+  Alert: {},
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
+  Platform: { OS: 'ios' },
+  ScrollView: 'ScrollView',
+  Text: 'Text',
+  View: 'View',
+  useWindowDimensions: () => ({ fontScale: 1 }),
+}));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47 }) }));
+vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
+vi.mock('@sentry/react-native', () => ({ captureException: () => {} }));
+vi.mock('@festie/shared/stores', () => ({
+  useAuthStore: (select: (s: unknown) => unknown) => select({ userToken: 't' }),
+  useFestivalDataStore: (select: (s: unknown) => unknown) => select({ currentFestivalId: 'f' }),
+  useUIStore: (select: (s: typeof ui) => unknown) => select(ui),
+}));
+vi.mock('@festie/shared/services/offlineQueue', () => ({}));
+vi.mock('@festie/shared/hooks/useSocketDownCue', () => ({
+  useSocketDownCue: () => run.socketDown,
+  SOCKET_DOWN_COPY: 'Live updates paused',
+}));
+vi.mock('@festie/shared/utils', () => ({ failedBarText: () => '', offlineBarText: () => '', timeAgo: () => '' }));
+vi.mock('../hooks/useTokens', async () => {
+  const { colors } = await import('@festie/shared/tokens');
+  return {
+    makeStyles: () => () => ({}),
+    typeStyle: () => ({}),
+    useTokens: () => ({ colors, iconSize: {} }),
+  };
+});
+vi.mock('../components/AppPressable', () => ({ default: 'AppPressable' }));
+vi.mock('../components/SheetShell', () => ({ default: 'SheetShell' }));
+
+const { default: OfflineBanner } = await import('../components/OfflineBanner');
+
+const failed = [{ clientId: 'c1' }];
+
+/** Renders the banner in a state and returns what it reports: [a bar shows, the bar is filled]. */
+function report(state: Partial<typeof ui> & { socketDown?: boolean }) {
+  const { socketDown = false, ...store } = state;
+  Object.assign(ui, store);
+  run.socketDown = socketDown;
+  const onActiveChange = vi.fn();
+  const onFilledChange = vi.fn();
+  OfflineBanner({ onActiveChange, onFilledChange });
+  return { onFilledChange, reported: [onActiveChange.mock.lastCall?.[0], onFilledChange.mock.lastCall?.[0]] };
+}
+
+beforeEach(() => {
+  Object.assign(ui, { offlineMode: false, pendingSync: 0, failedSync: [], connected: true });
+  run.cleanups = [];
+});
+
+describe('OfflineBanner reports whether its bar is filled', () => {
+  it.each([
+    ['nothing to show', {}, [false, false]],
+    ['the offline row', { offlineMode: true }, [true, false]],
+    ['the offline row with waiting changes', { offlineMode: true, pendingSync: 2 }, [true, false]],
+    ['the socket-down row', { connected: false, socketDown: true }, [true, false]],
+    ['the syncing bar', { pendingSync: 2 }, [true, true]],
+    ['the failed bar', { failedSync: failed }, [true, true]],
+    ['the failed bar while offline', { failedSync: failed, offlineMode: true }, [true, true]],
+  ])('%s', (_name, state, expected) => {
+    expect(report(state).reported).toEqual(expected);
+  });
+
+  it('reports not filled on unmount', () => {
+    const { onFilledChange } = report({ pendingSync: 1 });
+    expect(onFilledChange).toHaveBeenLastCalledWith(true);
+    run.cleanups.forEach((cleanup) => cleanup());
+    expect(onFilledChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('leaves the status bar to the root layout', () => {
+    expect(read('components/OfflineBanner.tsx')).not.toContain('StatusBar');
+  });
+});
+
+describe('root layout status bar', () => {
+  const layout = read('app/_layout.tsx');
+
+  it.each([
+    ['stage', false, 'light'],
+    ['stage', true, 'dark'],
+    ['daylight', false, 'dark'],
+    ['daylight', true, 'light'],
+  ])('%s with filled=%s uses %s icons', (theme, barFilled, icons) => {
+    const expression = layout.match(/const statusBarStyle = (.+);/)![1];
+    expect(new Function('theme', 'barFilled', `return ${expression}`)(theme, barFilled)).toBe(icons);
+  });
+
+  it('feeds the same value to the status bar and, on iOS only, to the Stack', () => {
+    expect(layout).toContain('onFilledChange={setBarFilled}');
+    expect(layout).toContain('<StatusBar style={statusBarStyle} />');
+    const stack = layout.indexOf('<Stack\n');
+    const options = layout.slice(stack, layout.indexOf('<Stack.Screen', stack));
+    expect(options).toContain("...(Platform.OS === 'ios' && { statusBarStyle }),");
+    expect(layout.match(/\bstatusBarStyle\b/g)).toHaveLength(3);
+  });
+});
