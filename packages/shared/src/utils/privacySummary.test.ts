@@ -141,7 +141,9 @@ describe('buildPrivacySummary', () => {
 
   it('says on the row itself who sees picks and what an offline status can carry', () => {
     const r = buildPrivacySummary(input());
-    expect(row(r, 'publicPage')).toMatchObject({ value: C.publicPage.off, short: undefined });
-    expect(row(r, 'statusLocation')).toMatchObject({ value: C.statusLocation.off, short: undefined });
+    expect(row(r, 'publicPage').value).toBe(C.publicPage.off);
+    expect(row(r, 'publicPage').short).toBeUndefined();
+    expect(row(r, 'statusLocation').value).toBe(C.statusLocation.off);
+    expect(row(r, 'statusLocation').short).toBeUndefined();
   });
 });
