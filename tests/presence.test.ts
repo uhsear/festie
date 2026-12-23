@@ -341,6 +341,73 @@ describe('presence: socket join source check', () => {
   });
 });
 
+describe('presence: location:update when the socket drops', () => {
+  async function sendUpdate(dropDuring: 'rate limit' | 'last lookup' | null) {
+    const { default: setupSocketHandlers } = await import('../routes/socket');
+    const slots = new Set<string>();
+    const positions = new Set<string>();
+    const broadcast = mock.fn();
+    const socketHandlers: Record<string, any> = {};
+    const socket = Object.assign(makeSocket({ userId: 'user-1', username: 'alice' }), {
+      handshake: { headers: {} },
+      disconnected: false,
+      on: (event: string, handler: any) => { socketHandlers[event] = handler; },
+      to: () => ({ emit: () => {}, except: () => ({ emit: broadcast }) }),
+    });
+    const reach = (step: 'rate limit' | 'last lookup') => {
+      if (step !== dropDuring) return;
+      socket.disconnected = true;
+      socketHandlers.disconnect('transport close');
+    };
+    const redis = {
+      pipeline() {
+        const results: [null, unknown][] = [];
+        const command = (run: (...args: any[]) => unknown) => (...args: any[]) => results.push([null, run(...args)]);
+        return {
+          incr: command(() => { reach('rate limit'); return 1; }),
+          pttl: command(() => 60_000),
+          zremrangebyscore: command(() => 0),
+          zadd: command((_key, _score, socketId) => slots.add(socketId)),
+          zcard: command(() => slots.size),
+          pexpire: command(() => 1),
+          hset: command((_key, userId) => positions.add(userId)),
+          exec: async () => results,
+        };
+      },
+      pexpire: async () => 1,
+      zrem: async (_key: string, socketId: string) => slots.delete(socketId),
+      hdel: async (_key: string, userId: string) => positions.delete(userId),
+    };
+    const deps = defaultDeps({ redis });
+    const io = { on: (_event: string, connect: any) => connect(socket) };
+    setupSocketHandlers({
+      ...deps,
+      ...createPresenceManager(deps),
+      config: {},
+      io,
+      stores: {
+        crews: { getMember: async () => ({ role: 'member' }) },
+        moderation: { blockedIds: async () => { reach('last lookup'); return []; } },
+      },
+    } as any);
+    Object.assign(socket.data, { crewId: 'crew-1', sharingCrewId: 'crew-1', sharingUntil: Date.now() + 60_000 });
+    await socketHandlers['location:update']({ crewId: 'crew-1', lat: 41.9, lng: -87.6, capturedAt: new Date().toISOString() });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(deps.log.error.mock.callCount(), 0);
+    return { broadcasts: broadcast.mock.calls.map((c) => c.arguments[0]), positions: [...positions], slots: [...slots] };
+  }
+
+  it('a connected sharer sends and stores the position and keeps the sharing slot', async () => {
+    assert.deepEqual(await sendUpdate(null), { broadcasts: ['location:peer-update'], positions: ['user-1'], slots: ['sock-1'] });
+  });
+
+  for (const step of ['rate limit', 'last lookup'] as const) {
+    it(`a drop during the ${step} sends and stores nothing and leaves no sharing slot`, async () => {
+      assert.deepEqual(await sendUpdate(step), { broadcasts: [], positions: [], slots: [] });
+    });
+  }
+});
+
 describe('presence: clearSocketSession', () => {
   it('nullifies all session fields on a socket', () => {
     const deps = defaultDeps();
