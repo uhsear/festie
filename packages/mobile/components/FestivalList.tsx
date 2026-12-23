@@ -25,6 +25,8 @@ interface FestivalCardProps {
   isSelecting: boolean;
   /** The festival on screen: marked in the list, as on web. */
   isCurrent?: boolean;
+  /** Follow and Share; the Past view shows neither. */
+  showActions: boolean;
 }
 
 // useStyles must be defined at module level (makeStyles caches the sheet).
@@ -227,7 +229,7 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
-function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: FestivalCardProps) {
+function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, showActions }: FestivalCardProps) {
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
@@ -328,7 +330,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: Fes
         />
       )}
     </AppPressable>
-    {followable || festival.slug ? (
+    {showActions && (followable || festival.slug) ? (
       <View style={styles.actionRow}>
         {followable ? <FollowButton festivalId={festival.id} festivalName={festival.name} style={styles.followButton} /> : null}
         {festival.slug ? (
@@ -638,7 +640,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           </View>
         );
       }
-      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={selectingId === item.festival.id} isCurrent={item.festival.id === currentFestivalId} />;
+      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={selectingId === item.festival.id} isCurrent={item.festival.id === currentFestivalId} showActions={!showPast} />;
     },
     [handleSelect, onSelected, selectingId, styles, loadArchivedFestivals, archivedLoading, loadFestivals, isLoading, closePast, openPast, currentFestivalId, showPast, t, searchBox],
   );

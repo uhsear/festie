@@ -29,6 +29,8 @@ describe('crew invite card scrolls with the tab body', () => {
   });
 
   it('keeps the iOS tab bar inset', () => {
-    expect(src).toContain('IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom');
+    expect(src).toContain('const tabBarInset = useTabBarInset();');
+    expect(src).toContain('[styles.flex1, { marginBottom: tabBarInset }]');
+    expect(src).toContain('bottomInset={tabBarInset}');
   });
 });
