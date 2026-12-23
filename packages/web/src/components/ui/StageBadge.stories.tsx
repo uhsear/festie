@@ -8,11 +8,10 @@ const meta = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['default', 'chip', 'pick'],
+      options: ['default', 'pick'],
     },
     stageName: { control: 'text' },
     stageColor: { control: 'color' },
-    active: { control: 'boolean' },
   },
 } satisfies Meta<typeof StageBadge>;
 
@@ -35,24 +34,6 @@ export const DefaultVariant: Story = {
     stageName: 'Main Stage',
     stageColor: '#e74c3c',
     variant: 'default',
-  },
-};
-
-export const ChipActive: Story = {
-  args: {
-    stageName: 'Sahara',
-    stageColor: '#f39c12',
-    variant: 'chip',
-    active: true,
-  },
-};
-
-export const ChipInactive: Story = {
-  args: {
-    stageName: 'Sahara',
-    stageColor: '#f39c12',
-    variant: 'chip',
-    active: false,
   },
 };
 
@@ -79,25 +60,6 @@ export const StageColors: Story = {
       <StageBadge stageName="Gobi" stageColor="#3498db" />
       <StageBadge stageName="Mojave" stageColor="#9b59b6" />
       <StageBadge stageName="Sonora" stageColor="#1abc9c" />
-    </div>
-  ),
-};
-
-// -- Chip Variants (Active vs Inactive) --
-
-export const ChipStates: Story = {
-  args: {
-    stageName: 'Stage',
-    stageColor: '#e74c3c',
-  },
-  render: () => (
-    <div className="flex flex-wrap items-center gap-3">
-      <StageBadge stageName="Main Stage" stageColor="#e74c3c" variant="chip" active />
-      <StageBadge stageName="Main Stage" stageColor="#e74c3c" variant="chip" active={false} />
-      <StageBadge stageName="Sahara" stageColor="#f39c12" variant="chip" active />
-      <StageBadge stageName="Sahara" stageColor="#f39c12" variant="chip" active={false} />
-      <StageBadge stageName="Outdoor" stageColor="#2ecc71" variant="chip" active />
-      <StageBadge stageName="Outdoor" stageColor="#2ecc71" variant="chip" active={false} />
     </div>
   ),
 };

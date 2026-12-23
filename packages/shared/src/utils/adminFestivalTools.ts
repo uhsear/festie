@@ -2,11 +2,14 @@
 // All Rights Reserved. See the LICENSE file.
 
 /**
- * adminFestivalTools.ts: pure helpers for the admin per-set engagement labels, coordinate parsing and the map save guard.
- * Shared by web and mobile so both apps show the same text.
+ * adminFestivalTools.ts: pure helpers for the admin per-set engagement labels, coordinate parsing, and the map editor's
+ * load, save guard and save body. Shared by web and mobile so both apps show the same text and send the same map.
  */
 
+import { colors } from '../tokens/colors';
+import type { FestivalMapConfig } from '../types/domain';
 import { isValidLatLng } from './mapAuthoring';
+import { extractSiteplan, SITEPLAN_DEFAULT_OPACITY } from './mapSiteplan';
 
 export function setEngagementLabel(e: { picks: number; reminders: number } | undefined): string {
   if (!e) return '';
@@ -42,4 +45,87 @@ export function mapSaveBlocker(draft: {
   if ([draft.venueText, ...Object.values(draft.stageText)].some((text) => text.trim() !== ''))
     return 'You typed coordinates that are not on the map yet. Apply them or clear the field, then save the map.';
   return null;
+}
+
+/** The festival detail response, as far as the map editors read it. */
+export interface MapFestivalDetail {
+  id: string;
+  name?: string;
+  location?: string;
+  timeZone?: string | null;
+  updatedAt?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  mapConfig?: FestivalMapConfig | null;
+  stages?: { id?: string; name?: string; color?: string; latitude?: number | null; longitude?: number | null }[];
+}
+
+/** One editable stage. Null coordinates mean the stage has no pin. */
+export interface MapStageRow {
+  id: string;
+  name: string;
+  color: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+/** The editable stages of a loaded festival. `newId` names a stage that came without an id, from its index. */
+export function stageRowsFrom(stages: MapFestivalDetail['stages'], newId: (index: number) => string): MapStageRow[] {
+  return (stages || []).map((s, index) => ({
+    id: s.id || newId(index),
+    name: s.name || '',
+    color: s.color || colors.stage.fallback,
+    latitude: typeof s.latitude === 'number' ? s.latitude : null,
+    longitude: typeof s.longitude === 'number' ? s.longitude : null,
+  }));
+}
+
+/** The `stages` part of a festival save. */
+export function stageRowsRequest(stages: readonly MapStageRow[]): MapStageRow[] {
+  return stages.map((s) => ({
+    id: s.id,
+    name: s.name.trim(),
+    color: s.color,
+    latitude: s.latitude,
+    longitude: s.longitude,
+  }));
+}
+
+/** Fills the map editor from a loaded festival. */
+export function mapFormFrom(festival: MapFestivalDetail, newId: (index: number) => string) {
+  const { latitude, longitude } = festival;
+  const mapConfig = festival.mapConfig ?? null;
+  const siteplan = extractSiteplan(mapConfig);
+  return {
+    stages: stageRowsFrom(festival.stages, newId),
+    mapConfig,
+    venue: typeof latitude === 'number' && typeof longitude === 'number' ? { latitude, longitude } : null,
+    siteplanUrl: siteplan?.imageUrl ?? '',
+    siteplanOpacity: siteplan?.opacity ?? SITEPLAN_DEFAULT_OPACITY,
+  };
+}
+
+/**
+ * The body of a map save. It never holds `days`, so the server keeps the lineup, and it holds the venue
+ * only when the editor changed it, so a save never overwrites a server geocode.
+ */
+export function mapFormRequest(
+  festival: MapFestivalDetail,
+  form: {
+    stages: readonly MapStageRow[];
+    mapConfig: FestivalMapConfig | null;
+    venue: { latitude: number; longitude: number } | null;
+    venueDirty: boolean;
+  },
+) {
+  return {
+    name: festival.name?.trim() || '',
+    location: festival.location?.trim() || '',
+    timeZone: festival.timeZone || null,
+    stages: stageRowsRequest(form.stages),
+    expectedUpdatedAt: festival.updatedAt,
+    // An object replaces the stored config; null clears it.
+    mapConfig: form.mapConfig,
+    ...(form.venueDirty && form.venue ? { latitude: form.venue.latitude, longitude: form.venue.longitude } : {}),
+  };
 }

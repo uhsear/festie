@@ -3,7 +3,85 @@ import {
   setEngagementLabel,
   parseLatLng,
   mapSaveBlocker,
+  mapFormFrom,
+  mapFormRequest,
+  type MapFestivalDetail,
 } from './adminFestivalTools';
+import { colors } from '../tokens/colors';
+import { SITEPLAN_DEFAULT_OPACITY } from './mapSiteplan';
+
+describe('mapFormFrom and mapFormRequest', () => {
+  const newId = (index: number) => `new-${index}`;
+  const pinned = { id: 'st1', name: 'Main', color: '#fff', latitude: 28.5, longitude: 0 };
+  const festival: MapFestivalDetail = {
+    id: 'f1',
+    name: ' Fest ',
+    location: ' Orlando ',
+    timeZone: 'America/New_York',
+    updatedAt: 'v1',
+    latitude: 0,
+    longitude: -81.3,
+    mapConfig: { version: 1 },
+    stages: [pinned],
+  };
+
+  it('fills the editor, a venue on the equator included', () => {
+    expect(mapFormFrom(festival, newId)).toEqual({
+      stages: [pinned],
+      mapConfig: { version: 1 },
+      venue: { latitude: 0, longitude: -81.3 },
+      siteplanUrl: '',
+      siteplanOpacity: SITEPLAN_DEFAULT_OPACITY,
+    });
+  });
+
+  it('reads the site-plan fields from the map config', () => {
+    const mapConfig: MapFestivalDetail['mapConfig'] = {
+      version: 1,
+      siteplan: {
+        imageUrl: 'https://example.com/plan.png',
+        corners: [[-81.4, 28.6], [-81.3, 28.6], [-81.3, 28.5], [-81.4, 28.5]],
+        opacity: 0.3,
+      },
+    };
+    expect(mapFormFrom({ ...festival, mapConfig }, newId)).toMatchObject({
+      siteplanUrl: 'https://example.com/plan.png',
+      siteplanOpacity: 0.3,
+    });
+  });
+
+  it('fills an empty festival, and gives each stage without an id its own', () => {
+    expect(mapFormFrom({ id: 'f1' }, newId)).toMatchObject({ stages: [], mapConfig: null, venue: null });
+    const blank = { name: '', color: colors.stage.fallback, latitude: null, longitude: null };
+    expect(mapFormFrom({ id: 'f1', stages: [{}, {}] }, newId).stages).toEqual([
+      { id: 'new-0', ...blank },
+      { id: 'new-1', ...blank },
+    ]);
+  });
+
+  it('builds the save body from the festival and the edited map, and nothing else', () => {
+    const form = { ...mapFormFrom(festival, newId), venueDirty: false };
+    expect(mapFormRequest(festival, { ...form, stages: [{ ...pinned, name: ' Main ' }] })).toEqual({
+      name: 'Fest',
+      location: 'Orlando',
+      timeZone: 'America/New_York',
+      stages: [pinned],
+      expectedUpdatedAt: 'v1',
+      mapConfig: { version: 1 },
+    });
+    expect(mapFormRequest({ id: 'f1' }, { ...form, mapConfig: null })).toMatchObject({ location: '', timeZone: null, mapConfig: null });
+  });
+
+  it('sends the venue only when it changed, so a save keeps the server geocode', () => {
+    const form = mapFormFrom(festival, newId);
+    expect(mapFormRequest(festival, { ...form, venueDirty: true })).toMatchObject({ latitude: 0, longitude: -81.3 });
+    for (const same of [{ ...form, venueDirty: false }, { ...form, venue: null, venueDirty: true }]) {
+      const body = mapFormRequest(festival, same);
+      expect('latitude' in body).toBe(false);
+      expect('longitude' in body).toBe(false);
+    }
+  });
+});
 
 describe('mapSaveBlocker', () => {
   const clean = { draftVertices: [], draftCorners: [], venueText: '', stageText: {} };

@@ -3,7 +3,10 @@ import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react';
 import { useFestivalModeStore } from '@festie/shared';
+import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
+import type { Festival, FestivalSet } from '@festie/shared/types';
 
 // Mock all external dependencies to keep this a unit test on AppShell's
 // rendering logic. The AppShell is a thin orchestrator — we verify basic
@@ -26,7 +29,7 @@ vi.mock('@festie/shared', async (importOriginal) => ({
     selector({ user: mockUser, checkSession: vi.fn(async () => {}) }),
 }));
 
-let mockDetailSet: { id: string } | null = null;
+let mockDetailSet: { id: string; startTime?: string } | null = null;
 const mockSetDetailSet = vi.fn((set: { id: string } | null) => {
   mockDetailSet = set;
 });
@@ -73,9 +76,9 @@ vi.mock('../features/DetailPanel', () => {
   detailPanel.loads += 1;
   if (detailPanel.fail) throw new Error('chunk failed');
   return {
-    default: ({ set, openerRef }: { set: { id: string }; openerRef?: { current: HTMLElement | null } }) => {
+    default: ({ set, openerRef }: { set: { id: string; startTime?: string }; openerRef?: { current: HTMLElement | null } }) => {
       detailPanel.openerRef = openerRef;
-      return <div data-testid="detail-panel" data-set={set.id} />;
+      return <div data-testid="detail-panel" data-set={set.id}>{set.startTime}</div>;
     },
   };
 });
@@ -119,6 +122,8 @@ vi.mock('../../hooks/useFestivalMode', () => ({ useFestivalMode: vi.fn(() => ({ 
 vi.mock('../../router', () => ({ prefetchMainRoutes: vi.fn() }));
 const mockUseThemeSync = vi.fn();
 vi.mock('../../lib/theme', () => ({ useThemeSync: () => mockUseThemeSync() }));
+const mockToast = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
 
 import AppShell from './AppShell';
 import { prefetchMainRoutes } from '../../router';
@@ -229,6 +234,57 @@ describe('AppShell', () => {
     rerender(<AppShell />);
     expect(screen.getByTestId('detail-panel')).toHaveAttribute('data-set', 's2');
     expect(detailPanel.openerRef).toBe(first);
+  });
+
+  describe('an open set sheet and the live lineup', () => {
+    const lineup = (festivalId: string, ...sets: { id: string; startTime?: string }[]) =>
+      act(() =>
+        useFestivalDataStore.setState({ currentFestival: { id: festivalId } as Festival, sets: sets as FestivalSet[] }),
+      );
+    beforeEach(() => useFestivalDataStore.setState({ currentFestival: null, sets: [] }));
+
+    it('shows a time the organizer changed', async () => {
+      lineup('f1', { id: 's1', startTime: '20:00' });
+      mockDetailSet = { id: 's1', startTime: '20:00' };
+      render(<AppShell />);
+      expect(await screen.findByTestId('detail-panel')).toHaveTextContent('20:00');
+      lineup('f1', { id: 's1', startTime: '21:30' });
+      expect(screen.getByTestId('detail-panel')).toHaveTextContent('21:30');
+    });
+
+    it('closes and says so once when the organizer removes the set', async () => {
+      lineup('f1', { id: 's1' }, { id: 's2' });
+      mockDetailSet = { id: 's1' };
+      const { rerender } = render(<AppShell />);
+      await screen.findByTestId('detail-panel');
+      lineup('f1', { id: 's2' });
+      rerender(<AppShell />);
+      expect(screen.queryByTestId('detail-panel')).not.toBeInTheDocument();
+      expect(mockSetDetailAutoSpotify).toHaveBeenCalledWith(false);
+      expect(mockToast.mock.calls).toEqual([[SET_SHEET_COPY.setLink.gone.message, 'info']]);
+    });
+
+    it('stays open when the lineup empties or another festival loads', async () => {
+      lineup('f1', { id: 's1' });
+      mockDetailSet = { id: 's1' };
+      render(<AppShell />);
+      await screen.findByTestId('detail-panel');
+      lineup('f1');
+      lineup('f2', { id: 's9' });
+      expect(screen.getByTestId('detail-panel')).toHaveAttribute('data-set', 's1');
+      expect(mockSetDetailSet).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+
+    it('keeps a set the loaded lineup never held, such as one from an API reply', async () => {
+      lineup('f1', { id: 's2' });
+      mockDetailSet = { id: 's1', startTime: '20:00' };
+      render(<AppShell />);
+      expect(await screen.findByTestId('detail-panel')).toHaveTextContent('20:00');
+      lineup('f1', { id: 's2' }, { id: 's3' });
+      expect(screen.getByTestId('detail-panel')).toHaveTextContent('20:00');
+      expect(mockSetDetailSet).not.toHaveBeenCalled();
+    });
   });
 
   it('syncs the theme on sign-in pages, which render no Header', () => {

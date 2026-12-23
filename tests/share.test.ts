@@ -376,13 +376,6 @@ describe('share routes (public surface)', { skip, concurrency: 1 }, () => {
       const res = await server.request.get(`/s/${token}`);
       if (res.status === 429) { saw429 = true; break; }
     }
-    // If rate limit is disabled in test env, accept a no-429 outcome but surface a soft assertion.
-    if (!saw429) {
-      // Not a hard failure — some test configs disable per-route rate-limit middleware.
-      // Mark as informational.
-      assert.ok(true, 'rate limiter appears disabled in this test config');
-    } else {
-      assert.ok(saw429);
-    }
+    assert.ok(saw429, 'no 429 within 60 requests to the share page');
   });
 });

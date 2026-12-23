@@ -8,7 +8,7 @@ const meta = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['must', 'want', 'maybe', 'online', 'offline', 'count', 'outline'],
+      options: ['must', 'want', 'maybe', 'count', 'outline'],
     },
     children: { control: 'text' },
   },
@@ -47,20 +47,6 @@ export const Maybe: Story = {
   },
 };
 
-export const Online: Story = {
-  args: {
-    children: 'Online',
-    variant: 'online',
-  },
-};
-
-export const Offline: Story = {
-  args: {
-    children: 'Offline',
-    variant: 'offline',
-  },
-};
-
 export const Count: Story = {
   args: {
     children: '12',
@@ -86,8 +72,6 @@ export const AllVariants: Story = {
       <Badge variant="must">Must See</Badge>
       <Badge variant="want">Want to See</Badge>
       <Badge variant="maybe">Maybe</Badge>
-      <Badge variant="online">Online</Badge>
-      <Badge variant="offline">Offline</Badge>
       <Badge variant="count">5</Badge>
       <Badge variant="outline">Outline</Badge>
     </div>

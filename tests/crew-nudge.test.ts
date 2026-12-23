@@ -71,7 +71,6 @@ describe('routes/crew-nudge.ts — POST /:crewId/members/:userId/nudge', () => {
     assert.equal(deps.crewNotify.toUsers.mock.calls.length, 1);
     const arg = (deps.crewNotify.toUsers.mock.calls as any[])[0].arguments[0];
     assert.deepEqual(arg.userIds, ['user-2']);
-    assert.equal(arg.kind, 'member');
     assert.equal(arg.type, 'crew_nudge');
     assert.equal(arg.crewId, 'crew-1');
     assert.equal(arg.text, 'testuser is looking for you.');
@@ -276,12 +275,12 @@ describe('crew notifier: toUsers type', () => {
     const { createCrewNotifier } = await import('../lib/notifications/crew-notify.js');
     const send = mock.fn(async () => ({ sent: 1 }));
     const notifier = createCrewNotifier({
-      stores: { crews: { getById: mock.fn(async () => ({ name: 'Crew' })) } },
+      stores: { crews: { getById: mock.fn(async () => ({ name: 'Crew' })), getMembers: mock.fn(async () => []) } },
       notificationService: { isConfigured: true, send },
       log: noopLog,
     });
-    await notifier.toUsers({ crewId: 'c1', userIds: ['u2'], kind: 'member', type: 'crew_nudge', text: 'x' });
-    await notifier.toUsers({ crewId: 'c1', userIds: ['u2'], kind: 'poll', text: 'y' });
+    await notifier.toUsers({ crewId: 'c1', userIds: ['u2'], type: 'crew_nudge', text: 'x' });
+    await notifier.toUsers({ crewId: 'c1', userIds: ['u2'], text: 'y' });
     const types = (send.mock.calls as any[]).map((c) => c.arguments[0].type);
     assert.deepEqual(types, ['crew_nudge', 'crew_update']);
   });

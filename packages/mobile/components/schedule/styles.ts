@@ -313,6 +313,14 @@ export const useStyles = makeStyles((t) => ({
   scrollBody: {
     flex: 1,
   },
+  // Between the pinned header and the scroll body. Always mounted: only its colour changes, so nothing moves.
+  scrollEdge: {
+    height: 1,
+    backgroundColor: 'transparent',
+  },
+  scrollEdgeShown: {
+    backgroundColor: t.colors.border.light,
+  },
   timelineBody: {
     // A fixed height, not flex: inside a ScrollView flex:1 resolves to 0.
     overflow: 'hidden',

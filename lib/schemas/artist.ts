@@ -82,13 +82,6 @@ export const artistMergeSchema = z.object({
     .optional(),
 });
 
-// The artist id backfill. `run` needs a recent re-auth; the other two modes write nothing.
-export const artistBackfillSchema = z.object({
-  mode: z.enum(['dry-run', 'run', 'verify']),
-  // The planHash of the reviewed dry run. `run` refuses with 409 PLAN_CHANGED when the plan it computes differs.
-  planHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-});
-
 // The policy-update notice email. `send` needs a recent re-auth; `dry-run` only counts recipients.
 // noticeId keys the idempotency ledger, so one id is one notice. html is the admin's own markup; without it the mail is built from the escaped text.
 export const policyNoticeSchema = z

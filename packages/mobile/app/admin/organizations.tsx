@@ -302,7 +302,7 @@ export default function AdminOrganizationsScreen() {
           />
         }
       />
-      <SheetShell visible={sheetOpen} onClose={() => setSheetOpen(false)} backdropLabel="Close create organization" keyboardAvoiding maxHeight="85%">
+      <SheetShell visible={sheetOpen} onClose={() => setSheetOpen(false)} backdropLabel="Close" keyboardAvoiding maxHeight="85%">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
           <Text style={styles.rowTitle}>Create an organization</Text>
           <LabeledTextInput label="Organization name" value={name} onChangeText={setName} maxLength={80} error={nameError} />

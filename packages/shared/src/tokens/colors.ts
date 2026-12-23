@@ -25,7 +25,6 @@ export const colors = {
     onAccent: '#ffffff',
     onLightAccent: '#0a0a0a',
     onDark: '#000000',
-    onPoster: '#ffffff',
     danger: '#f87171',
     disabled: '#a8a8c0',
     placeholder: '#a8a8c0',
@@ -84,7 +83,6 @@ export const colors = {
   /** Solid-fill hover tones: ~10% darker than the accent, so hover reads as a state change. */
   hover: {
     aqua: '#00cfba',
-    coral: '#e62e5c',
     coralStrong: '#ac1a34',
   },
   /** Coral as foreground text on a translucent coral chip, where raw coral fails AA on dark. */
@@ -111,14 +109,9 @@ export const colors = {
   map: {
     self: '#00e8d0',
   },
-  /**
-   * Age steps of the Trail F mark, used by the logo only (docs/brand/README.md). trailMid is an alias of
-   * text.secondary. trailOld is the dimmest step: it still clears 3:1 on bg.primary, and it sits a clear
-   * step (1.8:1) under trailMid, which text.muted did not (1.26:1).
-   */
+  /** The flag in the Festie name (docs/brand/README.md): accent.aqua on Stage, text.primary on Daylight. */
   brand: {
-    trailMid: '#9999bb',
-    trailOld: '#6c6c90',
+    nameFlag: '#00e8d0',
   },
   /** 1 px neutral edge on raster images (avatars, artist photos): white on Stage, black on Daylight. */
   outline: {
@@ -231,14 +224,6 @@ export const colors = {
   spotify: {
     brand: '#1DB954',
   },
-  cookieBanner: {
-    textLight: '#1f2937',
-  },
-  wrapPoster: {
-    bg1: '#0a0a1a',
-    bg2: '#1a0a2e',
-    bg3: '#0a1a2e',
-  },
   /** Glow box-shadow values (web-only, kept as strings). */
   glow: {
     coral: '0 0 24px rgba(255, 51, 102, 0.35)',
@@ -294,7 +279,6 @@ export const colors = {
   /** Raw RGB channel values for use in rgba() expressions. */
   rgb: {
     coral: '255, 51, 102',
-    spotify: '29, 185, 84',
   },
 } as const;
 

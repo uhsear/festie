@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * check-brand-gaps.mjs: rasterises each part of the brand mark masters in docs/brand and checks that the
- * gaps between parts stay pure ground pixels at small sizes (DP-71). A pixel belongs to a part when the
- * part covers any of it, so anti-aliased edges count as the part. For each render the script fails when
- *   - one pixel is covered by two parts (they overlap),
- *   - two different parts sit next to each other in a row or column with no uncovered pixel between them,
- *   - no gap between two parts exists at all.
+ * check-brand-gaps.mjs: rasterises the brand mark masters in docs/brand and checks that the ground between
+ * the flag's upper and lower strip stays open at small sizes (DP-71). A pixel is covered when the mark
+ * touches any of it, so anti-aliased edges count as the mark. A render at 2048 px finds the columns that
+ * cross both strips and where the ground lies in each. The script fails when
+ *   - those columns are not one unbroken span (the strips touch), or the span is under a quarter of the box,
+ *   - at a tested size, a pixel column inside the span has no uncovered pixel in that ground.
  * Cases: mark-small.svg at 16 and 32 px (the favicon sizes), mark.svg at 32 and 512 px, and both Daylight
  * masters. The main mark is not tested at 16 px: under 32 px the small master is the rule.
- * Parts are the <path> elements in file order; their fills are not read.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -21,55 +20,55 @@ const CASES = [
   ['mark-small-daylight.svg', [16, 32]],
   ['mark-daylight.svg', [32, 512]],
 ];
+const REFERENCE = 2048;
 
-async function coverage(open, d, size) {
-  const svg = `${open}<path d="${d}" fill="#000" fill-rule="evenodd"/></svg>`;
-  const { data, info } = await sharp(Buffer.from(svg), { density: (72 * size) / 512 }).resize(size, size).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  return Array.from({ length: size * size }, (_, i) => data[i * info.channels + 3] > 0);
+/** covered(x, y) for the master drawn at `size` px. */
+async function coverage(svg, size) {
+  const { data, info } = await sharp(svg, { density: (72 * size) / 512 }).resize(size, size).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return (x, y) => data[(y * size + x) * info.channels + 3] > 0;
 }
 
-function scan(labels, size) {
-  let touching = 0;
-  let gaps = 0;
-  for (const along of [(line, i) => line * size + i, (line, i) => i * size + line]) {
-    for (let line = 0; line < size; line++) {
-      let last = -1;
-      let uncovered = 0;
-      for (let i = 0; i < size; i++) {
-        const label = labels[along(line, i)];
-        if (label === -1) {
-          uncovered++;
-        } else {
-          if (last !== -1 && label !== last) uncovered === 0 ? touching++ : gaps++;
-          last = label;
-          uncovered = 0;
-        }
-      }
-    }
+/** The ground between the two lowest covered runs of a column as [first row, end row], or null for one run. The notch at the pole's top is a higher run. */
+function slit(covered, x, size) {
+  const runs = [];
+  for (let y = 0; y < size; y++) {
+    if (!covered(x, y)) continue;
+    if (runs.at(-1)?.[1] === y) runs.at(-1)[1]++;
+    else runs.push([y, y + 1]);
   }
-  return { touching, gaps };
+  return runs.length > 1 ? [runs.at(-2)[1], runs.at(-1)[0]] : null;
 }
 
 let failed = false;
+const report = (ok, message) => {
+  if (!ok) failed = true;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${message}`);
+};
 for (const [file, sizes] of CASES) {
-  const svg = readFileSync(root(file), 'utf8');
-  const open = svg.match(/<svg[^>]*>/)[0];
-  const ds = [...svg.matchAll(/<path[^>]*? d="([^"]+)"/g)].map((m) => m[1]);
+  const svg = readFileSync(root(file));
+  const reference = await coverage(svg, REFERENCE);
+  const slits = Array.from({ length: REFERENCE }, (_, x) => slit(reference, x, REFERENCE));
+  const [first, last] = [slits.findIndex(Boolean), slits.findLastIndex(Boolean)];
+  const broken = slits.slice(first, last + 1).filter((s) => !s).length;
+  const span = first === -1 ? 0 : last + 1 - first;
+  report(span >= REFERENCE / 4 && broken === 0, `${file}: both strips cross ${((100 * span) / REFERENCE).toFixed(1)}% of the box, ${broken} closed columns`);
   for (const size of sizes) {
-    const masks = await Promise.all(ds.map((d) => coverage(open, d, size)));
-    let overlap = 0;
-    const labels = Array.from({ length: size * size }, (_, i) => {
-      const hits = masks.map((m, p) => (m[i] ? p : -1)).filter((p) => p !== -1);
-      if (hits.length > 1) overlap++;
-      return hits.length ? hits[0] : -1;
-    });
-    const { touching, gaps } = scan(labels, size);
-    const ok = overlap === 0 && touching === 0 && gaps > 0;
-    if (!ok) failed = true;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${file} @${size}px: overlapping pixels ${overlap}, touching parts ${touching}, ground gaps ${gaps}`);
+    const covered = await coverage(svg, size);
+    const unit = REFERENCE / size;
+    let tested = 0;
+    let closed = 0;
+    for (let x = Math.ceil(first / unit); (x + 1) * unit <= last + 1; x++) {
+      const inside = slits.slice(x * unit, (x + 1) * unit).filter(Boolean);
+      const [top, bottom] = [Math.min(...inside.map((s) => s[0])), Math.max(...inside.map((s) => s[1]))];
+      tested++;
+      let open = false;
+      for (let y = Math.ceil(top / unit); (y + 1) * unit <= bottom; y++) open ||= !covered(x, y);
+      if (!open) closed++;
+    }
+    report(tested > 0 && closed === 0, `${file} @${size}px: ${tested} pixel columns cross both strips, ${closed} without a ground pixel`);
   }
 }
 if (failed) {
-  console.error('A gap between mark parts is not a pure ground pixel. Use mark-small.svg under 32 px or redraw on the grid.');
+  console.error('The ground between the flag strips is not open. Use mark-small.svg under 32 px, or widen the gap in the shared path.');
   process.exit(1);
 }

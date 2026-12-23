@@ -22,13 +22,6 @@ describe('StageBadge', () => {
     expect(badge.className).toContain('type-micro');
   });
 
-  it('applies chip variant class', () => {
-    render(<StageBadge stageName="Main" stageColor="#ff0000" variant="chip" />);
-    const badge = screen.getByText('Main');
-    expect(badge.className).toContain('rounded-full');
-    expect(badge.className).toContain('cursor-pointer');
-  });
-
   it('applies pick variant class', () => {
     render(<StageBadge stageName="Main" stageColor="#ff0000" variant="pick" />);
     const badge = screen.getByText('Main');
@@ -38,28 +31,10 @@ describe('StageBadge', () => {
     expect(badge.className).toContain('font-size-12');
   });
 
-  it('adds active styling for active chip variant', () => {
-    render(<StageBadge stageName="Main" stageColor="#ff0000" variant="chip" active />);
-    const badge = screen.getByText('Main');
-    expect(badge.className).toContain('border-current');
-  });
-
-  it('does not add active styling for inactive chip', () => {
-    render(<StageBadge stageName="Main" stageColor="#ff0000" variant="chip" active={false} />);
-    const badge = screen.getByText('Main');
-    expect(badge.className).not.toContain('border-current');
-  });
-
   it('applies custom className', () => {
     render(<StageBadge stageName="Test" stageColor="#000" className="my-custom" />);
     const badge = screen.getByText('Test');
     expect(badge.className).toContain('my-custom');
-  });
-
-  it('applies custom style', () => {
-    render(<StageBadge stageName="Test" stageColor="#000" style={{ marginLeft: '4px' }} />);
-    const badge = screen.getByText('Test');
-    expect(badge).toHaveStyle({ marginLeft: '4px' });
   });
 
   it('renders as a span element', () => {

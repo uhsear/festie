@@ -369,7 +369,7 @@ export async function resolveArtistRefs(client: any, input: RefsInput): Promise<
 
 /**
  * The flat artist and link_url follow the resolved elements, so a stale form never leaves an old flat name.
- * A flat name that differs from the names the set held before (a legacy custom name) stays, as in the backfill.
+ * A flat name that differs from the names the set held before (a legacy custom name) stays.
  */
 function rebuildFlatFields(days: any[] | undefined, separator: string, previous: Map<any, string[]>) {
   for (const day of days ?? []) {

@@ -53,7 +53,7 @@ export const TARGETS = {
     rules: {
       'old-mark': {
         re: /pin.?over.?tent|festie-mark(-daylight)?\.svg|festie-favicon(-daylight)?\.svg|festie-lockup\.(svg|png)|080810/gi,
-        seed: 'Offender today. Use the Trail F mark from docs/brand and packages/shared/src/brand instead.',
+        seed: 'Offender today. Use the flag mark from docs/brand and packages/shared/src/brand instead.',
       },
     },
   },

@@ -1,13 +1,13 @@
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { AUTH_COPY } from '@festie/shared/constants';
-import { FESTIE_WORDMARK_PATH, FESTIE_WORDMARK_VIEWBOX } from '@festie/shared/brand';
+import { festieNameArt } from '@festie/shared/brand';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { makeStyles, useTokens } from '../hooks/useTokens';
+import { makeStyles, useLargeText, useTokens } from '../hooks/useTokens';
 
-const WORDMARK_HEIGHT = 40;
-const [, , VB_W, VB_H] = FESTIE_WORDMARK_VIEWBOX.split(' ').map(Number) as [number, number, number, number];
+const DISPLAY_HEIGHT = 100;
+const ONE_LINE_HEIGHT = 40;
 
 const useStyles = makeStyles((t) => ({
   wordmark: {
@@ -16,11 +16,14 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
-/** The FESTIE wordmark on the sign-in screens: the kit's drawn capitals in text.primary. The BrandMark above it is the mark. `reveal` fades it in at the medium duration, with no delay, unless reduce motion is on. */
+/** The FESTIE name on the sign-in screens: the large one, or the one-line one at large text, so the form keeps the room. `reveal` fades it in at the medium duration, with no delay, unless reduce motion is on. */
 export default function BrandWordmark({ reveal }: { reveal?: boolean }) {
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
+  const largeText = useLargeText();
   const { colors } = useTokens();
+  const art = festieNameArt(colors, !largeText);
+  const height = largeText ? ONE_LINE_HEIGHT : DISPLAY_HEIGHT;
   return (
     <Animated.View
       style={styles.wordmark}
@@ -29,8 +32,10 @@ export default function BrandWordmark({ reveal }: { reveal?: boolean }) {
       accessibilityLabel={AUTH_COPY.wordmark}
       entering={reduceMotion ? undefined : reveal ? FadeIn.duration(motionDuration.med) : undefined}
     >
-      <Svg width={(WORDMARK_HEIGHT * VB_W) / VB_H} height={WORDMARK_HEIGHT} viewBox={FESTIE_WORDMARK_VIEWBOX}>
-        <Path fill={colors.text.primary} d={FESTIE_WORDMARK_PATH} />
+      <Svg width={height * art.aspect} height={height} viewBox={art.viewBox}>
+        {art.parts.map((part) => (
+          <Path key={part.d} fill={part.fill} d={part.d} />
+        ))}
       </Svg>
     </Animated.View>
   );

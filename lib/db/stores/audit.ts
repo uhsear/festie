@@ -17,16 +17,21 @@ const ROW_COLUMNS = `
   created_at AS "createdAt"
 `;
 
-function withDetails(row: any) {
-  let details = null;
-  if (row.detailsJson) {
-    if (typeof row.detailsJson === 'object') {
-      details = row.detailsJson;
-    } else {
-      try { details = JSON.parse(row.detailsJson); } catch { details = null; }
-    }
-  }
-  return { ...row, details };
+/** The details of a row. Older rows hold their JSON as a string inside the JSONB column, so both forms are read. */
+export function parseDetails(stored: any) {
+  if (!stored) return null;
+  if (typeof stored === 'object') return stored;
+  try { return JSON.parse(stored); } catch { return null; }
+}
+
+const withDetails = (row: any) => ({ ...row, details: parseDetails(row.detailsJson) });
+
+// JSONB rejects a NUL and half a surrogate pair, and the row would be lost with them. JSON.stringify writes both as
+// \uXXXX escapes. The `\\.` branch consumes every other escape, so a typed backslash is never misread as one.
+function detailsText(details: any): string | null {
+  if (!details) return null;
+  const json = typeof details === 'string' ? details : JSON.stringify(details);
+  return json.replace(/\\u(?:0000|d[89a-f][0-9a-f]{2})|\\./g, (escape) => (escape.length > 2 ? '\\ufffd' : escape));
 }
 
 export default function createAuditStore(pool: Pool, _utils: any) {
@@ -37,10 +42,7 @@ export default function createAuditStore(pool: Pool, _utils: any) {
       const actorId = entry.actor_id || entry.actorId || null;
       const targetType = entry.target_type || entry.targetType || 'unknown';
       const targetId = entry.target_id || entry.targetId || null;
-      let detailsJson = null;
-      if (entry.details_json || entry.detailsJson) {
-        detailsJson = typeof entry.details_json === 'string' ? entry.details_json : JSON.stringify(entry.details_json || entry.detailsJson);
-      }
+      const detailsJson = detailsText(entry.details_json || entry.detailsJson);
 
       const userAgent = entry.user_agent || entry.userAgent || null;
       const requestId = entry.request_id || entry.requestId || null;

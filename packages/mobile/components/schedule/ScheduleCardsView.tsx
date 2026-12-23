@@ -1,10 +1,12 @@
 import {
   FlatList,
+  View,
   type ListRenderItem,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
 import { type FestivalPhase } from '@festie/shared/utils';
+import { useScrollEdge } from '../../hooks/useScrollEdge';
 import { useTokens } from '../../hooks/useTokens';
 import ScrollTopButton from '../ScrollTopButton';
 import SetTimesBanner from '../SetTimesBanner';
@@ -62,8 +64,10 @@ export default function ScheduleCardsView({
   const t = useTokens();
   // Timeline replaces this view, and Cards comes back at the top of a new list.
   useEffect(() => hideScrollTop, [hideScrollTop]);
+  const { scrolled, onScroll: onEdgeScroll, onContentSizeChange } = useScrollEdge();
   return (
     <>
+      <View style={[styles.scrollEdge, scrolled && styles.scrollEdgeShown]} />
       <FlatList
         ref={listRef}
         style={[styles.scrollBody, { marginBottom: scheduleViewportBottomInset }]}
@@ -94,7 +98,13 @@ export default function ScheduleCardsView({
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={11}
-        onScroll={handleCardsScroll}
+        onScroll={(e) => {
+          onEdgeScroll(e);
+          handleCardsScroll(e);
+        }}
+        // The throttle can drop the last scroll event of a settle at the top.
+        onMomentumScrollEnd={onEdgeScroll}
+        onContentSizeChange={onContentSizeChange}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

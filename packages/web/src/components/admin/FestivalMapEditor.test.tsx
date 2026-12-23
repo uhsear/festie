@@ -213,6 +213,39 @@ describe('FestivalMapEditor', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
   });
 
+  const useVenue = (text: string) => {
+    fireEvent.change(screen.getByLabelText('Venue coordinates'), { target: { value: text } });
+    fireEvent.click(screen.getByText('Use'));
+  };
+
+  it.each([
+    ['the save', put],
+    ['the refresh after it', get],
+  ])('keeps a venue moved during %s as unsaved, and the next save sends it', async (_step, request) => {
+    await renderEditor();
+    useVenue('28.5, -81.3');
+    let answer!: (value: unknown) => void;
+    request.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const before = request.mock.calls.length;
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(before + 1));
+    useVenue('29.5, -82.3');
+    answer(festival({ latitude: 28.5, longitude: -81.3 }));
+    fireEvent.click(await screen.findByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+    expect(put.mock.calls[1]![1]).toMatchObject({ latitude: 29.5, longitude: -82.3 });
+  });
+
+  it('does not send the venue again once a save took it', async () => {
+    await renderEditor();
+    useVenue('28.5, -81.3');
+    fireEvent.click(screen.getByText('Save map'));
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    fireEvent.click(await screen.findByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+    expect('latitude' in put.mock.calls[1]![1]).toBe(false);
+  });
+
   it('refuses a site-plan image over 10 MB without uploading', async () => {
     await renderEditor();
     const file = new File(['x'], 'plan.png', { type: 'image/png' });

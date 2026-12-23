@@ -43,13 +43,18 @@ export interface EmptyStateProps {
    * compass.tsx) or an inset-aware scroll container — and centers within it.
    */
   headerless?: boolean;
+  /**
+   * 'top' takes only the content's own height at the top of the caller's scroll view, so an open
+   * keyboard does not cover it and what the caller draws next follows directly.
+   */
+  align?: 'center' | 'top';
 }
 
 /**
  * Centered empty/placeholder state: a large icon, a title, optional message,
  * and an optional action button. Use when a list or screen has no content.
  */
-export default function EmptyState({ icon, title, message, action, secondaryAction, illustration, ghostRow, headerless = false }: EmptyStateProps) {
+export default function EmptyState({ icon, title, message, action, secondaryAction, illustration, ghostRow, headerless = false, align = 'center' }: EmptyStateProps) {
   const styles = useStyles();
   const t = useTokens();
   const insets = useSafeAreaInsets();
@@ -63,11 +68,12 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
     if (announces && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(title);
   }, [announces, title]);
   const insetStyle = headerless ? { paddingTop: insets.top, paddingBottom: insets.bottom } : null;
+  const top = align === 'top';
   const Content = largeText ? ScrollView : View;
   // At large text the title, message and button can outgrow a small screen, so the content scrolls there.
   const contentProps = largeText
-    ? { contentContainerStyle: [styles.container, styles.grow, insetStyle], style: styles.fill }
-    : { style: [styles.fill, styles.container, insetStyle] };
+    ? { contentContainerStyle: [styles.container, top ? styles.top : styles.grow, insetStyle], style: top ? styles.ownHeight : styles.fill }
+    : { style: [top ? styles.top : styles.fill, styles.container, insetStyle] };
   return (
     <Content {...contentProps}>
       {/* R21: Icon 48px in secondary text colour (same token as web), or the shared illustration. */}
@@ -112,6 +118,14 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     gap: t.spacing[4],
     paddingHorizontal: t.spacing[6],
+  },
+  top: {
+    paddingTop: t.spacing[6],
+  },
+  // A ScrollView grows and shrinks by default.
+  ownHeight: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   // R21: Icon in secondary text colour, 48px per spec.
   icon: {

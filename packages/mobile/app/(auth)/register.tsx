@@ -26,7 +26,6 @@ import AppPressable from '../../components/AppPressable';
 import AuthField from '../../components/AuthField';
 import DobTermsFields, { type DobTermsHandle } from '../../components/DobTermsFields';
 import Button from '../../components/Button';
-import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
 import InviteCard from '../../components/InviteCard';
@@ -222,8 +221,7 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Only the wordmark fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
-        <BrandMark />
+        {/* Only the name fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
         <BrandWordmark reveal />
         <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {AUTH_COPY.tagline}

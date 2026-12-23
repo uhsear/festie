@@ -48,7 +48,7 @@ export default function MyDaysCard({ currentUserId }: { currentUserId: string })
               {chip.label}
               {chip.date ? <span className="text-text-muted"> {chip.date}</span> : null}
             </span>
-            <div role="group" aria-label={`${chip.label}: are you going?`} className="flex gap-1">
+            <div role="group" aria-label={`${chip.label}: are you going?`} className="flex flex-wrap gap-1">
               {OPTIONS.map((o) => (
                 <button
                   key={o.answer}

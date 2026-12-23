@@ -9,11 +9,30 @@ const scroll = sheet.indexOf('<ScrollView');
 
 describe('set sheet top', () => {
   it('keeps the stage pill and the time in the fixed header, once each', () => {
-    for (const mark of ['styles.stagePill', '<LiveBadge', '<Text style={styles.time}>', '{move.line}']) {
+    for (const mark of ['styles.stagePill', '<LiveBadge', '<Text style={[styles.time, nameScrolledOff && styles.timeCovered]}', '{move.line}']) {
       expect(sheet.indexOf(mark)).toBeGreaterThan(-1);
       expect(sheet.indexOf(mark)).toBeLessThan(scroll);
       expect(sheet.split(mark)).toHaveLength(2);
     }
+  });
+
+  // The time was larger than the capped artist name and broke as "1:00 / PM – 3:00 PM".
+  it('caps the header text, and wraps the line only between the date and the time', () => {
+    const header = sheet.slice(sheet.indexOf('styles.headerBar,'), scroll);
+    expect(header.match(/<Text\b/g)).toHaveLength(5);
+    expect(header.match(/maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/g)).toHaveLength(5);
+    expect(sheet).toContain("timeRange.replaceAll(' ', '\\u00A0')");
+    expect(header).toContain('{whenLine.replace(timeRange, unbrokenRange)}');
+  });
+
+  it('names the artist beside the time once the title is scrolled away, without changing the header height', () => {
+    expect(sheet).toContain('onScroll={(e) => setNameScrolledOff(e.nativeEvent.contentOffset.y > artistRowHeight.current)}');
+    // The date line stays laid out and the artist line lies over it.
+    expect(styles).toMatch(/timeCovered: \{\s*opacity: 0,/);
+    expect(styles).toMatch(/scrolledLine: \{\s*position: 'absolute',/);
+    // Only the name may shorten, and a screen reader still gets the date.
+    expect(flat).toContain('<Text style={[styles.time, styles.scrolledArtist]} numberOfLines={1}');
+    expect(sheet).toContain('nameScrolledOff ? `${artistName}, ${whenLine}` : whenLine');
   });
 
   it('puts the Spotify logo directly after the artist row', () => {

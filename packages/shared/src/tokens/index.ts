@@ -20,8 +20,8 @@ export { colors } from './colors.js';
 export { colorsDaylight } from './colorsDaylight.js';
 export type { Colors } from './colors.js';
 
-export { spacing, spacingNamed, measureProse } from './spacing.js';
-export type { Spacing, SpacingNamed } from './spacing.js';
+export { spacing, measureProse } from './spacing.js';
+export type { Spacing } from './spacing.js';
 
 export { fontFamily, fontSize, lineHeight, letterSpacing, wordSpacing, typeRoles } from './typography.js';
 export type { FontFamily, FontSize, LineHeight, LetterSpacing, TypeRoles, TypeRoleName } from './typography.js';

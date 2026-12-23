@@ -613,6 +613,9 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   // ── In-flight request tracking ────────────────────────────────────────
   const inFlightRequests = { count: 0 };
   app.use((req: Request, res: Response, next: NextFunction) => {
+    // The client can leave while the limits above wait on Redis. Its 'close' has fired by now, so the count would
+    // never come down and shutdown would wait its full timeout.
+    if (res.closed) return next();
     inFlightRequests.count += 1;
     // Guard against double-decrement: both 'finish' and 'close' can fire for
     // the same response, so only the first one counts (mirrors the `recorded`

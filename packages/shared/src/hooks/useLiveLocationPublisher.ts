@@ -10,8 +10,8 @@
  *   1. emits `location:share` on enable (server sets sharingCrewId),
  *   2. starts the injected watcher,
  *   3. throttles fixes via shouldPublishLocation and emits `location:update`,
- *   4. auto-stops at `expiresAt` (an absolute end time), else after `durationMs`,
- *      else after MAX_SESSION_MS (forgotten sharing can't run forever),
+ *   4. relays `expiresAt` on every emit and starts nothing once it has passed. The
+ *      caller (useLiveShareSession) owns the end timer and turns `enabled` off,
  *   5. emits `location:stop` + stops the watcher on disable / unmount / teardown.
  *
  * The actual GPS source is injected so this stays free of platform deps. All
@@ -23,7 +23,6 @@ import { useEffect } from 'react';
 import type { Socket } from '../services/socket';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { shouldPublishLocation } from '../utils/liveLocation';
-import { LIVE_LOCATION } from '../constants/config';
 
 /** A single GPS fix as the injected watcher reports it. */
 export interface GeoFix {
@@ -64,24 +63,13 @@ interface UseLiveLocationPublisherOptions {
   enabled: boolean;
   /** Injected platform geolocation watcher (navigator / expo-location). */
   watchPosition: GeoWatcher;
-  /**
-   * Explicit time-box for this session in ms (the user's chosen duration). When
-   * omitted, falls back to MAX_SESSION_MS. Sharing auto-stops after this elapses
-   * even if the app stays foregrounded — no silent indefinite sharing.
-   */
-  durationMs?: number;
-  /**
-   * Absolute ISO end time. Takes precedence over `durationMs`. A time already in
-   * the past calls onAutoStop and emits nothing.
-   */
-  expiresAt?: string;
+  /** Absolute ISO end time. Without one, or with one that has passed, nothing is shared. */
+  expiresAt: string | null | undefined;
   /**
    * Whether to relay battery and low-power state. `false` strips both from every
    * emit (the sharer did not opt in); undefined keeps the fix as the watcher gave it.
    */
   shareBattery?: boolean;
-  /** Called when sharing auto-stops (hit the session time-box) so UI can update. */
-  onAutoStop?: () => void;
   /** Called if the geolocation source errors (permission revoked, etc.). */
   onError?: (err: unknown) => void;
   /**
@@ -100,41 +88,24 @@ export function useLiveLocationPublisher({
   crewId,
   enabled,
   watchPosition,
-  durationMs,
   expiresAt,
   shareBattery,
-  onAutoStop,
   onError,
   onShareRejected,
 }: UseLiveLocationPublisherOptions): void {
   useEffect(() => {
-    if (!enabled || !socket || !crewId) return;
+    if (!enabled || !socket || !crewId || !expiresAt) return;
+    // Written as "not in the future" so an unreadable date (NaN) shares nothing either.
+    if (!(Date.parse(expiresAt) > Date.now())) return;
 
     const store = useLiveLocationStore;
     let stopped = false;
 
-    // Phase 4C: the share is time-boxed (durationMs, or MAX_SESSION_MS). Compute
-    // the absolute expiry ONCE at session start and relay it on every emit so
-    // peers can render a "sharing ends in Nm" countdown. A reconnect re-uses the
-    // same expiry (the wall-clock deadline doesn't move).
-    const expiresMs = expiresAt ? Date.parse(expiresAt) : NaN;
-    const hasAbsoluteEnd = Number.isFinite(expiresMs);
-    const cap = hasAbsoluteEnd
-      ? expiresMs - Date.now()
-      : typeof durationMs === 'number' && Number.isFinite(durationMs) && durationMs > 0
-        ? durationMs
-        : LIVE_LOCATION.MAX_SESSION_MS;
-    if (cap <= 0) {
-      onAutoStop?.();
-      return;
-    }
-    const sessionExpiresAt = hasAbsoluteEnd ? (expiresAt as string) : new Date(Date.now() + cap).toISOString();
-
     // 1. Declare intent to share. Send the first fix inline once we have it.
-    store.getState().startSharing(crewId, sessionExpiresAt);
+    store.getState().startSharing(crewId);
     // Not connected yet: the server rejects the share until the socket is in the crew room, so
     // skip the first emit and let the connect handler send it from the join ack.
-    if (socket.connected) socket.emit('location:share', { _v: 1, crewId, expiresAt: sessionExpiresAt }, handleShareAck);
+    if (socket.connected) socket.emit('location:share', { _v: 1, crewId, expiresAt }, handleShareAck);
 
     // Re-announce on reconnect: the server keeps the share grant on
     // per-connection state (socket.data.sharingCrewId), so a disconnect/
@@ -145,7 +116,7 @@ export function useLiveLocationPublisher({
     const onReconnect = () => {
       if (stopped) return;
       socket.emit('join:crew', { _v: 1, crewId }, () => {
-        if (!stopped) socket.emit('location:share', { _v: 1, crewId, expiresAt: sessionExpiresAt }, handleShareAck);
+        if (!stopped) socket.emit('location:share', { _v: 1, crewId, expiresAt }, handleShareAck);
       });
     };
     socket.on('connect', onReconnect);
@@ -175,7 +146,7 @@ export function useLiveLocationPublisher({
           // a source supplies it) so peers see a low-power cue next to the battery
           // chip. Optional — undefined on web / when unavailable; pure pass-through.
           lowPower: shareBattery === false ? undefined : fix.lowPower,
-          expiresAt: sessionExpiresAt,
+          expiresAt,
           capturedAt: fix.capturedAt ?? new Date(now).toISOString(),
         });
         store.getState().recordSent(next, now);
@@ -185,16 +156,8 @@ export function useLiveLocationPublisher({
       },
     );
 
-    // 4. Hard session cap: auto-stop at the chosen time-box (the same `cap`
-    //    used above to derive sessionExpiresAt) so the timer and the countdown
-    //    peers see always agree.
-    const sessionTimer = setTimeout(() => {
-      stop();
-      onAutoStop?.();
-    }, cap);
-
     // Local (non-network) teardown shared by stop() and a rejected-share ack:
-    // stops the timer/listener/watcher and rolls back the optimistic store
+    // stops the listener/watcher and rolls back the optimistic store
     // write. Split out so a rejection (never granted server-side) can clean
     // up WITHOUT stop()'s location:stop emit below — the server never granted
     // the share, so there is nothing server-side to stop. (The handler is now
@@ -203,7 +166,6 @@ export function useLiveLocationPublisher({
     function teardownLocal() {
       if (stopped) return;
       stopped = true;
-      clearTimeout(sessionTimer);
       socket!.off('connect', onReconnect);
       try {
         teardownWatcher();
@@ -219,7 +181,7 @@ export function useLiveLocationPublisher({
     // the caller know — otherwise every location:update keeps coming back
     // NOT_SHARING while the UI still claims we're sharing. Guarded on
     // `!stopped` so a late/stale ack arriving after a normal stop (unmount,
-    // auto-stop, manual toggle-off) is a no-op.
+    // expiry, manual toggle-off) is a no-op.
     function handleShareAck(response: { ok: boolean; code?: string }) {
       if (response.ok || stopped) return;
       teardownLocal();
@@ -235,9 +197,9 @@ export function useLiveLocationPublisher({
     }
 
     return stop;
-    // crewId / enabled / socket / durationMs / expiresAt / shareBattery identity changes re-run the effect
-    // (cleanup stops the old session). watchPosition is assumed stable by the
-    // caller. onAutoStop / onError are read lazily so they need not be stable.
+    // crewId / enabled / socket / expiresAt / shareBattery identity changes re-run the effect
+    // (cleanup stops the old session). The caller must pass a watchPosition, onError and
+    // onShareRejected whose first versions stay valid for the whole session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [socket, crewId, enabled, durationMs, expiresAt, shareBattery]);
+  }, [socket, crewId, enabled, expiresAt, shareBattery]);
 }

@@ -810,6 +810,39 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
   });
 
+  it('takes a set out of a queued bulk pick when a later pick write names it', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const { api, registerOfflineQueue } = await import('@festie/shared/services');
+    const unregister = registerOfflineQueue({
+      ...queue(),
+      queueMutation: queue().queueMutation as (args: unknown) => Promise<unknown>,
+      processQueue: vi.fn(),
+    });
+    ui.offlineMode = true;
+    await act(async () => {
+      await api.put('/profiles/p1', { pickDeltas: { s1: 'must', s2: 'must' } }, { clientId: 'bulk-p1-1' });
+      await new Promise((r) => setTimeout(r, 5));
+      await api.put('/profiles/p1', { pickDeltas: { s1: null } }, { clientId: 'pick-p1-s1' });
+    });
+    unregister();
+    expect(stored().map((m) => [m.clientId, m.body])).toEqual([
+      ['bulk-p1-1', { pickDeltas: { s2: 'must' } }],
+      ['pick-p1-s1', { pickDeltas: { s1: null } }],
+    ]);
+  });
+
+  it('rewrite changes or drops only pending entries, returns the dropped ids and publishes the new count', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    let dropped: string[] = [];
+    await act(async () => {
+      for (const clientId of ['drop', 'change', 'keep']) await queue().queueMutation({ ...status(clientId), clientId });
+      dropped = await queue().rewrite((m) => (m.clientId === 'drop' ? null : m.clientId === 'change' ? { ...m, body: { v: 'new' } } : m));
+    });
+    expect(dropped).toEqual(['drop']);
+    expect(stored().map((m) => m.body)).toEqual([{ v: 'new' }, { v: 'keep' }]);
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(2);
+  });
+
   it('holds a child while its create is in the failed list, and Try again sends the create first', async () => {
     const { queue, stored } = await mountQueue(backend);
     const { forgetFailed } = await import('@festie/shared/services');
@@ -840,7 +873,7 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
   it('dismissing a failed create drops its held children through the bridge', async () => {
     const { queue, stored } = await mountQueue(backend);
     const { dismissFailed, registerOfflineQueue } = await import('@festie/shared/services');
-    const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: queue().discard });
+    const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: queue().discard, rewrite: queue().rewrite });
     await act(async () => {
       await queue().queueMutation({ clientId: 'claim-1', type: 'api', url: '/crews/abc/packing/tmp-item-1', method: 'PUT', body: {} });
       await queue().queueMutation(status('x'));
@@ -864,6 +897,20 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored()[1]).not.toHaveProperty('onlyIfAbsent');
   });
 
+  it('queues a Try again of a patch only when no waiting patch of the same row sets all of its fields', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const url = '/crews/c1/packing/i1';
+    const patch = (id: string, body: Record<string, unknown>) => ({ clientId: `PUT:${url}:${id}`, type: 'api' as const, url, method: 'PUT', body });
+    const results: (string | null)[] = [];
+    await act(async () => {
+      await queue().queueMutation(patch('new', { label: 'new' }));
+      results.push(await queue().queueMutation({ ...patch('old', { label: 'old' }), onlyIfAbsent: true }));
+      results.push(await queue().queueMutation({ ...patch('claim', { claimed: true }), onlyIfAbsent: true }));
+    });
+    expect(results).toEqual([null, `PUT:${url}:claim`]);
+    expect(stored().map((m) => m.body)).toEqual([{ label: 'new' }, { claimed: true }]);
+  });
+
   it('does not put a write that was sent earlier over an edit queued since, but replaces an older entry', async () => {
     const { queue, stored } = await mountQueue(backend);
     let results: (string | null)[] = [];
@@ -882,6 +929,28 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored()[1]).not.toHaveProperty('startedAt');
   });
 
+  it('takes the sets a newer queued pick names out of an older write that is queued again', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const picks = (clientId: string, pickDeltas: object) => ({ clientId, type: 'api' as const, url: '/profiles/p1', method: 'PUT', body: { pickDeltas } });
+    const bulk = picks('bulk-p1-1', { s1: 'must', s2: 'must' });
+    const refused = Object.assign(new Error('bad'), { status: 400 });
+    const results: (string | null)[] = [];
+    await act(async () => {
+      await queue().queueMutation(bulk);
+      await queue().processQueue(vi.fn().mockRejectedValue(refused));
+      await queue().queueMutation(picks('pick-p1-s1', { s1: null }));
+      // What PendingSyncSheet does for Try again.
+      results.push(await queue().queueMutation({ ...bulk, onlyIfAbsent: true, startedAt: ui.failedSync[0]!.madeAt as number }));
+      results.push(await queue().queueMutation({ ...picks('bulk-p1-2', { s1: 'must' }), startedAt: Date.now() - 1000 }));
+    });
+    expect(results).toEqual(['bulk-p1-1', null]);
+    expect(stored().map((m) => m.body)).toEqual([{ pickDeltas: { s1: null } }, { pickDeltas: { s2: 'must' } }]);
+
+    // The waiting pick is older than this write, so nothing is taken out.
+    await act(async () => void (await queue().queueMutation({ ...bulk, onlyIfAbsent: true, startedAt: Date.now() + 1000 })));
+    expect(stored().at(-1)!.body).toEqual(bulk.body);
+  });
+
   it('keeps a queued rating note when the stars change, and drops it with a delete', async () => {
     const { queue, stored } = await mountQueue(backend);
     const rate = { clientId: 'rate-s1', type: 'api' as const, url: '/ratings/s1' };
@@ -896,6 +965,56 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored()[0]).not.toHaveProperty('body');
   });
 
+  it.each([
+    ['succeeds', null],
+    ['is refused', 403],
+    ['gets an edge error', 502],
+  ])('keeps a rating that got newer stars during its replay when that replay %s', async (_n, failure) => {
+    const { queue, stored } = await mountQueue(backend);
+    const { leftAfterSent } = await import('@festie/shared/services');
+    const { apiFn, sent, settle } = holdFirstCall();
+    const rate = { clientId: 'rate-s1', url: '/ratings/s1', method: 'POST' };
+    await act(async () => {
+      await queue().queueMutation({ ...rate, type: 'api', body: { rating: 4, note: 'x' }, idempotencyKey: 'key-4' });
+      const drain = queue().processQueue(apiFn);
+      await sent();
+      // What api does once a direct write of new stars succeeded.
+      await queue().rewrite((q) => leftAfterSent({ ...rate, body: { rating: 5 }, createdAt: Date.now() + 1000 }, q));
+      if (failure) settle().reject(Object.assign(new Error('nope'), { status: failure }));
+      else settle().resolve({});
+      await drain;
+    });
+    expect(stored()).toEqual([expect.objectContaining({ body: { rating: 5, note: 'x' }, maybeSent: false, retries: 0 })]);
+    expect(stored()[0]!.idempotencyKey).not.toBe('key-4');
+    expect(stored()[0]).not.toHaveProperty('edgeRetries');
+    expect(ui.failedSync).toEqual([]);
+  });
+
+  it('puts the note of a rating that timed out on the newer stars that are queued', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const rate = { clientId: 'rate-s1', type: 'api' as const, url: '/ratings/s1', method: 'POST', maybeSent: true };
+    let result: string | null = null;
+    await act(async () => {
+      await queue().queueMutation({ ...rate, body: { rating: 5 }, idempotencyKey: 'key-5' });
+      result = await queue().queueMutation({ ...rate, body: { rating: 4, note: 'x' }, idempotencyKey: 'key-4', startedAt: Date.now() - 1000 });
+    });
+    expect(result).toBe('rate-s1');
+    expect(stored()).toEqual([expect.objectContaining({ body: { rating: 5, note: 'x' }, maybeSent: false })]);
+    expect(['key-4', 'key-5', undefined]).not.toContain(stored()[0]!.idempotencyKey);
+  });
+
+  it('takes the sets of a sent pick write out of an older failed one', async () => {
+    const { queue } = await mountQueue(backend);
+    const picks = (clientId: string, pickDeltas: object) => ({ clientId, type: 'api' as const, url: '/profiles/p1', method: 'PUT', body: { pickDeltas } });
+    await act(async () => {
+      await queue().queueMutation(picks('bulk-p1-1', { s1: 'must', s2: 'must' }));
+      await queue().processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('bad'), { status: 400 })));
+      await queue().queueMutation(picks('pick-p1-s1', { s1: null }));
+      await queue().processQueue(vi.fn().mockResolvedValue({}));
+    });
+    expect(ui.failedSync.map((f) => f.body)).toEqual([{ pickDeltas: { s2: 'must' } }]);
+  });
+
   it('does not list an older note that failed while a newer one, which carries the whole map, is queued', async () => {
     const { queue } = await mountQueue(backend);
     await act(async () => {
@@ -903,6 +1022,68 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       await queue().processQueue(vi.fn().mockRejectedValue(Object.assign(new Error('bad'), { status: 400 })));
     });
     expect(ui.failedSync.map((f) => f.clientId)).toEqual(['note-p1-b']);
+  });
+
+  it.each([500, 429])('drops an older note held by a %s once a newer one, which carries the whole map, is sent', async (code) => {
+    const { queue, stored } = await mountQueue(backend);
+    const apiFn = vi.fn(async (_url: string, opts: { body?: Record<string, unknown> }) => {
+      if (opts.body?.v !== 'note-p1-b') throw Object.assign(new Error('held'), { status: code, retryAfter: '1' });
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      await act(async () => {
+        for (const clientId of ['note-p1-a', 'reminder-p1-a', 'note-p1-b', 'note-p1-c']) {
+          await queue().queueMutation({ ...status(clientId), clientId, url: '/profiles/p1' });
+          // Entries are ordered and dropped by age, so let the clock move on.
+          const queuedAt = Date.now();
+          while (Date.now() === queuedAt);
+        }
+        const drain = queue().processQueue(apiFn);
+        await vi.runAllTimersAsync();
+        await drain;
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(stored().map((m) => m.clientId)).toEqual(['reminder-p1-a', 'note-p1-c']);
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(2);
+    expect(ui.failedSync).toEqual([]);
+  });
+
+  it('takes the sets of a sent pick write out of an older held one, and drops it when none is left', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const sent: unknown[] = [];
+    const apiFn = vi.fn(async (_url: string, opts: { body?: Record<string, unknown> }) => {
+      if (apiFn.mock.calls.length <= 2) throw Object.assign(new Error('held'), { status: 500 });
+      sent.push(opts.body);
+    });
+    const writes = [
+      ['bulk-p1-1', { s1: 'must', s2: 'must' }],
+      ['bulk-p1-2', { s1: 'must', s3: 'must' }],
+      ['pick-p1-s1', { s1: null }],
+      ['pick-p1-s2', { s2: null }],
+    ] as const;
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      await act(async () => {
+        for (const [clientId, pickDeltas] of writes) {
+          await queue().queueMutation({ clientId, type: 'api', url: '/profiles/p1', method: 'PUT', body: { pickDeltas } });
+          // Entries are ordered and dropped by age, so let the clock move on.
+          const queuedAt = Date.now();
+          while (Date.now() === queuedAt);
+        }
+        for (let pass = 0; pass < 2; pass += 1) {
+          const drain = queue().processQueue(apiFn);
+          await vi.runAllTimersAsync();
+          await drain;
+        }
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(sent).toEqual([{ pickDeltas: { s1: null } }, { pickDeltas: { s2: null } }, { pickDeltas: { s3: 'must' } }]);
+    expect(stored()).toEqual([]);
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(0);
   });
 
   it.each([

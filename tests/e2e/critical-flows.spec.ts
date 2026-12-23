@@ -13,14 +13,23 @@ import { test, expect, createCrewViaApi, loginAdminUi, openUserContext, register
  */
 
 test.describe('critical flows', () => {
-  // The auth limiter keeps its counters in Redis, outside the per-test server, so the whole
-  // run shares one budget per address. Under the default 10 per 5 minutes the browser
-  // matrix starved its later tests with "Too many tries" (nightly issue 190).
+  // A single test signs up more people from one address than the default 10 per 5 minutes allows.
   test('the e2e server does not throttle repeated sign-ups from one address', async ({ app, page }) => {
     for (let i = 0; i < 15; i++) {
       await registerViaApi(page.context(), app, `burst_${i}_${Date.now()}`);
     }
   });
+
+  // Limit counters live in Redis, outside the per-test server. While every server shared them, a fast run left a
+  // random later page without its festivals (nightly issues 190 and 1467). Two tests, 160 requests, limit 120.
+  for (const run of ['first', 'second']) {
+    test(`each e2e server starts with fresh rate limits, ${run} server`, async ({ app, page }) => {
+      for (let i = 0; i < 80; i++) {
+        const res = await page.request.get(`${app.baseUrl}/api/v1/festivals`);
+        expect(res.status(), `request ${i + 1}`).toBe(200);
+      }
+    });
+  }
 
   test('sign in with an existing account shows the profile badge', async ({ app, page }) => {
     const username = `signin_${Date.now()}`;

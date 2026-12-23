@@ -100,6 +100,7 @@ export default function ExpenseItem({
       )}
       {canRemove && (
         <IconButton
+          id={`remove-expense-${id}`}
           label={`Remove expense: ${description}`}
           variant="danger"
           icon={<Trash2 className="w-4 h-4" />}

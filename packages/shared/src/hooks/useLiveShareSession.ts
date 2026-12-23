@@ -39,9 +39,8 @@ export function useLiveShareSession({ socket, watchPosition }: { socket: Socket 
     crewId: intent?.crewId ?? null,
     enabled: !!intent && !intent.paused && !intent.background,
     watchPosition,
-    expiresAt: intent?.expiresAt,
+    expiresAt,
     shareBattery: intent?.shareBattery ?? false,
-    onAutoStop: () => endShare('expired'),
     onError: (err) => endShare(isPermissionDenied(err) ? 'denied' : 'error'),
     onShareRejected: (code) => endShare(code === 'FEATURE_DISABLED' ? 'disabled' : 'rejected'),
   });

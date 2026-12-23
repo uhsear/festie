@@ -4,8 +4,8 @@ import AppPressable from '../../components/AppPressable';
 import { router, useIsFocused, useLocalSearchParams, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
-import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION } from '@festie/shared/constants';
-import { extractSiteplan, festivalLoadState, hasOfflineBasemap, isPeerStale, mapCrewHintCopy } from '@festie/shared/utils';
+import { COPY, FIND_FRIEND_COPY } from '@festie/shared/constants';
+import { compassTargets, extractSiteplan, festivalLoadState, hasOfflineBasemap, mapCrewHintCopy } from '@festie/shared/utils';
 import { useFestivalReadOnly, useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -27,16 +27,6 @@ import { checkArchiveSpace, ensureBasemapCached, isBasemapRemoved } from '../../
 
 /** Sweep stale peers off the map on this cadence while the screen is mounted. */
 const SWEEP_INTERVAL_MS = 15_000;
-
-/** A meeting point is navigable by the compass only if it carries finite coords. */
-function hasCoords(mp: CrewMeetingPoint): boolean {
-  return (
-    typeof mp.latitude === 'number' &&
-    typeof mp.longitude === 'number' &&
-    Number.isFinite(mp.latitude) &&
-    Number.isFinite(mp.longitude)
-  );
-}
 
 /**
  * Map tab — M6 offline map for the current festival.
@@ -110,8 +100,16 @@ function MapScreen() {
   const crewLayers = Boolean(user && mapCrew);
   const readOnly = useFestivalReadOnly();
   const canAddPoint = crewLayers && !readOnly;
-  const hasCompassPoint = crewLayers && (meetingPoints ?? []).some((p) => p && p.active !== false && hasCoords(p));
   const now = useNow();
+  // On a past festival a meeting point is history, so only a live friend gives the compass a target.
+  const hasCompassTarget =
+    crewLayers &&
+    compassTargets({
+      meetingPoints: readOnly ? [] : (meetingPoints ?? []),
+      peers: peersRecord,
+      selfUserId: user?.id,
+      nowMs: now,
+    }).length > 0;
   // Name the way out of the no-crew state: sign in, switch festival on Lineup, or open Crew.
   const hintAction: { label: string; href: Href } = !user
     ? { label: 'Sign in', href: '/(auth)/login' }
@@ -119,8 +117,7 @@ function MapScreen() {
       ? { label: 'Open Lineup', href: SCHEDULE_HREF }
       : { label: 'Open Crew', href: '/(tabs)/crew' };
   const shareCrewId = useLiveLocationStore((s) => s.shareIntent?.crewId);
-  const hasLivePeer = peers.some((p) => p.userId !== user?.id && !isPeerStale(p.serverAt, now, LIVE_LOCATION.STALE_MS));
-  const compassButton = crewLayers && (hasCompassPoint || hasLivePeer) ? (
+  const compassButton = hasCompassTarget ? (
     <AppPressable
       borderless
       testID="map-compass"

@@ -134,17 +134,6 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
   const db = pool || stores?.pool;
   const notify = notificationService || {};
 
-  /** Fetch {id, email, username} for a set of user ids that still have an email. */
-  async function loadUsers(userIds: string[]): Promise<Map<string, any>> {
-    if (!userIds.length || !stores?.users?.getByIds) return new Map();
-    try {
-      return await stores.users.getByIds(userIds);
-    } catch (err: any) {
-      log?.warn?.('reengagement: loadUsers failed', { error: err?.message });
-      return new Map();
-    }
-  }
-
   /**
    * Batch dedup: return ONLY the user ids that have NOT already seen this event,
    * using a single existsForEvents query (no N+1). Intentionally does NOT
@@ -160,6 +149,16 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     return userIds.filter((uid) => !seen.has(uid));
   }
 
+  /** Festival load for the hourly sweeps: a failed read is null, because the next sweep tries again. The admin alerts let it throw. */
+  async function loadFestival(festivalId: string, label: string): Promise<any> {
+    try {
+      return await stores?.festivals?.getById?.(festivalId);
+    } catch (err: any) {
+      log?.warn?.(`${label}: festival load failed`, { festivalId, error: err?.message });
+      return null;
+    }
+  }
+
   // ── wrap_ready ──────────────────────────────────────────────────────────
   //
   // Fires when a festival is over. Reuses the SAME isFestivalOver logic that
@@ -170,12 +169,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     if (!festivalId) return { sent: 0, reason: 'no_festival' };
 
     // Load the festival + its days to gate on isFestivalOver (same as wrap.tsx).
-    let festival: any = null;
-    try {
-      festival = await stores?.festivals?.getById?.(festivalId);
-    } catch (err: any) {
-      log?.warn?.('sendWrapReady: festival load failed', { festivalId, error: err?.message });
-    }
+    const festival = await loadFestival(festivalId, 'sendWrapReady');
     if (!festival) return { sent: 0, reason: 'festival_not_found' };
     if (!isFestivalOver(festival.days, festival.timeZone)) {
       log?.debug?.('sendWrapReady: festival not over yet — skipping', { festivalId });
@@ -200,7 +194,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
 
     // Push to ALL fresh attendees in bounded chunks (no MAX_PUSH_BATCH drop).
     const deepLink = `${appOrigin(config)}/wrap?festival=${encodeURIComponent(festivalId)}`;
-    const pushSent = await pushFanout(fresh, () => ({
+    const { sent: pushSent } = await pushFanout(fresh, () => ({
       type: 'wrap_ready',
       title: festival.name ? `${festival.name}: your Wrap is ready` : 'Your Wrap is ready',
       body: 'Relive your top sets and crew superlatives.',
@@ -209,17 +203,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
 
     // Email (best-effort; degrades when RESEND_API_KEY unset). Gets the full list, not
     // `fresh`: its own '#email' dedup must decide, so a failed email retries after push logged.
-    const emailSent = await emailFanout(attendeeIds, 'wrap_ready', eventKey, async (user) =>
-      sendWrapReadyEmail({
-        to: user.email,
-        userId: user.id,
-        username: user.username,
-        festivalName,
-        festivalId,
-        config,
-        log,
-        redis,
-      }),
+    const emailSent = await emailFanout(attendeeIds, 'wrap_ready', eventKey, (recipient) =>
+      sendWrapReadyEmail({ ...recipient, festivalName, festivalId }),
     );
 
     log?.info?.('sendWrapReady: done', { festivalId, attendees: attendeeIds.length, pushSent, emailSent });
@@ -235,12 +220,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
   async function sendRatePrompt(festivalId: string, nowMs = Date.now()) {
     if (!festivalId) return { sent: 0, reason: 'no_festival' };
 
-    let festival: any = null;
-    try {
-      festival = await stores?.festivals?.getById?.(festivalId);
-    } catch (err: any) {
-      log?.warn?.('sendRatePrompt: festival load failed', { festivalId, error: err?.message });
-    }
+    const festival = await loadFestival(festivalId, 'sendRatePrompt');
     if (!festival) return { sent: 0, reason: 'festival_not_found' };
 
     const dayIndex = findRatePromptDay(festival.days, festival.timeZone, nowMs);
@@ -274,7 +254,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const dayLabel = festival.days[dayIndex]?.label || `Day ${dayIndex + 1}`;
     const title = truncate(`How was ${dayLabel} at ${festivalName}?`, MAX_TITLE_LENGTH);
     const deepLink = `${appOrigin(config)}/rate?festival=${encodeURIComponent(festivalId)}`;
-    const sent = await pushFanout(fresh, (uid) => ({
+    const { sent } = await pushFanout(fresh, (uid) => ({
       type: 'rate_prompt',
       title,
       body:
@@ -290,11 +270,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
 
   /** Resolve the new festival's name, and whether any set has a time (the copy depends on it). */
   async function loadLineupDropFestival(festivalId: string): Promise<{ festivalName: string; hasTimes: boolean }> {
-    let festivalName = '';
-    let hasTimes = false;
-    try {
-      const { rows } = await db.query(
-        `
+    const { rows } = await db.query(
+      `
   SELECT
     name,
     EXISTS (
@@ -313,28 +290,20 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     id = $1
     AND deleted_at IS NULL
 `,
-        [festivalId],
-      );
-      festivalName = rows[0]?.name || '';
-      hasTimes = !!rows[0]?.hasTimes;
-    } catch (err: any) {
-      log?.warn?.('sendLineupDrop: name lookup failed', { festivalId, error: err?.message });
-    }
-    return { festivalName, hasTimes };
+      [festivalId],
+    );
+    return { festivalName: rows[0]?.name || '', hasTimes: !!rows[0]?.hasTimes };
   }
 
   /**
-   * Followers who have not joined, plus prior-edition profile rows. Returns null when a query fails.
+   * Followers who have not joined, plus prior-edition profile rows.
    * With an organization id the prior editions are only that organization's own festivals (plan-v3 4.5), so an
    * organizer cannot reach another tenant's attendees by naming a festival like theirs. An admin send is unscoped.
    */
   async function queryLineupDropAudience(festivalId: string, organizationId?: string) {
-    let followerIds: string[];
-    let priorRows: Array<{ userId: string; festivalName: string }>;
-    try {
-      // Followers of THIS festival who have not joined it. Excludes deleted users.
-      const followers = await db.query(
-        `
+    // Followers of THIS festival who have not joined it. Excludes deleted users.
+    const followers = await db.query(
+      `
         SELECT ff.user_id AS "userId"
         FROM festival_follows ff
         JOIN users u ON u.id = ff.user_id AND u.deleted_at IS NULL
@@ -344,16 +313,16 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
             WHERE cur.user_id = ff.user_id AND cur.festival_id = $1 AND cur.deleted_at IS NULL
           )
         `,
-        [festivalId],
-      );
-      followerIds = followers.rows.map((r: any) => r.userId).filter(Boolean);
+      [festivalId],
+    );
+    const followerIds: string[] = followers.rows.map((r: any) => r.userId).filter(Boolean);
 
-      // Prior-edition attendees: users with a profile in an EARLIER festival that shares this festival's
-      // series_id OR whose name matches once a trailing year is ignored (OR, so editions with a null
-      // series_id stay in), who do NOT already have a profile in THIS one. A separate statement,
-      // so an organizer filter is one more AND here. Excludes deleted.
-      const prior = await db.query(
-        `
+    // Prior-edition attendees: users with a profile in an EARLIER festival that shares this festival's
+    // series_id OR whose name matches once a trailing year is ignored (OR, so editions with a null
+    // series_id stay in), who do NOT already have a profile in THIS one. A separate statement,
+    // so an organizer filter is one more AND here. Excludes deleted.
+    const prior = await db.query(
+      `
         SELECT DISTINCT p.user_id AS "userId", fp.name AS "festivalName"
         FROM festival_profiles p
         JOIN festivals fp ON fp.id = p.festival_id AND fp.deleted_at IS NULL
@@ -371,13 +340,9 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
             WHERE cur.user_id = p.user_id AND cur.festival_id = $1 AND cur.deleted_at IS NULL
           )
         `,
-        [festivalId, organizationId ?? null],
-      );
-      priorRows = prior.rows.filter((r: any) => r.userId);
-    } catch (err: any) {
-      log?.warn?.('sendLineupDrop: recipient query failed', { festivalId, error: err?.message });
-      return null;
-    }
+      [festivalId, organizationId ?? null],
+    );
+    const priorRows: Array<{ userId: string; festivalName: string }> = prior.rows.filter((r: any) => r.userId);
     return { followerIds, priorRows };
   }
 
@@ -404,9 +369,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const { festivalName, hasTimes } = await loadLineupDropFestival(festivalId);
     if (!festivalName) return { reason: 'festival_not_found' };
 
-    const audience = await queryLineupDropAudience(festivalId, organizationId);
-    if (!audience) return { reason: 'query_failed' };
-    const { followerIds, priorRows } = audience;
+    const { followerIds, priorRows } = await queryLineupDropAudience(festivalId, organizationId);
     // A follower who also attended before is a follower: they get the email, so they leave the prior list.
     const followerSet = new Set(followerIds);
     const priorOnly = priorRows.filter((r) => !followerSet.has(r.userId));
@@ -457,7 +420,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     // Neither list has joined the new festival, so we push per-user (each respects pref + DND) over
     // ALL of them in bounded chunks instead of dropping the tail past MAX_PUSH_BATCH.
     const deepLink = appLink(config, '/?festival=' + encodeURIComponent(festivalId));
-    const pushSent = await pushFanout(fresh, () => ({
+    const { sent: pushSent, errors } = await pushFanout(fresh, () => ({
       type: 'lineup_drop',
       title: hasTimes ? `${festivalName} lineup just dropped` : `${festivalName} lineup is out`,
       body: hasTimes ? 'Start picking your sets.' : "See who is playing. We'll tell you when set times are out.",
@@ -467,9 +430,10 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     // An organizer's drop is push and inbox only: no email goes to attendees on an organization's behalf.
     const emailSent = organizationId
       ? 0
-      : await alertEmailFanout(followerIds, 'lineup_drop', eventKey, async (user) =>
-          sendLineupDropEmail({ to: user.email, userId: user.id, username: user.username, festivalName, festivalId, hasTimes, config, log, redis }),
+      : await alertEmailFanout(followerIds, 'lineup_drop', eventKey, (recipient) =>
+          sendLineupDropEmail({ ...recipient, festivalName, festivalId, hasTimes }),
         );
+    throwIfPushFailed('sendLineupDrop', errors);
 
     log?.info?.('sendLineupDrop: done', { festivalId, followers: followerIds.length, priorEdition: priorEditionIds.length, pushSent, emailSent });
     return { sent: pushSent, emailSent, eventKey, recipients: followerIds.length + priorEditionIds.length };
@@ -536,12 +500,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     });
     if (!festivalId || !db) return refused('no_festival');
 
-    let festival: any = null;
-    try {
-      festival = await stores?.festivals?.getById?.(festivalId);
-    } catch (err: any) {
-      log?.warn?.('sendDaysOut: festival load failed', { festivalId, error: err?.message });
-    }
+    const festival = await stores?.festivals?.getById?.(festivalId);
     if (!festival) return refused('festival_not_found');
 
     const coverage = actsDayCoverage(festival);
@@ -576,15 +535,16 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const eventKey = `days:${festivalId}`;
 
     const deepLink = appLink(config, '/?festival=' + encodeURIComponent(festivalId));
-    const pushSent = await pushFanout(fresh, () => ({
+    const { sent: pushSent, errors } = await pushFanout(fresh, () => ({
       type: 'days_out',
       title: `${festivalName || 'Your festival'} days are out`,
       body: 'See who plays which day. Set times come later.',
       data: { festivalId, eventKey, deepLink },
     }));
-    const emailSent = await alertEmailFanout(userIds, 'days_out', eventKey, async (user) =>
-      sendDaysOutEmail({ to: user.email, userId: user.id, username: user.username, festivalName, festivalId, config, log, redis }),
+    const emailSent = await alertEmailFanout(userIds, 'days_out', eventKey, (recipient) =>
+      sendDaysOutEmail({ ...recipient, festivalName, festivalId }),
     );
+    throwIfPushFailed('sendDaysOut', errors);
 
     log?.info?.('sendDaysOut: done', { festivalId, recipients: userIds.length, pushSent, emailSent });
     return { sent: pushSent, emailSent, eventKey, recipients: userIds.length };
@@ -650,12 +610,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     );
     if (releases.length === 0) return { sent: 0, reason: 'no_release' };
 
-    let festival: any = null;
-    try {
-      festival = await stores?.festivals?.getById?.(festivalId);
-    } catch (err: any) {
-      log?.warn?.('sendTimeRelease: festival load failed', { festivalId, error: err?.message });
-    }
+    const festival = await stores?.festivals?.getById?.(festivalId);
     if (!festival) return { sent: 0, reason: 'festival_not_found' };
     if (!festival.publishedAt) return { sent: 0, reason: 'draft' };
 
@@ -669,7 +624,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const userIds = await resolveFollowersAndProfileHolders(festivalId);
     const fresh = await filterFresh(userIds, 'set_times_out', eventKey);
     const deepLink = appLink(config, '/?festival=' + encodeURIComponent(festivalId));
-    const pushSent = await pushFanout(fresh, () => ({
+    const { sent: pushSent, errors } = await pushFanout(fresh, () => ({
       type: 'set_times_out',
       title,
       body,
@@ -677,21 +632,12 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     }));
     // No postal address, no email (CAN-SPAM). The push and the inbox row do not depend on it.
     const emailSent = hasPostalAddress()
-      ? await alertEmailFanout(userIds, 'set_times_out', eventKey, async (user) =>
-          sendSetTimesOutEmail({
-            to: user.email,
-            userId: user.id,
-            username: user.username,
-            festivalName,
-            festivalId,
-            dayLabels,
-            note,
-            config,
-            log,
-            redis,
-          }),
+      ? await alertEmailFanout(userIds, 'set_times_out', eventKey, (recipient) =>
+          sendSetTimesOutEmail({ ...recipient, festivalName, festivalId, dayLabels, note }),
         )
       : 0;
+    // Before the stamp: a stamped date can never be sent again.
+    throwIfPushFailed('sendTimeRelease', errors);
 
     return settleTimeRelease({ festivalId, eventKey, userIds, releaseCount: releases.length, pushSent, emailSent });
   }
@@ -731,25 +677,15 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const fresh = await filterFresh(invited, 'crew_reformed', eventKey);
 
     const reformDeepLink = inviteUrl || appLink(config, '/crew');
-    const pushSent = await pushFanout(fresh, () => ({
+    const { sent: pushSent } = await pushFanout(fresh, () => ({
       type: 'crew_reformed',
       title: `${crewName || 'Your crew'} reformed`,
       body: festivalName ? `Back together for ${festivalName}. Jump in.` : 'Back together. Jump in.',
       data: { crewId: newCrewId, eventKey, deepLink: reformDeepLink },
     }));
 
-    const emailSent = await emailFanout(invited, 'crew_reformed', eventKey, async (user) =>
-      sendCrewReformEmail({
-        to: user.email,
-        userId: user.id,
-        username: user.username,
-        crewName,
-        festivalName,
-        inviteUrl,
-        config,
-        log,
-        redis,
-      }),
+    const emailSent = await emailFanout(invited, 'crew_reformed', eventKey, (recipient) =>
+      sendCrewReformEmail({ ...recipient, crewName, festivalName, inviteUrl }),
     );
 
     log?.info?.('sendCrewReformed: done', { newCrewId, invited: invited.length, pushSent, emailSent });
@@ -762,10 +698,11 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
    * Push to EVERY user in `userIds` via per-user `notify.send` (each respects
    * pref + DND), in bounded-concurrency chunks so a large fan-out neither drops
    * the tail (the old MAX_PUSH_BATCH cap) nor stampedes the push provider.
-   * Returns the total number of pushes delivered.
+   * Returns the total number of pushes delivered, and the error of each send that threw.
    */
-  async function pushFanout(userIds: string[], buildPayload: (uid: string) => any): Promise<number> {
-    if (!userIds.length || typeof notify.send !== 'function') return 0;
+  async function pushFanout(userIds: string[], buildPayload: (uid: string) => any): Promise<{ sent: number; errors: any[] }> {
+    const errors: any[] = [];
+    if (!userIds.length || typeof notify.send !== 'function') return { sent: 0, errors };
     const CHUNK = 25;
     let sent = 0;
     for (let i = 0; i < userIds.length; i += CHUNK) {
@@ -784,13 +721,22 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
             return r?.sent || 0;
           } catch (err: any) {
             log?.debug?.('pushFanout: send failed', { userId: uid, error: err?.message });
+            errors.push(err);
             return 0;
           }
         }),
       );
       sent += results.reduce((a: number, b: number) => a + b, 0);
     }
-    return sent;
+    return { sent, errors };
+  }
+
+  /**
+   * Fail the job when a push threw, so the queue runs it again; the eventKey dedup skips everyone already reached.
+   * Call it after the email fan-out, or one user whose push always fails would block every email.
+   */
+  function throwIfPushFailed(label: string, errors: any[]) {
+    if (errors.length > 0) throw new Error(`${label}: ${errors.length} push sends failed, first error: ${errors[0]?.message}`);
   }
 
   /**
@@ -800,7 +746,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
    */
   async function emailPlan(userIds: string[], type: string, eventKey: string, { noPushFirst = false } = {}) {
     if (!userIds.length) return { ids: [] as string[], users: new Map<string, any>() };
-    const users = await loadUsers(userIds);
+    // A failed read propagates: an empty map would look like "nobody has an address" and end the job as sent.
+    const users: Map<string, any> = (await stores?.users?.getByIds?.(userIds)) ?? new Map();
     // Email dedup shares the eventKey but uses a distinct type suffix so a push
     // log row does not suppress the email (and vice-versa). ONE batch dedup
     // query for the whole fan-out (no N+1); a read failure propagates rather
@@ -839,7 +786,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     userIds: string[],
     type: string,
     eventKey: string,
-    sendFn: (user: any) => Promise<boolean>,
+    sendFn: (recipient: object) => Promise<boolean>,
     { limit = Infinity, noPushFirst = false, budgetLeft }: { limit?: number; noPushFirst?: boolean; budgetLeft?: () => Promise<number> } = {},
   ): Promise<number> {
     // CAN-SPAM: every email sent from here is marketing mail, and lib/email.ts refuses it without a postal address.
@@ -854,7 +801,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
       const user = users.get(uid);
       let ok: boolean;
       try {
-        ok = await sendFn(user);
+        ok = await sendFn({ to: user.email, userId: user.id, username: user.username, config, log, redis });
       } catch (err: any) {
         failed += 1;
         log?.warn?.('reengagement: email send failed', { userId: uid, type, error: err?.message });
@@ -924,7 +871,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     userIds: string[],
     type: string,
     eventKey: string,
-    sendFn: (user: any) => Promise<boolean>,
+    sendFn: (recipient: object) => Promise<boolean>,
   ): Promise<number> {
     if (!hasPostalAddress()) return 0;
     return emailFanout(userIds, type, eventKey, sendFn, {

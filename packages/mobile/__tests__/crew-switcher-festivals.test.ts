@@ -17,3 +17,21 @@ describe('crew switcher festival headings', () => {
     expect(sheet).toMatch(/loadArchivedFestivals\(\)\.catch\([^\n]*captureException[^\n]*\n[^}]*\}\s*\}, \[visible\]\);/);
   });
 });
+
+describe('crew switcher at large text', () => {
+  const sheet = read('components/CrewSwitcherSheet.tsx');
+
+  it('stacks the footer buttons and caps their labels, so the pills do not grow into circles', () => {
+    expect(sheet).toContain('style={[styles.footer, largeText && styles.footerStacked]}');
+    expect(sheet).toMatch(/footerStacked: \{\s*flexDirection: 'column',/);
+    for (const label of ['Create crew', 'Join with code']) {
+      const button = sheet.split('\n').find((line) => line.includes(`<Button label="${label}"`));
+      expect(button, label).toContain('style={!largeText && styles.footerButton}');
+      expect(button, label).toContain('maxFontSizeMultiplier={MAX_FONT_SCALE}');
+    }
+  });
+
+  it('names the X for what it does', () => {
+    expect(sheet).toContain('backdropLabel="Close"');
+  });
+});

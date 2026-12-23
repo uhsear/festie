@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, it, mock } from 'node:test';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -629,6 +633,79 @@ describe('middleware: idempotency key logic', () => {
     assert.deepEqual(res2.body, { id: 'e1' });
   });
 
+  const MINUTE = 60 * 1000;
+  for (const [method, status, px] of [
+    ['POST', 200, 24 * 60 * MINUTE],
+    ['POST', 201, 24 * 60 * MINUTE],
+    ['POST', 302, 5 * MINUTE],
+    ['POST', 408, 5 * MINUTE],
+    ['POST', 422, 5 * MINUTE],
+    ['PUT', 200, 5 * MINUTE],
+    ['PATCH', 200, 5 * MINUTE],
+    ['DELETE', 200, 5 * MINUTE],
+  ] as const) {
+    it(`Redis keeps a ${method} ${status} reply for ${px / MINUTE} minutes`, () => {
+      const redis = makeFakeRedis();
+      const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
+      const res = mkIdemRes();
+      res.statusCode = status;
+      middleware({ method, headers: { 'idempotency-key': randomUUID() }, ip: '1.2.3.4' }, res, () => {});
+      res.json({ ok: true });
+      assert.deepEqual([...redis.ttls.values()], [px]);
+    });
+  }
+
+  it('Redis keeps a create for a day with the key of a phone that has no crypto', () => {
+    const redis = makeFakeRedis();
+    const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
+    const res = mkIdemRes();
+    res.statusCode = 201;
+    const key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    middleware({ method: 'POST', headers: { 'idempotency-key': key }, ip: '1.2.3.4' }, res, () => {});
+    res.json({ id: 'e1' });
+    assert.deepEqual([...redis.ttls.values()], [24 * 60 * MINUTE]);
+  });
+
+  for (const [name, key, body] of [
+    ['a key that is not random, as old app versions send', 'rate-set-1', { ok: true }],
+    ['a large reply', '0b0f6f0e-3c1d-4a55-9a7e-1f2d3c4b5a69', { notes: 'x'.repeat(9 * 1024) }],
+  ] as const) {
+    it(`Redis keeps a create with ${name} only for the short time`, () => {
+      const redis = makeFakeRedis();
+      const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
+      const res = mkIdemRes();
+      res.statusCode = 200;
+      middleware({ method: 'POST', headers: { 'idempotency-key': key }, ip: '1.2.3.4' }, res, () => {});
+      res.json(body);
+      assert.deepEqual([...redis.ttls.values()], [5 * MINUTE]);
+    });
+  }
+
+  it('a create whose reply was lost replays from Redis after the memory entry expired', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'] });
+    const redis = makeFakeRedis();
+    const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
+    const req = { method: 'POST', path: '/expenses', headers: { 'idempotency-key': randomUUID() }, ip: '1.2.3.4' };
+    let executions = 0;
+    const res1 = mkIdemRes();
+    middleware(req, res1, () => { executions += 1; res1.status(201).json({ id: 'e1' }); });
+    await new Promise((r) => setImmediate(r));
+
+    const offline = 6 * 60 * MINUTE;
+    t.mock.timers.tick(offline);
+    const [key] = [...redis.strings.keys()];
+    assert.ok(redis.ttls.get(key)! > offline, 'Redis still holds the reply');
+    redis.ttls.clear();
+    const res2 = mkIdemRes();
+    middleware(req, res2, () => { executions += 1; res2.status(201).json({ id: 'e2' }); });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(executions, 1);
+    assert.equal(res2.replayed, 'true');
+    assert.equal(res2.statusCode, 201);
+    assert.deepEqual(res2.body, { id: 'e1' });
+    assert.equal(redis.ttls.size, 0, 'a replay does not renew the Redis lifetime');
+  });
+
   for (const corrupt of ['{not json', '1', '"x"', '{}']) {
   it(`a corrupt Redis replay (${corrupt}) is a cache miss: the handler runs and nothing is rejected`, async () => {
     const redis = makeFakeRedis();
@@ -1196,5 +1273,38 @@ describe('middleware: legal pages revalidate, other HTML stays no-store', () => 
     const res = await request(app).get('/offline.html');
     assert.equal(res.status, 200);
     assert.equal(res.headers['cache-control'], 'no-store');
+  });
+});
+
+describe('middleware: requests in flight', () => {
+  it('counts a request until its response is sent', async () => {
+    const { app, inFlightRequests } = makeMiddlewareApp();
+    let during = -1;
+    app.get('/api/v1/held', (_req: any, res: any) => {
+      during = inFlightRequests.count;
+      res.json({});
+    });
+    await request(app).get('/api/v1/held');
+    assert.equal(during, 1);
+    assert.equal(inFlightRequests.count, 0);
+  });
+
+  it('does not count a request whose client left before the counter ran', async () => {
+    // A slow rate limit check: the client is gone by the time it lets the request through.
+    let passed!: () => void;
+    const through = new Promise<void>((resolve) => { passed = resolve; });
+    const waitForClose = (_req: any, res: any, next: any) => res.once('close', () => { next(); passed(); });
+    const { app, inFlightRequests } = makeMiddlewareApp({ ctx: { rateLimit: (...args: any[]) => (args.length === 0 ? waitForClose : (_q: any, _s: any, n: any) => n()) } });
+
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const client = http.get({ port: (server.address() as AddressInfo).port, host: '127.0.0.1', path: '/api/v1/anything' });
+    client.on('error', () => {});
+    await once(server, 'request');
+    client.destroy();
+    await through;
+    // Shutdown waits for this count to reach 0, up to its 30 s limit.
+    assert.equal(inFlightRequests.count, 0);
+    server.close();
   });
 });

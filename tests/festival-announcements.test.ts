@@ -16,7 +16,7 @@ import { sanitizeIdentifier } from '../lib/helpers/sanitize';
 
 const HOUR = 3600_000;
 
-function build({ publishedAt = '2026-01-01T00:00:00.000Z' as string | null, exists = true, audience = 3 } = {}) {
+function build({ publishedAt = '2026-01-01T00:00:00.000Z' as string | null, exists = true, audience = 3, failedAuditInserts = 0 } = {}) {
   const rows: any[] = [];
   const calls = { deliverDue: 0, audit: [] as any[], deliverResolved: false };
   const announcements = {
@@ -63,7 +63,12 @@ function build({ publishedAt = '2026-01-01T00:00:00.000Z' as string | null, exis
     stores: {
       announcements,
       profiles: { userIdsByFestival: async () => Array.from({ length: audience }, (_, i) => `u${i}`) },
-      auditLog: { insert: async (row: any) => calls.audit.push(row) },
+      auditLog: {
+        insert: async (row: any) => {
+          if (failedAuditInserts-- > 0) throw new Error('audit down');
+          calls.audit.push(row);
+        },
+      },
     },
     getFestivalById: async (id: string) => (exists ? { id, name: 'Test Fest', publishedAt } : null),
     getRequestIp: () => '127.0.0.1',
@@ -192,6 +197,13 @@ describe('festival announcements admin POST', () => {
       recipients: 2,
       push: true,
     });
+  });
+
+  test('a failed audit insert still answers 201 and leaves the generic row', async () => {
+    const { app, calls } = build({ failedAuditInserts: 1 });
+    assert.equal((await post(app)).status, 201);
+    await flush();
+    assert.deepEqual(calls.audit.map((row) => [row.action, row.actor_id, row.status]), [['announcements.created', 'admin-1', 'success']]);
   });
 
   test('title 81, body 201, unknown screen or an extra field is 400', async () => {

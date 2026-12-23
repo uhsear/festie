@@ -43,7 +43,8 @@ import PollEndPicker from './PollEndPicker';
 import { CalendarClock, MapPin, Plus, X } from 'lucide-react';
 import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
 import { withMyVotes } from '@festie/shared/stores/crewStore';
-import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
+import type { CreateCrewPollPayload } from '@festie/shared/services/crewPolls';
+import { isInFlight, rowKey, withoutFlag } from '@festie/shared/utils/inFlightRows';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -104,8 +105,9 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
   });
 
   const createPoll = useMutation({
-    mutationFn: (payload: { question: string; options: string[]; closesAt?: string; multiAnswer: boolean }) => createCrewPoll(crewId, payload),
-    // Show the poll and close the form at once; the POST answer swaps in the real row under the same key.
+    mutationFn: (payload: CreateCrewPollPayload) => createCrewPoll(crewId, payload),
+    // Show the poll and close the plain form at once; the POST answer swaps in the real row under the same key.
+    // The schedule composer (the caller that sends setRefs) keeps its own state and closes itself on success.
     onMutate: (payload) => {
       const placeholder = insertInFlightRow<CrewPoll>(qc, 'polls', crewId, (id) => ({
         id,
@@ -118,10 +120,12 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
         closed: false,
         multi_answer: payload.multiAnswer,
         created_at: new Date().toISOString(),
+        set_refs: payload.setRefs ?? null,
       }));
+      if (payload.setRefs) return { placeholder };
       const form = { question, options, endChoice, multiAnswer, meetHint };
       reset();
-      return { placeholderId: placeholder.id, form };
+      return { placeholder, form };
     },
     onSuccess: (result, payload, ctx) => {
       const outcome = writeOutcomeOf(result);
@@ -129,28 +133,27 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
       if (outcome === 'queued') {
         // Queued offline: show the poll now, marked "Not sent yet".
         const queued: CrewPoll = {
-          ...(result as CrewPoll),
-          ...payload,
-          created_by: currentUserId,
-          votes: [],
+          ...withoutFlag(ctx.placeholder),
+          id: (result as { id: string }).id,
           _optimistic: true,
         };
-        settleInFlightRow(qc, 'polls', crewId, ctx.placeholderId, queued);
+        settleInFlightRow(qc, 'polls', crewId, ctx.placeholder.id, queued);
       } else if (created) {
-        settleInFlightRow(qc, 'polls', crewId, ctx.placeholderId, {
+        settleInFlightRow(qc, 'polls', crewId, ctx.placeholder.id, {
           ...created,
           options: Array.isArray(created.options) ? created.options : payload.options,
           votes: created.votes ?? [],
         });
       } else {
-        dropInFlightRow(qc, 'polls', crewId, ctx.placeholderId);
+        dropInFlightRow(qc, 'polls', crewId, ctx.placeholder.id);
         qc.invalidateQueries({ queryKey: ['polls', crewId] });
       }
-      toast(writeOutcomeMessage(outcome, 'Poll created'), outcome === 'queued' ? 'info' : 'success');
+      const sentMessage = payload.setRefs ? 'Schedule poll created' : 'Poll created';
+      toast(writeOutcomeMessage(outcome, sentMessage), outcome === 'queued' ? 'info' : 'success');
     },
     onError: (e, _payload, ctx) => {
-      if (ctx) {
-        dropInFlightRow(qc, 'polls', crewId, ctx.placeholderId);
+      if (ctx) dropInFlightRow(qc, 'polls', crewId, ctx.placeholder.id);
+      if (ctx?.form) {
         // Hand the typed poll back so the user can send it again.
         setQuestion(ctx.form.question);
         setOptions(ctx.form.options);
@@ -349,14 +352,10 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
       ) : showSchedule ? (
         <div ref={scheduleFormRef}>
           <SchedulePollComposer
-            crewId={crewId}
             festivalIsCurrent={crewFestivalIsCurrent}
-            onCreated={() => {
-              // The composer writes to crewStore (carrying the set linkage); mirror
-              // it into the query-driven list so it renders immediately.
-              qc.invalidateQueries({ queryKey: ['polls', crewId] });
-              setShowSchedule(false);
-            }}
+            onSubmit={createPoll.mutateAsync}
+            isSubmitting={createPoll.isPending && !!createPoll.variables.setRefs}
+            onCreated={() => setShowSchedule(false)}
             onCancel={() => setShowSchedule(false)}
           />
         </div>

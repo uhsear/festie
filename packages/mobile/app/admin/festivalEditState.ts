@@ -89,22 +89,6 @@ export function setStageField(f: FormState, stageId: string, field: 'name' | 'co
   };
 }
 
-/**
- * Set (or clear) a stage's pin coordinate. Passing both null clears the pin.
- * Pure structural update — only the matching stage row changes.
- */
-export function setStageLocation(
-  f: FormState,
-  stageId: string,
-  latitude: number | null,
-  longitude: number | null,
-): FormState {
-  return {
-    ...f,
-    stages: f.stages.map((s) => (s.id === stageId ? { ...s, latitude, longitude } : s)),
-  };
-}
-
 /** Replace the whole festival map-config (amenities/center/etc). */
 export function setMapConfig(f: FormState, mapConfig: FestivalMapConfig | null): FormState {
   return { ...f, mapConfig };
@@ -146,14 +130,6 @@ export function addSet(f: FormState, dayId: string, newSet: SetRow): FormState {
   return {
     ...f,
     days: f.days.map((d) => (d.id === dayId ? { ...d, sets: [...d.sets, newSet] } : d)),
-  };
-}
-
-/** Put a new set first in ONE day so the admin sees it without scrolling. Other days keep their reference. */
-export function prependSet(f: FormState, dayId: string, newSet: SetRow): FormState {
-  return {
-    ...f,
-    days: f.days.map((d) => (d.id === dayId ? { ...d, sets: [newSet, ...d.sets] } : d)),
   };
 }
 

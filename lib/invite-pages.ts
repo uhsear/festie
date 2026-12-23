@@ -141,7 +141,7 @@ export function renderInviteJoinPage({
 <body>
   <main>
     <div class="iv">
-      ${brandLinkHtml('stacked', '/')}
+      ${brandLinkHtml('display', '/')}
       <div class="iv-crew">${faces}<span class="iv-state">${escapeHtml(stateLine)}</span></div>
       <h1>${escapeHtml(festivalName || crewName)}</h1>
 ${lines}${action}${saveLink}${newHint}
@@ -204,7 +204,7 @@ function renderInviteMessagePage(title: string, message: string, href: string, a
 <body>
   <main>
     <div class="iv">
-      ${brandLinkHtml('stacked', '/')}
+      ${brandLinkHtml('display', '/')}
       <h1>${title}</h1>
       <p>${escapeHtml(message)}</p>
       <a href="${escapeHtml(href)}" class="ds-cta">${action}</a>

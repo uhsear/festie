@@ -1,5 +1,5 @@
 import Svg, { Path } from 'react-native-svg';
-import { FESTIE_MARK_VIEWBOX, festieMarkParts } from '@festie/shared/brand';
+import { FESTIE_MARK_VIEWBOX, festieMarkPath } from '@festie/shared/brand';
 import { makeStyles, useLargeText, useTokens } from '../hooks/useTokens';
 
 const SIZE = 64;
@@ -11,7 +11,7 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
-/** The Trail F mark, drawn from the shared path data in the active theme's token colours; decorative, the wordmark beside it names the app. */
+/** The flag mark, drawn from the shared path data in the active theme's accent; decorative. Use it only on screens that show no name: the flag is in BrandWordmark. */
 export default function BrandMark() {
   const styles = useStyles();
   const largeText = useLargeText();
@@ -26,9 +26,7 @@ export default function BrandMark() {
       accessible={false}
       importantForAccessibility="no"
     >
-      {festieMarkParts(colors, SIZE).map((part) => (
-        <Path key={part.d} fill={part.fill} fillRule="evenodd" d={part.d} />
-      ))}
+      <Path fill={colors.accent.aqua} d={festieMarkPath(SIZE)} />
     </Svg>
   );
 }

@@ -146,6 +146,7 @@ export default function createManageRoutes(
         targetId,
         detailsJson: JSON.stringify(details),
         ip: getRequestIp(req),
+        requestId: req.id,
       });
       // Tells the generic audit middleware this request already has its row, so one action is one row.
       if (req.res?.locals) req.res.locals.auditWritten = true;

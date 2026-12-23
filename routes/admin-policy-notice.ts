@@ -10,6 +10,7 @@
 import type { AdminMountArgs } from '../lib/types/admin-ctx.js';
 import { createHash } from 'node:crypto';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
+import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { sendPolicyNoticeEmail } from '../lib/email.js';
 
 const BATCH_SIZE = 5;
@@ -20,6 +21,7 @@ const MAX_PER_CALL = 250;
 export default function mountAdminPolicyNoticeRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit'>): void {
   const { log, config, setNoStore, sendSuccess, sendError, ErrorCodes, adminAuth, stores, schemas, validate, requireRecentAuth, getRequestIp, rateLimit } = deps;
   const { adminWriteLimit } = ctx;
+  const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
   const sendNotice = deps.sendPolicyNoticeEmail ?? sendPolicyNoticeEmail;
   const delayMs = deps.policyNoticeBatchDelayMs ?? BATCH_DELAY_MS;
   const sleep = (ms: number) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
@@ -54,19 +56,9 @@ export default function mountAdminPolicyNoticeRoutes({ router, deps, ctx }: Admi
     }
   }
 
-  async function writeAudit(req: any, res: any, action: string, noticeId: string, details: object, status: string) {
-    if (!stores.auditLog) return;
-    await stores.auditLog.insert({
-      actorType: 'admin',
-      actorId: req.user?.userId || 'admin',
-      action,
-      targetType: 'policy_notice',
-      targetId: noticeId,
-      detailsJson: JSON.stringify({ noticeId, ...details }),
-      ip: getRequestIp(req),
-      status,
-    });
-    res.locals.auditWritten = true;
+  // failClosed: no mail may go out without the row that names who started it.
+  function writeAudit(req: any, res: any, action: string, noticeId: string, details: object, status: 'success' | 'failure') {
+    return writeAdminAudit(req, res, { action, targetType: 'policy_notice', targetId: noticeId, details: { noticeId, ...details }, status, failClosed: true });
   }
 
   router.post('/policy-notice', adminAuth, validate(schemas.policyNotice), onlyMode('dry-run', adminWriteLimit), onlyMode('send', rateLimit(2, 'policy-notice')), sendOnlyReauth, async (req: any, res: any) => {

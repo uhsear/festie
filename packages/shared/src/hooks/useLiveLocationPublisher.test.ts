@@ -2,8 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useLiveLocationPublisher, type GeoFix, type GeoWatcher } from './useLiveLocationPublisher';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
-import { LIVE_LOCATION } from '../constants/config';
 import type { Socket } from '../services/socket';
+
+/** An hour after the fake clock's start (0). */
+const EXPIRES_AT = new Date(60 * 60_000).toISOString();
 
 /** Minimal fake socket capturing emits and event listeners. */
 function makeSocket(connected = true) {
@@ -50,7 +52,6 @@ function resetStore() {
     lastSentAt: null,
     lastSentCoord: null,
     peers: {},
-    sos: null,
   });
 }
 
@@ -70,7 +71,7 @@ describe('useLiveLocationPublisher', () => {
     const { socket, emit } = makeSocket();
     const w = makeWatcher();
     renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: false, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: false, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
     expect(w.started).toBe(false);
     expect(emit).not.toHaveBeenCalled();
@@ -80,14 +81,14 @@ describe('useLiveLocationPublisher', () => {
   it('does nothing without a socket or crewId', () => {
     const w1 = makeWatcher();
     renderHook(() =>
-      useLiveLocationPublisher({ socket: null, crewId: 'crew-1', enabled: true, watchPosition: w1.watchPosition }),
+      useLiveLocationPublisher({ socket: null, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w1.watchPosition }),
     );
     expect(w1.started).toBe(false);
 
     const { socket } = makeSocket();
     const w2 = makeWatcher();
     renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: null, enabled: true, watchPosition: w2.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: null, enabled: true, expiresAt: EXPIRES_AT, watchPosition: w2.watchPosition }),
     );
     expect(w2.started).toBe(false);
   });
@@ -96,7 +97,7 @@ describe('useLiveLocationPublisher', () => {
     const { socket, emit } = makeSocket();
     const w = makeWatcher();
     renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
     expect(emit).toHaveBeenCalledWith(
       'location:share',
@@ -119,6 +120,7 @@ describe('useLiveLocationPublisher', () => {
         socket,
         crewId: 'crew-1',
         enabled: true,
+        expiresAt: EXPIRES_AT,
         watchPosition: w.watchPosition,
         onShareRejected,
       }),
@@ -146,7 +148,7 @@ describe('useLiveLocationPublisher', () => {
     const { socket, emit } = makeSocket();
     const w = makeWatcher();
     renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
 
     vi.setSystemTime(5_000);
@@ -165,7 +167,7 @@ describe('useLiveLocationPublisher', () => {
     const { socket, emit } = makeSocket();
     const w = makeWatcher();
     renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
     vi.setSystemTime(8_000);
     w.push({ lat: 1, lng: 2 });
@@ -177,7 +179,7 @@ describe('useLiveLocationPublisher', () => {
     const { socket, emit } = makeSocket();
     const w = makeWatcher();
     renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
     vi.setSystemTime(1_000);
     w.push({ lat: 40.0, lng: -74.0 });
@@ -199,6 +201,7 @@ describe('useLiveLocationPublisher', () => {
         socket,
         crewId: 'crew-1',
         enabled: true,
+        expiresAt: EXPIRES_AT,
         watchPosition: w.watchPosition,
         onError,
       }),
@@ -208,33 +211,11 @@ describe('useLiveLocationPublisher', () => {
     expect(onError).toHaveBeenCalledWith(boom);
   });
 
-  it('auto-stops after MAX_SESSION_MS: tears down, emits stop, calls onAutoStop', () => {
-    const { socket, emit } = makeSocket(true);
-    const w = makeWatcher();
-    const onAutoStop = vi.fn();
-    renderHook(() =>
-      useLiveLocationPublisher({
-        socket,
-        crewId: 'crew-1',
-        enabled: true,
-        watchPosition: w.watchPosition,
-        onAutoStop,
-      }),
-    );
-
-    vi.advanceTimersByTime(LIVE_LOCATION.MAX_SESSION_MS);
-
-    expect(onAutoStop).toHaveBeenCalledTimes(1);
-    expect(w.teardown).toHaveBeenCalledTimes(1);
-    expect(emit).toHaveBeenCalledWith('location:stop', { _v: 1, crewId: 'crew-1' });
-    expect(useLiveLocationStore.getState().sharingCrewId).toBeNull();
-  });
-
   it('cleanup on unmount: tears down watcher, emits stop, clears sharing', () => {
     const { socket, emit } = makeSocket(true);
     const w = makeWatcher();
     const { unmount } = renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
 
     unmount();
@@ -248,7 +229,7 @@ describe('useLiveLocationPublisher', () => {
     const { socket, emit } = makeSocket(false); // disconnected
     const w = makeWatcher();
     const { unmount } = renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
     unmount();
     expect(emit).not.toHaveBeenCalledWith('location:stop', expect.anything());
@@ -260,7 +241,7 @@ describe('useLiveLocationPublisher', () => {
     const { socket, emit } = makeSocket(true);
     const w = makeWatcher();
     const { unmount } = renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
     unmount();
     const before = emit.mock.calls.length;
@@ -275,7 +256,7 @@ describe('useLiveLocationPublisher', () => {
       throw new Error('already torn down');
     });
     const { unmount } = renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
     expect(() => unmount()).not.toThrow();
     expect(useLiveLocationStore.getState().sharingCrewId).toBeNull();
@@ -285,7 +266,7 @@ describe('useLiveLocationPublisher', () => {
     const { socket, emit, fire } = makeSocket(true);
     const w = makeWatcher();
     const { unmount } = renderHook(() =>
-      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition }),
+      useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
     );
     const sharesBefore = emit.mock.calls.filter((c) => c[0] === 'location:share').length;
     expect(sharesBefore).toBe(1);
@@ -308,41 +289,33 @@ describe('useLiveLocationPublisher', () => {
   });
 
   describe('absolute end time and battery opt-in', () => {
-    const TEN_MIN = 10 * 60_000;
-
-    it('shares with the exact expiresAt and auto-stops at that time', () => {
+    // The end itself (stop, teardown, 'expired') is covered in useLiveShareSession.test.ts, which owns the timer.
+    it('sends the exact expiresAt with the share and with every update', () => {
       const { socket, emit } = makeSocket();
       const w = makeWatcher();
-      const onAutoStop = vi.fn();
-      const expiresAt = new Date(TEN_MIN).toISOString();
       renderHook(() =>
-        useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition, expiresAt, onAutoStop }),
+        useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition }),
       );
-      expect(emit).toHaveBeenCalledWith('location:share', expect.objectContaining({ expiresAt }), expect.any(Function));
-      vi.advanceTimersByTime(TEN_MIN - 1);
-      expect(onAutoStop).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(1);
-      expect(onAutoStop).toHaveBeenCalledTimes(1);
+      w.push({ lat: 40, lng: -74 });
+      const withEnd = expect.objectContaining({ expiresAt: EXPIRES_AT });
+      expect(emit).toHaveBeenCalledWith('location:share', withEnd, expect.any(Function));
+      expect(emit).toHaveBeenCalledWith('location:update', withEnd);
     });
 
-    it('a past expiresAt calls onAutoStop and emits nothing', () => {
-      vi.setSystemTime(TEN_MIN);
+    it.each([
+      ['past', new Date(-1).toISOString()],
+      ['current', new Date(0).toISOString()],
+      ['unreadable', 'not a date'],
+      ['missing', undefined],
+    ])('a %s end time shares nothing and starts no watcher', (_kind, expiresAt) => {
       const { socket, emit } = makeSocket();
       const w = makeWatcher();
-      const onAutoStop = vi.fn();
       renderHook(() =>
-        useLiveLocationPublisher({
-          socket,
-          crewId: 'crew-1',
-          enabled: true,
-          watchPosition: w.watchPosition,
-          expiresAt: new Date(TEN_MIN - 1).toISOString(),
-          onAutoStop,
-        }),
+        useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt, watchPosition: w.watchPosition }),
       );
-      expect(onAutoStop).toHaveBeenCalledTimes(1);
       expect(emit).not.toHaveBeenCalled();
       expect(w.started).toBe(false);
+      expect(useLiveLocationStore.getState().sharingCrewId).toBeNull();
     });
 
     it('shareBattery false strips battery and lowPower; undefined keeps them', () => {
@@ -351,7 +324,7 @@ describe('useLiveLocationPublisher', () => {
         const { socket, emit } = makeSocket();
         const w = makeWatcher();
         renderHook(() =>
-          useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, watchPosition: w.watchPosition, shareBattery }),
+          useLiveLocationPublisher({ socket, crewId: 'crew-1', enabled: true, expiresAt: EXPIRES_AT, watchPosition: w.watchPosition, shareBattery }),
         );
         w.push(fix);
         return emit.mock.calls.find((c) => c[0] === 'location:update')![1] as { battery?: number; lowPower?: boolean };

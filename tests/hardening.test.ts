@@ -573,11 +573,8 @@ describe('Hardening Tests', { concurrency: 1 }, () => {
         });
       });
 
-      // Either we get an error ack or the server ignores/rejects it
-      assert.ok(ackResult, 'Should receive a response for invalid crewId');
-      if ((ackResult as any).error && (ackResult as any).error !== 'timeout') {
-        assert.ok(true, 'Got error response for invalid crewId: ' + (ackResult as any).error);
-      }
+      assert.equal((ackResult as any).ok, false);
+      assert.equal((ackResult as any).code, 'SCHEMA_MISMATCH');
 
       clientSocket.disconnect();
       await new Promise<void>((resolve) => server.close(resolve));

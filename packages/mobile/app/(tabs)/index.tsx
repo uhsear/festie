@@ -3,7 +3,6 @@ import {
   View,
   Text,
   FlatList,
-  RefreshControl,
   BackHandler,
   AppState,
   useWindowDimensions,
@@ -87,6 +86,7 @@ import { useReduceMotion } from '../../hooks/useReduceMotion';
 import OtherDayMatches from '../../components/OtherDayMatches';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
+import PullRefreshControl from '../../components/PullRefreshControl';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import TBASection from '../../components/TBASection';
@@ -259,23 +259,13 @@ export default function TimelineScreen() {
 
   // Pull-to-refresh: re-fetch the selected festival's sets/stages/profile, or
   // the festival list when sitting on the picker. Mirrors FestivalList.
-  const handleRefresh = useCallback(() => {
-    if (currentFestival) {
-      selectFestival(currentFestival.id).catch((err) => Sentry.captureException(err));
-    } else {
-      loadFestivals().catch((err) => Sentry.captureException(err));
-    }
-  }, [currentFestival, selectFestival, loadFestivals]);
-
-  const refreshControl = (
-    <RefreshControl
-      refreshing={isLoading}
-      onRefresh={handleRefresh}
-      tintColor={t.colors.accent.aqua}
-      colors={[t.colors.accent.aqua]}
-      progressBackgroundColor={t.colors.bg.secondary}
-    />
+  const handleRefresh = useCallback(
+    () =>
+      (currentFestival ? selectFestival(currentFestival.id) : loadFestivals()).catch((err) => Sentry.captureException(err)),
+    [currentFestival, selectFestival, loadFestivals],
   );
+
+  const refreshControl = <PullRefreshControl onRefresh={handleRefresh} />;
 
   // Does this festival have any timed sets at all? A festival whose lineup is
   // published without set times (everything TBA) renders nothing in the
@@ -393,7 +383,7 @@ export default function TimelineScreen() {
   const hasFilterPanel =
     (!!currentProfile && canFilterMine) ||
     canFilterStages ||
-    (days.length > 1 && phase !== 'post') ||
+    (days.length > 2 && phase !== 'post') ||
     genreChips.length > 0 ||
     (viewMode === 'cards' && filteredSets.length > 0);
   // An open panel hides the ready card and the status line, so close one that lost its last row: its icon is gone too.
@@ -738,13 +728,15 @@ export default function TimelineScreen() {
   const searchEmptyState = (
     <>
       <EmptyState
+        align="top"
         icon="search"
         title={searchCopy.title}
         message={searchCopy.message}
+        // The search field's X clears the text, so only the filters need a button here.
         action={
           searchHidden
             ? { label: searchCopy.actionLabel, onPress: () => clearScheduleFilters({ keepSearch: true }) }
-            : { label: searchCopy.actionLabel, onPress: () => setSearchQuery('') }
+            : undefined
         }
       />
       {otherDayMatches}

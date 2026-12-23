@@ -30,7 +30,7 @@ export function useOfflineQueueContext(): OfflineQueueBridge | null {
  * Also auto-drains the queue on `online` events and on mount.
  */
 export function useOfflineQueueBridge(): OfflineQueueBridge {
-  const { queueMutation, processQueue, discard } = useOfflineQueue();
+  const { queueMutation, processQueue, discard, rewrite } = useOfflineQueue();
   const queryClient = useQueryClient();
 
   const bridge = useMemo(() => {
@@ -55,6 +55,7 @@ export function useOfflineQueueBridge(): OfflineQueueBridge {
     return {
       queueMutation: queueMutation as (args: unknown) => Promise<unknown>,
       discard,
+      rewrite,
       // Clear "Not sent yet" rows once per drain, not once per write: N queued expenses
       // would otherwise start up to 3N refetches. The finally keeps a failed drain honest.
       processQueue: async () => {
@@ -71,7 +72,7 @@ export function useOfflineQueueBridge(): OfflineQueueBridge {
         }
       },
     };
-  }, [queueMutation, processQueue, discard, queryClient]);
+  }, [queueMutation, processQueue, discard, rewrite, queryClient]);
 
   useEffect(() => {
     const unregister = registerOfflineQueue(bridge);

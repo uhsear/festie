@@ -4,8 +4,8 @@
 /**
  * Per-platform rules for artist links: which platform a URL belongs to and its canonical form.
  * Backend only. No client copy: a client sends the raw link and shows the server's message.
- * Callers: the artist backfill, and later the artist routes, organizer festival saves and import
- * link columns. A festival save by an admin never rejects a link with these rules.
+ * Callers: artist saves and merges, organizer suggestions and schemas, festival saves and lineup
+ * imports. A festival save by an admin never rejects a link with these rules.
  * Platforms are the keys of ALLOWED_LINK_PLATFORMS.
  */
 

@@ -17,7 +17,6 @@ import { AUTH_COPY } from '@festie/shared/constants';
 import { validateNewPassword } from '@festie/shared/utils';
 import AppPressable from '../components/AppPressable';
 import AuthField from '../components/AuthField';
-import BrandMark from '../components/BrandMark';
 import BrandWordmark from '../components/BrandWordmark';
 import Button from '../components/Button';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
@@ -136,7 +135,6 @@ export default function ResetPasswordScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ScrollView contentContainerStyle={styles.inner} showsVerticalScrollIndicator={false}>
-          <BrandMark />
           <BrandWordmark />
           <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
             {AUTH_COPY.passwordResetTitle}
@@ -157,7 +155,6 @@ export default function ResetPasswordScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ScrollView contentContainerStyle={styles.inner} showsVerticalScrollIndicator={false}>
-          <BrandMark />
           <BrandWordmark />
           <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
             {AUTH_COPY.expiredTitle}
@@ -192,7 +189,6 @@ export default function ResetPasswordScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <BrandMark />
         <BrandWordmark />
         <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
           {AUTH_COPY.newPasswordTitle}

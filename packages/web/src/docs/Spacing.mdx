@@ -1,5 +1,5 @@
 import { Meta } from '@storybook/addon-docs/blocks';
-import { spacing, spacingNamed } from '@festie/shared/tokens';
+import { spacing } from '@festie/shared/tokens';
 
 <Meta title="Tokens/Spacing" />
 
@@ -52,55 +52,6 @@ export function SpacingBar({ name, px }) {
 
 {Object.entries(spacing).map(([key, value]) => (
   <SpacingBar key={key} name={key} px={value} />
-))}
-
----
-
-## Named Scale (Legacy Aliases)
-
-These named aliases map to the same underlying values and are used in older parts of the codebase.
-
-export function NamedSpacingBar({ name, px }) {
-  return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: 16,
-      marginBottom: 8,
-    }}>
-      <div style={{
-        fontFamily: 'monospace',
-        fontSize: 13,
-        color: '#9999bb',
-        width: 120,
-        flexShrink: 0,
-        textAlign: 'right',
-      }}>
-        spacingNamed.{name}
-      </div>
-      <div style={{
-        fontFamily: 'monospace',
-        fontSize: 13,
-        color: '#ffb020',
-        width: 50,
-        flexShrink: 0,
-      }}>
-        {px}px
-      </div>
-      <div style={{
-        width: px,
-        height: 24,
-        backgroundColor: '#ff3366',
-        borderRadius: 4,
-        minWidth: 4,
-        transition: 'width 0.2s ease',
-      }} />
-    </div>
-  );
-}
-
-{Object.entries(spacingNamed).map(([key, value]) => (
-  <NamedSpacingBar key={key} name={key} px={value} />
 ))}
 
 ---

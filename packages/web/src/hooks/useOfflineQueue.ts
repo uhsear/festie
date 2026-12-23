@@ -6,6 +6,10 @@ import {
   isSameVersion,
   createdAtBeforeChildren,
   hasNewerWrite,
+  leftToQueue,
+  leftAfterSent,
+  forgetSentPicks,
+  madeAtOf,
   signOutCount,
   failedCreateIds,
   extractRealId,
@@ -26,7 +30,7 @@ import {
   OFFLINE_QUEUE_KEY,
   OFFLINE_QUEUE_CORRUPT_KEY,
 } from '@festie/shared/services';
-import type { DrainResult, PendingEntry } from '@festie/shared/services';
+import type { DrainResult, PendingEntry, RewriteEntry } from '@festie/shared/services';
 import { keepQueuedNote } from '@festie/shared/services/ratingQueueMerge';
 import { describeMutation } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
@@ -55,13 +59,16 @@ interface QueuedMutation {
   /** An earlier attempt may have reached the origin (edge 5xx / network loss after send). */
   maybeSent?: boolean;
   createdAt: number;
+  /** See PendingEntry. */
+  madeAt?: number;
 }
 
 /**
- * Never stored: an edit of the same thing that is already queued wins, and this one is not queued. With
- * `onlyIfAbsent` any such edit wins; with `startedAt` (when this write was first sent) only one queued since.
+ * Never stored: an edit of the same thing that is already queued wins, and this one is not queued, or without the
+ * picks the other names. With `startedAt` (when this write was made or first sent) only an edit made since wins;
+ * with `onlyIfAbsent` and no `startedAt`, any such edit.
  */
-type NewMutation = Omit<QueuedMutation, 'status' | 'retries' | 'createdAt'> & { onlyIfAbsent?: boolean; startedAt?: number };
+type NewMutation = Omit<QueuedMutation, 'status' | 'retries' | 'createdAt' | 'madeAt'> & { onlyIfAbsent?: boolean; startedAt?: number };
 
 /** A write the server accepted. `created` pairs a replayed create's queued id with the id the server gave it. */
 export interface SentWrite {
@@ -84,6 +91,7 @@ interface UseOfflineQueueReturn {
     onSent?: (sent: SentWrite) => void,
   ) => Promise<DrainResult>;
   discard: (matches: (entry: PendingEntry) => boolean) => Promise<string[]>;
+  rewrite: (update: RewriteEntry) => Promise<string[]>;
   clearQueue: () => Promise<void>;
 }
 
@@ -181,6 +189,7 @@ function surfaceStaleDrop(entry: QueuedMutation): void {
       body: entry.body ?? entry.data,
       idempotencyKey: entry.idempotencyKey,
       maybeSent: entry.maybeSent,
+      madeAt: madeAtOf(entry),
       error: EXPIRED_REASON,
       at: Date.now(),
     });
@@ -239,20 +248,6 @@ async function getPending(clientId: string): Promise<QueuedMutation | undefined>
   return (await getAll()).find((m) => m.clientId === clientId && m.status === 'pending');
 }
 
-async function removeMutation(id: number): Promise<void> {
-  try {
-    const { tx, store } = openTx('readwrite');
-    try {
-      await idbRequest(store.delete(id));
-    } catch (err) {
-      abortTx(tx);
-      throw err;
-    }
-  } catch {
-    // Ignore
-  }
-}
-
 /** Direct localStorage access to the fallback queue; the shared service owns the key name. Hook reads of an unreadable value go through readQueueRaw, which parks it. */
 function readLocalQueue(): QueuedMutation[] {
   return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
@@ -263,11 +258,11 @@ function writeLocalQueue(queue: QueuedMutation[]): void {
 }
 
 /**
- * Remove the version that was sent. IndexedDB gives every version its own numeric id; localStorage
- * fallback rows have none, so those match by version and a newer edit under the same clientId stays.
+ * Remove the version that was sent. Both backends match by version, because a newer edit can hold the
+ * same clientId, and a rewrite during the send (rewritePending) also keeps the numeric id.
  */
 async function removeSent(sent: QueuedMutation): Promise<void> {
-  if (sent.id) return removeMutation(sent.id);
+  if (sent.id) return changeSentRow(sent, null);
   try {
     writeLocalQueue(readLocalQueue().filter((m) => !isSameVersion(m, sent)));
   } catch (err) {
@@ -277,7 +272,7 @@ async function removeSent(sent: QueuedMutation): Promise<void> {
 
 /** Update the version that was sent, in whichever backend holds it. No-op once it was removed or replaced. */
 async function updateSent(sent: QueuedMutation, updates: Partial<QueuedMutation>): Promise<void> {
-  if (sent.id) return updateMutation(sent.id, updates);
+  if (sent.id) return changeSentRow(sent, updates);
   try {
     writeLocalQueue(readLocalQueue().map((m) => (isSameVersion(m, sent) ? { ...m, ...updates } : m)));
   } catch (err) {
@@ -285,21 +280,20 @@ async function updateSent(sent: QueuedMutation, updates: Partial<QueuedMutation>
   }
 }
 
-async function updateMutation(id: number, updates: Partial<QueuedMutation>): Promise<void> {
+/** Update the IndexedDB row of the version that was sent, or delete it (null). */
+async function changeSentRow(sent: QueuedMutation, updates: Partial<QueuedMutation> | null): Promise<void> {
   try {
     const { tx, store } = openTx('readwrite');
     try {
-      const existing = await idbRequest(store.get(id));
-      if (existing) {
-        Object.assign(existing, updates);
-        await idbRequest(store.put(existing));
-      }
+      const existing = await idbRequest<QueuedMutation | undefined>(store.get(sent.id!));
+      if (!existing || !isSameVersion(existing, sent)) return;
+      await (updates ? idbRequest(store.put({ ...existing, ...updates })) : idbRequest(store.delete(sent.id!)));
     } catch (err) {
       abortTx(tx);
       throw err;
     }
   } catch (err) {
-    console.warn('Offline queue: updateMutation failed', err);
+    console.warn('Offline queue: changing a sent row failed', err);
   }
 }
 
@@ -388,24 +382,27 @@ async function pruneStaleEntries(): Promise<void> {
   }
 }
 
-/** Delete the pending entries that match, in one readwrite transaction on IDB. Returns their clientIds. */
-async function discardPending(matches: (entry: PendingEntry) => boolean): Promise<string[]> {
-  const isMatch = (m: QueuedMutation) => m.status === 'pending' && matches(m);
+/** Change or delete pending entries, in one readwrite transaction on IDB. Returns the clientIds it deleted. */
+async function rewritePending(update: RewriteEntry): Promise<string[]> {
+  const rewrite = (queue: QueuedMutation[]) => queue.map((m) => ({ m, next: m.status === 'pending' ? update(m) : m }));
   try {
     await openDB();
     const { tx, store } = openTx('readwrite');
     try {
-      const dropped = (await idbRequest<QueuedMutation[]>(store.getAll())).filter(isMatch);
-      for (const m of dropped) await idbRequest(store.delete(m.id!));
-      return dropped.map((m) => m.clientId);
+      const rows = rewrite(await idbRequest<QueuedMutation[]>(store.getAll()));
+      for (const { m, next } of rows) {
+        if (next === null) await idbRequest(store.delete(m.id!));
+        else if (next !== m) await idbRequest(store.put(next));
+      }
+      return rows.filter(({ next }) => next === null).map(({ m }) => m.clientId);
     } catch (err) {
       abortTx(tx);
       throw err;
     }
   } catch {
-    const queue = readLocalQueue();
-    writeLocalQueue(queue.filter((m) => !isMatch(m)));
-    return queue.filter(isMatch).map((m) => m.clientId);
+    const rows = rewrite(readLocalQueue());
+    writeLocalQueue(rows.flatMap(({ next }) => next ?? []));
+    return rows.filter(({ next }) => next === null).map(({ m }) => m.clientId);
   }
 }
 
@@ -467,9 +464,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
   }, [setPendingSync]);
 
   const queueMutation = useCallback(
-    async ({ onlyIfAbsent, startedAt = Infinity, ...mutation }: NewMutation): Promise<string | null> => {
+    async ({ onlyIfAbsent, startedAt: madeAt = onlyIfAbsent ? 0 : Infinity, ...mutation }: NewMutation): Promise<string | null> => {
       const clientId = mutation.clientId || generateClientId();
-      const madeAt = onlyIfAbsent ? 0 : startedAt;
 
       try {
         await openDB();
@@ -494,10 +490,11 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         const { tx, store } = openTx('readwrite');
         try {
           const existing = (await idbRequest<QueuedMutation[]>(store.getAll())).filter((m) => m.status === 'pending');
-          if (hasNewerWrite(existing, { clientId, url: mutation.url }, madeAt)) return null;
+          const write = leftToQueue(existing, entry, madeAt);
+          if (!write) return null;
           const match = existing.find((m) => m.clientId === clientId && m.id != null);
           if (match?.id != null) await idbRequest(store.delete(match.id));
-          await idbRequest(store.add({ ...keepQueuedNote(entry, match), createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
+          await idbRequest(store.add({ ...keepQueuedNote(write, match), createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
         } catch (err) {
           abortTx(tx);
           throw err;
@@ -508,7 +505,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         // Fallback to localStorage
         try {
           const queue = (await readQueueRaw()) as QueuedMutation[];
-          if (hasNewerWrite(queue.filter((m) => m.status === 'pending'), { clientId, url: mutation.url }, madeAt)) return null;
+          const write = leftToQueue(queue.filter((m) => m.status === 'pending'), { ...mutation, clientId }, madeAt);
+          if (!write) return null;
           // Mirror the IDB path's upsert: drop any existing pending entry with
           // the same clientId before pushing, so repeated offline toggles
           // coalesce here too instead of accumulating duplicates.
@@ -516,8 +514,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           const replaced = existingIdx >= 0 ? queue.splice(existingIdx, 1)[0] : undefined;
           const pending = queue.filter((m) => m.status === 'pending');
           queue.push({
-            ...keepQueuedNote(mutation, replaced),
-            clientId,
+            ...keepQueuedNote(write, replaced),
             status: 'pending',
             retries: 0,
             createdAt: createdAtBeforeChildren(pending, clientId) ?? Date.now(),
@@ -539,6 +536,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               body: mutation.body,
               idempotencyKey: mutation.idempotencyKey,
               maybeSent: mutation.maybeSent,
+              madeAt: Math.min(madeAt, Date.now()),
               error: "Couldn't save this on your device. Free up space, then make the change again.",
               at: Date.now(),
             });
@@ -552,13 +550,18 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
     [updatePendingCount],
   );
 
-  const discard = useCallback(
-    async (matches: (entry: PendingEntry) => boolean): Promise<string[]> => {
-      const dropped = await discardPending(matches);
+  const rewrite = useCallback(
+    async (update: RewriteEntry): Promise<string[]> => {
+      const dropped = await rewritePending(update);
       if (dropped.length > 0) await updatePendingCount();
       return dropped;
     },
     [updatePendingCount],
+  );
+
+  const discard = useCallback(
+    (matches: (entry: PendingEntry) => boolean): Promise<string[]> => rewrite((entry) => (matches(entry) ? null : entry)),
+    [rewrite],
   );
 
   const drainQueue = useCallback(
@@ -629,6 +632,10 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               });
               if (wiped()) break;
               await removeSent(mutation);
+              await rewritePending((q) => leftAfterSent(mutation, q)).catch((dropErr: unknown) =>
+                console.warn('Offline queue: dropping a replaced write failed', dropErr),
+              );
+              await forgetSentPicks(mutation);
               const sent: SentWrite = { url: mutation.url, method: mutation.method || 'POST' };
               if ((mutation.method || 'POST').toUpperCase() === 'POST') {
                 const realId = extractRealId(result);
@@ -730,7 +737,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               const queue = (await getAll()).filter((m) => m.status === 'pending');
               if (notOurs()) break;
               const others = queue.filter((m) => !isSameVersion(m, mutation));
-              const current = others.length < queue.length && !hasNewerWrite(others, mutation, mutation.createdAt);
+              const current = others.length < queue.length && !hasNewerWrite(others, mutation, madeAtOf(mutation));
               if (wiped() || current) {
                 try {
                   surfaceFailedSync({
@@ -741,6 +748,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
                     body: mutation.body,
                     idempotencyKey: mutation.idempotencyKey,
                     maybeSent: definite ? false : mutation.maybeSent,
+                    madeAt: madeAtOf(mutation),
                     error: failedSyncReason(err),
                     at: Date.now(),
                   });
@@ -795,6 +803,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
     pendingCount,
     processQueue,
     discard,
+    rewrite,
     clearQueue,
   };
 }

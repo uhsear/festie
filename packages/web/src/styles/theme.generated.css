@@ -163,7 +163,6 @@
   --color-bg-disabled: rgba(255, 255, 255, 0.04);
   --shadow-sticky: 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 12px rgba(0, 0, 0, 0.35);
   --color-accent-aqua-hover: #00cfba;
-  --color-accent-coral-hover: #e62e5c;
   --color-accent-coral-strong-hover: #ac1a34;
   --color-coral-tint-text: #ff7a8c;
   --color-coral-tint-text-hover: #ff8fa0;
@@ -274,7 +273,6 @@
   --color-bg-disabled: rgba(0, 0, 0, 0.04);
   --shadow-sticky: 0 1px 0 rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.12);
   --color-accent-aqua-hover: #004a41;
-  --color-accent-coral-hover: #8f0023;
   --color-accent-coral-strong-hover: #8a0019;
   --color-coral-tint-text: #a8002a;
   --color-coral-tint-text-hover: #8f0023;

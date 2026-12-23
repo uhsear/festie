@@ -5,7 +5,6 @@ import {
   Text,
   FlatList,
   BackHandler,
-  RefreshControl,
   Platform,
   Share,
   type NativeSyntheticEvent,
@@ -60,6 +59,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
+import PullRefreshControl from '../../components/PullRefreshControl';
 import Button from '../../components/Button';
 import AppPressable from '../../components/AppPressable';
 import SetCardMobile from '../../components/SetCardMobile';
@@ -579,10 +579,10 @@ function PicksScreen() {
 
   const keyExtractor = useCallback((item: Row) => item.key, []);
 
-  const handleRefresh = useCallback(() => {
+  const handleRefresh = useCallback(async () => {
     if (currentFestival) {
       haptics.tap();
-      selectFestival(currentFestival.id).catch(() => {});
+      await selectFestival(currentFestival.id).catch(() => {});
     }
   }, [currentFestival, selectFestival, haptics]);
 
@@ -787,15 +787,7 @@ function PicksScreen() {
     </View>
   );
 
-  const refreshControl = (
-    <RefreshControl
-      refreshing={isLoading}
-      onRefresh={handleRefresh}
-      tintColor={t.colors.accent.aqua}
-      colors={[t.colors.accent.aqua]}
-      progressBackgroundColor={t.colors.bg.secondary}
-    />
-  );
+  const refreshControl = <PullRefreshControl onRefresh={handleRefresh} />;
 
   // The wrap is offered only for a crew at this festival.
   const wrapFestivalId = currentFestival && crewFestivalId === currentFestival.id ? currentFestival.id : null;

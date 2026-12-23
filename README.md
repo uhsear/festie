@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-horizontal.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/brand/lockup-horizontal-daylight.svg">
-  <img alt="Festie" src="docs/brand/lockup-horizontal-daylight.svg" width="320">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/name.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/brand/name-daylight.svg">
+  <img alt="Festie" src="docs/brand/name-daylight.svg" width="320">
 </picture>
 
 # Festie

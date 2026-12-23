@@ -228,15 +228,12 @@ export const TRUSTED_MUTATION_HEADER = 'X-Festie-Request';
  *                        shows a "last seen N ago" chip before it's swept.
  *   STALE_MS           — a peer older than this is swept from the map (matches
  *                        the server's 120s TTL; client sweep is defense in depth).
- *   MAX_SESSION_MS     — default hard cap (60 min): forgotten sharing auto-stops
- *                        when no explicit duration was chosen (e.g. web).
  */
 export const LIVE_LOCATION = {
   UPDATE_INTERVAL_MS: 10_000,
   MIN_MOVE_METERS: 15,
   FRESH_MS: 30_000,
   STALE_MS: 120_000,
-  MAX_SESSION_MS: 3_600_000,
 } as const;
 
 /**

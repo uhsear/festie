@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { test as base, expect } from '@playwright/test';
@@ -189,13 +190,15 @@ async function startServer() {
     // paths get end-to-end coverage. Without it, a missing/locked local Redis
     // can't fail server boot (presence/rate-limit fall back to memory).
     REDIS_ENABLED: process.env.REDIS_URL ? 'true' : 'false',
+    // Rate limit counters live in Redis and outlive each test's server. Without its own prefix, a fast run spent the shared
+    // 120 a minute and a random later test got 429s.
+    REDIS_PREFIX: `e2e-${randomUUID()}:`,
     PUBLIC_ORIGIN: '',
     // MUST stay empty, as in tests/_boot-server.ts: specs register users with an email address.
     RESEND_API_KEY: '',
-    // Auth counters live in Redis and outlive each test's server, so every test in the run shares one budget per address.
-    // The 10 per 5 minutes default starved later registrations (Too many tries); raise it above what any run uses.
+    // One test can sign up more people than the default 10 per 5 minutes allows; raise it above what any test uses.
     AUTH_RATE_LIMIT_MAX: '1000',
-    // Login has its own per-IP cap (30 per 5 minutes by default), shared across the run the same way.
+    // Login has its own per-IP cap (30 per 5 minutes by default).
     AUTH_LOGIN_IP_RATE_LIMIT_MAX: '1000',
   });
 

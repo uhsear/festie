@@ -7,7 +7,6 @@ import {
   relativeArrowAngle,
   formatDistance,
   haversineMeters,
-  initialBearingDeg,
   compass8,
   etaWalkMinutes,
   formatEta,
@@ -143,11 +142,7 @@ describe('geo.haversineMeters (metre-first alias)', () => {
   });
 });
 
-describe('geo.initialBearingDeg (alias) + compass8', () => {
-  it('aliases bearing', () => {
-    expect(initialBearingDeg(A, B)).toBe(bearing(A, B));
-  });
-
+describe('geo.compass8', () => {
   it('snaps the four cardinal quadrants', () => {
     expect(compass8(0)).toBe('N');
     expect(compass8(90)).toBe('E');

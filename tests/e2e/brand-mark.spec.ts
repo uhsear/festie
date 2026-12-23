@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 
-// DP-72: the auth screens draw the Daylight mark inline, in the Daylight token fills.
+// DP-72: the auth screens draw the name inline, in the Daylight token fills.
 const BASE_URL = process.env.BASE_URL || 'http://localhost:4000';
 
-test('login draws the Daylight mark inline in Daylight', async ({ page }) => {
+test('login draws the Daylight name inline in Daylight, with no mark beside it', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
       'festie-ui-theme-v1',
@@ -11,8 +11,10 @@ test('login draws the Daylight mark inline in Daylight', async ({ page }) => {
     );
   });
   await page.goto(new URL('/login', BASE_URL).toString());
-  const mark = page.getByTestId('brand-mark');
-  await expect(mark).toBeVisible();
-  await expect(mark.locator('path').nth(3)).toHaveAttribute('fill', /^#/);
+  const name = page.getByRole('link', { name: 'Festie home', exact: true }).getByTestId('brand-wordmark');
+  await expect(name).toBeVisible();
+  await expect(name.locator('path')).toHaveCount(2);
+  for (const path of await name.locator('path').all()) await expect(path).toHaveAttribute('fill', '#0b0b12');
+  await expect(page.getByTestId('brand-mark')).toHaveCount(0);
   await expect(page.locator('img[src*="favicon"]')).toHaveCount(0);
 });

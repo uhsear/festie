@@ -34,6 +34,7 @@ import {
 } from '@festie/shared/hooks';
 import { ensureSetFestivalLoaded, mapErrorToUserMessage } from '@festie/shared/services';
 import {
+  formatSetTimeRange,
   formatSetWhen,
   reminderNoteSummary,
   primarySpotifyArtist,
@@ -71,7 +72,7 @@ import { setReturnTo } from '../../lib/returnTo';
 import { safeStageColor } from '../../lib/stageColor';
 import { spotifySmallImage } from '../../lib/spotifyImage';
 import { priorityColor } from '../../lib/priorityColor';
-import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY, SPOTIFY_LINK_COPY, ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY, SPOTIFY_LINK_COPY, ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS, priorityIconName } from '../../lib/prioritySymbol';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
@@ -99,7 +100,7 @@ import AppPressable from '../../components/AppPressable';
 import PressableScale from '../../components/PressableScale';
 import { undoNotifier } from '../../lib/undoNotifier';
 import { compassHref, stageMapHref } from '../../lib/dayOfRoutes';
-import { useStyles } from '../../components/set-detail/styles';
+import { PICK_FONT_SCALE, useStyles } from '../../components/set-detail/styles';
 import NoteStatus from '../../components/set-detail/NoteStatus';
 import CloseButton from '../../components/set-detail/CloseButton';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -129,8 +130,6 @@ async function askNotificationPermission(artist: string): Promise<void> {
 }
 
 const WHO_COLLAPSED_ROWS = 5;
-// Three pick pills share one row: above this scale "Maybe" broke in two on a small phone.
-const PICK_FONT_SCALE = 1.2;
 
 /**
  * Non-color priority signal for the "Who's going" rows (F27). The dot already
@@ -285,6 +284,9 @@ export default function SetDetailScreen() {
   const status = set ? getSetStatus(set, new Date(nowMs), days, timeZone) : null;
   // Live, soon, upcoming and ended all ride the badge beside the stage pill, so the line carries only the time.
   const whenLine = set ? formatSetWhen(set, days, null) : '';
+  const timeRange = (set && formatSetTimeRange(set)) || COPY.tba.time;
+  // Shown with no-break spaces, so a narrow line wraps between the date and the time, never inside the time.
+  const unbrokenRange = timeRange.replaceAll(' ', '\u00A0');
   const badgeStatus =
     status?.status === 'live' || status?.status === 'soon' || status?.status === 'upcoming' || status?.status === 'past' ? status : null;
   const myPick = set ? getMyPick(set.id) : undefined;
@@ -389,6 +391,9 @@ export default function SetDetailScreen() {
   const [spotifyOpen, setSpotifyOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  // The artist row is the first thing in the scroll body, so past its own height the name is off screen.
+  const artistRowHeight = useRef(0);
+  const [nameScrolledOff, setNameScrolledOff] = useState(false);
   const [showAllWho, setShowAllWho] = useState(false);
   // Opened from a card's Listen button: open the player once it is ready.
   const listenHandled = useRef(false);
@@ -594,7 +599,7 @@ export default function SetDetailScreen() {
         <View style={styles.headerRow}>
           <View style={styles.headerBadges}>
             <View style={[styles.stagePill, { backgroundColor: stageColor + '25' }]}>
-              <Text style={[styles.stageText, { color: stageTextColor }]}>
+              <Text style={[styles.stageText, { color: stageTextColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {stageName}
               </Text>
             </View>
@@ -617,9 +622,24 @@ export default function SetDetailScreen() {
           </View>
         </View>
         {/* Its own line: beside the buttons a time would break in the middle. */}
-        <Text style={styles.time}>{whenLine}</Text>
+        <View accessible accessibilityLabel={nameScrolledOff ? `${artistName}, ${whenLine}` : whenLine}>
+          {/* Stays laid out under the artist line, so the header keeps its height and the content never jumps. */}
+          <Text style={[styles.time, nameScrolledOff && styles.timeCovered]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {whenLine.replace(timeRange, unbrokenRange)}
+          </Text>
+          {nameScrolledOff ? (
+            <View style={styles.scrolledLine}>
+              <Text style={[styles.time, styles.scrolledArtist]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {artistName}
+              </Text>
+              <Text style={styles.time} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {`\u00A0·\u00A0${unbrokenRange}\u00A0`}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         {move ? (
-          <Text style={styles.moved} accessibilityLabel={move.a11y}>
+          <Text style={styles.moved} accessibilityLabel={move.a11y} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {move.line}
           </Text>
         ) : null}
@@ -638,10 +658,17 @@ export default function SetDetailScreen() {
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => setNameScrolledOff(e.nativeEvent.contentOffset.y > artistRowHeight.current)}
       >
         <View style={styles.intro}>
           {/* Artist header: small avatar beside the name keeps the pick buttons in the half-height detent. */}
-          <View style={styles.artistRow}>
+          <View
+            style={styles.artistRow}
+            onLayout={(e) => {
+              artistRowHeight.current = e.nativeEvent.layout.height;
+            }}
+          >
             {artistPhoto && !largeText ? (
               <Image
                 source={{ uri: artistPhotoSrc }}
@@ -796,6 +823,7 @@ export default function SetDetailScreen() {
               size="sm"
               icon="map-outline"
               label={MAP_COPY.showStageOnMap}
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
               onPress={() => router.navigate(stageMapHref(set.stageId))}
             />
             {readOnly ? null : (
@@ -804,6 +832,7 @@ export default function SetDetailScreen() {
                 size="sm"
                 icon="compass-outline"
                 label={MAP_COPY.pointMeThere}
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 onPress={() => router.push(compassHref(stageName, coord))}
               />
             )}
@@ -892,7 +921,7 @@ export default function SetDetailScreen() {
 
         {/* Who's going */}
         <View style={styles.section}>
-          <Text style={styles.sectionLabel} accessibilityRole="header">
+          <Text style={styles.sectionLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {whoTitle}
           </Text>
           {(showAllWho ? others : others.slice(0, WHO_COLLAPSED_ROWS)).map((o) => {
@@ -902,11 +931,15 @@ export default function SetDetailScreen() {
             const meta = { label: PRIORITY_SYMBOLS[o.priority].label, icon: priorityIconName(o.priority) };
             return (
               <View key={o.profileId} style={styles.crewRow}>
-                <View style={styles.crewInfo} accessible accessibilityLabel={`${o.name}, ${meta.label}`}>
+                <View
+                  style={[styles.crewInfo, largeText && styles.crewInfoLarge]}
+                  accessible
+                  accessibilityLabel={`${o.name}, ${meta.label}`}
+                >
                   <Avatar name={o.name} image={o.avatarUrl} size="xs" decorative />
                   <Text style={styles.crewName}>{o.name}</Text>
                   <Ionicons name={meta.icon} size={t.iconSize.xs} color={priorityColor(t, o.priority)} />
-                  <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]}>{meta.label}</Text>
+                  <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{meta.label}</Text>
                 </View>
                 {activeCrew && viewAs.canView(o.profileId) ? (
                   <AppPressable
@@ -1170,6 +1203,7 @@ export default function SetDetailScreen() {
             size="sm"
             icon="flag-outline"
             label={MODERATION_COPY.reportSetAction}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             onPress={() => setReportOpen(true)}
           />
         ) : null}

@@ -62,7 +62,7 @@ describe('web and mobile posters share one structure', () => {
   it('both posters draw the lockup from the shared path data, with no image asset and no font', () => {
     for (const p of ['web/src/components/wrap/PosterLockup.tsx', 'mobile/components/wrap/PosterLockup.tsx']) {
       const src = read(p);
-      expect(src).toContain('festieLockupHorizontalLayers');
+      expect(src).toContain('festieNameArt(colors)');
       expect(src).not.toMatch(/require\(|<Image|<img|fontFamily/);
     }
   });

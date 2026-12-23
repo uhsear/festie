@@ -37,15 +37,6 @@ export function canAddExpense(description: string, amount: number, splitWithCoun
   return !!description.trim() && Number.isFinite(amount) && amount > 0 && splitWithCount > 0;
 }
 
-/**
- * Inline-validation flag: an amount was typed but it isn't a usable positive
- * number. (decimal-pad can still surface '-', '..', or trailing dots on some
- * devices, so this stays separate from the sanitiser.)
- */
-export function isAmountInvalid(rawAmount: string, parsedAmount: number): boolean {
-  return rawAmount.trim().length > 0 && !(Number.isFinite(parsedAmount) && parsedAmount > 0);
-}
-
 /** Actual spend feeds the ledger; planned is the forecast/budget total. */
 export function actualExpenses(expenses: CrewExpense[]): CrewExpense[] {
   return spendingExpenses(expenses);

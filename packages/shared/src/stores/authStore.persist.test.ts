@@ -59,6 +59,12 @@ describe('authStore persisted state', () => {
       expect(useAuthStore.getState().ownerId).toBe('user-1');
     });
 
+    it('drops the saved user while a sign-out is pending, and keeps the owner', async () => {
+      regular.data.set('festie-logout-pending', '1');
+      expect(await hydrate({ user, isAdmin: true, ownerId: 'user-1' })).toEqual(EMPTY);
+      expect(useAuthStore.getState().ownerId).toBe('user-1');
+    });
+
     it('takes the owner from the saved user on the first launch after the update, and saves it', async () => {
       useAuthStore.setState({ ownerId: null });
       await hydrate({ user, isAdmin: false });

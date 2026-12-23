@@ -3,8 +3,9 @@
  * measure-brand-rasters.mjs: reports, for each brand raster, the mark's bounding box as a percentage of
  * the canvas, the farthest mark pixel from the centre (radius as a percentage of the canvas width) and the
  * four corner pixel colours. With --check it also fails when:
- *   - an opaque raster's corners are not the token ground (bg.primary; Daylight rasters use the Daylight ground),
+ *   - an opaque raster's corners are not its token colour (accent.aqua for an icon tile, else bg.primary, both Stage),
  *   - an adaptive foreground or monochrome mark leaves the circular safe zone (centre 66 of 108 dp),
+ *   - the maskable icon's mark leaves the PWA safe circle (80% of the canvas),
  *   - a splash icon mark leaves the Android 12 circular mask (centre 2/3 of the canvas; an emulator capture confirms the mask size).
  * The mark is every pixel with alpha above 16 on transparent art, or every pixel that differs from the
  * top-left corner colour by more than 24 in any channel on opaque art.
@@ -14,25 +15,28 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const root = (rel) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
-const ground = (file) => /bg:\s*\{\s*primary:\s*'(#[0-9a-f]{6})'/i.exec(readFileSync(root(`packages/shared/src/tokens/${file}`), 'utf8'))?.[1];
+const token = (re) => re.exec(readFileSync(root('packages/shared/src/tokens/colors.ts'), 'utf8'))[1];
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-const stage = hexToRgb(ground('colors.ts'));
-const daylight = hexToRgb(ground('colorsDaylight.ts'));
+const WANT = {
+  ground: hexToRgb(token(/bg:\s*\{\s*primary:\s*'(#[0-9a-f]{6})'/i)),
+  tile: hexToRgb(token(/accent:\s*\{[^}]*?\baqua:\s*'(#[0-9a-f]{6})'/i)),
+};
 const SAFE_ADAPTIVE = 66 / 108; // diameter of the guaranteed-visible circle, as a share of the 108 dp canvas
+const SAFE_MASKABLE = 0.8; // PWA maskable safe circle, as a share of the canvas
 const SAFE_SPLASH = 2 / 3; // Android 12 splash icon mask, as a share of the icon canvas
 
-// kind: ground = opaque raster that must sit on the stage ground; daylight = opaque on the Daylight ground;
+// kind: tile = opaque raster that must sit on the Stage accent; ground = opaque on the stage ground;
 // layer = transparent art, no ground check.
 const FILES = [
-  { rel: 'packages/web/public/apple-touch-icon.png', kind: 'ground' },
-  { rel: 'packages/web/public/icons/icon-192.png', kind: 'ground' },
-  { rel: 'packages/web/public/icons/icon-512.png', kind: 'ground' },
-  { rel: 'packages/web/public/icons/icon-maskable-512.png', kind: 'ground' },
-  { rel: 'packages/mobile/assets/icon.png', kind: 'ground' },
+  { rel: 'packages/web/public/apple-touch-icon.png', kind: 'tile' },
+  { rel: 'packages/web/public/icons/icon-192.png', kind: 'tile' },
+  { rel: 'packages/web/public/icons/icon-512.png', kind: 'tile' },
+  { rel: 'packages/web/public/icons/icon-maskable-512.png', kind: 'tile', safe: SAFE_MASKABLE },
+  { rel: 'packages/mobile/assets/icon.png', kind: 'tile' },
   { rel: 'packages/mobile/assets/icon-tinted.png', kind: 'ground' },
   { rel: 'packages/mobile/assets/favicon.png', kind: 'layer' },
-  { rel: 'packages/mobile/assets/android-icon-background.png', kind: 'ground' },
+  { rel: 'packages/mobile/assets/android-icon-background.png', kind: 'tile' },
   { rel: 'packages/mobile/assets/android-icon-foreground.png', kind: 'layer', safe: SAFE_ADAPTIVE },
   { rel: 'packages/mobile/assets/android-icon-monochrome.png', kind: 'layer', safe: SAFE_ADAPTIVE },
   { rel: 'packages/mobile/assets/notification-icon.png', kind: 'layer' },
@@ -89,12 +93,12 @@ for (const file of FILES) {
   console.log(`  corners (RGBA): ${m.corners.map((c) => `(${c.join(',')})`).join(' ')}`);
   if (!check) continue;
   if (m.kind !== 'layer') {
-    const want = m.rel.includes('daylight') ? daylight : stage;
-    for (const c of m.corners) if (c[3] !== 255 || want.some((v, i) => v !== c[i])) errors.push(`${m.rel}: corner (${c.join(',')}) is not ground rgb(${want.join(',')})`);
+    const want = WANT[m.kind];
+    for (const c of m.corners) if (c[3] !== 255 || want.some((v, i) => v !== c[i])) errors.push(`${m.rel}: corner (${c.join(',')}) is not ${m.kind} rgb(${want.join(',')})`);
   }
   if (m.safe && m.farthestPct > 100 * m.safe) errors.push(`${m.rel}: mark reaches ${m.farthestPct.toFixed(1)}% of the canvas diameter, limit ${(100 * m.safe).toFixed(1)}%`);
 }
-if (check) errors.push(...(await notificationIconProblems('packages/mobile/assets/notification-icon.png')));
+if (check) for (const rel of ['packages/mobile/assets/notification-icon.png', 'packages/web/public/icons/badge-96.png']) errors.push(...(await notificationIconProblems(rel)));
 if (check) {
   if (errors.length) {
     console.error(`measure-brand-rasters: ${errors.length} problem(s)\n  - ${errors.join('\n  - ')}`);

@@ -404,7 +404,7 @@ ${SHARE_STYLE}
 </head>
 <body>
   <main class="error-box">
-    ${brandLinkHtml('horizontal', origin)}
+    ${brandLinkHtml('name', origin)}
     <h1>${escapeHtml(title)}</h1>
     <p class="error-msg">${escapeHtml(message)}</p>
     <a class="ds-cta" href="${escapeHtml(origin)}">Open Festie</a>
@@ -462,7 +462,7 @@ ${SHARE_STYLE}
 </head>
 <body>
   <main class="share-container">
-    ${brandLinkHtml('horizontal', origin)}
+    ${brandLinkHtml('name', origin)}
     <header class="share-header">
       ${avatarUrl ? `<div class="share-avatar"><img src="${avatarUrl}" alt="" loading="lazy"></div>` : ''}
       <h1 class="share-username">${username}</h1>

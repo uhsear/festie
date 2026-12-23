@@ -131,8 +131,8 @@ export async function sendEmail({ to, subject, html, text, headers, idempotencyK
   }
 }
 
-// Hosted 2x header band (public/icons/email-header.png, 1200 px wide, F2 kit). PNG only: email clients drop SVG.
-// The band carries its own ground colour so the lockup reads in light and dark clients.
+// Hosted 2x header band (public/icons/email-header.png, 1200 px wide). PNG only: email clients drop SVG.
+// The band carries its own ground colour so the name reads in light and dark clients.
 const EMAIL_HEADER_URL = 'https://festie.us/icons/email-header.png';
 
 // `footer` is overridable because a security alert must not close with "you can

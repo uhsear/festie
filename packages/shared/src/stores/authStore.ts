@@ -218,6 +218,11 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
           delete parsed.state[field];
           await safeSecure(() => getSecureStorage().removeItem(SECURE_PREFIX + field), undefined);
         }
+        // Another open tab can save the old user again. Without a saved user, the route guards wait for checkSession.
+        if (await getStorage().getItem(LOGOUT_PENDING_KEY)) {
+          parsed.state.user = null;
+          parsed.state.isAdmin = false;
+        }
       }
     }
     if (!parsed || !isRecord(parsed.state)) return null;
@@ -252,6 +257,48 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
 // Counts logouts, so a /auth/me answer that outlives its session cannot restore it.
 let _sessionEpoch = 0;
 
+// Cookie mode only: set while the server still has to hear about a sign-out. Only the server can delete the httpOnly
+// cookie, so without the flag the next page load would sign the old user in again. Its own key: resetAllStores keeps it.
+const LOGOUT_PENDING_KEY = 'festie-logout-pending';
+
+// The server clears the cookie in its reply to a sign-out, so a late reply would end a session opened meanwhile.
+// The pending sign-out and every sign-in therefore run one at a time, across tabs too: they share the cookie and the
+// flag. Without Web Locks the order holds in one tab only.
+let _cookieTurn: Promise<unknown> = Promise.resolve();
+function takeCookieTurn<T>(request: () => Promise<T>): Promise<T> {
+  const turn = _cookieTurn.then((): Promise<T> => {
+    if (typeof navigator === 'undefined' || !navigator.locks) return request();
+    return navigator.locks.request('festie-session-cookie', request) as Promise<T>;
+  });
+  _cookieTurn = turn.catch(() => {});
+  return turn;
+}
+
+const isSessionGone = (err: unknown) => (err as { status?: number } | null)?.status === 401;
+
+/** Resolves false while the server still has not taken the sign-out. */
+async function sendPendingLogout(): Promise<boolean> {
+  if (!(await getStorage().getItem(LOGOUT_PENDING_KEY))) return true;
+  try {
+    await api.post('/auth/logout', {});
+  } catch (err) {
+    if (!isSessionGone(err)) return false;
+  }
+  await getStorage().removeItem(LOGOUT_PENDING_KEY);
+  return true;
+}
+
+/** Every sign-in request goes through here. Once it opened a session, the old sign-out must never be sent. */
+function signInAfterLogout<T>(signIn: () => Promise<T>): Promise<T> {
+  if (mayPersistCredentials()) return signIn();
+  return takeCookieTurn(async () => {
+    await sendPendingLogout();
+    const response = await signIn();
+    if ((response as { user?: User }).user) await getStorage().removeItem(LOGOUT_PENDING_KEY);
+    return response;
+  });
+}
+
 const authStore: StateCreator<AuthStore> = (set, get) => ({
   user: null,
   userToken: null,
@@ -267,9 +314,8 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   login: async (request: LoginRequest) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await api.post<{ user: User; token?: string; roles?: string[]; reactivated?: boolean }>(
-        '/auth/login',
-        request,
+      const response = await signInAfterLogout(() =>
+        api.post<{ user: User; token?: string; roles?: string[]; reactivated?: boolean }>('/auth/login', request),
       );
       const { user, token, roles } = response;
       if (token) {
@@ -294,9 +340,8 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   register: async (request: RegisterRequest) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await api.post<{ user: User; token?: string; emailVerificationSent?: boolean }>(
-        '/auth/register',
-        request,
+      const response = await signInAfterLogout(() =>
+        api.post<{ user: User; token?: string; emailVerificationSent?: boolean }>('/auth/register', request),
       );
       const { user, token } = response;
       if (token) {
@@ -317,10 +362,12 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   },
 
   signInWithProvider: async (provider, body) => {
-    const response = await api.post<
-      | { status: 'signed-in'; user: User; token?: string; roles?: string[]; reactivated?: boolean }
-      | Extract<ProviderSignInResult, { status: 'needs-signup' }>
-    >(`/auth/oauth/${provider}`, body);
+    const response = await signInAfterLogout(() =>
+      api.post<
+        | { status: 'signed-in'; user: User; token?: string; roles?: string[]; reactivated?: boolean }
+        | Extract<ProviderSignInResult, { status: 'needs-signup' }>
+      >(`/auth/oauth/${provider}`, body),
+    );
     if (response.status === 'needs-signup') return response;
     const { user, token, roles } = response;
     if (token) setAuthToken(token);
@@ -331,7 +378,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   },
 
   redeemDiscord: async (code, verifier) => {
-    const response = await redeemDiscordCode(code, verifier);
+    const response = await signInAfterLogout(() => redeemDiscordCode(code, verifier));
     if (response.status === 'needs-signup') return response;
     if (response.status !== 'signed-in') throw new Error('Unexpected Discord sign-in result');
     const { user, token, roles } = response;
@@ -343,9 +390,8 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   },
 
   completeProviderSignup: async (request) => {
-    const response = await api.post<{ user: User; token?: string; emailVerificationSent?: boolean }>(
-      '/auth/oauth/complete',
-      request,
+    const response = await signInAfterLogout(() =>
+      api.post<{ user: User; token?: string; emailVerificationSent?: boolean }>('/auth/oauth/complete', request),
     );
     const { user, token } = response;
     if (token) setAuthToken(token);
@@ -359,8 +405,11 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
     set({ isLoading: true, error: null });
     try {
       await api.post('/auth/logout', {});
-    } catch {
+    } catch (err) {
       // Server call failed -- proceed with local cleanup regardless.
+      if (!mayPersistCredentials() && !isSessionGone(err)) {
+        await safeSecure(() => getStorage().setItem(LOGOUT_PENDING_KEY, '1'), undefined);
+      }
     }
     clearAuthToken();
     set({
@@ -417,6 +466,12 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
       return false;
     }
     const epoch = _sessionEpoch;
+    if (!mayPersistCredentials() && getStorage().getItem(LOGOUT_PENDING_KEY) && !(await takeCookieTurn(sendPendingLogout))) {
+      // The cookie still opens the old session, so /auth/me would sign that user back in.
+      clearAuthToken();
+      set({ user: null, isAdmin: false, userToken: null, sessionChecked: true, sessionVerified: false });
+      return false;
+    }
     try {
       const response = await api.get<{
         user: User;
@@ -711,6 +766,11 @@ export const useAuthStore = create<AuthStore>()(
     }),
   }),
 );
+
+// Another open tab still sends the old cookie, so do not wait for the next page load. React Native has `window` but no addEventListener.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('online', () => void takeCookieTurn(sendPendingLogout));
+}
 
 // A session can end without logout (a 401), which skips resetAllStores. Every sign-in path sets `user`, and this runs
 // inside that set(), so the old account's queue is gone before a drain or mergeGuestPicks can use the new token.

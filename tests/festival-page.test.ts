@@ -10,7 +10,7 @@ import createPageRoutes from '../routes/pages';
 import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, parseSpaWarmList, renderFestivalPage, spaWarmList, renderFestivalNotFoundPage, renderFestivalErrorPage } from '../lib/festival-page';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
 import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script';
-import { FESTIE_MARK_PATHS } from '../packages/shared/src/brand/festieMark';
+import { FESTIE_NAME_FLAG_PATH } from '../packages/shared/src/brand/festieMark';
 
 // Public festival page /f/:slug and its preview image (T50). No DB: the routes are
 // built with mock deps, as in tests/pages.test.ts.
@@ -173,7 +173,7 @@ describe('festival page: GET /f/:slug', () => {
   it('uses the brand shell: token CTA, inline mark, folded lineup, no legacy crimson or coral', async () => {
     const html = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent as string;
     assert.ok(html.includes('class="ds-cta"') && html.includes('class="ds-lockup"'));
-    assert.ok(html.includes('ds-brand-horizontal') && html.includes(`d="${FESTIE_MARK_PATHS.head}"`), 'inline horizontal lockup from the shared path');
+    assert.ok(html.includes('ds-brand-name') && html.includes(`d="${FESTIE_NAME_FLAG_PATH}"`), 'inline name from the shared path');
     assert.ok(html.includes('<details class="fp-full" id="lineup" open><summary>Full lineup</summary>'), 'short lineups start open');
     const longDays = Array.from({ length: 4 }, (_, i) => ({ label: `D${i}`, date: `2026-11-0${i + 1}`, sets: [] }));
     const long = (await getPage(buildDeps({ festival: { ...FESTIVAL, days: longDays } }).deps, 'edc-orlando-2026'))._sent as string;
