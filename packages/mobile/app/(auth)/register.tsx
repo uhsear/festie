@@ -5,11 +5,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  type HostInstance,
   type ScrollViewInstance,
   type TextInputInstance,
-  AccessibilityInfo,
-  findNodeHandle,
 } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +14,7 @@ import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import {
   firstInvalidField,
+  localIsoDate,
   registerErrorField,
   usernameError,
   validateRegister,
@@ -37,7 +35,6 @@ import PasswordStrengthMeter from '../../components/PasswordStrengthMeter';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 
 // Screen order; the first invalid field in this order takes focus.
@@ -117,7 +114,6 @@ export default function RegisterScreen() {
   const [dob, setDob] = useState<Date | null>(null);
   // Changes on every submit so VoiceOver repeats a message that did not change.
   const [attempt, setAttempt] = useState(0);
-  const reduceMotion = useReduceMotion();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const register = useAuthStore((s) => s.register);
@@ -137,21 +133,9 @@ export default function RegisterScreen() {
 
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
-  const dobRef = useRef<HostInstance>(null);
-  const tosRef = useRef<HostInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const dobTermsRef = useRef<DobTermsHandle>(null);
-  // Content-space y of the DOB and Terms rows, so an error can scroll its control into view.
-  const rowY = useRef({ dob: 0, tos: 0 });
-
-  /** Format a Date to the 'YYYY-MM-DD' string the backend expects. */
-  const toIso = (d: Date): string => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  };
 
   // Clears one field's error as soon as the user edits it.
   const clearError = (field: RegisterField) => setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -167,11 +151,8 @@ export default function RegisterScreen() {
       inputs[field as keyof typeof inputs].current?.focus();
       return;
     }
-    // DOB and the Terms checkbox are not text inputs: scroll to them and move the screen reader there.
-    const row = field === 'dateOfBirth' ? 'dob' : 'tos';
-    scrollRef.current?.scrollTo({ y: Math.max(0, rowY.current[row] - t.spacing[6]), animated: !reduceMotion });
-    const node = findNodeHandle((field === 'dateOfBirth' ? dobRef : tosRef).current);
-    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+    // DOB and the Terms checkbox are not text inputs.
+    dobTermsRef.current?.focus(field === 'dateOfBirth' ? 'dob' : 'tos');
   };
 
   const pickDob = (d: Date) => {
@@ -186,7 +167,7 @@ export default function RegisterScreen() {
       username,
       email,
       password,
-      dateOfBirth: dob ? toIso(dob) : '',
+      dateOfBirth: dob ? localIsoDate(dob) : '',
       tosAccepted,
     });
     setErrors(found);
@@ -205,7 +186,7 @@ export default function RegisterScreen() {
         // Kept for one release so a server rollback that still requires it cannot break sign-up.
         confirmPassword: password,
         tosAccepted,
-        dateOfBirth: toIso(dob!),
+        dateOfBirth: localIsoDate(dob!),
       });
       useUIStore.getState().showToast(
         emailVerificationSent
@@ -329,11 +310,7 @@ export default function RegisterScreen() {
           tosAccepted={tosAccepted}
           onToggleTos={toggleTos}
           tosError={errors.tosAccepted}
-          dobRef={dobRef}
-          tosRef={tosRef}
-          onRowLayout={(row, y) => {
-            rowY.current[row] = y;
-          }}
+          scrollRef={scrollRef}
         />
 
         {error ? (

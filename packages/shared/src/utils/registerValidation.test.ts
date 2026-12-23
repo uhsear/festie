@@ -5,6 +5,7 @@ import {
   firstInvalidField,
   isAtLeast18,
   validateRegister,
+  validateSignupBasics,
   type RegisterFields,
 } from './registerValidation';
 
@@ -55,6 +56,17 @@ describe('validateRegister', () => {
 
   it('rejects a malformed date', () => {
     expect(isAtLeast18('1995-1-1', NOW)).toBe(false);
+  });
+});
+
+describe('validateSignupBasics', () => {
+  it('checks only username, age and Terms', () => {
+    expect(validateSignupBasics({ username: ' ', dateOfBirth: '2008-10-29', tosAccepted: false }, NOW)).toEqual({
+      username: REGISTER_COPY.usernameRequired,
+      dateOfBirth: REGISTER_COPY.under18,
+      tosAccepted: REGISTER_COPY.tosRequired,
+    });
+    expect(validateSignupBasics(valid, NOW)).toEqual({});
   });
 });
 

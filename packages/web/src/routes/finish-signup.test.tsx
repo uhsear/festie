@@ -93,6 +93,34 @@ describe('FinishSignupPage', () => {
     expect(completeProviderSignup).not.toHaveBeenCalled();
   });
 
+  it('refuses a bad username, a missing date and unaccepted Terms, and focuses the first bad field', async () => {
+    const user = userEvent.setup();
+    render(<FinishSignupPage />);
+    const submit = () => user.click(screen.getByRole('button', { name: 'Create account' }));
+    await user.clear(screen.getByLabelText('Username'));
+    await submit();
+    expect(screen.getByText('Username is required')).toBeInTheDocument();
+    expect(screen.getByText('Date of birth is required')).toBeInTheDocument();
+    expect(screen.getByText('Accept the Terms of Service and Privacy Policy to continue')).toBeInTheDocument();
+    expect(screen.getByLabelText('Username')).toHaveFocus();
+
+    await user.type(screen.getByLabelText('Username'), 'a');
+    await submit();
+    expect(screen.queryByText('Username is required')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Username')).toHaveFocus();
+    expect(screen.getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true');
+
+    await user.type(screen.getByLabelText('Username'), 'da');
+    await submit();
+    expect(screen.getByLabelText('Date of birth')).toHaveFocus();
+
+    fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1990-01-01' } });
+    await submit();
+    expect(screen.getByRole('checkbox')).toHaveFocus();
+    expect(screen.getByRole('checkbox')).toHaveAccessibleDescription('Accept the Terms of Service and Privacy Policy to continue');
+    expect(completeProviderSignup).not.toHaveBeenCalled();
+  });
+
   it('completes signup and goes to /cards', async () => {
     completeProviderSignup.mockResolvedValue({ emailVerificationSent: false });
     const user = userEvent.setup();

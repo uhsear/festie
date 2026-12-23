@@ -59,6 +59,7 @@ describe('admin contrast', () => {
     'components/crew/SchedulePollComposer.tsx',
     'routes/friend-picks.tsx',
     'routes/register.tsx',
+    'components/auth/DobTermsFields.tsx',
   ])('%s: uses ui/Checkbox, not a raw checkbox', (f) => {
     expect(read(f)).not.toMatch(/type=["']checkbox["']/);
   });

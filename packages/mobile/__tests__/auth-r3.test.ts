@@ -11,7 +11,9 @@ describe('R3 auth screens (source-level guards)', () => {
     expect(read('components/DobTermsFields.tsx')).toContain('Keyboard.dismiss()');
     expect(src).toContain('returnKeyType="next"');
     expect(read('components/DobTermsFields.tsx')).toContain('styles.dobPressableError');
-    expect(src).toContain('focusControl(');
+    expect(src).toContain("dobTermsRef.current?.focus(found.dateOfBirth ? 'dob' : 'tos')");
+    expect(src).toContain('scrollRef={scrollRef}');
+    expect(read('components/DobTermsFields.tsx')).toContain('AccessibilityInfo.setAccessibilityFocus(node)');
     expect(src).toContain('inputReadOnly');
     expect(src.indexOf('{formError ? (')).toBeGreaterThan(src.indexOf('<DobTermsFields'));
   });
@@ -29,7 +31,9 @@ describe('R3 auth screens (source-level guards)', () => {
     expect(login).not.toContain('>Forgot password?<');
     const reset = read('app/reset-password.tsx');
     expect(reset).toContain('AUTH_COPY.newPasswordIntro');
-    expect(reset).toContain("invalid={invalidField === 'new'}");
+    // The field error alone marks the field: TextField draws the red border for any error.
+    expect(reset).toContain("error={fieldError?.field === 'new' ? fieldError.message : undefined}");
+    expect(read('components/TextField.tsx')).toContain('const isInvalid = invalid || !!error');
   });
 
   it('reset-password scrolls every state and offers a way back to sign in', () => {

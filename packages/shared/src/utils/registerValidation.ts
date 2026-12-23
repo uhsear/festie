@@ -30,20 +30,29 @@ export function isAtLeast18(isoDate: string, now: Date = new Date()): boolean {
   return eighteenth <= now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 
-/** Collects every field error at once so the user can fix the form in one pass. */
-export function validateRegister(f: RegisterFields, now: Date = new Date()): RegisterErrors {
-  const errors: RegisterErrors = {};
+export type SignupBasics = Pick<RegisterFields, 'username' | 'dateOfBirth' | 'tosAccepted'>;
+
+/** The rules every sign-up shares, with or without an email and password. */
+export function validateSignupBasics(f: SignupBasics, now: Date = new Date()): Partial<Record<keyof SignupBasics, string>> {
+  const errors: Partial<Record<keyof SignupBasics, string>> = {};
   const username = f.username.trim();
   const usernameMessage = username ? usernameError(username) : REGISTER_COPY.usernameRequired;
   if (usernameMessage) errors.username = usernameMessage;
+  if (!f.dateOfBirth) errors.dateOfBirth = REGISTER_COPY.dobRequired;
+  else if (!isAtLeast18(f.dateOfBirth, now)) errors.dateOfBirth = REGISTER_COPY.under18;
+  if (!f.tosAccepted) errors.tosAccepted = REGISTER_COPY.tosRequired;
+  return errors;
+}
+
+/** Collects every field error at once so the user can fix the form in one pass. */
+export function validateRegister(f: RegisterFields, now: Date = new Date()): RegisterErrors {
+  const errors: RegisterErrors = validateSignupBasics(f, now);
+  const username = f.username.trim();
   const email = f.email.trim();
   if (!email) errors.email = AUTH_COPY.emailRequired;
   else if (!isValidEmail(email)) errors.email = REGISTER_COPY.emailInvalid;
   const passwordMessage = passwordPolicyError(f.password, { username, email });
   if (passwordMessage) errors.password = passwordMessage;
-  if (!f.dateOfBirth) errors.dateOfBirth = REGISTER_COPY.dobRequired;
-  else if (!isAtLeast18(f.dateOfBirth, now)) errors.dateOfBirth = REGISTER_COPY.under18;
-  if (!f.tosAccepted) errors.tosAccepted = REGISTER_COPY.tosRequired;
   return errors;
 }
 
