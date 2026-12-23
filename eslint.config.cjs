@@ -108,6 +108,7 @@ module.exports = [
       'lib/db/utils.ts',
       'lib/design-css.ts',
       'lib/emitter.ts',
+      'lib/gdpr-export.ts',
       'lib/helpers/creator-or-owner.ts',
       'lib/helpers/crew-list-cap.ts',
       'lib/helpers/device-label.ts',
