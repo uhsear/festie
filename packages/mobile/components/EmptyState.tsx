@@ -11,8 +11,6 @@ import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useToke
 
 // Drawn at the 48px icon size instead of the illustration at large text.
 const FALLBACK_ICON: Record<IllustrationName, keyof typeof Ionicons.glyphMap> = {
-  noPicks: 'heart-outline',
-  noCrew: 'people-outline',
   emptyList: 'file-tray-outline',
   offline: 'cloud-offline-outline',
   loadError: 'alert-circle-outline',

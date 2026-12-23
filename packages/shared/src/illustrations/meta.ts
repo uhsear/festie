@@ -1,12 +1,10 @@
 // Metadata only: no svgs import, so the web first-paint chunk can use it without the art. See index.ts.
 
 /**
- * Empty and error art. `noPicks`, `noCrew` and `emptyList` are Open Peeps figures (CC0); the rest are
- * trails drawn from the Festie mark's geometry.
+ * Empty and error art. `emptyList` is an Open Peeps figure (CC0); the rest are trails
+ * drawn from the Festie mark's geometry.
  */
 export type IllustrationName =
-  | 'noPicks'
-  | 'noCrew'
   | 'emptyList'
   | 'offline'
   | 'loadError'
@@ -17,8 +15,6 @@ export type IllustrationName =
  * the user can act, null for single-ink art. Read the colour from `tokens.accent[...]`.
  */
 export const illustrationAccent: Record<IllustrationName, 'amber' | 'aqua' | null> = {
-  noPicks: null,
-  noCrew: null,
   emptyList: null,
   offline: 'amber',
   loadError: 'aqua',
