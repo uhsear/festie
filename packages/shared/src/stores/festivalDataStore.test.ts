@@ -617,6 +617,49 @@ describe('festivalDataStore', () => {
     });
   });
 
+  describe('a save acknowledged while the profiles response is on its way', () => {
+    const saveNote = () => useFestivalDataStore.getState().saveNote({ festivalId: 'fest-1', setId: 'set-1', note: 'new' });
+    const notes = () => useFestivalDataStore.getState().currentProfile?.notes;
+    let answerProfiles: (profiles: Profile[]) => void;
+
+    beforeEach(() => {
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+      useFestivalDataStore.setState({ currentProfile: mockProfile });
+      vi.mocked(api.put).mockResolvedValue(undefined);
+    });
+
+    const holdProfiles = () =>
+      vi.mocked(api.get).mockImplementationOnce(() => new Promise((resolve) => (answerProfiles = resolve)));
+
+    it('loadProfiles keeps the saved note over the older response', async () => {
+      holdProfiles();
+      const load = useFestivalDataStore.getState().loadProfiles('fest-1');
+      await saveNote();
+      expect(useFestivalDataStore.getState().savesInFlight).toBe(0);
+      answerProfiles([mockProfile]);
+      await load;
+      expect(notes()).toEqual({ 'set-1': 'new' });
+    });
+
+    it('selectFestival keeps the saved note over the older response', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce({ ...mockFestival, stages: [], days: [] });
+      holdProfiles();
+      const select = useFestivalDataStore.getState().selectFestival('fest-1');
+      await vi.waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+      await saveNote();
+      answerProfiles([mockProfile]);
+      await select;
+      expect(notes()).toEqual({ 'set-1': 'new' });
+    });
+
+    it('takes the server note when the save was acknowledged before the request', async () => {
+      await saveNote();
+      vi.mocked(api.get).mockResolvedValueOnce([{ ...mockProfile, notes: { 'set-1': 'newer, other device' } }]);
+      await useFestivalDataStore.getState().loadProfiles('fest-1');
+      expect(notes()).toEqual({ 'set-1': 'newer, other device' });
+    });
+  });
+
   describe('setCurrentProfile', () => {
     it('sets the current profile', () => {
       useFestivalDataStore.getState().setCurrentProfile(mockProfile);

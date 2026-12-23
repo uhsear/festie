@@ -481,12 +481,18 @@ async function trackedPut(
  * payload) kept while a write is unsynced. With offline writes still queued, the server profile is
  * pre-drain (stale), so a mid-drain reload (e.g. an AppState foreground return) must not clobber
  * them. The drain's socket event (profile:updated) re-syncs when it lands. A PUT still awaiting
- * its ack (savesInFlight) is the same case: this fetch may predate it.
+ * its ack (savesInFlight) is the same case: this fetch may predate it. So is a write acknowledged
+ * since the fetch started, when lastSavedAt is no longer `savedAtBefore`, its value just before the fetch.
  */
-function keepUnsyncedEdits(server: Profile | null, prev: FestivalDataStore): Profile | null {
-  const hasPendingWrites = useUIStore.getState().pendingSync > 0 || prev.savesInFlight > 0;
+function keepUnsyncedEdits(
+  server: Profile | null,
+  prev: FestivalDataStore,
+  savedAtBefore: number | null,
+): Profile | null {
+  const mayPredateWrite =
+    useUIStore.getState().pendingSync > 0 || prev.savesInFlight > 0 || prev.lastSavedAt !== savedAtBefore;
   const local = prev.currentProfile;
-  if (!hasPendingWrites || !server || local?.id !== server.id) return server;
+  if (!mayPredateWrite || !server || local?.id !== server.id) return server;
   return { ...server, picks: local.picks, notes: local.notes, reminders: local.reminders, interests: local.interests };
 }
 
@@ -636,6 +642,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       let profiles: Profile[] = [];
       let pickCounts: Record<string, number> | null = null;
       let profilesFetchFailed = false;
+      const savedAtBefore = get().lastSavedAt;
       const viewerId = useAuthStore.getState().user?.id;
       _lastSelectViewer = { festivalId, viewer: viewerId ?? 'guest' };
       if (useAuthStore.getState().user) {
@@ -671,7 +678,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const fetchedProfile = userId ? profiles.find((p) => p.userId === userId) || null : null;
       const prevState = get();
       const currentProfile =
-        keepUnsyncedEdits(fetchedProfile, prevState) ??
+        keepUnsyncedEdits(fetchedProfile, prevState, savedAtBefore) ??
         (profilesFetchFailed && prevState.currentProfile?.festivalId === festivalId ? prevState.currentProfile : null);
       // Offline-preserve: when the /profiles fetch failed (offline / session blip)
       // keep the in-memory or rehydrated crew profiles INSTEAD of an empty list —
@@ -760,11 +767,12 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   loadProfiles: async (festivalId: string) => {
     set({ isLoading: true, error: null });
     try {
+      const savedAtBefore = get().lastSavedAt;
       const { profiles, pickCounts } = await fetchProfiles(festivalId);
       const userId = useAuthStore.getState().user?.id;
       const serverProfile = userId ? profiles.find((p) => p.userId === userId) || null : null;
       const prevState = get();
-      const currentProfile = keepUnsyncedEdits(serverProfile, prevState);
+      const currentProfile = keepUnsyncedEdits(serverProfile, prevState, savedAtBefore);
       // One toast per reload: marks that turned from open to converted since the last read.
       if (prevState.currentProfile?.id === currentProfile?.id) {
         showConvertedToast(newlyConvertedCount(prevState.currentProfile?.interests, currentProfile?.interests));
