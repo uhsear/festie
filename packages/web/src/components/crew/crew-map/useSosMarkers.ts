@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import type { SosEntry } from '@festie/shared/types';
+import type { PursueTarget } from '@festie/shared/utils';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import {
   popupContent,
@@ -12,7 +13,6 @@ import {
   type GlRefObject,
   type MapRefObject,
   type MapStatus,
-  type PursueTarget,
 } from './mapDom';
 import { cameraDuration } from './mapMotion';
 

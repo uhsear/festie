@@ -43,6 +43,7 @@ import {
   nearestMissingCopy,
   placeFromPin,
   placeTarget,
+  resolvePursueTarget,
   findMapPin,
   showingWayLabel,
   locationPromptCopy,
@@ -55,6 +56,7 @@ import {
   type GeoState,
   type MapPlace,
   type MapPin as Pin,
+  type PursueTarget,
 } from '@festie/shared/utils';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
@@ -350,7 +352,7 @@ export default function OfflineMap({
   const [geoState, setGeoState] = useState<GeoState>('idle');
   // The current pursue target id ('peer:<uid>' | 'sos:<uid>' | 'amenity:<id>')
   // plus a captured label/coord. Peer/SOS targets re-resolve to live coords below.
-  const [pursue, setPursue] = useState<{ id: string; label: string; coord: Coord } | null>(null);
+  const [pursue, setPursue] = useState<PursueTarget | null>(null);
   // Amenity categories toggled off via the filter chips (local only).
   const [hiddenAmenities, setHiddenAmenities] = useState<Set<AmenityType>>(() => new Set());
   // The open place card. It shares the top slot with the pursue bar: opening one clears the other.
@@ -497,26 +499,7 @@ export default function OfflineMap({
   // Resolve the pursue target's LIVE coord: peer/SOS targets track the latest
   // position from props (so the arrow follows them); a nearest-amenity target is
   // static. Null when the target vanished (peer stopped sharing) → overlay clears.
-  const liveTarget = useMemo(() => {
-    if (!pursue) return null;
-    if (pursue.id.startsWith('peer:')) {
-      const uid = pursue.id.slice('peer:'.length);
-      const p = (peers ?? []).find((x) => x.userId === uid);
-      if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
-      return { id: pursue.id, label: p.username || pursue.label, coord: { latitude: p.lat, longitude: p.lng } };
-    }
-    if (pursue.id.startsWith('sos:')) {
-      const uid = pursue.id.slice('sos:'.length);
-      const s = sosList.find((x) => x.userId === uid);
-      if (!s?.position) return null;
-      return {
-        id: pursue.id,
-        label: `${s.username} — SOS`,
-        coord: { latitude: s.position.lat, longitude: s.position.lng },
-      };
-    }
-    return pursue; // nearest-amenity: static captured coord
-  }, [pursue, peers, sosList]);
+  const liveTarget = useMemo(() => resolvePursueTarget(pursue, peers ?? [], sosList), [pursue, peers, sosList]);
 
   // Pursuit bundle (bearing + distance + compass + ETA) self → target.
   const pursuit = useMemo(

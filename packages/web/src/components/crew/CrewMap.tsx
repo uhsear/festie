@@ -31,10 +31,12 @@ import {
   nearestTarget,
   placeFromPin,
   placeTarget,
+  resolvePursueTarget,
   findMapPin,
   type MapPlace,
   type NearestStep,
   type MapPin as Pin,
+  type PursueTarget,
 } from '@festie/shared/utils';
 import { Link } from '@tanstack/react-router';
 import { FIND_FRIEND_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
@@ -42,7 +44,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import EmptyState from '../ui/EmptyState';
 import { basemapCacheInfo, basemapSupported } from '../../lib/basemapCache';
-import { relAge, type MapLibre, type PursueTarget } from './crew-map/mapDom';
+import { relAge, type MapLibre } from './crew-map/mapDom';
 import { cameraDuration, unwrapAngle } from './crew-map/mapMotion';
 import { useGeolocationWatch } from './crew-map/useGeolocationWatch';
 import { useSelfMarker } from './crew-map/useSelfMarker';
@@ -406,26 +408,7 @@ export default function CrewMap({
   // position from props (so the arrow follows them), while a nearest-amenity
   // target is static (uses its captured coord). Returns null if the target
   // vanished (e.g. the peer stopped sharing) so the overlay clears itself.
-  const liveTarget = useMemo<PursueTarget | null>(() => {
-    if (!pursue) return null;
-    if (pursue.id.startsWith('peer:')) {
-      const uid = pursue.id.slice('peer:'.length);
-      const p = peers.find((x) => x.userId === uid);
-      if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
-      return { id: pursue.id, label: p.username || pursue.label, coord: { latitude: p.lat, longitude: p.lng } };
-    }
-    if (pursue.id.startsWith('sos:')) {
-      const uid = pursue.id.slice('sos:'.length);
-      const s = sosList.find((x) => x.userId === uid);
-      if (!s?.position) return null;
-      return {
-        id: pursue.id,
-        label: `${s.username} — SOS`,
-        coord: { latitude: s.position.lat, longitude: s.position.lng },
-      };
-    }
-    return pursue; // nearest-amenity: static captured coord
-  }, [pursue, peers, sosList]);
+  const liveTarget = useMemo(() => resolvePursueTarget(pursue, peers, sosList), [pursue, peers, sosList]);
 
   // The pursuit bundle (bearing + distance + compass + ETA) self → target.
   // Recomputed whenever self GPS or the target's live coord changes.

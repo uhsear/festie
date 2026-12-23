@@ -11,6 +11,7 @@ import {
   isPeerStale,
   nearStageName,
   type MapPin,
+  type PursueTarget,
 } from '@festie/shared/utils';
 import type { PeerLocation } from '@festie/shared/types';
 import {
@@ -22,7 +23,6 @@ import {
   type GlRefObject,
   type MapRefObject,
   type MapStatus,
-  type PursueTarget,
 } from './mapDom';
 
 interface PeerEntry {
