@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, FlatList, BackHandler, TextInput, ActivityIndicator, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { ARCHIVE_COPY, COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
-import { buildFestivalPageUrl, nativeSharePayload, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived, type FestivalStatus } from '@festie/shared/utils';
+import { buildFestivalPageUrl, nativeSharePayload, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
@@ -16,32 +17,12 @@ import FollowButton from './FollowButton';
 import GuestLegalFooter from './GuestLegalFooter';
 import LiveText from './LiveText';
 
-// Status pill styling. The list endpoint now provides startDate/endDate, so a
-// festival classifies as upcoming/ongoing/past. Returns null when undetermined.
-function statusBadge(status: FestivalStatus | null): { label: string; bg: string; fg: string } | null {
-  // F6: Live badge fg must be onLightAccent (#0a0a0a) not onAccent (white).
-  // White (#fff) on aqua (#00e8d0) is only ~1.45:1 — fails WCAG AA.
-  // onLightAccent is the token-documented AA-safe pair for aqua fills.
-  switch (status) {
-    case 'ongoing':
-      return { label: FESTIVAL_STATUS_LABEL.ongoing, bg: 'aqua', fg: 'onLightAccent' };
-    case 'upcoming':
-      return { label: FESTIVAL_STATUS_LABEL.upcoming, bg: 'secondary', fg: 'aqua' };
-    case 'past':
-      return { label: FESTIVAL_STATUS_LABEL.past, bg: 'secondary', fg: 'muted' };
-    default:
-      return null;
-  }
-}
-
 interface FestivalCardProps {
   festival: Festival;
   onPress: (id: string) => void;
   isSelecting: boolean;
   /** The festival on screen: marked in the list, as on web. */
   isCurrent?: boolean;
-  /** The archive lists only past festivals, so the status badge repeats the heading. */
-  hideStatus?: boolean;
 }
 
 // useStyles must be defined at module level (makeStyles caches the sheet).
@@ -124,27 +105,31 @@ const useStyles = makeStyles((t) => ({
     height: t.spacing[3],
   },
   card: {
-    flexDirection: 'row' as const,
-    // Top-align so the chevron tracks the first line of the title, not the
-    // vertical mid-point of a multi-line block (e.g. "North Coast Festival 2026").
-    alignItems: 'flex-start' as const,
+    gap: t.spacing[3],
     backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
     padding: t.spacing[4],
   },
-  // Past festivals are de-emphasized structurally, not with a card-wide opacity.
-  // opacity:0.55 dropped the text below AA and is invisible to screen readers;
-  // a recessed background + lighter border (mirroring filterChipOff in
-  // app/(tabs)/index.tsx) gives the same "recessed" cue while the existing "Past"
-  // badge carries the explicit status.
   cardSelecting: {
     opacity: 0.6,
   },
+  // Past festivals are de-emphasized structurally, not with a card-wide opacity.
+  // opacity:0.55 dropped the text below AA and is invisible to screen readers;
+  // a recessed background + lighter border (mirroring filterChipOff in
+  // app/(tabs)/index.tsx) gives the same "recessed" cue while the section heading
+  // and the accessibility label carry the explicit status.
   cardPast: {
     backgroundColor: t.colors.bg.primary,
     borderColor: t.colors.border.light,
+  },
+  cardBody: {
+    flexDirection: 'row' as const,
+    // Top-align so the chevron tracks the first line of the title, not the
+    // vertical mid-point of a multi-line block (e.g. "North Coast Festival 2026").
+    alignItems: 'flex-start' as const,
+    gap: t.spacing[2],
   },
   seriesHeading: {
     ...typeStyle('label'),
@@ -196,16 +181,7 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     gap: t.spacing[1],
   },
-  titleRow: {
-    flexDirection: 'row' as const,
-    // Top-align so badge and chevron pin to the first line of the title even
-    // when a long festival name wraps to a second line (e.g. "North Coast
-    // Festival 2026"). center-alignment caused them to float at mid-block.
-    alignItems: 'flex-start' as const,
-    gap: t.spacing[2],
-  },
   festivalName: {
-    flex: 1,
     // F7: typeStyle('title') resolves to Space Grotesk 600 — brand face.
     // Reserve lineHeight headroom so 600-weight glyphs (descenders/diacritics)
     // are not clipped when the OS bumps font scale on tablets/large-text settings.
@@ -213,23 +189,13 @@ const useStyles = makeStyles((t) => ({
     lineHeight: Math.round(t.fontSize[24] * 1.3),
     color: t.colors.text.primary,
   },
-  // R6: 9999px radius, 3px/10px padding, 10px Space Grotesk 600, 0.04em tracking.
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 9999,
-  },
-  badgeText: {
-    // R6: weight 600 (SpaceGrotesk_600SemiBold), 0.04em tracking override from caps default.
-    ...typeStyle('micro', 600),
-    letterSpacing: (typeStyle('micro', 600).fontSize ?? 10) * 0.04,
-  },
   metaRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: t.spacing[2],
   },
   metaText: {
+    flexShrink: 1,
     ...typeStyle('label'),
     color: t.colors.text.secondary,
   },
@@ -237,33 +203,25 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row' as const,
     flexWrap: 'wrap' as const,
     gap: t.spacing[2],
-    marginTop: t.spacing[2],
+  },
+  followButton: {
+    borderColor: t.colors.aquaAlpha[70],
   },
 }));
 
-function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideStatus = false }: FestivalCardProps) {
+function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: FestivalCardProps) {
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
   const dateRange = formatFestivalDateRange(festival.startDate, festival.endDate);
   const status = festivalStatus(festival);
-  const badgeSpec = hideStatus ? null : statusBadge(status);
   const isPast = status === 'past';
-
-  // Resolve badge colors from tokens at render time.
-  const badgeBgColor = badgeSpec?.bg === 'aqua' ? t.colors.accent.aqua : t.colors.bg.secondary;
-  const badgeFgColor =
-    badgeSpec?.fg === 'onLightAccent'
-      ? t.colors.text.onLightAccent
-      : badgeSpec?.fg === 'aqua'
-        ? t.colors.accent.aqua
-        : t.colors.text.muted;
 
   // Compose the card's pieces into one accessible name so a screen reader reads
   // "<name>, <status>, <dates>, <location>" as a single button instead of fragments.
   // 'Set times' is the normal case and says nothing, as on web: only the exceptions get a row.
   const progressLabel = festival.scheduleProgress && festival.scheduleProgress !== 'times' && !isPast ? DISCOVER_COPY.scheduleProgress[festival.scheduleProgress] : null;
-  const a11yLabel = [festival.name, badgeSpec?.label, progressLabel, dateRange, festival.location].filter(Boolean).join(', ');
+  const a11yLabel = [festival.name, status && FESTIVAL_STATUS_LABEL[status], progressLabel, dateRange, festival.location].filter(Boolean).join(', ');
 
   // An archived festival has nothing left to follow, even when it has no dates and so no status.
   const followable = !isFestivalArchived(festival) && (status === 'upcoming' || status === null);
@@ -279,10 +237,12 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
   };
 
   return (
-    <View>
+    <View style={[styles.card, isPast && styles.cardPast, largeText && { padding: t.spacing[3] }, isSelecting && styles.cardSelecting]}>
     <AppPressable
       testID={`festival-card-${festival.id}`}
-      style={[styles.card, isPast && styles.cardPast, largeText && { padding: t.spacing[3] }, isSelecting && styles.cardSelecting]}
+      style={styles.cardBody}
+      // The card's padding is outside this button; its rim still opens the festival. No bottom slop: Follow and Share sit there.
+      hitSlop={{ top: t.spacing[3], left: t.spacing[3], right: t.spacing[3] }}
       onPress={() => onPress(festival.id)}
       activeOpacity={0.7}
       disabled={isSelecting}
@@ -291,21 +251,14 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
       accessibilityState={{ disabled: isSelecting, busy: isSelecting, selected: isCurrent }}
     >
       <View style={styles.cardContent}>
-        <View style={styles.titleRow}>
-          <Text
-            style={styles.festivalName}
-            numberOfLines={3}
-            ellipsizeMode="tail"
-            maxFontSizeMultiplier={typeScaleCap('title')}
-          >
-            {festival.name}
-          </Text>
-          {badgeSpec ? (
-            <View style={[styles.badge, { backgroundColor: badgeBgColor }]}>
-              <Text style={[styles.badgeText, { color: badgeFgColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{badgeSpec.label}</Text>
-            </View>
-          ) : null}
-        </View>
+        <Text
+          style={styles.festivalName}
+          numberOfLines={3}
+          ellipsizeMode="tail"
+          maxFontSizeMultiplier={typeScaleCap('title')}
+        >
+          {festival.name}
+        </Text>
         {dateRange ? (
           <View style={styles.metaRow}>
             <Ionicons
@@ -321,7 +274,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
         {progressLabel ? (
           <View style={styles.metaRow}>
             <Ionicons
-              name="list-outline"
+              name="time-outline"
               size={t.iconSize.compact}
               color={t.colors.text.secondary}
               accessibilityElementsHidden
@@ -359,11 +312,11 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
     </AppPressable>
     {followable || festival.slug ? (
       <View style={styles.actionRow}>
-        {followable ? <FollowButton festivalId={festival.id} festivalName={festival.name} /> : null}
+        {followable ? <FollowButton festivalId={festival.id} festivalName={festival.name} style={styles.followButton} /> : null}
         {festival.slug ? (
           <Button
             label={FESTIVAL_SHARE_COPY.button}
-            variant="secondary"
+            variant="ghost"
             size="sm"
             icon="share-outline"
             onPress={handleShare}
@@ -440,6 +393,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestival?.id);
   const listRef = useRef<FlatList<ListRow>>(null);
   const haptics = useHaptics();
+  const insets = useSafeAreaInsets();
 
   // A carried-over query keeps the field visible so it can always be edited or cleared.
   const searchable = (showPast ? archivedFestivals : festivals).length > FESTIVAL_SEARCH_THRESHOLD || query.trim() !== '';
@@ -628,7 +582,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           </View>
         );
       }
-      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={selectingId === item.festival.id} isCurrent={item.festival.id === currentFestivalId} hideStatus={showPast} />;
+      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={selectingId === item.festival.id} isCurrent={item.festival.id === currentFestivalId} />;
     },
     [handleSelect, selectingId, styles, loadArchivedFestivals, archivedLoading, loadFestivals, isLoading, closePast, openPast, currentFestivalId, showPast, t, searchBox],
   );
@@ -667,7 +621,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   // Error state with retry — wrapped in ScrollView so pull-to-refresh works.
   if (!showPast && error && festivals.length === 0) {
     return (
-      <ScrollView contentContainerStyle={styles.scrollCentered} refreshControl={refreshControl}>
+      <ScrollView contentContainerStyle={styles.scrollCentered} contentInsetAdjustmentBehavior="automatic" refreshControl={refreshControl}>
         <LoadErrorState
           title={COPY.festivalLoad.errorTitle}
           message={error ?? COPY.festivalLoad.errorBody}
@@ -683,7 +637,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   // had no RefreshControl, making the instruction impossible to follow.
   if (!showPast && !isLoading && festivals.length === 0) {
     return (
-      <ScrollView contentContainerStyle={styles.scrollCentered} refreshControl={refreshControl}>
+      <ScrollView contentContainerStyle={styles.scrollCentered} contentInsetAdjustmentBehavior="automatic" refreshControl={refreshControl}>
         <Ionicons name="musical-notes-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
         <Text style={styles.emptyTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>No festivals available</Text>
         <Text style={styles.emptySubtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>Pull down to refresh</Text>
@@ -700,6 +654,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         contentContainerStyle={styles.listContent}
+        contentInsetAdjustmentBehavior="automatic"
         ItemSeparatorComponent={ListSeparator}
         refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
@@ -715,7 +670,8 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
         }
       />
       {selectError ? (
-        <View style={styles.selectErrorBar}>
+        // Inside a tab, the iOS bottom inset already includes the native tab bar.
+        <View style={[styles.selectErrorBar, Platform.OS === 'ios' && { bottom: t.spacing[4] + insets.bottom }]}>
           <LiveText style={styles.selectError} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {"Couldn't load that festival. Check your signal and try again."}
           </LiveText>

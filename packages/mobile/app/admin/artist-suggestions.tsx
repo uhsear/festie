@@ -12,7 +12,7 @@ import {
 } from '@festie/shared/services';
 import type { ArtistSuggestion } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
-import { pluralize } from '@festie/shared/utils';
+import { localShortDate, pluralize } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -27,11 +27,6 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  */
 
 type Action = { kind: 'accept' | 'reject'; suggestion: ArtistSuggestion };
-
-const day = (iso: string) => {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-};
 
 export default function AdminArtistSuggestionsScreen() {
   const t = useTokens();
@@ -207,7 +202,7 @@ export default function AdminArtistSuggestionsScreen() {
             <View style={styles.card}>
               <Text style={styles.setName}>{artistTitle(s.artist)}</Text>
               <Text style={styles.stageName}>
-                {`${s.organization?.name ?? 'An organization'}${s.createdBy ? `, sent by ${s.createdBy}` : ''}. ${day(s.createdAt)}. The artist is on ${pluralize(s.festivalCount, 'festival')}.`}
+                {`${s.organization?.name ?? 'An organization'}${s.createdBy ? `, sent by ${s.createdBy}` : ''}. ${localShortDate(s.createdAt)}. The artist is on ${pluralize(s.festivalCount, 'festival')}.`}
               </Text>
               {describeSuggestedChanges(s.changes).map((line) => (
                 <Text key={line} style={styles.changeLine}>{`• ${line}`}</Text>

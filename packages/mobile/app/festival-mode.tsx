@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, BackHandler, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, Stack } from 'expo-router';
-import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
+import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { refreshDayOf, useCrewDayOf, useCrewPickLine, useFestival, useWrapUpBalance } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
 import type { FestivalSet } from '@festie/shared/types';
@@ -57,9 +57,10 @@ function FestivalModeSkeleton() {
  * Now & Next: the day-of surface (a.k.a. festival mode), mirroring the web
  * /festival-mode route. Top to bottom: what is on now (or next, with where to
  * walk), where the crew is, where to meet, the rest of Up Next, then the
- * low-power and Daylight switches. Guests get NOW/NEXT from the whole lineup
- * and a sign-in prompt in the crew slot. Reads only cached stores, so it works
- * offline; the selectors live in @festie/shared (utils/dayOf.ts).
+ * Daylight switch. Guests get NOW/NEXT from the whole lineup and a sign-in
+ * prompt in the crew slot. After the festival only the wrap cards remain. Reads
+ * only cached stores, so it works offline; the selectors live in @festie/shared
+ * (utils/dayOf.ts).
  */
 export default function FestivalModeScreen() {
   const t = useTokens();
@@ -69,6 +70,7 @@ export default function FestivalModeScreen() {
   const insets = useSafeAreaInsets();
 
   const user = useAuthStore((s) => s.user);
+  const theme = useUIStore((s) => s.theme);
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const festivals = useFestivalDataStore((s) => s.festivals);
   const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
@@ -184,23 +186,29 @@ export default function FestivalModeScreen() {
             { paddingBottom: crewId && !after ? insets.bottom + SOS_CONTROL_CLEARANCE : Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
           ]}
         >
-          <View style={[styles.headerRow, largeText && { flexDirection: 'column', alignItems: 'flex-start' }]}>
-            <Text style={styles.festivalName} accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={typeScaleCap('title')}>
-              {currentFestival.name}
-            </Text>
-            <View style={styles.headerEnd}>
-              <View style={[styles.clockWrap, largeText && { alignItems: 'flex-start' }]}>
-                <Text style={styles.clock} accessibilityLabel={`Festival time ${fmtZonedClock(nowMs, timeZone)}`}>
-                  {fmtZonedClock(nowMs, timeZone)}
-                </Text>
-                {timeLabel ? <Text style={styles.clockCaption}>{timeLabel}</Text> : null}
-              </View>
+          <View style={styles.header}>
+            <View style={[styles.headerRow, largeText && { flexDirection: 'column', alignItems: 'flex-start' }]}>
+              <Text style={styles.festivalName} accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={typeScaleCap('title')}>
+                {currentFestival.name}
+              </Text>
+              {timeLabel && !after ? (
+                <View style={[styles.clockWrap, largeText && { alignItems: 'flex-start' }]}>
+                  <Text style={styles.clock} accessibilityLabel={`Festival time ${fmtZonedClock(nowMs, timeZone)}`}>
+                    {fmtZonedClock(nowMs, timeZone)}
+                  </Text>
+                  <Text style={styles.clockCaption}>{timeLabel}</Text>
+                </View>
+              ) : null}
             </View>
-          </View>
-          <View style={styles.metaRow}>
-            <FreshnessChip surface="schedule" />
-            {user && hasScheduleToSave ? <OfflineStatusChip /> : null}
-            <LowPowerIndicator />
+            {after ? (
+              <LowPowerIndicator />
+            ) : (
+              <View style={styles.metaRow}>
+                <FreshnessChip surface="schedule" />
+                {user && hasScheduleToSave ? <OfflineStatusChip /> : null}
+                <LowPowerIndicator />
+              </View>
+            )}
           </View>
 
           <NowHero
@@ -211,7 +219,6 @@ export default function FestivalModeScreen() {
             lineupMode={lineupMode}
             getStageName={getStageName}
             getStageColor={(stageId) => safeStageColor(getStageColor(stageId), t.colors.text.primary)}
-            festivalName={currentFestival.name}
             onOpenSet={openSet}
             onBrowse={() => router.navigate(SCHEDULE_HREF)}
             onWrap={user ? () => router.push('/wrap') : undefined}
@@ -283,10 +290,9 @@ export default function FestivalModeScreen() {
 
           {liveNow ? null : upNext}
 
-          {/* Settings sit below the content: NOW comes first on this screen. */}
-          <View style={styles.settings}>
-            <DaylightToggle />
-          </View>
+          {/* Below the content: NOW comes first on this screen. After the festival a guest in Daylight keeps it, because
+              guests have no other way to turn Daylight off. */}
+          {after && (user || theme !== 'daylight') ? null : <DaylightToggle />}
         </ScrollView>
       )}
       {currentFestival && !after ? <SosControl crewId={crewId} bottomInset={insets.bottom} /> : null}
@@ -304,26 +310,24 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[4],
     gap: t.spacing[6],
   },
+  header: { gap: t.spacing[2], marginBottom: -t.spacing[2] },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: t.spacing[3],
-    marginBottom: -t.spacing[4],
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: t.spacing[2],
-    marginBottom: -t.spacing[2],
   },
   festivalName: {
     ...typeStyle('title'),
     color: t.colors.text.primary,
     flex: 1,
   },
-  headerEnd: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[3] },
   clockWrap: { alignItems: 'flex-end' },
   clockCaption: {
     ...typeStyle('caption'),
@@ -332,8 +336,5 @@ const useStyles = makeStyles((t) => ({
   clock: {
     ...typeStyle('numeral'),
     color: t.colors.text.secondary,
-  },
-  settings: {
-    gap: t.spacing[2],
   },
 }));

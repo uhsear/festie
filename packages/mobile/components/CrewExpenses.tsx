@@ -14,6 +14,8 @@ import {
   toCents,
   evenShares,
   splitDraft,
+  storedPayer,
+  formerPayerLabel,
   toggleSplitMember,
   startUneven,
   splitEvenly,
@@ -112,7 +114,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const [split, setSplit] = useState(() => splitDraft(memberIds));
   const { splitWith, uneven, shareText } = split;
   const [editing, setEditing] = useState<CrewExpense | null>(null);
-  const [paidBy, setPaidBy] = useState(currentUserId);
+  // Null = not chosen: only an edit may leave the payer out, a new expense needs a valid one.
+  const [paidBy, setPaidBy] = useState<string | null>(currentUserId);
+  const formerPayer = editing ? formerPayerLabel(memberIds, editing) : null;
   // Editing someone else's row: only the payer, the adder or the owner may move who paid.
   const payerLocked =
     !!editing && editing.paid_by !== currentUserId && editing.created_by !== currentUserId && !isOwner;
@@ -159,8 +163,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     setCategory(e.category);
     setPlanned(e.planned === true);
     setSplit(splitDraft(memberIds, e));
-    // The server rejects a former member as payer.
-    setPaidBy(memberIds.includes(e.paid_by) ? e.paid_by : currentUserId);
+    setPaidBy(storedPayer(memberIds, e));
     setShowForm(true);
   };
 
@@ -228,7 +231,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
       splitWith,
       category,
       planned,
-      ...(payerLocked ? {} : { paidBy }),
+      ...(payerLocked || !paidBy ? {} : { paidBy }),
       ...(uneven ? { shares } : {}),
     };
     if (!editing) {
@@ -452,6 +455,19 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           </View>
           <Text style={styles.splitLabel}>Paid by</Text>
           <View style={styles.chipGrid}>
+            {formerPayer ? (
+              <AppPressable
+                style={[styles.chip, !paidBy && styles.chipActive]}
+                onPress={() => setPaidBy(null)}
+                disabled={payerLocked}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: !paidBy, disabled: payerLocked }}
+                accessibilityLabel={`Paid by ${formerPayer}`}
+              >
+                <Text style={[styles.chipText, !paidBy && styles.chipTextActive]}>{formerPayer}</Text>
+              </AppPressable>
+            ) : null}
             {[
               ...members.filter((m) => m.userId === currentUserId),
               ...members.filter((m) => m.userId !== currentUserId),

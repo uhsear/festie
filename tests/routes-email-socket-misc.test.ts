@@ -1774,6 +1774,18 @@ describe('routes/ratings', () => {
     assert.ok(Array.isArray(res.body.data.ratings));
   });
 
+  test('crew ratings and crew wrap pass the viewer, so the store can leave out members they blocked', async () => {
+    const deps = buildRatingDeps();
+    deps.stores.ratings.getCrewWrap = mock.fn(async () => ({ members: [] }));
+    deps.stores.expenses = { getByCrew: async () => [], getCurrency: async () => 'USD' };
+    const app = await mountRatings(deps);
+
+    await request(app).get('/crew/crew-1/festival/fest-1').expect(200);
+    await request(app).get('/crew-wrap/crew-1/fest-1').expect(200);
+    assert.equal(deps.stores.ratings.getCrewRatings.mock.calls[0].arguments[2].viewerId, 'user-1');
+    assert.equal(deps.stores.ratings.getCrewWrap.mock.calls[0].arguments[2].viewerId, 'user-1');
+  });
+
   test('GET /wrap/:festivalId — returns wrap stats', async () => {
     const deps = buildRatingDeps();
     deps.stores.ratings.getByUser = mock.fn(async () => [

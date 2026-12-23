@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useViewAs } from '../useViewAs';
+import { useViewAs, useViewAsTarget } from '../useViewAs';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
 import { useFestivalUIStore } from '../../stores/festivalUIStore';
 import { useCrewStore } from '../../stores/crewStore';
+import { useModerationStore } from '../../stores/moderationStore';
 import type { Profile } from '../../types/domain';
 
 vi.mock('../../services/api', () => ({
@@ -29,6 +30,7 @@ describe('useViewAs', () => {
     useFestivalDataStore.setState({ currentProfile: me, allProfiles: [me, ana, stranger] });
     useFestivalUIStore.setState({ viewAsProfileId: null });
     useCrewStore.setState({ crewMembers: [{ userId: 'u1' }, { userId: 'u2' }] });
+    useModerationStore.setState({ blockedUserIds: [] });
   });
 
   it('starts with no target', () => {
@@ -74,5 +76,15 @@ describe('useViewAs', () => {
     expect(result.current.target).not.toBeNull();
     act(() => useCrewStore.setState({ crewMembers: [{ userId: 'u1' }] }));
     expect(result.current.target).toBeNull();
+  });
+
+  it('ends by itself when the member is blocked', () => {
+    const { result } = renderHook(() => ({ full: useViewAs(), target: useViewAsTarget() }));
+    act(() => result.current.full.start('p2'));
+    expect(result.current.target).not.toBeNull();
+    act(() => useModerationStore.setState({ blockedUserIds: ['u2'] }));
+    expect(result.current.full.target).toBeNull();
+    expect(result.current.target).toBeNull();
+    expect(result.current.full.canView('p2')).toBe(false);
   });
 });

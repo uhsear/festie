@@ -48,7 +48,7 @@ describe('metrics: rate-limit rejections', () => {
   it('a 429 increments fp_rate_limit_hits_total{tier="route",action="x"}', async () => {
     const limiters = createRateLimiters({
       config: { CLUSTER_SIZE: 1, RATE_LIMIT_WINDOW: 60_000, RATE_LIMIT_MAX: 10, MAX_RATE_LIMIT_ENTRIES: 100, USER_SESSION_COOKIE: 'festie_session' },
-      state: { rateLimits: new Map(), routeRateLimits: new Map(), authRateLimits: new Map(), adminAuthRateLimits: new Map() },
+      state: { rateLimits: new Map(), routeRateLimits: new Map(), authRateLimits: new Map() },
       log: { info() {}, warn() {}, error() {}, debug() {} },
       getRequestIp: () => '127.0.0.1',
       sendError: (res: any, status: number) => { res.statusCode = status; return res; },

@@ -1,5 +1,6 @@
 import { View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
+import { ClashSwatch } from '../ClashHatch';
 import { Ionicons } from '@expo/vector-icons';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useStyles } from './styles';
@@ -11,7 +12,7 @@ export default function StatChip({
   color,
   icon,
   active,
-  danger,
+  clash,
   unit = 'picks',
   onPress,
 }: {
@@ -20,37 +21,39 @@ export default function StatChip({
   color?: string;
   icon?: keyof typeof Ionicons.glyphMap;
   active: boolean;
-  danger?: boolean;
+  /** Draws the clash hatch swatch in place of an icon. */
+  clash?: boolean;
   /** Noun the screen reader says after the count. */
   unit?: string;
   onPress: () => void;
 }) {
   const t = useTokens();
   const styles = useStyles();
-  const accent = danger ? t.colors.accent.coral : t.colors.accent.aqua;
   return (
     <AppPressable
-      style={[styles.statChip, active && (danger ? styles.statChipActiveDanger : styles.statChipActive)]}
+      style={[styles.statChip, active && styles.statChipActive]}
       onPress={onPress}
       activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       accessibilityLabel={`Filter: ${label}, ${count} ${unit}`}
     >
-      {icon ? (
+      {clash ? (
+        <ClashSwatch color={t.colors.clash.mark} />
+      ) : icon ? (
         <Ionicons name={icon} size={t.iconSize.xs} color={color ?? t.colors.text.muted} />
       ) : color ? (
         <View style={[styles.statDot, { backgroundColor: color }]} />
       ) : null}
       <Text
-        style={[styles.statLabel, active && { color: accent }]}
+        style={[styles.statLabel, active && { color: t.colors.accent.aqua }]}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         numberOfLines={1}
       >
         {label}
       </Text>
       <Text
-        style={[styles.statCount, active && { color: accent }]}
+        style={[styles.statCount, active && { color: t.colors.accent.aqua }]}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         numberOfLines={1}
       >

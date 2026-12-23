@@ -15,6 +15,7 @@ import { useAuthStore } from './authStore';
 import { getStorage } from '../platform/storage';
 import { expenseShareLine } from '../utils/expenseSplit';
 import { isPending, QUEUED_WRITE_MESSAGE, writeOutcomeMessage } from '../utils/crewWrites';
+import type { UpdateCrewMeetingPointRequest, UpdateCrewRideOfferRequest } from '../types';
 
 const QUEUE_KEY = 'festie-offline-queue';
 
@@ -108,6 +109,8 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(mp._optimistic).toBe(true);
       expect(mp.label).toBe('Main gate');
+      // The server's default type; '' keeps creator-only controls off the queued row.
+      expect(mp).toMatchObject({ type: 'during', created_by: '' });
       const list = useCrewStore.getState().meetingPoints;
       expect(list).toHaveLength(1);
       expect(list[0]!.id).toBe(mp.id);
@@ -341,7 +344,7 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
         closed: false,
         created_at: '2026-06-03T00:00:00Z',
       };
-      useCrewStore.getState().applyPollCreated(realPoll);
+      useCrewStore.setState((s) => ({ polls: [realPoll, ...s.polls] }));
       // Now state has [real, optimistic].
       expect(useCrewStore.getState().polls).toHaveLength(2);
 
@@ -475,18 +478,34 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       expect(readQueue()).toHaveLength(0);
     });
 
-    it('offline updateMeetingPoint (PUT) queues a coalesced per-resource write (no POST optimistic placeholder, no reconciler)', async () => {
+    // Both PUTs are partial, so each edit must reach the server, in order.
+    const editPoint = (body: UpdateCrewMeetingPointRequest) => useCrewStore.getState().updateMeetingPoint('crew-1', 'x1', body);
+    const editRide = (body: UpdateCrewRideOfferRequest) => useCrewStore.getState().updateRideOffer('crew-1', 'x1', body);
+    it.each<[string, () => Promise<unknown>[], object[]]>([
+      [
+        'meeting-points',
+        () => [editPoint({ meetAt: '2026-06-03T20:00:00Z' }), editPoint({ label: 'Gate B' })],
+        [{ meetAt: '2026-06-03T20:00:00Z' }, { label: 'Gate B' }],
+      ],
+      ['rides', () => [editRide({ departTime: null }), editRide({ note: 'Blue van' })], [{ departTime: null }, { note: 'Blue van' }]],
+    ])('two different offline edits of one row under /%s both queue and replay in order', async (path, edits, bodies) => {
       useUIStore.setState({ offlineMode: true });
-
-      await useCrewStore.getState().updateMeetingPoint('crew-1', 'mp-1', { label: 'New' });
+      await Promise.all(edits());
 
       expect(fetchSpy).not.toHaveBeenCalled();
       const q = readQueue();
-      expect(q).toHaveLength(1);
-      expect(q[0]!.method).toBe('PUT');
-      // PUT clientId is deterministic per-resource (coalescing), NOT a POST id —
-      // so the POST-only reconciler never touches it.
-      expect(q[0]!.clientId).toBe('PUT:/crews/crew-1/meeting-points/mp-1');
+      expect(q.map((m) => [m.method, m.body])).toEqual(bodies.map((b) => ['PUT', b]));
+      expect(new Set(q.map((m) => m.clientId)).size).toBe(2);
+      // Not a POST id, so the create reconciler never touches it.
+      expect(q.some((m) => m.clientId.startsWith('POST:'))).toBe(false);
+
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValue(envelope({}));
+      await drainQueue();
+
+      const sent = fetchSpy.mock.calls.map(([url, init]) => [init.method, String(url), JSON.parse(init.body)]);
+      expect(sent).toEqual(bodies.map((b) => ['PUT', expect.stringMatching(new RegExp(`/crews/crew-1/${path}/x1$`)), b]));
+      expect(readQueue()).toHaveLength(0);
     });
 
     it('offline deleteMeetingPoint (DELETE) removes locally + queues, no reconciler interference', async () => {
@@ -537,6 +556,21 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       fetchSpy.mockResolvedValue(envelope({ id: 'e1' }));
       const outcome = await useCrewStore.getState().addExpense('crew-1', expense);
       expect(outcome).toBe('sent');
+    });
+
+    it('a queued meeting point or ride edit is returned as pending, but its stored row stays editable', async () => {
+      useUIStore.setState({ offlineMode: true });
+      useCrewStore.setState({
+        meetingPoints: [{ id: 'm1', label: 'Gate' } as never],
+        rideOffers: [{ id: 'r1', note: 'Van' } as never],
+      });
+      const point = await useCrewStore.getState().updateMeetingPoint('crew-1', 'm1', { label: 'Gate B' });
+      const ride = await useCrewStore.getState().updateRideOffer('crew-1', 'r1', { note: 'Blue van' });
+      expect([point.label, ride.note]).toEqual(['Gate B', 'Blue van']);
+      expect([isPending(point), isPending(ride)]).toEqual([true, true]);
+      // Mobile hides Edit and Remove on a pending row.
+      const { meetingPoints, rideOffers } = useCrewStore.getState();
+      expect([isPending(meetingPoints[0]), isPending(rideOffers[0])]).toEqual([false, false]);
     });
 
     it('settleExpense reports an offline-queued settlement as queued, not sent', async () => {

@@ -8,6 +8,7 @@ import {
   type FreeSlot,
 } from '@festie/shared/utils';
 import ArtistName from '../features/ArtistName';
+import { buttonClasses } from '../ui/Button';
 
 interface CompareSummaryProps {
   columns: Array<{ profileId: string; name: string; isMe: boolean; color: string }>;
@@ -88,7 +89,7 @@ export default function CompareSummary({ columns, freeTogether, split, together,
           <Link
             to="/crew"
             search={{ tab: 'find' }}
-            className="mt-2 inline-flex min-h-11 items-center justify-center rounded-full border border-accent-aqua/70 px-3 py-1.5 text-sm font-semibold text-text-secondary hover:border-accent-aqua hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+            className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'mt-2' })}
           >
             Add meeting point
           </Link>

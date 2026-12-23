@@ -58,7 +58,7 @@ const useStyles = makeStyles((t) => ({
   text: { flex: 1, minWidth: 0 },
   title: typeStyle('label'),
   detail: typeStyle('caption'),
-  pills: { flexDirection: 'row', gap: t.spacing[2], marginTop: t.spacing[2] },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2], marginTop: t.spacing[2] },
   pill: {
     ...typeStyle('caption'),
     borderWidth: 1,

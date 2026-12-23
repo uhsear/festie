@@ -67,8 +67,6 @@ const useStyles = makeStyles((t) => ({
 
 interface Props {
   mode: 'signin' | 'link' | 'reauth';
-  /** On the register screen the Apple button reads "Continue with Apple". */
-  register?: boolean;
   /** link and reauth: receives the credential instead of starting a sign-in. */
   onCredential?: (provider: ProviderName, body: ProviderCredentialBody) => Promise<void>;
   /** Limit the buttons to these providers (reauth lists only the linked ones). */
@@ -77,7 +75,7 @@ interface Props {
 
 type AppleModule = NonNullable<Awaited<ReturnType<typeof loadAppleAuthentication>>>;
 
-export default function ProviderButtons({ mode, register, onCredential, only }: Props) {
+export default function ProviderButtons({ mode, onCredential, only }: Props) {
   const styles = useStyles();
   const t = useTokens();
   const daylight = useUIStore((s) => s.theme) === 'daylight';
@@ -217,11 +215,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
         p === 'apple' && apple ? (
           <View key={p} style={busy ? styles.appleBusy : undefined} pointerEvents={busy ? 'none' : 'auto'}>
           <apple.AppleAuthenticationButton
-            buttonType={
-              mode === 'signin' && !register
-                ? apple.AppleAuthenticationButtonType.SIGN_IN
-                : apple.AppleAuthenticationButtonType.CONTINUE
-            }
+            buttonType={apple.AppleAuthenticationButtonType.CONTINUE}
             // Apple's guidance: a white button on the dark stage theme, a black one on daylight.
             buttonStyle={
               daylight ? apple.AppleAuthenticationButtonStyle.BLACK : apple.AppleAuthenticationButtonStyle.WHITE

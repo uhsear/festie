@@ -1309,6 +1309,17 @@ describe('createRatingsStore', () => {
     assert.strictEqual(pool.queries[0].params[3], 'r5');
   });
 
+  it('getCrewRatings binds the viewer after the cursor', async () => {
+    const pool = mockPool([{ rows: [] }]);
+    const store = createRatingsStore(pool);
+
+    await store.getCrewRatings('c1', 'f1', { cursor: 'r5', limit: 10, viewerId: 'u1' });
+
+    assert.deepStrictEqual(pool.queries[0].params, ['c1', 'f1', 11, 'r5', 'u1']);
+    assert.ok(pool.queries[0].sql.includes('r.id > $4'));
+    assert.ok(pool.queries[0].sql.includes('ub.blocker_id = $5'));
+  });
+
   it('getCrewRatings never selects the private rating note', async () => {
     const pool = mockPool([{ rows: [] }]);
     const store = createRatingsStore(pool);
