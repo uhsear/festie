@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { CrewMeetingPoint, FestivalDay, FestivalSet, SosEntry } from '../types/domain';
 import {
   whereaboutLine,
+  fmtMeetingWhen,
   fmtStartsIn,
   startsInIsRelative,
   festivalStartCopy,
@@ -409,13 +410,24 @@ describe('festivalStartCopy', () => {
     expect(festivalStartCopy(soon, true, soon - 3 * 3_600_000, TZ)).toEqual({
       lead: 'in 3h',
       title: `Starts Sun ${fmtZonedClock(soon, TZ)}`,
-      body: 'First set in 3h.',
     });
     expect(festivalStartCopy(SUNDAY, false, SUNDAY - 3_600_000, TZ)).toEqual({ title: 'Starts Sun' });
   });
 
   it('falls back when no start is known', () => {
     expect(festivalStartCopy(null, false, now30, TZ)).toEqual({ title: 'Not started yet' });
+  });
+});
+
+describe('fmtMeetingWhen', () => {
+  const now = Date.parse('2026-12-23T08:20:00Z');
+
+  it('says the clock once, however far off the meeting is', () => {
+    const near = now + 2 * 3_600_000;
+    const far = now + 16 * 3_600_000 + 40 * 60_000;
+    expect(fmtMeetingWhen(near, now, TZ)).toBe(`${fmtZonedClock(near, TZ)} · in 2h`);
+    expect(fmtMeetingWhen(far, now, TZ)).toBe(`Wed ${fmtZonedClock(far, TZ)}`);
+    expect(fmtMeetingWhen(now, now, TZ)).toBe(`${fmtZonedClock(now, TZ)} · now`);
   });
 });
 
