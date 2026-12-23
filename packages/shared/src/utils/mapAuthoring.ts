@@ -228,23 +228,6 @@ export function stageCoordFromTap(
 }
 
 /**
- * Return a new FestivalMapConfig whose explicit `center` is set to the given
- * coordinate (stored GeoJSON [lng, lat]) — used by the editor's "Use this view
- * as the map centre" capture. Out-of-range coords are rejected (config returned
- * unchanged). Existing bounds/amenities/zones/siteplan are preserved. Pure.
- */
-export function captureCenter(
-  config: FestivalMapConfig | null | undefined,
-  coord: { latitude: number; longitude: number },
-): FestivalMapConfig {
-  const base: FestivalMapConfig = config ? { ...config } : { version: 1 };
-  if (!isValidLatLng(coord)) {
-    return { ...base, version: 1 };
-  }
-  return { ...base, version: 1, center: [coord.longitude, coord.latitude] };
-}
-
-/**
  * Count amenities in a config (0 for null/absent). Small convenience for the
  * editor's "N amenities placed" summary copy.
  */

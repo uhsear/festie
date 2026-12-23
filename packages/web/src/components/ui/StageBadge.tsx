@@ -22,17 +22,13 @@ type StageBadgeVariant = 'chip' | 'pick' | 'default';
 interface StageBadgeProps {
   stageName: string;
   stageColor: string;
-  variant?: StageBadgeVariant;
-  /** Only meaningful for variant='chip' — inactive chips use a faded style. */
-  active?: boolean;
+  variant?: Exclude<StageBadgeVariant, 'chip'>;
   className?: string;
-  style?: React.CSSProperties;
 }
 
 // `default`/`pick` tighten to the mobile stage-pill density: the `micro` type
 // role (10px / 600 / 0.08em caps) at spacing[2]/spacing[1] padding.
-const VARIANT_CLASS: Record<StageBadgeVariant, string> = {
-  chip: 'inline-flex items-center rounded-full px-3 py-2 text-xs font-semibold cursor-pointer border-2 border-transparent transition-[color,background-color,border-color,box-shadow] duration-(--duration-med)',
+const VARIANT_CLASS: Record<Exclude<StageBadgeVariant, 'chip'>, string> = {
   // 12px, not the 10px micro role: the stage is the one fact a pick row needs, and 9-10px caps were unreadable.
   pick: 'type-micro !text-[length:var(--font-size-12)] inline-block max-w-full truncate align-middle rounded-full px-2 py-1',
   default: 'type-micro inline-block rounded-full px-2 py-1',
@@ -199,17 +195,13 @@ export default function StageBadge({
   stageName,
   stageColor,
   variant = 'default',
-  active = true,
   className,
-  style,
 }: StageBadgeProps) {
   const theme = useUIStore((state) => state.theme);
-  const baseStyle = getStageBadgeStyle(stageColor, variant, active, theme);
-  const variantClass = VARIANT_CLASS[variant];
-  const activeClass = variant === 'chip' && active ? 'border-current' : '';
+  const style = getStageBadgeStyle(stageColor, variant, true, theme);
 
   return (
-    <span className={cn(variantClass, activeClass, className)} style={{ ...baseStyle, ...style }} title={variant === 'pick' ? stageName : undefined}>
+    <span className={cn(VARIANT_CLASS[variant], className)} style={style} title={variant === 'pick' ? stageName : undefined}>
       {stageName}
     </span>
   );

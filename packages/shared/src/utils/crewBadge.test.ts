@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   crewTabBadge,
-  badgeA11yLabel,
   balanceCents,
   hasUnsettledBalance,
   openPollCount,
@@ -62,14 +61,6 @@ describe('crewTabBadge', () => {
     expect(balanceCents(12.34)).toBe(1234);
     expect(balanceCents(null)).toBe(0);
     expect(openPollIds([poll('a'), poll('b', { closed: true })])).toEqual(['a']);
-  });
-});
-
-describe('badgeA11yLabel', () => {
-  it('words count, dot and none', () => {
-    expect(badgeA11yLabel('Crew', { count: 2, dot: false })).toBe('Crew, 2 new');
-    expect(badgeA11yLabel('Crew', { count: 0, dot: true })).toBe('Crew, needs attention');
-    expect(badgeA11yLabel('Crew', { count: 0, dot: false })).toBe('Crew');
   });
 });
 

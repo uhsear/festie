@@ -40,18 +40,6 @@ describe('Badge', () => {
     expect(el.className).toContain('text-accent-amber');
   });
 
-  it('applies online variant styling', () => {
-    render(<Badge variant="online">Online</Badge>);
-    const el = screen.getByText('Online');
-    expect(el.className).toContain('bg-accent-green/20');
-  });
-
-  it('applies offline variant styling', () => {
-    render(<Badge variant="offline">Offline</Badge>);
-    const el = screen.getByText('Offline');
-    expect(el.className).toContain('bg-text-muted/20');
-  });
-
   it('applies outline variant styling', () => {
     render(<Badge variant="outline">Info</Badge>);
     const el = screen.getByText('Info');
@@ -62,12 +50,6 @@ describe('Badge', () => {
     render(<Badge className="ml-2">badge</Badge>);
     const el = screen.getByText('badge');
     expect(el.className).toContain('ml-2');
-  });
-
-  it('applies custom style prop', () => {
-    render(<Badge style={{ marginLeft: '8px' }}>styled</Badge>);
-    const el = screen.getByText('styled');
-    expect(el).toHaveStyle({ marginLeft: '8px' });
   });
 
   it('always has base layout classes', () => {

@@ -45,9 +45,3 @@ export function crewTabBadge(input: {
   const label = count > 9 ? '9+' : count > 0 ? String(count) : dot ? '' : null;
   return { count, dot, label };
 }
-
-export function badgeA11yLabel(tabLabel: string, badge: { count: number; dot: boolean }): string {
-  if (badge.count > 0) return `${tabLabel}, ${badge.count} new`;
-  if (badge.dot) return `${tabLabel}, needs attention`;
-  return tabLabel;
-}

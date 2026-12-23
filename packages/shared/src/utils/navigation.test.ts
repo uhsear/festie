@@ -3,7 +3,6 @@ import { ACCOUNT_COPY } from '../constants/accountSettings';
 import {
   APP_SECTIONS,
   CREW_TABS,
-  PHASE_ACTION_ORDER,
   parseCrewTab,
 } from './navigation';
 
@@ -34,12 +33,5 @@ describe('navigation constants', () => {
     for (const v of [undefined, '', 'nope', ['find'], 3, 'constructor']) {
       expect(parseCrewTab(v)).toBeNull();
     }
-  });
-
-  it('phase order has each action once and leads with wrap after the festival', () => {
-    for (const order of Object.values(PHASE_ACTION_ORDER)) {
-      expect([...order].sort()).toEqual(['crew', 'map', 'myPlan', 'nownext', 'wrap']);
-    }
-    expect(PHASE_ACTION_ORDER.post[0]).toBe('wrap');
   });
 });

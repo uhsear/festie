@@ -3,7 +3,6 @@ import type { CrewExpense, CrewExpenseBalance, CrewSettlement } from '../types';
 import {
   sanitizeAmountInput,
   canAddExpense,
-  isAmountInvalid,
   actualExpenses,
   plannedExpenses,
   sumExpenseAmounts,
@@ -95,19 +94,6 @@ describe('canAddExpense', () => {
   });
   it('false when no one is in the split', () => {
     expect(canAddExpense('dinner', 12, 0)).toBe(false);
-  });
-});
-
-describe('isAmountInvalid', () => {
-  it('false when nothing typed yet', () => {
-    expect(isAmountInvalid('', NaN)).toBe(false);
-  });
-  it('true when text is present but not a positive number', () => {
-    expect(isAmountInvalid('.', NaN)).toBe(true);
-    expect(isAmountInvalid('0', 0)).toBe(true);
-  });
-  it('false when text resolves to a positive number', () => {
-    expect(isAmountInvalid('12.50', 12.5)).toBe(false);
   });
 });
 

@@ -94,11 +94,10 @@ export const durationSpatial = {
 } as const;
 
 /**
- * One-shot celebration motion: the presence ring and the Wrap confetti. Both
- * play once and are longer than the UI scale on purpose. Reduce Motion skips them.
+ * One-shot celebration motion: the Wrap confetti. It plays once and is longer
+ * than the UI scale on purpose. Reduce Motion skips it.
  */
 export const durationCelebration = {
-  ring: durationSpatial.slow,
   confetti: 1200,
 } as const;
 

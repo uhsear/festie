@@ -1,4 +1,3 @@
-import type { FestivalPhase } from './festivalTime';
 import { ACCOUNT_COPY } from '../constants/accountSettings';
 import { COPY } from '../constants/copy';
 
@@ -38,10 +37,3 @@ export function parseCrewTab(raw: unknown): CrewTabKey | null {
   if (exact) return exact.key;
   return Object.hasOwn(CREW_TAB_ALIASES, raw) ? (CREW_TAB_ALIASES[raw] ?? null) : null;
 }
-
-type PhaseActionKey = 'myPlan' | 'crew' | 'map' | 'nownext' | 'wrap';
-export const PHASE_ACTION_ORDER: Record<FestivalPhase, readonly PhaseActionKey[]> = {
-  pre: ['myPlan', 'crew', 'nownext', 'map', 'wrap'],
-  live: ['map', 'crew', 'nownext', 'myPlan', 'wrap'],
-  post: ['wrap', 'crew', 'myPlan', 'nownext', 'map'],
-};

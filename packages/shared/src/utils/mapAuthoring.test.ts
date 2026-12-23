@@ -13,7 +13,6 @@ import {
   moveAmenity,
   setAmenityLabel,
   stageCoordFromTap,
-  captureCenter,
   amenityCount,
   buildZoneFeature,
   appendZone,
@@ -203,22 +202,6 @@ describe('stageCoordFromTap', () => {
   it('clears to nulls for an invalid coord', () => {
     expect(stageCoordFromTap({ latitude: 999, longitude: 0 })).toEqual({ latitude: null, longitude: null });
     expect(stageCoordFromTap(null)).toEqual({ latitude: null, longitude: null });
-  });
-});
-
-describe('captureCenter', () => {
-  it('sets the center in [lng, lat] order', () => {
-    const cfg = captureCenter(null, { latitude: 20, longitude: 10 });
-    expect(cfg.center).toEqual([10, 20]);
-    expect(cfg.version).toBe(1);
-  });
-  it('preserves existing amenities and rejects bad coords', () => {
-    const prior = appendAmenity(null, feature({ id: 'a1' }));
-    const ok = captureCenter(prior, { latitude: 1, longitude: 2 });
-    expect(ok.center).toEqual([2, 1]);
-    expect(ok.amenities?.features).toHaveLength(1);
-    const bad = captureCenter(prior, { latitude: 1000, longitude: 0 });
-    expect(bad.center).toBeUndefined();
   });
 });
 

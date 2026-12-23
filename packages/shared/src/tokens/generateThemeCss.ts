@@ -168,7 +168,6 @@ function paletteGroups(c: Palette) {
   rest.push(['--color-bg-disabled', c.bg.disabled]);
   rest.push(['--shadow-sticky', c.shadow.sticky]);
   rest.push(['--color-accent-aqua-hover', c.hover.aqua]);
-  rest.push(['--color-accent-coral-hover', c.hover.coral]);
   rest.push(['--color-accent-coral-strong-hover', c.hover.coralStrong]);
   rest.push(['--color-coral-tint-text', c.tint.coralText]);
   rest.push(['--color-coral-tint-text-hover', c.tint.coralTextHover]);
