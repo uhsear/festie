@@ -52,7 +52,7 @@ describe('ManageFestivalList', () => {
       ],
       [org()],
     );
-    expect(screen.getByText('May 1 – May 2, 2026')).toBeInTheDocument();
+    expect(screen.getByText('May 1–2, 2026')).toBeInTheDocument();
     expect(screen.getByText('Dates not set')).toBeInTheDocument();
   });
 

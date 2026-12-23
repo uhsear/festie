@@ -2,7 +2,7 @@ import { FestivalSet } from '../types/domain';
 import { createDateInLocalFrame } from './setStatus';
 
 /**
- * Format a festival date range for display, e.g. "Sep 4 – Sep 6, 2026".
+ * Format a festival date range for display, e.g. "Sep 4–6, 2026".
  * Accepts YYYY-MM-DD or ISO strings (uses the date portion, parsed as local to
  * avoid UTC off-by-one). Returns null on missing/unparseable input so callers
  * hide the row instead of rendering "Invalid Date".
@@ -41,7 +41,7 @@ export function formatFestivalDate(iso: string | null | undefined): string | nul
 
 /**
  * Human date span for a festival row. Collapses a single-day festival to one
- * date, drops the repeated year when both ends share it ("Jun 21 – 23, 2025"),
+ * date, drops what both ends share ("Jun 21–23, 2025", "Jan 30 – Feb 1, 2027"),
  * and keeps both years when they differ.
  */
 export function formatDateSpan(start: string | null | undefined, end: string | null | undefined): string | null {
@@ -49,16 +49,22 @@ export function formatDateSpan(start: string | null | undefined, end: string | n
   const b = formatFestivalDate(end);
   if (!a && !b) return null;
   if (a && b && a !== b) {
-    // Same year → "Jun 21, 2025 – Jun 23, 2025" reads as "Jun 21 – Jun 23, 2025".
     const aYear = a.slice(a.lastIndexOf(',') + 1).trim();
     const bYear = b.slice(b.lastIndexOf(',') + 1).trim();
     if (aYear && aYear === bYear) {
       const aNoYear = a.slice(0, a.lastIndexOf(',')).trim();
+      const [month, day] = aNoYear.split(' ');
+      if (day && b.startsWith(`${month} `)) return `${aNoYear}–${b.slice(`${month} `.length)}`;
       return `${aNoYear} – ${b}`;
     }
     return `${a} – ${b}`;
   }
   return a || b;
+}
+
+/** The venue of a festival location: "Tinker Field · 1610 W Church St, Orlando" gives "Tinker Field". Without a " · " it is the whole text. */
+export function festivalVenue(location: string): string {
+  return location.split(' · ')[0] || location;
 }
 
 const hourCycles = new Map<string, boolean>();
@@ -182,7 +188,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   spotify: 'Spotify',
   soundcloud: 'SoundCloud',
   instagram: 'Instagram',
-  twitter: 'X',
+  twitter: 'X (Twitter)',
   tiktok: 'TikTok',
   facebook: 'Facebook',
   website: 'Website',
