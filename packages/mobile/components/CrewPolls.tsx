@@ -355,6 +355,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   const canCreate = !!question.trim() && options.map((o) => o.trim()).filter(Boolean).length >= 2;
 
+  // CrewPlanTab hides the label under the same rule.
+  if (readOnly && status === 'loaded' && polls.length === 0) return null;
+
   return (
     <View style={styles.container}>
       {readOnly ? (

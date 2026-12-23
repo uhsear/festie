@@ -19,7 +19,7 @@ const TARGETS: Record<Exclude<HomeActionKey, 'first-pick'>, ActionTarget> = {
   crew: { icon: 'people', href: '/(tabs)/crew' },
   find: { icon: CONCEPT_IONICON.find, href: '/(tabs)/map', danger: true },
   wrap: { icon: CONCEPT_IONICON.wrap, href: '/wrap' },
-  settle: { icon: 'wallet-outline', href: '/(tabs)/crew' },
+  settle: { icon: 'wallet-outline', href: '/(tabs)/crew?tab=money' },
 };
 
 const COMPACT_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };

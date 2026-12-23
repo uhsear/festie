@@ -13,7 +13,6 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalStore, useFestivalModeStore, useUIStore } from '@festie/shared/stores';
@@ -43,12 +42,11 @@ import {
   balanceCents,
   crewFestivalChoices,
 } from '@festie/shared/utils';
-import type { Crew, CrewMember, CrewOverlap, FestivalSet } from '@festie/shared/types';
+import type { Crew, CrewMember } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import Button from '../../components/Button';
-import AppPressable from '../../components/AppPressable';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import CrewSwitcherSheet from '../../components/CrewSwitcherSheet';
@@ -128,7 +126,6 @@ function CrewScreen() {
   const crews = useCrewStore((s) => s.crews);
   const activeCrew = useCrewStore((s) => s.activeCrew);
   const crewMembers = useCrewStore((s) => s.crewMembers);
-  const crewOverlap = useCrewStore((s) => s.crewOverlap);
   const polls = useCrewStore((s) => s.polls);
   const packingItems = useCrewStore((s) => s.packingItems);
   const rideOffers = useCrewStore((s) => s.rideOffers);
@@ -147,14 +144,12 @@ function CrewScreen() {
   const forceAddByUsername = useCrewStore((s) => s.forceAddByUsername);
   const handOverAndLeave = useCrewStore((s) => s.handOverAndLeave);
   const regenerateInvite = useCrewStore((s) => s.regenerateInvite);
-  const loadOverlap = useCrewStore((s) => s.loadOverlap);
   const setError = useCrewStore((s) => s.setError);
 
   const reformCrew = useCrewStore((s) => s.reformCrew);
 
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const festivalDays = useFestivalStore((s) => s.days);
-  const sets = useFestivalStore((s) => s.sets) as FestivalSet[];
   const festivals = useFestivalStore((s) => s.festivals);
   const loadFestivals = useFestivalStore((s) => s.loadFestivals);
 
@@ -176,9 +171,6 @@ function CrewScreen() {
   const [totemBusy, setTotemBusy] = useState(false);
   const [inviteQrOpen, setInviteQrOpen] = useState(false);
   const [regenBusy, setRegenBusy] = useState(false);
-  const [overlapBusy, setOverlapBusy] = useState(false);
-  const [overlapError, setOverlapError] = useState<string | null>(null);
-  const [showOverlap, setShowOverlap] = useState(false);
   const [forceAddOpen, setForceAddOpen] = useState(false);
   const [forceAddName, setForceAddName] = useState('');
   const [forceAddBusy, setForceAddBusy] = useState(false);
@@ -221,7 +213,6 @@ function CrewScreen() {
   const [prevCrewId, setPrevCrewId] = useState(activeCrew?.id);
   if (activeCrew?.id !== prevCrewId) {
     setPrevCrewId(activeCrew?.id);
-    setShowOverlap(false);
     setForceAddOpen(false);
     setForceAddName('');
     setCrewTab(DEFAULT_CREW_TAB);
@@ -372,13 +363,6 @@ function CrewScreen() {
     return () => clearInterval(timer);
   }, [hasLoadError, offlineMode, reloadAfterError]);
 
-  // Fast set lookup by id for overlap labels.
-  const setsById = useMemo(() => {
-    const map = new Map<string, FestivalSet>();
-    for (const s of sets ?? []) map.set(s.id, s);
-    return map;
-  }, [sets]);
-
   // Owner-only totem save (rename the crew's rally marker). Opens the editor
   // seeded from the active crew, then PUTs name + emoji via the shared store.
   const openTotemEditor = (c: Crew) => {
@@ -479,12 +463,12 @@ function CrewScreen() {
         const added = res.reform?.autoAdded?.length ?? 0;
         const invited = res.reform?.invited?.length ?? 0;
         Alert.alert(
-          'Crew reformed',
+          'Your new crew is ready',
           `Started fresh for ${festivalName}. ${added} member${added === 1 ? '' : 's'} added.` +
             (invited > 0 ? ` Share the invite link with the other ${invited} to bring them across.` : ''),
         );
       } catch (err) {
-        Alert.alert("Couldn't reform crew", mapErrorToUserMessage(err, 'Try again.'));
+        Alert.alert("Couldn't start the new crew", mapErrorToUserMessage(err, 'Try again.'));
       } finally {
         setReformBusy(false);
       }
@@ -498,7 +482,7 @@ function CrewScreen() {
         // Past festivals are no reform target; the rest come in picker order.
         const options = crewFestivalChoices(festivals.filter((f) => f.id !== sourceFestivalId), null);
         if (options.length === 0) {
-          Alert.alert('No other festivals', 'There are no other festivals to reform this crew for yet.');
+          Alert.alert('No other festivals', 'There are no other festivals to take this crew to yet.');
           return;
         }
         setReformChoice({ sourceCrewId, options: options.map((f) => ({ id: f.id, label: f.name })) });
@@ -513,34 +497,6 @@ function CrewScreen() {
     },
     [festivals, loadFestivals],
   );
-
-  const handleToggleOverlap = async (crewId: string) => {
-    // The crew's lineup is not the one the Schedule tab loaded, so only the compare screen can name its sets.
-    if (activeCrew?.festivalId && activeCrew.festivalId !== currentFestival?.id) {
-      router.push('/crew-compare');
-      return;
-    }
-    if (showOverlap) {
-      setShowOverlap(false);
-      return;
-    }
-    const festivalId = activeCrew?.festivalId ?? currentFestival?.id;
-    if (!festivalId) {
-      Alert.alert('No festival selected', 'Pick a festival before comparing schedules.');
-      return;
-    }
-    setOverlapBusy(true);
-    setOverlapError(null);
-    try {
-      await loadOverlap(crewId, festivalId);
-      setShowOverlap(true);
-    } catch (e) {
-      setError(null);
-      setOverlapError(mapErrorToUserMessage(e, "Couldn't load schedule overlap"));
-    } finally {
-      setOverlapBusy(false);
-    }
-  };
 
   // What leaving, removing or deleting forgives, from the store's net balances (instant, works
   // offline). Empty when nothing is outstanding or the crew is not the one whose balances are loaded.
@@ -727,7 +683,7 @@ function CrewScreen() {
     );
   }
 
-  // Active crew: header, invite code, switcher, members + admin, overlap, actions.
+  // Active crew: header, invite code, switcher, members + admin, actions.
   const crew: Crew = activeCrew;
   const members: CrewMember[] = crewMembers.length ? crewMembers : (crew.members ?? []);
 
@@ -738,10 +694,6 @@ function CrewScreen() {
   // NBSP glues the number to its noun so the 2-line subtitle wraps before "5", never between "5" and "members".
   const countText = memberCountLabel(members.length, crew.maxMembers).replace(/(\d+) (members?)/, '$1\u00A0$2');
   const headerSubtitle = crewFestival ? `${festivalLabel(crewFestival, festivals)} · ${countText}` : countText;
-
-  const overlapEntries: CrewOverlap[] = Object.values(crewOverlap)
-    .filter((o) => o.memberCount > 0)
-    .sort((a, b) => b.memberCount - a.memberCount);
 
   // Badge counts derived from already-loaded crew data (no extra fetch):
   // open polls = polls not yet closed; unsettled = current user has a
@@ -758,7 +710,12 @@ function CrewScreen() {
   const packingDone = packingItems.length > 0 && packingLeft === 0;
   const rideCount = rideOffers.length;
 
-  // Quiet stale row; each tab renders it as the first item of its scroll body.
+  const actionError = error && error !== loadError ? error : null;
+  const hasTotem = !!(crew.totem_emoji || crew.totem_name);
+  const showMetaRow = hasTotem || lowPowerMode;
+
+  // Quiet stale row, or the freshness chip while it has something to say. Each tab renders it as the
+  // first item of its scroll body, so the sub tabs do not move when a refresh lands.
   const staleNote =
     (error && error === loadError) || (stale && !error) || sectionLoadError ? (
       <StaleRow
@@ -770,7 +727,9 @@ function CrewScreen() {
           if (sectionLoadError) reloadCrewSections();
         }}
       />
-    ) : null;
+    ) : (
+      <FreshnessChip surface="crew" onlyWhenNotable frozen={readOnly} />
+    );
 
   // Shared pull-to-refresh control (only one tab renders at a time).
   const crewRefreshControl = (
@@ -785,7 +744,7 @@ function CrewScreen() {
 
   // Solo-crew setup shows on Find only; Members keeps its own invite bar.
   const inviteCard =
-    members.length <= 1 && crew.inviteCode ? (
+    !readOnly && members.length <= 1 && crew.inviteCode ? (
       <CrewInviteCard crew={crew} handleShareInvite={handleShareInvite} setInviteQrOpen={setInviteQrOpen} />
     ) : null;
 
@@ -800,24 +759,11 @@ function CrewScreen() {
         title={crew.name}
         subtitle={headerSubtitle}
         icon="people"
-        right={
-          <AppPressable
-            testID="crew-action-switcher"
-            style={styles.switcherButton}
-            onPress={() => {
-              setSwitcherMode('list');
-              setSwitcherOpen(true);
-            }}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Your crews. Switch, create or join"
-          >
-            <Text style={styles.switcherButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              Crews
-            </Text>
-            <Ionicons name="chevron-down" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-          </AppPressable>
-        }
+        onTitlePress={() => {
+          setSwitcherMode('list');
+          setSwitcherOpen(true);
+        }}
+        titleAccessibilityLabel={`${crew.name}. Switch, create or join a crew`}
       />
 
       <CrewSwitcherSheet
@@ -828,8 +774,8 @@ function CrewScreen() {
 
       <FestivalChoiceSheet
         visible={reformChoice !== null}
-        title="Reform crew"
-        message="Choose a festival to start this crew fresh for. Members already in that festival are added automatically; share the invite link with everyone else."
+        title="Choose a festival"
+        message="This starts a new crew there. Members already in that festival are added automatically; share the invite link with everyone else."
         options={reformChoice?.options ?? []}
         onSelect={(id) => {
           const choice = reformChoice;
@@ -859,52 +805,53 @@ function CrewScreen() {
         />
       ) : null}
 
-      {/* Persistent crew chrome — one status row (totem, freshness) and
-          the crew switcher. The invite card is setup, so it scrolls inside each
-          tab body; the code strip lives in the Members header. */}
-      <View style={[styles.crewChrome, tabletInset]}>
-        {/* Mutation failures stay assertive; a failed refresh is a quiet row at the top of each tab body (matches web StaleNote). */}
-        {error && error !== loadError ? (
-          <>
-            <Text
-              style={styles.error}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="assertive"
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-            >
-              {error}
-            </Text>
-            <Button label="Dismiss" variant="secondary" size="sm" onPress={() => useCrewStore.getState().setError(null)} />
-          </>
-        ) : null}
+      {/* Persistent crew chrome — a failed action, one status row (totem, low power) and
+          the notice line. With none of them it takes no space. The invite card is setup, so it
+          scrolls inside each tab body; the code strip lives in the Members header. */}
+      {actionError || showMetaRow || notice ? (
+        <View style={[styles.crewChrome, tabletInset]}>
+          {/* Mutation failures stay assertive; a failed refresh is a quiet row at the top of each tab body (matches web StaleNote). */}
+          {actionError ? (
+            <>
+              <Text
+                style={styles.error}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+              >
+                {actionError}
+              </Text>
+              <Button label="Dismiss" variant="secondary" size="sm" onPress={() => useCrewStore.getState().setError(null)} />
+            </>
+          ) : null}
 
-        <View style={styles.crewMetaRow}>
-          {/* Crew totem (rally marker) rides in the meta row so the pinned
-              header stays one row tall. Renders only when set. */}
-          {crew.totem_emoji || crew.totem_name ? (
-            <View style={styles.totemChip} accessible accessibilityLabel={`Crew totem: ${[crew.totem_emoji, crew.totem_name].filter(Boolean).join(' ')}`}>
-              {crew.totem_emoji ? <Text style={styles.totemChipEmoji} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew.totem_emoji}</Text> : null}
-              {crew.totem_name ? (
-                <Text style={styles.totemChipName} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {crew.totem_name}
-                </Text>
+          {showMetaRow ? (
+            <View style={styles.crewMetaRow}>
+              {hasTotem ? (
+                <View style={styles.totemChip} accessible accessibilityLabel={`Crew totem: ${[crew.totem_emoji, crew.totem_name].filter(Boolean).join(' ')}`}>
+                  {crew.totem_emoji ? <Text style={styles.totemChipEmoji} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew.totem_emoji}</Text> : null}
+                  {crew.totem_name ? (
+                    <Text style={styles.totemChipName} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {crew.totem_name}
+                    </Text>
+                  ) : null}
+                </View>
               ) : null}
+              <LowPowerIndicator />
             </View>
           ) : null}
-          <FreshnessChip surface="crew" />
-          <LowPowerIndicator />
-        </View>
 
-        {notice ? (
-          <Text
-            style={styles.notice}
-            accessibilityLiveRegion="polite"
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-          >
-            {notice}
-          </Text>
-        ) : null}
-      </View>
+          {notice ? (
+            <Text
+              style={styles.notice}
+              accessibilityLiveRegion="polite"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            >
+              {notice}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* P1-2 — segmented crew tab bar (web parity). The screen's many sections
           become Members / Plan / Logistics / Money tabs instead of one long
@@ -972,18 +919,12 @@ function CrewScreen() {
           crew={crew}
           crewRefreshControl={crewRefreshControl}
           staleNote={staleNote}
-          handleToggleOverlap={handleToggleOverlap}
           isOwner={isOwner}
           readOnly={readOnly}
           openPollCount={openPolls}
-          overlapBusy={overlapBusy}
-          overlapEntries={overlapEntries}
-          overlapError={overlapError}
           packingDone={packingDone}
           packingLeft={packingLeft}
           rideCount={rideCount}
-          setsById={setsById}
-          showOverlap={showOverlap}
           tabBodyStyle={tabBodyStyle}
           tabScrollStyle={tabScrollStyle}
           user={user}

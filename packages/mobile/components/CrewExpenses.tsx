@@ -374,6 +374,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     }
   };
 
+  if (readOnly && status === 'loaded' && expenses.length === 0) {
+    return <Text style={styles.empty}>No expenses were added.</Text>;
+  }
+
   return (
     <View style={styles.container}>
       {/* The primary action leads the tab, as on web. */}
@@ -674,9 +678,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             </>
           ) : null}
         </View>
-      ) : (
+      ) : expenses.length > 0 ? (
         <Text style={styles.splitHint}>Amounts in {currency}</Text>
-      )}
+      ) : null}
 
       {expenses.length > 0 ? (
         <View style={styles.statsGrid}>
