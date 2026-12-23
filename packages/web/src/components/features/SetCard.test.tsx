@@ -320,10 +320,12 @@ describe('SetCard', () => {
       expect(screen.getByText('Maybe')).toBeInTheDocument();
     });
 
-    it('disables the priority buttons for an archived festival', () => {
+    it('shows the pick as a label without buttons for an archived festival', () => {
       readOnly.value = true;
+      mockPicks('must');
       render(<SetCard {...defaultProps} showPicks />);
-      expect(screen.getByRole('button', { name: 'Must See: Daft Punk' })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByText('Must See: Daft Punk')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Must See|Want|Maybe/ })).toBeNull();
     });
 
     it('names the priority group after the artist', () => {
