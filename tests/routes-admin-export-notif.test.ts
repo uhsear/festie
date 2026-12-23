@@ -220,7 +220,6 @@ function makeDeps(overrides: any = {}) {
         getById: mock.fn(async () => ({ id: 'user-1', username: 'admin' })),
         update: mock.fn(async () => {}),
         hardDelete: mock.fn(async (id: any) => ({ id, username: 'deleted-user', avatarKey: null })),
-        delete: mock.fn(async (id: any) => ({ id, username: 'deleted-user', avatarKey: null })),
         countActive: mock.fn(async () => 2),
         count: mock.fn(async () => 2),
         getByIds: mock.fn(async (ids: any[]) => {

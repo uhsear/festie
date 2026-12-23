@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { isoOrNull } from '../connection';
+import { CLEAR_DISCORD_SHARING } from './users';
 
 export type IdentityProvider = 'google' | 'apple' | 'discord';
 type OAuthStateKind =
@@ -159,7 +160,7 @@ export function createIdentitiesStore(pool: Pool) {
            VALUES ($1, $2, $3, $4, $5, $6, $7)
            RETURNING ${PUBLIC_COLUMNS}
          ), reset AS (
-           UPDATE users SET share_picks_discord = FALSE, share_picks_discord_at = NULL, share_picks_discord_copy_version = NULL
+           UPDATE users SET ${CLEAR_DISCORD_SHARING}
            WHERE id = $1 AND $2 = 'discord' AND (share_picks_discord OR share_picks_discord_at IS NOT NULL OR share_picks_discord_copy_version IS NOT NULL)
          )
          SELECT * FROM created`,

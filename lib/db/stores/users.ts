@@ -8,6 +8,13 @@ import { buildUpdate } from '../utils';
 /** Placeholder owner of the expenses a hard-deleted user paid (migration 116). Never a sign-in identity. */
 export const DELETED_USER_ID = 'deleted-user';
 
+/**
+ * SET list that turns Discord sharing off and clears its consent record, so no path that ends the grant leaves a
+ * stale record. users.update binds the same three columns as parameters: keep the two in step.
+ */
+export const CLEAR_DISCORD_SHARING =
+  'share_picks_discord = FALSE, share_picks_discord_at = NULL, share_picks_discord_copy_version = NULL';
+
 export default function createUsersStore(pool: Pool, utils: any) {
   const { toISOString } = utils;
 
@@ -30,10 +37,6 @@ export default function createUsersStore(pool: Pool, utils: any) {
     publicSchedule: 'public_schedule',
     sharePicksDiscord: 'share_picks_discord',
   };
-
-  // Sharing off, with its consent record cleared. Used wherever the grant ends, so none can leave a stale record.
-  const CLEAR_DISCORD_SHARING =
-    'share_picks_discord = FALSE, share_picks_discord_at = NULL, share_picks_discord_copy_version = NULL';
 
   const ALLOWED_UPDATE_KEYS = new Set([...Object.keys(COLUMN_MAP), ...Object.values(COLUMN_MAP)]);
 
@@ -183,28 +186,20 @@ export default function createUsersStore(pool: Pool, utils: any) {
       return normalizeRow(result.rows[0]);
     },
 
+    async findDeletedById(userId: string) {
+      const result = await pool.query(
+        `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 AND id <> $2 AND deleted_at > NOW() - INTERVAL '30 days'`,
+        [userId, DELETED_USER_ID],
+      );
+      return normalizeRow(result.rows[0]);
+    },
+
     // `update` filters `deleted_at IS NULL`, so it cannot clear a soft delete.
     async reactivate(userId: string) {
       if (userId === DELETED_USER_ID) return;
       await pool.query(
         'UPDATE users SET deleted_at = NULL, deleted_by = NULL, deletion_reason = NULL, updated_at = NOW() WHERE id = $1 AND id <> $2 AND deleted_at IS NOT NULL',
         [userId, DELETED_USER_ID],
-      );
-    },
-
-    async softDelete(userId: string, { deletedBy, reason }: { deletedBy?: string; reason?: string } = {}) {
-      await pool.query(
-        `UPDATE users SET deleted_at = NOW(), deleted_by = $2, deletion_reason = $3, ${CLEAR_DISCORD_SHARING} WHERE id = $1 AND deleted_at IS NULL`,
-        [userId, deletedBy || null, reason || null],
-      );
-    },
-
-    async purgeDeleted(daysOld: any) {
-      const days = Math.max(0, parseInt(daysOld, 10));
-      if (isNaN(days)) return;
-      await pool.query(
-        `DELETE FROM users WHERE deleted_at IS NOT NULL AND deleted_at < NOW() - INTERVAL '1 day' * $1`,
-        [days],
       );
     },
 
@@ -242,16 +237,6 @@ export default function createUsersStore(pool: Pool, utils: any) {
       const q = buildUpdate('users', sets, userId, { extraWhere: 'deleted_at IS NULL', returning: USER_COLUMNS });
       const result = await pool.query(q.text, q.values);
       return normalizeRow(result.rows[0]);
-    },
-
-    async delete(userId: string, { deletedBy, reason }: { deletedBy?: string; reason?: string } = {}) {
-      const user = await this.getById(userId);
-      if (!user) return null;
-      await pool.query(
-        `UPDATE users SET deleted_at = NOW(), updated_at = NOW(), deleted_by = $2, deletion_reason = $3, ${CLEAR_DISCORD_SHARING} WHERE id = $1 AND deleted_at IS NULL`,
-        [userId, deletedBy || null, reason || null],
-      );
-      return user;
     },
 
     async hardDelete(userId: string) {
@@ -370,15 +355,6 @@ export default function createUsersStore(pool: Pool, utils: any) {
         email.toLowerCase(),
       ]);
       return rows.length > 0;
-    },
-
-    /** Username of a user soft-deleted in the last 30 days, never the placeholder owner; null otherwise. */
-    async findRecentlyDeletedUsername(userId: string): Promise<string | null> {
-      const { rows } = await pool.query(
-        "SELECT username FROM users WHERE id = $1 AND id <> $2 AND deleted_at > NOW() - INTERVAL '30 days'",
-        [userId, DELETED_USER_ID],
-      );
-      return rows[0]?.username ?? null;
     },
 
     /** Hard-delete a user that just signed up. Profiles it claimed go back to unclaimed: festival_profiles.user_id is RESTRICT. */
