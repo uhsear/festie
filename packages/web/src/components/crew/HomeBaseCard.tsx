@@ -112,7 +112,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
           Meet at (optional)
           <input
             type="time"
-            className={`${inputBase} min-h-11 mt-1`}
+            className={`${inputBase} mt-1`}
             value={time}
             onChange={(e) => setTime(e.target.value)}
           />
@@ -120,7 +120,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
         <label className="block text-xs text-text-muted">
           {COPY.homeBase.planBLabel}
           <input
-            className={`${inputBase} min-h-11 mt-1`}
+            className={`${inputBase} mt-1`}
             placeholder={COPY.homeBase.planBPlaceholder}
             aria-label={COPY.homeBase.planBLabel}
             value={planB}
