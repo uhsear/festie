@@ -287,8 +287,14 @@ export const useStyles = makeStyles((t) => ({
     paddingTop: t.spacing[2],
   },
   groupByLabel: {
-    ...typeStyle('caption'),
+    ...typeStyle('caption', 600),
     color: t.colors.text.secondary,
+  },
+  groupByChips: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing[2],
   },
   listContent: {
     padding: t.spacing[4],

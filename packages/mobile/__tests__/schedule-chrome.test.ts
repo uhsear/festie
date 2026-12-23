@@ -95,12 +95,32 @@ describe('Lineup controls', () => {
 
   it('shows only the day chips and results while searching, hiding the status row without unmounting it', () => {
     expect(controls).toContain('{filtersOpen && !searchOpen && (');
-    expect(controls).toContain('<View style={searchOpen ? styles.statusHidden : styles.statusLine}>');
-    expect(controls).toContain('{ready.visible && !searchOpen ? (');
+    expect(controls).toContain(
+      '<View style={searchOpen || (panelOpen && !timeline) ? styles.statusHidden : styles.statusLine}>',
+    );
     expect(controls).toContain('{!searchOpen && days.length > 1 && zoneLabel ? (');
     expect(read('components/schedule/ScheduleCardsView.tsx')).toContain(
       "{searchQuery.trim() === '' ? <SetTimesBanner hPad={hPad} /> : null}",
     );
+  });
+
+  it('draws the Festival ready card only while search and the filters are closed, without letting the shortcuts pop in', () => {
+    expect(controls).toContain('const showReadyCard = ready.visible && !searchOpen && !filtersOpen;');
+    expect(controls).toMatch(/\{showReadyCard \? \(\s*<View [^>]*>\s*<FestivalReadyCard/);
+    expect(controls).toContain('const showPhaseActions = !ready.visible && homeActions.length > 0');
+  });
+
+  it('hides the status line for the panel the person opened, not for an active filter, which would hide the offline state', () => {
+    expect(read('app/(tabs)/index.tsx')).toContain('panelOpen={showFilters}');
+  });
+
+  it('draws Group by as tinted chips, so the view switcher keeps the only solid aqua fill', () => {
+    expect(controls).not.toContain('<SegmentedControl');
+    const chips = controls.slice(controls.indexOf('{SCHEDULE_GROUP_BYS.map('), controls.indexOf('{showDaysGoing ? ('));
+    expect(chips).toContain('on && styles.filterChipActiveTinted');
+    expect(chips).toContain('haptics.select();');
+    expect(chips).toContain('setScheduleGroupBy(g.key);');
+    expect(chips).toContain('accessibilityState={{ selected: on }}');
   });
 
   it('offers My picks only with picks, and the days row last and not after the festival', () => {

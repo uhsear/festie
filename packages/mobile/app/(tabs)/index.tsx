@@ -913,6 +913,7 @@ export default function TimelineScreen() {
       isLoading={isLoading}
       mineActive={mineActive}
       onlyMine={onlyMine}
+      panelOpen={showFilters}
       phase={phase}
       ready={ready}
       resolveStageColor={resolveStageColor}
