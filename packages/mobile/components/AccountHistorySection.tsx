@@ -17,7 +17,7 @@ import Button from './Button';
 import LoadErrorState from './LoadErrorState';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { ArtistNameButton } from './ArtistName';
+import { ArtistNameRow } from './ArtistName';
 
 interface AccountHistorySectionProps {
   /** Bumping this (from the screen's pull-to-refresh) re-fetches the history. */
@@ -108,6 +108,16 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
   const topArtists = data?.topArtists ?? [];
   const seenMost = (data?.seenMost ?? []).slice(0, 5);
 
+  const chevron = (
+    <Ionicons
+      name="chevron-forward"
+      size={t.iconSize.sm}
+      color={t.colors.text.muted}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
+
   const seenMostCard =
     seenMost.length > 0 ? (
       <View style={styles.card}>
@@ -125,12 +135,22 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
           </Text>
         </View>
         {seenMost.map((r, i) => (
-          <View key={r.artist} style={[styles.artistRow, i === seenMost.length - 1 && styles.lastRow]}>
-            <ArtistNameButton name={r.artist} textStyle={styles.artistName} numberOfLines={2} />
+          <ArtistNameRow
+            key={r.artist}
+            name={r.artist}
+            detail={`${r.festivals} festivals`}
+            style={[styles.artistRow, i === seenMost.length - 1 && styles.lastRow]}
+          >
+            <View style={styles.artistCell}>
+              <Text style={styles.artistName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {r.artist}
+              </Text>
+            </View>
             <Text style={styles.artistMeta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {r.festivals} festivals
             </Text>
-          </View>
+            {chevron}
+          </ArtistNameRow>
         ))}
       </View>
     ) : null;
@@ -253,6 +273,10 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
             <Text style={styles.cardLabel}>Your all-time top artists</Text>
           </View>
           {topArtists.map((a, i) => {
+            const facts = [
+              RATING_LABEL[a.bestRating] ?? `${a.bestRating}/5`,
+              ...(a.timesRated > 1 ? [`rated ${a.timesRated} times`] : []),
+            ];
             const rating = (
               <View style={styles.artistMetaWrap}>
                 <Ionicons
@@ -262,23 +286,28 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants"
                 />
-                <Text style={styles.artistMeta}>
-                  {RATING_LABEL[a.bestRating] ?? `${a.bestRating}/5`}
-                  {a.timesRated > 1 ? ` · rated ${a.timesRated} times` : ''}
-                </Text>
+                <Text style={styles.artistMeta}>{facts.join(' · ')}</Text>
               </View>
             );
             return (
-              <View key={a.artist} style={[styles.artistRow, i === topArtists.length - 1 && styles.lastRow]}>
+              <ArtistNameRow
+                key={a.artist}
+                name={a.artist}
+                detail={facts.join(', ')}
+                style={[styles.artistRow, i === topArtists.length - 1 && styles.lastRow]}
+              >
                 <View style={[styles.rank, i < 3 && { borderColor: medal[i] }]}>
                   <Text style={styles.rankText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{i + 1}</Text>
                 </View>
                 <View style={styles.artistCell}>
-                  <ArtistNameButton name={a.artist} textStyle={styles.artistName} numberOfLines={2} />
+                  <Text style={styles.artistName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {a.artist}
+                  </Text>
                   {largeText ? rating : null}
                 </View>
                 {largeText ? null : rating}
-              </View>
+                {chevron}
+              </ArtistNameRow>
             );
           })}
         </View>
@@ -428,6 +457,7 @@ const useStyles = makeStyles((t) => ({
     borderBottomWidth: 1,
     borderBottomColor: t.colors.border.default,
     paddingVertical: t.spacing[2],
+    minHeight: t.minTarget,
   },
   rank: {
     width: 24,

@@ -1,4 +1,5 @@
-import { Text, type AccessibilityActionEvent, type StyleProp, type TextStyle } from 'react-native';
+import type { ReactNode } from 'react';
+import { Text, type AccessibilityActionEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 // Subpath imports keep the shared barrels out of this leaf, the same as the web twin.
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { artistNameSegments, artistTargetFromName } from '@festie/shared/utils/artistSheet';
@@ -36,6 +37,26 @@ export function ArtistNameButton({ name, target, textStyle, numberOfLines, maxFo
       <Text style={textStyle} numberOfLines={numberOfLines} maxFontSizeMultiplier={maxFontSizeMultiplier}>
         {children ?? resolved.title}
       </Text>
+    </AppPressable>
+  );
+}
+
+/**
+ * A whole list row that opens one artist. The row is a single screen-reader stop, so `detail` carries what its
+ * inner texts show, and the name inside it is plain Text.
+ */
+export function ArtistNameRow({ name, detail, style, children }: { name: string; detail: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const open = useArtistSheetStore((s) => s.open);
+  const target = artistTargetFromName(name);
+  return (
+    <AppPressable
+      style={style}
+      onPress={() => open(target)}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${target.title}. ${detail}`}
+    >
+      {children}
     </AppPressable>
   );
 }

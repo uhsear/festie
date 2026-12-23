@@ -152,11 +152,19 @@ describe('the download row of the Festival ready card', () => {
 });
 
 describe('the saved map after the festival', () => {
-  it('keeps its delete control when the card hides the offer', () => {
+  it('keeps the delete control on Picks only for a signed-out person, who cannot open More', () => {
     const src = read('components/OfflineReadinessCard.tsx');
-    expect(src).toContain('if (summary.hidden) return deleteMapButton;');
+    expect(src).toContain('if (summary.hidden) return signedOut ? deleteMapButton : null;');
     expect(src).toContain('hasMap && mapReady ? (');
-    expect(src).toContain('label="Delete downloaded map" variant="ghost" size="sm" icon="trash-outline" onPress={removeMap}');
+    expect(src).toMatch(/label="Delete downloaded map"[^/]*onPress=\{removeMap\}/);
+  });
+
+  it('gives a signed-in person the delete row in More, only while a map is saved', () => {
+    const src = read('components/AccountDataSection.tsx');
+    expect(src).toContain('useOfflineDownload(festivalId)');
+    expect(src).toContain('if (!hasMap || !mapReady) return null;');
+    expect(src).toContain('onPress={removeMap}');
+    expect(src).toContain('Delete downloaded map');
   });
 });
 

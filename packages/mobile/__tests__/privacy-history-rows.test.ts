@@ -23,6 +23,15 @@ describe('festival history says each fact once', () => {
     expect(src).toContain('byFestival.length > 1 ? (');
   });
 
+  it('makes each artist row one full-size button, in both lists', () => {
+    expect(src.match(/<ArtistNameRow\b/g)).toHaveLength(2);
+    expect(src).not.toContain('ArtistNameButton');
+    expect(/\n {2}artistRow: \{([^}]*)\}/.exec(src)?.[1]).toContain('minHeight: t.minTarget');
+    const row = read('components/ArtistName.tsx').split('export function ArtistNameRow')[1]?.split('\n}\n')[0];
+    expect(row).toContain('accessibilityRole="button"');
+    expect(row).toContain('accessibilityLabel={`Open ${target.title}. ${detail}`}');
+  });
+
   it('counts ratings without calling them sets seen', () => {
     expect(src).toContain('rated ${a.timesRated} times');
     expect(src).not.toMatch(/seen \$\{|timesRated\}?×/);
