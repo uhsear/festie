@@ -132,7 +132,7 @@ describe('CrewStatus', () => {
     expect(screen.queryByText(/upstream exploded/)).not.toBeInTheDocument();
   });
 
-  it('shows the roster line when nobody has a status', async () => {
+  it('shows one plain line, without avatars or a count, when nobody has a status', async () => {
     h.members = [1, 2, 3].map((n) => ({ userId: `u${n}`, name: `User ${n}` }));
     renderStatus();
     const line = await screen.findByText('No one has shared a status yet');

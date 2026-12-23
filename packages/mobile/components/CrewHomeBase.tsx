@@ -184,7 +184,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   if (!isOwner) {
     return (
       <View
-        style={[styles.card, styles.cardSet]}
+        style={styles.card}
         accessible
         accessibilityRole="text"
         accessibilityLabel={`Home Base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}`}
@@ -196,7 +196,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
 
   return (
     <AppPressable
-      style={[styles.card, styles.cardSet]}
+      style={styles.card}
       onPress={() => setEditing(true)}
       activeOpacity={0.8}
       accessibilityRole="button"
@@ -216,10 +216,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[3],
     borderRadius: t.radii.default,
     borderWidth: 1,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  cardSet: {
     borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.bg.secondary,
   },
   cardInfo: {
     flex: 1,
