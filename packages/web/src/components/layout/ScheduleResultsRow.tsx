@@ -20,7 +20,8 @@ export default function ScheduleResultsRow() {
   const { getFilteredSets } = useFestival();
   const { target } = useViewAs();
   // Cards also lists the acts with no set yet, each as a set card, so the count includes them.
-  const entryCards = useUnscheduledCards(useAnnouncedLineup(useNow()));
+  // The stage chips stay on screen before any set exists, so a pressed one must filter.
+  const entryCards = useUnscheduledCards(useAnnouncedLineup(useNow()), { filtersNeedSets: false });
 
   const hasAnyPick = hasAnyPickOrMark(picks, marks);
   const stageActive = isStageFilterActive(activeStages, stages.length);
