@@ -58,38 +58,42 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
 
   return (
     <View style={[s.banner, { paddingTop: (padTop ? insets.top : 0) + t.spacing[2] }]}>
-      <Ionicons
-        name={error ? 'alert-circle-outline' : 'mail-unread-outline'}
-        size={iconSize.md}
-        color={error ? t.colors.text.danger : t.colors.accent.amber}
-      />
-      <Text
-        style={[s.text, error ? { color: t.colors.text.danger } : null]}
-        maxFontSizeMultiplier={MAX_FONT_SCALE}
-        accessibilityLiveRegion="polite"
-      >
-        {error || (sent ? ACCOUNT_COPY.verifyBannerSent(user.email) : ACCOUNT_COPY.verifyBannerBody(user.email))}
-      </Text>
-      <AppPressable
-        style={s.action}
-        onPress={() => void resend()}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel={error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
-        accessibilityState={{ disabled: busy }}
-      >
-        <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
+      <View style={s.message}>
+        <Ionicons
+          name={error ? 'alert-circle-outline' : 'mail-unread-outline'}
+          size={iconSize.md}
+          color={error ? t.colors.text.danger : t.colors.accent.amber}
+        />
+        <Text
+          style={[s.text, error ? { color: t.colors.text.danger } : null]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          accessibilityLiveRegion="polite"
+        >
+          {error || (sent ? ACCOUNT_COPY.verifyBannerSent(user.email) : ACCOUNT_COPY.verifyBannerBody(user.email))}
         </Text>
-      </AppPressable>
-      <AppPressable
-        style={s.action}
-        onPress={dismiss}
-        accessibilityRole="button"
-        accessibilityLabel={ACCOUNT_COPY.verifyBannerDismiss}
-      >
-        <Ionicons name="close" size={iconSize.md} color={t.colors.text.primary} />
-      </AppPressable>
+      </View>
+      <View style={s.actions}>
+        <AppPressable
+          style={s.action}
+          onPress={() => void resend()}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
+          accessibilityState={{ disabled: busy }}
+        >
+          <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
+          </Text>
+        </AppPressable>
+        <AppPressable
+          style={s.action}
+          onPress={dismiss}
+          accessibilityRole="button"
+          accessibilityLabel={ACCOUNT_COPY.verifyBannerDismiss}
+        >
+          <Ionicons name="close" size={iconSize.md} color={t.colors.text.primary} />
+        </AppPressable>
+      </View>
     </View>
   );
 }
@@ -97,6 +101,7 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
 const useStyles = makeStyles((t) => ({
   banner: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[4],
@@ -105,6 +110,20 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
     borderBottomWidth: 2,
     borderColor: t.colors.accent.amber,
+  },
+  // 200 wide holds the message in three lines. With less room, the buttons drop to a row under it.
+  message: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 200,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
+  actions: {
+    flexDirection: 'row',
+    marginLeft: 'auto',
+    gap: t.spacing[2],
   },
   text: {
     flex: 1,
