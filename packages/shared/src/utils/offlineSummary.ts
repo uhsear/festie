@@ -69,6 +69,8 @@ function agoFrom(ms: number, nowMs?: number): string {
   return timeAgo(nowMs == null ? ms : ms + (Date.now() - nowMs));
 }
 
+const DOWNLOADING_LABEL = 'Downloading for offline…';
+
 /**
  * `hasMap` false: the download saves schedule, picks and crew but no map, so an offer to
  * "download for offline" on an unmapped festival's Map screen would read as a map download.
@@ -76,7 +78,7 @@ function agoFrom(ms: number, nowMs?: number): string {
 export function offlineStatusLabel(summary: OfflineSummary, nowMs?: number, hasMap = true): string {
   const offer = hasMap ? 'Download for offline' : 'Save schedule offline';
   switch (summary.overall) {
-    case 'syncing': return 'Downloading for offline…';
+    case 'syncing': return DOWNLOADING_LABEL;
     case 'ready': {
       const ago = summary.lastSyncedAt == null ? 'just now' : agoFrom(summary.lastSyncedAt, nowMs);
       return `Available offline · synced ${ago}`;
@@ -98,4 +100,20 @@ export function offlineActionLabel(summary: OfflineSummary, offline = false): st
     case 'partial': return summary.hasError ? RETRY_LABEL : 'Download';
     default: return 'Download';
   }
+}
+
+/**
+ * What the web and mobile status chips say, and whether their button works. `blocked`: downloading needs signal.
+ * A saved pack wins over offline, because no signal is when "Available offline" matters.
+ */
+export function offlineChipState(
+  summary: OfflineSummary,
+  { offline, isDownloading, hasMap }: { offline: boolean; isDownloading: boolean; hasMap: boolean },
+): { label: string; busy: boolean; blocked: boolean } {
+  const label = offlineStatusLabel(summary, undefined, hasMap);
+  if (summary.overall === 'ready') return { label, busy: false, blocked: false };
+  if (isDownloading || summary.overall === 'syncing') return { label: DOWNLOADING_LABEL, busy: true, blocked: false };
+  if (offline) return { label: offlineActionLabel(summary, true), busy: false, blocked: true };
+  const failed = summary.overall === 'partial' && summary.hasError;
+  return { label: failed ? `${label} · ${RETRY_LABEL}` : label, busy: false, blocked: false };
 }

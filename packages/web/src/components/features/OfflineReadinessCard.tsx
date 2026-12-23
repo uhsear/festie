@@ -42,7 +42,7 @@ function StepRow({
   const isError = section.status === 'error';
 
   return (
-    <li className="flex flex-wrap items-center gap-x-3 py-2" aria-live="polite" aria-atomic="true">
+    <li className="flex flex-wrap items-center gap-x-3 py-2">
       {/* Step indicator: pending dot / active pulse / done check / error icon */}
       <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
         {isDone ? (
@@ -89,7 +89,7 @@ function StepRow({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1 text-text-danger hover:text-text-primary transition-colors focus-visible:outline-1 focus-visible:outline-accent-coral rounded"
+            className="-my-2 inline-flex min-h-11 items-center gap-1 px-2 text-text-danger hover:text-text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua rounded"
             aria-label={`${RETRY_LABEL} ${label}`}
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
@@ -146,6 +146,14 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
 
   if (summary.hidden) return null;
 
+  const announcement =
+    summary.overall === 'syncing'
+      ? 'Offline download started'
+      : summary.overall === 'ready'
+        ? 'Offline download complete'
+        : summary.hasError
+          ? 'Offline download failed'
+          : '';
   const handleDownload = () => void download();
   const mapMb = mapBytes != null ? ` The map is ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB.` : '';
   // The size is visible in the header, before the details open, so people can decide before they download.
@@ -203,6 +211,10 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
         </button>
       </div>
 
+      {/* The visible labels stay out of live regions: "synced N ago" ticks every minute and would be re-announced. */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       {mapMessage && (
         <p role="alert" className="pb-2 text-xs text-text-danger">
           {mapMessage}
@@ -236,7 +248,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
             <button
               type="button"
               onClick={() => void removeMap()}
-              className="mt-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-1 focus-visible:outline-accent-aqua rounded"
+              className="mt-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua rounded"
             >
               Delete downloaded map
             </button>

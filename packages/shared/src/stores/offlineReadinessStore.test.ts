@@ -194,6 +194,53 @@ describe('offlineReadinessStore', () => {
       expect(r.crew.status).toBe('ready');
     });
   });
+  describe('rehydrate after a reload', () => {
+    const rehydrate = async (state: unknown) => {
+      localStorage.setItem('festie-offline-readiness', JSON.stringify({ state, version: 0 }));
+      await useOfflineReadinessStore.persist.rehydrate();
+      return useOfflineReadinessStore.getState();
+    };
+    const idle = { status: 'idle', syncedAt: null };
+
+    it('settles a section stored mid-download: ready when it was saved before, otherwise idle', async () => {
+      const failed = { status: 'error', syncedAt: null };
+      const store = await rehydrate({
+        byFestival: {
+          'fest-1': {
+            schedule: { status: 'syncing', syncedAt: 1000 },
+            picks: { status: 'ready', syncedAt: 2000 },
+            crew: idle,
+            weather: { status: 'syncing', syncedAt: null },
+            art: failed,
+          },
+        },
+      });
+      expect(store.getReadiness('fest-1')).toEqual({
+        schedule: { status: 'ready', syncedAt: 1000 },
+        picks: { status: 'ready', syncedAt: 2000 },
+        crew: idle,
+        weather: idle,
+        art: failed,
+      });
+    });
+
+    it('fills in missing sections and festivals', async () => {
+      const store = await rehydrate({ byFestival: { 'fest-1': { schedule: { status: 'ready', syncedAt: 5 } }, 'fest-2': null } });
+      expect(store.getReadiness('fest-1')).toEqual({
+        schedule: { status: 'ready', syncedAt: 5 }, picks: idle, crew: idle, weather: idle, art: idle,
+      });
+      expect(store.getReadiness('fest-2').weather).toEqual(idle);
+    });
+
+    it('keeps the live map when nothing usable is stored', async () => {
+      await useOfflineReadinessStore.getState().downloadForOffline('fest-1', undefined, mockDeps());
+      const live = useOfflineReadinessStore.getState().byFestival;
+      expect((await rehydrate({})).byFestival).toBe(live);
+      localStorage.removeItem('festie-offline-readiness');
+      await useOfflineReadinessStore.persist.rehydrate();
+      expect(useOfflineReadinessStore.getState().byFestival).toBe(live);
+    });
+  });
   describe('guest download', () => {
     it('does not call the authenticated profiles load for a guest, and the picks step is ready', async () => {
       const loadProfiles = vi.fn().mockRejectedValue(new Error('Please log in'));

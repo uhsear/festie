@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { buildOfflineSteps, offlineChipState, summarizeOffline } from '@festie/shared/utils';
 
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -15,9 +16,14 @@ describe('design sweep r6: overlays and sync controls', () => {
 
   it('blocks the offline chip while offline, as web does', () => {
     const src = read('components/OfflineStatusChip.tsx');
-    expect(src).toContain('offlineActionLabel(summary, true)');
-    expect(src).toContain('disabled={isDownloading || offlineBlocked}');
+    expect(src).toContain('offlineChipState(summary, { offline: offlineMode, isDownloading, hasMap })');
+    expect(src).toContain('disabled={busy || blocked}');
     expect(src).not.toContain('TouchableOpacity');
+    // The rule itself; offline-chip-no-map.test.ts checks what the chip then shows.
+    const unsaved = summarizeOffline(buildOfflineSteps(undefined, { hasCrew: true, map: null }), 'live');
+    const state = (isDownloading: boolean) => offlineChipState(unsaved, { offline: true, isDownloading, hasMap: true });
+    expect(state(false)).toEqual({ label: 'Connect to download', busy: false, blocked: true });
+    expect(state(true)).toMatchObject({ busy: true, blocked: false });
   });
 
   it('blocks Dismiss all while a retry runs and does not re-queue a dismissed row', () => {

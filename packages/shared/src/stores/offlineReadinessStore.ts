@@ -253,6 +253,16 @@ const store: StateCreator<OfflineReadinessStore> = (set, get) => {
   };
 };
 
+/** No download survives a reload, so a section stored as syncing is ready if it was saved before, otherwise idle. */
+function settleStored(stored: Partial<FestivalReadiness> | null): FestivalReadiness {
+  const settled = { ...emptyReadiness(), ...stored };
+  for (const sec of SECTIONS) {
+    const { status, syncedAt } = settled[sec];
+    if (status === 'syncing') settled[sec] = { status: syncedAt == null ? 'idle' : 'ready', syncedAt };
+  }
+  return settled;
+}
+
 export const useOfflineReadinessStore = create<OfflineReadinessStore>()(
   persist(store, {
     name: 'festie-offline-readiness',
@@ -261,6 +271,14 @@ export const useOfflineReadinessStore = create<OfflineReadinessStore>()(
     // can render "Ready · synced N ago" with N advancing from the device clock.
     // `downloadingFestivalId` is transient (a download never survives a reload).
     partialize: (state) => ({ byFestival: state.byFestival }),
+    merge: (persisted, current) => {
+      const saved = (persisted as Partial<OfflineReadinessState> | undefined)?.byFestival;
+      if (!saved) return current;
+      return {
+        ...current,
+        byFestival: Object.fromEntries(Object.entries(saved).map(([id, r]) => [id, settleStored(r)])),
+      };
+    },
   }),
 );
 

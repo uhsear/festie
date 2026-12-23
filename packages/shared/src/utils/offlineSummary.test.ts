@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildOfflineSteps, summarizeOffline, offlineStatusLabel, offlineActionLabel } from './offlineSummary';
+import { buildOfflineSteps, summarizeOffline, offlineChipState, offlineStatusLabel, offlineActionLabel } from './offlineSummary';
 import type { FestivalReadiness, SectionReadiness } from '../stores/offlineReadinessStore';
 
 const r = (status: SectionReadiness['status'], syncedAt: number | null = status === 'ready' ? 1000 : null): SectionReadiness => ({ status, syncedAt });
@@ -74,5 +74,37 @@ describe('summarizeOffline', () => {
   it('post hides only when nothing saved', () => {
     expect(summarizeOffline(steps(undefined), 'post').hidden).toBe(true);
     expect(summarizeOffline(steps({ ...all('idle'), picks: r('ready') }), 'post').hidden).toBe(false);
+  });
+});
+
+describe('offlineChipState', () => {
+  const chip = (rd: FestivalReadiness, opts: Partial<Parameters<typeof offlineChipState>[1]> = {}) =>
+    offlineChipState(summarizeOffline(buildOfflineSteps(rd, { hasCrew: true, map: null }), 'live'), {
+      offline: false, isDownloading: false, hasMap: true, ...opts,
+    });
+  const some = { ...all('idle'), schedule: r('ready') };
+  const failed = { ...some, art: r('error') };
+
+  it('a saved pack stays available while offline', () => {
+    const state = chip(all('ready'), { offline: true });
+    expect(state).toMatchObject({ busy: false, blocked: false });
+    expect(state.label).toMatch(/^Available offline · synced /);
+  });
+  it('an unsaved or failed pack is blocked while offline', () => {
+    const blocked = { label: 'Connect to download', busy: false, blocked: true };
+    expect(chip(some, { offline: true })).toEqual(blocked);
+    expect(chip(failed, { offline: true })).toEqual(blocked);
+  });
+  it('a failed step offers a retry online', () => {
+    expect(chip(failed)).toEqual({ label: 'Offline download incomplete · Try again', busy: false, blocked: false });
+  });
+  it('a running download stays busy when the signal drops', () => {
+    const busy = { label: 'Downloading for offline…', busy: true, blocked: false };
+    expect(chip({ ...some, art: r('syncing') }, { offline: true })).toEqual(busy);
+    expect(chip(some, { offline: true, isDownloading: true })).toEqual(busy);
+  });
+  it('words the offer by whether the festival has a map', () => {
+    expect(chip(some)).toEqual({ label: 'Download for offline · 1 of 5 saved', busy: false, blocked: false });
+    expect(chip(all('idle'), { hasMap: false }).label).toBe('Save schedule offline');
   });
 });

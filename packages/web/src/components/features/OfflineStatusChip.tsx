@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { Check, Download } from 'lucide-react';
+import { AlertCircle, Check, Download } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
-import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import {
   festivalPhase,
-  offlineActionLabel,
+  offlineChipState,
   offlineReminderAt,
   offlineReminderText,
-  offlineStatusLabel,
   resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
@@ -41,29 +39,21 @@ function Chip({
 
   if (summary.hidden) return null;
 
+  const { label, busy, blocked } = offlineChipState(summary, { offline: offlineMode, isDownloading, hasMap });
+
   if (summary.overall === 'ready') {
     return (
       <div className={cn('flex items-center text-xs tabular-nums', className)}>
         {/* Not a live region: "synced N ago" ticks every minute and would be re-announced. */}
         <span className={cn(PILL, 'min-h-8')}>
           <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
-          {offlineStatusLabel(summary)}
+          {label}
         </span>
       </div>
     );
   }
 
-  const label =
-    summary.overall === 'partial' && summary.hasError
-      ? `Offline download incomplete · ${RETRY_LABEL}`
-      : summary.overall === 'partial'
-        ? offlineStatusLabel(summary, undefined, hasMap)
-        : isDownloading || summary.overall === 'syncing'
-          ? 'Downloading for offline…'
-          : offlineStatusLabel(summary, undefined, hasMap);
-  const busy = isDownloading || summary.overall === 'syncing';
-  // Downloading needs signal: offline, say so and disable instead of failing every step.
-  const offlineBlocked = offlineMode && !busy;
+  const failed = summary.overall === 'partial' && summary.hasError;
 
   // The web side of the day-before reminder: from 18:00 festival time on the
   // eve of day 1 until the pack is ready or the festival is over.
@@ -77,7 +67,7 @@ function Chip({
     <button
       type="button"
       onClick={() => void download()}
-      disabled={busy || offlineBlocked}
+      disabled={busy || blocked}
       aria-busy={busy || undefined}
       className={cn(
         PILL,
@@ -85,8 +75,12 @@ function Chip({
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
       )}
     >
-      <Download className="w-4 h-4" aria-hidden="true" />
-      {offlineBlocked ? offlineActionLabel(summary, true) : label}
+      {failed ? (
+        <AlertCircle className="w-4 h-4 text-text-danger" aria-hidden="true" />
+      ) : (
+        <Download className="w-4 h-4" aria-hidden="true" />
+      )}
+      {label}
     </button>
   );
 

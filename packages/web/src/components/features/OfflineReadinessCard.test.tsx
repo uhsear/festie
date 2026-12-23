@@ -157,11 +157,40 @@ describe('OfflineReadinessCard', () => {
     expect(h.removeMap).toHaveBeenCalledTimes(1);
   });
 
+  it('announces the overall state once, from a region mounted before the download starts', () => {
+    const { rerender } = render(<OfflineReadinessCard festivalId="fest-1" />);
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    const say = (sections: Parameters<typeof setState>[0]) => {
+      setState(sections);
+      rerender(<OfflineReadinessCard festivalId="fest-1" className={JSON.stringify(sections)} />);
+      expect(screen.getByRole('status')).toBe(status);
+      return status.textContent;
+    };
+    expect(say({ schedule: { status: 'syncing', syncedAt: null } })).toBe('Offline download started');
+    expect(say({ schedule: ready, weather: { status: 'error', syncedAt: null } })).toBe('Offline download failed');
+    expect(say({ schedule: ready })).toBe('');
+    expect(say({ schedule: ready, picks: ready, crew: ready, weather: ready, art: ready })).toBe('Offline download complete');
+  });
+
   describe('hidden tab', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => {
       vi.restoreAllMocks();
       vi.useRealTimers();
+    });
+
+    it('changes no live region text as the saved ages advance', () => {
+      const saved: Sec = { status: 'ready', syncedAt: Date.now() };
+      setState({ schedule: saved, picks: saved, crew: saved, weather: saved, art: saved });
+      const { container } = render(<OfflineReadinessCard festivalId="fest-1" />);
+      open();
+      const live = () => [...container.querySelectorAll('[aria-live], [role=status], [role=alert]')].map((el) => el.textContent);
+      const before = live();
+      expect(before.length).toBeGreaterThan(0);
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(screen.getAllByText('synced 1m ago')).toHaveLength(5);
+      expect(live()).toEqual(before);
     });
 
     it('skips the tick while hidden and shows the right age as soon as the tab is visible', () => {

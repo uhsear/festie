@@ -211,9 +211,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
         disabled={isDownloading || offlineMode}
         loading={isDownloading}
         loadingLabel={offlineActionLabel(summary, offlineMode)}
-        accessibilityLabel={
-          offlineMode ? 'Connect to download' : summary.hasDownloaded ? 'Update offline cache' : 'Download for offline'
-        }
+        accessibilityLabel={offlineActionLabel(summary, offlineMode)}
         style={styles.buttonRow}
       />
 
@@ -306,13 +304,13 @@ const useCardStyles = makeStyles((t) => ({
   },
   detail: {
     ...typeStyle('caption'),
-    color: t.colors.accent.coral,
+    color: t.colors.text.danger,
     paddingBottom: t.spacing[2],
   },
   notice: {
     ...typeStyle('caption'),
     marginTop: t.spacing[3],
-    color: t.colors.accent.coral,
+    color: t.colors.text.danger,
   },
   siteplanNote: {
     ...typeStyle('caption'),
@@ -386,6 +384,6 @@ const useRowStyles = makeStyles((t) => ({
   },
   retryText: {
     ...typeStyle('caption', 600),
-    color: t.colors.accent.coral,
+    color: t.colors.text.danger,
   },
 }));
