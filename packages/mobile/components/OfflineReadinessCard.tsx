@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -9,7 +9,7 @@ import type { SectionReadiness } from '@festie/shared/stores';
 import { timeAgo, offlineCardTitle, offlineActionLabel } from '@festie/shared/utils';
 import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { shouldPulse } from '../lib/ambientMotion';
@@ -17,6 +17,8 @@ import { useOfflineDownload } from '../hooks/useOfflineDownload';
 
 interface Props {
   festivalId: string;
+  /** Spacing from the screen, applied only when something is drawn. */
+  style?: StyleProp<ViewStyle>;
 }
 
 // R18: Animated aqua dot for the active/syncing state.
@@ -144,10 +146,10 @@ function StepRow({
  * the action button on its own row below it; the chevron reveals the description and the per-step list
  * (schedule / picks / crew / weather / art, plus "Offline map" for festivals
  * with an archive). State comes from `useOfflineDownload`, which also drives
- * the status chips. Once the festival is over or archived, only the control that
- * deletes a saved map remains.
+ * the status chips. Once the festival is over or archived, the card is gone:
+ * a signed-in person deletes a saved map from the More tab.
  */
-export default function OfflineReadinessCard({ festivalId }: Props) {
+export default function OfflineReadinessCard({ festivalId, style }: Props) {
   const t = useTokens();
   const styles = useCardStyles();
   const {
@@ -163,6 +165,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
     removeMap,
   } = useOfflineDownload(festivalId);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const signedOut = useAuthStore((s) => !s.user);
   const [expanded, setExpanded] = useState(false);
 
   // 30s tick so "saved N ago" keeps advancing from the device clock.
@@ -172,13 +175,20 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
     return () => clearInterval(id);
   }, []);
 
-  // The only control in the app that deletes a saved map, so it outlives the offer.
   const deleteMapButton =
     hasMap && mapReady ? (
-      <Button label="Delete downloaded map" variant="ghost" size="sm" icon="trash-outline" onPress={removeMap} />
+      <Button
+        label="Delete downloaded map"
+        variant="ghost"
+        size="sm"
+        icon="trash-outline"
+        onPress={removeMap}
+        style={summary.hidden ? style : undefined}
+      />
     ) : null;
 
-  if (summary.hidden) return deleteMapButton;
+  // A signed-out person cannot open the More tab, so for them the delete control outlives the offer here.
+  if (summary.hidden) return signedOut ? deleteMapButton : null;
 
   // The size is visible in the header, before the details open, so people can decide before they download.
   const sizeNote = hasMap && !mapReady && mapBytes != null ? ` (map ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB)` : '';
@@ -195,7 +205,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
     );
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, style]}>
       <View style={styles.header}>
         <View style={styles.statusIcon}>{icon}</View>
         <Text style={styles.statusText} numberOfLines={2}>

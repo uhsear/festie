@@ -781,11 +781,7 @@ function PicksScreen() {
     <View style={styles.footer}>
       <CrewSuggestionStrip />
       {noPicks ? null : <MarkedNoSet />}
-      {currentFestival && (
-        <View style={styles.offlineCard}>
-          <OfflineReadinessCard festivalId={currentFestival.id} />
-        </View>
-      )}
+      {currentFestival && <OfflineReadinessCard festivalId={currentFestival.id} style={styles.offlineCard} />}
       {bulkPanel}
       {listenSection}
     </View>
