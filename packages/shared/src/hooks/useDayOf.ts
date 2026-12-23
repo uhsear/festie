@@ -63,8 +63,14 @@ export interface CrewDayOf {
  * refreshes statuses and meeting points for it. Offline, the persisted
  * crewStore copy keeps rendering. A crew of another festival is never shown: the
  * result has no crew, so the Now surface offers to start one for this festival.
+ * `openFestivalCrew: false` only reads, for a part of a screen that shows whichever crew is open.
  */
-export function useCrewDayOf(nowMs: number, days: ReadonlyArray<FestivalDay>, timeZone?: string): CrewDayOf {
+export function useCrewDayOf(
+  nowMs: number,
+  days: ReadonlyArray<FestivalDay>,
+  timeZone?: string,
+  openFestivalCrew = true,
+): CrewDayOf {
   const user = useAuthStore((s) => s.user);
   const crews = useCrewStore((s) => s.crews);
   const crew = useCurrentFestivalCrew();
@@ -107,10 +113,10 @@ export function useCrewDayOf(nowMs: number, days: ReadonlyArray<FestivalDay>, ti
       return;
     }
     // A pending select of another crew (a join landing) clears activeCrew; do not override it with this one.
-    if (!user || !festivalCrewId || crewLoading || autoSelectedId.current === festivalCrewId) return;
+    if (!openFestivalCrew || !user || !festivalCrewId || crewLoading || autoSelectedId.current === festivalCrewId) return;
     autoSelectedId.current = festivalCrewId;
     useCrewStore.getState().selectCrew(festivalCrewId).catch(() => {});
-  }, [user, crew, festivalCrewId, crewLoading]);
+  }, [openFestivalCrew, user, crew, festivalCrewId, crewLoading]);
 
   const crewId = user ? crew?.id : undefined;
   useEffect(() => {
@@ -197,6 +203,7 @@ export async function refreshDayOf(
 /**
  * The crew hub's face row: each crewmate with their stage and a walk or last-seen caption.
  * Empty once the festival is over or archived, unless someone still shares a live location or has an SOS.
+ * It never opens a crew: that would replace a crew of another festival the user just chose.
  */
 export function useCrewFaces(
   nowMs: number,
@@ -204,7 +211,7 @@ export function useCrewFaces(
   viewer: SelectCrewFacesInput['viewer'],
   timeZone?: string,
 ): CrewFace[] {
-  const { whereabouts } = useCrewDayOf(nowMs, days, timeZone);
+  const { whereabouts } = useCrewDayOf(nowMs, days, timeZone, false);
   const peers = useLiveLocationStore((s) => s.peers);
   const stages = useFestivalStore((s) => s.stages);
   const festival = useFestivalStore((s) => s.currentFestival);

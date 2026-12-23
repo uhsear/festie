@@ -22,6 +22,7 @@ import {
   withoutInFlight,
 } from '../utils/inFlightRows';
 import { crewCopy, utcDay } from '../utils/crewManage';
+import { defaultCrewId } from '../utils/crewPlan';
 import { useAuthStore } from './authStore';
 import { useFestivalDataStore } from './festivalDataStore';
 import { useLiveLocationStore } from './liveLocationStore';
@@ -343,6 +344,15 @@ function patchCrew(state: CrewState, crewId: string, patch: Partial<Crew>): Pick
 }
 
 let _lastSelectCrewId: string | null = null;
+/** The crew a select is fetching now; `activeCrew` can be null until it lands. */
+let _pendingSelectId: string | null = null;
+/** The crew the user chose over the one the app opens by itself, and the festival that was selected then. */
+let _pick: { crewId: string; festivalId: string | null } | null = null;
+
+function notePick(crewId: string): void {
+  const festivalId = useFestivalDataStore.getState().currentFestivalId;
+  _pick = crewId === defaultCrewId(useCrewStore.getState().crews, festivalId) ? null : { crewId, festivalId };
+}
 
 /** False when another crew is open or opening: a load or a late answer for this one must not touch that crew's data. */
 function isOpenCrew(crewId: string): boolean {
@@ -434,12 +444,13 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     set({ crewLoading: true, error: null, loadError: null });
     try {
       const crews = await api.get<Crew[]>('/crews');
-      set({ crews, crewLoading: false });
+      // A select in flight still owns crewLoading: clearing it would let an auto-select replace that crew.
+      set({ crews, crewLoading: _pendingSelectId !== null });
       selectCrewFestivalIfNone(crews, get().activeCrew);
       followFestivalCrew();
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load crews');
-      set({ error: message, loadError: message, crewLoading: false });
+      set({ error: message, loadError: message, crewLoading: _pendingSelectId !== null });
       throw err;
     }
   },
@@ -447,6 +458,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   selectCrew: async (crewId: string) => {
     const previousId = _lastSelectCrewId;
     _lastSelectCrewId = crewId;
+    _pendingSelectId = crewId;
+    // A refetch of the open crew is not a pick: the crew may only be restored from storage.
+    if (get().activeCrew?.id !== crewId) notePick(crewId);
     set((state) => {
       const sameActiveCrew = state.activeCrew?.id === crewId;
       // `_cachedCrewId` names the last crew that finished opening. A crew picked since then may
@@ -494,6 +508,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const message = mapErrorToUserMessage(err, 'Failed to load crew');
       set({ error: message, loadError: message, crewLoading: false });
       throw err;
+    } finally {
+      if (_pendingSelectId === crewId) _pendingSelectId = null;
     }
   },
 
@@ -523,6 +539,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const crew = await api.post<Crew>('/crews', request);
       _lastSelectCrewId = crew.id;
+      notePick(crew.id);
       set((state) => ({
         ...emptyCrewData(),
         crewOverlap: state.crewOverlap,
@@ -695,6 +712,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const crew = await api.post<ReformCrewResponse>(`/crews/${sourceCrewId}/reform`, { targetFestivalId });
       _lastSelectCrewId = crew.id;
+      notePick(crew.id);
       set((state) => ({
         // The server can return the crew that is already open; its data stays.
         ...(state.activeCrew?.id === crew.id ? {} : { ...emptyCrewData(), crewOverlap: state.crewOverlap }),
@@ -2189,15 +2207,19 @@ export const useCrewStore = create<CrewStore>()(
  * wrong festival. Opens the user's crew of the selected festival when the open one
  * belongs to another. With no crew for that festival it leaves the open crew alone: the
  * crew screens then show it, and festival-scoped views read `crewForFestival` instead.
- * An explicit pick of another festival's crew survives until the festival changes or the
- * crew list reloads. `useLiveLocationCrewSync` calls this whenever the festival changes.
+ * A pick of another festival's crew survives until the festival changes or the user is no
+ * longer in that crew; a crew restored from storage is not a pick. `useLiveLocationCrewSync`
+ * calls this whenever the festival changes, and `loadCrews` after each load.
  */
 export function followFestivalCrew(): void {
   if (!useAuthStore.getState().user) return;
   const festivalId = useFestivalDataStore.getState().currentFestivalId;
   if (!festivalId) return;
+  if (_pick?.festivalId !== festivalId) _pick = null;
   const { crews, activeCrew, crewLoading, selectCrew } = useCrewStore.getState();
   if (activeCrew?.festivalId === festivalId) return;
+  const openId = activeCrew?.id ?? _pendingSelectId;
+  if (_pick &&_pick.crewId === openId && crews.some((c) => c.id === openId)) return;
   const match = crews.find((c) => !c._optimistic && c.festivalId === festivalId);
   if (!match || match.id === activeCrew?.id) return;
   // A select of this crew is already fetching it; activeCrew is null until it lands.

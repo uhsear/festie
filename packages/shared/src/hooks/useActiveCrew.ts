@@ -131,7 +131,7 @@ export function useActiveCrew(): {
 
   const retry = useCallback(() => {
     const store = useCrewStore.getState();
-    const openId = defaultCrewId(store.crews, useFestivalStore.getState().currentFestivalId);
+    const openId = store.activeCrew?.id ?? defaultCrewId(store.crews, useFestivalStore.getState().currentFestivalId);
     if (openId) fetchCrew(openId);
     else track(store.loadCrews());
   }, [track, fetchCrew]);
@@ -180,8 +180,10 @@ export function useCurrentFestivalCrew(): Crew | null {
  * mix two crews. `status` is `none` when no crew fits the selected festival, and
  * `otherFestivalName` then names the active crew's festival. The screen never switches
  * the festival to fit a crew: the festival picker owns that choice.
+ * Pass `focused: false` while a tab stays mounted out of sight, or it replaces the crew the
+ * user chose on another tab.
  */
-export function useFestivalCrew(): {
+export function useFestivalCrew(focused = true): {
   status: CrewScreenStatus;
   crew: Crew | null;
   festivalName: string | null;
@@ -195,17 +197,23 @@ export function useFestivalCrew(): {
   const match = crewForFestival(crews, activeCrew, currentFestival);
   const matchId = match?.id;
   const activeId = activeCrew?.id;
+  const crewLoading = useCrewStore((s) => s.crewLoading);
 
   const requested = useRef<string | null>(null);
   useEffect(() => {
-    if (!matchId || matchId === activeId || requested.current === matchId) return;
-    if (useCrewStore.getState().crewLoading) return;
+    if (!focused || matchId === activeId) {
+      requested.current = null;
+      return;
+    }
+    if (!matchId || requested.current === matchId) return;
+    // The store value too: useActiveCrew's effects run first and can start a select in this same pass.
+    if (crewLoading || useCrewStore.getState().crewLoading) return;
     requested.current = matchId;
     useCrewStore
       .getState()
       .selectCrew(matchId)
       .catch((err) => console.warn('could not switch to the crew for this festival', err));
-  }, [matchId, activeId]);
+  }, [focused, matchId, activeId, crewLoading]);
 
   const open = !!match && match.id === activeId;
   let fitted = status;
@@ -221,7 +229,7 @@ export function useFestivalCrew(): {
 }
 
 /** The crew the map shows layers for, and the other festival's name when none fits. */
-export function useMapCrew(): { crew: Crew | null; otherFestivalName: string | null } {
-  const { crew, otherFestivalName } = useFestivalCrew();
+export function useMapCrew(focused = true): { crew: Crew | null; otherFestivalName: string | null } {
+  const { crew, otherFestivalName } = useFestivalCrew(focused);
   return { crew, otherFestivalName };
 }
