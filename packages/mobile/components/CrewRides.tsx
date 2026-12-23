@@ -118,6 +118,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   const [createBusy, setCreateBusy] = useState(false);
 
   const seatsRef = useRef<TextInputInstance>(null);
+  const departFromRef = useRef<TextInputInstance>(null);
   const atRef = useRef<TextInputInstance>(null);
   const noteRef = useRef<TextInputInstance>(null);
 
@@ -275,10 +276,14 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             onChangeText={(text) => setSeats(text.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
             maxLength={2}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => departFromRef.current?.focus()}
             accessibilityLabel="Open seats"
           />
           <Text style={styles.fieldLabel}>Leaving from</Text>
           <TextField
+            inputRef={departFromRef}
             style={styles.inputFlush}
             placeholder={crewFormCopy.ride.departFromPlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
