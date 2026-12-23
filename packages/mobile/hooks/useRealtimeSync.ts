@@ -11,7 +11,6 @@ import { API_ORIGIN } from '../lib/apiOrigin';
 import type { Socket } from '@festie/shared/services';
 import {
   useAuthStore,
-  useUIStore,
   useFestivalDataStore,
   useCrewStore,
   useLiveLocationStore,
@@ -26,10 +25,6 @@ import { createStoreSink } from '@festie/shared';
 import { setLiveSocket, useLiveSocket } from '../lib/liveSocket';
 import { isActivityFeedMounted } from '../lib/activityFeedMounted';
 
-export interface UseRealtimeSyncReturn {
-  connected: boolean;
-}
-
 /**
  * Mobile real-time sync hook. Mirrors the web `useRealtimeSync` behavior but
  * adds React Native AppState lifecycle management:
@@ -40,17 +35,16 @@ export interface UseRealtimeSyncReturn {
  *
  * Socket events flow into the shared Zustand stores (festivalDataStore,
  * crewStore, uiStore) so the rest of the app reacts automatically.
- * festival:updated reloads only when its id is the current festival. Presence
- * fills uiStore but is not returned, so the tab layout does not re-render on it.
+ * festival:updated reloads only when its id is the current festival. Presence and
+ * the connected flag fill uiStore and are not read here, so the tab layout does
+ * not re-render on them.
  */
-export function useRealtimeSync(): UseRealtimeSyncReturn {
+export function useRealtimeSync(): void {
   const socketRef = useRef<Socket | null>(null);
   const appStateRef = useRef<AppStateStatus>(AppState.currentState as AppStateStatus);
 
   const userToken = useAuthStore((s) => s.userToken);
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
-  const connected = useUIStore((s) => s.connected);
-  const setConnected = useUIStore((s) => s.setConnected);
 
   // ── Crew sub-feature + Live Location/SOS realtime ────────────────────────
   // Delegate crew:* / location:* / sos:* socket routing to the shared hook (the
@@ -98,12 +92,6 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
 
     // Don't connect without auth or a selected festival.
     if (!userToken || !currentFestivalId) {
-      // Tear down any existing socket from a previous render.
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-        socketRef.current = null;
-        setConnected(false);
-      }
       setLiveSocket(null);
       return;
     }
@@ -174,7 +162,5 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
       socketRef.current = null;
       setLiveSocket(null);
     };
-  }, [userToken, currentFestivalId, setConnected, backfill]);
-
-  return { connected };
+  }, [userToken, currentFestivalId, backfill]);
 }

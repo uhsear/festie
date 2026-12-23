@@ -16,13 +16,11 @@ const h = vi.hoisted(() => {
     selectCrew: vi.fn(),
     applyStatusUpdate: vi.fn(),
   };
-  const ui = { connected: false, setConnected: vi.fn(), setOnlineUsers: vi.fn() };
   const live = { sharingCrewId: null as string | null, setActiveCrew: vi.fn(), stopSharing: vi.fn() };
   return {
     auth,
     festival,
     crew,
-    ui,
     live,
     effects: [] as (() => void | (() => void))[],
     deps: [] as unknown[][],
@@ -90,7 +88,6 @@ vi.mock('@festie/shared/stores', () => {
     useAuthStore: store(h.auth),
     useFestivalDataStore: store(h.festival),
     useCrewStore: store(h.crew),
-    useUIStore: store(h.ui),
     useLiveLocationStore: store(h.live),
   };
 });
@@ -116,10 +113,9 @@ let socket: FakeSocket;
 
 /** Renders the hook and returns the teardown that React would run on unmount. */
 function mount(): () => void {
-  const render: () => { connected: boolean } = useRealtimeSync;
+  const render: () => void = useRealtimeSync;
   h.effects.length = 0;
-  const result = render();
-  expect(result).toEqual({ connected: h.ui.connected });
+  render();
   const cleanup = h.effects[0]!();
   return typeof cleanup === 'function' ? cleanup : () => {};
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildOfflineSteps, summarizeOffline, offlineChipState, offlineStatusLabel, offlineActionLabel } from './offlineSummary';
+import { buildOfflineSteps, summarizeOffline, offlineChipState, offlineStatusLabel, offlineCardTitle, offlineActionLabel } from './offlineSummary';
 import type { FestivalReadiness, SectionReadiness } from '../stores/offlineReadinessStore';
 
 const r = (status: SectionReadiness['status'], syncedAt: number | null = status === 'ready' ? 1000 : null): SectionReadiness => ({ status, syncedAt });
@@ -26,7 +26,7 @@ describe('summarizeOffline', () => {
     const s = summarizeOffline(steps(all('ready')), 'live');
     expect(s.overall).toBe('ready');
     expect(offlineActionLabel(s)).toBe('Update');
-    expect(offlineStatusLabel(s, 1000)).toContain('Available offline · synced');
+    expect(offlineStatusLabel(s, 1000)).toContain('Available offline · saved');
   });
   it('offline, the action asks for a connection unless a download is already running', () => {
     expect(offlineActionLabel(summarizeOffline(steps(all('ready')), 'live'), true)).toBe('Connect to download');
@@ -71,9 +71,41 @@ describe('summarizeOffline', () => {
     expect(offlineActionLabel(s)).toBe('Download');
     expect(s.lastSyncedAt).toBeNull();
   });
-  it('post hides only when nothing saved', () => {
-    expect(summarizeOffline(steps(undefined), 'post').hidden).toBe(true);
-    expect(summarizeOffline(steps({ ...all('idle'), picks: r('ready') }), 'post').hidden).toBe(false);
+  const saved: [string, FestivalReadiness | undefined, SectionReadiness | null][] = [
+    ['nothing', undefined, null],
+    ['one step', { ...all('idle'), picks: r('ready') }, null],
+    ['only the map', undefined, r('ready')],
+    ['everything', all('ready'), r('ready')],
+  ];
+  it.each(saved)('a festival that is over offers nothing, with %s saved', (_name, rd, map) => {
+    expect(summarizeOffline(steps(rd, map), 'post').hidden).toBe(true);
+  });
+  it.each(saved)('an archived festival offers nothing before its last day, with %s saved', (_name, rd, map) => {
+    expect(summarizeOffline(steps(rd, map), 'live', true).hidden).toBe(true);
+    expect(summarizeOffline(steps(rd, map), 'pre', true).hidden).toBe(true);
+  });
+  it.each(saved)('a live or coming festival keeps the offer, with %s saved', (_name, rd, map) => {
+    expect(summarizeOffline(steps(rd, map), 'live').hidden).toBe(false);
+    expect(summarizeOffline(steps(rd, map), 'pre').hidden).toBe(false);
+  });
+  it('a running download stays visible after the festival, archived or not', () => {
+    const running = steps({ ...all('ready'), art: r('syncing') });
+    expect(summarizeOffline(running, 'post').hidden).toBe(false);
+    expect(summarizeOffline(running, 'post', true).hidden).toBe(false);
+  });
+});
+
+describe('offlineCardTitle', () => {
+  const title = (rd: FestivalReadiness | undefined) =>
+    offlineCardTitle(summarizeOffline(buildOfflineSteps(rd, { hasCrew: true, map: null }), 'live'));
+  it('says what is saved instead of offering a download the button already offers', () => {
+    expect(title(undefined)).toBe('Not saved for offline');
+    expect(title({ ...all('idle'), schedule: r('ready') })).toBe('Offline · 1 of 5 saved');
+  });
+  it('keeps the status wording while downloading, after a failure and once saved', () => {
+    expect(title({ ...all('idle'), art: r('syncing') })).toBe('Downloading for offline…');
+    expect(title({ ...all('idle'), schedule: r('ready'), art: r('error') })).toBe('Offline download incomplete');
+    expect(title(all('ready'))).toMatch(/^Available offline · saved /);
   });
 });
 
@@ -88,7 +120,7 @@ describe('offlineChipState', () => {
   it('a saved pack stays available while offline', () => {
     const state = chip(all('ready'), { offline: true });
     expect(state).toMatchObject({ busy: false, blocked: false });
-    expect(state.label).toMatch(/^Available offline · synced /);
+    expect(state.label).toMatch(/^Available offline · saved /);
   });
   it('an unsaved or failed pack is blocked while offline', () => {
     const blocked = { label: 'Connect to download', busy: false, blocked: true };

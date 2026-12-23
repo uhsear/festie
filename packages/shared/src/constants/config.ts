@@ -347,8 +347,7 @@ export const CHECKIN_COPY = {
 
 export const BEACON_COPY = {
   button: 'Beacon',
-  buttonHint:
-    'Turn your screen into a bright flashing signal so friends can spot you in a crowd. No GPS or signal needed.',
+  buttonHint: 'Flashes your screen so friends can spot you. Works without signal.',
   prompt: 'Hold your phone up high',
   footer: 'Turn your screen brightness all the way up.',
   done: 'Done',
@@ -472,8 +471,8 @@ export const FESTIVAL_READY_COPY = {
     offline: { label: 'Download for offline', hint: 'Keep your schedule and picks when the signal drops.' },
   },
   /** The picks item when the festival has an announced lineup: a mark counts too. */
-  markOrPickLabel: 'Mark acts or pick sets',
-  markOrPickHint: 'Tap Pick, then Must See, Want to See or Maybe, on any act or set below.',
+  markOrPickLabel: 'Pick your first acts',
+  markOrPickHint: 'Tap Pick on any act below.',
 } as const;
 
 /** The link that leaves the app for an artist's Spotify page; web adds "opens in new tab" to the name. */

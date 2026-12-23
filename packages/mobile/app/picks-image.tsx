@@ -8,7 +8,6 @@ import {
   View,
   Text,
   ScrollView,
-  ActivityIndicator,
   useWindowDimensions,
   type HostInstance,
   type ScrollViewInstance,
@@ -20,7 +19,6 @@ import { File, Paths } from 'expo-file-system';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
-import { inkOnFill } from '../lib/inkOnFill';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { fetchPrintableSchedule, mapErrorToUserMessage } from '@festie/shared/services';
@@ -45,10 +43,11 @@ import {
   type ScheduleImageFormat,
 } from '@festie/shared/utils';
 import type { FestivalSet, Priority } from '@festie/shared/types';
-import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import AppPressable from '../components/AppPressable';
+import Button from '../components/Button';
 import SegmentedControl from '../components/SegmentedControl';
 import ScheduleImagePoster from '../components/ScheduleImagePoster';
 import LockscreenPoster from '../components/LockscreenPoster';
@@ -72,18 +71,8 @@ const MODE_OPTIONS = [
 ] as const;
 
 const THEME_OPTIONS = [
-  { value: 'dark', label: 'Stage' },
-  { value: 'light', label: 'Daylight' },
-] as const;
-
-const LOOK_OPTIONS = [
-  { value: 'standard', label: 'Plain' },
-  { value: 'poster', label: 'Glow' },
-] as const;
-
-const CANVAS_OPTIONS = [
-  { value: 'lockscreen', label: 'Lock screen' },
-  { value: 'poster', label: 'Poster' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
 ] as const;
 
 const CLOCK_OPTIONS = [
@@ -120,7 +109,6 @@ const NOTIFICATION_TIP = IOS
   : 'Set lock-screen notifications to icons only.';
 
 const isMode = (v: unknown): v is LockscreenMode => MODE_OPTIONS.some((o) => o.value === v);
-const isCanvas = (v: unknown): v is LockscreenCanvas => CANVAS_OPTIONS.some((o) => o.value === v);
 const isClock = (v: unknown): v is LockscreenClock => CLOCK_OPTIONS.some((o) => o.value === v);
 
 /** Look options restored from the last visit. Mode and phone size are never restored. */
@@ -145,7 +133,7 @@ function parseSavedOptions(raw: string | null): SavedOptions {
       lockStyle: o.lockStyle === 'standard' || o.lockStyle === 'poster' ? o.lockStyle : undefined,
       priorities: priorities.length ? priorities : undefined,
       clock,
-      canvas: isCanvas(o.canvas) ? o.canvas : undefined,
+      canvas: o.canvas === 'lockscreen' || o.canvas === 'poster' ? o.canvas : undefined,
     };
   } catch (err) {
     console.warn('picks image: ignoring bad saved options', err);
@@ -181,7 +169,6 @@ const nextTwoFrames = () =>
  * out of date. Also offers the server's printable HTML page.
  */
 export default function PicksImageScreen() {
-  const t = useTokens();
   const largeText = useLargeText();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -717,9 +704,10 @@ export default function PicksImageScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
-        stickyHeaderIndices={previewBlock ? [1] : undefined}
+        stickyHeaderIndices={previewBlock ? [2] : undefined}
       >
         <Stack.Screen options={{ title: COPY.picks.saveImage, headerShown: true }} />
+        <SegmentedControl options={SHAPE_OPTIONS} value={shape} onChange={setShape} accessibilityLabel="Format" showHeading={false} />
         {previewBlock ?? <View />}
 
         {lockscreen && ready ? (
@@ -730,9 +718,9 @@ export default function PicksImageScreen() {
           </Text>
         ) : null}
 
-        {!lockscreen && ready ? (
+        {!lockscreen && ready && untimedText ? (
           <Text style={styles.hintCenter} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {[`Format: ${SHAPE_OPTIONS.find((o) => o.value === shape)?.label}`, untimedText].filter(Boolean).join(' · ')}
+            {untimedText}
           </Text>
         ) : null}
 
@@ -746,20 +734,13 @@ export default function PicksImageScreen() {
 
         {ready ? (
           <>
-            <AppPressable
-              style={[styles.primaryButton, (saving || crewWaiting) && styles.disabled]}
+            <Button
+              label={saveLabel}
               onPress={() => void handleSave()}
-              disabled={saving || crewWaiting}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: saving || crewWaiting }}
-              accessibilityLabel={saveLabel}
-            >
-              {saving || crewWaiting ? <ActivityIndicator size="small" color={inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent)} /> : null}
-              <Text style={styles.primaryButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
-                {saving ? 'Making image…' : crewWaiting ? "Loading your crew's picks…" : saveLabel}
-              </Text>
-            </AppPressable>
+              loading={saving || crewWaiting}
+              loadingLabel={saving ? 'Making image…' : "Loading your crew's picks…"}
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            />
             <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {[IOS ? 'Next: tap Save Image.' : 'Next: pick Photos or Files to keep it.', timesAsOf].filter(Boolean).join(' ')}
             </Text>
@@ -803,7 +784,6 @@ export default function PicksImageScreen() {
               {emptyText}
             </Text>
             {lockscreen && needsPicks ? linkButton('Show full lineup', () => setMode('full')) : null}
-            {!lockscreen ? linkButton('Back to lock screen', () => setShape('lockscreen')) : null}
           </View>
         )}
 
@@ -875,93 +855,73 @@ export default function PicksImageScreen() {
               {lockscreen ? chip('all', 'All days', dayValue === 'all', () => setChosenDay('all'), true, 'radio') : null}
             </ScrollView>
             </View>
-            {lockscreen && needsPicks
-              ? switchRow('Only sets still to come', fromNow, setFromNow, 'Leaves out sets that have already ended.')
-              : null}
+          </>
+        ) : null}
+
+        {shape === 'print' && profile ? (
+          <>
+            <Button
+              label={COPY.picks.printable}
+              variant="secondary"
+              onPress={() => void handlePrintable()}
+              loading={printing}
+              disabled={!festival}
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            />
+            <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              A web page with your picks and your crew's schedules, ready to print.
+            </Text>
           </>
         ) : null}
 
         {lockscreen ? (
+          <AppPressable
+            onPress={() => setMoreOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: moreOpen }}
+            accessibilityLabel="More options"
+            style={styles.moreRow}
+          >
+            <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              More options
+            </Text>
+            <Text style={styles.link} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {moreOpen ? 'Hide' : 'Show'}
+            </Text>
+          </AppPressable>
+        ) : null}
+
+        {lockscreen && moreOpen ? (
           <>
-            {heading('Made for')}
-            <SegmentedControl options={CANVAS_OPTIONS} value={canvas} onChange={setCanvas} accessibilityLabel="Image type" showHeading={false} />
+            {needsPicks
+              ? switchRow('Only sets still to come', fromNow, setFromNow, 'Leaves out sets that have already ended.')
+              : null}
             {canvas === 'lockscreen' ? (
               <>
-                {heading('Your lock screen')}
-                <SegmentedControl options={CLOCK_OPTIONS} value={clock} onChange={setClock} accessibilityLabel="Clock" showHeading={false} />
+                {heading('Clock on your lock screen')}
+                <SegmentedControl options={CLOCK_OPTIONS} value={clock} onChange={setClock} accessibilityLabel="Clock on your lock screen" showHeading={false} />
                 <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   Pick Big clock or Clock + widgets if your clock is large or has widgets under it.
                 </Text>
               </>
             ) : null}
-            {heading('Theme')}
-            <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Theme" showHeading={false} />
-            {canvas === 'lockscreen' ? (
-              <>
-                {heading('Look')}
-                <SegmentedControl options={LOOK_OPTIONS} value={lockStyle} onChange={setLockStyle} accessibilityLabel="Look" showHeading={false} />
-              </>
-            ) : null}
-          </>
-        ) : null}
-
-        <AppPressable
-          onPress={() => setMoreOpen((v) => !v)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: moreOpen }}
-          accessibilityLabel="More options"
-          style={styles.moreRow}
-        >
-          <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            More options
-          </Text>
-          <Text style={styles.link} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {moreOpen ? 'Hide' : 'Show'}
-          </Text>
-        </AppPressable>
-
-        {moreOpen ? (
-          <>
-            {lockscreen && grid ? switchRow('Split long days into 2 images', !onePage, (v) => setOnePage(!v)) : null}
-            {lockscreen ? (
-              <>
-                {heading('Phone size')}
-                <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {preset
-                    ? `${preset.label} (${size.width} × ${size.height})`
-                    : `This phone${sizeEstimated ? ' (estimated)' : ''} (${size.width} × ${size.height})`}
-                </Text>
-                <View accessibilityRole="radiogroup">
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-                    {chip('auto', 'This phone', presetId == null, () => setPresetId(null), true, 'radio')}
-                    {LOCKSCREEN_PRESETS.map((p) => chip(p.id, p.label, presetId === p.id, () => setPresetId(p.id), true, 'radio'))}
-                  </ScrollView>
-                </View>
-              </>
-            ) : null}
-            {heading('Other formats')}
-            <SegmentedControl options={SHAPE_OPTIONS} value={shape} onChange={setShape} accessibilityLabel="Format" showHeading={false} />
-            {profile ? (
-              <>
-                <AppPressable
-                  style={[styles.secondaryButton, (printing || !festival) && styles.disabled]}
-                  onPress={() => void handlePrintable()}
-                  disabled={printing || !festival}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: printing || !festival }}
-                  accessibilityLabel={COPY.picks.printable}
-                >
-                  {printing ? <ActivityIndicator size="small" color={t.colors.accent.aqua} /> : null}
-                  <Text style={styles.secondaryButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
-                    {COPY.picks.printable}
-                  </Text>
-                </AppPressable>
-                <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  A web page with your picks and your crew's schedules, ready to print.
-                </Text>
-              </>
-            ) : null}
+            {switchRow('Leave room for the clock', canvas === 'lockscreen', (v) => setCanvas(v ? 'lockscreen' : 'poster'))}
+            {heading('Colours')}
+            <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Colours" showHeading={false} />
+            {canvas === 'lockscreen'
+              ? switchRow('Glow', lockStyle === 'poster', (v) => setLockStyle(v ? 'poster' : 'standard'))
+              : null}
+            {grid ? switchRow('Split long days into 2 images', !onePage, (v) => setOnePage(!v)) : null}
+            {heading('Phone size')}
+            <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {preset ? preset.label : `This phone${sizeEstimated ? ' (estimated)' : ''}`}
+            </Text>
+            <View accessibilityRole="radiogroup">
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                {chip('auto', 'This phone', presetId == null, () => setPresetId(null), true, 'radio')}
+                {LOCKSCREEN_PRESETS.map((p) => chip(p.id, p.label, presetId === p.id, () => setPresetId(p.id), true, 'radio'))}
+              </ScrollView>
+            </View>
           </>
         ) : null}
 
@@ -1079,29 +1039,6 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
   },
-  primaryButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.spacing[2],
-    borderRadius: t.radii.default,
-    backgroundColor: t.colors.accent.aqua,
-  },
-  primaryButtonText: { ...typeStyle('label'), color: inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent) },
-  secondaryButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.spacing[2],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  secondaryButtonText: { ...typeStyle('label'), color: t.colors.accent.aqua },
-  disabled: { opacity: 0.5 },
   offscreen: { position: 'absolute', left: -99999, top: 0 },
   fullRoot: { flex: 1, backgroundColor: t.colors.bg.primary },
   closeButton: {

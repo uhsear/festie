@@ -15,19 +15,19 @@ describe('sos-state: SOS active state', () => {
     };
     const list = await listActiveSos(redis, 'crew-1', now);
     assert.deepEqual(
-      list.map((e: any) => e.userId),
+      list?.map((e: any) => e.userId),
       ['user-b', 'user-a'],
     );
   });
 
-  it('listActiveSos returns [] when Redis is missing or throws', async () => {
-    assert.deepEqual(await listActiveSos(null, 'crew-1', Date.now()), []);
+  it('listActiveSos returns null, not an empty list, when Redis is missing or throws', async () => {
+    assert.equal(await listActiveSos(null, 'crew-1', Date.now()), null);
     const redis = {
       hgetall: async () => {
         throw new Error('down');
       },
     };
-    assert.deepEqual(await listActiveSos(redis, 'crew-1', Date.now()), []);
+    assert.equal(await listActiveSos(redis, 'crew-1', Date.now()), null);
   });
 
   it('clearSosActive returns { unknown: true } when Redis throws', async () => {

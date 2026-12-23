@@ -22,13 +22,14 @@ describe('android sweep', () => {
     expect(read('components/OfflineReadinessCard.tsx')).toContain("summary.overall === 'partial' && summary.hasError");
   });
 
-  it('picks actions wrap two per row at large text', () => {
+  it('picks chips scroll sideways in one row, with the filter icon outside the scroll', () => {
     const header = read('components/picks/PicksHeader.tsx');
-    expect(header).toContain('useLargeText()');
-    expect(header).toContain('styles.headerActionsLarge');
-    expect(read('components/picks/PicksCalendarButton.tsx')).toContain('styles.calendarButtonLarge');
-    const styles = read('components/picks/styles.ts');
-    expect(styles).toMatch(/headerActionsLarge: \{\s*flexWrap: 'wrap'/);
+    const scroll = header.slice(header.indexOf('<ScrollView'), header.indexOf('</ScrollView>'));
+    expect(scroll).toMatch(/^<ScrollView\s+horizontal\s/);
+    expect(scroll).toContain('{summaryRow}');
+    expect(scroll).not.toContain('options-outline');
+    expect(header.indexOf('options-outline')).toBeGreaterThan(header.indexOf('</ScrollView>'));
+    expect(read('components/picks/styles.ts')).not.toMatch(/summaryRow: \{[^}]*flexWrap/);
   });
 
   it('crew tab labels carry the Fabric trailing-glyph fix', () => {
@@ -56,8 +57,8 @@ describe('android sweep', () => {
     }
   });
 
-  it('status bar icons flip while the offline banner paints behind them', () => {
-    expect(read('app/_layout.tsx')).toContain("(theme === 'daylight') !== bannerActive");
+  it('status bar icons flip while a filled offline banner bar paints behind them', () => {
+    expect(read('app/_layout.tsx')).toContain("(theme === 'daylight') !== barFilled");
   });
 
   it('every Alert with a Cancel button can be dismissed with the Android back button', () => {

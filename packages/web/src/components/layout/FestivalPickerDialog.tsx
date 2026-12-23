@@ -7,6 +7,7 @@ import {
   filterFestivals,
   FESTIVAL_SEARCH_THRESHOLD,
   festivalStatus,
+  festivalVenue,
   formatFestivalDateRange,
 } from '@festie/shared/utils';
 import { ARCHIVE_COPY, DISCOVER_COPY, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
@@ -143,7 +144,7 @@ export default function FestivalPickerDialog({ open, onOpenChange, onChoose }: F
         <span className="min-w-0 flex-1">
           <span title={f.name} className="line-clamp-2 break-words text-sm font-semibold text-text-primary">{f.name}</span>
           {dates && <span className="block truncate text-xs text-text-muted">{dates}</span>}
-          {f.location && <span className="block truncate text-xs text-text-muted">{f.location}</span>}
+          {f.location && <span title={f.location} className="block truncate text-xs text-text-muted">{festivalVenue(f.location)}</span>}
           {/* 'Set times' is the normal case and says nothing: only the exceptions get a chip. */}
           {f.scheduleProgress && f.scheduleProgress !== 'times' && festivalStatus(f) !== 'past' && (
             <span
@@ -311,10 +312,7 @@ export default function FestivalPickerDialog({ open, onOpenChange, onChoose }: F
               )}
             >
               <Archive className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-text-primary">{ARCHIVE_COPY.pickerSection}</span>
-                <span className="block text-xs text-text-muted">{ARCHIVE_COPY.pickerSectionHint}</span>
-              </span>
+              <span className="min-w-0 flex-1 text-sm font-semibold text-text-primary">{ARCHIVE_COPY.pickerSection}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
             </button>
           </>

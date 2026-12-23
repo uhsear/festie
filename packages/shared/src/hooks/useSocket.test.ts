@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { useFestivalStore } from '../stores/festivalStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useAuthStore } from '../stores/authStore';
@@ -19,11 +19,12 @@ const flush = () => act(async () => { await new Promise((resolve) => setTimeout(
 const socketCreated = (times = 1) => waitFor(() => expect(createSocket).toHaveBeenCalledTimes(times));
 
 const fakeSocket = () => {
-  const handlers: Record<string, () => void> = {};
+  const handlers: Record<string, (...args: unknown[]) => void> = {};
   return {
-    on: vi.fn((event: string, fn: () => void) => void (handlers[event] = fn)),
+    on: vi.fn((event: string, fn: (...args: unknown[]) => void) => void (handlers[event] = fn)),
     off: vi.fn(),
     emit: vi.fn(),
+    connect: vi.fn(),
     disconnect: vi.fn(),
     connected: false,
     handlers,
@@ -138,5 +139,74 @@ describe('useSocket', () => {
     expect(socket.emit).toHaveBeenCalledWith('join:festival', 'fest-2', expect.anything(), expect.any(Function));
     unmount();
     expect(socket.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  describe('after the server ends the socket', () => {
+    const setVisibility = (state: DocumentVisibilityState) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const goOnline = () => window.dispatchEvent(new Event('online'));
+    const mountSocket = async () => {
+      const { unmount } = renderHook(() => useSocket('fest-1'));
+      await socketCreated();
+      return { unmount, socket: createSocket.mock.results[0]!.value as ReturnType<typeof fakeSocket> };
+    };
+
+    beforeEach(() => {
+      useAuthStore.setState({ user: { id: 'u1' } } as never);
+      useFestivalDataStore.setState({ currentProfile: { id: 'p1' } } as never);
+    });
+    afterEach(() => {
+      cleanup();
+      vi.restoreAllMocks();
+      useAuthStore.setState({ user: null } as never);
+      useFestivalDataStore.setState({ currentProfile: null } as never);
+    });
+
+    it('connects once on the next online event, and again only after another server disconnect', async () => {
+      const { socket } = await mountSocket();
+      act(() => socket.handlers.disconnect!('io server disconnect'));
+      expect(socket.connect).not.toHaveBeenCalled();
+      goOnline();
+      goOnline();
+      expect(socket.connect).toHaveBeenCalledTimes(1);
+      act(() => socket.handlers.disconnect!('io server disconnect'));
+      goOnline();
+      expect(socket.connect).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits for the tab to become visible', async () => {
+      const { socket } = await mountSocket();
+      act(() => socket.handlers.disconnect!('io server disconnect'));
+      setVisibility('hidden');
+      expect(socket.connect).not.toHaveBeenCalled();
+      setVisibility('visible');
+      expect(socket.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a lost connection to socket.io', async () => {
+      const { socket } = await mountSocket();
+      act(() => socket.handlers.disconnect!('transport close'));
+      goOnline();
+      expect(socket.connect).not.toHaveBeenCalled();
+    });
+
+    it('never revives a socket that was torn down', async () => {
+      const { socket, unmount } = await mountSocket();
+      act(() => socket.handlers.disconnect!('io server disconnect'));
+      unmount();
+      goOnline();
+      setVisibility('visible');
+      expect(socket.connect).not.toHaveBeenCalled();
+    });
+
+    it('does not retry for a signed-out guest, whom the server always refuses', async () => {
+      useAuthStore.setState({ user: null } as never);
+      const { socket } = await mountSocket();
+      act(() => socket.handlers.disconnect!('io server disconnect'));
+      goOnline();
+      expect(socket.connect).not.toHaveBeenCalled();
+    });
   });
 });

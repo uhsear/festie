@@ -13,13 +13,29 @@ export const useStyles = makeStyles((t) => ({
     padding: t.spacing[4],
     paddingBottom: t.spacing[6],
   },
-  headerActions: {
-    flexDirection: 'row',
-    gap: t.spacing[2],
-    marginBottom: t.spacing[2],
+  headerIcon: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuTitle: {
+    ...typeStyle('title'),
+    color: t.colors.text.primary,
+  },
+  menuOption: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingVertical: t.spacing[2],
+  },
+  menuOptionText: {
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
+  },
+  footer: {
+    paddingTop: t.spacing[3],
   },
   offlineCard: {
-    marginTop: t.spacing[3],
     marginBottom: t.spacing[3],
   },
   calendarButton: {
@@ -38,17 +54,6 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.accent.aqua,
     flexShrink: 1,
-  },
-  // At large text the three actions wrap two per row instead of truncating their labels.
-  headerActionsLarge: {
-    flexWrap: 'wrap',
-  },
-  calendarButtonLarge: {
-    flexBasis: 'auto',
-    minWidth: '45%',
-  },
-  calendarButtonDisabled: {
-    opacity: 0.5,
   },
   listenCard: {
     marginBottom: t.spacing[3],
@@ -100,12 +105,19 @@ export const useStyles = makeStyles((t) => ({
     height: t.spacing[2],
   },
   // ── Summary / focus-filter chips ─────────────────────────────────────────
-  summaryRow: {
+  chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: t.spacing[2],
     marginBottom: t.spacing[2],
+  },
+  chipScroll: {
+    flex: 1,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
   },
   statChip: {
     flexDirection: 'row',
@@ -148,23 +160,16 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     gap: t.spacing[1],
     padding: t.spacing[1],
-    borderRadius: t.radii.default,
+    borderRadius: t.radii.pill,
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
   },
-  segmentGroup: {
-    flex: 2,
-    flexDirection: 'row',
-    gap: t.spacing[1],
-  },
-  // Large text: the three modes stack, so "By priority" keeps one line.
+  // Large text: the two modes stack, so "By priority" keeps one line.
   segmentLarge: {
     flexDirection: 'column',
-  },
-  segmentGroupLarge: {
-    flexDirection: 'column',
-    flex: 0,
+    // A pill this tall curves in past the stacked buttons.
+    borderRadius: t.radii.default,
   },
   segmentBtnLarge: {
     flex: 0,
@@ -176,7 +181,7 @@ export const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     gap: t.spacing[1],
     paddingVertical: t.spacing[2],
-    borderRadius: t.radii.sm,
+    borderRadius: t.radii.pill,
     minHeight: 44,
   },
   segmentBtnActive: {

@@ -3,6 +3,7 @@ import { useFestivalStore, selectMyInterests } from '../stores';
 import type { FestivalSet, LineupEntry } from '../types';
 import {
   buildAnnouncedLineupModel,
+  hasSetOnStage,
   lineupEntryCardSet,
   lineupIsOver,
   unscheduledCardEntries,
@@ -39,12 +40,19 @@ interface UnscheduledCard {
 /**
  * The cards for acts with no set yet, under the same day, search and filter state as the set cards
  * (see unscheduledCardEntries). Web and mobile render them with their normal set card.
+ *
+ * A stage or genre filter that no set can match counts as off, so a stored one does not hide the acts.
+ * Pass `filtersNeedSets: false` on a screen that still shows such a filter as on.
  */
-export function useUnscheduledCards(model: AnnouncedLineupModel): UnscheduledCard[] {
+export function useUnscheduledCards(
+  model: AnnouncedLineupModel,
+  { filtersNeedSets = true }: { filtersNeedSets?: boolean } = {},
+): UnscheduledCard[] {
   const festivalId = useFestivalStore((s) => s.currentFestival?.id ?? '');
-  const stages = useFestivalStore((s) => s.stages);
-  const activeStages = useFestivalStore((s) => s.activeStages);
-  const activeGenres = useFestivalStore((s) => s.activeGenres);
+  const stageFilterOn = useFestivalStore(
+    (s) => isStageFilterActive(s.activeStages, s.stages.length) && (!filtersNeedSets || hasSetOnStage(s.sets, s.stages)),
+  );
+  const genreFilterOn = useFestivalStore((s) => s.activeGenres.length > 0 && (!filtersNeedSets || s.sets.length > 0));
   const searchQuery = useFestivalStore((s) => s.searchQuery);
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const marks = useFestivalStore(selectMyInterests);
@@ -55,11 +63,11 @@ export function useUnscheduledCards(model: AnnouncedLineupModel): UnscheduledCar
     () =>
       unscheduledCardEntries(model, {
         query: searchQuery,
-        narrowed: isStageFilterActive(activeStages, stages.length) || activeGenres.length > 0 || target !== null,
+        narrowed: stageFilterOn || genreFilterOn || target !== null,
         onlyMine,
         hasPicks,
         marks,
       }).map((entry) => ({ entry, set: lineupEntryCardSet(entry, model.cover[entry.id], festivalId) })),
-    [model, searchQuery, activeStages, stages.length, activeGenres.length, target, onlyMine, hasPicks, marks, festivalId],
+    [model, searchQuery, stageFilterOn, genreFilterOn, target, onlyMine, hasPicks, marks, festivalId],
   );
 }

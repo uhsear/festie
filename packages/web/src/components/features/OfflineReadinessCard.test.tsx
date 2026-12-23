@@ -48,7 +48,7 @@ describe('OfflineReadinessCard', () => {
 
   it('is one collapsed line by default with a Download button', () => {
     render(<OfflineReadinessCard festivalId="fest-1" />);
-    expect(screen.getByText('Download for offline')).toBeInTheDocument();
+    expect(screen.getByText('Not saved for offline')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show offline download details' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Weather')).not.toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('OfflineReadinessCard', () => {
   it('reads Available offline and Update when everything is ready', () => {
     setState({ schedule: ready, picks: ready, crew: ready, weather: ready, art: ready });
     render(<OfflineReadinessCard festivalId="fest-1" />);
-    expect(screen.getByText(/Available offline · synced/)).toBeInTheDocument();
+    expect(screen.getByText(/Available offline · saved/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Update' })).toBeInTheDocument();
   });
 
@@ -214,7 +214,7 @@ describe('OfflineReadinessCard', () => {
       const before = live();
       expect(before.length).toBeGreaterThan(0);
       act(() => void vi.advanceTimersByTime(60_000));
-      expect(screen.getAllByText('synced 1m ago')).toHaveLength(5);
+      expect(screen.getAllByText('saved 1m ago')).toHaveLength(5);
       expect(live()).toEqual(before);
     });
 
@@ -224,11 +224,11 @@ describe('OfflineReadinessCard', () => {
       render(<OfflineReadinessCard festivalId="fest-1" />);
       open();
       act(() => void vi.advanceTimersByTime(10 * 60_000));
-      expect(screen.getByText('synced just now')).toBeInTheDocument();
+      expect(screen.getByText('saved just now')).toBeInTheDocument();
 
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
       act(() => void document.dispatchEvent(new Event('visibilitychange')));
-      expect(screen.getByText('synced 10m ago')).toBeInTheDocument();
+      expect(screen.getByText('saved 10m ago')).toBeInTheDocument();
     });
   });
 });

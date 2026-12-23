@@ -24,7 +24,7 @@ SOS
 - It sends one rough position, rounded to about 11 m, to the user's crew.
 
 REPORT AND BLOCK
-- The demo crew has a second member. Open Crew, then Members, tap the three-dot button next to that member, then Report or block.
+- The demo crew has a second member. Open Crew, then Members, tap the three-dot button next to that member (Report or block, or Member options if you own the crew), then Report or Block.
 - A report goes to an admin queue, and the support inbox gets a notice with the report id and reason.
 - A blocked member's picks, notes, status, location, polls, rides and packing items are hidden from the user who blocked them.
 - Usernames, display names and crew names are checked against a word filter when they are set. Crew content is visible only to members who joined by invite. Public schedule pages are off by default and show only picks and the display name.

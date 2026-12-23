@@ -207,6 +207,24 @@ describe('Integration — Live Location (ephemeral sockets)', { concurrency: 1 }
     bobSocket.close();
   });
 
+  test('location:update with heading -1 reaches the peer without a heading', async () => {
+    const { server, alice, bob, crewId } = await setupCrew();
+    const aliceSocket = await joinedCrewSocket(server, server.baseUrl, alice.token, crewId);
+    const bobSocket = await joinedCrewSocket(server, server.baseUrl, bob.token, crewId);
+    await emitWithAck(aliceSocket, 'location:share', { crewId });
+
+    const peerUpdate = waitForEvent(bobSocket, 'location:peer-update', (p: any) => p.userId === alice.user.id);
+    aliceSocket.emit('location:update', { crewId, ...VALID_FIX, heading: -1, speed: -1 });
+
+    const payload: any = await peerUpdate;
+    assert.equal(payload.lat, VALID_FIX.lat);
+    assert.equal(payload.heading, undefined);
+    assert.equal(payload.speed, undefined);
+
+    aliceSocket.close();
+    bobSocket.close();
+  });
+
   test('location:update from a non-sharing socket is rejected (NOT_SHARING) and never reaches peers', async () => {
     const { server, alice, bob, crewId } = await setupCrew();
     const aliceSocket = await joinedCrewSocket(server, server.baseUrl, alice.token, crewId);

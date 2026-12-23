@@ -7,6 +7,8 @@ import userEvent from '@testing-library/user-event';
 const festivalState: Record<string, unknown> = { activeStages: [], activeGenres: [] };
 const ready = { visible: false };
 const authState: { user: unknown } = { user: null };
+const crewState: { crew: { id: string } | null; balance: number | null; readOnly: boolean } = { crew: null, balance: null, readOnly: false };
+const wrapUpBalance = vi.fn((_crewId: string | undefined, _after: boolean, _userId: string | undefined) => ({ balance: crewState.balance, balanceLoad: 'ready' }));
 const nowMs = Date.UTC(2026, 10, 7, 21, 0);
 
 vi.mock('@festie/shared/stores', () => ({
@@ -22,6 +24,9 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
 vi.mock('@festie/shared/hooks', () => ({
   useFestivalReady: () => ({ visible: ready.visible, items: [], doneCount: 0, total: 4, progressLabel: '', hide: vi.fn() }),
   useCanPick: () => true,
+  useCurrentFestivalCrew: () => crewState.crew,
+  useFestivalReadOnly: () => crewState.readOnly,
+  useWrapUpBalance: (...args: Parameters<typeof wrapUpBalance>) => wrapUpBalance(...args),
   usePicks: () => ({ getMyPick: () => null, getOtherPicks: () => [] }),
   useFestival: () => ({
     getStageColor: () => '#ccc',
@@ -46,7 +51,9 @@ vi.mock('../components/features/SetCard', () => ({
   default: ({ set }: { set: { id: string } }) => <div data-testid="set-card" data-id={set.id} />,
 }));
 vi.mock('../components/features/PhaseHomeActions', () => ({
-  default: ({ trailing }: { trailing?: React.ReactNode }) => <div data-testid="band">{trailing}</div>,
+  default: ({ actions, trailing }: { actions: { key: string }[]; trailing?: React.ReactNode }) => (
+    <div data-testid="band" data-actions={actions.map((a) => a.key).join(' ')}>{trailing}</div>
+  ),
 }));
 vi.mock('../components/features/OtherDayMatches', () => ({ default: () => null }));
 vi.mock('../hooks/useOfflineDownload', () => ({ useOfflineDownload: () => ({ mapStatus: null }) }));
@@ -315,6 +322,17 @@ describe('CardsView announced lineup', () => {
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
   });
 
+  it.each([
+    ['stage', { activeStages: ['s1'] }],
+    ['genre', { activeGenres: ['house'] }],
+  ])('an active %s filter empties a list with no sets, because the page still shows it as on', (_name, filter) => {
+    Object.assign(festivalState, { stages: [{ id: 's1', name: 'Main' }, { id: 's2', name: 'Forest' }] }, filter);
+    render(<CardsView />);
+    Object.assign(festivalState, { stages: [], activeStages: [], activeGenres: [] });
+    expect(cardIds()).toEqual([]);
+    expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+  });
+
   it('shows the announced acts that match a search as cards with the set results', () => {
     festivalState.sets = [mkSet('s1', '20:00', '21:00')];
     festivalState.searchQuery = 'second';
@@ -357,6 +375,51 @@ describe('CardsView sets with no times', () => {
     render(<CardsView />);
     expect(screen.getAllByTestId('set-card')).toHaveLength(2);
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+  });
+});
+
+describe('CardsView settle-up shortcut after the festival', () => {
+  beforeEach(() => {
+    wrapUpBalance.mockClear();
+    authState.user = { id: 'u1' };
+    Object.assign(crewState, { crew: { id: 'c1' }, balance: -24, readOnly: false });
+    Object.assign(festivalState, {
+      currentProfile: null,
+      // Long past on any clock: the route reads the phase from the real time.
+      currentFestival: { id: 'f1', timeZone: 'UTC', startDate: '2020-11-07', endDate: '2020-11-08' },
+      days: [{ index: 0, date: '2020-11-07', label: 'Day 1' }],
+      sets: [mkSet('a', '20:30', '21:30')],
+      selectedDay: 0,
+      stages: [],
+      searchQuery: '',
+      hideAll: false,
+      isLoading: false,
+      error: null,
+    });
+  });
+  afterEach(() => {
+    authState.user = null;
+    Object.assign(crewState, { crew: null, balance: null, readOnly: false });
+  });
+
+  const actions = () => screen.getByTestId('band').getAttribute('data-actions');
+
+  it('shows it while money is owed in the crew of this festival', () => {
+    render(<CardsView />);
+    expect(wrapUpBalance).toHaveBeenLastCalledWith('c1', true, 'u1');
+    expect(actions()).toBe('wrap settle');
+  });
+
+  it('hides it when all is settled', () => {
+    crewState.balance = 0;
+    render(<CardsView />);
+    expect(actions()).toBe('wrap');
+  });
+
+  it('asks for no balance in an archived festival, where nothing can be settled', () => {
+    crewState.readOnly = true;
+    render(<CardsView />);
+    expect(wrapUpBalance).toHaveBeenLastCalledWith(undefined, true, 'u1');
   });
 });
 

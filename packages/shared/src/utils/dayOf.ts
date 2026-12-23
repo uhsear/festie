@@ -219,6 +219,15 @@ function fmtZonedDate(ms: number, timeZone?: string): string {
   }).format(new Date(ms));
 }
 
+/** When a crew meets: `8:00 PM · in 2h`, `8:00 PM · now`, or `Wed 8:00 PM` while it is too far off for a countdown. */
+export function fmtMeetingWhen(atMs: number, nowMs: number, timeZone?: string): string {
+  const clock = fmtZonedClock(atMs, timeZone);
+  if (atMs <= nowMs) return `${clock} · now`;
+  const startsIn = fmtStartsIn(atMs, nowMs, timeZone);
+  // Far off, `fmtStartsIn` is itself a weekday and this clock.
+  return startsIn.endsWith(clock) ? startsIn : `${clock} · ${startsIn}`;
+}
+
 const DAY_MS = 86_400_000;
 
 interface FestivalStartCopy {
@@ -243,8 +252,7 @@ export function festivalStartCopy(
   if (startsAt === null) return { title: 'Not started yet' };
   if (startsAt - nowMs < DAY_MS / 2) {
     if (!startsAtTimed) return { title: `Starts ${fmtZonedWeekday(startsAt, timeZone)}` };
-    const startsIn = fmtStartsIn(startsAt, nowMs, timeZone);
-    return { lead: startsIn, title: `Starts ${fmtZonedDayClock(startsAt, timeZone)}`, body: `First set ${startsIn}.` };
+    return { lead: fmtStartsIn(startsAt, nowMs, timeZone), title: `Starts ${fmtZonedDayClock(startsAt, timeZone)}` };
   }
   const days = Math.ceil((startsAt - nowMs) / DAY_MS);
   return {

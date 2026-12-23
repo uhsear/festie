@@ -176,10 +176,15 @@ function _preheader(bodyHtml: string): string {
   return '';
 }
 
+const BODY_P = `color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px`;
+
+// The space above the pill sits in an outer cell: padding on the pill's own td would grow the pill.
 function _buttonHtml(url: any, label: any) {
-  return `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${emailColors.accent}" style="border-radius:999px;background:${emailColors.accent}">
+  return `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-top:8px">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${emailColors.accent}" style="border-radius:999px;background:${emailColors.accent}">
       <a href="${escapeHtml(url)}" style="display:inline-block;color:${emailColors.accentInk};text-decoration:none;font-size:15px;font-weight:600;padding:14px 32px;border-radius:999px">${label}</a>
-    </td></tr></table>`;
+    </td></tr></table>
+  </td></tr></table>`;
 }
 
 function _urlFallback(url: any) {
@@ -204,8 +209,8 @@ function _hoursText(config: any) {
 export async function sendPasswordResetEmail({ to, username, resetUrl, config, log, _client, redis }: any) {
   const minutes = _minutesText(config);
   const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Your username is <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>.</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">We received a request to reset your password. Click the button below to choose a new one. This link expires in ${minutes}.</p>
+    <p style="${BODY_P}">Your username is <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>.</p>
+    <p style="${BODY_P}">We received a request to reset your password. Click the button below to choose a new one. This link expires in ${minutes}.</p>
     ${_buttonHtml(resetUrl, 'Reset password')}
     ${_urlFallback(resetUrl)}`;
 
@@ -227,8 +232,8 @@ export function verifyEmailUrl(config: { PUBLIC_ORIGIN: string }, token: string)
 export async function sendVerificationEmail({ to, username, verifyUrl, config, log, _client, redis }: any) {
   const hours = _hoursText(config);
   const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">Thanks for creating your Festie account. Please verify your email address by clicking the button below. This link expires in ${hours}.</p>
+    <p style="${BODY_P}">Hey <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>,</p>
+    <p style="${BODY_P}">Thanks for creating your Festie account. Please verify your email address by clicking the button below. This link expires in ${hours}.</p>
     ${_buttonHtml(verifyUrl, 'Verify email')}
     ${_urlFallback(verifyUrl)}`;
 
@@ -246,8 +251,8 @@ export async function sendEmailChangeConfirmEmail({ to, username, verifyUrl, con
   const hours = _hoursText(config);
   const intro = `You asked to use this address for your Festie account. Your login email changes when you confirm. This link expires in ${hours}.`;
   const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${intro}</p>
+    <p style="${BODY_P}">Hey <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>,</p>
+    <p style="${BODY_P}">${intro}</p>
     ${_buttonHtml(verifyUrl, 'Confirm new email')}
     ${_urlFallback(verifyUrl)}`;
   const footer = 'If you did not ask for this, ignore this email. Your account email stays the same.';
@@ -257,7 +262,6 @@ export async function sendEmailChangeConfirmEmail({ to, username, verifyUrl, con
 }
 
 const SECURITY_FOOTER = 'Festie will never ask you for your password by email.';
-const ALERT_P = `color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px`;
 
 /**
  * Security alert to the address on file when an email change is requested.
@@ -279,7 +283,7 @@ export async function sendEmailChangeNoticeEmail({ to, resetUrl, config, log, _c
       ? `If this was not you, tap the button below to set a new password. That cancels the change and signs out every device. This link expires in ${_hoursText(config)}.`
       : 'If this was not you, change your password immediately. Your session may be compromised. Changing it cancels the pending change and signs every device out.',
   ];
-  let bodyHtml = lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ');
+  let bodyHtml = lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ');
   // The HTML line points at a button; a plain-text reader has a link instead.
   const textLines = resetUrl ? [...lines.slice(0, 2), `If this was not you, open this link to set a new password: ${resetUrl}\nThat cancels the change and signs out every device. This link expires in ${_hoursText(config)}.`] : lines;
   const text = textLines.join('\n\n');
@@ -310,7 +314,7 @@ export async function sendEmailChangedEmail({ to, config, log, _client }: any) {
     'Every device was signed out. Sign in with the new address from now on.',
     'If this was not you, write to support@festie.us right away.',
   ];
-  const bodyHtml = lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ');
+  const bodyHtml = lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ');
   const html = _wrapTemplate('Security alert', bodyHtml, SECURITY_FOOTER, 'The email on your Festie account was changed.');
   return sendEmail({
     to,
@@ -342,7 +346,7 @@ export async function sendPublishDecisionEmail({ to, organizationName, festivalN
         `Note from Festie: ${noteText}${/[?!]$/.test(noteText) ? '' : '.'}`,
         'Edit your festival, then submit it again.',
       ];
-  const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
+  const bodyHtml = `${lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ')}
     ${_buttonHtml(`${appOrigin(config)}/manage`, 'Open your festivals')}`;
   const reason = recipientRole === 'requester' ? `you asked Festie to review ${festivalName}` : `you are an owner of ${organizationName}`;
   const footer = `You get this email because ${escapeHtml(reason)} on Festie.`;
@@ -374,7 +378,7 @@ export async function sendOrganizationStatusEmail({ to, organizationName, status
         reasonText ? `Reason: ${reasonText}${/[?!]$/.test(reasonText) ? '' : '.'}` : 'Contact support@festie.us.',
       ]
     : [`${organizationName} is active again on Festie. You can edit its festivals now.`];
-  const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
+  const bodyHtml = `${lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ')}
     ${_buttonHtml(`${appOrigin(config)}/manage`, 'Open your festivals')}`;
   const footer = `You get this email because you are an owner of ${escapeHtml(organizationName)} on Festie.`;
   return sendEmail({
@@ -403,7 +407,7 @@ export async function sendOrganizationMemberEmail({ to, organizationName: stored
     'Sign in with this email address, or create an account with it and confirm it. Then open Manage to see the festivals of your team.',
   ];
   const url = `${appOrigin(config)}/manage`;
-  const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
+  const bodyHtml = `${lines.map((line) => `<p style="${BODY_P}">${escapeHtml(line)}</p>`).join('\n    ')}
     ${_buttonHtml(url, 'Open Manage')}`;
   const footer = `You get this email because ${escapeHtml(organizationName)} added this address on Festie. If this is a mistake, ignore it.`;
   return sendEmail({
@@ -484,8 +488,6 @@ ${prep.address}`,
   };
 }
 
-const LEAD_P = `color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px`;
-
 // The frame all marketing emails share. leadHtml is raw markup, so the caller escapes every value
 // it puts there; leadText is plain text and stays unescaped.
 async function _sendMarketingEmail(
@@ -495,7 +497,7 @@ async function _sendMarketingEmail(
   const prep = _marketingPrep(type, userId, config, log);
   if (!prep) return false;
   const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
+    <p style="${BODY_P}">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
     ${leadHtml}
     ${_buttonHtml(url, cta)}
     ${_urlFallback(url)}`;
@@ -517,7 +519,7 @@ export async function sendWrapReadyEmail({ festivalName, festivalId, ...recipien
     label: 'Wrap and rating nudges',
     heading: 'Your Wrap is ready',
     subject: festivalName ? `${festivalName}: your Wrap is ready` : 'Your Wrap is ready',
-    leadHtml: `<p style="${LEAD_P}">${leadHtml}Your Wrap is ready: top sets, crew superlatives and your numbers.</p>`,
+    leadHtml: `<p style="${BODY_P}">${leadHtml}Your Wrap is ready: top sets, crew superlatives and your numbers.</p>`,
     leadText: `${lead}Your Wrap is ready: top sets, crew superlatives and your numbers.`,
     cta: 'Open your Wrap',
     url: `${appOrigin(recipient.config)}/wrap${festivalId ? `?festival=${encodeURIComponent(festivalId)}` : ''}`,
@@ -538,7 +540,7 @@ export async function sendLineupDropEmail({ festivalName, festivalId, hasTimes =
     label: 'New lineups, days and set times',
     heading: 'New lineup',
     subject: hasTimes ? `${name} lineup just dropped` : `${name} lineup is out`,
-    leadHtml: `<p style="${LEAD_P}">The lineup for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> ${escapeHtml(sentence)}</p>`,
+    leadHtml: `<p style="${BODY_P}">The lineup for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> ${escapeHtml(sentence)}</p>`,
     leadText: `The lineup for ${name} ${sentence}`,
     cta: 'See the lineup',
     url: `${appOrigin(recipient.config)}/?festival=${encodeURIComponent(festivalId || '')}`,
@@ -556,7 +558,7 @@ export async function sendDaysOutEmail({ festivalName, festivalId, ...recipient 
     label: 'New lineups, days and set times',
     heading: 'Days are out',
     subject: `${name} days are out`,
-    leadHtml: `<p style="${LEAD_P}">The days for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. ${sentence}</p>`,
+    leadHtml: `<p style="${BODY_P}">The days for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. ${sentence}</p>`,
     leadText: `The days for ${name} are out. ${sentence}`,
     cta: 'See the lineup',
     url: `${appOrigin(recipient.config)}/?festival=${encodeURIComponent(festivalId || '')}`,
@@ -577,14 +579,14 @@ export async function sendSetTimesOutEmail({ festivalName, festivalId, dayLabels
   const name = festivalName || 'Your festival';
   const days = joinDayLabels(dayLabels);
   const the = days ? `The ${days} set times` : 'The set times';
-  const noteHtml = note ? `<p style="${LEAD_P}">${escapeHtml(note)}</p>` : '';
+  const noteHtml = note ? `<p style="${BODY_P}">${escapeHtml(note)}</p>` : '';
   const noteText = note ? `\n\n${note}` : '';
   return _sendMarketingEmail(recipient, {
     type: 'set_times_out',
     label: 'New lineups, days and set times',
     heading: 'Set times are out',
     subject: days ? `${name}: ${days} set times are out` : `${name} set times are out`,
-    leadHtml: `<p style="${LEAD_P}">${escapeHtml(the)} for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. Pick your sets and spot clashes.</p>
+    leadHtml: `<p style="${BODY_P}">${escapeHtml(the)} for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. Pick your sets and spot clashes.</p>
     ${noteHtml}`,
     leadText: `${the} for ${name} are out. Pick your sets and spot clashes.${noteText}`,
     cta: 'See the schedule',
@@ -603,7 +605,7 @@ export async function sendCrewReformEmail({ crewName, festivalName, inviteUrl, .
     label: 'Crew re-forms',
     heading: 'Your crew is back together',
     subject: `${crew} reformed${fest}`,
-    leadHtml: `<p style="${LEAD_P}"><strong style="color:${emailColors.text}">${escapeHtml(crew)}</strong> is back together${escapeHtml(fest)}. Jump in.</p>`,
+    leadHtml: `<p style="${BODY_P}"><strong style="color:${emailColors.text}">${escapeHtml(crew)}</strong> is back together${escapeHtml(fest)}. Jump in.</p>`,
     leadText: `${crew} is back together${fest}. Jump in.`,
     cta: 'Join the crew',
     // Prefer an explicit invite link (the invitee may not have a festival profile
@@ -626,7 +628,7 @@ export async function sendPolicyNoticeEmail({ to, subject, text, html, idempoten
     html ??
     text
       .split(/\n{2,}/)
-      .map((p: string) => `<p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
+      .map((p: string) => `<p style="${BODY_P}">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
       .join('');
   return sendEmail({
     to,

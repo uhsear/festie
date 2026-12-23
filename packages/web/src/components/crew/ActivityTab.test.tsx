@@ -77,6 +77,13 @@ describe('ActivityTab', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('shows the date for an event older than a week', async () => {
+    const created = new Date(2025, 10, 6, 12).toISOString();
+    apiGet.mockResolvedValue({ items: [{ ...row('a1', 'member-joined'), created_at: created }], nextCursor: null });
+    renderTab();
+    expect(await screen.findByText('Nov 6, 2025')).toBeInTheDocument();
+  });
+
   it('prints the actor fallback when a row has no username', async () => {
     apiGet.mockResolvedValue({ items: [{ ...row('a1', 'expense-settled', '$3.00 to Sam'), username: '' }], nextCursor: null });
     renderTab();

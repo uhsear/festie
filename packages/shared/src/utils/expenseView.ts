@@ -1,4 +1,5 @@
 import type { CrewExpense, CrewExpenseBalance, CrewSettlement } from '../types';
+import { isDefaultSplit } from './expenseSplitDraft';
 import { ledgerRows, spendingExpenses } from './money';
 
 /**
@@ -67,6 +68,22 @@ export function sumExpenseAmounts(expenses: CrewExpense[]): number {
  */
 export function visibleExpenses(expenses: CrewExpense[], view: 'all' | 'actual' | 'planned'): CrewExpense[] {
   return ledgerRows(expenses, view);
+}
+
+/** Names of the filter tabs of `visibleExpenses`. */
+export const EXPENSE_VIEW_LABELS = { actual: 'Spent', planned: 'Planned', all: 'All' } as const;
+
+/** The closed "Paid by" row of the expense form. `name` is the payer's, or `formerPayerLabel` when none is chosen. */
+export function payerSummary(paidBy: string | null, currentUserId: string, name: string | null | undefined): string {
+  return `Paid by ${paidBy === currentUserId ? 'you' : name || 'a crewmate'}`;
+}
+
+/** The closed "Split between" row of the expense form. */
+export function splitSummary(memberIds: string[], split: { splitWith: string[]; uneven: boolean }): string {
+  if (split.uneven) return 'Split unevenly';
+  const count = split.splitWith.length;
+  if (count > 1 && isDefaultSplit(memberIds, split)) return `Split between everyone (${count})`;
+  return `Split between ${count} ${count === 1 ? 'person' : 'people'}`;
 }
 
 /**

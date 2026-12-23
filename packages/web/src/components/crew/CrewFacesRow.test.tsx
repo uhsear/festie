@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 const faces: unknown[] = [];
+const crew = { crewMembers: [] as unknown[], activeCrew: null as { members: unknown[] } | null };
 vi.mock('@festie/shared/hooks', () => ({
   useCrewFaces: () => faces,
   useFestival: () => ({
@@ -10,6 +11,7 @@ vi.mock('@festie/shared/hooks', () => ({
 }));
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ days: [], currentFestival: null }),
+  useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel(crew),
 }));
 vi.mock('../../hooks/useLastKnownFix', () => ({ useLastKnownFix: () => ({ coord: null, at: null }) }));
 
@@ -19,6 +21,23 @@ import CrewFacesRow from './CrewFacesRow';
 describe('CrewFacesRow', () => {
   beforeEach(() => {
     faces.length = 0;
+    crew.crewMembers = [];
+    crew.activeCrew = null;
+  });
+
+  it.each(['crewMembers', 'activeCrew'])('shows a photo from %s, and the initial without one', (source) => {
+    const members = [{ userId: 'a', avatarKey: 'a', avatarVersion: '3' }, { userId: 'b' }];
+    if (source === 'crewMembers') crew.crewMembers = members;
+    else crew.activeCrew = { members };
+    faces.push(
+      { userId: 'a', name: 'Ari', stageId: null, caption: 'Live now', sos: false },
+      { userId: 'b', name: 'Bo', stageId: null, caption: 'Live now', sos: false },
+    );
+    const { container } = render(<CrewFacesRow />);
+    const images = container.querySelectorAll('img');
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveAttribute('src', '/uploads/avatars/a.webp?v=3');
+    expect(screen.getByText('B')).toBeInTheDocument();
   });
 
   it('renders nothing when nobody else is in the crew', () => {

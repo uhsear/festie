@@ -300,7 +300,7 @@ describe('FestivalModeView (Now surface)', () => {
       wrapUpSetup();
       wrapUp = { balance: null, balanceLoad: 'failed' };
       render(<FestivalModeView />);
-      expect(screen.getByText("Couldn't load your balance. Open expenses to check.")).toBeInTheDocument();
+      expect(screen.getByText("Couldn't load your balance. Check Money on the Crew tab.")).toBeInTheDocument();
       expect(screen.queryByText("You're all settled up")).toBeNull();
     });
   });

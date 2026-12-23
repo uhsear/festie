@@ -4,11 +4,17 @@ import { join } from 'node:path';
 // Source-level guards: mobile tests run in plain node with no RN render harness.
 const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
 
-describe('CrewStatus empty roster (C3)', () => {
-  it('shows an avatar row and the member count when nobody has a status', () => {
-    const src = read('CrewStatus.tsx');
-    expect(src).toContain('No one has shared a status yet · ');
-    expect(src).toMatch(/members\.slice\(0, 6\)\.map\(\(m\) => \(\s*<Avatar/);
+describe('CrewStatus with no statuses', () => {
+  const src = read('CrewStatus.tsx');
+
+  it('shows one line, without avatars, a member count or the staleness note', () => {
+    expect(src).toContain('<Text style={styles.emptyText}>No one has shared a status yet</Text>');
+    expect(src).not.toContain('Avatar');
+    expect(src).toContain('{activeStatuses.length > 0 ? <Text style={styles.banner}>{CREW_STATUS_HONESTY}</Text> : null}');
+  });
+
+  it('renders nothing on an archived festival', () => {
+    expect(src).toContain('if (readOnly && activeStatuses.length === 0) return null;');
   });
 });
 

@@ -30,5 +30,6 @@ describe('t54 mobile crew invites and meet-ups', () => {
   it('crew screen renders CrewLockRow once', () => {
     const src = read('app/(tabs)/crew.tsx');
     expect(src.match(/<CrewLockRow\b/g)).toHaveLength(1);
+    expect(src).toContain('{isOwner && !readOnly && crew.inviteCode ? <CrewLockRow ');
   });
 });

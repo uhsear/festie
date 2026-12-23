@@ -83,6 +83,25 @@ export function memberDayChips(
   return { chips, a11y: parts.join('; ') };
 }
 
+/**
+ * A member's days as one line: `Fri, Sun, maybe Sat`. `no` days are left out; `Not going` only when
+ * every festival day is `no`, so a half-answered member does not read as skipping the festival.
+ */
+export function memberDaysLine(index: CrewDaysIndex, userId: string, days: readonly FestivalDay[]): string | null {
+  const byDay = index.get(userId);
+  const named: Record<CrewDayAnswer, string[]> = { going: [], maybe: [], no: [] };
+  days.forEach((day, dayIndex) => {
+    const answer = byDay?.get(dayIndex);
+    if (answer) named[answer].push(dayShortLabel(day, dayIndex));
+  });
+  const going = named.going.join(', ');
+  const maybe = named.maybe.join(', ');
+  if (going) return maybe ? `${going}, maybe ${maybe}` : going;
+  if (maybe) return `Maybe ${maybe}`;
+  if (named.no.length === 0) return null;
+  return named.no.length === days.length ? 'Not going' : `Not ${named.no.join(', ')}`;
+}
+
 /** Your full answer set with `dayIndex` set to `answer` (`null` removes it), sorted by day. */
 export function myDaysPayload(
   index: CrewDaysIndex,

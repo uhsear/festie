@@ -10,8 +10,9 @@ vi.mock('@festie/shared/stores', () => ({
   useUIStore: (select: (s: typeof storeState) => unknown) => select(storeState),
 }));
 vi.mock('react', () => ({ useMemo: (fn: () => unknown) => fn() }));
+const platform = vi.hoisted(() => ({ OS: 'ios' }));
 vi.mock('react-native', () => ({
-  Platform: { OS: 'ios' },
+  Platform: platform,
   StyleSheet: { create: <T>(s: T) => s },
   useWindowDimensions: () => ({ fontScale: 1 }),
 }));
@@ -21,6 +22,7 @@ const { MAX_FONT_SCALE, isLargeText, makeStyles, posterFont, tokensForTheme, typ
 
 beforeEach(() => {
   storeState.theme = 'stage';
+  platform.OS = 'ios';
 });
 
 describe('useTokens — theme-aware tokens', () => {
@@ -88,8 +90,37 @@ describe('typeStyle — label face', () => {
 
   it('uses Space Grotesk for labels when brandFace is set', () => {
     const style = typeStyle('label', 600, { brandFace: true });
-    expect(style.fontFamily).toBe('SpaceGrotesk_600SemiBold');
+    expect(style.fontFamily).toBe('SpaceGrotesk-SemiBold');
     expect(style.fontWeight).toBeUndefined();
+  });
+});
+
+describe('Space Grotesk names per platform', () => {
+  const names = () => [400, 500, 600, 700, 900].map((weight) => typeStyle('body', weight).fontFamily);
+
+  it('uses the names inside the embedded font files on iOS', () => {
+    platform.OS = 'ios';
+    expect(names()).toEqual([
+      'SpaceGrotesk-Regular',
+      'SpaceGrotesk-Medium',
+      'SpaceGrotesk-SemiBold',
+      'SpaceGrotesk-Bold',
+      'SpaceGrotesk-Bold',
+    ]);
+  });
+
+  it.each(['android', 'web'])('uses the names useFonts registers on %s', (os) => {
+    platform.OS = os;
+    expect(names()).toEqual([
+      'SpaceGrotesk_400Regular',
+      'SpaceGrotesk_500Medium',
+      'SpaceGrotesk_600SemiBold',
+      'SpaceGrotesk_700Bold',
+      'SpaceGrotesk_700Bold',
+    ]);
+    expect(typeStyle('label', 600, { brandFace: true }).fontFamily).toBe('SpaceGrotesk_600SemiBold');
+    expect(posterFont(700).fontFamily).toBe('SpaceGrotesk_700Bold');
+    expect(posterFont(400).fontFamily).toBe('SpaceGrotesk_400Regular');
   });
 });
 
@@ -139,8 +170,8 @@ describe('typeStyle — tabular figures', () => {
 
 describe('posterFont', () => {
   it('resolves the family that typeStyle resolves, body by default and Clash when display', () => {
-    expect(posterFont(700).fontFamily).toBe('SpaceGrotesk_700Bold');
-    expect(posterFont(400).fontFamily).toBe('SpaceGrotesk_400Regular');
+    expect(posterFont(700).fontFamily).toBe('SpaceGrotesk-Bold');
+    expect(posterFont(400).fontFamily).toBe('SpaceGrotesk-Regular');
     expect(posterFont(700, true).fontFamily).toBe('ClashDisplay-Bold');
     expect(posterFont(600, true).fontFamily).toBe('ClashDisplay-Semibold');
   });

@@ -13,8 +13,8 @@ interface AvatarProps {
   name?: string;
   /** Avatar image URL. When absent, renders the initials fallback. */
   image?: string | null;
-  /** Diameter preset: xxs=16 (grid tiles), xs=24, sm=32, md=40, lg=56. */
-  size?: keyof typeof SIZE_PX;
+  /** Diameter preset: xs=24, sm=32, md=40, lg=56. */
+  size?: Exclude<keyof typeof SIZE_PX, 'xxs'>;
   /**
    * Border ring color. Defaults to the card background so overlapping
    * avatars read as separated rings (matches web's ring-2 ring-bg-card).
@@ -27,7 +27,7 @@ interface AvatarProps {
   decorative?: boolean;
 }
 
-/** Smallest initials size that stays legible; below xs the initials are dropped. */
+/** Smallest initials size that stays legible. */
 const MIN_INITIALS_PX = 10;
 
 /**
@@ -82,7 +82,7 @@ export default function Avatar({
           resizeMode="cover"
           onError={() => (src !== image ? setFullImage(image) : setFailedImage(image))}
         />
-      ) : size === 'xxs' ? null : (
+      ) : (
         <Text
           style={[styles.initials, { color: initialsColor, fontSize: Math.max(MIN_INITIALS_PX, Math.round(sz / 3)) }]}
           numberOfLines={1}

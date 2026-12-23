@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import type { Pool } from 'pg';
 
 import { toCents } from '../../helpers/export-utils.js';
+import { DELETED_USER_ID } from './users.js';
 
 /**
  * A single member's net position in a crew ledger, in integer cents.
@@ -120,38 +121,102 @@ function evenShares(amountCents: number, userIds: string[]): Array<[string, numb
   });
 }
 
-/**
- * What each current member owes for one expense, in integer cents. An empty
- * result means the expense is skipped (nobody left to owe it).
- *
- * packages/shared/src/utils/expenseSplit.ts (expenseShareCents) mirrors these
- * rules; tests/stores-expenses.test.ts and expenseSplit.test.ts share fixtures.
- */
-function owedShares(
-  amountCents: number,
-  splitWith: string[],
-  splitAmounts: any,
-  memberIds: string[],
-  isMember: (id: string) => boolean,
-): Array<[string, number]> {
-  if (splitAmounts && typeof splitAmounts === 'object' && !Array.isArray(splitAmounts)) {
-    const keys = Object.keys(splitAmounts);
-    const values = keys.map((k) => splitAmounts[k]);
-    const valid = values.every((v) => Number.isInteger(v)) && values.reduce((sum, v) => sum + v, 0) === amountCents;
+interface LedgerRow {
+  /** The stored payer: the placeholder once that account is hard-deleted. */
+  paidBy: string;
+  /** The real payer where the row still tells, else the same as paidBy. */
+  payer: string;
+  amountCents: number;
+  /** Who the row is split between; null = the whole crew. */
+  splitWith: string[] | null;
+  /** Uneven shares that add up to amountCents, else null for an equal split. */
+  splitAmounts: Record<string, number> | null;
+}
+
+function toLedgerRow(exp: any): LedgerRow {
+  const amountCents = toCents(exp.amount);
+  const map = parseJson(exp.split_amounts, null);
+  const hasMap = map && typeof map === 'object' && !Array.isArray(map);
+  const named: string[] = hasMap ? Object.keys(map) : parseJson(exp.split_with, []);
+  const values: any[] = hasMap ? Object.values(map) : [];
+  const valid = values.every((v) => Number.isInteger(v)) && values.reduce((sum, v) => sum + v, 0) === amountCents;
+  // A hard delete replaces paid_by with the placeholder. Only the payer can record a settlement, so
+  // created_by still names them there. On other rows created_by can be someone who logged it for the payer.
+  const payerIsCreator = exp.paid_by === DELETED_USER_ID && exp.category === 'settlement' && exp.created_by;
+  return {
+    paidBy: exp.paid_by,
+    payer: payerIsCreator ? exp.created_by : exp.paid_by,
+    amountCents,
+    splitWith: hasMap || named.length > 0 ? named : null,
     // A map that does not add up falls back to the equal split over its keys,
     // so bad data can never leave the ledger non-zero-sum.
-    if (!valid) return evenShares(amountCents, keys.filter(isMember));
-    const staying = keys.filter(isMember);
-    if (staying.length === 0) return [];
-    // Shares of removed members are pooled and spread evenly over the rest.
-    const pool = keys.filter((k) => !isMember(k)).reduce((sum, k) => sum + splitAmounts[k], 0);
-    const pooled = new Map(evenShares(pool, staying));
-    return staying.map((uid) => [uid, splitAmounts[uid] + (pooled.get(uid) ?? 0)]);
+    splitAmounts: hasMap && valid ? map : null,
+  };
+}
+
+/**
+ * What each current member and each settled leaver owes for one expense, in
+ * integer cents. An empty result means the expense is skipped (nobody left to owe it).
+ *
+ * A settled leaver keeps exactly their own share. The share of any other person
+ * who left is spread evenly over the current members in the split.
+ *
+ * packages/shared/src/utils/expenseSplit.ts (expenseShareCents) mirrors these rules, except for
+ * settled leavers; tests/stores-expenses.test.ts and expenseSplit.test.ts share fixtures.
+ */
+function owedShares(
+  { amountCents, splitWith, splitAmounts }: LedgerRow,
+  members: Set<string>,
+  settled: Set<string>,
+): Array<[string, number]> {
+  const ids = splitWith ?? [...members];
+  const staying = ids.filter((id) => members.has(id));
+  const own: Array<[string, number]> = splitAmounts
+    ? ids.map((id) => [id, splitAmounts[id] ?? 0])
+    : evenShares(amountCents, ids);
+  const kept = own.filter(([id]) => settled.has(id) || (splitAmounts && members.has(id)));
+  const pool = amountCents - kept.reduce((sum, [, share]) => sum + share, 0);
+  return [...kept, ...evenShares(pool, staying)];
+}
+
+/** Net cents of every member and settled leaver. A row whose payer is neither is skipped. */
+function ledgerNets(rows: LedgerRow[], members: Set<string>, settled: Set<string>): Map<string, number> {
+  const nets = new Map([...members, ...settled].map((id) => [id, 0]));
+  for (const row of rows) {
+    // A payer who left has no balance row to credit. Skip the expense, as for a
+    // departed split member's forgiven share, or the ledger stops summing to zero.
+    if (!nets.has(row.payer)) continue;
+    // The payer is credited share by share, so every row is zero-sum by construction.
+    for (const [uid, share] of owedShares(row, members, settled)) {
+      nets.set(uid, (nets.get(uid) ?? 0) - share);
+      nets.set(row.payer, (nets.get(row.payer) ?? 0) + share);
+    }
   }
-  // Split among the named members (empty = whole crew); drop any id that
-  // is no longer a current member so removed members can't leave the
-  // ledger non-zero-sum — their share redistributes across the rest.
-  return evenShares(amountCents, (splitWith.length > 0 ? splitWith : memberIds).filter(isMember));
+  return nets;
+}
+
+/**
+ * Balances of the current members. A person who left with a net of exactly zero
+ * over the whole ledger stays in it, so leaving moves nobody else's balance.
+ */
+function memberNets(rows: LedgerRow[], members: Set<string>): Map<string, number> {
+  // Nobody recorded who "the whole crew" was, so such a row leaves no leaver provably settled.
+  const named = rows.some((r) => r.splitWith === null) ? [] : rows.flatMap((r) => [r.payer, ...(r.splitWith ?? [])]);
+  let settled = new Set(named.filter((id) => !members.has(id)));
+  let nets = ledgerNets(rows, members, settled);
+
+  // An unknown deleted payer could be any leaver, except one whose own account still stands as a payer.
+  const unknownPayer = rows.some((r) => r.payer === DELETED_USER_ID);
+  const livePayers = new Set(rows.map((r) => r.paidBy));
+  const provable = (id: string) => !unknownPayer || livePayers.has(id);
+  let kept = [...settled].filter((id) => nets.get(id) === 0 && provable(id));
+  // Dropping one person can unbalance another who was square only through them, so repeat until all are square.
+  while (kept.length < settled.size) {
+    settled = new Set(kept);
+    nets = ledgerNets(rows, members, settled);
+    kept = kept.filter((id) => nets.get(id) === 0);
+  }
+  return nets;
 }
 
 export function createExpensesStore(pool: Pool) {
@@ -337,41 +402,13 @@ export function createExpensesStore(pool: Pool) {
         ),
       ]);
 
-      const memberIds = members.map((m: any) => m.user_id);
-      const nameMap: Record<string, string> = Object.fromEntries(members.map((m: any) => [m.user_id, m.username]));
       // Work in integer cents to avoid float drift and guarantee a zero-sum
-      // ledger. node-postgres returns NUMERIC as a JS string, so amounts must be
-      // coerced with Number() — `+=` on the raw value would string-concatenate.
-      const cents: Record<string, number> = {};
-      memberIds.forEach((id: string) => {
-        cents[id] = 0;
-      });
-
-      const isMember = (uid: string) => cents[uid] !== undefined;
-      for (const exp of expenses) {
-        const amountCents = toCents(exp.amount);
-        const owed = owedShares(
-          amountCents,
-          parseJson(exp.split_with, []),
-          parseJson(exp.split_amounts, null),
-          memberIds,
-          isMember,
-        );
-        if (owed.length === 0) continue;
-        // A payer who left has no balance row to credit. Skip the expense, as for a
-        // departed split member's forgiven share, or the ledger stops summing to zero.
-        if (!isMember(exp.paid_by)) continue;
-
-        // Payer fronted the whole amount.
-        cents[exp.paid_by] = (cents[exp.paid_by] ?? 0) + amountCents;
-
-        for (const [uid, share] of owed) cents[uid] = (cents[uid] ?? 0) - share;
-      }
-
-      return memberIds.map((id: string) => ({
-        userId: id,
-        username: nameMap[id] ?? id,
-        balanceCents: cents[id] ?? 0,
+      // ledger. node-postgres returns NUMERIC as a JS string, which toCents coerces.
+      const nets = memberNets(expenses.map(toLedgerRow), new Set(members.map((m: any) => m.user_id)));
+      return members.map((m: any) => ({
+        userId: m.user_id,
+        username: m.username ?? m.user_id,
+        balanceCents: nets.get(m.user_id) ?? 0,
       }));
     },
 
