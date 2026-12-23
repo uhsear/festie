@@ -87,6 +87,7 @@ describe('FestivalArtists', () => {
     render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={() => {}} />);
     expect(await screen.findByText(/no artist records yet/)).toBeTruthy();
     expect(screen.queryByText(/backfill/i)).toBeNull();
+    expect(screen.queryByText(/have a link/)).toBeNull();
     const filters = screen.getByRole('group', { name: 'Show' });
     expect(filters.contains(screen.getByRole('button', { name: 'On this festival' }))).toBe(true);
     expect(filters.contains(screen.getByRole('button', { name: 'Find Spotify links' }))).toBe(false);

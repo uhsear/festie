@@ -328,7 +328,7 @@ export default function AdminAudit() {
                       {entry.requestId && <p className="text-xs text-text-muted">Request ID: {entry.requestId}</p>}
                       {entry.details && (
                         <details>
-                          <summary className="text-xs text-text-muted cursor-pointer">Raw details</summary>
+                          <summary className="text-xs text-text-muted cursor-pointer py-3.5">Raw details</summary>
                           <pre className="bg-bg-primary/30 p-3 rounded-xl text-xs text-text-secondary overflow-x-auto mt-2">
                             {JSON.stringify(entry.details, null, 2)}
                           </pre>
