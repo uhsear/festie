@@ -208,9 +208,8 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
 
 /**
  * Take the sets a pick write names out of the pick writes queued before it, or a held one puts their old pick
- * back. An entry with no other set is dropped once this write is `sent`. Never throws.
- * shortcut: while this write is only queued, such an entry stays, so it can still replay late if it is held in
- * the drain that sends this one. Drop it here too when a drain need not send every queued pick write.
+ * back. An entry with no other set is dropped only once this write is `sent`: here for a direct write, in the
+ * drain (leftAfterSent) for a queued one. Never throws.
  */
 async function dropOlderPicks(url: string, body: unknown, madeAt: number, sent: boolean): Promise<void> {
   if (!(body as { pickDeltas?: unknown } | undefined)?.pickDeltas) return;

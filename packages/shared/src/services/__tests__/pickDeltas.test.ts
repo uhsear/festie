@@ -216,6 +216,18 @@ describe('pick delta writes through api and the offline queue', () => {
       expect(sent().slice(1).map((s) => s.body)).toEqual([{ pickDeltas: { s1: null } }, { pickDeltas: { s2: 'must' } }]);
     });
 
+    it.each([
+      ['a bulk whose sets were each unpicked later', [['bulk-p1-1', { s1: 'must', s2: 'must' }], ['pick-p1-s1', { s1: null }], ['pick-p1-s2', { s2: null }]]],
+      ['a pick that a later bulk covers', [['pick-p1-s1', { s1: 'must' }], ['bulk-p1-1', { s1: 'maybe', s2: 'must' }]]],
+    ] as const)('never replays %s, once the later writes went out in the pass that held it', async (_n, writes) => {
+      for (const [clientId, deltas] of writes) await offline(() => api.put('/profiles/p1', pickDeltaBody(deltas), { clientId }));
+      fetchSpy.mockResolvedValueOnce(reply(500, BOOM));
+      await drainQueue();
+      expect(queued()).toEqual([]);
+      await drainQueue();
+      expect(sent().slice(1).map((s) => s.body)).toEqual(writes.slice(1).map(([, pickDeltas]) => ({ pickDeltas })));
+    });
+
     it('drops a bulk that has no other set once the later write is sent, and never sends an empty delta', async () => {
       await offline(() => bulk(pickDeltaBody({ s1: 'must' })));
       await unpick();

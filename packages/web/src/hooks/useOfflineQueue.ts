@@ -6,7 +6,7 @@ import {
   isSameVersion,
   createdAtBeforeChildren,
   hasNewerWrite,
-  replacesQueued,
+  leftAfterSent,
   signOutCount,
   failedCreateIds,
   extractRealId,
@@ -639,8 +639,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               });
               if (wiped()) break;
               await removeSent(mutation);
-              // Older ones held by a 5xx or 429 would put their value back on a later drain.
-              await rewritePending((q) => (q.createdAt < mutation.createdAt && replacesQueued(mutation, q) ? null : q)).catch((dropErr: unknown) =>
+              await rewritePending((q) => leftAfterSent(mutation, q)).catch((dropErr: unknown) =>
                 console.warn('Offline queue: dropping a replaced write failed', dropErr),
               );
               const sent: SentWrite = { url: mutation.url, method: mutation.method || 'POST' };

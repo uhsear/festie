@@ -978,6 +978,42 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(ui.failedSync).toEqual([]);
   });
 
+  it('takes the sets of a sent pick write out of an older held one, and drops it when none is left', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const sent: unknown[] = [];
+    const apiFn = vi.fn(async (_url: string, opts: { body?: Record<string, unknown> }) => {
+      if (apiFn.mock.calls.length <= 2) throw Object.assign(new Error('held'), { status: 500 });
+      sent.push(opts.body);
+    });
+    const writes = [
+      ['bulk-p1-1', { s1: 'must', s2: 'must' }],
+      ['bulk-p1-2', { s1: 'must', s3: 'must' }],
+      ['pick-p1-s1', { s1: null }],
+      ['pick-p1-s2', { s2: null }],
+    ] as const;
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      await act(async () => {
+        for (const [clientId, pickDeltas] of writes) {
+          await queue().queueMutation({ clientId, type: 'api', url: '/profiles/p1', method: 'PUT', body: { pickDeltas } });
+          // Entries are ordered and dropped by age, so let the clock move on.
+          const queuedAt = Date.now();
+          while (Date.now() === queuedAt);
+        }
+        for (let pass = 0; pass < 2; pass += 1) {
+          const drain = queue().processQueue(apiFn);
+          await vi.runAllTimersAsync();
+          await drain;
+        }
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(sent).toEqual([{ pickDeltas: { s1: null } }, { pickDeltas: { s2: null } }, { pickDeltas: { s3: 'must' } }]);
+    expect(stored()).toEqual([]);
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(0);
+  });
+
   it.each([
     ['removes a delete that gets a 404 after an earlier attempt may have run, and reports it sent', true],
     ['lists a first-attempt delete that gets a 404 as failed', undefined],

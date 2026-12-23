@@ -6,6 +6,7 @@ import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
 import { OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from './offlineQueueKeys';
 import { getOfflineQueue, type PendingEntry, type RewriteEntry } from './offlineQueueRegistry';
+import { withoutNewerPicks } from './pickDeltas';
 import { keepQueuedNote } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
@@ -470,6 +471,15 @@ export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean
   return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
 }
 
+/**
+ * What a later drain must still send of a pending entry once `sent` went out, or null when nothing. An older
+ * entry held by a 5xx or 429 would otherwise put its value back. Both queues use it.
+ */
+export function leftAfterSent<T extends PendingEntry>(sent: PendingEntry, queued: T): T | null {
+  if (queued.createdAt >= sent.createdAt) return queued;
+  return replacesQueued(sent, queued) ? null : withoutNewerPicks(queued, sent);
+}
+
 /** True when the newer body sets every top-level field that the older one does. */
 function setsSameFields(newer: WriteTarget, older: WriteTarget): boolean {
   const fields = Object.keys(newer.body ?? {});
@@ -713,8 +723,7 @@ export async function drainQueue(): Promise<DrainResult> {
         const serverResponse = await replay(m);
         await removeSent(m);
         if (cleared()) break;
-        // Older ones held by a 5xx or 429 would put their value back on a later drain.
-        await discardQueued((q) => q.createdAt < m.createdAt && replacesQueued(m, q));
+        await rewriteQueued((q) => leftAfterSent(m, q));
         if (m.method === 'POST') {
           for (const reconcile of _createReconcilers) {
             try {
