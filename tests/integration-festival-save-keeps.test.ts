@@ -11,15 +11,14 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { after, afterEach, describe, test } from 'node:test';
 import request from 'supertest';
-import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, deleteTestUsers, loginAdmin, skip, withPool } from './_test-schema';
 
 
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
-const ADMIN_PASSWORD = 'test-admin-password-keep';
 
 const RUN_ID = `fsk${Date.now().toString(36)}`;
+const ADMIN = `fsk-${RUN_ID}-admin`;
 const FEST_ID = `fest-${RUN_ID}`;
 const STAGE = `main-${RUN_ID}`;
 const SET_KEPT = `kept-${RUN_ID}`;
@@ -34,15 +33,6 @@ const SEED_SETS: any[] = [
   { id: SET_GONE, artist: 'Gone', start: '21:00', end: '22:00' },
   { id: SET_RATED, artist: 'Rated', start: '22:00', end: '23:00' },
 ];
-
-async function withPool<T>(fn: (pool: any) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
 
 async function clearSets(pool: any) {
   const inFest = 'set_id IN (SELECT id FROM festival_sets WHERE festival_id = $1)';
@@ -95,44 +85,11 @@ async function cleanupById(pool: any) {
   await pool.query('DELETE FROM festival_stages WHERE festival_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM audit_log WHERE target_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM festivals WHERE id = $1', [FEST_ID]);
-  const like = [`fsk-${RUN_ID}%`];
-  await pool.query('DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM email_verification_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', like);
-  await pool.query('DELETE FROM users WHERE username LIKE $1', like);
+  await deleteTestUsers(pool, `fsk-${RUN_ID}%`);
 }
 
 async function startServer() {
   return bootServer(TEST_DATABASE_URL!, {}, () => withPool(seed));
-}
-
-async function loginAdmin(server: TestServer) {
-  const username = `fsk-${RUN_ID}-admin`;
-  const reg = await server.request.post('/api/v1/auth/register').set(TRUSTED_MUTATION_HEADER, '1').send({
-    username,
-    password: ADMIN_PASSWORD,
-    confirmPassword: ADMIN_PASSWORD,
-    dateOfBirth: '1995-01-01',
-    tosAccepted: true, email: `${username}@example.com`,
-  });
-  if (reg.status === 201) {
-    await withPool((pool) =>
-      pool.query(
-        `INSERT INTO user_roles (user_id, role_id, granted_by, granted_at)
-         SELECT u.id, r.id, NULL, NOW() FROM users u, roles r
-         WHERE u.username = $1 AND r.name = 'admin'
-         ON CONFLICT (user_id, role_id) DO NOTHING`,
-        [username],
-      ),
-    );
-  }
-  const login = await server.request
-    .post('/api/v1/auth/login')
-    .set(TRUSTED_MUTATION_HEADER, '1')
-    .send({ username, password: ADMIN_PASSWORD })
-    .expect(200);
-  return login.body.data.token;
 }
 
 function saveDays(server: TestServer, token: string, overrides: Record<string, any> = {}, drop: string[] = []) {
@@ -181,7 +138,7 @@ describe('festival days save keeps per-set user data', { skip, concurrency: 1 },
   test('keeps a note on a kept set and drops the note on a removed set', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     await withPool(async (pool) => {
       await pool.query(
         'INSERT INTO festival_profile_notes (profile_id, set_id, text) VALUES ($1, $2, $3), ($1, $4, $5)',
@@ -202,7 +159,7 @@ describe('festival days save keeps per-set user data', { skip, concurrency: 1 },
   test('keeps caught marks on kept sets', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     await withPool(async (pool) => {
       await pool.query('INSERT INTO set_caught (user_id, set_id, caught) VALUES ($1, $2, true), ($1, $3, false)', [
         USER_ID,
@@ -221,7 +178,7 @@ describe('festival days save keeps per-set user data', { skip, concurrency: 1 },
   test('keeps the rating when a rated set moves to a new start time', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     await withPool(async (pool) => {
       await pool.query(`INSERT INTO set_ratings (user_id, set_id, rating, note) VALUES ($1, $2, 4, 'great')`, [
         USER_ID,
@@ -237,7 +194,7 @@ describe('festival days save keeps per-set user data', { skip, concurrency: 1 },
   test('keeps a set display name across a save that leaves it out, and clears it on null', async () => {
     const server = await startServer();
     servers.push(server);
-    const token = await loginAdmin(server);
+    const token = await loginAdmin(server, ADMIN);
     const shown = async () => {
       const res = await server.request.get(`/api/v1/festivals/${FEST_ID}`).expect(200);
       const set = res.body.data.days[0].sets.find((s: any) => s.id === SET_KEPT);

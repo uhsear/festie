@@ -13,7 +13,7 @@ import { after, afterEach, describe, test } from 'node:test';
 import request from 'supertest';
 import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, deleteTestUsers, skip, withPool } from './_test-schema';
 
 // The shared helpers exit the process without a test database, so load them only when it exists.
 const helpers = skip ? null : await import('./_integration-helpers');
@@ -24,11 +24,6 @@ const RUN_ID = `sl${Date.now().toString(36)}`;
 const FEST_ID = `fest-${RUN_ID}`;
 const STAGE_MAIN = `main-${RUN_ID}`;
 const SET_A = `set-a-${RUN_ID}`;
-
-async function withPool<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try { return await fn(pool); } finally { await pool.end(); }
-}
 
 async function seedFestival(pool: Pool) {
   await pool.query(
@@ -54,7 +49,6 @@ async function seedFestival(pool: Pool) {
 }
 
 async function cleanupById(pool: Pool) {
-  const users = `share-${RUN_ID}%`;
   await pool.query('DELETE FROM calendar_tokens WHERE festival_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM festival_profile_picks WHERE profile_id IN (SELECT id FROM festival_profiles WHERE festival_id = $1)', [FEST_ID]);
   await pool.query('DELETE FROM festival_profiles WHERE festival_id = $1', [FEST_ID]);
@@ -63,11 +57,7 @@ async function cleanupById(pool: Pool) {
   await pool.query('DELETE FROM festival_days WHERE festival_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM festival_stages WHERE festival_id = $1', [FEST_ID]);
   await pool.query('DELETE FROM festivals WHERE id = $1', [FEST_ID]);
-  await pool.query('DELETE FROM notification_log WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', [users]);
-  await pool.query('DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', [users]);
-  await pool.query('DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', [users]);
-  await pool.query('DELETE FROM email_verification_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)', [users]);
-  await pool.query('DELETE FROM users WHERE username LIKE $1', [users]);
+  await deleteTestUsers(pool, `share-${RUN_ID}%`);
 }
 
 async function startServer() {

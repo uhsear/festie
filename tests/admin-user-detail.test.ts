@@ -12,24 +12,12 @@ import type { TestServer } from './_boot-server';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { afterEach, describe, test } from 'node:test';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { ADMIN_PASSWORD, skip, withPool } from './_test-schema';
 
-
-const ADMIN_PASSWORD = 'test-admin-password';
 const servers: TestServer[] = [];
 
 async function helpers() {
   return import('./_integration-helpers');
-}
-
-async function withPool<T>(databaseUrl: string, fn: (pool: any) => Promise<T>): Promise<T> {
-  const { Pool } = await helpers();
-  const pool = new Pool({ connectionString: databaseUrl });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
 }
 
 async function setUp(overrides: Record<string, any> = {}) {
@@ -37,7 +25,7 @@ async function setUp(overrides: Record<string, any> = {}) {
   const server = await h.startServer(overrides);
   servers.push(server);
   const adminToken = await h.loginAdmin(server);
-  const adminId = await withPool(server.databaseUrl, async (pool) => {
+  const adminId = await withPool(async (pool) => {
     const { rows } = await pool.query("SELECT id FROM users WHERE username LIKE 'testadmin-%'");
     return rows[0].id as string;
   });
@@ -52,8 +40,8 @@ async function reauth(server: TestServer, token: string) {
     .expect(200);
 }
 
-async function auditRows(databaseUrl: string, where: string, params: any[]) {
-  return withPool(databaseUrl, async (pool) => {
+async function auditRows(where: string, params: any[]) {
+  return withPool(async (pool) => {
     const { rows } = await pool.query(
       `SELECT action, actor_id, target_type, target_id FROM audit_log WHERE ${where}`,
       params,
@@ -107,7 +95,7 @@ describe('Integration — admin user detail and support routes', { skip, concurr
     assert.equal(crews[0].memberCount, 1);
     assert.ok(Array.isArray(activity));
 
-    const views = await auditRows(server.databaseUrl, 'action = $1', ['user.private_data.viewed']);
+    const views = await auditRows('action = $1', ['user.private_data.viewed']);
     assert.equal(views.length, 1);
     assert.equal(views[0].actor_id, adminId);
     assert.equal(views[0].target_type, 'user');
@@ -118,7 +106,7 @@ describe('Integration — admin user detail and support routes', { skip, concurr
       .set('x-user-token', adminToken)
       .expect(404);
     assert.equal(missing.body.error.code, 'NOT_FOUND');
-    const viewsAfter404 = await auditRows(server.databaseUrl, 'action = $1', ['user.private_data.viewed']);
+    const viewsAfter404 = await auditRows('action = $1', ['user.private_data.viewed']);
     assert.equal(viewsAfter404.length, 1);
 
     await server.request.get(`/api/v1/admin/users/${carol.user.id}`).set('x-user-token', carol.token).expect(403);
@@ -228,11 +216,11 @@ describe('Integration — admin user detail and support routes', { skip, concurr
       .send({ userId: added.user.id })
       .expect(200);
     await settle();
-    const addRows = await auditRows(server.databaseUrl, 'action = $1', ['crew.member.added']);
+    const addRows = await auditRows('action = $1', ['crew.member.added']);
     assert.equal(addRows.length, 1);
     assert.equal(addRows[0].target_type, 'user');
     assert.equal(addRows[0].target_id, added.user.id);
-    const genericRows = await auditRows(server.databaseUrl, 'action = $1', ['members.created']);
+    const genericRows = await auditRows('action = $1', ['members.created']);
     assert.equal(genericRows.length, 0);
   });
 
@@ -267,7 +255,7 @@ describe('Integration — admin user detail and support routes', { skip, concurr
     const tokenOf = (url: string) => url.split('/reset/')[1] ?? '';
     const hashOf = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
     assert.match(tokenOf(first.resetUrl), /^[a-f0-9]{64}$/);
-    const rows = await withPool(server.databaseUrl, async (pool) => {
+    const rows = await withPool(async (pool) => {
       const r = await pool.query(
         'SELECT token_hash, expires_at, used_at FROM password_reset_tokens WHERE user_id = $1 ORDER BY created_at',
         [hank.user.id],
@@ -284,11 +272,11 @@ describe('Integration — admin user detail and support routes', { skip, concurr
     const unknown = await server.request.get(`/reset-password?token=${'0'.repeat(64)}`).expect(303);
     assert.equal(unknown.headers.location, '/forgot-password?expired=1');
 
-    await withPool(server.databaseUrl, (pool) =>
+    await withPool((pool) =>
       pool.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE token_hash = $1', [hashOf(tokenOf(first.resetUrl))]));
     const used = await server.request.get(`/reset-password?token=${tokenOf(first.resetUrl)}`).expect(303);
     assert.equal(used.headers.location, '/forgot-password?expired=1');
-    await withPool(server.databaseUrl, (pool) =>
+    await withPool((pool) =>
       pool.query("UPDATE password_reset_tokens SET expires_at = NOW() - interval '1 minute' WHERE token_hash = $1", [hashOf(tokenOf(second.resetUrl))]));
     await server.request.get(`/reset-password?token=${tokenOf(second.resetUrl)}`).expect(303);
   });

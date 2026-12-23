@@ -28,7 +28,7 @@ import { createLineupImportsStore } from '../lib/db/stores/lineup-imports';
 import type { BuildPlan } from '../lib/db/stores/lineup-imports';
 import { planLineupImport, withLockedArtists } from '../lib/lineup-import-plan';
 import { artistNameKey } from '../lib/artist-key';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, deleteTestUsers, loginAdmin, skip, withPool } from './_test-schema';
 
 // DB skip-gate: these integration tests require a live Postgres database.
 // Set TEST_DATABASE_URL to run them (always set in CI). See tests/README.md.
@@ -42,7 +42,6 @@ type LineupEntry = { artists: { name: string; links?: unknown }[] };
 type SetStub = { id: string; artist: string; stageId: string; startTime: string | null; endTime: string | null };
 
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
-const ADMIN_PASSWORD = 'test-admin-password-pass';
 
 const RUN_ID = `li${Date.now().toString(36)}`;
 const FEST_ID = `fest-${RUN_ID}`;
@@ -106,12 +105,7 @@ async function cleanupById(pool: Pool) {
     await pool.query(`DELETE FROM audit_log WHERE target_id = $1`, [id]);
     await pool.query(`DELETE FROM festivals WHERE id = $1`, [id]);
   }
-  // Child tables referencing users (FK changed to RESTRICT in migration 031)
-  await pool.query(`DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)`, [`li-${RUN_ID}%`]);
-  await pool.query(`DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)`, [`li-${RUN_ID}%`]);
-  await pool.query(`DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)`, [`li-${RUN_ID}%`]);
-  await pool.query(`DELETE FROM email_verification_tokens WHERE user_id IN (SELECT id FROM users WHERE username LIKE $1)`, [`li-${RUN_ID}%`]);
-  await pool.query(`DELETE FROM users WHERE username LIKE $1`, [`li-${RUN_ID}%`]);
+  await deleteTestUsers(pool, `li-${RUN_ID}%`);
 }
 
 async function startServer() {
@@ -126,34 +120,6 @@ async function startServer() {
 async function registerUser(server: Server, suffix: string) {
   const username = `li-${RUN_ID}-${suffix}`;
   return { ...(await helpers!.registerUser(server, username)), username };
-}
-
-async function loginAdmin(server: Server) {
-  const username = `li-${RUN_ID}-admin`;
-  const regRes = await server.request
-    .post('/api/v1/auth/register')
-    .set(TRUSTED_MUTATION_HEADER, '1')
-    .send({ username, password: ADMIN_PASSWORD, confirmPassword: ADMIN_PASSWORD, dateOfBirth: '1995-01-01', tosAccepted: true, email: `${username}@example.com` });
-  if (regRes.status === 201) {
-    const pool = new Pool({ connectionString: TEST_DATABASE_URL, statement_timeout: 5000 });
-    try {
-      await pool.query(
-        `INSERT INTO user_roles (user_id, role_id, granted_by, granted_at)
-         SELECT u.id, r.id, NULL, NOW() FROM users u, roles r
-         WHERE u.username = $1 AND r.name = $2
-         ON CONFLICT (user_id, role_id) DO NOTHING`,
-        [username, 'admin']
-      );
-    } finally {
-      await pool.end();
-    }
-  }
-  const loginRes = await server.request
-    .post('/api/v1/auth/login')
-    .set(TRUSTED_MUTATION_HEADER, '1')
-    .send({ username, password: ADMIN_PASSWORD })
-    .expect(200);
-  return loginRes.body.data.token;
 }
 
 function postImport(server: Server, token: string, festivalId: string, body: object, suffix = '') {
@@ -172,17 +138,6 @@ async function countSets(festivalId: string) {
       [festivalId]
     );
     return rows[0].n;
-  } finally {
-    await pool.end();
-  }
-}
-
-
-
-async function withPool<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
   } finally {
     await pool.end();
   }
@@ -224,7 +179,7 @@ after(async () => {
 async function adminServer() {
   const server = (await startServer())!;
   servers.push(server);
-  return { server, admin: await loginAdmin(server) };
+  return { server, admin: await loginAdmin(server, `li-${RUN_ID}-admin`) };
 }
 
 const SAMPLE_ROWS = [

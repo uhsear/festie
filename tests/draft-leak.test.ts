@@ -2,7 +2,6 @@ import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import {
   assert,
-  Pool,
   startServer,
   registerUser,
   joinFestivalProfile,
@@ -10,6 +9,7 @@ import {
   connectSocket,
   waitForEvent,
 } from './_integration-helpers';
+import { withPool } from './_test-schema';
 
 const servers: TestServer[] = [];
 
@@ -19,15 +19,6 @@ afterEach(async () => {
     await server?.close();
   }
 });
-
-async function withPool<T>(server: TestServer, fn: (pool: any) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: server.databaseUrl, statement_timeout: 5000 });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
 
 // A draft festival with coordinates and one set, made through the admin API as
 // production makes it (this also refreshes the festival cache). fest-1 is published.
@@ -49,12 +40,12 @@ async function seedDraft(server: TestServer, adminToken: string): Promise<{ id: 
     .expect(201);
   const id = res.body.data.id as string;
   assert.equal(res.body.data.publishedAt, null);
-  await withPool(server, (pool) => pool.query('UPDATE festivals SET latitude = 29.2, longitude = -81.0 WHERE id = $1', [id]));
+  await withPool((pool) => pool.query('UPDATE festivals SET latitude = 29.2, longitude = -81.0 WHERE id = $1', [id]));
   return { id, setId: 'draft-set-1' };
 }
 
-const profileCount = (server: TestServer, festivalId: string) =>
-  withPool(server, async (pool) => {
+const profileCount = (festivalId: string) =>
+  withPool(async (pool) => {
     const { rows } = await pool.query('SELECT count(*)::int AS n FROM festival_profiles WHERE festival_id = $1', [festivalId]);
     return rows[0].n as number;
   });
@@ -79,9 +70,9 @@ describe('Integration — draft festivals are not reachable by non-admins', { co
     const server = await startServer();
     servers.push(server);
     const alice = await registerUser(server, 'dl-weather-unpub-' + Date.now());
-    await withPool(server, (pool) => pool.query('UPDATE festivals SET latitude = 29.2, longitude = -81.0 WHERE id = $1', ['fest-1']));
+    await withPool((pool) => pool.query('UPDATE festivals SET latitude = 29.2, longitude = -81.0 WHERE id = $1', ['fest-1']));
     await server.request.get('/api/v1/weather/fest-1').set('x-user-token', alice.token).expect(200);
-    await withPool(server, (pool) => pool.query('UPDATE festivals SET published_at = NULL WHERE id = $1', ['fest-1']));
+    await withPool((pool) => pool.query('UPDATE festivals SET published_at = NULL WHERE id = $1', ['fest-1']));
     await server.request.get('/api/v1/weather/fest-1').set('x-user-token', alice.token).expect(404);
   });
 
@@ -115,7 +106,7 @@ describe('Integration — draft festivals are not reachable by non-admins', { co
       .set('x-user-token', alice.token)
       .send({ festivalId: draft.id })
       .expect(404);
-    assert.equal(await profileCount(server, draft.id), 0);
+    assert.equal(await profileCount(draft.id), 0);
   });
 
   test('crew join and invite preview for a crew in a draft festival', async () => {
@@ -126,7 +117,7 @@ describe('Integration — draft festivals are not reachable by non-admins', { co
     const alice = await registerUser(server, 'dl-owner-' + Date.now());
     const bob = await registerUser(server, 'dl-joiner-' + Date.now());
     // A crew can reach a draft when a festival is unpublished by hand, so insert one directly.
-    await withPool(server, async (pool) => {
+    await withPool(async (pool) => {
       await pool.query("INSERT INTO crews (id, festival_id, name, created_by, invite_code) VALUES ('crew-draft', $1, 'Hidden Crew', $2, 'DRAFT123')", [draft.id, alice.user.id]);
       await pool.query("INSERT INTO crew_members (crew_id, user_id, role) VALUES ('crew-draft', $1, 'owner')", [alice.user.id]);
     });
@@ -141,7 +132,7 @@ describe('Integration — draft festivals are not reachable by non-admins', { co
     assert.ok(!page.text.includes('Secret Draft'), 'invite page must not name the draft festival');
 
     await server.request.post('/api/v1/crews/join').set('x-user-token', bob.token).send({ inviteCode: 'DRAFT123' }).expect(404);
-    assert.equal(await profileCount(server, draft.id), 0);
+    assert.equal(await profileCount(draft.id), 0);
   });
 
   test('socket join and export on a draft are refused for a non-admin', async () => {

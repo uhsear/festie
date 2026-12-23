@@ -11,9 +11,8 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import request from 'supertest';
-import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
-import { TEST_DATABASE_URL, skip } from './_test-schema';
+import { TEST_DATABASE_URL, skip, withPool } from './_test-schema';
 
 const PASSWORD = 'Str0ngLife!Cycle9';
 const NEW_PASSWORD = 'N3wer!Cycle#Pass';
@@ -24,15 +23,6 @@ const RUN_TAG = `lc${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 const FESTIVAL_ID = `fest-${RUN_TAG}`;
 const STAGE_ID = `stage-${RUN_TAG}`;
 const SET_ID = `set-${RUN_TAG}`;
-
-async function withPool<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL });
-  try {
-    return await fn(pool);
-  } finally {
-    await pool.end();
-  }
-}
 
 async function resetData() {
   await withPool(async (pool) => {
