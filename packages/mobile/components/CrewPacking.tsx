@@ -3,11 +3,11 @@ import type { ElementType } from 'react';
 import { View, Text, Pressable, AccessibilityInfo, Alert, BackHandler } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useCrewStore } from '@festie/shared/stores';
+import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import type { CrewPackingItem } from '@festie/shared/types';
 import { PACKING_TEMPLATES } from '@festie/shared/constants';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalArchivedById, useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
   isPending,
@@ -63,6 +63,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
   const addPackingItems = useCrewStore((s) => s.addPackingItems);
   const crewMembers = useCrewStore((s) => s.crewMembers);
   const activeCrew = useCrewStore((s) => s.activeCrew);
+  const currentFestival = useFestivalStore((s) => s.currentFestival);
   const members = crewMembers.length ? crewMembers : (activeCrew?.members ?? []);
 
   const { hiddenIds, remove } = useUndoableRemove(
@@ -70,7 +71,9 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
     "Couldn't remove the item. Try again.",
   );
 
-  const readOnly = useFestivalReadOnly();
+  // The festival on screen can be another one: only the end of the crew's own festival closes this crew's lists.
+  const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
+  const readOnly = useFestivalReadOnly() && crewArchived !== false;
   const [showForm, setShowForm] = useState(false);
   const onFormLayout = useFormShown(showForm, onFormShown);
   const [label, setLabel] = useState('');

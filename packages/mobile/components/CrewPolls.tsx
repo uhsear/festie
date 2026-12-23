@@ -29,7 +29,7 @@ import {
   type PollSlot,
 } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalArchivedById, useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -104,7 +104,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   const stageName = (stageId: string): string | null => stages.find((st) => st.id === stageId)?.name ?? null;
 
-  const readOnly = useFestivalReadOnly();
+  // The festival on screen can be another one: only the end of the crew's own festival closes this crew's lists.
+  const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
+  const readOnly = useFestivalReadOnly() && crewArchived !== false;
   /** The kind of poll the form is making; null while the form is closed. */
   const [kind, setKind] = useState<PollKind | null>(null);
   const [question, setQuestion] = useState('');
