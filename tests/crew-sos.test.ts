@@ -715,6 +715,14 @@ describe('routes/crew-sos.ts — clear by raiserId', () => {
     assert.equal(redis.hashes.get('sos:raisers:crew-1')!.has('user-x'), false);
   });
 
+  test('a raiser who left the crew can still be cleared while Redis is down', async () => {
+    const ioObj = makeIo();
+    const { app } = await buildApp({ io: ioObj, stores: { crews: { getMembers: mock.fn(async () => MEMBERS) } } });
+    const res = await request(app).post('/crew-1/sos/clear').send({ raiserId: 'user-x' });
+    assert.equal(res.status, 200);
+    assert.equal((ioObj._emit.mock.calls as any[])[0].arguments[1].userId, 'user-x');
+  });
+
   test('two raisers clear independently; a repeat clear is 409', async () => {
     const redis = makeFakeRedis();
     await seed(redis, 'user-a');

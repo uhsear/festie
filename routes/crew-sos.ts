@@ -189,9 +189,11 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
           } else {
             // A raiser who left, was kicked or deleted their account keeps the
             // hash field until its TTL; still let the crew dismiss that SOS.
-            const stale = (await listActiveSos(redis, crewId, Date.now()))?.find((e: any) => e.userId === raiserId);
-            if (!stale) return sendError(res, 404, 'That person is not in this crew', ErrorCodes.NOT_FOUND);
-            raiserUsername = stale.username || 'A crew member';
+            // When Redis cannot tell (null), let the clear through, as below.
+            const active = await listActiveSos(redis, crewId, Date.now());
+            const stale = active?.find((e: any) => e.userId === raiserId);
+            if (active && !stale) return sendError(res, 404, 'That person is not in this crew', ErrorCodes.NOT_FOUND);
+            raiserUsername = stale?.username || 'A crew member';
           }
         }
 
