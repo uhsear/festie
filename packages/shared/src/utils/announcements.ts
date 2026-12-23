@@ -86,3 +86,8 @@ export function announcementNeedsConfirm(sendAtIso: string | null, now: number):
 export function announcementCanTakeDown(a: AdminAnnouncement, now: number): boolean {
   return announcementStatus(a) === 'sent' && !!a.sentAt && now - Date.parse(a.sentAt) < BANNER_MS;
 }
+
+/** Only Festie cancels or takes down an announcement it sent. The server refuses an organizer the same way. */
+export function announcementCanCancel(a: AdminAnnouncement, organizer: boolean): boolean {
+  return !organizer || !!a.organizationId;
+}

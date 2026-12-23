@@ -171,15 +171,19 @@ export function createAdminAnnouncementRoutes(deps: RouteDeps) {
         if (!festivalId) return sendError(res, 400, 'Invalid festival ID', ErrorCodes.INVALID_INPUT);
         const announcementId = sanitizeIdentifier(req.params.announcementId, 100);
         if (!announcementId) return sendError(res, 404, 'Announcement not found', ErrorCodes.NOT_FOUND);
-        const announcement = await stores.announcements.cancel(festivalId, announcementId);
+        const member = isMember(req);
+        const announcement = await stores.announcements.cancel(festivalId, announcementId, { organizationOnly: member });
         if (!announcement) return sendError(res, 404, 'Announcement not found', ErrorCodes.NOT_FOUND);
+        if (member && !announcement.organizationId) {
+          return sendError(res, 403, 'Festie sent this announcement, so only Festie can cancel it.', ErrorCodes.FORBIDDEN);
+        }
         await writeAdminAudit(req, res, {
           action: AUDIT_ACTIONS.FESTIVAL_ANNOUNCEMENT_CANCELLED,
           targetType: 'festival',
           targetId: festivalId,
           details: { announcementId, wasSent: Boolean(announcement.sentAt) },
         });
-        return sendSuccess(res, { announcement: isMember(req) ? forMember(announcement) : announcement });
+        return sendSuccess(res, { announcement: member ? forMember(announcement) : announcement });
       } catch (err: any) {
         log.error('festival announcement cancel error', { error: err?.message });
         return sendError(res, 500, 'Failed to cancel announcement', ErrorCodes.INTERNAL_ERROR);

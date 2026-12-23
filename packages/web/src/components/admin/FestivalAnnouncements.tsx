@@ -9,6 +9,7 @@ import {
   ANNOUNCEMENT_SCREENS,
   ANNOUNCEMENT_TITLE_MAX,
   announcementBlockReason,
+  announcementCanCancel,
   announcementCanTakeDown,
   announcementNeedsConfirm,
   announcementStatus,
@@ -265,6 +266,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
         <ul className="space-y-2">
           {items.map((a) => {
             const status = announcementStatus(a);
+            const canCancel = announcementCanCancel(a, organizer);
             const whenText = new Date(status === 'sent' && a.sentAt ? a.sentAt : a.sendAt).toLocaleString(undefined, { timeZoneName: 'short' });
             return (
               <li
@@ -281,7 +283,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
                     {organizer && status === 'sent' ? COPY.organizer.sentLine(whenText) : COPY.statusLine(status, whenText, a.recipientCount)}
                   </p>
                 </div>
-                {status === 'scheduled' && (
+                {canCancel && status === 'scheduled' && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -292,7 +294,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
                     {COPY.rowCancel}
                   </Button>
                 )}
-                {announcementCanTakeDown(a, Date.now()) && (
+                {canCancel && announcementCanTakeDown(a, Date.now()) && (
                   <Button
                     size="sm"
                     variant="secondary"

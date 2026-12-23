@@ -200,6 +200,31 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
       const admin = await o.as(server, adminToken).delete(url);
       assert.equal(admin.body.data.announcement.recipientCount, ENGAGEMENT_MIN_JOINED - 1);
     });
+
+    test('an organization cancels its own rows and never one Festie sent; an admin cancels both', async () => {
+      const { server, users, adminToken } = await boot();
+      const post = async (token: string, body?: Record<string, unknown>) => (await announce(server, token, 'f-a-live', body)).body.data.announcement.id as string;
+      const cancel = (token: string, base: string, id: string) => o.as(server, token).delete(`${base}/festivals/f-a-live/announcements/${id}`);
+      const cancelledAt = async (id: string) => (await o.sql(server, 'SELECT cancelled_at FROM festival_announcements WHERE id = $1', [id])).rows[0].cancelled_at;
+      const festie = await post(adminToken, { ...ANNOUNCE, severity: 'urgent' });
+      const own = await post(users.ownerA.token);
+      const inherited = await post(users.ownerA.token);
+
+      const refused = await cancel(users.ownerA.token, MANAGE, festie);
+      assert.equal(refused.status, 403);
+      assert.equal(refused.body.error.message, 'Festie sent this announcement, so only Festie can cancel it.');
+      assert.equal(await cancelledAt(festie), null);
+      assert.equal((await cancel(users.ownerA.token, MANAGE, 'no-such-row')).status, 404);
+
+      // A festival that moved between organizations keeps the rows of the earlier one.
+      await o.sql(server, "UPDATE festival_announcements SET organization_id = 'org-b' WHERE id = $1", [inherited]);
+      assert.equal((await cancel(users.ownerA.token, MANAGE, inherited)).status, 200);
+
+      for (const id of [festie, own]) {
+        assert.equal((await cancel(adminToken, '/api/v1/admin', id)).status, 200);
+        assert.notEqual(await cancelledAt(id), null);
+      }
+    });
   });
 
   describe('the lineup drop', () => {
