@@ -19,6 +19,8 @@ import {
   setZoneLabel as renameZone,
   parseLatLng,
   LAT_LNG_ERROR,
+  mapFormFrom,
+  mapFormRequest,
   mapSaveBlocker,
   stageCoordFromTap,
   buildZoneFeature,
@@ -35,13 +37,13 @@ import {
   SITEPLAN_DEFAULT_OPACITY,
   SITEPLAN_CORNER_COUNT,
 } from '@festie/shared/utils';
+import type { MapFestivalDetail as FestivalDetail } from '@festie/shared/utils';
 import type { AmenityType, Festival, FestivalMapConfig, Stage } from '@festie/shared/types';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import { ConfirmDialog, useNoticeScroll } from '../../components/admin';
 import type { AuthoringMode } from '../../lib/webviewBridge';
-import { colors } from '@festie/shared/tokens';
 import { MAX_FONT_SCALE, useTokens } from '../../hooks/useTokens';
 import MapAuthoringPane from '../../components/admin/festival-map/MapAuthoringPane';
 import { MAP_SAVED_REFRESH_FAILED_MESSAGE } from '../../components/admin/festival-map/zoneDrawing';
@@ -80,38 +82,7 @@ import { useStyles } from '../../components/admin/festival-map/styles';
  * against saving over a newer version.
  */
 
-// Detail response from GET /admin/festivals/:id — loosely typed; we read what we need
-// to (a) author geo and (b) round-trip the text fields on save.
-interface FestivalDetail {
-  id: string;
-  name?: string;
-  location?: string;
-  timeZone?: string | null;
-  updatedAt?: string;
-  latitude?: number | null;
-  longitude?: number | null;
-  mapConfig?: FestivalMapConfig | null;
-  stages?: { id?: string; name?: string; color?: string; latitude?: number | null; longitude?: number | null }[];
-  days?: {
-    id?: string;
-    label?: string;
-    date?: string;
-    sets?: {
-      id?: string;
-      artist?: string;
-      stageId?: string | null;
-      startTime?: string | null;
-      endTime?: string | null;
-      linkUrl?: string | null;
-      artists?: { name?: string; links?: Record<string, string> }[];
-    }[];
-  }[];
-}
-
 const MAX_SITEPLAN_BYTES = 10 * 1024 * 1024;
-
-
-const DEFAULT_STAGE_COLOR: string = colors.stage.fallback;
 
 interface LeaveGuardNavigation {
   addListener: (
@@ -219,31 +190,18 @@ export default function FestivalMapEditorScreen() {
       const full = await api.get<FestivalDetail>(`/${scope}/festivals/${editingId}`);
       setDetail(full);
       setName(full.name || '');
-      setStages(
-        (full.stages || []).map((s) => ({
-          id: s.id || `stage-${Date.now()}`,
-          name: s.name || '',
-          color: s.color || DEFAULT_STAGE_COLOR,
-          latitude: typeof s.latitude === 'number' ? s.latitude : null,
-          longitude: typeof s.longitude === 'number' ? s.longitude : null,
-        })),
-      );
-      setMapConfig(full.mapConfig ?? null);
-      setVenueState(
-        typeof full.latitude === 'number' && typeof full.longitude === 'number'
-          ? { latitude: full.latitude, longitude: full.longitude }
-          : null,
-      );
+      const form = mapFormFrom(full, (index) => `stage-${Date.now()}-${index}`);
+      setStages(form.stages);
+      setMapConfig(form.mapConfig);
+      setVenueState(form.venue);
       setVenueDirty(false);
       if (routeStageId && !armedFromRoute.current && (full.stages || []).some((s) => s.id === routeStageId)) {
         armedFromRoute.current = true;
         setArmed({ kind: 'stage', stageId: routeStageId });
       }
-      // Hydrate the site-plan URL + opacity fields from the existing config (the
-      // corners stay committed in mapConfig until the admin re-taps them).
-      const existingSp = extractSiteplan(full.mapConfig ?? null);
-      setSiteplanUrl(existingSp?.imageUrl ?? '');
-      setSiteplanOpacity(existingSp?.opacity ?? SITEPLAN_DEFAULT_OPACITY);
+      // The corners stay committed in mapConfig until the admin re-taps them.
+      setSiteplanUrl(form.siteplanUrl);
+      setSiteplanOpacity(form.siteplanOpacity);
     } catch (err: unknown) {
       if (isApiClientError(err) && err.status === 403) setForbidden(true);
       else setLoadError(true);
@@ -564,23 +522,7 @@ export default function FestivalMapEditorScreen() {
     const blocker = mapSaveBlocker({ draftVertices, draftCorners, venueText, stageText });
     setFormError(blocker);
     if (blocker) return;
-    const payload: Record<string, unknown> = {
-      name: detail.name?.trim() || name.trim(),
-      location: detail.location?.trim() || '',
-      timeZone: detail.timeZone ? detail.timeZone : null,
-      stages: stages.map((s) => ({
-        id: s.id,
-        name: s.name.trim(),
-        color: s.color,
-        latitude: s.latitude,
-        longitude: s.longitude,
-      })),
-      expectedUpdatedAt: detail.updatedAt,
-      // object = replace, null = clear (Phase A write path).
-      mapConfig: mapConfig,
-      ...(venueDirty && venue ? { latitude: venue.latitude, longitude: venue.longitude } : {}),
-    };
-
+    const payload = mapFormRequest(detail, { stages, mapConfig, venue, venueDirty });
     const editsSent = edits.current;
 
     setSaving(true);

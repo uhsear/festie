@@ -1,7 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { api } from '@festie/shared/services/api';
-import { colors } from '@festie/shared/tokens';
 import { uploadSiteplanImage } from '@festie/shared/services';
 import {
   amenityCount,
@@ -14,6 +13,8 @@ import {
   setZoneLabel as renameZone,
   parseLatLng,
   LAT_LNG_ERROR,
+  mapFormFrom,
+  mapFormRequest,
   mapSaveBlocker,
   stageCoordFromTap,
   humanizeAmenityType,
@@ -36,6 +37,7 @@ import {
   SITEPLAN_CORNER_LABELS,
   SITEPLAN_CORNER_COUNT,
 } from '@festie/shared/utils';
+import type { MapFestivalDetail as FestivalDetail, MapStageRow as StageEdit } from '@festie/shared/utils';
 import type { AmenityType, Festival, FestivalMapConfig, Stage } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
@@ -67,27 +69,6 @@ const CrewMap = lazy(() => import('../crew/CrewMap'));
  * on save. The save never sends `days`, so it never touches lineup data.
  */
 
-interface FestivalDetail {
-  id: string;
-  name?: string;
-  location?: string;
-  timeZone?: string | null;
-  updatedAt?: string;
-  latitude?: number | null;
-  longitude?: number | null;
-  mapConfig?: FestivalMapConfig | null;
-  stages?: { id?: string; name?: string; color?: string; latitude?: number | null; longitude?: number | null }[];
-}
-
-interface StageEdit {
-  id: string;
-  name: string;
-  color: string;
-  latitude: number | null;
-  longitude: number | null;
-}
-
-const DEFAULT_STAGE_COLOR = colors.stage.fallback;
 const MAX_SITEPLAN_BYTES = 10 * 1024 * 1024;
 
 interface FestivalMapEditorProps {
@@ -165,27 +146,15 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
       const full = await api.get<FestivalDetail>(`/${scope}/festivals/${festivalId}`);
       setDetail(full);
       setName(full.name || '');
-      const loadedStages: StageEdit[] = (full.stages || []).map((s) => ({
-        id: s.id || `stage-${Date.now()}`,
-        name: s.name || '',
-        color: s.color || DEFAULT_STAGE_COLOR,
-        latitude: typeof s.latitude === 'number' ? s.latitude : null,
-        longitude: typeof s.longitude === 'number' ? s.longitude : null,
-      }));
-      setStages(loadedStages);
-      setMapConfig(full.mapConfig ?? null);
-      setSnapshot(JSON.stringify({ stages: loadedStages, mapConfig: full.mapConfig ?? null }));
-      setVenue(
-        typeof full.latitude === 'number' && typeof full.longitude === 'number'
-          ? { latitude: full.latitude, longitude: full.longitude }
-          : null,
-      );
+      const form = mapFormFrom(full, (index) => `stage-${Date.now()}-${index}`);
+      setStages(form.stages);
+      setMapConfig(form.mapConfig);
+      setSnapshot(JSON.stringify({ stages: form.stages, mapConfig: form.mapConfig }));
+      setVenue(form.venue);
       setVenueDirty(false);
-      // Hydrate the site-plan URL + opacity fields from the existing config (the
-      // corners stay committed in mapConfig until the admin re-taps them).
-      const existingSp = extractSiteplan(full.mapConfig ?? null);
-      setSiteplanUrl(existingSp?.imageUrl ?? '');
-      setSiteplanOpacity(existingSp?.opacity ?? SITEPLAN_DEFAULT_OPACITY);
+      // The corners stay committed in mapConfig until the admin re-taps them.
+      setSiteplanUrl(form.siteplanUrl);
+      setSiteplanOpacity(form.siteplanOpacity);
       setBasemapUrl(full.mapConfig?.offlineBasemap?.pmtilesUrl ?? '');
       setBasemapCredit(full.mapConfig?.offlineBasemap?.attribution ?? '');
     } catch {
@@ -456,24 +425,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
       toast(saveBlocker, 'error');
       return;
     }
-    const payload: Record<string, unknown> = {
-      name: detail.name?.trim() || name.trim(),
-      location: detail.location?.trim() || '',
-      timeZone: detail.timeZone ? detail.timeZone : null,
-      stages: stages.map((s) => ({
-        id: s.id,
-        name: s.name.trim(),
-        color: s.color,
-        latitude: s.latitude,
-        longitude: s.longitude,
-      })),
-      expectedUpdatedAt: detail.updatedAt,
-      mapConfig,
-    };
-    if (venueDirty && venue) {
-      payload.latitude = venue.latitude;
-      payload.longitude = venue.longitude;
-    }
+    const payload = mapFormRequest(detail, { stages, mapConfig, venue, venueDirty });
     const venueEditsSent = venueEdits.current;
 
     setSaving(true);

@@ -116,10 +116,8 @@ describe('map edits made while a save runs', () => {
     const set = (key: string) => (next: unknown) => {
       state[key] = typeof next === 'function' ? next(state[key]) : next;
     };
-    const api = {
-      get: vi.fn(async (_url: string) => saved('v2')),
-      put: vi.fn(async (_url: string, _body: unknown) => {}),
-    };
+    type Request = (url: string, body?: unknown) => Promise<unknown>;
+    const api = { get: vi.fn<Request>(async () => saved('v2')), put: vi.fn<Request>(async () => undefined) };
     const edits = { current: 0 };
     const screen = () => {
       const scope: Row = {
