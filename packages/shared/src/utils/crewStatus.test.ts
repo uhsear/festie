@@ -5,7 +5,7 @@ import {
   arrivalTarget,
   crewStatusLabel,
   isStatusFresh,
-  noStatusLine,
+  NO_STATUS_LINE,
   presetStageName,
   statusNoteLine,
 } from './crewStatus';
@@ -97,9 +97,8 @@ describe('arrivalTarget', () => {
   });
 });
 
-describe('noStatusLine', () => {
-  it('pluralizes members', () => {
-    expect(noStatusLine(1)).toBe('No one has shared a status yet · 1 member');
-    expect(noStatusLine(9)).toBe('No one has shared a status yet · 9 members');
+describe('NO_STATUS_LINE', () => {
+  it('is one line without a member count', () => {
+    expect(NO_STATUS_LINE).toBe('No one has shared a status yet');
   });
 });

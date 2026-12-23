@@ -23,6 +23,18 @@ export function timeAgo(ms: number): string {
 }
 
 /**
+ * When a feed event happened: the {@link timeAgo} words for up to 7 days, then the date in the
+ * device time zone ("Nov 6", with the year when it is not the current one).
+ */
+export function activityTimeLabel(ms: number, nowMs = Date.now()): string {
+  const age = nowMs - ms;
+  if (!(age > 7 * 24 * 60 * 60_000)) return timeAgo(Date.now() - age);
+  const date = new Date(ms);
+  const year = date.getFullYear() === new Date(nowMs).getFullYear() ? undefined : 'numeric';
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year });
+}
+
+/**
  * Human-readable uptime string from a raw seconds value (server process uptime).
  *
  * Buckets: seconds-only → "Nm", hours present → "Nh Nm", days present → "Nd Nh Nm".
