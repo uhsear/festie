@@ -21,6 +21,7 @@ export const COPY = {
   },
   wrap: {
     tab: 'Wrap', name: 'Festival Wrap', crewName: 'Crew Wrap', open: 'See your Festival Wrap',
+    openNeutral: 'See the Festival Wrap',
     openCrew: 'See your Crew Wrap',
     hint: 'Your stats & top sets after the festival',
     ready: 'Festival Wrap ready', readyHint: 'Your Festival Wrap is ready to view', icon: 'wrap',
@@ -238,7 +239,7 @@ export const meetingPointEditedNoName = (was: string): string => `Edited, was ${
 const CREW_AWARD_COPY: Record<string, { one: string; many: string }> = {
   most_must_sees: { one: 'must-see', many: 'must-sees' },
   most_picks: { one: 'set planned', many: 'sets planned' },
-  most_loved: { one: 'set loved', many: 'sets loved' },
+  most_loved: { one: 'set rated Good or Fire', many: 'sets rated Good or Fire' },
   meeting_points: { one: 'meeting point set', many: 'meeting points set' },
   polls: { one: 'poll started', many: 'polls started' },
   packing: { one: 'item packed', many: 'items packed' },

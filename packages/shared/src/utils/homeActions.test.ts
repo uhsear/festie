@@ -36,6 +36,11 @@ describe('getHomeActions', () => {
     expect(keys({ ...post, myBalance: -0.004 })).toEqual(['wrap']);
     expect(keys({ ...post, myBalance: null })).toEqual(['wrap']);
   });
+  it('post: does not call the wrap mine when I have no picks or interest marks', () => {
+    const post = { phase: 'post', signedIn: true, hasCrew: true } as const;
+    expect(actionsFor({ ...post, pickCount: 0 })[0]).toMatchObject({ label: 'See the Festival Wrap', a11y: 'See the Festival Wrap' });
+    expect(actionsFor({ ...post, pickCount: 1 })[0]).toMatchObject({ label: 'See your Festival Wrap', a11y: 'See your Festival Wrap' });
+  });
   it('every link accessible name starts with its visible label (WCAG 2.5.3)', () => {
     const all = [
       ...actionsFor({ phase: 'live', signedIn: true, pickCount: 0, hasCrew: true }),
