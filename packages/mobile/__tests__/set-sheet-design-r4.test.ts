@@ -35,6 +35,21 @@ describe('set sheet design sweep round 4', () => {
     expect(sheet).toContain('<PressableScale');
   });
 
+  // A form sheet starts below the status bar; a cold link opens the same route as a full-screen card.
+  it('adds the status-bar inset only when the route opened as a card, on both platforms', () => {
+    expect(sheet).toContain('const canGoBack = useCanGoBack();');
+    expect(sheet).toContain('const [openedAsCard] = useState(!canGoBack);');
+    expect(sheet).toContain('const topInset = openedAsCard ? Math.max(t.spacing[3], insets.top) : t.spacing[3];');
+  });
+
+  it('offers no failed-pick Retry when the festival is archived', () => {
+    expect(sheet).toContain("{!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (");
+  });
+
+  it('opens the artist beside the title chevron when the chevron is pressed', () => {
+    expect(sheet).toMatch(/artistNameSegments\(set, b2bSeparator\)\.at\(-1\);\s*if \(last\) useArtistSheetStore\.getState\(\)\.open\(last\.target\);[\s\S]{0,300}?name="chevron-forward"[\s\S]{0,200}?<\/AppPressable>/);
+  });
+
   it('announces reminder warnings for VoiceOver', () => {
     expect(sheet).toContain('useAnnounceIos(deliveryMessage)');
     expect(sheet).toContain('useAnnounceIos(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null)');
