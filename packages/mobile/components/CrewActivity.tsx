@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalModeStore, useFestivalStore } from '@festie/shared/stores';
 import { useActiveSos } from '@festie/shared/hooks';
 import {
-  timeAgoFromIso,
+  activityTimeLabel,
   describeCrewActivity,
   visibleCrewActivity,
   resolveFestivalTimeZone,
@@ -85,7 +85,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
   const t = useTokens();
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
-  // Re-render each minute so the "2m ago" labels tick; timeAgoFromIso reads the clock itself.
+  // Re-render each minute so the "2m ago" labels tick; activityTimeLabel reads the clock itself.
   useNow(60_000);
   const activity = useCrewStore((s) => s.activity);
   const loadActivity = useCrewStore((s) => s.loadActivity);
@@ -217,6 +217,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
         {visible.map((it, idx) => {
           const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
           const visual = ACTIVITY_VISUAL[it.type] ?? FALLBACK_VISUAL;
+          const when = activityTimeLabel(Date.parse(it.created_at));
           // R22 staggered reveal — staggerDelay caps the step so a full page never feels slow;
           // gated on reduce-motion (a plain View = instant).
           const entering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
@@ -229,13 +230,13 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
                 {/* One stop for who, what and when; the Show on map button stays its own element. */}
                 <View
                   accessible
-                  accessibilityLabel={`${it.username || crewCopy.activityActor} ${verb}${detail ? `: ${detail}` : ''}, ${timeAgoFromIso(it.created_at)}`}
+                  accessibilityLabel={`${it.username || crewCopy.activityActor} ${verb}${detail ? `: ${detail}` : ''}, ${when}`}
                 >
                   <Text style={styles.line}>
                     <Text style={styles.name}>{it.username || crewCopy.activityActor}</Text> <Text style={styles.verb}>{verb}</Text>
                     {detail ? <Text style={styles.verb}>: {detail}</Text> : null}
                   </Text>
-                  <Text style={styles.time}>{timeAgoFromIso(it.created_at)}</Text>
+                  <Text style={styles.time}>{when}</Text>
                 </View>
                 {action === 'show-sos' ? (
                   <Button

@@ -78,9 +78,7 @@ export function arrivalTarget<T extends CrewMeetingPoint>(
   return meters <= ARRIVE_RADIUS_M ? point : null;
 }
 
-export function noStatusLine(memberCount: number): string {
-  return `No one has shared a status yet · ${memberCount} ${memberCount === 1 ? 'member' : 'members'}`;
-}
+export const NO_STATUS_LINE = 'No one has shared a status yet';
 
 export function arrivedMessage(label: string): string {
   return `You're at ${label}. Your crew can see you're here.`;

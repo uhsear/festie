@@ -1,7 +1,7 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useCrewFaces, useFestival } from '@festie/shared/hooks';
-import { useFestivalStore } from '@festie/shared/stores';
-import { resolveFestivalTimeZone } from '@festie/shared/utils';
+import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
+import { FESTIE_ORIGIN, memberAvatarUrl, resolveFestivalTimeZone } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useNow } from '../../hooks/useNow';
 import { useLastKnownFix } from '../../hooks/useLastKnownFix';
@@ -19,6 +19,7 @@ export default function CrewFacesRow() {
   const days = useFestivalStore((s) => s.days);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const { getStageColor } = useFestival();
+  const members = useCrewStore((s) => (s.crewMembers.length ? s.crewMembers : s.activeCrew?.members));
   const nowMs = useNow(60_000);
   const { more, scrollProps } = useScrollMore();
   const faces = useCrewFaces(nowMs, days, useLastKnownFix(), resolveFestivalTimeZone(currentFestival));
@@ -35,25 +36,29 @@ export default function CrewFacesRow() {
         accessibilityLabel="Your crew right now"
         {...scrollProps}
       >
-        {faces.map((f) => (
-          <View key={f.userId} style={styles.face} accessible accessibilityLabel={`${f.name}, ${f.caption}`}>
-            <Avatar
-              name={f.name}
-              size="md"
-              borderColor={f.stageId ? safeStageColor(getStageColor(f.stageId), t.colors.border.default) : t.colors.border.default}
-            />
-            <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {f.name}
-            </Text>
-            <Text
-              style={[styles.caption, f.sos && styles.sos]}
-              numberOfLines={3}
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-            >
-              {f.caption}
-            </Text>
-          </View>
-        ))}
+        {faces.map((f) => {
+          const member = members?.find((m) => m.userId === f.userId);
+          return (
+            <View key={f.userId} style={styles.face} accessible accessibilityLabel={`${f.name}, ${f.caption}`}>
+              <Avatar
+                name={f.name}
+                image={member ? memberAvatarUrl(member, FESTIE_ORIGIN) : undefined}
+                size="md"
+                borderColor={f.stageId ? safeStageColor(getStageColor(f.stageId), t.colors.border.default) : t.colors.border.default}
+              />
+              <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {f.name}
+              </Text>
+              <Text
+                style={[styles.caption, f.sos && styles.sos]}
+                numberOfLines={3}
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+              >
+                {f.caption}
+              </Text>
+            </View>
+          );
+        })}
       </ScrollView>
       <EndFade visible={more} />
     </View>

@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { api, parseActivityPage, useCrewStore, useFestivalStore, resolveFestivalTimeZone } from '@festie/shared';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import type { CrewActivityEntry } from '@festie/shared/types';
-import { timeAgo, describeCrewActivity, visibleCrewActivity, crewCopy } from '@festie/shared/utils';
+import { activityTimeLabel, describeCrewActivity, visibleCrewActivity, crewCopy } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
 import StaleNote from './StaleNote';
 import Avatar from '../ui/Avatar';
@@ -115,7 +115,7 @@ export default function ActivityTab({ crewId }: Props) {
                 <span className="font-semibold">{it.username || crewCopy.activityActor}</span> <span className="text-text-secondary">{verb}</span>
                 {detail && <span className="text-text-secondary">: {detail}</span>}
               </div>
-              <div className="text-xs text-text-muted mt-0.5">{timeAgo(new Date(it.created_at).getTime())}</div>
+              <div className="text-xs text-text-muted mt-0.5">{activityTimeLabel(Date.parse(it.created_at))}</div>
               {action === 'show-sos' && (
                 <Button
                   variant="secondary"
