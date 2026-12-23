@@ -61,6 +61,11 @@ describe('DetailSpotifySection', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it.each(['offline', 'none', 'ready'] as const)('%s: does not repeat the link the Spotify logo already has', (status) => {
+    render(<DetailSpotifySection status={status} preview={ready} spotifyUrl={URL_} logoHref={URL_} visible onToggle={vi.fn()} />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('names the artist and says the link opens in a new tab', () => {
     render(<DetailSpotifySection status="none" preview={null} spotifyUrl={URL_} visible={false} onToggle={vi.fn()} artistName="Act" />);
     expect(screen.getByRole('link', { name: 'Open Act in Spotify, opens in new tab' })).toBeInTheDocument();
