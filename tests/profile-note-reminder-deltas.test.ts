@@ -115,7 +115,7 @@ describe('Note and reminder deltas', { concurrency: 1 }, () => {
   });
 
   test('the 200-entry caps hold on the merged map, and edits and removals still work at the cap', async () => {
-    const { profile, put } = await setup('nrd-cap');
+    const { profile, put, stored } = await setup('nrd-cap');
     await sql(
       `INSERT INTO festival_sets SELECT (jsonb_populate_record(s, jsonb_build_object('id', 'x' || n))).*
        FROM festival_sets s, generate_series(1, 199) n WHERE s.id = 'set-a'`,
@@ -137,6 +137,7 @@ describe('Note and reminder deltas', { concurrency: 1 }, () => {
     assert.equal(notes.body.error.message, 'Maximum 200 notes per profile');
     const reminders = await put({ reminderDeltas: { 'set-b': 15 }, noteDeltas: { 'set-a': 'rolled back' } }).expect(400);
     assert.equal(reminders.body.error.message, 'Maximum 200 reminders per profile');
+    assert.equal((await stored()).notes['set-a'], 'n', 'the note of a refused write is not kept');
 
     const edited = await put({ noteDeltas: { 'set-a': 'edit' }, reminderDeltas: { 'set-a': 30 } }).expect(200);
     assert.equal(edited.body.data.notes['set-a'], 'edit');
