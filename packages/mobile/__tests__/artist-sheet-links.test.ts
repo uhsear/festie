@@ -26,4 +26,10 @@ describe('artist sheet name and links', () => {
     expect(pill).toContain('minWidth: t.minTarget');
     expect(pill).not.toContain('numberOfLines');
   });
+
+  it('says so when nothing is known about an artist', () => {
+    const host = read('components/ArtistSheetHost.tsx');
+    expect(host).toContain('if (!artist.photo && !artist.genres?.length && !attribution && links.length === 0) {');
+    expect(host).toContain('{COPY.artistSheet.empty}');
+  });
 });
