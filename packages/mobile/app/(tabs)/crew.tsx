@@ -706,8 +706,7 @@ function CrewScreen() {
 
   // The crew tools are read-only on an archived festival, and leave, delete and reform report in an Alert,
   // so any other store error there comes from a background read. Offline those reads fail by design.
-  const crewArchived = readOnly && !!crewFestival;
-  const actionError = error && error !== loadError && !crewArchived ? error : null;
+  const actionError = error && error !== loadError && !(readOnly && crewFestival) ? error : null;
   const hasTotem = !!(crew.totem_emoji || crew.totem_name);
   const showMetaRow = hasTotem || lowPowerMode;
 
