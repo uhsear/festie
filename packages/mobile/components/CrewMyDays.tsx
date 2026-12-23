@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { View, Text } from 'react-native';
 import { useCrewStore, useUIStore } from '@festie/shared/stores';
 import { useCrewDaysIndex } from '@festie/shared/hooks';
@@ -41,6 +41,12 @@ export default function CrewMyDays({ crewId, myUserId, days }: CrewMyDaysProps) 
     [crewId, myUserId, index, setMyDays],
   );
 
+  // Every day shows the same three words, so the spoken label names the day.
+  const dayOptions = useMemo(
+    () => days.map((day) => OPTIONS.map((option) => ({ ...option, a11yLabel: `${option.label}, ${formatDayChip(day).label}` }))),
+    [days],
+  );
+
   if (days.length === 0) return null;
 
   return (
@@ -62,7 +68,7 @@ export default function CrewMyDays({ crewId, myUserId, days }: CrewMyDaysProps) 
             {/* Remount when cleared: the control keeps its thumb on the last answer otherwise. */}
             <SegmentedControl<Choice>
               key={current ? 'set' : 'none'}
-              options={OPTIONS}
+              options={dayOptions[dayIndex] ?? OPTIONS}
               value={current ?? 'none'}
               onChange={(v) => choose(dayIndex, current, v)}
               accessibilityLabel={`${chip.label}: are you going?`}
