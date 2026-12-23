@@ -76,7 +76,7 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
           myPick && ACTIVE_CLASS[PRI_KEY[myPick]],
         )}
         aria-expanded="false"
-        aria-label={chosen ? `${chosen.label}: ${artistName}${pendingNote}. Change priority` : `Set priority for ${artistName}`}
+        aria-label={chosen ? `${chosen.label}: ${artistName}${pendingNote}. Change priority` : `Pick ${artistName}`}
         disabled={disabled}
         onClick={(e) => {
           e.stopPropagation();
