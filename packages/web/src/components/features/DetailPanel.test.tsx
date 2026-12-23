@@ -482,7 +482,7 @@ describe('DetailPanel', () => {
       readOnlyMock.value = true;
       noProfile();
       render(<DetailPanel {...defaultProps} />);
-      expect(screen.getByText(GUEST_PROMPT_COPY.joinForNotes)).toBeInTheDocument();
+      expect(screen.queryByText(GUEST_PROMPT_COPY.joinForNotes)).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Join this festival' })).not.toBeInTheDocument();
     });
 
@@ -670,8 +670,15 @@ describe('DetailPanel', () => {
     expect(screen.queryByText('This festival has ended. Picks and notes are read-only.')).not.toBeInTheDocument();
     unmount();
     readOnlyMock.value = true;
+    vi.mocked(useDetailPanelData).mockReturnValue({ ...defaultDetailData(), myPick: 'must' });
     render(<DetailPanel {...defaultProps} />);
     expect(screen.getByRole('status', { name: '' })).toHaveTextContent('This festival has ended. Picks and notes are read-only.');
+  });
+
+  it('says nothing about read-only when an archived set holds no pick and no note', () => {
+    readOnlyMock.value = true;
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.queryByText('This festival has ended. Picks and notes are read-only.')).not.toBeInTheDocument();
   });
 
   it('shows the old slot under the time when the set moved', () => {
