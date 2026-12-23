@@ -117,26 +117,6 @@ function hoursLabel(hours: number): string {
   return `${hoursValue(hours)} ${hours === 1 ? 'hour' : 'hours'} of music`;
 }
 
-/** Hero number, label and detail line of the personal wrap, so web and mobile show the same figures. */
-export function personalWrapHero(data: WrapResponse): { value: number; label: string; detail: string } {
-  const plan = summarizePlan(data.planned, data.caughtExtra ?? []);
-  const hasPlan = plan.planned > 0;
-  const { stats } = data;
-  const stages = hasPlan ? plan.stages : stats.stagesVisited;
-  const days = hasPlan ? plan.days : stats.daysAttended;
-  const hours = hasPlan ? plan.hours : stats.totalHours;
-  const value = hasPlan ? plan.planned : stats.totalRated;
-  return {
-    value,
-    label: `${value === 1 ? 'set' : 'sets'} ${hasPlan ? 'planned' : 'rated'}`,
-    detail: [
-      pluralize(stages, 'stage'),
-      pluralize(days, 'day'),
-      hoursLabel(hours),
-    ].join(' · '),
-  };
-}
-
 export function wrapByline(festival: WrapFestival, username: string | null, showHandle: boolean): string | null {
   const handle = showHandle && username ? `@${username}` : null;
   const dates = formatFestivalDateRange(festival.days[0]?.date, festival.days[festival.days.length - 1]?.date);

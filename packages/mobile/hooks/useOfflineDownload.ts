@@ -10,6 +10,7 @@ import {
   hasOfflineBasemap,
   extractSiteplan,
   displayContentLength,
+  isFestivalArchived,
 } from '@festie/shared/utils';
 import { prefetchSmallImage } from '../lib/spotifyImage';
 import { forgetMapOutcome, getMapOutcome, setMapOutcome, subscribeMapOutcome, type MapOutcome } from '../lib/offlineMapOutcome';
@@ -188,7 +189,7 @@ export function useOfflineDownload(festivalId: string) {
     [readiness, activeCrewId, mapUrl, mapSection],
   );
   const summary = useMemo(
-    () => summarizeOffline(steps, festivalPhase(currentFestival, days)),
+    () => summarizeOffline(steps, festivalPhase(currentFestival, days), isFestivalArchived(currentFestival)),
     [steps, currentFestival, days],
   );
   const isDownloading = downloadingFestivalId === festivalId || mapSection.status === 'syncing';
