@@ -52,6 +52,40 @@ export const MAP_AMENITY_CATEGORIES: AmenityType[] = [
 /** The "Nearest" quick targets, in order. */
 export const NEAREST_AMENITY_TYPES: AmenityType[] = ['medical', 'water', 'toilet'];
 
+/**
+ * The types on the map's chip row, in order: the three Nearest types always, so a miss can
+ * say so, then the other mapped types. Read-only has no Nearest, so it lists mapped types only.
+ */
+export function amenityChipTypes(amenityPins: readonly MapPin[], { readOnly }: { readOnly: boolean }): AmenityType[] {
+  if (amenityPins.length === 0) return [];
+  const mapped = (type: AmenityType) => amenityPins.some((p) => p.amenityType === type);
+  return [
+    ...NEAREST_AMENITY_TYPES.filter((type) => !readOnly || mapped(type)),
+    ...MAP_AMENITY_CATEGORIES.filter((type) => !NEAREST_AMENITY_TYPES.includes(type) && mapped(type)),
+  ];
+}
+
+/**
+ * The amenity pins to draw: first aid always, the chosen type, and the pin of the open card or
+ * the way bar (`keepId`). `all` draws every pin, for the map editors.
+ */
+export function amenitiesToDraw(
+  amenityPins: readonly MapPin[],
+  { chosen, keepId, all }: { chosen: AmenityType | null; keepId?: string | null; all: boolean },
+): MapPin[] {
+  return amenityPins.filter(
+    (p) => all || p.amenityType === 'medical' || p.amenityType === chosen || p.id === keepId,
+  );
+}
+
+/**
+ * The chosen type after a chip tap. A second tap clears it unless `keep`: pass true while a route or a
+ * location request runs, and for a chip that starts a Nearest route, so one tap always starts it.
+ */
+export function nextAmenityType(current: AmenityType | null, tapped: AmenityType, keep: boolean): AmenityType | null {
+  return current === tapped && !keep ? null : tapped;
+}
+
 /** Copy when no pin of the type is mapped. */
 export function nearestMissingCopy(type: AmenityType): string {
   switch (type) {
@@ -60,7 +94,7 @@ export function nearestMissingCopy(type: AmenityType): string {
     case 'water':
       return 'No water point is mapped. Ask any staff member.';
     case 'toilet':
-      return 'No toilets are mapped. Ask any staff member.';
+      return 'No restrooms are mapped. Ask any staff member.';
     default:
       return 'None is mapped. Ask any staff member.';
   }
@@ -98,6 +132,19 @@ export function placeTargetId(place: MapPlace): string {
   return `place:${place.kind}:${place.id}`;
 }
 
+/**
+ * The pin the map is about: the open card's, else the one the way bar points at (`place:<kind>:<id>`
+ * or `amenity:<id>`, where the id may hold a colon). Null for a peer, an SOS or nothing.
+ */
+export function mapPlaceRef(
+  place: Pick<MapPlace, 'kind' | 'id'> | null,
+  pursueId: string | null | undefined,
+): Pick<MapPlace, 'kind' | 'id'> | null {
+  if (place) return { kind: place.kind, id: place.id };
+  const m = /^(?:place:(stage|meeting-point|amenity)|amenity):(.+)$/.exec(pursueId ?? '');
+  return m ? { kind: (m[1] as MapPlaceKind | undefined) ?? 'amenity', id: m[2]! } : null;
+}
+
 // toFixed(6) rounds the binary value (28.5383355 -> 28.538335); round half away from zero on the decimal instead.
 function round6(n: number): string {
   return `${n < 0 ? '-' : ''}${(Math.round(Math.abs(n) * 1e6) / 1e6).toFixed(6)}`;
@@ -108,9 +155,10 @@ function externalMapUrl(coord: Coord): string {
   return `https://maps.google.com/?q=${round6(coord.latitude)},${round6(coord.longitude)}`;
 }
 
-/** `${name} (${kindLabel}): ${externalMapUrl(coord)}` */
+/** `${name} (${kindLabel}): ${externalMapUrl(coord)}`, without the bracket when the kind repeats the name. */
 export function placeShareText(place: MapPlace): string {
-  return `${place.name} (${place.kindLabel}): ${externalMapUrl(place.coord)}`;
+  const kind = place.name.trim().toLowerCase() === place.kindLabel.toLowerCase() ? '' : ` (${place.kindLabel})`;
+  return `${place.name}${kind}: ${externalMapUrl(place.coord)}`;
 }
 
 /** The place's walking line, `4 min walk · 310 m`, or null when there is no fix. */
@@ -405,8 +453,9 @@ export const MAP_COPY = {
   skipMarkers: 'Skip map markers',
   filterAmenities: 'Filter amenities by category',
   dismiss: 'Dismiss',
-  showOnMap: 'Show on map',
-  nearestWayLabel: (name: string) => `Show the way to the nearest ${name.toLowerCase()}`,
+  /** "Restrooms" is the only plural type name; the nearest one is a single restroom. */
+  nearestWayLabel: (name: string) =>
+    `Show the way to the nearest ${name.toLowerCase().replace(/^restrooms$/, 'restroom')}`,
   noMappedMeetingPoints: 'No mapped meeting points yet',
   addLocationToMeetingPoint: 'Add a location to a meeting point to see it here.',
   organizersAddStages: 'Stages and amenities show here once the organizers add them.',

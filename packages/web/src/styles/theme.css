@@ -21,14 +21,6 @@
   backdrop-filter: saturate(180%) blur(var(--glass-blur-strong));
 }
 
-@utility glass-sm {
-  backdrop-filter: saturate(180%) blur(var(--glass-blur));
-}
-
-@utility glass-xs {
-  backdrop-filter: blur(8px);
-}
-
 /* R4 (design-inspiration-deep-2026-06-10): Glass-edged set-detail surface (opaque fill: a translucent one let the tab bar ghost through).
    dark fill + blur(20px) + 1px light border +
    inset 1px top highlight (the glass edge). Used on DetailPanel Drawer.Content.
@@ -52,29 +44,10 @@
   }
 }
 
-/* R23 (design-inspiration-deep-2026-06-10): One-shot presence flip ring.
-   Applied to the status dot wrapper when isOnline flips true. The ::after
-   pseudo is the expanding ring that fires once and stops (battery rule: no
-   continuous presence animation). Avatar.tsx manages the class toggle via a
-   ref + animationend listener. Reduce-motion: the global block collapses the
-   animation to 0.01ms, so no ring is visible. */
 /* 1 px neutral edge on raster images (avatars, artist photos). Inset so it adds no layout. */
 @utility img-outline {
   outline: 1px solid var(--color-outline-image);
   outline-offset: -1px;
-}
-
-@utility status-dot-flipped {
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: var(--color-accent-aqua);
-    will-change: transform, opacity;
-    animation: status-dot-pulse-once var(--duration-spatial-slow) var(--ease-out) 1 both;
-    pointer-events: none;
-  }
 }
 
 /* R24 (design-inspiration-deep-2026-06-10): SOS FAB alert ring � continuous
@@ -234,13 +207,6 @@
     will-change: transform;
     animation: skeleton-sweep 1.4s linear infinite;
   }
-}
-
-/* R7: medium-duration fade-out on data arrival. Add to the skeleton wrapper, then remove
-   the element after the transition ends (transitionend or a duration-med setTimeout). */
-@utility skeleton-dismiss {
-  transition: opacity var(--duration-med) linear;
-  opacity: 0;
 }
 
 /* Live set card: a static border in the `live` token group (never aqua, which means

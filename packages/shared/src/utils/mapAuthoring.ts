@@ -99,10 +99,11 @@ export function buildAmenityFeature(
   };
 }
 
-/** Title-case the enum value for a default label ('water' → 'Water'). */
+/** The type's name on screen and its default label: the enum value in title case ('water' → 'Water'), except ATM and Restrooms. */
 export function humanizeAmenityType(amenityType: AmenityType | string): string {
   const s = String(amenityType || '');
   if (s === 'atm') return 'ATM';
+  if (s === 'toilet') return 'Restrooms';
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Amenity';
 }
 
