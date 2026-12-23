@@ -3,6 +3,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('./DetailReminderPicker', () => ({ default: () => <div data-testid="reminder-picker" /> }));
+const readOnlyMock = vi.hoisted(() => ({ value: false }));
+vi.mock('@festie/shared/hooks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@festie/shared/hooks')>()),
+  useFestivalReadOnly: () => readOnlyMock.value,
+}));
 
 import DetailReminderNotePanel from './DetailReminderNotePanel';
 
@@ -54,6 +59,20 @@ describe('DetailReminderNotePanel', () => {
     await userEvent.setup().click(screen.getByRole('button'));
     expect(screen.queryByTestId('reminder-picker')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Your note')).toBeInTheDocument();
+  });
+
+  it('read-only: shows an existing note directly, locked, and nothing without one', () => {
+    readOnlyMock.value = true;
+    try {
+      const { container, rerender } = render(<DetailReminderNotePanel {...props} canRemind={false} />);
+      expect(container).toBeEmptyDOMElement();
+      rerender(<DetailReminderNotePanel {...props} canRemind={false} personalNote="rail" />);
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Your note')).toHaveValue('rail');
+      expect(screen.getByLabelText('Your note')).toHaveAttribute('readonly');
+    } finally {
+      readOnlyMock.value = false;
+    }
   });
 
   it('reports note edits', async () => {

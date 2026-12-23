@@ -7,6 +7,8 @@ interface Props {
   status: SpotifyPreviewStatus;
   preview: (SpotifyPreview & { label?: string }) | null;
   spotifyUrl: string;
+  /** The page the Spotify logo above already links to. The same link is not repeated. */
+  logoHref?: string;
   visible: boolean;
   /** Names the link for screen readers. */
   artistName?: string;
@@ -16,7 +18,7 @@ interface Props {
 const linkClass =
   'inline-flex items-center min-h-11 text-[length:var(--font-size-14)] text-accent-aqua no-underline hover:underline';
 
-export default function DetailSpotifySection({ status, preview, spotifyUrl, visible, onToggle, artistName }: Props) {
+export default function DetailSpotifySection({ status, preview, spotifyUrl, logoHref, visible, onToggle, artistName }: Props) {
   const ready = status === 'ready';
   const open = ready && visible;
   return (
@@ -55,7 +57,7 @@ export default function DetailSpotifySection({ status, preview, spotifyUrl, visi
           />
         </div>
       )}
-      {(status === 'offline' || status === 'none' || open) && (
+      {spotifyUrl !== logoHref && (status === 'offline' || status === 'none' || open) && (
         <div>
           <a
             href={/^https?:/i.test(spotifyUrl) ? spotifyUrl : undefined}
