@@ -320,6 +320,8 @@ export function buildMapHtml(
       content: ''; position: absolute; top: 50%; left: 50%;
       width: 44px; height: 44px; min-width: 100%; min-height: 100%; transform: translate(-50%, -50%);
     }
+    /* Behind the tag, which is the stage's button: a screen reader finds what is under the finger by hit test. */
+    .festie-stage::after { z-index: -1; }
     /* Zoom buttons: 44px touch targets (maplibre ships 29px). */
     .maplibregl-ctrl-group button { width: 44px; height: 44px; }
     .maplibregl-ctrl-group { display: none; }

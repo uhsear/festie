@@ -104,6 +104,8 @@ export function useAmenityMarkers(
       const discs = discsRef.current;
       const keep = amenityDiscsToKeep(discs.map((d) => d.pin), selectedId, (a, b) => at(a).dist(at(b)));
       discs.forEach(({ el }, i) => {
+        // Hiding the focused disc would drop keyboard focus to the page body.
+        if (!keep[i] && el === document.activeElement) map.getContainer().focus({ preventScroll: true });
         el.style.display = keep[i] ? '' : 'none';
       });
     };

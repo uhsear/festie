@@ -18,9 +18,13 @@ const restroom = (id: string, longitude: number): MapPin => ({
 
 function setup(authoring = false) {
   const elements: HTMLElement[] = [];
+  const container = document.createElement('div');
+  container.tabIndex = 0;
+  document.body.replaceChildren(container);
   class FakeMarker {
     constructor(opts: { element: HTMLElement }) {
       elements.push(opts.element);
+      container.append(opts.element);
     }
     setLngLat() {
       return this;
@@ -39,6 +43,7 @@ function setup(authoring = false) {
     },
     on: (_type: 'zoomend', fn: () => void) => zoomend.add(fn),
     off: (_type: 'zoomend', fn: () => void) => zoomend.delete(fn),
+    getContainer: () => container,
   };
   const mapRef = { current: map } as unknown as MapRefObject;
   const glRef = { current: { Marker: FakeMarker } } as unknown as GlRefObject;
@@ -52,6 +57,7 @@ function setup(authoring = false) {
   );
   return {
     ...hook,
+    container,
     elements,
     zoomend,
     shown: () => elements.filter((el) => el.style.display !== 'none').map((el) => el.getAttribute('aria-label')),
@@ -81,6 +87,25 @@ describe('useAmenityMarkers with discs that would sit on each other', () => {
     rerender({ selectedId: null });
     expect(shown()).toEqual(['Restrooms: a']);
     expect(elements).toHaveLength(2);
+  });
+
+  it('moves focus to the map when the focused place is cleared and its disc hides', () => {
+    const { container, elements, rerender } = setup();
+    rerender({ selectedId: 'b' });
+    elements[1]!.focus();
+    rerender({ selectedId: null });
+    expect(container).toHaveFocus();
+  });
+
+  it('moves focus to the map when a zoom out hides the focused disc, and leaves a shown disc focused', () => {
+    const { container, elements, zoomTo } = setup();
+    zoomTo(100);
+    elements[1]!.focus();
+    zoomTo(10);
+    expect(container).toHaveFocus();
+    elements[0]!.focus();
+    zoomTo(9);
+    expect(elements[0]).toHaveFocus();
   });
 
   it('hides nothing while authoring', () => {

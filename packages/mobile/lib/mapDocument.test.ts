@@ -478,6 +478,15 @@ describe('map document live markers', () => {
       expect(doc.posted).toEqual([{ type: 'place-select', id: 'main', kind: 'stage' }]);
     });
 
+    it('keeps the stage tap area behind the tag, so a finger on the name finds the button', () => {
+      const shared = html.indexOf('.festie-stage::after, .festie-amenity::after {');
+      const behind = html.indexOf('.festie-stage::after { z-index: -1; }');
+      expect(shared).toBeGreaterThan(-1);
+      expect(behind).toBeGreaterThan(shared);
+      // The marker's own z-index makes it a stacking context, so -1 stays inside the marker.
+      expect(zIndex('festie-stage')).toBe(1);
+    });
+
     describe('amenity discs that would sit on each other', () => {
       const wc = (id: string, dLng: number, amenityType = 'toilet') =>
         place('amenity', id, { amenityType, longitude: -81.4 + dLng });
