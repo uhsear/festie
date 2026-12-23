@@ -79,6 +79,9 @@ const chipClass = (active: boolean) =>
 const SEGMENT_CLASS =
   'rounded-full px-3 min-h-11 text-xs font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
+// Views that hold a list use the wide window; an empty state or an error keeps the narrow column.
+const LIST_WIDTH = 'max-w-[600px] lg:max-w-6xl mx-auto w-full';
+
 function PicksViewInner() {
   const navigate = useNavigate();
   // Only the hash matters here: a whole-location subscription re-rendered every row on each route change.
@@ -225,7 +228,7 @@ function PicksViewInner() {
   const selectFestival = useFestivalStore((s) => s.selectFestival);
   if (!currentFestival) {
     return (
-      <div className="pb-5 max-w-[600px] mx-auto w-full" role="region" aria-label="My picks">
+      <div className={cn('pb-5', loadState === 'loading' ? LIST_WIDTH : 'max-w-[600px] mx-auto w-full')} role="region" aria-label="My picks">
         {loadState === 'loading' ? <PicksSkeleton /> : loadState === 'error' ? <FestivalLoadError /> : <EmptyState
           icon={<CalendarX className="w-9 h-9" aria-hidden="true" />}
           title="No festival selected"
@@ -237,7 +240,7 @@ function PicksViewInner() {
 
   if (user && !currentProfile && isLoading) {
     return (
-      <div className="pb-5 max-w-[600px] mx-auto w-full">
+      <div className={cn('pb-5', LIST_WIDTH)}>
         <PicksSkeleton />
       </div>
     );
@@ -366,6 +369,8 @@ function PicksViewInner() {
 
   const trimmedSearch = search.trim();
   const clashOnlyEmpty = effectiveFilter === 'clashes' && !trimmedSearch;
+  const showClashes = !(trimmedSearch && rows.length === 0);
+  const clashPane = showClashes && conflictGroups.length > 0;
 
   const filterChips = (
     <div role="group" aria-label="Filter picks" className="flex shrink-0 gap-2">
@@ -420,7 +425,8 @@ function PicksViewInner() {
   const searchRow = <div className="flex flex-wrap items-center gap-2 mb-3">{searchBox}</div>;
 
   // Picks live in a zustand store, not react-query, so a pull reloads the store.
-  const refreshable = { onRefresh: () => selectFestival(currentFestival.id), className: 'pb-5 h-full' };
+  // The scroller clips at its edge, so on wide windows it reaches 4px into the page padding to keep focus rings whole.
+  const refreshable = { onRefresh: () => selectFestival(currentFestival.id), className: 'pb-5 h-full lg:-mx-1 lg:px-1' };
 
   // Reminders and notes can exist without picks, so these lists skip the empty state.
   if (view === 'reminders' || view === 'notes') {
@@ -428,7 +434,7 @@ function PicksViewInner() {
     const shownItems = filterPlanListItems(listItems, search, stages);
     return (
       <RefreshableView {...refreshable}>
-        <div role="region" aria-label="My picks" className="max-w-[600px] mx-auto w-full">
+        <div role="region" aria-label="My picks" className={LIST_WIDTH}>
           {guestBanner}
           {viewToolbar}
         {actionsPanel}
@@ -486,7 +492,7 @@ function PicksViewInner() {
 
   return (
     <RefreshableView {...refreshable}>
-      <div role="region" aria-label="My picks" className="flex flex-col max-w-[600px] mx-auto w-full">
+      <div role="region" aria-label="My picks" className={cn('flex flex-col', LIST_WIDTH)}>
         <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
         {guestBanner}
         {viewToolbar}
@@ -509,13 +515,16 @@ function PicksViewInner() {
             cta={filtersActive ? { label: 'Clear filters', onClick: clearFilters } : undefined}
           />
         )}
-        {view === 'myday' &&
-          myDayGroups?.map((group) => (
+        {view === 'myday' && myDayGroups && myDayGroups.length > 0 && (
+          <div className={myDayGroups.length > 1 ? 'page-panes' : 'max-w-[600px]'}>
+          {myDayGroups.map((group) => (
             <div key={group.key} data-testid="my-day-group">
               {group.label && <h2 className="mt-2 mb-2 text-sm font-bold text-text-primary">{group.label}</h2>}
               <MyDayList myDay={group.myDay} onOpenSet={setDetailSet} timeZone={timeZone} underDayHeading={!!group.label} dayLabel={group.label || undefined} />
             </div>
           ))}
+          </div>
+        )}
 
         {view === 'plan' && (
           <>
@@ -566,10 +575,13 @@ function PicksViewInner() {
         </div>
 
         <MarkedNoSet />
-        {!(trimmedSearch && rows.length === 0) && <PickConflicts groups={conflictGroups} />}
-
+        {/* Wide windows: the clash cards sit beside the plan, or the rows share the width when nothing clashes. */}
+        <div className={cn(clashPane && 'lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-6')}>
+        {showClashes && <PickConflicts groups={conflictGroups} />}
+        <div className={cn(!clashPane && 'lg:grid lg:grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] lg:gap-x-6')}>
         {rows.length === 0 && (
           <EmptyState
+            className="lg:col-span-full"
             icon={<CalendarX className="w-9 h-9" aria-hidden="true" />}
             title={clashOnlyEmpty ? COPY.clash.none : 'No matching picks'}
             description={
@@ -605,7 +617,7 @@ function PicksViewInner() {
           );
           if (row.kind === 'subgroup') {
             return (
-              <h3 key={row.key} className="flex items-center gap-2 mb-2 pb-2 border-b border-border">
+              <h3 key={row.key} className="lg:col-span-full flex items-center gap-2 mb-2 pb-2 border-b border-border">
                 {dot}
                 <span className="text-sm font-medium text-text-secondary">{row.label}</span>
                 {badge}
@@ -613,7 +625,7 @@ function PicksViewInner() {
             );
           }
           return (
-            <h2 key={row.key} className="m-0 text-base font-normal">
+            <h2 key={row.key} className="lg:col-span-full m-0 text-base font-normal">
             <button
               type="button"
               aria-expanded={!row.collapsed}
@@ -632,6 +644,7 @@ function PicksViewInner() {
             </h2>
           );
         })}
+        <div className="lg:col-span-full">
         <PickBulkActions />
         <ListenList
           sets={pickedSets}
@@ -639,6 +652,9 @@ function PicksViewInner() {
           festivalName={currentFestival.name}
           separator={currentFestival.b2bSeparator}
         />
+        </div>
+        </div>
+        </div>
           </>
         )}
         </div>

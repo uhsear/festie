@@ -158,7 +158,15 @@ describe('PicksPlanRow', () => {
     expect(nameBlock?.className).toContain('min-w-0');
     expect(meta).not.toBe(nameBlock?.parentElement);
     expect(meta?.className).toContain('flex-wrap');
-    expect(meta?.className).toContain('sm:contents');
+    expect(meta?.className).toContain('@min-[34rem]:contents');
+  });
+
+  // The row sits in panes of many widths, so its own width picks the layout, never the window's.
+  it('asks its own width, not the window, for the one-line layout', () => {
+    render(<PicksPlanRow set={set} hasClash={false} />);
+    const row = screen.getByTestId('picks-plan-row');
+    expect(row).toHaveClass('@container');
+    expect(row.outerHTML).not.toMatch(/\b(sm|md|lg):/);
   });
 
   it('opens the set panel from the main button', () => {

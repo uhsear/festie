@@ -347,7 +347,6 @@
     transform: none;
   }
 }
-
 /* Panes beside each other where they fit; one column below 64rem. */
 .page-panes > * {
   min-width: 0;

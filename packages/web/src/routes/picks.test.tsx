@@ -473,6 +473,48 @@ describe('PicksView', () => {
     expect(screen.getByRole('tab', { name: 'My day' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  // jsdom has no layout, so these pin the classes that open the panes on a wide window.
+  it('puts the clash cards in their own pane before the plan', () => {
+    setStoreState({
+      sets: [makeSet('s1', 'Daft Punk'), makeSet('s2', 'Odesza', { stageId: 'st2' })],
+      profile: picksOf({ s1: 'must', s2: 'maybe' }),
+    });
+    render(<PicksView />);
+    const clashes = screen.getByTestId('pick-conflicts');
+    const planPane = screen.getAllByTestId('plan-row')[0]!.parentElement!;
+    expect(clashes).toHaveTextContent('1');
+    expect(clashes.nextElementSibling).toBe(planPane);
+    expect(clashes.parentElement).toHaveClass('lg:grid', 'lg:items-start');
+    expect(planPane).not.toHaveClass('lg:grid');
+    expect(planPane).toContainElement(screen.getByTestId('bulk-actions'));
+    expect(planPane).toContainElement(screen.getByTestId('listen-list'));
+  });
+
+  it('lays the plan rows side by side when nothing clashes, with headings and panels at full width', () => {
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
+    render(<PicksView />);
+    const planPane = screen.getByTestId('plan-row').parentElement!;
+    expect(planPane).toHaveClass('lg:grid');
+    expect(planPane.parentElement).not.toHaveClass('lg:grid');
+    for (const child of planPane.children) {
+      if (child !== screen.getByTestId('plan-row')) expect(child).toHaveClass('lg:col-span-full');
+    }
+  });
+
+  it('gives My day one pane per day, and keeps a single day at the reading width', () => {
+    const sets = [makeSet('s1', 'Daft Punk'), makeSet('s2', 'Odesza', { dayIndex: 1 })];
+    setStoreState({ sets, profile: picksOf({ s1: 'must', s2: 'maybe' }) });
+    render(<PicksView />);
+    fireEvent.click(screen.getByRole('tab', { name: 'My day' }));
+    const panes = screen.getAllByTestId('my-day-group')[0]!.parentElement!;
+    expect(panes.children).toHaveLength(2);
+    expect(panes).toHaveClass('page-panes');
+    act(() => setStoreState({ sets, profile: picksOf({ s1: 'must' }) }));
+    const single = screen.getByTestId('my-day-group').parentElement!;
+    expect(single).not.toHaveClass('page-panes');
+    expect(single).toHaveClass('max-w-[600px]');
+  });
+
   it('moves between the view tabs and the group radios with the arrow keys, one tab stop each', () => {
     setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
     render(<PicksView />);
