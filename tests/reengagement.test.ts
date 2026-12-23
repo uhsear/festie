@@ -426,6 +426,13 @@ describe('createReengagementTriggers.sendWrapReady', () => {
     assert.equal(sends.length, 0);
   });
 
+  it('a throwing festival load sends nothing and does not reject: the next hourly sweep tries again', async () => {
+    const { triggers, sends } = build({ festivalThrows: true });
+    assert.equal((await triggers.sendWrapReady('f1')).reason, 'festival_not_found');
+    assert.equal((await triggers.sendRatePrompt('f1')).reason, 'festival_not_found');
+    assert.equal(sends.length, 0);
+  });
+
   it('not_over: a far-future last day short-circuits', async () => {
     const { triggers, sends } = build({
       festival: { name: 'FK', days: [{ date: FUTURE }] },
@@ -1275,4 +1282,223 @@ describe('createReengagementTriggers days_out', () => {
     const { triggers } = build();
     assert.deepEqual((await triggers.resolveFollowersAndProfileHolders('fest-1')).sort(), ['f1', 'f2', 'p1']);
   });
+});
+
+// =====================================================================
+// Every re-engagement email gets the same recipient fields: address, user id
+// (it signs the unsubscribe link), username, and redis for the shared dedupe.
+// =====================================================================
+describe('re-engagement email recipient', () => {
+  const festival = (date: string) => ({
+    name: 'Coast',
+    publishedAt: '2026-11-01T00:00:00.000Z',
+    days: [{ dayIndex: 0, label: 'Fri', date, sets: [{ id: 's1', artist: 'Solo', artists: [{ name: 'Solo' }] }] }],
+    lineup: [],
+  });
+  const SENDERS: Array<[string, string, (t: any) => Promise<any>]> = [
+    ['Coast: your Wrap is ready', '2000-01-01', (t) => t.sendWrapReady('fest-1')],
+    ['Coast lineup is out', '2999-01-01', (t) => t.sendLineupDrop('fest-1')],
+    ['Coast days are out', '2999-01-01', (t) => t.sendDaysOut('fest-1')],
+    ['Coast: Fri set times are out', '2999-01-01', (t) => t.sendTimeRelease('fest-1', 'times:fest-1:key')],
+    ['Goblins reformed for Coast', '2999-01-01', (t) =>
+      t.sendCrewReformed({ newCrewId: 'c1', crewName: 'Goblins', festivalName: 'Coast', invitedUserIds: ['u1'], inviteUrl: 'https://festie.test/join/A' })],
+  ];
+
+  for (const [subject, date, send] of SENDERS) {
+    it(`"${subject}" carries the address, username, unsubscribe link and redis dedupe`, async () => {
+      const mails: any[] = [];
+      const redisKeys: string[] = [];
+      const fetchMock = mock.method(globalThis, 'fetch', async (_url: any, init: any) => {
+        mails.push(JSON.parse(init.body));
+        return new Response(JSON.stringify({ id: 'e1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      });
+      const user = { id: 'u1', email: 'u1@example.com', emailVerifiedAt: '2026-01-01T00:00:00.000Z', username: 'Robin' };
+      const pool = {
+        query: async (sql: string) => {
+          if (sql.includes('AS "hasTimes"')) return { rows: [{ name: 'Coast', hasTimes: false }] };
+          if (sql.includes('regexp_replace')) return { rows: [] };
+          if (sql.includes('festival_follows')) return { rows: [{ userId: 'u1' }] };
+          if (sql.includes('FROM festival_time_releases')) return { rows: [{ date, note: null }] };
+          return { rows: [] };
+        },
+      };
+      const stores = {
+        festivals: { getById: async () => festival(date) },
+        profiles: { userIdsByFestival: async () => ['u1'] },
+        users: { getByIds: async () => new Map([['u1', user]]) },
+      };
+      const redis = { exists: async () => 0, set: async (key: string) => void redisKeys.push(key) };
+      const cfg = { ...config, RESEND_API_KEY: 're_test', EMAIL_POSTAL_ADDRESS: '1 Main St, Town' };
+      try {
+        await send(createReengagementTriggers({ stores, config: cfg, log, pool, redis }));
+      } finally {
+        fetchMock.mock.restore();
+      }
+      assert.equal(mails.length, 1);
+      assert.deepEqual(mails[0].to, ['u1@example.com']);
+      assert.equal(mails[0].subject, subject);
+      assert.match(mails[0].text, /^Hey Robin,/);
+      assert.match(mails[0].headers['List-Unsubscribe'], /token=u1\./);
+      assert.equal(redisKeys.length, 1);
+    });
+  }
+});
+
+// =====================================================================
+// The queue retries a job only when it throws. These run the three admin alerts
+// through the real send service, with one notification_log shared by both.
+// =====================================================================
+describe('an admin alert that hits an error rejects, so the queue retries it', () => {
+  const KEY = 'times:fest-1:33333333-3333-4333-8333-333333333333';
+  const ALERTS: Record<string, (t: any) => Promise<any>> = {
+    lineup_drop: (t) => t.sendLineupDrop('fest-1'),
+    days_out: (t) => t.sendDaysOut('fest-1'),
+    set_times_out: (t) => t.sendTimeRelease('fest-1', KEY),
+  };
+  let runs = 0;
+
+  /** Two followers, u1 and u2. `failing.read` fails the reads it matches; `failing.sendTo` fails that user's push. */
+  function build() {
+    const failing = { read: null as RegExp | null, sendTo: '' };
+    const state = { pushes: [] as string[], emails: [] as string[], releaseStampedFor: null as number | null };
+    const rows: any[] = [];
+    const read = <T>(name: string, value: T): T => {
+      if (failing.read?.test(name)) throw new Error('timeout exceeded when trying to connect');
+      return value;
+    };
+    // A new name per run: sendEmail's 5-minute dedupe is module state.
+    const name = `Retry Fest ${++runs}`;
+    const festival = {
+      id: 'fest-1',
+      name,
+      publishedAt: '2026-11-01T00:00:00.000Z',
+      days: [{ dayIndex: 0, label: 'Fri', date: '2027-02-05', sets: [{ id: 's1', artist: 'Solo', artists: [{ name: 'Solo' }] }] }],
+      lineup: [],
+    };
+    const users = ['u1', 'u2'];
+    const pool = {
+      query: async (sql: string, params: any[]) => {
+        if (sql.includes('AS "hasTimes"')) return { rows: read('lineup festival', [{ name, hasTimes: false }]) };
+        if (sql.includes('regexp_replace')) return { rows: read('lineup prior editions', []) };
+        if (sql.includes('festival_follows')) return { rows: read('followers', users.map((userId) => ({ userId }))) };
+        if (sql.includes('set_times_out_at IS NOT NULL')) return { rows: [{ out: false }] };
+        if (sql.includes('FROM festival_time_releases')) return { rows: [{ date: '2027-02-05', note: null }] };
+        if (sql.includes('FROM notification_log')) return { rows: [{ reached: new Set(rows.map((r) => r.userId)).size }] };
+        if (sql.startsWith('UPDATE festival_time_releases SET sent_at')) state.releaseStampedFor = params[2];
+        return { rows: [] };
+      },
+    };
+    const stores = {
+      festivals: { getById: async () => read('getById', festival) },
+      users: {
+        getByIds: async (ids: string[]) =>
+          read('users', new Map(ids.map((id) => [id, { id, email: `${id}@example.com`, emailVerifiedAt: '2026-01-01T00:00:00.000Z', username: id }] as const))),
+      },
+      notificationPrefs: {
+        get: async (userId: string) => {
+          if (userId === failing.sendTo) throw new Error('timeout exceeded when trying to connect');
+          return null;
+        },
+        getMany: async () => new Map(),
+      },
+      deviceTokens: {
+        listByUser: async (userId: string) => [{ token: userId + 'a'.repeat(40), platform: 'android' }],
+        listByUsers: async () => [],
+        unregister: async () => {},
+      },
+      notificationCounts: { getByUser: async () => [], increment: async () => {} },
+      notificationLog: {
+        insert: async (row: any) => void rows.push(row),
+        existsForEvents: async (ids: string[], type: string, eventKey: string) =>
+          new Set(ids.filter((id) => rows.some((r) => r.userId === id && r.type === type && JSON.parse(r.dataJson).eventKey === eventKey))),
+      },
+    };
+    const messaging = {
+      send: async (message: any) => {
+        state.pushes.push(message.token.slice(0, 2));
+        return 'msg-id';
+      },
+      sendEach: async () => ({ responses: [] }),
+    };
+    const cfg = { ...config, RESEND_API_KEY: 're_test', EMAIL_POSTAL_ADDRESS: '1 Main St, Town' };
+    const notificationService = createSendService({ stores, config: cfg, log, messaging, retryQueue: { enqueue() {} } });
+    const triggers = createReengagementTriggers({ stores, config: cfg, log, notificationService, pool });
+    const send = async (alert: string) => {
+      const fetchMock = mock.method(globalThis, 'fetch', async (_url: any, init: any) => {
+        state.emails.push(JSON.parse(init.body).to[0]);
+        return new Response(JSON.stringify({ id: 'e1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      });
+      try {
+        return await ALERTS[alert]!(triggers);
+      } finally {
+        fetchMock.mock.restore();
+      }
+    };
+    return { triggers, failing, state, send };
+  }
+
+  for (const [alert, failedRead] of [
+    ['lineup_drop', 'lineup festival'],
+    ['lineup_drop', 'followers'],
+    ['lineup_drop', 'lineup prior editions'],
+    ['days_out', 'getById'],
+    ['set_times_out', 'getById'],
+  ] as const) {
+    it(`${alert}: a failed "${failedRead}" read rejects, and the retry reaches everyone`, async () => {
+      const { failing, state, send } = build();
+      failing.read = new RegExp(`^${failedRead}$`);
+      await assert.rejects(() => send(alert), /timeout exceeded/);
+      assert.deepEqual(state, { pushes: [], emails: [], releaseStampedFor: null });
+
+      failing.read = null;
+      await send(alert);
+      assert.deepEqual(state.pushes, ['u1', 'u2']);
+      assert.deepEqual(state.emails, ['u1@example.com', 'u2@example.com']);
+    });
+  }
+
+  it('the dry runs reject too, so the routes answer 500 and not "Festival not found"', async () => {
+    const { triggers, failing } = build();
+    failing.read = /./;
+    await assert.rejects(() => triggers.countLineupDrop('fest-1'), /timeout exceeded/);
+    await assert.rejects(() => triggers.countDaysOut('fest-1'), /timeout exceeded/);
+  });
+
+  it('the dry runs reject when the address read fails, and do not report 0 emails', async () => {
+    const { triggers, failing } = build();
+    failing.read = /^users$/;
+    await assert.rejects(() => triggers.countLineupDrop('fest-1'), /timeout exceeded/);
+    await assert.rejects(() => triggers.countDaysOut('fest-1'), /timeout exceeded/);
+    await assert.rejects(() => triggers.countTimeRelease('fest-1'), /timeout exceeded/);
+  });
+
+  for (const alert of Object.keys(ALERTS)) {
+    it(`${alert}: a failed address read rejects after the pushes, and the retry sends only the emails`, async () => {
+      const { failing, state, send } = build();
+      failing.read = /^users$/;
+      await assert.rejects(() => send(alert), /timeout exceeded/);
+      assert.deepEqual(state, { pushes: ['u1', 'u2'], emails: [], releaseStampedFor: null });
+
+      failing.read = null;
+      await send(alert);
+      assert.deepEqual(state.pushes, ['u1', 'u2'], 'each person gets one push');
+      assert.deepEqual(state.emails, ['u1@example.com', 'u2@example.com'], 'each person gets one email');
+      assert.equal(state.releaseStampedFor, alert === 'set_times_out' ? 2 : null);
+    });
+
+    it(`${alert}: a partly sent alert emails everyone, rejects, and its retry repeats nothing`, async () => {
+      const { failing, state, send } = build();
+      failing.sendTo = 'u2';
+      await assert.rejects(() => send(alert), /1 push sends failed.*timeout exceeded/);
+      assert.deepEqual(state.pushes, ['u1']);
+      assert.deepEqual(state.emails, ['u1@example.com', 'u2@example.com'], 'one failed push does not hold back the emails');
+      assert.equal(state.releaseStampedFor, null, 'a partly sent release is not stamped as sent');
+
+      failing.sendTo = '';
+      await send(alert);
+      assert.deepEqual(state.pushes, ['u1', 'u2'], 'each person gets one push');
+      assert.deepEqual(state.emails, ['u1@example.com', 'u2@example.com'], 'each person gets one email');
+      assert.equal(state.releaseStampedFor, alert === 'set_times_out' ? 2 : null);
+    });
+  }
 });
