@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 
 let mockStatus: { kind: string; label: string } | null = null;
 let mockOffline = false;
@@ -60,7 +60,12 @@ describe('ScheduleStatusLine', () => {
     render(<ScheduleStatusLine showFreshness />);
     expect(screen.getByTestId('schedule-status-line')).toHaveTextContent('<1m · Offline-ready');
     expect(screen.getByTestId('last-synced-badge')).toHaveAttribute('data-signal', 'offline');
-    expect(screen.getByTestId('signal-age')).toHaveAccessibleName('Updated just now');
+    // Screen readers get the whole sentence as text, a mouse user gets it as the tooltip; the numeral is visual only.
+    const sentence = within(screen.getByTestId('signal-age')).getByText('Updated just now');
+    expect(sentence).toHaveClass('sr-only');
+    expect(sentence.closest('[aria-hidden]')).toBeNull();
+    expect(screen.getByText('<1m')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId('last-synced-badge')).toHaveAttribute('title', 'Updated just now');
     expect(screen.getByRole('status')).toHaveTextContent('Offline, will sync');
     mockOffline = false;
   });

@@ -168,8 +168,8 @@
     font-size: var(--font-size-12);
     font-weight: 700;
     letter-spacing: 1px;
-    color: var(--timeline-now-color);
-    background: var(--timeline-now-bg);
+    color: var(--color-live-text);
+    background: var(--color-bg-primary);
     padding: 1px 4px;
     border-radius: var(--radius-xs, 4px);
   }
@@ -385,12 +385,6 @@
      drift between 12px (components.css) and 16/20px (Header inline). */
   --glass-blur: 12px;
   --glass-blur-strong: 20px;
-
-  /* ── Timeline NOW label tokens (2026-06-04) ─────────────────────────────
-     The "NOW" marker color/background, promoted so the coral marker can be
-     retuned without editing the timeline-now-label utility inline. */
-  --timeline-now-color: var(--color-accent-coral);
-  --timeline-now-bg: var(--color-bg-primary);
 }
 
 /* Values that cannot live in @theme: var() references, rgb channels,

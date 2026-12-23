@@ -14,19 +14,12 @@ import {
   reminderLeadA11y,
 } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
-import PriorityIcon from '../ui/PriorityIcon';
+import PriorityIcon, { PRIORITY_COLOR } from '../ui/PriorityIcon';
 import ClashHatch from '../ui/ClashHatch';
 import { useToast } from '../../lib/toastContext';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { cn } from '@/lib/utils';
 import ArtistName, { RowOpenButton } from './ArtistName';
-
-// Active-icon ink per priority, the same tokens the picks filter chips use ("coral means must").
-const PRIORITY_ACCENT: Record<Priority, string> = {
-  must: 'var(--color-priority-must)',
-  'want-to-see': 'var(--color-priority-want)',
-  maybe: 'var(--color-priority-maybe)',
-};
 
 interface PicksPlanRowProps {
   set: FestivalSet;
@@ -148,7 +141,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
               'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
               current !== p.value && 'text-text-muted hover:bg-bg-card-hover',
             )}
-            style={current === p.value ? { color: PRIORITY_ACCENT[p.value] } : undefined}
+            style={current === p.value ? { color: PRIORITY_COLOR[p.value] } : undefined}
           >
             <PriorityIcon priority={p.value} className="w-4 h-4" filled={current === p.value} />
             <span className="sr-only">{p.short}</span>
