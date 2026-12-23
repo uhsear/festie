@@ -70,8 +70,9 @@ function report(state: Partial<typeof ui> & { socketDown?: boolean; syncingLong?
   run.syncingLong = syncingLong;
   const onActiveChange = vi.fn();
   const onFilledChange = vi.fn();
-  OfflineBanner({ onActiveChange, onFilledChange });
-  return { onFilledChange, reported: [onActiveChange.mock.lastCall?.[0], onFilledChange.mock.lastCall?.[0]] };
+  // The element is a fragment of the bar and the failed-items sheet.
+  const [bar] = OfflineBanner({ onActiveChange, onFilledChange }).props.children;
+  return { bar, onFilledChange, reported: [onActiveChange.mock.lastCall?.[0], onFilledChange.mock.lastCall?.[0]] };
 }
 
 beforeEach(() => {
@@ -91,6 +92,20 @@ describe('OfflineBanner reports whether its bar is filled', () => {
     ['the failed bar while offline', { failedSync: failed, offlineMode: true }, [true, true]],
   ])('%s', (_name, state, expected) => {
     expect(report(state).reported).toEqual(expected);
+  });
+
+  it('draws the neutral row in the first 2 s of a sync, with no Sync now', () => {
+    const { bar } = report({ pendingSync: 2 });
+    expect(bar.props).toMatchObject({
+      accessibilityLabel: 'Syncing changes…',
+      children: [{ props: { name: 'sync' } }, { props: { children: 'Syncing 2 changes…' } }],
+    });
+    expect(JSON.stringify(bar)).not.toContain('Sync now');
+  });
+
+  it('draws the bar with Sync now after 2 s', () => {
+    const { bar } = report({ pendingSync: 2, syncingLong: true });
+    expect(JSON.stringify(bar)).toContain('"accessibilityLabel":"Sync now"');
   });
 
   it('reports not filled on unmount', () => {
