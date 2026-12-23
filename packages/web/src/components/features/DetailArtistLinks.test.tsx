@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import DetailArtistLinks from './DetailArtistLinks';
 
 describe('DetailArtistLinks', () => {
+  it('labels each B2B link group with a plain name, not a button', () => {
+    render(<DetailArtistLinks artistLinks={[{ name: 'SLANDER', links: {} }]} isB2B genres={[]} />);
+    expect(screen.getByText('SLANDER')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('shows genres in the shared casing', () => {
     render(<DetailArtistLinks artistLinks={[]} isB2B={false} genres={['melodic dubstep', 'edm']} />);
     expect(screen.getByText('Melodic Dubstep')).toBeInTheDocument();

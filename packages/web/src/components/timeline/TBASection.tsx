@@ -162,7 +162,7 @@ export default function TBASection({
                 <div
                   className="relative z-[2] mt-1 flex items-center gap-0.5"
                   role="list"
-                  aria-label={COPY.tba.crewAlsoPicked(others.length)}
+                  aria-label={COPY.tba.crewPicked(others.length)}
                 >
                   {others.slice(0, 3).map((o) => {
                     const name = o.name || 'Crew member';

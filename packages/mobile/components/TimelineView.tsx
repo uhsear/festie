@@ -368,7 +368,7 @@ function StageColumn({
           const label =
             `${name}, ${stage.name}, ${formatTime(s.startTime)}${s.endTime ? ` to ${formatTime(s.endTime)}` : ''}` +
             (myPick ? `, ${PRIORITY_SYMBOLS[myPick].label}` : '') +
-            (crew > 0 ? `, ${COPY.tba.crewAlsoPicked(crew)}` : '') +
+            (crew > 0 ? `, ${COPY.tba.crewPicked(crew)}` : '') +
             (mark ? `, ${mark.text}` : '');
           return (
             <AppPressable

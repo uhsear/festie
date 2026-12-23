@@ -18,7 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCanGoBack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore, useArtistSheetStore } from '@festie/shared/stores';
+import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore } from '@festie/shared/stores';
 import {
   usePicks,
   useCanPick,
@@ -41,7 +41,6 @@ import {
   getSetStatus,
   artistDisplayName,
   artistSubtitle,
-  artistNameSegments,
   getSetLinks,
   artistLinkEntries,
   isSafeExternalUrl,
@@ -90,7 +89,7 @@ import LiveBadge from '../../components/LiveBadge';
 import RatingButtons from '../../components/RatingButtons';
 import ClashPrompt from '../../components/ClashPrompt';
 import ArtistSheetHost from '../../components/ArtistSheetHost';
-import { ArtistNameButton, ArtistNameRuns, artistOpenActions } from '../../components/ArtistName';
+import DisplayWords from '../../components/DisplayWords';
 import AlsoPickedSection from '../../components/AlsoPickedSection';
 import AlsoPlaysSection from '../../components/AlsoPlaysSection';
 import SetContextSection from '../../components/SetContextSection';
@@ -310,7 +309,7 @@ export default function SetDetailScreen() {
 
   // Non-crew picks arrive only as an anonymous count, so the fallback shows the number without names.
   const othersTotal = set ? getPickCount(set.id) : 0;
-  const whoTitle = whoGoingTitle({ crewName: activeCrew?.name, going: others.length, total: othersTotal, over: readOnly });
+  const whoTitle = whoGoingTitle({ inCrew: !!activeCrew, going: others.length, total: othersTotal, over: readOnly });
   const whoEmptyLine = whoGoingEmptyLine({
     going: others.length,
     notes: crewNotes.length,
@@ -653,31 +652,14 @@ export default function SetDetailScreen() {
               />
             ) : null}
             <View style={styles.artistText}>
-              <View style={styles.titleRow}>
-                <Text
-                  style={styles.artist}
-                  testID="set-sheet-artist"
-                  accessibilityRole="header"
-                  maxFontSizeMultiplier={typeScaleCap('display-lg')}
-                  // The nested name presses are not focusable by VoiceOver or TalkBack, so offer each as an action.
-                  {...artistOpenActions(set, b2bSeparator)}
-                >
-                  <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
-                </Text>
-                {/* Opens the name beside it. Screen readers use the name's own actions, so it is hidden from them. */}
-                <AppPressable
-                  onPress={() => {
-                    const last = artistNameSegments(set, b2bSeparator).at(-1);
-                    if (last) useArtistSheetStore.getState().open(last.target);
-                  }}
-                  hitSlop={{ top: 12, bottom: 12, left: 4, right: 12 }}
-                  accessible={false}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} />
-                </AppPressable>
-              </View>
+              <Text
+                style={styles.artist}
+                testID="set-sheet-artist"
+                accessibilityRole="header"
+                maxFontSizeMultiplier={typeScaleCap('display-lg')}
+              >
+                <DisplayWords text={artistName} fontSize={styles.artist.fontSize} />
+              </Text>
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>
           </View>
@@ -1166,7 +1148,7 @@ export default function SetDetailScreen() {
           <View style={styles.section}>
             {linkGroups.map((group, i) => (
               <View key={`${group.name}-${i}`}>
-                {isB2B ? <ArtistNameButton name={group.name} textStyle={styles.sectionLabel} /> : null}
+                {isB2B ? <Text style={styles.sectionLabel}>{group.name}</Text> : null}
                 <View style={styles.linkRow}>
                   {group.links.map((link) => (
                     <ArtistLinkPill

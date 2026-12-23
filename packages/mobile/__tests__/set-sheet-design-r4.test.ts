@@ -16,8 +16,8 @@ describe('set sheet design sweep round 4', () => {
     expect(read('components/AlsoPlaysSection.tsx')).toContain('useFestivalReadOnly()');
   });
 
-  it('gives the header name screen-reader actions and the section labels a header role', () => {
-    expect(sheet).toContain('{...artistOpenActions(set, b2bSeparator)}');
+  it('gives the header name and the section labels a header role', () => {
+    expect(sheet).toMatch(/testID="set-sheet-artist"\s*accessibilityRole="header"/);
     expect(read('components/AlsoPlaysSection.tsx')).toContain('style={styles.sectionLabel} accessibilityRole="header"');
     expect(read('components/SetContextSection.tsx').match(/accessibilityRole="header"/g)).toHaveLength(2);
   });
@@ -46,8 +46,10 @@ describe('set sheet design sweep round 4', () => {
     expect(sheet).toContain("{!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (");
   });
 
-  it('opens the artist beside the title chevron when the chevron is pressed', () => {
-    expect(sheet).toMatch(/artistNameSegments\(set, b2bSeparator\)\.at\(-1\);\s*if \(last\) useArtistSheetStore\.getState\(\)\.open\(last\.target\);[\s\S]{0,300}?name="chevron-forward"[\s\S]{0,200}?<\/AppPressable>/);
+  // The set sheet already shows the photo, genres and links, so a second artist sheet would only repeat them.
+  it('draws the title and the B2B link labels as plain text that opens nothing', () => {
+    expect(sheet).toContain('<DisplayWords text={artistName} fontSize={styles.artist.fontSize} />');
+    expect(sheet).not.toMatch(/ArtistName(Runs|Button|Inline)|artistOpenActions|useArtistSheetStore|chevron-forward/);
   });
 
   it('announces reminder warnings for VoiceOver', () => {

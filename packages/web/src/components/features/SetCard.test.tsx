@@ -474,7 +474,7 @@ describe('SetCard', () => {
         />,
       );
       // Avatars replace the bare count; the accessible label still conveys the count.
-      expect(screen.getByLabelText(/2 crew members going to Daft Punk/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/2 crew members picked Daft Punk/)).toBeInTheDocument();
       // Initials avatars render for each crew member (no avatar image provided).
       expect(screen.getByText('A')).toBeInTheDocument();
       expect(screen.getByText('B')).toBeInTheDocument();
@@ -484,13 +484,13 @@ describe('SetCard', () => {
       const onTap = vi.fn();
       const user = userEvent.setup();
       render(<SetCard {...defaultProps} onTap={onTap} friendProfiles={[{ profileId: 'p1', name: 'Alice', priority: 'must' }]} />);
-      await user.click(screen.getByLabelText(/1 crew member going to Daft Punk/));
+      await user.click(screen.getByLabelText(/1 crew member picked Daft Punk/));
       expect(onTap).toHaveBeenCalledOnce();
     });
 
     it('uses singular phrasing in the accessible label for a single friend', () => {
       render(<SetCard {...defaultProps} friendProfiles={[{ profileId: 'p1', name: 'Alice', priority: 'must' }]} />);
-      expect(screen.getByLabelText(/1 crew member going to Daft Punk/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/1 crew member picked Daft Punk/)).toBeInTheDocument();
     });
 
     it('shows a +N overflow chip when more than 3 crew members are going', () => {
@@ -507,7 +507,7 @@ describe('SetCard', () => {
         />,
       );
       expect(screen.getByText('+2')).toBeInTheDocument();
-      expect(screen.getByLabelText(/5 crew members going to Daft Punk/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/5 crew members picked Daft Punk/)).toBeInTheDocument();
     });
 
     it('groups avatars by priority (must before want before maybe) in the cluster', () => {
@@ -542,7 +542,7 @@ describe('SetCard', () => {
       );
       // "N of your crew have this as a must" surfaces as a must/maybe breakdown
       // appended to the count label.
-      expect(screen.getByLabelText(/3 crew members going to Daft Punk — 2 must, 1 maybe/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/3 crew members picked Daft Punk: 2 must, 1 maybe/)).toBeInTheDocument();
     });
 
     it('joins crew-member avatars by userId, falling back to initials', () => {
@@ -580,12 +580,12 @@ describe('SetCard', () => {
           ]}
         />,
       );
-      expect(screen.getByText('2 going')).toBeInTheDocument();
+      expect(screen.getByText('2 picked')).toBeInTheDocument();
     });
 
     it('hides crew overlap when no friendProfiles', () => {
       render(<SetCard {...defaultProps} friendProfiles={[]} />);
-      expect(screen.queryByText(/going/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/picked/)).not.toBeInTheDocument();
     });
   });
 

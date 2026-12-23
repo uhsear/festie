@@ -17,14 +17,16 @@ export function setShareText(artistName: string, festivalName?: string | null, s
 }
 
 /** Heading of the "who's going" block. `going` counts named picks; `total` is the anonymous count; `over` is an archived festival. */
-export function whoGoingTitle(opts: { crewName?: string | null; going: number; total: number; over?: boolean }): string {
-  const { crewName, going, total, over } = opts;
+export function whoGoingTitle(opts: { inCrew?: boolean; going: number; total: number; over?: boolean }): string {
+  const { inCrew, going, total, over } = opts;
+  // The rows under a crew heading include maybes, so it must not claim anyone is going.
+  if (inCrew && going > 0) return 'Your crew';
   if (over) {
-    if (crewName) return going > 0 ? `${crewName} (${going} picked it)` : `No one in ${crewName} picked it`;
+    if (inCrew) return 'No one in your crew picked it';
     if (going > 0) return `Who picked it (${going})`;
     return total > 0 ? `${total} picked it` : 'Nobody else picked it';
   }
-  if (crewName) return going > 0 ? `${crewName} (${going} going)` : `No one in ${crewName} going yet`;
+  if (inCrew) return 'No one in your crew going yet';
   if (going > 0) return `Who's going (${going})`;
   return total > 0 ? `${total} going` : 'Nobody else going yet';
 }
