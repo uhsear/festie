@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, FlatList, BackHandler, TextInput, ActivityIndicator, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { ARCHIVE_COPY, COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
@@ -9,6 +10,7 @@ import type { Festival } from '@festie/shared/types';
 import { buildFestivalPageUrl, nativeSharePayload, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useSetFestivalPickerOpen } from '../contexts/TopBannerContext';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import LoadErrorState from './LoadErrorState';
@@ -394,6 +396,15 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const listRef = useRef<FlatList<ListRow>>(null);
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
+  const setPickerOpen = useSetFestivalPickerOpen();
+
+  // Tabs stay mounted, so focus, not mount, says whether the picker is on screen.
+  useFocusEffect(
+    useCallback(() => {
+      setPickerOpen(true);
+      return () => setPickerOpen(false);
+    }, [setPickerOpen]),
+  );
 
   // A carried-over query keeps the field visible so it can always be edited or cleared.
   const searchable = (showPast ? archivedFestivals : festivals).length > FESTIVAL_SEARCH_THRESHOLD || query.trim() !== '';
