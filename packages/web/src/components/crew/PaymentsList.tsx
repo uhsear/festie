@@ -43,6 +43,7 @@ export default function PaymentsList({
         </div>
         {!readOnly && p.paid_by === currentUserId && !p._optimistic && (
           <Button
+            id={`undo-payment-${p.id}`}
             variant="ghost"
             onClick={() => onUndo(p)}
             aria-label={`Undo payment: ${describePayment(p, currentUserId, nameOf, currency)}`}

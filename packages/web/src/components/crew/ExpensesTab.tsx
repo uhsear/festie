@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   fetchCrewExpenses,
@@ -295,7 +295,15 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
 
   const removeExpense = useMutation({
     mutationFn: (id: string) => deleteCrewExpense(crewId, id),
-    onSuccess: (result, id) => {
+    // Read before the delete, while the row still has neighbours. Only rows the user may remove render a button.
+    onMutate: (id) => {
+      const prefix = undoTarget ? 'undo-payment-' : 'remove-expense-';
+      const buttons = [...document.querySelectorAll<HTMLElement>(`[id^="${prefix}"]`)];
+      const at = buttons.findIndex((b) => b.id === prefix + id);
+      return { id, next: buttons[at + 1] ?? buttons[at - 1] };
+    },
+    onSuccess: (result, id, removal) => {
+      focusPlan.current = removal;
       const outcome = writeOutcomeOf(result);
       if (outcome === 'queued') {
         qc.setQueryData<RawExpense[]>(['expenses', crewId], (old = []) => old.filter((e) => e.id !== id));
@@ -311,6 +319,20 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       );
     },
     onError: (e) => toastError(e, "Couldn't remove expense. Try again."),
+  });
+
+  // The removed row's button unmounts and takes focus with it. An online row leaves only after the refetch, so
+  // wait for the dialog to close and the row to go. Focus the user moved elsewhere in the meantime stays there.
+  const focusPlan = useRef<{ id: string; next: HTMLElement | undefined } | null>(null);
+  useEffect(() => {
+    const removal = focusPlan.current;
+    if (!removal || removeTarget || undoTarget || removeExpense.isPending) return;
+    if (expenses.some((e) => e.id === removal.id)) return;
+    focusPlan.current = null;
+    const active = document.activeElement;
+    const focusLost = !active || active === document.body || active.closest('[role="dialog"][data-state="closed"]');
+    if (!focusLost) return;
+    (removal.next?.isConnected ? removal.next : document.getElementById('add-expense-new'))?.focus();
   });
 
   const settle = useMutation({
@@ -405,7 +427,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       {readOnly ? (
         <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
       ) : editTarget ? null : !showForm ? (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             id="add-expense-new"
             variant="primary"

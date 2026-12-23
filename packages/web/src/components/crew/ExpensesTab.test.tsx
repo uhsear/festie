@@ -156,6 +156,100 @@ describe('ExpensesTab', () => {
     await waitFor(() => expect(del).toHaveBeenCalledWith('/crews/crew-1/expenses/e1'));
   });
 
+  describe('focus after a confirmed removal', () => {
+    const mine = (id: string, description: string, over: Record<string, unknown> = {}) =>
+      expense({ id, description, paid_by: 'me', created_by: 'me', paid_by_name: 'Me', ...over });
+    const removeButton = (name: string) => screen.getByRole('button', { name: `Remove expense: ${name}` });
+    const confirmRemoval = async (name: string) => {
+      (await screen.findByRole('button', { name: `Remove expense: ${name}` })).focus();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    };
+
+    /** Online: the row stays until the refetch after the DELETE answers. Returns the step that answers it. */
+    function mockOnline(rows: { id: string }[]) {
+      let deleted: string | undefined;
+      let answer!: () => void;
+      const refetched = new Promise<void>((resolve) => (answer = resolve));
+      vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+        if (path.endsWith('/settlement-plan')) return plan;
+        if (deleted) await refetched;
+        return rows.filter((r) => r.id !== deleted);
+      }) as never);
+      vi.spyOn(api, 'delete').mockImplementation((async (path: string) => {
+        deleted = path.split('/').pop();
+        return {};
+      }) as never);
+      return () => answer();
+    }
+    const mockQueued = () => vi.spyOn(api, 'delete').mockResolvedValue({ _optimistic: true } as never);
+
+    it('moves to the next removable row once the online row is gone', async () => {
+      const answerRefetch = mockOnline([mine('e1', 'Gas'), expense({ id: 'e2', description: 'Tickets' }), mine('e3', 'Ice')]);
+      setup();
+      await confirmRemoval('Gas');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(removeButton('Gas')).toBeInTheDocument();
+      expect(removeButton('Ice')).not.toHaveFocus();
+
+      answerRefetch();
+      await waitFor(() => expect(screen.queryByText('Gas')).not.toBeInTheDocument());
+      await waitFor(() => expect(removeButton('Ice')).toHaveFocus());
+    });
+
+    it('moves to the previous row when a queued removal took the last one', async () => {
+      mockApi([mine('e1', 'Gas'), mine('e2', 'Ice')]);
+      mockQueued();
+      setup();
+      await confirmRemoval('Ice');
+      await waitFor(() => expect(removeButton('Gas')).toHaveFocus());
+      expect(screen.queryByText('Ice')).not.toBeInTheDocument();
+    });
+
+    it('moves to Add expense when no removable row is left', async () => {
+      mockApi([mine('e1', 'Gas'), expense({ id: 'e2', description: 'Tickets' })]);
+      mockQueued();
+      setup();
+      await confirmRemoval('Gas');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Add expense' })).toHaveFocus());
+    });
+
+    it('moves to the next payment after Undo payment', async () => {
+      const payment = (id: string, amount: number) =>
+        mine(id, 'Settle up', { category: 'settlement', amount, split_with: ['sam'] });
+      mockApi([mine('e1', 'Gas'), payment('p1', 5), payment('p2', 7)]);
+      mockQueued();
+      setup();
+      await userEvent.click((await screen.findAllByRole('button', { name: /^Undo payment/ }))[0]!);
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo payment' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Undo payment: .*7/ })).toHaveFocus());
+      expect(screen.getAllByRole('button', { name: /^Undo payment/ })).toHaveLength(1);
+    });
+
+    it('leaves focus where the user moved it before the refetch answered', async () => {
+      const answerRefetch = mockOnline([mine('e1', 'Gas'), mine('e2', 'Ice')]);
+      setup();
+      await confirmRemoval('Gas');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      const filterTab = screen.getByRole('tab', { name: 'actual' });
+      filterTab.focus();
+      answerRefetch();
+      await waitFor(() => expect(screen.queryByText('Gas')).not.toBeInTheDocument());
+      expect(filterTab).toHaveFocus();
+    });
+
+    it('returns to the opener after a failed removal is cancelled', async () => {
+      mockApi([mine('e1', 'Gas'), mine('e2', 'Ice')]);
+      const del = vi.spyOn(api, 'delete').mockRejectedValue(new Error('boom'));
+      setup();
+      await confirmRemoval('Gas');
+      await waitFor(() => expect(del).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled());
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(removeButton('Gas')).toHaveFocus());
+    });
+  });
+
   it('adds an expense through the form', async () => {
     mockApi([]);
     const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'e9' } as never);
