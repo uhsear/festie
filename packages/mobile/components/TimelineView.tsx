@@ -13,7 +13,7 @@ import type { FestivalSet, Priority, Stage } from '@festie/shared/types';
 import {
   setMinuteRange,
   fmtShort,
-  fmtAxisHour,
+  fmtHour,
   formatTime,
   artistDisplayName,
   type ClashMark,
@@ -51,8 +51,8 @@ const ROW_HEIGHT = 22;
 // reaches the 44pt WCAG touch-target floor; the px/min scale is preserved for
 // any set ≥19 min (everything shorter snaps up to this floor).
 const MIN_BLOCK_H = 28;
-const GUTTER_W = 44;
-// Fits "12:30P" in the micro role at the 1.4 cap plus the 4px left padding.
+const GUTTER_W = 48;
+// Fits "12pm" and "21:00" in the caption role at the 1.4 cap plus the 4px left padding.
 const GUTTER_W_LARGE = 56;
 // Minimum: a long stage name wraps to two lines and grows the header.
 const STAGE_HEADER_H = 40;
@@ -162,8 +162,9 @@ function StageColumn({
   // Read once at mount: a later prop change must not move a column already on screen.
   const [startY] = useState(initialScrollY);
 
+  // A line every half hour; only whole hours carry a label.
   const timeLabels = useMemo(() => {
-    const out: { key: string; top: number; label: string; hour: boolean }[] = [];
+    const out: { key: string; top: number; label: string | null }[] = [];
     for (let i = 0; i < timeBounds.totalSlots; i++) {
       const mins = timeBounds.minMin + i * SLOT_MINUTES;
       const mm = mins % 60;
@@ -171,8 +172,7 @@ function StageColumn({
         out.push({
           key: `tl-${i}`,
           top: i * ROW_HEIGHT,
-          label: fmtAxisHour(mins),
-          hour: mm === 0,
+          label: mm === 0 ? fmtHour(mins) : null,
         });
       }
     }
@@ -218,11 +218,13 @@ function StageColumn({
               styles.gridLine,
               {
                 top: tl.top,
-                borderTopColor: tl.hour ? t.colors.border.light : t.colors.border.default,
+                borderTopColor: tl.label ? t.colors.border.light : t.colors.border.default,
               },
             ]}
           >
-            <Text style={[styles.timeLabel, { width: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{tl.label}</Text>
+            {tl.label ? (
+              <Text style={[styles.timeLabel, { width: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{tl.label}</Text>
+            ) : null}
           </View>
         ))}
 
