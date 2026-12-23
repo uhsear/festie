@@ -13,6 +13,25 @@ export async function headContentLength(url: string): Promise<number | null> {
   }
 }
 
+const displaySizes = new Map<string, Promise<number | null>>();
+
+/**
+ * Archive size for showing on screen, asked once per URL: every chip and card mount wants it.
+ * Downloads and integrity checks need a fresh answer, so they call headContentLength.
+ */
+export function displayContentLength(url: string): Promise<number | null> {
+  let size = displaySizes.get(url);
+  if (!size) {
+    size = headContentLength(url).then((bytes) => {
+      // Forget a failure, so a mount after an offline one asks again.
+      if (bytes === null) displaySizes.delete(url);
+      return bytes;
+    });
+    displaySizes.set(url, size);
+  }
+  return size;
+}
+
 /**
  * Runs one download per URL at a time: concurrent callers await the same promise.
  * Subscribers run after any attempt settles, so mounted hooks re-read the cache.

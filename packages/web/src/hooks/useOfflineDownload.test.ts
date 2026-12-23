@@ -34,7 +34,7 @@ vi.mock('@festie/shared/stores/festivalStore', () => ({
 vi.mock('../lib/basemapCache', () => ({
   basemapSupported: () => h.cache.supported,
   basemapCacheInfo: vi.fn(async () => h.cache.info),
-  basemapSize: vi.fn(async () => h.cache.size),
+  basemapDisplaySize: vi.fn(async () => h.cache.size),
   ensureBasemapCached: vi.fn(async () => {
     if ((h.cache.ensure as { ok: boolean }).ok) h.cache.info = { cached: true, syncedAt: 123 };
     return h.cache.ensure;
