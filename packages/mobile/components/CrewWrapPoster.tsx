@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { POSTER } from '@festie/shared/tokens';
-import { CREW_POSTER_NO_SEEN, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
+import { CREW_POSTER_NO_SEEN, LOVED_SECTION_LABEL, bothLovedLabel, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
 import { posterFont } from '../hooks/useTokens';
 import type {
   CrewWrapOverlapPair,
@@ -38,7 +38,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
 
   return (
     <PosterFrame festivalName={festivalName} kicker="CREW WRAP" byline={byline}>
-      <PosterDominant value={dominant.value} label={dominant.label} sub={crewName} />
+      <PosterDominant value={dominant.value} label={dominant.label} sub={`${crewName} \u00b7 ${wrap.memberCount} in the crew`} />
       {topOverlap ? (
         <View style={s.superlative}>
           <Text allowFontScaling={false} style={s.superLabel}>MOST-OVERLAPPING TASTE</Text>
@@ -46,7 +46,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
             {`${topOverlap.aName} + ${topOverlap.bName}`}
           </Text>
           <Text allowFontScaling={false} style={s.superSub} numberOfLines={1}>
-            {`${topOverlap.shared} shared pick${topOverlap.shared === 1 ? '' : 's'}` +
+            {bothLovedLabel(topOverlap.shared) +
               (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
           </Text>
         </View>
@@ -63,7 +63,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
       ) : null}
 
       <View>
-        <Text allowFontScaling={false} style={s.superLabel}>SETS YOU SAW TOGETHER</Text>
+        <Text allowFontScaling={false} style={s.superLabel}>{LOVED_SECTION_LABEL.toUpperCase()}</Text>
         {seenTogether.length > 0 ? (
           seenTogether.map((set) => (
             <View key={set.setId} style={[s.seenRow, { borderBottomColor: C.rule }]}>
@@ -78,14 +78,16 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
         )}
       </View>
 
-      <View style={s.statsGrid}>
-        {statCells.map((cell) => (
-          <View key={cell.label} style={[s.statCell, { backgroundColor: C.tile, borderColor: C.rule }]}>
-            <Text allowFontScaling={false} style={s.statValue}>{cell.value}</Text>
-            <Text allowFontScaling={false} style={s.statLabel}>{cell.label}</Text>
-          </View>
-        ))}
-      </View>
+      {statCells.length > 0 ? (
+        <View style={s.statsGrid}>
+          {statCells.map((cell) => (
+            <View key={cell.label} style={[s.statCell, { backgroundColor: C.tile, borderColor: C.rule }]}>
+              <Text allowFontScaling={false} style={s.statValue}>{cell.value}</Text>
+              <Text allowFontScaling={false} style={s.statLabel}>{cell.label}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </PosterFrame>
   );
 }
