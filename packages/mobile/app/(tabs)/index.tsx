@@ -6,7 +6,6 @@ import {
   RefreshControl,
   BackHandler,
   AppState,
-  Platform,
   useWindowDimensions,
   type ListRenderItem,
   type ScrollViewInstance,
@@ -15,7 +14,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useFestivalDataStore,
   useFestivalStore,
@@ -27,7 +25,17 @@ import {
 } from '@festie/shared/stores';
 import AppPressable from '../../components/AppPressable';
 import { useOfflineMapStatus } from '../../hooks/useOfflineDownload';
-import { usePicks, useCanPick, useFestival, usePickClear, useInterestClear, useFestivalReady, useViewAs } from '@festie/shared/hooks';
+import {
+  usePicks,
+  useCanPick,
+  useFestival,
+  usePickClear,
+  useInterestClear,
+  useFestivalReady,
+  useViewAs,
+  useCurrentFestivalCrew,
+  useFestivalReadOnly,
+} from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY } from '@festie/shared/constants';
 import {
   artistDisplayName,
@@ -38,6 +46,7 @@ import {
   splitCardsByNow,
   getHomeActions,
   festivalTimeLabel,
+  formatDayChip,
   resolveFestivalTimeZone,
   searchOtherDays,
   searchEmptyCopy,
@@ -60,7 +69,7 @@ import {
 } from '@festie/shared/utils';
 import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import { useListBottomInset } from '../../hooks/useListBottomInset';
+import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
 import { safeStageColor } from '../../lib/stageColor';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -90,7 +99,6 @@ import ScheduleTimelineView from '../../components/schedule/ScheduleTimelineView
 import { EntryRow, SetRow } from '../../components/schedule/CardRows';
 
 const SLOT_MINUTES = 15;
-const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
 
 export default function TimelineScreen() {
   const t = useTokens();
@@ -103,7 +111,6 @@ export default function TimelineScreen() {
   const requestedViewMode: 'cards' | 'timeline' | null =
     requestedView === 'cards' || requestedView === 'timeline' ? requestedView : null;
   const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   // Timeline view: the page scrolls as one, like Cards. These sizes let the
   // timeline fill the whole viewport once the controls scroll away.
   const [timelineViewportH, setTimelineViewportH] = useState(0);
@@ -115,12 +122,12 @@ export default function TimelineScreen() {
   // sidebars, so we widen the gutter and cap the content column — when the
   // window is wider than maxContentWidth the extra space is split evenly,
   // centering the content instead of stretching it edge-to-edge.
-  // NativeTabs floats above screen content on iOS, so shrink the scroll viewport
-  // by its chrome + home-indicator height. Keep the normal 24pt list-end cushion
+  // NativeTabs floats above screen content on iOS, so end the scroll viewport at
+  // the top of the bar. Keep the normal 24pt list-end cushion
   // inside that viewport; padding alone still lets rows paint under the tab bar.
   // Android's Material tab bar already lays the body out above itself.
   const listBottomPad = useListBottomInset({ includeSafeArea: false });
-  const scheduleViewportBottomInset = Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0;
+  const scheduleViewportBottomInset = useTabBarInset();
   const isTablet = width >= 700;
   const maxContentWidth = 760;
   const hPad = useMemo(() => {
@@ -316,7 +323,14 @@ export default function TimelineScreen() {
   const phase = useMemo(() => festivalPhase(currentFestival, days, new Date(nowMs)), [currentFestival, days, nowMs]);
   const pickCount = pickOrMarkCount(myPicks, myMarks);
   const hasCrew = crews.some((c) => !c.festivalId || c.festivalId === currentFestival?.id);
-  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew });
+  // The tabs layout loads the balances of the open crew. A crew of another festival, or an archived
+  // festival, where nothing can be settled, gives null.
+  const festivalCrew = useCurrentFestivalCrew();
+  const readOnly = useFestivalReadOnly();
+  const expenseBalances = useCrewStore((s) => s.expenseBalances);
+  const myBalance =
+    festivalCrew && !readOnly ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? null) : null;
+  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew, myBalance });
 
   // Device notification permission for the Festival ready checklist. Re-read on
   // focus so it updates after the user comes back from system settings.
@@ -382,6 +396,8 @@ export default function TimelineScreen() {
   );
   const selectedDayInfo = days.find((d) => d.index === selectedDay);
   const selectedDayLabel = selectedDayInfo?.label ?? selectedDayInfo?.date;
+  // The day tabs scroll away, so each Cards group header names the day: 'Fri · 5–6 PM'.
+  const dayPrefix = days.length > 1 && selectedDayInfo ? `${formatDayChip(selectedDayInfo).short} · ` : '';
   const otherDayMatches = (
     <OtherDayMatches
       groups={otherDayGroups}
@@ -427,7 +443,7 @@ export default function TimelineScreen() {
         {
           kind: 'groupHeader' as const,
           key: `group-${g.key}`,
-          label: g.label,
+          label: dayPrefix + g.label,
           stageColor:
             groupBy === 'stage' && g.key ? safeStageColor(getStageColor(g.key), t.colors.text.muted) : undefined,
         },
@@ -452,6 +468,7 @@ export default function TimelineScreen() {
       getStageColor,
       t.colors.text.muted,
       entryCards,
+      dayPrefix,
     ],
   );
   const rows = useStableValue(nextRows, reuseRows);
@@ -921,8 +938,8 @@ export default function TimelineScreen() {
     />
   );
 
-  // The Switch + Now & Next actions live in the header's trailing slot.
-  const headerActions = <ScheduleHeaderActions />;
+  // The Now button lives in the header's trailing slot.
+  const headerActions = <ScheduleHeaderActions phase={phase} />;
 
   return (
     // ScreenHeader owns the top safe-area inset (insets.top + spacing[4]) — the
@@ -931,7 +948,7 @@ export default function TimelineScreen() {
     <View style={styles.container} testID="schedule-screen">
       <ScreenHeader
         title={currentFestival.name}
-        icon="calendar-outline"
+        titleLines={2}
         right={headerActions}
         onTitlePress={() => setPickingFestival(true)}
         titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}

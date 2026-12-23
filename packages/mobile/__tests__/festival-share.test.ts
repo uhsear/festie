@@ -33,6 +33,11 @@ describe('T50 mobile festival share', () => {
     expect(card.indexOf('</AppPressable>')).toBeLessThan(card.indexOf('<Button'));
   });
 
+  it('draws no action row on the cards of the Past view', () => {
+    expect(card).toContain('{showActions && (followable || festival.slug) ? (');
+    expect(src).toContain('showActions={!showPast}');
+  });
+
   it('shows the venue only, but speaks the full location', () => {
     expect(card).toContain('{festivalVenue(festival.location)}');
     expect(card).toMatch(/const a11yLabel = \[.*, dateRange, festival\.location\]/);
