@@ -4,24 +4,72 @@ import { join } from 'node:path';
 
 // Source-level guards: mobile tests run in plain node with no RN render harness.
 const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
+const page = () => read('../components/schedule/ScheduleTimelineView.tsx');
+const timeline = () => read('../components/TimelineView.tsx');
 
 describe('mobile timeline height (FND-025)', () => {
-  it('keeps the carousel bound to its parent so the column scroll reaches the bottom', () => {
-    expect(read('../components/TimelineView.tsx')).not.toMatch(/minHeight: Math\.round\(windowHeight/);
+  it('has exactly one vertical scroller: the page, never a stage column', () => {
+    expect(page().match(/<ScrollView\b/g)).toHaveLength(1);
+    expect(timeline()).not.toMatch(/<ScrollView\b/);
+    expect(timeline()).not.toContain('nestedScrollEnabled');
+    // The one list in the timeline pages sideways through the stages.
+    expect(timeline().match(/<FlatList\n/g)).toHaveLength(1);
+    expect(timeline()).toMatch(/<FlatList\n[^>]*\n\s*horizontal\n/);
   });
-  it('scrolls the timeline controls away with the page so the timeline gets the full viewport', () => {
+  it('puts no height cap on the carousel, so every column is as tall as its day', () => {
+    expect(timeline()).not.toMatch(/minHeight: Math\.round\(windowHeight/);
+    expect(timeline()).toContain('<View style={{ height: totalHeight }}>');
+    expect(timeline()).not.toContain('carouselList');
+    expect(page()).toContain('<View style={styles.timelineBody}>');
+    expect(page()).not.toMatch(/\{ height: /);
+  });
+  it('pads the end of the page, so the last set clears the tab bar', () => {
+    expect(page()).toContain('contentContainerStyle={[styles.fallbackScroll, { paddingBottom: listBottomPad }]}');
+    expect(page()).toContain('marginBottom: scheduleViewportBottomInset');
+  });
+  it('scrolls freely: no snap points and no fast deceleration on the page', () => {
+    expect(page()).not.toMatch(/snapTo|decelerationRate/);
+  });
+  it('scrolls the timeline controls away with the page', () => {
     const src = readSource('app/(tabs)/index.tsx');
     expect(src).not.toMatch(/maxHeight: Math\.round\(height \* 0\.3\)/);
     expect(src).toMatch(/onLayout=\{\(e\) => setTimelineViewportH\(/);
-    expect(src).toMatch(/\{controls\}<\/View>\s*\{hasTimeline \? \(\s*<>\s*<View style=\{\[styles\.timelineBody, \{ height: timelineViewportH/);
   });
-  it('lets Android columns scroll inside the page scroll', () => {
-    expect(read('../components/TimelineView.tsx')).toMatch(/nestedScrollEnabled/);
+  it('sticks the stage strip, a direct child of the page, and lets go of it after the timeline', () => {
+    // Child 0 is the controls, 1 the strip, 2 the timeline, 3 the empty view that pushes the strip away.
+    expect(page()).toContain('stickyHeaderIndices={hasTimeline ? [1, 3] : undefined}');
+    expect(page()).toMatch(
+      /\{controls\}<\/View>\s*\{hasTimeline \? \(\s*<TimelineStageStrip\b[^]*?\) : null\}\s*\{hasTimeline \? \(\s*<View style=\{styles\.timelineBody\}>[^]*?\) : null\}\s*\{hasTimeline \? <View \/> : null\}/,
+    );
   });
-  it('docks the TBA list below the timeline in the page scroll, not inside the fixed-height body', () => {
+  it('docks the TBA list below the timeline in the page scroll', () => {
     const src = readSource('app/(tabs)/index.tsx');
     expect(src).not.toMatch(/<ScrollView style=\{\{ flexGrow: 0, maxHeight: Math\.round\(height \* 0\.4\)/);
-    expect(src).toMatch(/<\/View>\s*\{\/\*[^]*?\*\/\}\s*\{tbaSection\}\s*<\/>/);
-    expect(src).toMatch(/snapToEnd=\{false\}/);
+    const view = page();
+    expect(view.lastIndexOf('{tbaSection}')).toBeGreaterThan(view.indexOf('<TimelineView'));
+    expect(view.lastIndexOf('{tbaSection}')).toBeLessThan(view.indexOf('{lineup}'));
+  });
+  it('floats the Now button over the page, outside the tall content', () => {
+    expect(page()).toMatch(/<\/ScrollView>\s*\{hasTimeline && nowIndicator !== null \? \(\s*<TimelineNowButton/);
+  });
+});
+
+describe('mobile timeline auto-scroll', () => {
+  it('aims at the page and adds what sits above the carousel', () => {
+    expect(timeline()).toContain('controlsH + rowsH');
+    expect(read('../hooks/useNowIndicator.ts')).toContain('gridOffset + ');
+  });
+  it('stops for good after a drag of the page and waits while search or filters are open', () => {
+    expect(timeline()).toContain('onScrollBeginDrag');
+    expect(timeline()).not.toContain('userScrolledRef.current = false');
+    expect(page()).toContain('autoScroll: hasTimeline && !searchOpen && !filtersOpen');
+  });
+});
+
+describe('mobile timeline on an archived festival', () => {
+  it('offers no hold-to-pick, no pick actions and no hint', () => {
+    expect(timeline()).toContain('{...(readOnly ? null : holdToPick(s.id, myPick))}');
+    expect(timeline()).toContain('accessibilityActions={readOnly ? undefined : pickMenuItems(');
+    expect(timeline()).toMatch(/\{readOnly \? null : \(\s*<>\s*\{picked === 0 \? \(/);
   });
 });
