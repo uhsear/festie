@@ -21,6 +21,7 @@ import {
   rideSeatsLine,
   rideTimeLabel,
 } from '@festie/shared/utils';
+import { isInFlight } from '@festie/shared/utils/inFlightRows';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -28,6 +29,7 @@ import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import AppPressable from './AppPressable';
 import TextField from './TextField';
+import RowActions from './RowActions';
 import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSyncMarker from './CrewSyncMarker';
@@ -118,6 +120,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   const [createBusy, setCreateBusy] = useState(false);
 
   const seatsRef = useRef<TextInputInstance>(null);
+  const departFromRef = useRef<TextInputInstance>(null);
   const atRef = useRef<TextInputInstance>(null);
   const noteRef = useRef<TextInputInstance>(null);
 
@@ -275,10 +278,14 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             onChangeText={(text) => setSeats(text.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
             maxLength={2}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => departFromRef.current?.focus()}
             accessibilityLabel="Open seats"
           />
           <Text style={styles.fieldLabel}>Leaving from</Text>
           <TextField
+            inputRef={departFromRef}
             style={styles.inputFlush}
             placeholder={crewFormCopy.ride.departFromPlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
@@ -398,10 +405,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
         />
       ) : (
         visibleOffers.map((offer, idx) => {
-          // A queued create has no server id yet, so it cannot be removed.
+          // A queued create has no server id yet, so it cannot be edited or removed.
           const canRemove = !readOnly && !isPending(offer) && (offer.created_by === currentUserId || isOwner);
           const title = offer.driver || 'Ride offer';
-          const canEdit = !readOnly && !isPending(offer) && (offer.created_by === currentUserId || isOwner);
           const seatAction = isPending(offer) || readOnly ? 'none' : rideSeatAction(offer, currentUserId);
           const directionLabel = rideDirectionLabel(offer.direction);
           const passengers = ridePassengersLine(offer, members, currentUserId);
@@ -458,27 +464,13 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                 ) : null}
                 <CrewSyncMarker item={offer} />
               </View>
-              {canEdit ? (
-                <AppPressable
-                  onPress={() => openEdit(offer)}
-                  style={styles.iconButton}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Edit ride: ${title}`}
-                >
-                  <Ionicons name="create-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
-                </AppPressable>
-              ) : null}
               {canRemove ? (
-                <AppPressable
-                  onPress={() => handleDelete(offer)}
-                  style={styles.iconButton}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ride: ${title}`}
-                >
-                  <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
-                </AppPressable>
+                <RowActions
+                  name={title}
+                  actions={[{ key: 'edit', label: 'Edit' }, { key: 'remove', label: 'Remove', destructive: true }]}
+                  onSelect={(key) => (key === 'edit' ? openEdit(offer) : handleDelete(offer))}
+                  disabled={isInFlight(offer)}
+                />
               ) : null}
             </Animated.View>
           );

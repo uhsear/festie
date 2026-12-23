@@ -40,6 +40,7 @@ import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
+import RowActions from './RowActions';
 
 // F4: capture the device's current GPS position via expo-location to fill
 // latitude/longitude on create/edit, mirroring the web MeetingPointsTab. Permission
@@ -112,11 +113,10 @@ export default function CrewMeetingPoints({
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const status = useCrewStore((s) => s.sectionStatus.meetingPoints);
   const loadMeetingPoints = useCrewStore((s) => s.loadMeetingPoints);
-  // Up to four 44pt buttons leave the label too little width on a narrow screen or at large text.
+  // Three 44pt buttons leave the label too little width on a narrow screen or at large text.
   const { width } = useWindowDimensions();
   const stackActions = useLargeText() || width < 400;
   const locationRef = useRef<TextInputInstance>(null);
-  const stageInputRef = useRef<TextInputInstance>(null);
   const createMeetingPoint = useCrewStore((s) => s.createMeetingPoint);
   const updateMeetingPoint = useCrewStore((s) => s.updateMeetingPoint);
   const deleteMeetingPoint = useCrewStore((s) => s.deleteMeetingPoint);
@@ -137,6 +137,7 @@ export default function CrewMeetingPoints({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const [location, setLocation] = useState('');
+  // Not typed on this form: the map or a poll sets it, and an edit must send it back.
   const [stageRef, setStageRef] = useState('');
   const [type, setType] = useState<string>(MEETING_POINT_KINDS[0].type);
   // 055: when on, the point repeats every festival day at its time-of-day.
@@ -537,28 +538,12 @@ export default function CrewMeetingPoints({
             </AppPressable>
           )}
           {canRemove ? (
-            <>
-              <AppPressable
-                onPress={() => startEdit(point)}
-                disabled={isInFlight(point)}
-                style={styles.iconButton}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit meeting point ${point.label}`}
-              >
-                <Ionicons name="create-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-              </AppPressable>
-              <AppPressable
-                onPress={() => handleRemove(point)}
-                disabled={isInFlight(point)}
-                style={styles.iconButton}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove meeting point ${point.label}`}
-              >
-                <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.text.danger} />
-              </AppPressable>
-            </>
+            <RowActions
+              name={point.label}
+              actions={[{ key: 'edit', label: 'Edit' }, { key: 'remove', label: 'Remove', destructive: true }]}
+              onSelect={(key) => (key === 'edit' ? startEdit(point) : handleRemove(point))}
+              disabled={isInFlight(point)}
+            />
           ) : null}
         </View>
       </View>
@@ -608,7 +593,7 @@ export default function CrewMeetingPoints({
               );
             })}
           </View>
-          <Text style={styles.fieldLabel}>Label</Text>
+          <Text style={styles.fieldLabel}>{crewFormCopy.meetingPoint.name}</Text>
           <TextField
             testID="mp-label-input"
             style={styles.fieldFlush}
@@ -619,35 +604,52 @@ export default function CrewMeetingPoints({
             returnKeyType="next"
             blurOnSubmit={false}
             onSubmitEditing={() => locationRef.current?.focus()}
-            accessibilityLabel="Meeting point label"
+            accessibilityLabel={crewFormCopy.meetingPoint.nameSpoken}
           />
-          <Text style={styles.fieldLabel}>Location</Text>
+          <Text style={styles.fieldLabel}>{crewFormCopy.meetingPoint.place}</Text>
           <TextField
             inputRef={locationRef}
             testID="mp-location-input"
             style={styles.fieldFlush}
             placeholder="e.g. Near the food court"
             value={location}
-            onChangeText={setLocation}
+            // A newly typed place makes the old "Near <stage>" line wrong.
+            onChangeText={(text) => {
+              setLocation(text);
+              setStageRef('');
+            }}
             maxLength={200}
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => stageInputRef.current?.focus()}
-            accessibilityLabel="Meeting point location"
-          />
-          <Text style={styles.fieldLabel}>Near stage (optional)</Text>
-          <TextField
-            inputRef={stageInputRef}
-            testID="mp-stage-input"
-            style={styles.fieldFlush}
-            placeholder="e.g. Main Stage"
-            value={stageRef}
-            onChangeText={setStageRef}
-            maxLength={100}
             returnKeyType="done"
-            onSubmitEditing={handleCreate}
-            accessibilityLabel="Meeting point stage reference"
+            accessibilityLabel={crewFormCopy.meetingPoint.placeSpoken}
           />
+          {/* F4: optional GPS capture. Falls back to free-text on denial. */}
+          <View style={styles.captureRow}>
+            <Button
+              variant="utility"
+              size="sm"
+              icon="locate-outline"
+              label="Use my location"
+              loadingLabel="Locating…"
+              loading={locating}
+              onPress={captureLocation}
+            />
+            {coords ? (
+              <View style={styles.coordChip}>
+                <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
+                <Text style={styles.coordChipText}>{crewFormCopy.meetingPoint.pinned}</Text>
+                <AppPressable
+                  onPress={() => setCoords(null)}
+                  style={styles.clearCoordButton}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={crewFormCopy.meetingPoint.removePin}
+                >
+                  <Ionicons name="close" size={t.iconSize.xs} color={t.colors.accent.aqua} />
+                </AppPressable>
+              </View>
+            ) : null}
+          </View>
+
           {(
             <View style={styles.meetAtBlock}>
               <Text style={styles.toggleTitle}>Meet at (optional)</Text>
@@ -751,36 +753,6 @@ export default function CrewMeetingPoints({
               ) : null}
             </View>
           )}
-
-          {/* F4: optional GPS capture. Falls back to free-text on denial. */}
-          <View style={styles.captureRow}>
-            <Button
-              variant="utility"
-              size="sm"
-              icon="locate-outline"
-              label="Use my location"
-              loadingLabel="Locating…"
-              loading={locating}
-              onPress={captureLocation}
-            />
-            {coords ? (
-              <View style={styles.coordChip}>
-                <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                <Text style={styles.coordChipText} accessibilityLabel={`Captured location ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}>
-                  {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
-                </Text>
-                <AppPressable
-                  onPress={() => setCoords(null)}
-                  style={styles.clearCoordButton}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear captured location"
-                >
-                  <Ionicons name="close" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                </AppPressable>
-              </View>
-            ) : null}
-          </View>
 
           {/* 055: daily-recurrence toggle. On → the point repeats every festival
               day at its time-of-day (rendered "daily 3:00 PM"). */}
