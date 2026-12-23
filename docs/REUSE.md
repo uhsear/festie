@@ -333,11 +333,12 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `ScreenHeader` | `packages/mobile/components/ScreenHeader.tsx` | Standard title, subtitle and icon header. It always adds the full top safe-area inset. | `packages/mobile/app/(tabs)/account.tsx:405` |
+| `ScreenHeader` | `packages/mobile/components/ScreenHeader.tsx` | Standard title and subtitle header. It always adds the full top safe-area inset. | `packages/mobile/app/(tabs)/account.tsx:405` |
 | `EmptyState` | `packages/mobile/components/EmptyState.tsx` | Centred icon, shared illustration or `ghostRow`, title, message and up to two Button actions. Set the insets prop when the screen has no native header. | `packages/mobile/app/(tabs)/crew.tsx:662` |
 | `Skeleton / LoadingState` | `packages/mobile/components/Skeleton.tsx` | Placeholder blocks and a standard loading view for first load. | `packages/mobile/app/(tabs)/crew.tsx:698` |
 | `ErrorBoundary` | `packages/mobile/components/ErrorBoundary.tsx` | Render-error fallback wrapper for screens and routes. Copy comes from `describeError` in `@festie/shared/utils` (also used by the web `RouteErrorBoundary`); do not write a second error-copy table. | `packages/mobile/app/_layout.tsx:614` |
 | `useListBottomInset` | `packages/mobile/hooks/useListBottomInset.ts` | Bottom padding that clears the tab bar and safe area, for list contentContainerStyle. | `packages/mobile/app/set/[setId].tsx:154` |
+| `useTabBarInset` | `packages/mobile/hooks/useListBottomInset.ts` | Space the tab bar takes at the bottom of a tab screen (iOS inset, 0 on Android) | `packages/mobile/app/(tabs)/index.tsx` |
 | `SectionLabel` | `packages/mobile/components/SectionLabel.tsx` | The one uppercase, caps-tracked group title. The tone prop is secondary or muted. | `packages/mobile/app/(tabs)/account.tsx:433` |
 | `SetCardMobile / LiveBadge` | `packages/mobile/components/SetCardMobile.tsx` | Set row card with priority, status badge and quick-pick gesture. | `packages/mobile/app/(tabs)/picks.tsx:489` |
 | `returnTo / pendingInvite / pushRoutes` | `packages/mobile/lib/returnTo.ts` | In-memory return path through sign-in, built on the shared safeReturnPath. Push tap routing is in pushRoutes.ts, pending invite state in pendingInvite.ts. | `packages/mobile/app/(auth)/complete-signup.tsx:177` |
