@@ -340,6 +340,19 @@ describe('PUT /crews/:crewId/expenses/:expenseId', () => {
     assert.equal(deps.stores.expenses.update.mock.callCount(), 0);
   });
 
+  test('an edit that turned an expense with a former member into a plan can be sent again', async () => {
+    const splitWith = ['user-a', 'user-b', 'user-gone'];
+    const deps = buildDeps({ expense: { ...FOOD, split_with: splitWith, planned: true } });
+    const app = await mount(deps);
+
+    await request(app)
+      .put('/crews/crew-1/expenses/exp-1')
+      .send({ ...edit, splitWith, planned: true })
+      .expect(200);
+
+    assert.deepEqual(calls(deps.stores.expenses.update)[0][1].splitWith, splitWith);
+  });
+
   test('a member who neither paid nor added it cannot change who paid', async () => {
     const deps = buildDeps({ expense: FOOD });
     const app = await mount(deps);

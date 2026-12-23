@@ -209,7 +209,8 @@ export default function createExpenseRoutes(deps: RouteDeps) {
         }
         const body = req.validatedBody as z.infer<typeof schemas.expenseUpdate>;
         // The ledger never counted a plan, so a person who left must not get a share when it becomes real.
-        const storedSplit = existing.planned ? [] : (existing.split_with ?? []);
+        // One that stays a plan may keep them: a client that lost the response sends the same edit again.
+        const storedSplit = existing.planned && !body.planned ? [] : (existing.split_with ?? []);
         const members = await checkPeople(crewId, body, res, storedSplit);
         if (!members) return;
 
