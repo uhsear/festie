@@ -3,7 +3,6 @@
 
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
-import { isRetryableTxError } from '../lib/db/connection.js';
 import {
   ArtistError,
   artistTitle,
@@ -16,8 +15,6 @@ import {
 import { createArtistErrorSender } from '../lib/helpers/artist-error.js';
 import * as spotify from '../lib/spotify.js';
 import { refreshStaleSpotifyArtists } from '../lib/spotify-refresh.js';
-import { applyBackfillPlan, planBackfill, planHash, verifyBackfill } from '../lib/artist-backfill.js';
-import { createOpaqueId } from '../lib/helpers.js';
 import type { Request, Response, NextFunction } from 'express';
 import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
@@ -25,9 +22,6 @@ import type { Params, Query } from '../lib/types/app-context';
 
 /** Artists searched per "Find Spotify links" run. The rest wait for the next run, after the editor skips or links these. */
 const MAX_CANDIDATE_ARTISTS = 150;
-
-// Postgres advisory lock key ("FESTIE_A"), next to the migration runner's "FESTIE_M" key. Two runs never overlap.
-const BACKFILL_LOCK_KEY = '5063544977519632193';
 
 /**
  * Artist routes, admin only, mounted at /api/v1/admin/artists. An edit changes every festival that
@@ -51,12 +45,9 @@ export default function createArtistsRoutes(deps: RouteDeps) {
     getRequestIp,
     requireRecentAuth,
     invalidateFestivalCache,
-    setNoStore,
     config,
   } = deps;
   const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
-  // deps.artistBackfill lets a route test swap the three backfill steps.
-  const backfill = deps.artistBackfill ?? { planBackfill, applyBackfillPlan, verifyBackfill };
 
   const router = express.Router();
 
@@ -338,108 +329,6 @@ export default function createArtistsRoutes(deps: RouteDeps) {
       return sendSuccess(res, counts);
     } catch (error) {
       return sendArtistError(res, error, 'refresh stale Spotify data');
-    }
-  });
-
-  /**
-   * Applies the plan under the lock. Festivals commit one by one, so even a failed run may have changed
-   * data: the caches are cleared and one audit row is written whichever way it ends.
-   */
-  async function applyAndRecord(req: Request, res: Response, plan: any) {
-    const runId = createOpaqueId('abr');
-    let result: any = null;
-    let failure: any = null;
-    try {
-      result = await backfill.applyBackfillPlan(stores.pool, plan, { runId });
-    } catch (error) {
-      failure = error;
-    } finally {
-      try {
-        invalidateFestivalCache();
-        deps.invalidateFestivalListCache?.();
-      } catch (error) {
-        log.warn('artist backfill cache clear failed', { error: (error as NodeJS.ErrnoException)?.message });
-      }
-    }
-    const counts = plan.report.counts;
-    if (failure) {
-      const busy = isRetryableTxError(failure);
-      log.error('artist backfill failed', { runId, error: failure?.message });
-      audit(AUDIT_ACTIONS.ARTIST_BACKFILL_RUN, runId, req, { runId, status: 'failed', error: String(failure?.code ?? 'INTERNAL_ERROR'), counts }, 'artist_backfill');
-      return sendError(
-        res,
-        busy ? 503 : 500,
-        'The artist backfill stopped part way. Run verify and a dry run to see what was written.',
-        busy ? ErrorCodes.SERVICE_UNAVAILABLE : ErrorCodes.INTERNAL_ERROR,
-        { runId },
-      );
-    }
-    audit(
-      AUDIT_ACTIONS.ARTIST_BACKFILL_RUN,
-      runId,
-      req,
-      {
-        runId,
-        status: 'completed',
-        counts,
-        festivalsWritten: result.festivalsWritten.length,
-        festivalsSkipped: result.festivalsSkipped.length,
-        artistsCreated: result.artistsCreated,
-        conflicts: result.conflicts.length,
-      },
-      'artist_backfill',
-    );
-    log.info('artist:backfilled', { runId, artistsCreated: result.artistsCreated });
-    return sendSuccess(res, { mode: 'run', report: plan.report, result });
-  }
-
-  /**
-   * The artist id backfill, the sanctioned production path (scripts/artist-backfill.ts refuses
-   * production by design). It runs on the app's own pool, so it skips assertSafeBackfillDatabase on purpose.
-   * dry-run and verify write nothing. run needs a recent re-auth, holds an advisory lock, refuses a plan that
-   * differs from the reviewed planHash, writes one audit row and clears the festival caches, which the script cannot do.
-   */
-  const runOnlyReauth = (req: Request, res: Response, next: NextFunction) => ((req.validatedBody as z.infer<typeof schemas.artistBackfill>).mode === 'run' ? requireRecentAuth(req, res, next) : next());
-  router.post('/backfill', rateLimit(10, 'artist-backfill'), validate(schemas.artistBackfill), runOnlyReauth, async (req: Request, res: Response) => {
-    const { mode, planHash: reviewedHash } = req.validatedBody as z.infer<typeof schemas.artistBackfill>;
-    let lock: any = null;
-    let held = false;
-    try {
-      setNoStore(res);
-      const pool = stores.pool;
-      if (mode === 'verify') return sendSuccess(res, { mode, result: await backfill.verifyBackfill(pool) });
-      if (mode === 'dry-run') {
-        const { report } = await backfill.planBackfill(pool);
-        return sendSuccess(res, { mode, report, planHash: planHash(report) });
-      }
-
-      lock = await pool.connect();
-      const { rows } = await lock.query('SELECT pg_try_advisory_lock($1::bigint) AS locked', [BACKFILL_LOCK_KEY]);
-      held = !!rows[0]?.locked;
-      if (!held) {
-        return sendError(res, 409, 'An artist backfill is already running. Wait for it to finish.', ErrorCodes.ALREADY_EXISTS);
-      }
-      const plan = await backfill.planBackfill(pool);
-      if (reviewedHash && reviewedHash !== planHash(plan.report)) {
-        return sendError(res, 409, 'The data changed since the reviewed dry run, so nothing was written. Run a new dry run and review it.', ErrorCodes.PLAN_CHANGED);
-      }
-      return await applyAndRecord(req, res, plan);
-    } catch (error) {
-      return sendArtistError(res, error, 'run the artist backfill');
-    } finally {
-      if (lock) {
-        let unlocked = !held;
-        if (held) {
-          try {
-            await lock.query('SELECT pg_advisory_unlock($1::bigint)', [BACKFILL_LOCK_KEY]);
-            unlocked = true;
-          } catch (error) {
-            log.warn('artist backfill unlock failed', { error: (error as NodeJS.ErrnoException)?.message });
-          }
-        }
-        // A session that kept the lock is destroyed, not returned to the pool.
-        lock.release(!unlocked);
-      }
     }
   });
 

@@ -4,7 +4,6 @@
     "lib/avatar-worker.ts",
     "lib/instrument.ts",
     "scripts/*.{mjs,js}",
-    "scripts/artist-backfill.ts",
     "scripts/spotify-refresh-stale.ts",
     "scripts/staging/*.ts",
     "scripts/store-media/**/*.mjs",

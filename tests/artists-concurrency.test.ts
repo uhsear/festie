@@ -27,6 +27,22 @@ after(async () => {
 const settled = (promise: Promise<unknown>) =>
   Promise.race([promise.then(() => true, () => true), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 600))]);
 
+test('lockFestivalAny locks a soft-deleted festival and returns null for a missing one', { skip }, async () => {
+  await withPool((p) => seedFestival(p, { id: 'fest-lock-gone', sets: [] }));
+  await pool.query(`UPDATE festivals SET deleted_at = now() WHERE id = 'fest-lock-gone'`);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const gone = await lockFestivalAny(client, 'fest-lock-gone');
+    assert.equal(gone?.id, 'fest-lock-gone');
+    assert.ok(gone?.deleted_at);
+    assert.equal(await lockFestivalAny(client, 'no-such-festival'), null);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+});
+
 describe('artist edit and festival save take locks in one order', { skip, concurrency: 1 }, () => {
   test('an artist edit that needs a festival waits for a save, retries, and the final copy equals the artist row', async () => {
     const artist = await createArtist(app, { name: 'Barrier Old' });

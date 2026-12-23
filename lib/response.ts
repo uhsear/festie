@@ -30,8 +30,6 @@ export const ErrorCodes = {
   FESTIVAL_CHANGED: 'FESTIVAL_CHANGED',
   // A write to an archived festival: it stays readable, but nobody changes it (lib/festival-archive.ts).
   FESTIVAL_ARCHIVED: 'FESTIVAL_ARCHIVED',
-  // The backfill plan differs from the dry-run report the caller reviewed.
-  PLAN_CHANGED: 'PLAN_CHANGED',
   // An artist edit that clashes with another artist, or that started from an out-of-date copy.
   ARTIST_EXISTS: 'ARTIST_EXISTS',
   ARTIST_CHANGED: 'ARTIST_CHANGED',

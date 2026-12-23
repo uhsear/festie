@@ -365,7 +365,6 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/account/sharing/reset': 'undocumented: public route not yet in the spec',
   'POST /api/v1/account/stop-sharing': 'undocumented: public route not yet in the spec',
   'POST /api/v1/admin/artists': 'admin: out of the public spec on purpose',
-  'POST /api/v1/admin/artists/backfill': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/match': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/review/import': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/review/{id}/approve': 'admin: out of the public spec on purpose',

@@ -144,7 +144,6 @@ module.exports = [
       'routes/analytics-install.ts',
       'routes/health.ts',
       'routes/weather.ts',
-      'scripts/artist-backfill.ts',
       'scripts/build-brand.ts',
       'scripts/build-legal-css.ts',
       'scripts/ci/migrate-test-db.ts',
