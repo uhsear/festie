@@ -8,6 +8,9 @@ import {
   plannedExpenses,
   sumExpenseAmounts,
   visibleExpenses,
+  EXPENSE_VIEW_LABELS,
+  payerSummary,
+  splitSummary,
   nonZeroBalances,
   myBalance,
   myPayments,
@@ -144,6 +147,42 @@ describe('visibleExpenses', () => {
   });
   it("'all' → every row", () => {
     expect(visibleExpenses(list, 'all').map((e) => e.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('EXPENSE_VIEW_LABELS', () => {
+  it('names every filter tab in plain words', () => {
+    expect(EXPENSE_VIEW_LABELS).toEqual({ actual: 'Spent', planned: 'Planned', all: 'All' });
+  });
+});
+
+describe('payerSummary', () => {
+  it('names the payer', () => {
+    expect(payerSummary('me', 'me', 'Alex')).toBe('Paid by you');
+    expect(payerSummary('u2', 'me', 'Sam')).toBe('Paid by Sam');
+    expect(payerSummary('u2', 'me', undefined)).toBe('Paid by a crewmate');
+  });
+  it('names a payer who left the crew', () => {
+    expect(payerSummary(null, 'me', 'Bob (left the crew)')).toBe('Paid by Bob (left the crew)');
+  });
+});
+
+describe('splitSummary', () => {
+  const crew = Array.from({ length: 10 }, (_, i) => `u${i}`);
+  const even = (splitWith: string[]) => splitSummary(crew, { splitWith, uneven: false });
+  it('says everyone, with the count', () => {
+    expect(even(crew)).toBe('Split between everyone (10)');
+  });
+  it('counts part of the crew', () => {
+    expect(even(crew.slice(0, 4))).toBe('Split between 4 people');
+    expect(even(['u0'])).toBe('Split between 1 person');
+    expect(even([])).toBe('Split between 0 people');
+  });
+  it('does not call one person everyone', () => {
+    expect(splitSummary(['me'], { splitWith: ['me'], uneven: false })).toBe('Split between 1 person');
+  });
+  it('says when the split is uneven', () => {
+    expect(splitSummary(crew, { splitWith: crew, uneven: true })).toBe('Split unevenly');
   });
 });
 
