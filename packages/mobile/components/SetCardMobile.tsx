@@ -61,8 +61,8 @@ interface SetCardMobileProps {
   set: FestivalSet;
   /** Stage label shown in the colored pill. */
   stageName: string;
-  /** Stage accent color (hex/hsl); drives the left rail. The stage name stays in primary text. */
-  stageColor: string;
+  /** Stage accent color (hex/hsl); drives the left rail, drawn only with a stage name. */
+  stageColor?: string;
   /** Current user's pick for this set, or null/undefined if not picked. */
   myPick: Priority | null | undefined;
   /**
@@ -389,9 +389,11 @@ function SetCardMobileImpl({
   // buttons stay independently tappable and don't bubble to onPress.
   // R19: Apply live state styling when set status is 'live'.
   return (
-    <View style={[styles.card, isLive && styles.cardLive, unscheduled && styles.cardUnscheduled]}>
+    <View style={[styles.card, stageName ? styles.cardRail : null, isLive && styles.cardLive, unscheduled && styles.cardUnscheduled]}>
       {/* The stage colour is a decorative rail; the stage name below stays in primary text. */}
-      <View style={[styles.rail, { backgroundColor: dimmed ? t.colors.overlay[3] : stageColor }]} pointerEvents="none" />
+      {stageName ? (
+        <View style={[styles.rail, { backgroundColor: dimmed ? t.colors.overlay[3] : stageColor }]} pointerEvents="none" />
+      ) : null}
 
       <AppPressable
         style={[styles.body, unscheduled && styles.bodyUnscheduled]}
@@ -673,10 +675,12 @@ const useStyles = makeStyles((t) => ({
     // R2 hairline: neutral white 0.08 separator (was border.default 0.06).
     borderColor: t.colors.glass.border,
     padding: t.spacing[4],
-    // Room for the 6px stage rail on the left edge.
-    paddingLeft: t.spacing[4] + RAIL_WIDTH,
     gap: t.spacing[1],
     overflow: 'hidden',
+  },
+  // Room for the 6px stage rail on the left edge.
+  cardRail: {
+    paddingLeft: t.spacing[4] + RAIL_WIDTH,
   },
   rail: {
     position: 'absolute',
