@@ -99,5 +99,6 @@ describe('SetContextSection', () => {
     await user.click(screen.getByRole('button', { name: 'See all 5 sets playing at the same time' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
     expect(screen.queryByRole('button', { name: /See all/ })).toBeNull();
+    expect(screen.getAllByRole('listitem')[3]).toHaveFocus();
   });
 });
