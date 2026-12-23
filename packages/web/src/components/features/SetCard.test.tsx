@@ -435,11 +435,13 @@ describe('SetCard', () => {
       expect(screen.getByTestId('set-card').className).not.toContain('has-conflict');
     });
 
-    it('shows the extra clash count in its own chip, so the label truncation never cuts it', () => {
+    it('shows the extra clash count in its own chip, so the wrapping label never takes it along', () => {
       render(<SetCard {...defaultProps} clashLabel="Clashes with Marsh Choir Collective (45 min)" clashMore={2} />);
       const chip = screen.getByTestId('clash-more-chip');
       expect(chip.textContent).toBe('+2 more');
-      expect(screen.getByText('Clashes with Marsh Choir Collective (45 min)').className).toContain('truncate');
+      const label = screen.getByText('Clashes with Marsh Choir Collective (45 min)');
+      expect(label.className).toContain('break-words');
+      expect(label.className).not.toContain('truncate');
       expect(screen.getByText('Clashes with Marsh Choir Collective (45 min)').textContent).not.toContain('+');
       expect(chip.className).toContain('shrink-0');
     });

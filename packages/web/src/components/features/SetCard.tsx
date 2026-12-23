@@ -36,7 +36,7 @@ interface SetCardProps {
     initials?: string;
   }>;
   clashLabel?: string | null;
-  /** Other clashing sets beyond the one `clashLabel` names; shown as its own chip so truncation never cuts it. */
+  /** Other clashing sets beyond the one `clashLabel` names; shown as its own chip so it stays apart from the wrapping label. */
   clashMore?: number;
   b2bSeparator?: string;
   /**
@@ -373,7 +373,7 @@ function SetCard({
               title={clashMore > 0 ? `${clashLabel} +${clashMore} more` : clashLabel}
             >
               <ClashHatch className="h-4 w-1.5 shrink-0" />
-              <span className="min-w-0 truncate">{clashLabel}</span>
+              <span className="min-w-0 break-words">{clashLabel}</span>
             </span>
           )}
           {hasConflict && clashMore > 0 && (
