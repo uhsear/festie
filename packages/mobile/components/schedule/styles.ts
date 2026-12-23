@@ -139,10 +139,14 @@ export const useStyles = makeStyles((t) => ({
   },
   // One slim status line that scrolls sideways. The 6 pt padding keeps the chips' hit slop inside
   // the row and the matching negative margin gives the height back, so an empty line takes none.
-  // zIndex keeps the lower hit slop above the day chips that overlap it.
+  // zIndex keeps the lower hit slop above the row that overlaps it.
   statusLine: {
     marginVertical: -6,
     zIndex: 1,
+  },
+  // The Timeline page has no top padding, so 4 pt on each side keep the chips off the day tabs and the stage strip.
+  statusLineTimeline: {
+    marginVertical: -2,
   },
   statusHidden: {
     display: 'none',
@@ -155,14 +159,6 @@ export const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[2],
     paddingVertical: 6,
-  },
-  // 32 pt like the chips beside it; the caller's hitSlop restores the 44 pt target.
-  compactRefreshButton: {
-    minWidth: 32,
-    minHeight: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: t.radii.default,
   },
   // ScrollTopButton. Neutral, unlike the timeline's aqua Now button: going back up is never the main action.
   scrollTopButton: {
@@ -183,6 +179,7 @@ export const useStyles = makeStyles((t) => ({
     marginTop: t.spacing[1],
   },
   filterRow: {
+    paddingTop: t.spacing[1],
     paddingBottom: t.spacing[2],
   },
   filterContent: {

@@ -400,6 +400,9 @@ export default function GridScreen() {
   }
   const stageFilterActive = isStageFilterActive(activeStages, stages.length);
   const stageChipsShown = stagesOpen || stageFilterActive;
+  const stageFilterLabel = stageFilterActive
+    ? COPY.scheduleLabels.stagesShown(visibleStages.length, stages.length)
+    : COPY.grid.stagesLabel;
   const hasAnyPick = hasAnyPickOrMark(picks, interestMarks);
   // Which filter narrows the day; 'day' means none does.
   const reason = scheduleEmptyReason({
@@ -732,17 +735,18 @@ export default function GridScreen() {
               onPress={() => setStagesOpen((open) => !open)}
               accessibilityRole="button"
               accessibilityState={{ expanded: stageChipsShown }}
-              style={styles.stageToggle}
+              accessibilityLabel={COPY.scheduleLabels.filterByStageA11y(stageFilterLabel)}
+              style={[styles.stageToggle, stageChipsShown && scheduleStyles.toggleButtonActive]}
             >
-              <Text style={[styles.stageToggleText, stageFilterActive && styles.stageToggleActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {COPY.scheduleLabels.stageCount(visibleStages.length)}
-              </Text>
               <Ionicons
-                name={stageChipsShown ? 'chevron-up' : 'chevron-down'}
-                size={t.iconSize.xs}
-                color={stageFilterActive ? t.colors.accent.aqua : t.colors.text.secondary}
+                name="options-outline"
+                size={t.iconSize.action}
+                color={stageChipsShown ? t.colors.accent.aqua : t.colors.text.secondary}
                 aria-hidden
               />
+              <Text style={[styles.stageToggleText, stageFilterActive && styles.stageToggleActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {stageFilterLabel}
+              </Text>
             </AppPressable>
           ) : null}
           <ClashChip count={clashCount} picked={picked} />
@@ -1013,11 +1017,15 @@ const useStyles = makeStyles((t: Tokens) => ({
     alignItems: 'center',
     columnGap: t.spacing[2],
   },
+  // The tint reaches past the icon and text; the negative margin keeps the icon on the screen's left edge line.
   stageToggle: {
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
+    paddingHorizontal: t.spacing[2],
+    marginLeft: -t.spacing[2],
+    borderRadius: t.radii.default,
   },
   stageToggleText: {
     ...typeStyle('label'),

@@ -29,21 +29,31 @@ describe('tab body inset', () => {
   });
 });
 
-describe('Cards group headers name the day', () => {
+describe('the day tabs stay in view while the lineup scrolls', () => {
   const lineup = read('app/(tabs)/index.tsx');
-  const rows = lineup.slice(lineup.indexOf('const nextRows ='), lineup.indexOf('const rows ='));
 
-  it('prefixes every set group with the short day, in a festival of more than one day', () => {
-    expect(lineup).toMatch(
-      /const dayPrefix = days\.length > 1 && selectedDayInfo \? `\$\{formatDayChip\(selectedDayInfo\)\.short\} · ` : '';/,
-    );
-    expect(rows).toContain('label: dayPrefix + g.label');
-    // In the memo dependencies too, or the headers keep the old day.
-    expect(rows.match(/\bdayPrefix\b/g)).toHaveLength(2);
+  it('pins them between the view switcher and both scrolling bodies, in search too', () => {
+    // One copy, and no condition around it.
+    expect(lineup.match(/<ScheduleDayChips\b/g)).toHaveLength(1);
+    expect(lineup).toMatch(/<ScheduleViewSwitcher\s[^>]*\/>\s*(?:\{\/\*[^]*?\*\/\}\s*)?<ScheduleDayChips hPad=\{hPad\} \/>/);
+    expect(lineup.indexOf('<ScheduleDayChips')).toBeLessThan(lineup.indexOf("{viewMode === 'cards' ? (\n        <ScheduleCardsView"));
+    expect(read('components/schedule/ScheduleControls.tsx')).not.toContain('ScheduleDayChips');
   });
 
-  it('leaves the acts with no day unprefixed', () => {
+  it('opens a newly chosen day at the top of Cards, and of a Timeline with nothing drawn', () => {
+    expect(lineup).toMatch(
+      /useEffect\(\(\) => \{\s*hideScrollTop\(\);\s*listRef\.current\?\.scrollToOffset\(\{ offset: 0, animated: false \}\);\s*\}, \[selectedDay, hideScrollTop\]\);/,
+    );
+    expect(lineup).toMatch(
+      /if \(!hasTimeline\) timelineScrollRef\.current\?\.scrollTo\(\{ y: 0, animated: false \}\);\s*\}, \[selectedDay, hasTimeline\]\);/,
+    );
+  });
+
+  it('does not repeat the day in the Cards group headers', () => {
+    const rows = lineup.slice(lineup.indexOf('const nextRows ='), lineup.indexOf('const rows ='));
+    expect(rows).toContain('label: g.label');
     expect(rows).toContain("key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group");
+    expect(lineup).not.toContain('dayPrefix');
   });
 });
 

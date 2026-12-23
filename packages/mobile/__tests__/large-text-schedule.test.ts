@@ -30,9 +30,15 @@ describe('T10 schedule large-text guards', () => {
     expect(src).not.toMatch(/letterSpacing|fontWeight/);
   });
 
-  it('the stage strip drops its heading before the stage name gets less than its share', () => {
+  it('the stage strip drops its heading before the stage name wraps or gets less than its share', () => {
     const src = read('components/TimelineView.tsx');
-    expect(src).toMatch(/const headingFits =[^;]*DOTS_HEADING_W \* fontScale >= STAGE_NAME_W;/);
+    // The name's measured one-line width decides; until it is known the heading stays out.
+    expect(src).toContain('onTextLayout={onTextLayout}');
+    expect(src).toMatch(/e\.nativeEvent\.lines\.reduce\(\(w, line\) => w \+ line\.width, 0\)/);
+    expect(src).toMatch(/const roomBesideHeading =[^;]*DOTS_HEADING_W \* fontScale;/);
+    expect(src).toMatch(
+      /const headingFits =\s*nameWidth\.name === stage\.name &&\s*roomBesideHeading >= Math\.max\(STAGE_NAME_W, STAGE_DOT_W \+ t\.spacing\[2\] \+ nameWidth\.w\);/,
+    );
     expect(src).toMatch(/\{headingFits \? \(\s*<Text style=\{styles\.dotsHeading\}/);
     expect(src).toMatch(/ {2}stripStage: \{[^}]*minWidth: STAGE_NAME_W/);
   });
