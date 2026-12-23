@@ -36,6 +36,15 @@ vi.mock('./routes/map', () => {
 });
 vi.mock('./components/crew/CrewMap', () => ({ default: () => null, warmMapLibre: mapWarm.warmMapLibre }));
 
+// Records the address each time the shell renders, where the real one reads its ?festival= link.
+const shellAt = vi.hoisted(() => vi.fn());
+vi.mock('./components/layout/AppShell', () => ({
+  default: () => {
+    shellAt(window.location.pathname + window.location.search);
+    return null;
+  },
+}));
+
 const validateCrewSearch = (search: Record<string, unknown>) => {
   const validate = router.routesByPath['/crew'].options.validateSearch as (s: Record<string, unknown>) => unknown;
   return validate(search);
@@ -126,6 +135,27 @@ describe('index route redirect', () => {
     await memoryRouter.load();
     expect(memoryRouter.state.location.pathname).toBe('/cards');
     expect(memoryRouter.state.location.search).toMatchObject({ festival: 'fk-2026', ref: 'share-picks' });
+  });
+});
+
+describe('browser push landing', () => {
+  // useFestivalLoader reads ?festival= from the address bar once the shell renders, so the router must keep it there.
+  it.each([
+    ['/map', '/map'],
+    ['/timeline', '/grid'],
+    ['/picks', '/picks'],
+    ['/festival-mode', '/festival-mode'],
+  ])('%s?festival= still names the festival when the shell first renders', async (path, landed) => {
+    const { createBrowserHistory, RouterProvider } = await import('@tanstack/react-router');
+    window.history.replaceState({}, '', `${path}?festival=f2`);
+    shellAt.mockClear();
+    const landing = new (router.constructor as new (o: unknown) => typeof router)({ ...router.options, history: createBrowserHistory() });
+    await act(async () => {
+      render(<RouterProvider router={landing} />);
+    });
+    await vi.waitFor(() => expect(shellAt).toHaveBeenCalled());
+    expect(shellAt.mock.calls[0]![0]).toBe(`${landed}?festival=f2`);
+    window.history.replaceState({}, '', '/');
   });
 });
 

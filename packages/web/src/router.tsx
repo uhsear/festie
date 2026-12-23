@@ -275,7 +275,7 @@ const timelineRoute = new Route({
   path: '/timeline',
   // Web has one grid; old /timeline links and the mobile deep-link shim land on it.
   beforeLoad: () => {
-    throw redirect({ to: '/grid' });
+    throw redirect({ to: '/grid', search: true });
   },
 });
 

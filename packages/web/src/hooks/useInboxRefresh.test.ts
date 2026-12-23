@@ -17,6 +17,17 @@ vi.mock('@festie/shared/stores/inboxStore', () => ({
 vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: { getState: () => ({ offlineMode }) },
 }));
+const selectFestival = vi.fn().mockResolvedValue(undefined);
+vi.mock('@festie/shared/stores', () => ({
+  useFestivalStore: {
+    getState: () => ({
+      festivals: [{ id: 'f1' }, { id: 'f2' }],
+      currentFestivalId: 'f1',
+      currentFestival: { id: 'f1' },
+      selectFestival,
+    }),
+  },
+}));
 
 import { useInboxRefresh } from './useInboxRefresh';
 
@@ -59,6 +70,7 @@ describe('useInboxRefresh', () => {
     beforeEach(() => {
       listeners = [];
       push.mockClear();
+      selectFestival.mockClear();
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
         value: {
@@ -86,10 +98,41 @@ describe('useInboxRefresh', () => {
       expect(postMessage).toHaveBeenCalledWith('ok');
     });
 
+    // A param left in the address bar would select that festival again on a later reload.
+    it.each([
+      ['/map?festival=f2', '/map'],
+      ['/compare?festival=f2&x=1#y', '/compare?x=1#y'],
+      ['/?festival=f2', '/'],
+    ])('opens the festival %s names, then routes to %s', (href, path) => {
+      renderHook(() => useInboxRefresh());
+      send({ type: 'navigate', href: window.location.origin + href });
+      expect(selectFestival).toHaveBeenCalledExactlyOnceWith('f2');
+      expect(push).toHaveBeenCalledExactlyOnceWith(path);
+      expect(selectFestival.mock.invocationCallOrder[0]).toBeLessThan(push.mock.invocationCallOrder[0]!);
+    });
+
+    it('does not reload the festival that is already open', () => {
+      renderHook(() => useInboxRefresh());
+      send({ type: 'navigate', href: `${window.location.origin}/map?festival=f1` });
+      expect(selectFestival).not.toHaveBeenCalled();
+      expect(push).toHaveBeenCalledWith('/map');
+    });
+
+    it.each(['/wrap?festival=f2', '/rate?festival=f2', '/manage?festival=f2', '/map?festival=..%2Fetc', '/map'])(
+      'leaves the open festival and the link alone for %s',
+      (href) => {
+        renderHook(() => useInboxRefresh());
+        send({ type: 'navigate', href: window.location.origin + href });
+        expect(selectFestival).not.toHaveBeenCalled();
+        expect(push).toHaveBeenCalledWith(href);
+      },
+    );
+
     it('does not route to another origin, and stops listening after unmount', () => {
       const { unmount } = renderHook(() => useInboxRefresh());
-      send({ type: 'navigate', href: 'https://evil.example/x' });
+      send({ type: 'navigate', href: 'https://evil.example/map?festival=f2' });
       expect(push).not.toHaveBeenCalled();
+      expect(selectFestival).not.toHaveBeenCalled();
       unmount();
       expect(listeners).toHaveLength(0);
     });

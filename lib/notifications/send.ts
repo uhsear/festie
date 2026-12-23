@@ -19,6 +19,7 @@ import { withRetry } from '../helpers.js';
 import { isApnsConfigured, getApnsProvider } from './apns.js';
 import { appOrigin } from './links.js';
 import { createLimiter } from '../concurrency.js';
+import { pathFestivalId } from '../../packages/shared/src/utils/pushTarget';
 import type { WebPushResult, WebPushSender } from './webpush.js';
 
 const require = createRequire(import.meta.url);
@@ -704,7 +705,8 @@ export function createSendService({
   /**
    * Send to one browser via Web Push. Same { sent, stale } shape as the iOS and
    * FCM paths. The click URL is the push's deepLink only when it points at our
-   * own origin, else the home page. Logs the notification and never throws.
+   * own origin, else the home page. It names the push's festival when the screen
+   * follows the open one. Logs the notification and never throws.
    */
   async function sendToWebDevice({
     device,
@@ -728,7 +730,14 @@ export function createSendService({
     const record = (args: LogArgs) => (deferredLogs ? void deferredLogs.push(args) : logNotification(args));
     const origin = appOrigin(config);
     const deepLink = safeData.deepLink;
-    const url = typeof deepLink === 'string' && deepLink.startsWith(origin + '/') ? deepLink : origin + '/';
+    let url = typeof deepLink === 'string' && deepLink.startsWith(origin + '/') ? deepLink : origin + '/';
+    // The browser gets only this url, so a screen link such as /map must say which festival it is about.
+    const festivalId = pathFestivalId(url.slice(origin.length), safeData.festivalId);
+    if (festivalId) {
+      const withFestival = new URL(url);
+      withFestival.searchParams.set('festival', festivalId);
+      url = withFestival.href;
+    }
     const urgent = URGENT_WEB_TYPES.has(type);
     // The thread id groups iOS notifications. On web the tag replaces an earlier notification with the same tag,
     // so schedule alerts get one tag per set and crew pushes one per event, else the first alert vanishes unread.

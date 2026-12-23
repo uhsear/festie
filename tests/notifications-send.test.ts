@@ -917,8 +917,11 @@ describe('notifications/send: web push, channels and recipients', () => {
       sendEach: mock.fn(async (batch: any[]) => ({ responses: batch.map(() => ({ success: true })) })),
     };
   }
-  function build(stores: any, { webPush = makeWebPush(), messaging = makeMessaging(), retryQueue = { enqueue() {} } }: any = {}) {
-    const svc = createSendService({ stores, config, log: fakeLog, messaging, retryQueue, webPush });
+  function build(
+    stores: any,
+    { webPush = makeWebPush(), messaging = makeMessaging(), retryQueue = { enqueue() {} }, publicOrigin = config.PUBLIC_ORIGIN }: any = {},
+  ) {
+    const svc = createSendService({ stores, config: { PUBLIC_ORIGIN: publicOrigin }, log: fakeLog, messaging, retryQueue, webPush });
     return { svc, webPush, messaging };
   }
   const reminder = {
@@ -975,6 +978,44 @@ describe('notifications/send: web push, channels and recipients', () => {
     const { svc, webPush } = build(stores);
     await svc.send({ ...reminder, data: { festivalId: 'f1', deepLink: 'https://festie.us.evil.example/x' } });
     assert.equal(webPush.send.mock.calls[0]!.arguments[1].url, 'https://festie.us/');
+  });
+
+  it('the click url names the festival when its screen follows the open one, on any origin', async () => {
+    for (const origin of ['https://festie.us', 'https://staging.example']) {
+      for (const [path, expected] of [
+        ['/map', '/map?festival=f2'],
+        ['/timeline', '/timeline?festival=f2'],
+        ['/picks', '/picks?festival=f2'],
+        ['/festival-mode', '/festival-mode?festival=f2'],
+        ['/compare', '/compare?festival=f2'],
+        ['/?festival=f2', '/?festival=f2'],
+        ['/wrap?festival=f2', '/wrap?festival=f2'],
+        ['/rate?festival=f2', '/rate?festival=f2'],
+        ['/crew?sos=u9', '/crew?sos=u9'],
+        ['/crew?tab=find', '/crew?tab=find'],
+        ['/set/s1', '/set/s1'],
+        ['/join/ABC', '/join/ABC'],
+        ['/privacy', '/privacy'],
+        ['/unknown', '/unknown'],
+      ] as const) {
+        const stores = makeStores({ tokens: { u1: [{ token: webToken, platform: 'web' }] } });
+        const { svc, webPush } = build(stores, { publicOrigin: origin });
+        const data = { festivalId: 'f2', deepLink: origin + path };
+        await svc.send({ ...reminder, type: 'festival_announcement', data });
+        assert.equal(webPush.send.mock.calls[0]!.arguments[1].url, origin + expected);
+        // The inbox row keeps the bare link: the app reads the festival from the payload.
+        assert.deepEqual(JSON.parse(stores.notificationLog.insert.mock.calls[0]!.arguments[0].dataJson), data);
+      }
+    }
+  });
+
+  it('the click url stays bare when the push names no usable festival', async () => {
+    for (const festivalId of [undefined, '../x']) {
+      const stores = makeStores({ tokens: { u1: [{ token: webToken, platform: 'web' }] } });
+      const { svc, webPush } = build(stores);
+      await svc.send({ ...reminder, data: { ...(festivalId && { festivalId }), deepLink: 'https://festie.us/map' } });
+      assert.equal(webPush.send.mock.calls[0]!.arguments[1].url, 'https://festie.us/map');
+    }
   });
 
   it('a transient Web Push failure is queued for retry, a 4xx or stale one is not', async () => {
@@ -1098,7 +1139,7 @@ describe('notifications/send: web push, channels and recipients', () => {
     assert.equal(stores.profiles.userIdsByFestival.mock.calls.length, 0);
     assert.equal(messaging.sendEach.mock.calls.length, 0);
     assert.equal(webPush.send.mock.calls.length, 1);
-    assert.equal(webPush.send.mock.calls[0]!.arguments[1].url, 'https://festie.us/compare');
+    assert.equal(webPush.send.mock.calls[0]!.arguments[1].url, 'https://festie.us/compare?festival=f1');
     assert.deepEqual(stores.notificationCounts.increment.mock.calls[0]!.arguments, ['u2', 'f1', 'updates']);
   });
 
