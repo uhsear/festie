@@ -7,30 +7,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION } from '@festie/shared/constants';
 import { extractSiteplan, festivalLoadState, hasOfflineBasemap, isPeerStale, mapCrewHintCopy } from '@festie/shared/utils';
-import { useMapCrew } from '@festie/shared/hooks';
+import { useFestivalReadOnly, useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useNow } from '../../hooks/useNow';
 import { SCHEDULE_HREF, meetingPointPrefillHref } from '../../lib/dayOfRoutes';
 import OfflineMap from '../../components/OfflineMap';
 import SosControl from '../../components/SosControl';
-import FreshnessChip from '../../components/FreshnessChip';
-import OfflineStatusChip from '../../components/OfflineStatusChip';
+import { MapDownloadButton, MapStatusRow } from '../../components/MapHeaderStatus';
 import Button from '../../components/Button';
 import LiveShareBanner from '../../components/LiveShareBanner';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import ScreenHeader from '../../components/ScreenHeader';
-import { LowPowerIndicator } from '../../components/LowPowerControls';
 import DeferUntilFocused from '../../components/DeferUntilFocused';
 import { useMapWarmGate } from '../../hooks/useMapWarm';
 import { checkArchiveSpace, ensureBasemapCached, isBasemapRemoved } from '../../lib/basemapCache';
 
 /** Sweep stale peers off the map on this cadence while the screen is mounted. */
 const SWEEP_INTERVAL_MS = 15_000;
-/** Mirrors IOS_NATIVE_TAB_BAR_HEIGHT in (tabs)/index.tsx: the native iOS tab bar overlays content. */
-const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
 
 /** A meeting point is navigable by the compass only if it carries finite coords. */
 function hasCoords(mp: CrewMeetingPoint): boolean {
@@ -112,6 +108,8 @@ function MapScreen() {
   // A crew belongs to one festival, but the selected festival follows the Lineup tab.
   const { crew: mapCrew, otherFestivalName } = useMapCrew();
   const crewLayers = Boolean(user && mapCrew);
+  const readOnly = useFestivalReadOnly();
+  const canAddPoint = crewLayers && !readOnly;
   const hasCompassPoint = crewLayers && (meetingPoints ?? []).some((p) => p && p.active !== false && hasCoords(p));
   const now = useNow();
   // Name the way out of the no-crew state: sign in, switch festival on Lineup, or open Crew.
@@ -139,7 +137,7 @@ function MapScreen() {
     const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
     return (
       <View testID="map-screen" style={styles.screen}>
-        <ScreenHeader title="Map" subtitle={activeCrew?.name} icon="map-outline" right={compassButton} />
+        <ScreenHeader title="Map" icon="map-outline" right={compassButton} />
         {loadState === 'error' ? (
           <LoadErrorState
             title={COPY.festivalLoad.errorTitle}
@@ -162,14 +160,18 @@ function MapScreen() {
 
   return (
     <View testID="map-screen" style={styles.screen}>
-      <ScreenHeader title="Map" subtitle={crewLayers ? activeCrew?.name : undefined} icon="map-outline" right={compassButton} />
-      <View style={styles.chipBar}>
-        <FreshnessChip surface="crew" />
-        <OfflineStatusChip />
-        {/* Surfaces the shared low-power flag on the map so battery-saving GPS
-            degradation (see OfflineMap's watchPositionAsync) is visible, not silent. */}
-        <LowPowerIndicator />
-      </View>
+      <ScreenHeader
+        title="Map"
+        subtitle={mapFestival.name}
+        icon="map-outline"
+        right={
+          <>
+            <MapDownloadButton festivalId={mapFestival.id} />
+            {compassButton}
+          </>
+        }
+      />
+      <MapStatusRow festivalId={mapFestival.id} />
       {/* Sharing is app-wide, so say so here too and let the user pause or stop without leaving the map. */}
       {activeCrew && shareCrewId === activeCrew.id ? (
         <View style={styles.sharingWrap} testID="map-sharing-bar">
@@ -194,18 +196,18 @@ function MapScreen() {
         meetingPoints={crewLayers ? meetingPoints : []}
         peers={crewLayers ? peers : []}
         activeSosList={crewLayers ? crewSosList : []}
-        onMapPress={crewLayers ? handleMapPress : undefined}
-        onSetMeetingPoint={crewLayers ? (place) => router.push(meetingPointPrefillHref(place)) : undefined}
+        onMapPress={canAddPoint ? handleMapPress : undefined}
+        onSetMeetingPoint={canAddPoint ? (place) => router.push(meetingPointPrefillHref(place)) : undefined}
         focusPinId={focusStage || null}
         onFocusHandled={() => router.setParams({ focusStage: undefined })}
         festival={mapFestival}
-        bottomInset={Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT : 0}
       />
 
       {/* The one SOS control: hold to send, or double-tap with a screen reader. */}
       <SosControl
         crewId={crewLayers ? activeCrew?.id : null}
-        bottomInset={Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0}
+        // Inside a tab, insets.bottom already includes the native iOS tab bar.
+        bottomInset={Platform.OS === 'ios' ? insets.bottom : 0}
       />
     </View>
   );
@@ -215,14 +217,6 @@ const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
-  },
-  chipBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[2],
   },
   sharingWrap: {
     paddingHorizontal: t.spacing[4],
