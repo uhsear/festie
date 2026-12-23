@@ -15,11 +15,13 @@ describe('crew UX sweep guards', () => {
     expect(src).not.toContain('AccessibilityInfo');
     expect(src).toMatch(/useEffect\(\(\) => \{\s*setError\(null\);/);
   });
-  it('crew header keeps the member count and its noun together', () => {
+  it('the header has no count and the Members tab prints memberCountLabel', () => {
     const src = read('app/(tabs)/crew.tsx');
-    expect(src).toContain(String.raw`.replace(/(\d+) (members?)/, '$1\u00A0$2')`);
-    expect('5 members'.replace(/(\d+) (members?)/, '$1\u00A0$2')).toBe('5\u00A0members');
-    expect(src).toContain('(crewFestival, festivals)} · ${countText}');
+    expect(src).toContain(
+      'const headerSubtitle = crewFestival ? festivalLabel(crewFestival, festivals) : memberCountLabel(members.length, crew.maxMembers);',
+    );
+    expect(src).not.toContain('countText');
+    expect(read('components/crew/CrewMembersTab.tsx')).toContain('{memberCountLabel(members.length, crew.maxMembers)}');
   });
   it('crew tab clears a stale store error on focus', () => {
     const src = read('app/(tabs)/crew.tsx');

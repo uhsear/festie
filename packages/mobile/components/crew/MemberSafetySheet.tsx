@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, Text } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -17,6 +17,9 @@ interface MemberSafetySheetProps {
   crewId: string;
   member: { userId: string; name: string } | null;
   onClose: () => void;
+  /** Owner actions. The parent passes them only when the viewer may manage this member. */
+  onMakeOwner?: () => void;
+  onRemove?: () => void;
 }
 
 const toast = (message: string, kind: 'success' | 'error') => useUIStore.getState().showToast(message, { kind });
@@ -64,8 +67,8 @@ export async function submitUnblock(userId: string, crewId: string) {
   }
 }
 
-/** Report or block another crew member. Report and block state lives here, so no screen prop is needed. */
-export default function MemberSafetySheet({ visible, crewId, member, onClose }: MemberSafetySheetProps) {
+/** One member's menu: report, block and, for an owner, hand over or remove. Report and block state lives here. */
+export default function MemberSafetySheet({ visible, crewId, member, onClose, onMakeOwner, onRemove }: MemberSafetySheetProps) {
   const t = useTokens();
   const styles = useStyles();
   const [step, setStep] = useState<'menu' | 'report'>('menu');
@@ -81,6 +84,7 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
 
   if (!member) return null;
   const displayName = member.name || 'Member';
+  const menuTitle = onMakeOwner || onRemove ? MODERATION_COPY.memberOptionsLabel : MODERATION_COPY.menuLabel;
 
   const send = async () => {
     if (!reason || busy) return;
@@ -100,13 +104,35 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
   return (
     <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" maxHeight="90%" keyboardAvoiding>
       <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {step === 'report' ? MODERATION_COPY.reportTitle : MODERATION_COPY.menuLabel}
+        {step === 'report' ? MODERATION_COPY.reportTitle : menuTitle}
       </Text>
       <Text style={styles.message} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {displayName}
       </Text>
       {step === 'menu' ? (
         <>
+          {onMakeOwner ? (
+            <AppPressable
+              style={styles.row}
+              onPress={onMakeOwner}
+              accessibilityRole="button"
+              accessibilityLabel={`Make owner ${displayName}`}
+            >
+              <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>Make owner</Text>
+            </AppPressable>
+          ) : null}
+          {onRemove ? (
+            <AppPressable
+              style={styles.row}
+              onPress={onRemove}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove from crew ${displayName}`}
+            >
+              <Text style={[styles.rowText, styles.rowTextDanger]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Remove from crew</Text>
+            </AppPressable>
+          ) : null}
+          {/* Keeps the two destructive actions, Remove and Block, apart. */}
+          {onMakeOwner || onRemove ? <View style={styles.divider} /> : null}
           <AppPressable
             style={styles.row}
             onPress={() => setStep('report')}
@@ -200,6 +226,8 @@ const useStyles = makeStyles((t) => ({
   },
   rowSelected: { borderColor: t.colors.accent.aqua },
   rowText: { flex: 1, ...typeStyle('body'), color: t.colors.text.primary },
+  rowTextDanger: { color: t.colors.text.danger },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.colors.border.default, marginVertical: t.spacing[2] },
   input: {
     minHeight: 96,
     textAlignVertical: 'top',

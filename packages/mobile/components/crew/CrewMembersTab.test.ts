@@ -64,3 +64,85 @@ describe('CrewMembersTab with an archived festival selected', () => {
     expect(render('ended')).toEqual(['crew-action-reform']);
   });
 });
+
+function find(node: unknown, type: string): Record<string, unknown> | undefined {
+  if (!node || typeof node !== 'object') return undefined;
+  const element = node as { type?: unknown; props?: Record<string, unknown> };
+  if (element.type === type) return element.props;
+  for (const child of Object.values(node)) {
+    const hit = find(child, type);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+describe('CrewMembersTab invite code', () => {
+  const tree = (inviteExpired: boolean, isOwner: boolean) => {
+    const crew = { id: 'c1', name: 'Crew', owner: 'u1', inviteCode: 'ABC123' };
+    return CrewMembersTab({
+      crew,
+      readOnly: false,
+      isOwner,
+      inviteExpired,
+      user: { id: isOwner ? 'u1' : 'u2' },
+      members: [],
+    } as unknown as Parameters<typeof CrewMembersTab>[0]);
+  };
+
+  it('lets every member share a valid invite; only the owner can make a new code', () => {
+    for (const isOwner of [true, false]) {
+      const ids = testIds(tree(false, isOwner));
+      expect(ids).toContain('crew-action-share-invite');
+      expect(ids).toContain('crew-action-show-invite-qr');
+      expect(ids.includes('crew-action-regenerate-invite')).toBe(isOwner);
+    }
+  });
+
+  it('offers no share or QR code on an expired invite, and one New code to the owner', () => {
+    for (const isOwner of [true, false]) {
+      const rendered = tree(true, isOwner);
+      const ids = testIds(rendered);
+      expect(ids).not.toContain('crew-action-share-invite');
+      expect(ids).not.toContain('crew-action-show-invite-qr');
+      expect(ids.filter((id) => id === 'crew-action-regenerate-invite')).toHaveLength(isOwner ? 1 : 0);
+      expect(find(rendered, 'EmptyState')?.action).toBeUndefined();
+    }
+  });
+});
+
+describe('CrewMembersTab member menu', () => {
+  // The first useState is the open member; hand one in to mount the sheet.
+  const sheet = async (member: { userId: string; role?: string }, over: { isOwner?: boolean; readOnly?: boolean } = {}) => {
+    const react = await import('react');
+    const spy = vi.spyOn(react, 'useState').mockReturnValueOnce([member, () => {}] as never);
+    const crew = { id: 'c1', name: 'Crew', owner: 'u1', festivalId: 'f1' };
+    const rendered = CrewMembersTab({
+      crew,
+      crewFestival: { id: 'f1' },
+      readOnly: false,
+      isOwner: true,
+      user: { id: 'u1' },
+      members: [],
+      ...over,
+    } as unknown as Parameters<typeof CrewMembersTab>[0]);
+    spy.mockRestore();
+    return find(rendered, 'MemberSafetySheet')!;
+  };
+
+  it('gives the owner of a live crew Make owner and Remove for another member', async () => {
+    const props = await sheet({ userId: 'u2' });
+    expect(props.onMakeOwner).toBeTypeOf('function');
+    expect(props.onRemove).toBeTypeOf('function');
+  });
+
+  it.each([
+    ['a member', { userId: 'u2' }, { isOwner: false }],
+    ['an ended festival', { userId: 'u2' }, { readOnly: true }],
+    ['yourself', { userId: 'u1' }, {}],
+    ['the owner row', { userId: 'u3', role: 'owner' }, {}],
+  ])('has no owner actions for %s', async (_name, member, over) => {
+    const props = await sheet(member, over);
+    expect(props.onMakeOwner).toBeUndefined();
+    expect(props.onRemove).toBeUndefined();
+  });
+});
