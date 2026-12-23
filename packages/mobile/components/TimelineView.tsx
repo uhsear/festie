@@ -490,7 +490,7 @@ export default function TimelineView({
   );
 
   // --- Active-page scroll target ------------------------------------------
-  // The Now FAB + the 60s auto-scroll drive ONE shared scrollRef (from
+  // The Now FAB + the auto-scroll tick drive ONE shared scrollRef (from
   // useNowIndicator). Keep it pointed at whichever stage column is currently
   // centered — NOT a fixed column 0. After the first swipe column 0 is
   // off-screen, so the old fixed binding left both the FAB and the tick dead
