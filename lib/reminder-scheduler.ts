@@ -39,10 +39,6 @@ function isTransientConnectError(err: any): boolean {
   );
 }
 
-// send() wrote the inbox row but sent no push: no device, no push provider, or quiet hours.
-// A second tick would write the row again, so these count as delivered.
-const INBOX_ONLY_REASONS = new Set(['no_tokens', 'firebase_not_configured', 'dnd_active']);
-
 // Mirrors reminderTitle in packages/mobile/hooks/useLocalReminders.ts (the server does not import
 // from packages/mobile); tests/reminder-title-parity.test.ts guards drift.
 function reminderPushTitle(artistName: string, minutesBefore: number): string {
@@ -180,16 +176,16 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
           },
           threadId: `reminder-${setId}`,
         });
-        const inboxOnly = INBOX_ONLY_REASONS.has(result?.reason);
-        if (result?.sent > 0 || result?.localCovered > 0 || inboxOnly) {
+        // Once the inbox row is written, send() queues its own retries: a second call would write the row again.
+        if (result?.sent > 0 || result?.localCovered > 0 || result?.inboxed) {
           _firedCache.set(dedupKey, { fireAt, firedAt: now });
-          if (result?.sent > 0) {
-            logger.debug('reminder fired', { userId: profile.userId, setId, minutesBefore });
-          } else if (inboxOnly) {
-            logger.debug('reminder in inbox only', { userId: profile.userId, setId, minutesBefore, reason: result.reason });
-          } else {
-            logger.debug('reminder covered by device', { userId: profile.userId, setId, minutesBefore });
-          }
+        }
+        if (result?.sent > 0) {
+          logger.debug('reminder fired', { userId: profile.userId, setId, minutesBefore });
+        } else if (result?.localCovered > 0) {
+          logger.debug('reminder covered by device', { userId: profile.userId, setId, minutesBefore });
+        } else if (result?.inboxed && result.reason) {
+          logger.debug('reminder in inbox only', { userId: profile.userId, setId, minutesBefore, reason: result.reason });
         } else {
           logger.warn('reminder not delivered', {
             userId: profile.userId,
@@ -213,9 +209,12 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
     }
     _ticking = true;
     try {
-      // 1. Find active festivals
+      // 1. Find active festivals with a day near today. A lead is at most 60 minutes, so 2 days each way covers
+      // the time-zone gap to the database date, sets after midnight and the catch-up window.
       const { rows: festivals } = await pool.query(
-        'SELECT id, name, time_zone AS "timeZone" FROM festivals WHERE deleted_at IS NULL AND archived_at IS NULL',
+        `SELECT id, name, time_zone AS "timeZone" FROM festivals WHERE deleted_at IS NULL AND archived_at IS NULL
+           AND EXISTS (SELECT 1 FROM festival_days d WHERE d.festival_id = festivals.id
+                       AND d.date BETWEEN (CURRENT_DATE - 2)::text AND (CURRENT_DATE + 2)::text)`,
       );
       if (festivals.length === 0) {
         _failedTicks = 0;

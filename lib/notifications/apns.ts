@@ -45,6 +45,8 @@ interface ApnsResult {
   sent: boolean;
   stale: boolean;
   error?: string;
+  /** The failure can pass (429, 5xx, network error, timeout), so the caller may queue another try. */
+  retryable?: boolean;
 }
 
 interface ApnsSendOpts {
@@ -106,7 +108,9 @@ export function classifyApnsResponse(status: number, reason: string): ApnsResult
   const stale =
     status === 410 || (status === 400 && (reason === 'BadDeviceToken' || reason === 'DeviceTokenNotForTopic'));
 
-  return { sent: false, stale, error: reason || `apns_status_${status}` };
+  // Status 0: the stream closed before Apple answered.
+  const retryable = status === 0 || status === 429 || status >= 500;
+  return { sent: false, stale, error: reason || `apns_status_${status}`, retryable };
 }
 
 /**
@@ -191,7 +195,7 @@ export function createApnsProvider(
       try {
         s = getSession();
       } catch (err: any) {
-        resolve({ sent: false, stale: false, error: err && err.message });
+        resolve({ sent: false, stale: false, error: err && err.message, retryable: true });
         return;
       }
 
@@ -209,7 +213,7 @@ export function createApnsProvider(
       try {
         req = s.request(headers);
       } catch (err: any) {
-        resolve({ sent: false, stale: false, error: err && err.message });
+        resolve({ sent: false, stale: false, error: err && err.message, retryable: true });
         return;
       }
 
@@ -228,7 +232,7 @@ export function createApnsProvider(
         } catch {
           /* noop */
         }
-        done({ sent: false, stale: false, error: 'apns_timeout' });
+        done({ sent: false, stale: false, error: 'apns_timeout', retryable: true });
       });
 
       req.on('response', (resHeaders: any) => {
@@ -249,13 +253,13 @@ export function createApnsProvider(
         done(classifyApnsResponse(status, reason));
       });
       req.on('error', (err: any) => {
-        done({ sent: false, stale: false, error: err && err.message });
+        done({ sent: false, stale: false, error: err && err.message, retryable: true });
       });
 
       try {
         req.end(JSON.stringify(payload));
       } catch (err: any) {
-        done({ sent: false, stale: false, error: err && err.message });
+        done({ sent: false, stale: false, error: err && err.message, retryable: true });
       }
     });
   }

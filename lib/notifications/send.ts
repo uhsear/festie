@@ -113,6 +113,15 @@ interface PushContent {
   safeData: PushData;
 }
 
+export interface SendResult {
+  sent: number;
+  reason?: string;
+  localCovered?: number;
+  staleRemoved?: number;
+  /** The inbox row is written and any retry is queued here, so the caller must not send again. */
+  inboxed?: boolean;
+}
+
 interface SendDeps {
   stores: Loose<SendStores>;
   config: Parameters<typeof getApnsProvider>[0] & { PUBLIC_ORIGIN?: string };
@@ -279,6 +288,22 @@ const URGENT_WEB_TYPES = new Set(['set_reminder', 'crew_sos', 'crew_nudge']);
 /** Check if a stale token error code signals the device is no longer registered */
 function isStaleTokenError(code: string) {
   return code.includes('not-registered') || code.includes('invalid-registration') || code.includes('invalid-argument');
+}
+
+/**
+ * FCM error codes that can pass, so the retry queue tries again. Firebase reports a 502 or 504 as
+ * unknown-error, and a network fault while it renews its access token as app/invalid-credential.
+ */
+const TRANSIENT_FCM_ERROR = /unavailable|internal|network-|message-rate-exceeded|unknown-error|app\/invalid-credential/;
+
+/** A retry-queue send for APNs and Web Push, which report a failure instead of throwing it. */
+function retryOf(sendOnce: () => Promise<WebPushResult>) {
+  return async () => {
+    const retried = await sendOnce();
+    if (retried.sent) return;
+    // The queue drops an entry whose error code says the device is gone.
+    throw Object.assign(new Error(retried.error || 'push failed'), { code: retried.stale ? 'not-registered' : '' });
+  };
 }
 
 /**
@@ -626,6 +651,7 @@ export function createSendService({
     safeTitle,
     safeBody,
     safeData,
+    retryQueue: deviceRetryQueue,
     deferredLogs,
   }: {
     apns: ApnsProvider;
@@ -634,14 +660,18 @@ export function createSendService({
     opts: ApnsOpts;
     userId: string;
     type: string;
+    /** When given, a failure that can pass is queued for another try. The batch fan-out passes none. */
+    retryQueue?: RetryQueue;
     /** When given, the device's log row is added here for the caller to write in one statement. */
     deferredLogs?: LogArgs[];
   } & PushContent) {
     const record = (args: LogArgs) => (deferredLogs ? void deferredLogs.push(args) : logNotification(args));
+    const sendOnce = () => apns.send(device.token, payload, opts);
     const startedAt = Date.now();
     try {
-      const result = await apns.send(device.token, payload, opts);
+      const result = await sendOnce();
       observeSend(type, 'apns', startedAt);
+      if (result.retryable) deviceRetryQueue?.enqueue({ userId, sendFn: retryOf(sendOnce) });
       await record({
         userId,
         type,
@@ -724,15 +754,7 @@ export function createSendService({
     if (!result.sent) log.debug('web push send failed', { userId, error: result.error });
     // Network errors, timeouts, 429 and 5xx are transient, as for FCM. The sender marks them retryable.
     if (!result.sent && !result.stale && result.retryable) {
-      deviceRetryQueue.enqueue({
-        userId,
-        sendFn: async () => {
-          const retried = await sendOnce();
-          if (retried.sent) return;
-          // The queue drops an entry whose error code says the subscription is gone.
-          throw Object.assign(new Error(retried.error || 'web push failed'), { code: retried.stale ? 'not-registered' : '' });
-        },
-      });
+      deviceRetryQueue.enqueue({ userId, sendFn: retryOf(sendOnce) });
     }
     await record({
       userId,
@@ -800,8 +822,8 @@ export function createSendService({
       const isTimeout = error.message === 'FCM_TIMEOUT' || Date.now() - sendStartTime > 5000;
       const stale = isStaleTokenError(code);
 
-      // Enqueue transient failures for retry (timeouts, 5xx, unavailable)
-      const isTransient = isTimeout || code.includes('unavailable') || code.includes('internal');
+      // Enqueue transient failures for retry (timeouts, 5xx, 429, network)
+      const isTransient = isTimeout || TRANSIENT_FCM_ERROR.test(code);
       if (isTransient && !code.includes('not-registered') && !code.includes('invalid-registration')) {
         deviceRetryQueue.enqueue({ userId, sendFn: () => fcm.send(fcmMessage) });
         // Never forward notification content to this external, operator-configured
@@ -902,6 +924,7 @@ export function createSendService({
             safeTitle,
             safeBody,
             safeData,
+            retryQueue,
           })),
           token: device.token,
         }));
@@ -964,7 +987,7 @@ export function createSendService({
     return { sent, localCovered, staleTokens };
   }
 
-  /** Decide whether quiet hours or the hourly budget hold this push, and log the inbox row. Returns the hold reason or null. */
+  /** Decide whether quiet hours or the hourly budget hold this push, and log the inbox row. `held` is the hold reason or null; `inboxed` is false when the row write failed. */
   async function holdOrLogInbox({
     userId,
     type,
@@ -982,8 +1005,8 @@ export function createSendService({
       }
       // One inbox row per user per notification, before quiet hours, the budget and the device check, so a held or undeliverable push still shows in the in-app inbox.
       // status 'held' means quiet hours or the hourly budget stopped the push; the push budget counts only 'inbox' rows.
-      await logNotification(inboxRow({ userId, type, safeTitle, safeBody, safeData, held: heldReason }));
-      return heldReason;
+      const rowId = await logNotification(inboxRow({ userId, type, safeTitle, safeBody, safeData, held: heldReason }));
+      return { held: heldReason, inboxed: rowId !== null };
     });
   }
 
@@ -1019,7 +1042,7 @@ export function createSendService({
     threadId?: string | null;
     /** The user whose action caused this push. Owner and system pushes pass none. */
     actorId?: string | null;
-  }) {
+  }): Promise<SendResult> {
     if (!ALLOWED_NOTIFICATION_TYPES.has(type)) {
       log.warn('invalid notification type rejected', { type, userId });
       return { sent: 0, reason: 'invalid_type' };
@@ -1038,41 +1061,61 @@ export function createSendService({
     // window — an emergency must reach people. prefKey is undefined for these
     // (omitted from PREF_MAP), but guard explicitly so intent is unmistakable.
     if (!isCritical && prefs && prefKey && !prefs[prefKey]) return { sent: 0, reason: 'user_disabled' };
-    const held = await holdOrLogInbox({ userId, type, prefs, safeTitle, safeBody, safeData });
-    if (held) return { sent: 0, reason: held };
+    const { held, inboxed } = await holdOrLogInbox({ userId, type, prefs, safeTitle, safeBody, safeData });
+    // The budget never holds a set reminder, and the reminder scheduler is the one reader of `inboxed`.
+    if (held === 'budget') return { sent: 0, reason: held };
+    if (held) return { sent: 0, reason: held, inboxed };
 
     // Bail only when NO transport exists, after the inbox row is written. FCM-less +
     // APNs-configured is a valid deploy: the per-device branch below routes iOS to APNs.
-    if (!messaging && !getApns() && !webPush) return { sent: 0, reason: 'firebase_not_configured' };
+    if (!messaging && !getApns() && !webPush) return { sent: 0, reason: 'firebase_not_configured', inboxed };
 
-    const tokens = await stores.deviceTokens.listByUser(userId);
-    if (tokens.length === 0) return { sent: 0, reason: 'no_tokens' };
+    const deliver = async () => {
+      const tokens = await stores.deviceTokens.listByUser(userId);
+      if (tokens.length === 0) return { sent: 0, reason: 'no_tokens', inboxed };
 
-    // Web Push carries no badge number, so a browser-only user needs no read.
-    const badgeCount = tokens.some((d) => d.platform !== 'web') ? await getUnreadCount(userId) : 1;
-    const { sent, localCovered, staleTokens } = await deliverToDevices({
-      tokens,
-      userId,
-      type,
-      threadId,
-      channelId,
-      category,
-      badgeCount,
-      safeTitle,
-      safeBody,
-      safeData,
-    });
+      // Web Push carries no badge number, so a browser-only user needs no read.
+      const badgeCount = tokens.some((d) => d.platform !== 'web') ? await getUnreadCount(userId) : 1;
+      const { sent, localCovered, staleTokens } = await deliverToDevices({
+        tokens,
+        userId,
+        type,
+        threadId,
+        channelId,
+        category,
+        badgeCount,
+        safeTitle,
+        safeBody,
+        safeData,
+      });
 
-    if (sent > 0 && safeData.festivalId) {
-      await incrementUnread(userId, safeData.festivalId, type);
+      if (sent > 0 && safeData.festivalId) {
+        await incrementUnread(userId, safeData.festivalId, type);
+      }
+
+      // Clean up stale tokens (filter out null/undefined tokens that can't match DB rows)
+      for (const staleToken of staleTokens) {
+        if (!staleToken) continue;
+        try {
+          await stores.deviceTokens.unregister(staleToken, userId);
+        } catch (err) {
+          log.warn('stale token cleanup failed', { userId, error: (err as Failure).message });
+        }
+      }
+
+      return { sent, localCovered, staleRemoved: staleTokens.length, inboxed };
+    };
+
+    try {
+      return await deliver();
+    } catch (err) {
+      // Without an inbox row the caller may safely send again. With one, only the delivery is repeated:
+      // the token read is the one step that throws, so nothing has gone out yet.
+      if (!inboxed) throw err;
+      log.warn('push delivery failed, queued for another try', { userId, type, error: (err as Failure).message });
+      retryQueue.enqueue({ userId, sendFn: deliver });
+      return { sent: 0, reason: 'delivery_queued', inboxed };
     }
-
-    // Clean up stale tokens (filter out null/undefined tokens that can't match DB rows)
-    for (const staleToken of staleTokens) {
-      if (staleToken) await stores.deviceTokens.unregister(staleToken, userId);
-    }
-
-    return { sent, localCovered, staleRemoved: staleTokens.length };
   }
 
   const MAX_PUSH_BATCH = 200;
