@@ -27,6 +27,9 @@
  * who are CURRENTLY sharing ever have a field — so the snapshot honors the same
  * opt-in model (a viewer-only or stopped member is never included), and nothing
  * here touches disk on the client or persists on the server.
+ *
+ * Also here: the per-user cap on concurrently sharing sockets (`loc:sharing:<userId>`)
+ * and the share-window check, which the socket and HTTP paths both use.
  */
 
 import type { LocationPeerUpdatePayload } from './types/contracts.js';
@@ -300,5 +303,74 @@ export async function readLiveSnapshot(
   } catch (err: any) {
     log.warn('live snapshot read failed', { crewId, error: err?.message });
     return [];
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Live-location: cluster-wide concurrent-sharing-socket cap (M3)
+// ─────────────────────────────────────────────────────────────────────────
+//
+// SECURITY (audit 2026-06-06 M3): the per-message LOCATION_UPDATE_LIMIT only
+// bounds a single socket's fire-rate. A user opening K sockets (one share each)
+// could still fan K×12/min into the crew room. Cap the number of *concurrently
+// sharing* sockets per user cluster-wide via a short-TTL Redis set so the abuse
+// ceiling is bounded regardless of how many workers the sockets land on. Best
+// effort: when Redis is unavailable we allow (the H1/M2 membership controls and
+// the per-socket limiter still apply).
+const MAX_CONCURRENT_SHARING_SOCKETS = 3;
+const SHARING_SOCKET_TTL_MS = 5 * 60 * 1000; // refreshed on every share and every accepted update
+
+/**
+ * Register a sharing socket for a user and report whether the per-user
+ * concurrent-sharing cap is exceeded. Uses a Redis sorted set keyed by userId
+ * (score = expiry) so stale/disconnected sockets age out without explicit
+ * cleanup. Returns `{ allowed: true }` (fail-open) when Redis is unavailable.
+ * @param redis - shared ioredis client (or null)
+ * @param userId - sharer's user id
+ * @param socketId - the sharing socket's id
+ */
+export async function registerSharingSocket(redis: any, userId: any, socketId: any) {
+  if (!redis || !userId || !socketId) return { allowed: true, count: 0 };
+  try {
+    const key = `loc:sharing:${userId}`;
+    const now = Date.now();
+    const pipeline = redis.pipeline();
+    pipeline.zremrangebyscore(key, 0, now); // drop expired socket entries
+    pipeline.zadd(key, now + SHARING_SOCKET_TTL_MS, socketId);
+    pipeline.zcard(key);
+    pipeline.pexpire(key, SHARING_SOCKET_TTL_MS);
+    const results = await pipeline.exec();
+    const count = (results?.[2]?.[1] as number) || 0;
+    const allowed = count <= MAX_CONCURRENT_SHARING_SOCKETS;
+    // A rejected socket must not hold a slot for the TTL.
+    if (!allowed) await redis.zrem(key, socketId);
+    return { allowed, count };
+  } catch {
+    return { allowed: true, count: 0 };
+  }
+}
+
+// Clock-skew allowance on the far end of the share window.
+const EXPIRES_AT_SKEW_MS = 60_000;
+
+/** Time-box check shared by the HTTP and socket paths. An absent expiresAt is allowed. */
+export function shareWindowError(expiresAt: string | undefined, nowMs: number): 'ended' | 'too-long' | null {
+  if (!expiresAt) return null;
+  const exp = Date.parse(expiresAt);
+  if (exp <= nowMs) return 'ended';
+  if (exp > nowMs + MAX_SHARE_WINDOW_MS + EXPIRES_AT_SKEW_MS) return 'too-long';
+  return null;
+}
+
+/**
+ * Remove a sharing socket from the per-user set (on stop/leave/disconnect).
+ * Best-effort; failures are swallowed (the TTL ages the entry out anyway).
+ */
+export async function unregisterSharingSocket(redis: any, userId: any, socketId: any) {
+  if (!redis || !userId || !socketId) return;
+  try {
+    await redis.zrem(`loc:sharing:${userId}`, socketId);
+  } catch {
+    /* TTL will reap it */
   }
 }
