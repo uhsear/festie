@@ -286,7 +286,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         {header}
         <EmptyState
           icon="musical-notes-outline"
-          title={`No ended picks at ${data.festival.name} yet`}
+          title={`Nothing to rate at ${data.festival.name} yet`}
           message="Sets you picked show up here after they end."
         />
         {fullListLink(true)}

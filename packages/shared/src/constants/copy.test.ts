@@ -152,7 +152,7 @@ describe('short labels', () => {
 describe('COPY.wrap pending states', () => {
   it('name the festival Wrap and give both states a title and a description', () => {
     expect(COPY.wrap.pending.title).toBe(`Your ${COPY.wrap.name} unlocks after the festival`);
-    for (const s of [COPY.wrap.pending, COPY.wrap.empty]) {
+    for (const s of [COPY.wrap.pending, COPY.wrap.empty, COPY.wrap.emptyEnded]) {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.description.length).toBeGreaterThan(0);
     }
