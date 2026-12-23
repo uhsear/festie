@@ -70,15 +70,17 @@ describe('the one SOS control (DP-38)', () => {
 
   it('floats on the map and stands in its own row under the crew and Now & Next bodies', () => {
     expect(control).toContain('bottom: bottomInset + BOTTOM_GAP');
-    expect(control).toContain('docked ? s.docked : [s.floating, {');
+    expect(control).toContain('!docked && [s.floating, {');
+    expect(control).toContain('return docked ? <View style={s.docked}>{control}</View> : control;');
     // One absolute wrapper (floating); the other two are the pulse and the hold ring inside the button.
     expect(control.match(/position: 'absolute'/g)).toHaveLength(3);
     expect(control).toMatch(/floating: \{\s*position: 'absolute',/);
     const block = (name: string) => control.match(new RegExp(`\\n  ${name}: \\{[^}]*\\}`))?.[0];
     expect(block('wrap')).toContain('height: SIZE');
     expect(block('wrap')).not.toContain('position');
-    // The row is the 64 pt button plus spacing[2] above and below.
-    expect(block('docked')).toContain('marginVertical: t.spacing[2]');
+    // The row is the 64 pt button plus spacing[2] above and below, under a line that ends the page.
+    expect(block('docked')).toContain('paddingVertical: t.spacing[2]');
+    expect(block('docked')).toContain('borderTopColor: t.colors.border.default');
     expect(block('docked')).not.toContain('position');
     for (const file of ['app/(tabs)/crew.tsx', 'app/festival-mode.tsx']) {
       expect(read(file), file).toMatch(/<SosControl docked /);

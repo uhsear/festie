@@ -90,8 +90,8 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false }: 
     hold.value = reduceMotion ? 0 : withTiming(0, { duration: durationEffects.fast });
   };
 
-  return (
-    <View style={[s.wrap, docked ? s.docked : [s.floating, { bottom: bottomInset + BOTTOM_GAP }]]} pointerEvents="box-none">
+  const control = (
+    <View style={[s.wrap, !docked && [s.floating, { bottom: bottomInset + BOTTOM_GAP }]]} pointerEvents="box-none">
       {alerting ? <Animated.View pointerEvents="none" style={[s.alertRing, alertStyle]} /> : null}
       <Pressable
         testID="sos-control"
@@ -147,6 +147,7 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false }: 
       </Pressable>
     </View>
   );
+  return docked ? <View style={s.docked}>{control}</View> : control;
 }
 
 const useStyles = makeStyles((t) => ({
@@ -162,10 +163,13 @@ const useStyles = makeStyles((t) => ({
     position: 'absolute',
     right: t.spacing[4],
   },
+  // The line shows where the scrolling page stops.
   docked: {
-    alignSelf: 'flex-end',
-    marginHorizontal: t.spacing[4],
-    marginVertical: t.spacing[2],
+    alignItems: 'flex-end',
+    paddingHorizontal: t.spacing[4],
+    paddingVertical: t.spacing[2],
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
   alertRing: {
     position: 'absolute',
