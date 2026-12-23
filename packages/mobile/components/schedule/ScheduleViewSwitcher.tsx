@@ -1,30 +1,31 @@
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
 import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SCHEDULE_VIEWS, type ScheduleView } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
-import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useTokens } from '../../hooks/useTokens';
 import SegmentedControl from '../SegmentedControl';
 import type { Dispatch, SetStateAction } from 'react';
 import { useStyles } from './styles';
 
-// In-place views only: Cards and Timeline swap under the tab header. Grid is a pushed
-// route with its own chrome, so it is a separate "Full grid" push action, not a segment.
-// Web keeps Grid in its segmented control because it renders Grid inside the lineup shell.
-const VIEW_OPTIONS: readonly { value: ScheduleView; label: string }[] = SCHEDULE_VIEWS.filter(
-  (v) => v.key !== 'grid',
-).map((v) => ({ value: v.key, label: v.label }));
+// Cards and Timeline swap under the tab header. Grid is a pushed route with its own chrome: its
+// segment opens it and leaves the stored view alone, so Back returns to Cards or Timeline.
+const VIEW_OPTIONS: readonly { value: ScheduleView; label: string }[] = SCHEDULE_VIEWS.map((v) => ({
+  value: v.key,
+  label: v.label,
+}));
 
-const GRID_LABEL = SCHEDULE_VIEWS.find((v) => v.key === 'grid')?.label ?? 'Grid';
-
-// With no set times the timeline has nothing to lay out, so Timeline is inert and Cards shows.
-const UNTIMED_OPTIONS = VIEW_OPTIONS.map((o) => ({ ...o, disabled: o.value === 'timeline' }));
+// With no set times there is no grid to open and nothing for the timeline to lay out,
+// so Grid is left out, Timeline is inert and Cards shows.
+const UNTIMED_OPTIONS = VIEW_OPTIONS.filter((o) => o.value !== 'grid').map((o) => ({
+  ...o,
+  disabled: o.value === 'timeline',
+}));
 
 interface ScheduleViewSwitcherProps {
   /** No set has a time: only Cards can show the lineup, so Timeline is disabled. */
   timesNotOut: boolean;
-  festivalHasTimedSets: boolean;
   filtersActive: boolean;
   filtersOpen: boolean;
   hPad: number;
@@ -39,7 +40,6 @@ interface ScheduleViewSwitcherProps {
 
 export default function ScheduleViewSwitcher({
   timesNotOut,
-  festivalHasTimedSets,
   filtersActive,
   filtersOpen,
   hPad,
@@ -63,25 +63,10 @@ export default function ScheduleViewSwitcher({
       <SegmentedControl
         options={timesNotOut ? UNTIMED_OPTIONS : VIEW_OPTIONS}
         value={viewMode}
-        onChange={setScheduleView}
+        onChange={(view) => (view === 'grid' ? router.push('/grid') : setScheduleView(view))}
         accessibilityLabel={COPY.grid.scheduleView}
       />
     </View>
-    {festivalHasTimedSets ? (
-      <AppPressable
-        testID="full-grid-action"
-        style={styles.fullGridButton}
-        onPress={() => router.push('/grid')}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel={GRID_LABEL}
-      >
-        <Text style={styles.fullGridText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {GRID_LABEL}
-        </Text>
-        <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-      </AppPressable>
-    ) : null}
     <AppPressable
       style={[styles.toggleButton, searchOpen && styles.toggleButtonActive]}
       // searchOpen stays true while a query is present (searchOpen = showSearch
