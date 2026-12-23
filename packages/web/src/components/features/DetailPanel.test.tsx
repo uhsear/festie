@@ -714,6 +714,16 @@ describe('DetailPanel', () => {
     expect(screen.getByRole('status', { name: '' })).toHaveTextContent('This festival has ended. Picks and notes are read-only.');
   });
 
+  it('offers a rating for a played set, but not once the festival is archived', () => {
+    vi.mocked(hasSetStarted).mockReturnValue(true);
+    const { unmount } = render(<DetailPanel {...defaultProps} />);
+    expect(screen.getByRole('heading', { name: 'Rate this set' })).toBeInTheDocument();
+    unmount();
+    readOnlyMock.value = true;
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.queryByRole('heading', { name: 'Rate this set' })).not.toBeInTheDocument();
+  });
+
   it('says nothing about read-only when an archived set holds no pick and no note', () => {
     readOnlyMock.value = true;
     render(<DetailPanel {...defaultProps} />);
