@@ -16,10 +16,13 @@ describe('crew tools design sweep round 5', () => {
     expect(src).toContain('AppPressable');
   });
 
-  it('chains the meeting point fields and submits from the last one (R5-96)', () => {
+  it('moves from Name to Place, and Place ends with done and never saves (R5-96)', () => {
     const src = read('components/CrewMeetingPoints.tsx');
     expect(src).toContain('onSubmitEditing={() => locationRef.current?.focus()}');
-    expect(src).toContain('onSubmitEditing={() => stageInputRef.current?.focus()}');
+    const place = src.slice(src.indexOf('testID="mp-location-input"'), src.indexOf('/>', src.indexOf('testID="mp-location-input"')));
+    expect(place).toContain('returnKeyType="done"');
+    expect(place).not.toContain('onSubmitEditing');
+    expect(place).not.toContain('blurOnSubmit');
     expect(src).not.toMatch(/mp-location-input[\s\S]{0,400}onSubmitEditing=\{handleCreate\}/);
   });
 

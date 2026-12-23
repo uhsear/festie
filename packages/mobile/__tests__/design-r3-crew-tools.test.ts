@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 // Source-level guards for the round 3 crew tools fixes. Mobile vitest runs in plain node
 // with no RN renderer, so these read the files directly.
 import { read } from './read-source';
@@ -60,12 +61,18 @@ describe('expense form', () => {
 describe('visible form labels', () => {
   it.each([
     ['components/CrewExpenses.tsx', ['Description', 'Amount ({currency})']],
-    ['components/CrewMeetingPoints.tsx', ['Label', 'Location', 'Near stage (optional)']],
+    ['components/CrewMeetingPoints.tsx', ['{crewFormCopy.meetingPoint.name}', '{crewFormCopy.meetingPoint.place}']],
     ['components/CrewRides.tsx', ['Driver', 'Open seats', 'Leaving from', 'Note', 'When']],
     ['components/CrewPolls.tsx', ['Question']],
   ])('%s labels its fields above the input', (file, labels) => {
     const src = read(file);
     for (const label of labels) expect(src).toMatch(new RegExp(`<Text style=\\{styles\\.(fieldLabel|splitLabel|optionsLabel)\\}>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</Text>`));
+  });
+
+  it('calls the meeting point fields Name and Place, with no stage field', () => {
+    expect(crewFormCopy.meetingPoint.name).toBe('Name');
+    expect(crewFormCopy.meetingPoint.place).toBe('Place');
+    expect(read('components/CrewMeetingPoints.tsx')).not.toContain('Near stage');
   });
 
   it('keeps hints as example placeholders only', () => {
