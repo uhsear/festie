@@ -406,7 +406,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
           <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
         </AppPressable>
       </View>
-      <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="Kind of poll">
+      <View style={styles.chipRow} accessibilityRole="radiogroup">
         {POLL_KINDS.filter((k) => k.id !== 'set' || canPickSet).map((k) => {
           const checked = shownKind === k.id;
           return (
