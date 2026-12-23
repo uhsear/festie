@@ -35,6 +35,13 @@ describe('set sheet design sweep round 4', () => {
     expect(sheet).toContain('<PressableScale');
   });
 
+  // A form sheet starts below the status bar; a cold link opens the same route as a full-screen card.
+  it('adds the status-bar inset only when the route opened as a card, on both platforms', () => {
+    expect(sheet).toContain('const canGoBack = useCanGoBack();');
+    expect(sheet).toContain('const [openedAsCard] = useState(!canGoBack);');
+    expect(sheet).toContain('const topInset = openedAsCard ? Math.max(t.spacing[3], insets.top) : t.spacing[3];');
+  });
+
   it('announces reminder warnings for VoiceOver', () => {
     expect(sheet).toContain('useAnnounceIos(deliveryMessage)');
     expect(sheet).toContain('useAnnounceIos(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null)');

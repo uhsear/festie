@@ -17,7 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCanGoBack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore } from '@festie/shared/stores';
 import {
   usePicks,
@@ -149,10 +149,13 @@ export default function SetDetailScreen() {
   // Bottom padding that clears the home indicator (F11 — this stack/modal
   // surface MUST include the inset per the useListBottomInset contract).
   const bottomPad = useListBottomInset();
-  // Headerless modal: anchor the top affordances to the status-bar inset so the
-  // drag handle / close / share clear the notch on Android and any full-screen
-  // presentation. Inside an iOS formSheet the sheet already sits below the status bar.
-  const topInset = Platform.OS === 'ios' ? t.spacing[3] : Math.max(t.spacing[3], insets.top);
+  // The form sheet sits below the status bar at both detents. With nothing under
+  // it (a cold link) the router shows this route as a full-screen card, which must
+  // clear the status bar itself. Keep the first value: a screen pushed on top flips it.
+  // The hook, because router.canGoBack() is still stale during the first render.
+  const canGoBack = useCanGoBack();
+  const [openedAsCard] = useState(!canGoBack);
+  const topInset = openedAsCard ? Math.max(t.spacing[3], insets.top) : t.spacing[3];
   const { setId, listen } = useLocalSearchParams<{ setId: string; listen?: string }>();
 
   // Safe dismiss: on a cold deep link there is no back stack, so router.back()
