@@ -106,7 +106,6 @@ function GridViewInner() {
     allDaySets,
     timedSets,
     timelessSets,
-    conflictIds,
     timeBounds,
   } = useTimelineFilters();
 
@@ -284,7 +283,6 @@ function GridViewInner() {
             stages={stages}
             getMyPick={getMyPick}
             getOtherPicks={getOtherPicks}
-            conflictIds={conflictIds}
             canPick={canPick}
             currentFestival={currentFestival}
             getStageColor={getStageColor}
@@ -464,7 +462,6 @@ function GridViewInner() {
               stages={stages}
               getMyPick={getMyPick}
               getOtherPicks={getOtherPicks}
-              conflictIds={conflictIds}
               canPick={canPick}
               currentFestival={currentFestival}
               getStageColor={getStageColor}

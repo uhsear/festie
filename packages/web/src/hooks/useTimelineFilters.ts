@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useFestivalStore } from '@festie/shared/stores';
-import { usePicks, useFestival } from '@festie/shared/hooks';
+import { useFestival } from '@festie/shared/hooks';
 import { Stage } from '@festie/shared/types';
-import { splitDaySets, timelineBounds, getConflictingSetIds } from '@festie/shared/utils';
+import { splitDaySets, timelineBounds } from '@festie/shared/utils';
 
 const SLOT_MINUTES = 15;
 
@@ -17,7 +17,6 @@ export function useTimelineFilters() {
   const stages = useFestivalStore((state) => state.stages);
   const selectedDay = useFestivalStore((state) => state.selectedDay);
   const activeStages = useFestivalStore((state) => state.activeStages);
-  const { getMyPick } = usePicks();
   const { getFilteredSets } = useFestival();
 
   // Ensure all stages are active if none selected
@@ -41,9 +40,6 @@ export function useTimelineFilters() {
     [allDaySets, stages, currentFestival?.b2bSeparator],
   );
 
-  // Conflict detection
-  const conflictIds = useMemo(() => getConflictingSetIds(allDaySets, getMyPick), [allDaySets, getMyPick]);
-
   // Calculate time bounds
   const timeBounds = useMemo((): TimeBounds | null => {
     const range = timelineBounds(timedSets, SLOT_MINUTES);
@@ -58,7 +54,6 @@ export function useTimelineFilters() {
     allDaySets,
     timedSets,
     timelessSets,
-    conflictIds,
     timeBounds,
   };
 }

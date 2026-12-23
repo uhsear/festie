@@ -151,7 +151,6 @@ const mockTimelineFilters = {
   allDaySets: [],
   timedSets: [],
   timelessSets: [],
-  conflictIds: new Set<string>(),
   timeBounds: null,
 };
 

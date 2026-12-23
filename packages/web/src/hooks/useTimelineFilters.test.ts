@@ -4,14 +4,12 @@ import { renderHook } from '@testing-library/react';
 import type { FestivalSet, Priority, Stage } from '@festie/shared/types';
 
 // --- Mocks ---------------------------------------------------------------
-// useTimelineFilters reads festival data via useFestivalStore selectors,
-// filtered sets via useFestival().getFilteredSets and the current user's picks
-// via usePicks().getMyPick. We mock ONLY those boundaries and let the real utils (timeToMinutes, getConflictingSetIds,
-// artistDisplayName) run, so the filtering/time-bounds logic is exercised
-// end-to-end against real implementations.
+// useTimelineFilters reads festival data via useFestivalStore selectors and
+// filtered sets via useFestival().getFilteredSets. We mock ONLY those boundaries
+// and let the real utils (splitDaySets, timelineBounds) run, so the
+// filtering/time-bounds logic is exercised end-to-end against real implementations.
 
 let storeState: Record<string, unknown>;
-const mockGetMyPick = vi.fn<(setId: string) => unknown>();
 
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (selector: (s: Record<string, unknown>) => unknown) => selector(storeState),
@@ -22,7 +20,6 @@ vi.mock('@festie/shared/stores', () => ({
 vi.mock('@festie/shared/hooks', async () => {
   const { filterScheduleSets } = await import('@festie/shared/utils');
   return {
-    usePicks: () => ({ getMyPick: mockGetMyPick }),
     useFestival: () => ({
       getFilteredSets: () => {
         const st = storeState as {
@@ -75,8 +72,6 @@ function setStore(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  mockGetMyPick.mockReturnValue(undefined);
   setStore();
 });
 
@@ -109,10 +104,6 @@ describe('useTimelineFilters — onlyMine filter', () => {
       onlyMine: true,
       sets: [makeSet({ id: 'picked-1' }), makeSet({ id: 'not-picked' }), makeSet({ id: 'picked-2' })],
     });
-    // getMyPick returns truthy only for picked sets.
-    mockGetMyPick.mockImplementation((setId: string) =>
-      setId === 'picked-1' || setId === 'picked-2' ? 'must' : undefined,
-    );
     storeState.picks = { 'picked-1': 'must', 'picked-2': 'must' };
 
     const { result } = renderHook(() => useTimelineFilters());
@@ -126,7 +117,6 @@ describe('useTimelineFilters — onlyMine filter', () => {
       onlyMine: false,
       sets: [makeSet({ id: 'a' }), makeSet({ id: 'b' })],
     });
-    mockGetMyPick.mockReturnValue(undefined);
 
     const { result } = renderHook(() => useTimelineFilters());
 
