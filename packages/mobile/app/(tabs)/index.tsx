@@ -948,7 +948,6 @@ export default function TimelineScreen() {
     <View style={styles.container} testID="schedule-screen">
       <ScreenHeader
         title={currentFestival.name}
-        icon="calendar-outline"
         right={headerActions}
         onTitlePress={() => setPickingFestival(true)}
         titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}

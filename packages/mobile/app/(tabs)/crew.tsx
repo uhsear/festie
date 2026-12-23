@@ -751,7 +751,6 @@ function CrewScreen() {
       <ScreenHeader
         title={crew.name}
         subtitle={headerSubtitle}
-        icon="people"
         onTitlePress={() => {
           setSwitcherMode('list');
           setSwitcherOpen(true);

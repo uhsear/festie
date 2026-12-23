@@ -137,7 +137,7 @@ function MapScreen() {
     const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
     return (
       <View testID="map-screen" style={styles.screen}>
-        <ScreenHeader title="Map" icon="map-outline" right={compassButton} />
+        <ScreenHeader title="Map" right={compassButton} />
         {loadState === 'error' ? (
           <LoadErrorState
             title={COPY.festivalLoad.errorTitle}
@@ -163,7 +163,6 @@ function MapScreen() {
       <ScreenHeader
         title="Map"
         subtitle={mapFestival.name}
-        icon="map-outline"
         right={
           <>
             <MapDownloadButton festivalId={mapFestival.id} />
