@@ -144,8 +144,9 @@ export function createReengagementQueue(deps: ReengagementQueueDeps) {
         // The notification_log per-user eventKey dedup is the real double-send
         // backstop, so removing the key early can't cause duplicate sends.
         removeOnComplete: true,
-        // Keep failed jobs briefly (for visibility/retry) but short, so a failed
-        // job's key doesn't block a re-trigger for long.
+        // Keep failed jobs for visibility. BullMQ applies this age only when another
+        // job in the queue fails, so a failed job can stay much longer; enqueue()
+        // removes it when the same event is triggered again.
         removeOnFail: { age: 600 },
       },
     });
@@ -198,6 +199,9 @@ export function createReengagementQueue(deps: ReengagementQueueDeps) {
    */
   async function enqueue(name: JobName, jobId: string, data: any, inline: () => Promise<any>) {
     try {
+      // A failed job keeps its id, so adding over it would report "queued" and run nothing.
+      const previous = await queue.getJob(jobId);
+      if (await previous?.isFailed()) await previous.remove();
       await queue.add(name, data, { jobId });
       log?.info?.('reengagement-queue: queued', { name, jobId });
       return { queued: true, jobId };
@@ -219,8 +223,8 @@ export function createReengagementQueue(deps: ReengagementQueueDeps) {
       enqueue('crew_reformed', `reform-${args?.newCrewId}`, args, () => executor.sendCrewReformed(args)),
     sendRatePrompt: (festivalId: string) =>
       enqueue('rate_prompt', 'rate-' + festivalId, { festivalId }, () => executor.sendRatePrompt(festivalId)),
-    // A fresh job id on every call: BullMQ keeps a failed job for 600 s, and queue.add with an existing id is a
-    // silent no-op, so a reused id could turn the admin's Retry into nothing. The claim in
+    // A fresh job id on every call: queue.add with the id of a job that still waits or runs is a silent no-op,
+    // so a reused id could turn the admin's Retry into nothing. The claim in
     // festival_time_releases and the per-user dedup on `eventKey` are what stop a double send.
     sendTimeRelease: (festivalId: string, eventKey: string) =>
       enqueue('set_times_out', `times-${festivalId}-${crypto.randomUUID()}`, { festivalId, eventKey }, () =>

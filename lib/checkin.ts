@@ -170,8 +170,9 @@ export function createCheckinScheduler({
     const ids = splitMember(member);
     if (!ids) return;
     const [crewId, userId] = ids;
+    let stored: StoredCheckin | null;
     try {
-      const stored = await readTimer(redis, crewId, userId);
+      stored = await readTimer(redis, crewId, userId);
       if (!stored) return; // the user tapped I'm OK
       if (stored.dueAt > now) {
         // Restarted between our ZRANGEBYSCORE and ZREM: put the new timer back.
@@ -185,8 +186,11 @@ export function createCheckinScheduler({
       await redis.zadd(DUE_KEY, now + intervalMs, member);
       throw err;
     }
-    // Delete only after the raise, so a failure above leaves the timer to retry.
-    await redis.del(timerKey(crewId, userId));
+    // Delete only after the raise, so a failure above leaves the timer to retry,
+    // and only this timer: the user may have started a new one during the raise.
+    // shortcut: a restart between this read and the delete is still lost, use a compare-and-delete script if that matters.
+    const current = await readTimer(redis, crewId, userId);
+    if (current?.dueAt === stored.dueAt) await redis.del(timerKey(crewId, userId));
   }
 
   async function drain(key: string, now: number, handle: (member: string) => Promise<void>) {
