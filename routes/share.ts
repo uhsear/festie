@@ -19,10 +19,12 @@ import sharp from 'sharp';
 import type { Request, Response } from 'express';
 import type { RouteDeps } from '../lib/types';
 
+import { PRIORITY_LABEL, PRIORITY_LABELS } from '../packages/shared/src/constants/config';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
+import type { Priority } from '../packages/shared/src/types/domain';
 import { brandCss, brandLinkHtml } from '../lib/brand-html.js';
-import { designCss, headSnippet } from '../lib/design-css.js';
+import { ctaOutlineCss, designCss, headSnippet } from '../lib/design-css.js';
 import { dayHeadingDate, setArtistName } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
 import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script.js';
@@ -189,16 +191,20 @@ export default function createShareRoutes(deps: RouteDeps) {
 
   const SCHEDULE_NOT_FOUND = 'This schedule may have been removed or the link is incorrect. If someone sent you this link, ask them for a new one.';
 
-  // The shared profile and its festival; profile is null when missing or not owned by a user.
+  // The shared profile, its festival, its owner and the name to show (not escaped); profile is null when
+  // missing or not owned by a user. The owner is looked up only when both the profile and the festival exist.
   async function loadShare(profileId: string) {
     const profile = await stores.profiles.getById(profileId);
-    if (!profile || !profile.userId) return { profile: null, festival: null };
-    return { profile, festival: await getFestivalById(profile.festivalId) };
+    if (!profile || !profile.userId) return { profile: null, festival: null, user: null, username: '' };
+    const festival = await getFestivalById(profile.festivalId);
+    if (!festival) return { profile, festival: null, user: null, username: '' };
+    const user = await getUserById(profile.userId);
+    return { profile, festival, user, username: user?.username || profile.name || 'Anonymous' };
   }
 
   // shareRef is the part after /s/: a share token, or `u/<username>` for the vanity page.
   async function renderProfileShare(req: Request, res: Response, profileId: string, shareRef: string) {
-    const { profile, festival } = await loadShare(profileId);
+    const { profile, festival, user, username } = await loadShare(profileId);
     if (!profile) {
       return sendShareError(res, 404, 'We cannot find that schedule', SCHEDULE_NOT_FOUND);
     }
@@ -206,12 +212,10 @@ export default function createShareRoutes(deps: RouteDeps) {
       return sendShareError(res, 404, 'We cannot find that festival', 'The festival for this schedule no longer exists.');
     }
 
-    const user = await getUserById(profile.userId);
     const picks = profile.picks || {};
     const origin = shareOrigin(req);
     const shareUrl = `${origin}/s/${shareRef.split('/').map(encodeURIComponent).join('/')}`;
     const ogUrl = `${shareUrl}/og.png`;
-    const username = user?.username || profile.name || 'Anonymous';
     const stats = buildPickStats(festival, picks);
     const compareUrl = `${origin}/friend-picks?from=${encodeURIComponent(shareRef)}`;
 
@@ -242,15 +246,14 @@ export default function createShareRoutes(deps: RouteDeps) {
   }
 
   async function sendShareOg(res: Response, profileId: string) {
-    const { profile, festival } = await loadShare(profileId);
+    const { profile, festival, username } = await loadShare(profileId);
     // Crawlers need no HTML error page.
     if (!profile || !festival) return res.status(404).end();
 
-    const user = await getUserById(profile.userId);
     const picks = profile.picks || {};
     const { totalPicks, mustCount } = buildPickStats(festival, picks);
     const svg = await buildShareOgSvg({
-      username: user?.username || profile.name || 'Anonymous',
+      username,
       festivalName: festival.name,
       location: festival.location || '',
       artists: pickOgArtists(festival, picks, festival.b2bSeparator || 'b2b'),
@@ -266,16 +269,13 @@ export default function createShareRoutes(deps: RouteDeps) {
   }
 
   async function sendProfileJson(res: Response, profileId: string) {
-    const { profile, festival } = await loadShare(profileId);
+    const { profile, festival, username } = await loadShare(profileId);
     if (!profile) {
       return sendError(res, 404, 'Schedule not found', ErrorCodes.NOT_FOUND);
     }
     if (!festival) {
       return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
     }
-
-    const user = await getUserById(profile.userId);
-    const username = user?.username || profile.name || 'Anonymous';
 
     res.setHeader('Cache-Control', 'private, no-cache');
     res.setHeader('X-Robots-Tag', 'noindex');
@@ -337,11 +337,7 @@ export default function createShareRoutes(deps: RouteDeps) {
 
 function shareDescription({ username, festivalName, mustCount, wantCount, maybeCount, totalPicks }: any) {
   if (totalPicks === 0) return `${username} has not picked any sets for ${festivalName} yet.`;
-  return `${mustCount} Must See, ${wantCount} Want to See, ${maybeCount} Maybe - ${plural(totalPicks, 'total pick')}`;
-}
-
-function priorityLabel(priority: any) {
-  return ({ must: 'Must See', 'want-to-see': 'Want to See', maybe: 'Maybe' } as any)[priority] || priority;
+  return `${mustCount} ${PRIORITY_LABELS.must}, ${wantCount} ${PRIORITY_LABELS['want-to-see']}, ${maybeCount} ${PRIORITY_LABELS.maybe} - ${plural(totalPicks, 'total pick')}`;
 }
 
 const PRIORITY_KEYS = { must: 'must', 'want-to-see': 'want', maybe: 'maybe' } as const;
@@ -384,7 +380,6 @@ h1.share-username { margin: 0 0 0.25rem; font-size: 2rem; line-height: 1.1; over
 .share-stage { color: var(--ds-text-secondary); }
 .share-priority { font-weight: 600; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.04em; }
 .share-cta { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; padding: 1.5rem 0; margin-top: 1rem; border-top: 1px solid var(--ds-border); text-align: center; }
-.share-cta .ds-cta-outline { background: transparent; color: var(--ds-text); border: 1px solid var(--ds-border); }
 .share-cta p { margin: 0; font-size: 0.875rem; color: var(--ds-text-secondary); }
 .share-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
 .share-empty { padding: 2.5rem 0; color: var(--ds-text-secondary); }
@@ -412,7 +407,7 @@ ${SHARE_STYLE}
     ${brandLinkHtml('horizontal', origin)}
     <h1>${escapeHtml(title)}</h1>
     <p class="error-msg">${escapeHtml(message)}</p>
-    <a class="ds-cta error-btn" href="${escapeHtml(origin)}">Open Festie</a>
+    <a class="ds-cta" href="${escapeHtml(origin)}">Open Festie</a>
   </main>
 </body>
 </html>`;
@@ -429,7 +424,7 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
             <div class="share-set-artist">${set.artist}</div>
             <div class="share-set-meta">
               <span class="share-stage">${set.stage}</span>
-              <span class="share-priority" style="color: ${priorityColor(set.priority)}">${priorityLabel(set.priority)}</span>
+              <span class="share-priority" style="color: ${priorityColor(set.priority)}">${PRIORITY_LABELS[set.priority as Priority] || set.priority}</span>
             </div>
           </div>
         `).join('')}
@@ -458,6 +453,7 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
   <meta name="twitter:image" content="${ogUrl}">
   <script type="application/ld+json">${jsonLd}</script>
   <style>${designCss}
+${ctaOutlineCss}
 ${brandCss}
 ${sharePriorityCss}
 ${SHARE_STYLE}
@@ -473,9 +469,9 @@ ${SHARE_STYLE}
       <div class="share-festival">${festivalName}</div>
       ${festivalLocation ? `<div class="share-location">${festivalLocation}</div>` : ''}
       ${totalPicks === 0 ? '' : `<div class="share-stats">
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('must')}"></span> ${mustCount} Must</span>
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('want-to-see')}"></span> ${wantCount} Want</span>
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('maybe')}"></span> ${maybeCount} Maybe</span>
+        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('must')}"></span> ${mustCount} ${PRIORITY_LABEL.must}</span>
+        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('want-to-see')}"></span> ${wantCount} ${PRIORITY_LABEL['want-to-see']}</span>
+        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('maybe')}"></span> ${maybeCount} ${PRIORITY_LABEL.maybe}</span>
       </div>`}
     </header>
 
@@ -485,10 +481,11 @@ ${SHARE_STYLE}
     }
 
     <div class="share-cta">
-      ${totalPicks === 0 ? '' : `<a class="ds-cta" href="${compareUrl}">Compare with my picks</a>
+      ${totalPicks === 0 ? `<p>New to Festie?</p>
+      <a class="ds-cta" href="${origin}/?ref=share-picks">Plan your own schedule</a>` : `<a class="ds-cta" href="${compareUrl}">Compare with my picks</a>
       <a class="ds-cta ds-cta-outline" href="${addUrl}">Add their picks to my plan</a>`}
       <p>Have the Festie app? <a class="share-link" href="${appUrl}">Open in the app</a></p>
-      <p><a class="share-link" href="${origin}/?ref=share-picks">New to Festie? Plan your own schedule</a></p>
+      ${totalPicks === 0 ? '' : `<p><a class="share-link" href="${origin}/?ref=share-picks">New to Festie? Plan your own schedule</a></p>`}
       ${reportUrl ? `<p><a class="share-link" href="${reportUrl}">Report this page</a></p>` : ''}
     </div>
   </main>

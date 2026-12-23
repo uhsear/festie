@@ -31,7 +31,6 @@ const STATIC_ASSET_PATH = /\.(?:txt|xml|json|map|js|css|png|jpe?g|gif|webp|svg|i
 export default function createPageRoutes(deps: RouteDeps) {
   const {
     express, config, rateLimit, log, stores, getFestivalById,
-    _sendError, _ErrorCodes,
   } = deps;
 
   const router = express.Router();

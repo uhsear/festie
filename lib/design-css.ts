@@ -107,6 +107,12 @@ export const ctaCss = `.ds-cta { display: inline-flex; align-items: center; just
 const lockupCss = `.ds-lockup { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ds-text); text-decoration: none; }
 .ds-lockup svg { width: 2rem; height: 2rem; }`;
 
+/**
+ * The demoted CTA, used as `class="ds-cta ds-cta-outline"`, with the 70% aqua border of the app's secondary button.
+ * Only pages that show one add it, after `designCss`. Without color-mix() the border falls back to the text colour.
+ */
+export const ctaOutlineCss = `.ds-cta-outline { background: transparent; color: var(--ds-text); border: 1px solid; border-color: color-mix(in srgb, var(--ds-accent) 70%, transparent); }`;
+
 /** Everything a server page needs inside one `<style>`: tokens, fonts, base rules, CTA and lockup. */
 export const designCss = [stageRootCss, daylightCss, chosenThemeCss, fontFaceCss, baseCss, ctaCss, lockupCss].join('\n');
 
