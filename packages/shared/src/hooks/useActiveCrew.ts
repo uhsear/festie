@@ -3,6 +3,8 @@ import { isApiClientError, mapErrorToUserMessage } from '../services/errors';
 import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useFestivalStore } from '../stores/festivalStore';
+import { useUIStore } from '../stores/uiStore';
+import { RECONNECT_RETRY_MS } from './useCrewSections';
 import type { Crew } from '../types';
 import {
   crewForFestival,
@@ -133,6 +135,15 @@ export function useActiveCrew(): {
     if (openId) fetchCrew(openId);
     else track(store.loadCrews());
   }, [track, fetchCrew]);
+
+  // Offline the load fails by design. Try once more after the connection returns, so the note does not
+  // stay until Try again. The wait lets the radio settle; a second failure keeps `failure`, so this cannot loop.
+  const offlineMode = useUIStore((s) => s.offlineMode);
+  useEffect(() => {
+    if (offlineMode || failure === null) return;
+    const id = setTimeout(retry, RECONNECT_RETRY_MS);
+    return () => clearTimeout(id);
+  }, [offlineMode, failure, retry]);
 
   return {
     status: crewScreenStatus({

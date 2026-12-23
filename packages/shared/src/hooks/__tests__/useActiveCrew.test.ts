@@ -6,6 +6,8 @@ import { useCrewStore } from '../../stores/crewStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
 import { useFestivalUIStore } from '../../stores/festivalUIStore';
+import { useUIStore } from '../../stores/uiStore';
+import { RECONNECT_RETRY_MS } from '../useCrewSections';
 import type { Crew } from '../../types';
 
 vi.mock('../../services/api', () => ({
@@ -59,6 +61,33 @@ describe('useActiveCrew', () => {
     await waitFor(() => expect(result.current.stale).toBe(true));
     expect(result.current.error).toBe("You're offline. Check your connection and try again.");
     expect(result.current.status).toBe('ready');
+  });
+
+  it('reloads a crew that failed offline once the connection returns, and stops after one more failure', async () => {
+    vi.useFakeTimers();
+    try {
+      useUIStore.setState({ offlineMode: true });
+      useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1') });
+      selectCrew.mockRejectedValue(new TypeError('Failed to fetch'));
+      const { result } = renderHook(() => useActiveCrew());
+      await act(() => vi.advanceTimersByTimeAsync(RECONNECT_RETRY_MS * 3));
+      expect(result.current.stale).toBe(true);
+      expect(selectCrew).toHaveBeenCalledTimes(1);
+
+      act(() => useUIStore.setState({ offlineMode: false }));
+      await act(() => vi.advanceTimersByTimeAsync(RECONNECT_RETRY_MS * 3));
+      expect(selectCrew).toHaveBeenCalledTimes(2);
+      expect(result.current.stale).toBe(true);
+
+      act(() => useUIStore.setState({ offlineMode: true }));
+      selectCrew.mockResolvedValue(undefined);
+      act(() => useUIStore.setState({ offlineMode: false }));
+      await act(() => vi.advanceTimersByTimeAsync(RECONNECT_RETRY_MS));
+      expect(result.current.stale).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      useUIStore.setState({ offlineMode: false });
+    }
   });
 
   it('hides a raw exception message behind the generic words', async () => {
