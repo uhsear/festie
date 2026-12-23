@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useAuthStore } from '@festie/shared';
 import { ApiClientError } from '@festie/shared/services/api';
+import type { User } from '@festie/shared/types';
 import type { ManageOrganization } from '@festie/shared/services/organizer';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import AdminFestivals from './AdminFestivals';
@@ -180,6 +182,28 @@ describe('AdminFestivals in organizer mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Restore my edits' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     expect(screen.getByTestId('form-mode')).toHaveTextContent('name=Typed name');
+  });
+
+  it('offers kept edits only to the account that made them', async () => {
+    const signIn = (id: string) => useAuthStore.setState({ user: { id, username: id } as User });
+    mockPut.mockRejectedValueOnce(new ApiClientError('changed', 409, 'FESTIVAL_CHANGED'));
+    signIn('user-a');
+    const first = render([org()]);
+    await userEvent.click(await screen.findByRole('button', { name: 'fill form' }));
+    await userEvent.click(screen.getByRole('button', { name: 'save form' }));
+    await screen.findByRole('button', { name: 'Reload' });
+    first.unmount();
+
+    signIn('user-b');
+    const second = render([org()]);
+    await waitFor(() => expect(screen.getByTestId('form-mode')).toHaveTextContent('name=Fest'));
+    expect(screen.queryByRole('button', { name: 'Restore my edits' })).not.toBeInTheDocument();
+    second.unmount();
+
+    signIn('user-a');
+    render([org()]);
+    expect(await screen.findByRole('button', { name: 'Restore my edits' })).toBeInTheDocument();
+    useAuthStore.setState({ user: null });
   });
 
   it('tells an editor that an owner must confirm a removal, and keeps the edits', async () => {

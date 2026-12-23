@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { test, expect, FIXTURE_NOW, joinFestivalViaApi, registerViaApi, signIn } from './fixtures.js';
+import { test, expect, DEFAULT_PASSWORD, FIXTURE_NOW, joinFestivalViaApi, registerViaApi, signIn } from './fixtures.js';
 
 const viewports = [
   { name: 'iphone-se', width: 320, height: 568 },
@@ -267,7 +267,7 @@ test.describe('responsive design, touch at 390 by 844', () => {
   test('the first pick on /picks starts in the top 360px at 390px', async ({ app, page }) => {
     await createJoinedUser(page, app);
     await gotoSchedule(page, app);
-    // A new account sees the dismissible "Confirm your email" banner (#789), which pushes the page down about 97px.
+    // A new account sees the dismissible "Confirm your email" banner (#789), which pushes the page down about 63px.
     const banner = page.getByTestId('verify-email-banner');
     const send = await banner.getByRole('button', { name: 'Send link' }).boundingBox();
     const dismiss = await banner.getByRole('button', { name: 'Dismiss' }).boundingBox();
@@ -287,5 +287,23 @@ test.describe('responsive design, touch at 390 by 844', () => {
     expect(box).toBeTruthy();
     // The view tabs wrap to a second row so no label hides behind the filter button (#609); the first row now starts at 339.
     expect(box!.y).toBeLessThan(360);
+  });
+});
+
+test.describe('email reminder on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('takes two lines of text at most and keeps 44px buttons', async ({ app, page }) => {
+    // A short address: a long one wraps to a third line, which is fine.
+    const username = `b${Date.now() % 1_000_000}`;
+    await registerViaApi(page.context(), app, username);
+    await signIn(page, app, username);
+    const banner = page.getByTestId('verify-email-banner');
+    await expect(banner).toBeVisible();
+    // 44px button row, 4px padding above and below, 1px border.
+    expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(54);
+    for (const name of ['Send link', 'Dismiss']) {
+      expect((await banner.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
   });
 });

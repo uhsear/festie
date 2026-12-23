@@ -201,6 +201,21 @@ describe('CaughtPage', () => {
     expect(add.parentElement!.className).toContain('justify-center');
   });
 
+  it('widens into day panes only when there are several days', async () => {
+    renderPage();
+    const day = (await screen.findByRole('heading', { level: 2, name: 'Friday' })).closest('section')!;
+    expect(day.parentElement).toHaveClass('page-panes');
+    expect(day.parentElement!.parentElement).toHaveClass('max-w-[560px]', 'lg:max-w-6xl');
+  });
+
+  it('keeps a one-day festival at the narrow width', async () => {
+    mocks.wrap = { festival, planned: [planned({})] };
+    renderPage();
+    const day = (await screen.findByRole('heading', { level: 2, name: 'Friday' })).closest('section')!;
+    expect(day.parentElement).not.toHaveClass('page-panes');
+    expect(day.parentElement!.parentElement).not.toHaveClass('lg:max-w-6xl');
+  });
+
   it('keeps the add button a quiet chip when the list has rows', async () => {
     renderPage();
     const add = await screen.findByRole('button', { name: 'Add a set I caught' });

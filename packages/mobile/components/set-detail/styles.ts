@@ -31,6 +31,9 @@ export const useStyles = makeStyles((t) => ({
   // Fixed header above the scroll body: stage, status and the two buttons, then the time.
   // Side padding matches the scroll content so the pill lines up with the name.
   headerBar: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     paddingHorizontal: t.spacing[5],
     paddingBottom: t.spacing[2],
     gap: t.spacing[1],
@@ -69,6 +72,9 @@ export const useStyles = makeStyles((t) => ({
     zIndex: 10,
   },
   content: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     padding: t.spacing[5],
     paddingTop: t.spacing[2],
     // paddingBottom is applied at the call site via useListBottomInset (F11) so
@@ -80,6 +86,10 @@ export const useStyles = makeStyles((t) => ({
   },
   pickGroup: {
     gap: t.spacing[3],
+  },
+  // One moving block, so it repeats the gap of `content`.
+  belowPick: {
+    gap: t.spacing[6],
   },
   artistRow: {
     flexDirection: 'row',
@@ -118,10 +128,7 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('body', undefined, { tabular: true }),
     color: t.colors.text.primary,
   },
-  timeCovered: {
-    opacity: 0,
-  },
-  // Artist and time on one line over the hidden date line: a long name shortens, the time never does.
+  // Artist and time on one line over the date line: a long name shortens, the time never does.
   scrolledLine: {
     position: 'absolute',
     top: 0,

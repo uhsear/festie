@@ -283,10 +283,10 @@ export const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[6],
   },
-  // Cold-start skeleton under the tab bar, in the order of Find (the default tab).
+  // Cold-start skeleton in the order of Find (the default tab), with the top space of tabScroll.
   skeletonList: {
     gap: t.spacing[3],
-    marginTop: t.spacing[3],
+    marginTop: t.spacing[1],
   },
   // Padding, not margin: the Plan tab scrolls to this row's layout.y, which a top margin would move.
   sectionLabelRow: {

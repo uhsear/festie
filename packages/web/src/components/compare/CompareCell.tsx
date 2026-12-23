@@ -29,7 +29,7 @@ export default memo(function CompareCell({ priority, onAdd, label }: CompareCell
     }
   }, [priority]);
   return (
-    <td className="border-t border-border py-3 px-2 text-center align-middle">
+    <td className="border-t border-border py-3 lg:py-1 px-2 text-center align-middle">
       {priority ? (
         <span
           ref={pillRef}

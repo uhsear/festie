@@ -33,7 +33,9 @@ describe('PhaseHomeActions', () => {
   it('puts a trailing chip in the same row as the shortcuts, before the dismiss button', () => {
     const actions = [{ key: 'crew', kind: 'link', label: 'Invite your crew', a11y: 'Open crew' }] as const;
     render(<PhaseHomeActions actions={[...actions]} onDismiss={() => {}} trailing={<button type="button">Download for offline</button>} />);
-    const row = screen.getByRole('button', { name: 'Open crew' }).parentElement!;
+    const row = screen.getByRole('region', { name: 'Next steps' });
+    // The close button sits beside the scrolling row, so a narrow screen never scrolls it away.
+    expect(screen.getByRole('group', { name: 'Shortcuts' })).not.toContainElement(screen.getByRole('button', { name: 'Hide these shortcuts' }));
     const buttons = [...row.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label'));
     expect(buttons).toEqual(['Invite your crew', 'Download for offline', 'Hide these shortcuts']);
   });

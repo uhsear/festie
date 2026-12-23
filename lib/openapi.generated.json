@@ -6334,7 +6334,7 @@
             "description": "{ id, published }"
           },
           "404": {
-            "description": "This festival is not in Archived."
+            "description": "This festival is not in Deleted."
           }
         }
       }
@@ -6424,7 +6424,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Bulk archive festivals",
+        "summary": "Soft-delete festivals in bulk; the path name is older than the archive feature",
         "security": [
           {
             "bearerAuth": []

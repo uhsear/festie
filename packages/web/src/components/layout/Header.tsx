@@ -63,12 +63,15 @@ export default function Header() {
         'bg-[var(--color-bg-chrome)] backdrop-saturate-[180%] backdrop-blur-[var(--glass-blur-strong)]',
         'border-b border-border',
         'shadow-[0_1px_0_var(--color-overlay-1),0_4px_16px_var(--color-shade-7)]',
-        'z-dropdown',
+        // Above the page: the SOS hold hint opens below the header from lg.
+        'z-(--z-dropdown)',
         /* safe-area + responsive padding */
         '[padding:14px_24px]',
         '[padding-top:max(14px,env(safe-area-inset-top))]',
         '[padding-left:max(24px,env(safe-area-inset-left))]',
         '[padding-right:max(24px,env(safe-area-inset-right))]',
+        /* desktop: the right section is 56px tall for SOS, so 11px keeps the signed-in bar at 79px */
+        'lg:[padding-top:max(11px,env(safe-area-inset-top))] lg:[padding-bottom:11px]',
         /* mobile: tighter padding + gap */
         'max-md:![padding:8px_12px] max-md:![padding-top:max(8px,env(safe-area-inset-top))]',
         'max-md:min-h-0 max-md:gap-4',
@@ -97,9 +100,9 @@ export default function Header() {
                     className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)]"
                     aria-hidden="true"
                   />
-                  <span className="type-caption text-accent-amber max-[480px]:sr-only">{SOCKET_DOWN_COPY}</span>
-                  {/* Short visible label at phone widths, so the cue is not colour alone. */}
-                  <span className="type-caption text-accent-amber min-[481px]:hidden" aria-hidden="true">Live paused</span>
+                  <span className="type-caption text-accent-amber max-[480px]:sr-only lg:max-[1365px]:sr-only">{SOCKET_DOWN_COPY}</span>
+                  {/* Short visible label at phone widths, and from lg to 1365px beside the tabs, so the cue is not colour alone. */}
+                  <span className="type-caption text-accent-amber min-[481px]:hidden lg:max-[1365px]:inline whitespace-nowrap" aria-hidden="true">Live paused</span>
                 </>
               )}
             </span>
@@ -123,6 +126,7 @@ export default function Header() {
               variant="utility"
               type="button"
               aria-label="Install App for Festie"
+              title="Install App for Festie"
               data-testid="install-app-btn"
               icon={
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -136,14 +140,15 @@ export default function Header() {
                 if (outcome) postInstallEvent(outcome);
               }}
             >
-              {' Install App'}
+              {/* Icon only from lg to xl, where the tabs and SOS share the row. */}
+              <span className="lg:max-xl:hidden">Install App</span>
             </Button>
             )}
           </div>
         </div>
 
         {/* Primary nav tabs — desktop only (lg+). Tablet and mobile use the
-            bottom nav (BottomNav is `max-lg:block`), so the handoff is a clean
+            bottom nav (BottomNav is `max-lg:flex`), so the handoff is a clean
             single switch at the lg breakpoint: no double-nav, no gap. */}
         <nav aria-label="Main navigation" className="max-lg:hidden">
           <div className="hidden lg:flex gap-1 ml-6">
@@ -157,7 +162,7 @@ export default function Header() {
                   aria-current={active ? 'page' : undefined}
                   aria-label={badged ? crewTabName(tab.label, crewBadge.label) : undefined}
                   className={cn(
-                    'relative inline-flex items-center min-h-11 px-4 py-2 no-underline bg-transparent text-text-secondary text-[length:var(--font-size-14)] font-semibold rounded-sm',
+                    'relative inline-flex items-center min-h-11 px-4 max-xl:px-3 py-2 no-underline bg-transparent text-text-secondary text-[length:var(--font-size-14)] font-semibold rounded-sm',
                     'transition-colors duration-(--duration-slow) ease-(--ease-standard) tracking-[0.3px]',
                     'hover:text-text-primary',
                     'border border-transparent',
@@ -182,11 +187,14 @@ export default function Header() {
         </nav>
       </div>
 
-      {/* Right section: festival mode + admin badge + profile badge */}
+      {/* Right section: festival mode + admin badge + profile badge + SOS. It never shrinks, so SOS stays on screen. */}
       <div
         className={cn(
-          'flex items-center gap-5',
-          'max-md:!gap-1.5 max-md:shrink-0 max-md:ml-auto',
+          'flex items-center gap-5 shrink-0',
+          // The same height with and without SOS, so the bar never jumps when a crew opens or an SOS goes live. Guests have no SOS.
+          user ? 'lg:min-h-14' : 'lg:min-h-[50px]',
+          'lg:max-xl:gap-3',
+          'max-md:!gap-1.5 max-md:ml-auto',
           'max-[380px]:gap-3',
           /* hide ghost sm buttons on extra-small phones */
           'max-[380px]:[&_.btn-ghost.btn-sm]:hidden',
@@ -239,6 +247,8 @@ export default function Header() {
             {COPY.auth.signIn}
           </Link>
         )}
+        {/* SosDock puts the SOS button here from lg. */}
+        <div id="sos-slot-top" className="max-lg:hidden empty:hidden" />
       </div>
     </header>
   );

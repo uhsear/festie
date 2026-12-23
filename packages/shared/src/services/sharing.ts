@@ -29,8 +29,20 @@ export async function fetchCalendarLinks(festivalId: string) {
   return buildCalendarLinks(data.url);
 }
 
+let sharingStatusThisTick: Promise<SharingStatus> | null = null;
+
+/**
+ * Calls in the same tick share one request: two phone cards load together. The promise is dropped
+ * after the tick, not when it settles, so a reload after a change never gets the answer from before it.
+ */
 export function fetchSharingStatus(): Promise<SharingStatus> {
-  return api.get<SharingStatus>('/account/sharing');
+  if (!sharingStatusThisTick) {
+    sharingStatusThisTick = api.get<SharingStatus>('/account/sharing');
+    queueMicrotask(() => {
+      sharingStatusThisTick = null;
+    });
+  }
+  return sharingStatusThisTick;
 }
 
 /** Stop every picks link and calendar feed the user has sent. */

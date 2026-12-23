@@ -148,7 +148,7 @@ export default function SheetShell({
       </Animated.View>
       {/* The slide stays on this outer view; the drag moves SheetPanel, so the two transforms never fight. */}
       <Animated.View
-        style={{ maxHeight }}
+        style={{ maxHeight, width: '100%', maxWidth: 520, alignSelf: 'center' }}
         entering={reduceMotion ? undefined : SlideInDown.duration(durationSpatial.med)}
         exiting={reduceMotion ? undefined : SlideOutDown.duration(durationSpatial.med)}
         accessibilityViewIsModal

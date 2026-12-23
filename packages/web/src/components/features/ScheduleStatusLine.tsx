@@ -20,11 +20,21 @@ const ICON: Record<SaveStatusKind, React.ComponentType<{ className?: string; 'ar
 /**
  * One status line for the Lineup and Picks header: schedule freshness ("Updated 4m ago",
  * plus "Offline-ready" when offline) and the save state (Saving, Saved, Syncing, Offline, Not saved).
- * It keeps a fixed height, so nothing below shifts when "Saved" appears or clears.
+ * It keeps a fixed height. Where it shares a flex line, its width must hold too, or "Saved" wraps a
+ * neighbour and the page moves: `compact` shows quiet states as an icon whose width the caller can reserve.
  * The dot carries the signal state by shape (glow while live, none once stale or offline); a stale or
  * offline age reads as a bold numeral. Amber for offline, danger red for failed saves.
  */
-export default function ScheduleStatusLine({ showFreshness, className }: { showFreshness: boolean; className?: string }) {
+export default function ScheduleStatusLine({
+  showFreshness,
+  compact,
+  className,
+}: {
+  showFreshness: boolean;
+  /** Below md, shows a saved or saving state as its icon alone; failed and offline keep their words. */
+  compact?: boolean;
+  className?: string;
+}) {
   const status = useSaveStatus();
   const offlineMode = useUIStore((s) => s.offlineMode);
   const cachedAt = useFestivalDataStore((s) => s._festivalCachedAt);
@@ -40,6 +50,7 @@ export default function ScheduleStatusLine({ showFreshness, className }: { showF
   const showAge = cachedAt != null && (signal === 'stale' || signal === 'offline');
   const Icon = status ? ICON[status.kind] : null;
   const spins = status?.kind === 'saving' || status?.kind === 'syncing';
+  const quiet = spins || status?.kind === 'saved';
 
   return (
     <span
@@ -80,7 +91,7 @@ export default function ScheduleStatusLine({ showFreshness, className }: { showF
             )}
           >
             <Icon className={cn('w-4 h-4', spins && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
-            {status.label}
+            <span className={cn(compact && quiet && 'max-md:sr-only')}>{status.label}</span>
           </span>
         )}
       </span>

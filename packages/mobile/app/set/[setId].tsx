@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
-  ScrollView,
   Linking,
   Alert,
   Share,
@@ -14,6 +13,17 @@ import {
   AppState,
   Platform,
 } from 'react-native';
+import Animated, {
+  FadeIn,
+  LayoutAnimationConfig,
+  LinearTransition,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,6 +76,7 @@ import {
   type SetLinkFailure,
   type ReminderPermission,
 } from '@festie/shared/utils';
+import { duration as motionDuration } from '@festie/shared/tokens';
 import type { Priority } from '@festie/shared/types';
 import { useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { setReturnTo } from '../../lib/returnTo';
@@ -79,6 +90,8 @@ import { ensureStageTextContrast } from '../../lib/stageTextContrast';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useNow } from '../../hooks/useNow';
+import { PickPressable, usePickPop, useRepeatPress, useShownPick } from '../../hooks/usePickPop';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import Button from '../../components/Button';
 import TextField from '../../components/TextField';
 import SpotifyAttribution from '../../components/SpotifyAttribution';
@@ -97,7 +110,6 @@ import SetContextSection from '../../components/SetContextSection';
 import SetReportSheet from '../../components/SetReportSheet';
 import Avatar from '../../components/Avatar';
 import AppPressable from '../../components/AppPressable';
-import PressableScale from '../../components/PressableScale';
 import { undoNotifier } from '../../lib/undoNotifier';
 import { compassHref, stageMapHref } from '../../lib/dayOfRoutes';
 import { PICK_FONT_SCALE, useStyles } from '../../components/set-detail/styles';
@@ -130,6 +142,40 @@ async function askNotificationPermission(artist: string): Promise<void> {
 }
 
 const WHO_COLLAPSED_ROWS = 5;
+
+/** The artist name fades into the header over the last points before its row is off screen. */
+const HEADER_FADE_PT = 12;
+
+interface SheetPickButtonProps {
+  value: Priority;
+  active: boolean;
+  isRepeat: (priority: Priority) => boolean;
+  onPick: (priority: Priority | null) => void;
+  accessibilityLabel: string;
+  children: ReactNode;
+}
+
+/** One Must, Want or Maybe button under "Your pick". It never waits for the network. */
+function SheetPickButton({ value, active, isRepeat, onPick, accessibilityLabel, children }: SheetPickButtonProps) {
+  const styles = useStyles();
+  const { play, style, press } = usePickPop(value, active);
+  return (
+    <PickPressable
+      {...press}
+      style={[styles.priorityButton, style]}
+      onPress={() => {
+        if (isRepeat(value)) return;
+        play(!active);
+        onPick(active ? null : value);
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={accessibilityLabel}
+    >
+      {children}
+    </PickPressable>
+  );
+}
 
 /**
  * Non-color priority signal for the "Who's going" rows (F27). The dot already
@@ -391,9 +437,32 @@ export default function SetDetailScreen() {
   const [spotifyOpen, setSpotifyOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const reduceMotion = useReduceMotion();
   // The artist row is the first thing in the scroll body, so past its own height the name is off screen.
-  const artistRowHeight = useRef(0);
+  const artistRowHeight = useSharedValue(0);
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  // 0 while the name is on screen, 1 once it has scrolled away.
+  const nameInHeader = useDerivedValue(() =>
+    artistRowHeight.value === 0
+      ? 0
+      : Math.min(1, Math.max(0, (scrollY.value - artistRowHeight.value) / HEADER_FADE_PT + 1)),
+  );
+  const dateLineStyle = useAnimatedStyle(() => ({ opacity: 1 - nameInHeader.value }));
+  const artistLineStyle = useAnimatedStyle(() => ({
+    opacity: nameInHeader.value,
+    transform: [{ translateY: reduceMotion ? 0 : 6 * (1 - nameInHeader.value) }],
+  }));
+  // Only the spoken label needs React, so it hears of each crossing once.
   const [nameScrolledOff, setNameScrolledOff] = useState(false);
+  useAnimatedReaction(
+    () => nameInHeader.value === 1,
+    (off, before) => {
+      if (before !== null && off !== before) scheduleOnRN(setNameScrolledOff, off);
+    },
+  );
   const [showAllWho, setShowAllWho] = useState(false);
   // Opened from a card's Listen button: open the player once it is ready.
   const listenHandled = useRef(false);
@@ -406,28 +475,30 @@ export default function SetDetailScreen() {
 
   // ---- Actions. ------------------------------------------------------------
   const clearPick = usePickClear(undoNotifier);
-  const [priorityBusy, setPriorityBusy] = useState(false);
+  const isRepeatPick = useRepeatPress();
+  const { shownPick, showUntilSaved } = useShownPick(myPick);
+  // No lock while a save runs: the store keeps the newest pick when saves overlap.
   const handlePriority = useCallback(
     (priority: Priority | null) => {
-      if (!set || !currentFestival || readOnly || priorityBusy) return;
+      if (!set || !currentFestival || readOnly) return;
       // F34: selection haptic, matching SetCardMobile's priority toggle and the
       // reminder chips below — the same gesture class should always buzz.
       haptics.select();
-      if (priority === null) {
+      // clearPick skips a pick that is not stored yet, so taking back a first pick mid-join is a save of null.
+      if (priority === null && myPick) {
         clearPick(set.id, artistDisplayName(set, b2bSeparator));
         return;
       }
-      setPriorityBusy(true);
-      savePick(currentFestival.id, set.id, priority)
-        .catch((err) => {
-          haptics.warning();
-          useUIStore
-            .getState()
-            .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
-        })
-        .finally(() => setPriorityBusy(false));
+      const save = savePick(currentFestival.id, set.id, priority);
+      showUntilSaved(priority, save);
+      save.catch((err) => {
+        haptics.warning();
+        useUIStore
+          .getState()
+          .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
+      });
     },
-    [set, currentFestival, readOnly, priorityBusy, savePick, haptics, clearPick, b2bSeparator],
+    [set, currentFestival, readOnly, myPick, savePick, showUntilSaved, haptics, clearPick, b2bSeparator],
   );
 
   // A failed reminder save also shows inline, beside the chip that failed.
@@ -623,20 +694,18 @@ export default function SetDetailScreen() {
         </View>
         {/* Its own line: beside the buttons a time would break in the middle. */}
         <View accessible accessibilityLabel={nameScrolledOff ? `${artistName}, ${whenLine}` : whenLine}>
-          {/* Stays laid out under the artist line, so the header keeps its height and the content never jumps. */}
-          <Text style={[styles.time, nameScrolledOff && styles.timeCovered]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {/* Both lines stay laid out, one over the other, so the header keeps its height and the content never jumps. */}
+          <Animated.Text style={[styles.time, dateLineStyle]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {whenLine.replace(timeRange, unbrokenRange)}
-          </Text>
-          {nameScrolledOff ? (
-            <View style={styles.scrolledLine}>
-              <Text style={[styles.time, styles.scrolledArtist]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {artistName}
-              </Text>
-              <Text style={styles.time} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {`\u00A0·\u00A0${unbrokenRange}\u00A0`}
-              </Text>
-            </View>
-          ) : null}
+          </Animated.Text>
+          <Animated.View style={[styles.scrolledLine, artistLineStyle]}>
+            <Text style={[styles.time, styles.scrolledArtist]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {artistName}
+            </Text>
+            <Text style={styles.time} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {`\u00A0·\u00A0${unbrokenRange}\u00A0`}
+            </Text>
+          </Animated.View>
         </View>
         {move ? (
           <Text style={styles.moved} accessibilityLabel={move.a11y} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -652,21 +721,21 @@ export default function SetDetailScreen() {
           automaticallyAdjustKeyboardInsets (iOS) + the Android window-resize
           default cover the keyboard without it; interactive dismiss keeps the
           active input visible while typing. */}
-      <ScrollView
+      <Animated.ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={(e) => setNameScrolledOff(e.nativeEvent.contentOffset.y > artistRowHeight.current)}
+        onScroll={onScroll}
       >
         <View style={styles.intro}>
           {/* Artist header: small avatar beside the name keeps the pick buttons in the half-height detent. */}
           <View
             style={styles.artistRow}
             onLayout={(e) => {
-              artistRowHeight.current = e.nativeEvent.layout.height;
+              artistRowHeight.value = e.nativeEvent.layout.height;
             }}
           >
             {artistPhoto && !largeText ? (
@@ -710,7 +779,7 @@ export default function SetDetailScreen() {
                 </Text>
                 <View style={styles.priorityRow}>
                   {PRIORITY_BUTTONS.map((option) => {
-                    const active = myPick === option.value;
+                    const active = shownPick === option.value;
                     const accent = priorityColor(t, option.value);
                     if (readOnly) {
                       return active ? (
@@ -723,21 +792,14 @@ export default function SetDetailScreen() {
                     const pending = pickSync?.state === 'saving' || pickSync?.state === 'queued';
                     const isMust = option.value === 'must';
                     // Filled coral is reserved for SOS: an active must pick is a coral outline with a filled coral glyph.
-                    const activeStyle = active
-                      ? isMust
-                        ? { borderColor: accent }
-                        : { backgroundColor: accent, borderColor: accent }
-                      : null;
                     const activeInk = isMust ? t.colors.text.primary : t.colors.text.onLightAccent;
-                    const disabled = priorityBusy;
                     return (
-                      <PressableScale
+                      <SheetPickButton
                         key={option.value}
-                        style={[styles.priorityButton, activeStyle, disabled && !active && styles.controlLocked]}
-                        onPress={() => handlePriority(active ? null : option.value)}
-                        disabled={disabled}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active, disabled, busy: priorityBusy && !active }}
+                        value={option.value}
+                        active={active}
+                        isRepeat={isRepeatPick}
+                        onPick={handlePriority}
                         accessibilityLabel={
                           active && pending
                             ? `${option.label}, ${pickSync?.state === 'queued' ? 'waiting to sync' : 'saving'}`
@@ -745,38 +807,30 @@ export default function SetDetailScreen() {
                         }
                       >
                         <Ionicons
-                          name={option.icon}
+                          name={active && pickSync?.state === 'queued' ? 'time-outline' : option.icon}
                           size={t.iconSize.sm}
                           color={active ? (isMust ? accent : t.colors.text.onLightAccent) : t.colors.text.muted}
                         />
-                        {active && pending ? (
-                          <Ionicons name="time-outline" size={t.iconSize.compact} color={activeInk} />
-                        ) : null}
                         <Text
-                          style={[
-                            styles.priorityText,
-                            active && { color: activeInk },
-                            disabled && !active && styles.controlLockedText,
-                          ]}
+                          style={[styles.priorityText, active && { color: activeInk }]}
                           maxFontSizeMultiplier={PICK_FONT_SCALE}
                           numberOfLines={1}
                           textBreakStrategy="simple"
                         >
                           {option.short + ' '}
                         </Text>
-                      </PressableScale>
+                      </SheetPickButton>
                     );
                   })}
                 </View>
-                {myPick && !readOnly ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    label="Remove pick"
-                    disabled={priorityBusy}
-                    onPress={() => handlePriority(null)}
-                  />
-                ) : null}
+                {/* Fades in after a pick, but not while a sheet that already has one opens. */}
+                <LayoutAnimationConfig skipEntering>
+                  {myPick && !readOnly ? (
+                    <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)}>
+                      <Button variant="ghost" size="sm" label="Remove pick" onPress={() => handlePriority(null)} />
+                    </Animated.View>
+                  ) : null}
+                </LayoutAnimationConfig>
                 {!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (
                   <View style={styles.statusRow} accessibilityLiveRegion="polite">
                     <Text style={retryingPick ? styles.statusWarn : styles.statusFailed}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
@@ -814,6 +868,8 @@ export default function SetDetailScreen() {
             ) : null}
           </View>
         ) : null}
+        {/* All that follows the pick glides when "Remove pick" or a clash card appears. Not re-indented: it is most of the sheet. */}
+        <Animated.View style={styles.belowPick} layout={reduceMotion ? undefined : LinearTransition.duration(motionDuration.med)}>
         {!ended ? ratingBlock : null}
 
         {coord ? (
@@ -1207,6 +1263,7 @@ export default function SetDetailScreen() {
             onPress={() => setReportOpen(true)}
           />
         ) : null}
+        </Animated.View>
         {reportOpen && currentFestival ? (
           <SetReportSheet
             visible
@@ -1216,7 +1273,7 @@ export default function SetDetailScreen() {
             onClose={() => setReportOpen(false)}
           />
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

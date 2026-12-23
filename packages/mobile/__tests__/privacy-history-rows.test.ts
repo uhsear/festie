@@ -16,7 +16,8 @@ describe('festival history says each fact once', () => {
   });
 
   it('the timeline row reads its facts to a screen reader, which the tiles no longer do for one festival', () => {
-    expect(src).toContain("wrap. ${facts.filter(Boolean).join(', ')}`}");
+    expect(src).toContain('const facts = historyFacts(f);');
+    expect(src).toContain("wrap. ${facts.join(', ')}`}");
   });
 
   it('the stat tiles need more than one festival', () => {

@@ -42,6 +42,13 @@ describe('CrewSkeleton', () => {
     expect(screen.queryByTestId('crew-selector-skeleton')).not.toBeInTheDocument();
   });
 
+  it('takes the width and the two panes of the loaded page', () => {
+    const { container } = render(<CrewSkeleton />);
+    expect(screen.getByRole('status')).toHaveClass('max-w-[600px]', 'lg:max-w-6xl');
+    expect(container.querySelector('.page-panes')!.children).toHaveLength(2);
+    expect(screen.getByTestId('crew-second-pane')).toHaveClass('max-lg:hidden');
+  });
+
   it('draws the tab row before the home-base card', () => {
     const { container } = render(<CrewSkeleton />);
     const tab = screen.getAllByTestId('crew-tab-chip')[0]!;

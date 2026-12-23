@@ -38,7 +38,7 @@ const SORT_BUTTON =
   'min-h-11 px-3 rounded-full border text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
 // A row of the grid is about this tall, so the placeholder fills the screen the way the grid will.
-const SKELETON_ROW_HEIGHT = 'h-[8.5rem]';
+const SKELETON_ROW_HEIGHT = 'h-[8.5rem] lg:h-14';
 
 /** The page's frame while the crew or its picks load: the real page replaces it without moving anything below. */
 function CompareSkeleton({ label }: { label: string }) {
@@ -55,8 +55,8 @@ function CompareSkeleton({ label }: { label: string }) {
           <div className="skeleton-shimmer h-11 w-32 rounded-full" />
         </div>
         <div className="mt-2">
-          {[0, 1, 2, 3].map((row) => (
-            <div key={row} className={cn('skeleton-shimmer mb-px rounded', SKELETON_ROW_HEIGHT)} />
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
+            <div key={row} className={cn('skeleton-shimmer mb-px rounded', SKELETON_ROW_HEIGHT, row > 3 && 'hidden lg:block')} />
           ))}
         </div>
       </div>
@@ -222,13 +222,16 @@ function CompareViewInner() {
       </header>
 
       <div className="max-w-6xl mx-auto mt-2">
-        <CrewSuggestionStrip title="Your crew is seeing, you're missing" />
-        <CompareSummary
-          columns={columns}
-          freeTogether={freeTogether}
-          together={together}
-          timeZone={timeZone}
-        />
+        {/* auto-fit gives the summary the full width when the strip has nothing to show. */}
+        <div className="lg:grid lg:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] lg:gap-3 lg:items-start">
+          <CrewSuggestionStrip title="Your crew is seeing, you're missing" />
+          <CompareSummary
+            columns={columns}
+            freeTogether={freeTogether}
+            together={together}
+            timeZone={timeZone}
+          />
+        </div>
         {notThere.length > 0 && days[selectedDay] && (
           <p className="mb-2 text-sm text-text-secondary">
             Not there {formatDayChip(days[selectedDay]).label}: {memberSummary(notThere.map((c) => c.name))}

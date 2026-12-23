@@ -225,7 +225,7 @@ export function registerFestivalLifecycleRoutes(
       try {
         const id = (req.validatedParams as Params).id as string;
         const row = await stores.festivals.restore(id, req.user?.userId ?? null);
-        if (!row) return sendError(res, 404, 'This festival is not in Archived.', ErrorCodes.NOT_FOUND);
+        if (!row) return sendError(res, 404, 'This festival is not in Deleted.', ErrorCodes.NOT_FOUND);
         invalidateFestivalCache();
         invalidateFestivalListCache();
         const festival = await getFestivalById(id);

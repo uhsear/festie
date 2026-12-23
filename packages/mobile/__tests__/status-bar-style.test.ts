@@ -11,7 +11,7 @@ const ui = vi.hoisted(() => ({
   failedSync: [] as { clientId: string }[],
   connected: true,
 }));
-const run = vi.hoisted(() => ({ socketDown: false, cleanups: [] as (() => void)[] }));
+const run = vi.hoisted(() => ({ socketDown: false, syncingLong: false, cleanups: [] as (() => void)[] }));
 
 // The harness has no renderer, so the component is called once as a function and its effects run at once.
 vi.mock('react', () => ({
@@ -45,6 +45,7 @@ vi.mock('@festie/shared/hooks/useSocketDownCue', () => ({
   useSocketDownCue: () => run.socketDown,
   SOCKET_DOWN_COPY: 'Live updates paused',
 }));
+vi.mock('../hooks/useSyncingLong', () => ({ useSyncingLong: () => run.syncingLong }));
 vi.mock('@festie/shared/utils', () => ({ failedBarText: () => '', offlineBarText: () => '', timeAgo: () => '' }));
 vi.mock('../hooks/useTokens', async () => {
   const { colors } = await import('@festie/shared/tokens');
@@ -62,14 +63,16 @@ const { default: OfflineBanner } = await import('../components/OfflineBanner');
 const failed = [{ clientId: 'c1' }];
 
 /** Renders the banner in a state and returns what it reports: [a bar shows, the bar is filled]. */
-function report(state: Partial<typeof ui> & { socketDown?: boolean }) {
-  const { socketDown = false, ...store } = state;
+function report(state: Partial<typeof ui> & { socketDown?: boolean; syncingLong?: boolean }) {
+  const { socketDown = false, syncingLong = false, ...store } = state;
   Object.assign(ui, store);
   run.socketDown = socketDown;
+  run.syncingLong = syncingLong;
   const onActiveChange = vi.fn();
   const onFilledChange = vi.fn();
-  OfflineBanner({ onActiveChange, onFilledChange });
-  return { onFilledChange, reported: [onActiveChange.mock.lastCall?.[0], onFilledChange.mock.lastCall?.[0]] };
+  // The element is a fragment of the bar and the failed-items sheet.
+  const [bar] = OfflineBanner({ onActiveChange, onFilledChange }).props.children;
+  return { bar, onFilledChange, reported: [onActiveChange.mock.lastCall?.[0], onFilledChange.mock.lastCall?.[0]] };
 }
 
 beforeEach(() => {
@@ -83,15 +86,30 @@ describe('OfflineBanner reports whether its bar is filled', () => {
     ['the offline row', { offlineMode: true }, [true, false]],
     ['the offline row with waiting changes', { offlineMode: true, pendingSync: 2 }, [true, false]],
     ['the socket-down row', { connected: false, socketDown: true }, [true, false]],
-    ['the syncing bar', { pendingSync: 2 }, [true, true]],
+    ['the syncing row in its first 2 s', { pendingSync: 2 }, [true, false]],
+    ['the syncing bar after 2 s', { pendingSync: 2, syncingLong: true }, [true, true]],
     ['the failed bar', { failedSync: failed }, [true, true]],
     ['the failed bar while offline', { failedSync: failed, offlineMode: true }, [true, true]],
   ])('%s', (_name, state, expected) => {
     expect(report(state).reported).toEqual(expected);
   });
 
+  it('draws the neutral row in the first 2 s of a sync, with no Sync now', () => {
+    const { bar } = report({ pendingSync: 2 });
+    expect(bar.props).toMatchObject({
+      accessibilityLabel: 'Syncing changes…',
+      children: [{ props: { name: 'sync' } }, { props: { children: 'Syncing 2 changes…' } }],
+    });
+    expect(JSON.stringify(bar)).not.toContain('Sync now');
+  });
+
+  it('draws the bar with Sync now after 2 s', () => {
+    const { bar } = report({ pendingSync: 2, syncingLong: true });
+    expect(JSON.stringify(bar)).toContain('"accessibilityLabel":"Sync now"');
+  });
+
   it('reports not filled on unmount', () => {
-    const { onFilledChange } = report({ pendingSync: 1 });
+    const { onFilledChange } = report({ pendingSync: 1, syncingLong: true });
     expect(onFilledChange).toHaveBeenLastCalledWith(true);
     run.cleanups.forEach((cleanup) => cleanup());
     expect(onFilledChange).toHaveBeenLastCalledWith(false);

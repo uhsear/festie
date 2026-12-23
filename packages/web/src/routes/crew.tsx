@@ -28,6 +28,7 @@ import GuestTeaser from '../components/features/GuestTeaser';
 import { useCrewAdmin } from '../components/crew/useCrewAdmin';
 import { useToast } from '../lib/toastContext';
 import { sectionHeading } from '../lib/styles';
+import { cn } from '../lib/utils';
 import PromptDialog from '../components/ui/PromptDialog';
 import UserPickerDialog from '../components/admin/UserPickerDialog';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
@@ -326,7 +327,13 @@ function CrewViewInner() {
     ) : null;
 
   return (
-    <div className="crew-page space-y-4 pb-6 max-w-[600px] mx-auto min-w-0 w-full">
+    // Only the tabs have two panes to fill a wide window; the no-crew, joining and error states are one short card.
+    <div
+      className={cn(
+        'crew-page space-y-4 pb-6 max-w-[600px] mx-auto min-w-0 w-full',
+        (activeCrew || status === 'loading') && 'lg:max-w-6xl',
+      )}
+    >
       {activeCrew ? (
         <CrewHeader
           crew={activeCrew}
@@ -384,15 +391,19 @@ function CrewViewInner() {
         )
       ) : (
         <div className="crew-content space-y-4 min-w-0">
-          <CrewTabBar
-            activeTab={tab}
-            onTabChange={handleTabChange}
-            badges={{ plan: openPollCount, money: hasUnsettledBalance }}
-          />
-
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <FreshnessChip surface="crew" />
-            <OfflineStatusChip />
+          {/* From lg the chips sit beside the tabs; long offline text wraps to its own line. */}
+          <div className="space-y-4 lg:space-y-0 lg:flex lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2">
+            <div className="lg:flex-1 lg:basis-[26rem]">
+              <CrewTabBar
+                activeTab={tab}
+                onTabChange={handleTabChange}
+                badges={{ plan: openPollCount, money: hasUnsettledBalance }}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <FreshnessChip surface="crew" />
+              <OfflineStatusChip />
+            </div>
           </div>
           <StaleNote show={stale} onRetry={retry} />
 
