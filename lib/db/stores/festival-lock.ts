@@ -14,8 +14,8 @@ export async function lockFestival(client: any, festivalId: string) {
 }
 
 /**
- * Like lockFestival, but it also locks a soft-deleted festival. Artist sync, merge and the
- * backfill use it so a restored festival shows current copies with no rebuild.
+ * Like lockFestival, but it also locks a soft-deleted festival. Artist sync and merge
+ * use it so a restored festival shows current copies with no rebuild.
  */
 export async function lockFestivalAny(client: any, festivalId: string) {
   const { rows } = await client.query(
