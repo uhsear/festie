@@ -321,6 +321,87 @@ describe('map document live markers', () => {
     const ranks = ['festie-amenity', 'festie-stage', 'festie-marker', 'festie-peer', 'festie-self', 'festie-sos'].map(zIndex);
     expect(ranks).toEqual([0, 1, 3, 4, 5, 6]);
   });
+
+  describe('place markers', () => {
+    interface Place { id: string; label: string; kind: string; latitude: number; longitude: number; color?: string; amenityType?: string }
+    interface PlaceMarker { getElement: () => StubElement; options: { anchor: string; offset?: number[] } }
+
+    /** Runs the document's own renderPins and renderMapData against stub DOM and MapLibre objects. */
+    function loadPlaces() {
+      const markers: PlaceMarker[] = [];
+      class Marker {
+        constructor(readonly options: { element: StubElement; anchor: string; offset?: number[] }) {}
+        getElement() { return this.options.element; }
+        setLngLat() { return this; }
+        addTo() { markers.push(this); return this; }
+        remove() { markers.splice(markers.indexOf(this), 1); }
+      }
+      class LngLatBounds {
+        extend() {}
+      }
+      const start = html.indexOf('var PIN_MARKERS');
+      const code = html.slice(start, html.indexOf('// Zone polygons (Phase 4A).', start));
+      const win = {};
+      const create = () => new StubElement();
+      const api = new Function(
+        'window', 'document', 'maplibregl', 'post', 'fitTo',
+        `var FRAMED_PINS = false, PLACE_TAPS = true; ${code}; return { renderPins, renderMapData };`,
+      )(win, { createElement: create, createElementNS: create }, { Marker, LngLatBounds }, () => {}, () => {}) as Record<
+        'renderPins' | 'renderMapData',
+        (map: unknown, places: Place[]) => void
+      >;
+      return { ...api, markers };
+    }
+
+    const place = (kind: string, id: string, over: Partial<Place> = {}): Place => ({
+      id, kind, label: id, latitude: 28.5, longitude: -81.4, ...over,
+    });
+
+    it('stands a stage on its point and hangs a meeting point below it, so neither covers the other name', () => {
+      const doc = loadPlaces();
+      doc.renderMapData({}, [place('stage', 'main', { color: '#ff00aa' })]);
+      doc.renderPins({}, [place('meeting-point', 'mp1')]);
+      const [stage, point] = doc.markers;
+      expect(stage!.options.anchor).toBe('bottom');
+      expect(stage!.getElement().children.map((c) => [...c.classes][0])).toEqual(['festie-stage-tag', 'festie-stage-stem']);
+      expect(stage!.getElement().children[0]!.style.border).toBe('2px solid #ff00aa');
+      expect(stage!.getElement().children[1]!.style.background).toBe('#ff00aa');
+      expect(point!.options).toMatchObject({ anchor: 'top', offset: [0, 2] });
+    });
+
+    it('shows a meeting-point name as text, never as markup, with the full name for a screen reader', () => {
+      const doc = loadPlaces();
+      doc.renderPins({}, [place('meeting-point', 'mp1', { label: '<b>Totem</b>' })]);
+      const el = doc.markers[0]!.getElement();
+      const tag = el.children.find((c) => c.classes.has('festie-marker-tag'))!;
+      expect(tag.textContent).toBe('<b>Totem</b>');
+      expect(tag.children).toEqual([]);
+      expect(el.attrs['aria-label']).toBe('<b>Totem</b>');
+      expect(html.slice(html.indexOf('var PINS = [];'))).not.toContain('innerHTML');
+    });
+
+    it('draws first aid larger than the other amenities', () => {
+      const doc = loadPlaces();
+      doc.renderMapData({}, [place('amenity', 'aid', { amenityType: 'medical' }), place('amenity', 'tap', { amenityType: 'water' })]);
+      expect(doc.markers.map((m) => m.getElement().classes.has('festie-medical'))).toEqual([true, false]);
+      expect(html).toMatch(/\.festie-amenity \{[^}]*width: 20px; height: 20px/);
+      expect(html).toMatch(/\.festie-medical \{ width: 24px; height: 24px/);
+    });
+  });
+});
+
+describe('map document meeting point', () => {
+  it.each([
+    ['stage', colors, colors.text.onLightAccent],
+    ['daylight', colorsDaylight, colorsDaylight.text.onAccent],
+  ] as const)('is an aqua square with a readable flag and no coral (%s)', (theme, c, ink) => {
+    const html = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    const rule = html.match(/\.festie-marker \{[^}]*\}/)![0];
+    expect(html).toContain(`--festie-aqua: ${c.accent.aqua};`);
+    expect(rule).toContain(`background: var(--festie-aqua); color: ${ink};`);
+    expect(rule).toContain('border-radius: 8px');
+    expect(html).not.toContain('--festie-coral');
+  });
 });
 
 describe('map document messages', () => {

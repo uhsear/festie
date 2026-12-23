@@ -39,6 +39,7 @@
 import { colors, colorsDaylight, durationSpatial, spacing } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
 import { DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { inkOnFill } from './inkOnFill';
 import { safeJsonForScript } from './webviewBridge';
 import {
   MAPLIBRE_CSS_SRC,
@@ -89,6 +90,7 @@ function documentBrand(theme: ThemePreference) {
     coral: c.accent.coral,
     coralStrong: c.accent.coralStrong,
     aqua: c.accent.aqua,
+    aquaInk: inkOnFill(c.accent.aqua, c.text.onAccent, c.text.onLightAccent),
     self: c.map.self,
     ink: c.text.onAccent,
     fallback: c.stage.fallback,
@@ -233,19 +235,20 @@ export function buildMapHtml(
   <script id="mlgl-main" type="text/plain">${MAPLIBRE_JS_SRC}</script>
   <style>
     :root {
-      --festie-coral: ${brand.coral}; --festie-aqua: ${brand.aqua}; --festie-self: ${brand.self}; --festie-self-ring: ${withAlpha(brand.self, 0.25)};
+      --festie-aqua: ${brand.aqua}; --festie-self: ${brand.self}; --festie-self-ring: ${withAlpha(brand.self, 0.25)};
       --festie-ink: ${brand.ink}; --festie-fallback: ${brand.fallback};
     }
     html, body, #map { margin: 0; padding: 0; height: 100%; width: 100%; background: ${ui.bg}; }
+    /* Meeting point: a square flag with its name below it, so a stage's name above the same point stays clear. */
     .festie-marker {
-      width: 18px; height: 18px; border-radius: 50%;
-      background: var(--festie-coral); border: 2px solid var(--festie-ink);
-      box-shadow: 0 0 8px ${withAlpha(brand.coral, 0.6)};
+      width: 26px; height: 26px; border-radius: 8px;
+      background: var(--festie-aqua); color: ${brand.aquaInk}; border: 2px solid var(--festie-ink);
+      display: flex; align-items: center; justify-content: center;
       /* Rank, not add order, decides overlap: amenity 0, stage 1, meeting point 3, peer 4, self 5, SOS 6. */
       z-index: 3;
     }
-    /* Live peer: aqua avatar disc with the member's initials + a pulsing ring,
-       visually distinct from the coral meeting-point pins. */
+    /* Live peer: round aqua avatar disc with the member's initials + a pulsing ring,
+       distinct from the square meeting-point flags. */
     .festie-peer {
       width: 26px; height: 26px; border-radius: 50%;
       background: var(--festie-aqua); color: ${ui.bg}; border: 2px solid var(--festie-ink);
@@ -300,11 +303,15 @@ export function buildMapHtml(
       display: flex; flex-direction: column; align-items: center;
       z-index: 1;
     }
-    .festie-stage-tag {
+    .festie-marker-tag, .festie-stage-tag {
       white-space: nowrap; max-width: ${px(140)}; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.82)}; color: ${ui.text};
       font: 700 ${px(12)}/1.4 -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px;
+    }
+    .festie-marker-tag {
+      position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%);
+      border: 1px solid var(--festie-aqua);
     }
     .festie-stage-stem { width: 2px; height: 14px; }
     .festie-amenity {
@@ -464,6 +471,22 @@ export function buildMapHtml(
     // in after load via __festieSetPins), so we track + remove the previous batch
     // to avoid stacking duplicates on re-push.
     var PIN_MARKERS = [];
+    function flagIcon() {
+      var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '16');
+      svg.setAttribute('height', '16');
+      svg.setAttribute('aria-hidden', 'true');
+      var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M6 21V4h13l-4 4.5 4 4.5H6');
+      path.setAttribute('fill', 'currentColor');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '2.5');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(path);
+      return svg;
+    }
     function renderPins(map, pins) {
       PIN_MARKERS.forEach(function (m) { try { m.remove(); } catch (e) {} });
       PIN_MARKERS = [];
@@ -471,8 +494,13 @@ export function buildMapHtml(
       pins.forEach(function (p) {
         var el = document.createElement('div');
         el.className = 'festie-marker';
-        // a11y: expose marker label to screen readers + automation (the marker
-        // is otherwise a bare styled div with no accessible name).
+        el.appendChild(flagIcon());
+        // A crew wrote this name: textContent only, never parsed as HTML.
+        var tag = document.createElement('span');
+        tag.className = 'festie-marker-tag';
+        tag.textContent = p.label;
+        el.appendChild(tag);
+        // a11y: the full name, because the visible one can be cut.
         var aLabel = p.label + (p.sublabel ? ' - ' + p.sublabel : '');
         el.setAttribute('role', 'button');
         el.setAttribute('aria-label', aLabel);
@@ -486,7 +514,7 @@ export function buildMapHtml(
             post({ type: 'place-select', id: pin.id, kind: 'meeting-point' });
           });
         })(p);
-        var marker = new maplibregl.Marker({ element: el })
+        var marker = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 2] })
           .setLngLat([p.longitude, p.latitude])
           .addTo(map);
         PIN_MARKERS.push(marker);
