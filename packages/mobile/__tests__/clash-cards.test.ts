@@ -30,6 +30,7 @@ describe('ClashCards (source-level guards)', () => {
 
   it('puts a short Keep with its full spoken label beside the details, not inside', () => {
     expect(src).toContain('label="Keep"');
+    expect(src).toContain('filled={recommended}');
     expect(src).toContain("a11y={`Keep ${name} and remove the other ${otherCount === 1 ? 'pick' : `${otherCount} picks`}`}");
     expect(src).not.toContain('label={`Keep ${name}`}');
     const row = src.slice(src.indexOf('style={styles.clashActDetails}'));

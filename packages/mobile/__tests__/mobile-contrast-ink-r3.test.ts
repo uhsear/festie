@@ -5,11 +5,11 @@ const INK = 'inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.te
 
 describe('mobile contrast design sweep round 3 source guards', () => {
   // Save image draws its aqua fill through the shared Button, so the ink is checked there.
-  it.each(['components/Button.tsx', 'components/CrewCheckIn.tsx'])('%s picks ink for the aqua fill', (file) => {
+  it.each(['components/Button.tsx', 'components/ClashCards.tsx', 'components/CrewCheckIn.tsx'])('%s picks ink for the aqua fill', (file) => {
     expect(read(file)).toContain(INK);
   });
 
-  it.each(['app/picks-image.tsx', 'components/CrewCheckIn.tsx'])('%s never pairs the aqua fill with raw onAccent', (file) => {
+  it.each(['app/picks-image.tsx', 'components/ClashCards.tsx', 'components/CrewCheckIn.tsx'])('%s never pairs the aqua fill with raw onAccent', (file) => {
     expect(read(file)).not.toMatch(/color: ?\{?t\.colors\.text\.onAccent/);
   });
 
