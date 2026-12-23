@@ -25,7 +25,7 @@ describe('More tab index and settings pages', () => {
   it('every row opens a page with a body, except Admin, which opens its own screen', () => {
     expect(keysOf(page, 'PAGES')).toEqual(rows.filter((id) => id !== 'admin'));
     expect(index).toContain("id === 'admin' ? '/admin'");
-    expect(page).toContain('if (!renderPage) return <TabsRedirect href="/(tabs)/account" />;');
+    expect(page).toContain('if (!section || !PAGES[section.id]) return <TabsRedirect href="/(tabs)/account" />;');
   });
 
   it('a signed-out visitor sees no settings page', () => {

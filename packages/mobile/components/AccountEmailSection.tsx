@@ -8,10 +8,19 @@ import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import Button from './Button';
 import { useReauthPrompt } from './admin';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { useFormShown } from '../hooks/useFormShown';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
 import TextField from './TextField';
 import LiveText from './LiveText';
+
+interface AccountEmailSectionProps {
+  hasPassword: boolean;
+  /** Hairline above the row, for stacked rows in one card. */
+  divider?: boolean;
+  /** Called once each time the form opens, so the page can scroll it into view. */
+  onFormShown?: () => void;
+}
 
 /**
  * Add or change the account email from the Account screen.
@@ -23,7 +32,7 @@ import LiveText from './LiveText';
  * A provider-only account (hasPassword false) has no password field: the request runs
  * through withReauth, so the user confirms with Google or Apple instead.
  */
-export default function AccountEmailSection({ hasPassword }: { hasPassword: boolean }) {
+export default function AccountEmailSection({ hasPassword, divider, onFormShown }: AccountEmailSectionProps) {
   const t = useTokens();
   const offlineMode = useUIStore((s) => s.offlineMode);
   const styles = useStyles();
@@ -32,6 +41,7 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
   const { ask, reauthDialog } = useReauthPrompt();
 
   const [open, setOpen] = useState(false);
+  const onFormLayout = useFormShown(open, onFormShown);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -86,7 +96,7 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
   };
 
   return (
-    <View style={styles.card}>
+    <View style={divider && styles.divider}>
       <AppPressable
         style={styles.row}
         onPress={toggle}
@@ -106,7 +116,7 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
             {current ?? ACCOUNT_COPY.emailNotSet}
           </Text>
         </View>
-        <Text style={styles.action}>{current ? ACCOUNT_COPY.emailChange : ACCOUNT_COPY.emailAdd}</Text>
+        {current ? null : <Text style={styles.action}>{ACCOUNT_COPY.emailAdd}</Text>}
         <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
       </AppPressable>
 
@@ -126,14 +136,13 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
       ) : null}
 
       {open ? (
-        <View style={styles.form}>
+        <View style={styles.form} onLayout={onFormLayout}>
           <View>
             <TextField
               label={ACCOUNT_COPY.emailNewLabel}
               style={styles.emailInput}
               value={email}
               onChangeText={setEmail}
-              placeholder={ACCOUNT_COPY.emailNewLabel}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -153,7 +162,6 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
                 rowStyle={styles.emailInput}
                 value={password}
                 onChangeText={setPassword}
-                placeholder={ACCOUNT_COPY.emailCurrentPasswordLabel}
                 reveal
                 autoCapitalize="none"
                 autoComplete="current-password"
@@ -184,12 +192,9 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
   row: {
     flexDirection: 'row',

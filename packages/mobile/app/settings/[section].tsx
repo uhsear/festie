@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { View, Text, ScrollView, Alert, RefreshControl, Linking, Platform, KeyboardAvoidingView } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { View, Text, ScrollView, Alert, RefreshControl, Linking, Platform, KeyboardAvoidingView, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
@@ -47,22 +47,54 @@ import { useMobilePush } from '../../hooks/useMobilePush';
 interface PageProps {
   /** Bumped by pull to refresh, so each section reads its own data again. */
   historyReload: number;
+  /** Scrolls the page to a y offset in its content. */
+  scrollTo: (y: number) => void;
 }
 
-function AccountPage({ historyReload }: PageProps) {
+type AccountRow = 'name' | 'email' | 'password' | 'payments';
+
+function AccountPage({ historyReload, scrollTo }: PageProps) {
+  const t = useTokens();
+  const styles = useStyles();
   const { identities, identitiesStatus, refreshIdentities } = useIdentities();
   useEffect(() => {
     if (historyReload > 0) void refreshIdentities();
   }, [historyReload, refreshIdentities]);
 
+  // An opened form scrolls so that its own row is at the top and the whole form is under it.
+  const cardTop = useRef(0);
+  const rowTop = useRef<Partial<Record<AccountRow, number>>>({});
+  const onRowLayout = (row: AccountRow, e: LayoutChangeEvent) => {
+    rowTop.current[row] = e.nativeEvent.layout.y;
+  };
+  const showRow = (row: AccountRow) => scrollTo(cardTop.current + (rowTop.current[row] ?? 0) - t.spacing[2]);
+
   return (
     <>
-      <AccountDisplayNameSection />
-      <AccountEmailSection hasPassword={identities?.hasPassword ?? true} />
-      <AccountPasswordSection
-        hasPassword={identitiesStatus === 'loading' ? null : (identities?.hasPassword ?? true)}
-        onChanged={refreshIdentities}
-      />
+      <View
+        style={styles.card}
+        onLayout={(e) => {
+          cardTop.current = e.nativeEvent.layout.y;
+        }}
+      >
+        <View onLayout={(e) => onRowLayout('name', e)}>
+          <AccountDisplayNameSection onFormShown={() => showRow('name')} />
+        </View>
+        <View onLayout={(e) => onRowLayout('email', e)}>
+          <AccountEmailSection divider hasPassword={identities?.hasPassword ?? true} onFormShown={() => showRow('email')} />
+        </View>
+        <View onLayout={(e) => onRowLayout('password', e)}>
+          <AccountPasswordSection
+            divider
+            hasPassword={identitiesStatus === 'loading' ? null : (identities?.hasPassword ?? true)}
+            onChanged={refreshIdentities}
+            onFormShown={() => showRow('password')}
+          />
+        </View>
+        <View onLayout={(e) => onRowLayout('payments', e)}>
+          <AccountPaymentHandlesSection divider onFormShown={() => showRow('payments')} />
+        </View>
+      </View>
       <AccountSignInMethodsSection
         identities={identities}
         loadFailed={identitiesStatus === 'error' && !identities}
@@ -70,7 +102,6 @@ function AccountPage({ historyReload }: PageProps) {
         onChanged={refreshIdentities}
       />
       <AccountDevicesSection refreshSignal={historyReload} />
-      <AccountPaymentHandlesSection />
     </>
   );
 }
@@ -301,6 +332,10 @@ const PAGES: Partial<Record<AccountSectionId, (props: PageProps) => ReactNode>> 
   help: () => <HelpPage />,
 };
 
+function PageBody({ id, ...props }: PageProps & { id: AccountSectionId }) {
+  return PAGES[id]?.(props);
+}
+
 /** One group of settings, opened from its row on the More tab. Admin, Sign out and Delete account have no page here. */
 export default function SettingsPage() {
   const t = useTokens();
@@ -312,6 +347,7 @@ export default function SettingsPage() {
   const { section: id } = useLocalSearchParams<{ section: string }>();
   const [refreshing, setRefreshing] = useState(false);
   const [historyReload, setHistoryReload] = useState(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -331,8 +367,7 @@ export default function SettingsPage() {
   if (!user) return null;
 
   const section = ACCOUNT_SECTIONS.find((s) => s.id === id);
-  const renderPage = section && PAGES[section.id];
-  if (!renderPage) return <TabsRedirect href="/(tabs)/account" />;
+  if (!section || !PAGES[section.id]) return <TabsRedirect href="/(tabs)/account" />;
 
   return (
     // iOS: automaticallyAdjustKeyboardInsets on the ScrollView lifts the focused field (it is iOS-only).
@@ -345,6 +380,7 @@ export default function SettingsPage() {
     >
       <Stack.Screen options={{ headerShown: true, title: section.label }} />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -360,7 +396,7 @@ export default function SettingsPage() {
           />
         }
       >
-        {renderPage({ historyReload })}
+        <PageBody id={section.id} historyReload={historyReload} scrollTo={(y) => scrollRef.current?.scrollTo({ y })} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

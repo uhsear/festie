@@ -10,6 +10,7 @@ import { displayNameError } from '@festie/shared/utils';
 import Button from './Button';
 import TextField from './TextField';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useFormShown } from '../hooks/useFormShown';
 import { useHaptics } from '../hooks/useHaptics';
 
 /**
@@ -24,7 +25,14 @@ import { useHaptics } from '../hooks/useHaptics';
 const MAX_LEN = 50;
 const DISPLAY_NAME_LABEL = 'New display name';
 
-export default function AccountDisplayNameSection() {
+interface AccountDisplayNameSectionProps {
+  /** Hairline above the row, for stacked rows in one card. */
+  divider?: boolean;
+  /** Called once each time the form opens, so the page can scroll it into view. */
+  onFormShown?: () => void;
+}
+
+export default function AccountDisplayNameSection({ divider, onFormShown }: AccountDisplayNameSectionProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -36,6 +44,7 @@ export default function AccountDisplayNameSection() {
   const currentName = user?.name ?? '';
 
   const [open, setOpen] = useState(false);
+  const onFormLayout = useFormShown(open, onFormShown);
   const [value, setValue] = useState(currentName);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,11 +70,10 @@ export default function AccountDisplayNameSection() {
   };
 
   const trimmed = value.trim();
+  const saveDisabled = offlineMode || !trimmed || trimmed === currentName;
 
   const validate = (): string | null => {
-    if (!trimmed) return ACCOUNT_COPY.displayNameRequired;
     if (trimmed.length > MAX_LEN) return ACCOUNT_COPY.displayNameTooLong;
-    if (trimmed === currentName) return ACCOUNT_COPY.displayNameUnchanged;
     const markup = displayNameError(trimmed);
     if (markup) return markup;
     return null;
@@ -94,7 +102,7 @@ export default function AccountDisplayNameSection() {
   };
 
   return (
-    <View style={styles.card}>
+    <View style={divider && styles.divider}>
       <AppPressable
         style={styles.row}
         onPress={toggle}
@@ -115,7 +123,7 @@ export default function AccountDisplayNameSection() {
       </AppPressable>
 
       {open ? (
-        <View style={styles.form}>
+        <View style={styles.form} onLayout={onFormLayout}>
           <View>
             <TextField
               label={DISPLAY_NAME_LABEL}
@@ -132,7 +140,7 @@ export default function AccountDisplayNameSection() {
               maxLength={MAX_LEN}
               editable={!submitting}
               returnKeyType="done"
-              onSubmitEditing={() => !offlineMode && void submit()}
+              onSubmitEditing={() => !saveDisabled && void submit()}
               trailing={
                 value.length > 0 && !submitting ? (
                   <AppPressable
@@ -178,7 +186,7 @@ export default function AccountDisplayNameSection() {
             label={ACCOUNT_COPY.saveDisplayName}
             onPress={() => void submit()}
             loading={submitting}
-            disabled={offlineMode}
+            disabled={saveDisabled}
             accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
           />
           {offlineMode ? <Text style={styles.rowHint}>{ACCOUNT_COPY.offlineHint}</Text> : null}
@@ -189,12 +197,9 @@ export default function AccountDisplayNameSection() {
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
   row: {
     flexDirection: 'row',
