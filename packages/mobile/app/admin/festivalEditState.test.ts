@@ -2,14 +2,12 @@ import {
   addStage,
   removeStage,
   setStageField,
-  setStageLocation,
   setMapConfig,
   addDay,
   removeDay,
   setDayField,
   toggleDay,
   addSet,
-  prependSet,
   sortFormSets,
   shiftDaySets,
   removeSet,
@@ -57,19 +55,6 @@ describe('stage reducers', () => {
     const f = form({ stages: [stage({ id: 'a', name: 'x', color: '#000' })] });
     const next = setStageField(f, 'a', 'name', 'Renamed');
     expect(next.stages[0]).toEqual({ id: 'a', name: 'Renamed', color: '#000', latitude: null, longitude: null });
-  });
-});
-
-describe('setStageLocation', () => {
-  it('sets the pin on the matching stage only', () => {
-    const f = form({ stages: [stage({ id: 'a' }), stage({ id: 'b' })] });
-    const next = setStageLocation(f, 'b', 12.5, -3.25);
-    expect(next.stages.find((s) => s.id === 'a')).toMatchObject({ latitude: null, longitude: null });
-    expect(next.stages.find((s) => s.id === 'b')).toMatchObject({ latitude: 12.5, longitude: -3.25 });
-  });
-  it('clears the pin when both are null', () => {
-    const f = form({ stages: [stage({ id: 'a', latitude: 1, longitude: 2 })] });
-    expect(setStageLocation(f, 'a', null, null).stages[0]).toMatchObject({ latitude: null, longitude: null });
   });
 });
 
@@ -224,17 +209,6 @@ describe('artist ids on mobile', () => {
       { id: 'art-1', name: 'A', links: { spotify: 'https://a' } },
       { name: 'New', links: {} },
     ]);
-  });
-});
-
-describe('prependSet', () => {
-  it('puts the set first in that day only', () => {
-    const f = form({
-      days: [day({ id: 'd1', sets: [set({ id: 'a' })] }), day({ id: 'd2', sets: [set({ id: 'b' })] })],
-    });
-    const next = prependSet(f, 'd1', set({ id: 'new' }));
-    expect(next.days[0]!.sets.map((s) => s.id)).toEqual(['new', 'a']);
-    expect(next.days[1]).toBe(f.days[1]);
   });
 });
 

@@ -96,6 +96,7 @@ interface FestivalEditFormProps {
 const ERROR_RING = 'ring-2 ring-accent-coral';
 const NEW_SERIES = '__new__';
 const NO_STAGES: Stage[] = [];
+const NO_DAYS: Day[] = [];
 
 /**
  * Edit form for a festival's top-level fields plus its stages and days.
@@ -137,7 +138,7 @@ export default function FestivalEditForm({
   const [query, setQuery] = useState('');
   // The filter box stays immediate; filtering and auto-expanding the days follow in a lower-priority render.
   const deferredQuery = useDeferredValue(query);
-  // Day and set handlers are stable so memoized rows skip a keystroke that did not touch them. They read the newest form here.
+  // Day, set and lineup handlers are stable so memoized rows skip a keystroke that did not touch them. They read the newest form here.
   const latest = useRef({ formData, setFormData });
   latest.current = { formData, setFormData };
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -402,6 +403,12 @@ export default function FestivalEditForm({
         : d,
     );
     save({ ...form, days: updated });
+  }, []);
+
+  const handleLineup = useCallback((lineup: LineupDraft[], days?: Day[]) => {
+    // AnnouncedNames also calls this after a server match, when this render's formData is old.
+    const { formData: form, setFormData: save } = latest.current;
+    save({ ...form, lineup, ...(days ? { days } : {}) });
   }, []);
 
   // ── Selection and bulk shift ──────────────────────────────────
@@ -690,18 +697,14 @@ export default function FestivalEditForm({
       {formData.lineup !== undefined && (
         <AnnouncedNames
           lineup={formData.lineup}
-          days={formData.days || []}
+          days={formData.days || NO_DAYS}
           savedDays={savedDays}
           savedLineup={savedLineup}
           stages={formData.stages}
           separator={formData.b2bSeparator}
           savedAt={formData.updatedAt}
           interestCounts={interestCounts}
-          onChange={(lineup, days) => {
-            // AnnouncedNames also calls this after a server match, when this render's formData is old.
-            const { formData: form, setFormData: save } = latest.current;
-            save({ ...form, lineup, ...(days ? { days } : {}) });
-          }}
+          onChange={handleLineup}
         />
       )}
 

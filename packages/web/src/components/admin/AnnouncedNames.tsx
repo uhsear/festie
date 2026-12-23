@@ -1,5 +1,5 @@
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -131,7 +131,7 @@ function EditableText({
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-export default function AnnouncedNames<D extends FormDay>({
+function AnnouncedNames<D extends FormDay>({
   lineup,
   days,
   savedDays,
@@ -835,3 +835,6 @@ export default function AnnouncedNames<D extends FormDay>({
     </div>
   );
 }
+
+// memo drops the type parameter, so the cast puts it back.
+export default memo(AnnouncedNames) as typeof AnnouncedNames;

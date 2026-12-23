@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import type { LineupDraft } from '@festie/shared/utils';
 import FestivalEditForm, { type Festival } from './FestivalEditForm';
 
 // Every SetEditor render calls useCanMatchArtists once, so its call count is the row render count.
+// A form with a lineup adds one call per AnnouncedNames render.
 const rowRenders = vi.hoisted(() => vi.fn(() => true));
 vi.mock('./festivalModeContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./festivalModeContext')>()),
@@ -28,10 +30,20 @@ const makeFestival = (count: number): Partial<Festival> => ({
   ],
 });
 
+const announced = (id: string, name: string): LineupDraft => ({
+  id,
+  artists: [{ name }],
+  displayName: null,
+  tier: null,
+  dayDate: null,
+  status: 'announced',
+  linkedSetIds: [],
+});
+
 let latestForm: Partial<Festival>;
 
-function Harness({ count, issues = [] }: { count: number; issues?: React.ComponentProps<typeof FestivalEditForm>['issues'] }) {
-  const [formData, setFormData] = useState(() => makeFestival(count));
+function Harness({ count, issues = [], lineup }: { count: number; issues?: React.ComponentProps<typeof FestivalEditForm>['issues']; lineup?: LineupDraft[] }) {
+  const [formData, setFormData] = useState<Partial<Festival>>(() => ({ ...makeFestival(count), lineup }));
   latestForm = formData;
   return (
     <FestivalEditForm
@@ -61,6 +73,26 @@ describe('FestivalEditForm rows', () => {
     fireEvent.change(screen.getByDisplayValue('Act 3'), { target: { value: 'Act 3x' } });
     expect(latestForm.days?.[0]?.sets[3]?.artist).toBe('Act 3x');
     expect(rowRenders).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the announced names alone on a name edit and still updates them on a set edit', () => {
+    render(<Harness count={3} lineup={[announced('a', 'Act 0'), announced('b', 'Nobody')]} />);
+    expect(screen.getByText('Scheduled (1 set)')).toBeTruthy();
+    rowRenders.mockClear();
+    fireEvent.change(screen.getByLabelText('Festival name'), { target: { value: 'Fest 2' } });
+    expect(latestForm.name).toBe('Fest 2');
+    expect(rowRenders).not.toHaveBeenCalled();
+
+    // The edited row and the announced names each render once.
+    fireEvent.change(screen.getAllByLabelText('Artist', { exact: true })[0]!, { target: { value: 'Other' } });
+    expect(rowRenders).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Scheduled (1 set)')).toBeNull();
+
+    // The stable handler writes into the newest form, so both earlier edits survive.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Nobody' }));
+    expect(latestForm.lineup?.map((e) => e.id)).toEqual(['a']);
+    expect(latestForm.name).toBe('Fest 2');
+    expect(latestForm.days?.[0]?.sets[0]?.artist).toBe('Other');
   });
 
   it('keeps every edit when two rows change in a row', () => {
