@@ -43,8 +43,8 @@ export default function TBASection({
   return (
     <div
       className={cn(
-        // Below md the grid shell drops its side padding (pages.css), so the card brings the 24px gutter itself.
-        'mt-5 max-md:mx-6 p-[var(--space-6)] flex flex-col',
+        // Below md the grid shell drops its side padding (pages.css), so the card brings the page gutter itself.
+        'mt-5 max-sm:mx-4 max-md:mx-6 p-[var(--space-6)] flex flex-col',
         'bg-[var(--color-bg-card)] rounded-lg',
         'border border-[var(--color-border)]',
         // fade-in animation kept via keyframe reference

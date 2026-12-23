@@ -18,7 +18,16 @@
    reserved for it. #main-content must stay free to shrink to what the .main-content wrapper leaves: a min-height
    floor there once pushed its bottom edge below the wrapper's, which clips it, so the last row on Picks and
    Festival mode could not scroll into view. */
-/* Phones: the map runs edge to edge. The shell's px-6 comes off here, and the map box cancels the page's px-4. */
+/* The tab rail is fixed, so the shell makes room for it, and right-anchored fixed items read the same width. Sign-in pages have no rail. */
+:root:has([data-bottom-nav]) {
+  @variant rail {
+    --nav-rail-w: calc(4rem + env(safe-area-inset-right, 0px));
+  }
+}
+#app {
+  padding-right: var(--nav-rail-w, 0px);
+}
+/* Phones: the map runs edge to edge. The shell's gutter comes off here, and the map box cancels the page's px-4. */
 @media (max-width: 639px) {
   #main-content:has(.map-page) {
     padding-inline: 0;
@@ -26,6 +35,12 @@
 }
 .overflow-x-auto {
   -webkit-overflow-scrolling: touch;
+}
+/* Every scroll area, #main-content first, is the containing block of what it scrolls. Screen-reader-only spans are
+   absolute: with a static scroll area they stretched the box outside it, and /account#notifications then scrolled #app
+   and pushed the header off the screen. :where keeps the utilities (fixed, sticky, absolute) stronger. */
+:where(.overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+  position: relative;
 }
 
 /* ── Horizontal pill rows: snap + inertia ────────────────────────────── */
@@ -116,7 +131,6 @@
 /* Without this on desktop, #main-content grows past the shell and scrollIntoView
    scrolls the clipped shell, which parks the grid toolbar above the viewport. */
 #main-content:has(.timeline-view) {
-  position: relative;
   min-height: 0 !important;
   overflow: hidden !important;
   display: flex;
@@ -140,7 +154,7 @@
   /* Viewport-fill routes need to override the shell's overflow/height so the
      inner surface is the scroller — but they must NOT zero the shell's top/side
      inset (that caused content to butt against the chrome with no breathing
-     room). Keep the shell's `px-6 py-4` top inset; only neutralize the side pad
+     room). Keep the shell's top inset; only neutralize the side pad
      so the full-bleed timeline/grid can use the full width. */
   #main-content:has(.timeline-view) {
     padding-left: 0 !important;
@@ -157,7 +171,7 @@
     z-index: 20;
     background: linear-gradient(to right, transparent, var(--color-bg-primary));
   }
-  /* Crew is a normal scrolling page — keep the shell's `px-6 py-4` inset so the
+  /* Crew is a normal scrolling page — keep the shell's inset so the
      crew selector/name sits below the chrome with the same top/side breathing
      room as every other route. Only relax overflow (the page no longer carries
      its own px-/pt- pad). */

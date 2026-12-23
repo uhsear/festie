@@ -1,6 +1,6 @@
 import type React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import BottomNav from './BottomNav';
 
 const mockLocation = { pathname: '/cards' };
@@ -58,6 +58,28 @@ describe('BottomNav', () => {
     render(<BottomNav />);
     for (const link of within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('link')) {
       expect(link).toHaveClass('press-scale');
+    }
+  });
+
+  it.each([
+    ['its height while it is a bar', 844, 59, '59px'],
+    ['0 while it is a rail, which takes no room below', 64, 390, '0px'],
+    ['0 while it is hidden from lg', 0, 0, '0px'],
+  ])('publishes --bottom-nav-h as %s', (_name, inlineSize, blockSize, expected) => {
+    let resize: ResizeObserverCallback = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      render(<BottomNav />);
+      act(() => resize([{ borderBoxSize: [{ inlineSize, blockSize }] } as unknown as ResizeObserverEntry], {} as ResizeObserver));
+      expect(document.documentElement.style.getPropertyValue('--bottom-nav-h')).toBe(expected);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

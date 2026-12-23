@@ -289,8 +289,8 @@ function GridViewInner() {
             onSavePick={handleSavePick}
             onOpenDetail={setDetailSet}
           />
-          {otherDayMatches && <div className="max-md:px-6 pb-5">{otherDayMatches}</div>}
-          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
+          {otherDayMatches && <div className="max-sm:px-4 max-md:px-6 pb-5">{otherDayMatches}</div>}
+          <AnnouncedLineup model={announced} className="mt-5 max-sm:mx-4 max-md:mx-6" />
         </div>
       </RefreshableView>
     );
@@ -306,7 +306,7 @@ function GridViewInner() {
           aria-label={COPY.grid.regionLabel}
           data-scroll-sentinel
         >
-          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
+          <AnnouncedLineup model={announced} className="mt-5 max-sm:mx-4 max-md:mx-6" />
         </div>
       </RefreshableView>
     );
@@ -336,7 +336,7 @@ function GridViewInner() {
           />
         )}
         {/* A search lists the matching announced acts under the set results, even when no set matches. */}
-        {!allDaySets.length && searchQuery.trim() ? <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" /> : null}
+        {!allDaySets.length && searchQuery.trim() ? <AnnouncedLineup model={announced} className="mt-5 max-sm:mx-4 max-md:mx-6" /> : null}
       </RefreshableView>
     );
   }
@@ -433,7 +433,7 @@ function GridViewInner() {
             <button
               type="button"
               className={cn(
-                'fixed right-4',
+                'fixed right-[calc(1rem+var(--nav-rail-w,0px))]',
                 'bottom-[calc(var(--bottom-nav-h,88px)+8px+env(safe-area-inset-bottom,0px))]',
                 'lg:bottom-6',
                 'inline-flex items-center gap-1.5',
@@ -470,7 +470,7 @@ function GridViewInner() {
               onOpenDetail={setDetailSet}
             />
           )}
-          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
+          <AnnouncedLineup model={announced} className="mt-5 max-sm:mx-4 max-md:mx-6" />
         </div>
       </div>
     </RefreshableView>

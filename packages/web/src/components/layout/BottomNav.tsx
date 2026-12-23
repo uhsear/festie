@@ -72,13 +72,16 @@ export default function BottomNav() {
   // FAB) can position themselves above the nav without hard-coding 88px. The
   // ResizeObserver fires whenever the nav height changes (safe-area insets shift
   // on orientation change, font-size zoom, etc.). Set to 0 on desktop where
-  // BottomNav is hidden (lg+) so FABs fall back to their own lg: overrides.
+  // BottomNav is hidden (lg+) so FABs fall back to their own lg: overrides, and
+  // to 0 while the bar is a rail (taller than wide), which takes no room below.
   useEffect(() => {
     const el = footerRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
-      const h = entries[0]?.borderBoxSize?.[0]?.blockSize ?? entries[0]?.contentRect?.height ?? 0;
-      document.documentElement.style.setProperty('--bottom-nav-h', `${h}px`);
+      const box = entries[0]?.borderBoxSize?.[0];
+      const h = box?.blockSize ?? entries[0]?.contentRect?.height ?? 0;
+      const w = box?.inlineSize ?? entries[0]?.contentRect?.width ?? 0;
+      document.documentElement.style.setProperty('--bottom-nav-h', `${h > w ? 0 : h}px`);
     });
     ro.observe(el);
     return () => {
@@ -107,11 +110,15 @@ export default function BottomNav() {
         '[padding-left:env(safe-area-inset-left)]',
         '[padding-right:env(safe-area-inset-right)]',
         'shadow-[0_-1px_0_var(--color-overlay-1),0_-4px_16px_var(--color-shade-6)]',
+        // Held sideways: a rail down the right edge. The bar follows main in the DOM, so keyboard order stays visual order,
+        // and SOS keeps its bottom-right corner. The home-indicator inset yields where the 276px of buttons need the height.
+        'rail:fixed rail:inset-y-0 rail:right-0 rail:w-(--nav-rail-w) rail:flex-col rail:items-stretch rail:border-t-0 rail:border-l',
+        'rail:p-0 rail:pr-[env(safe-area-inset-right)] rail:pb-[min(env(safe-area-inset-bottom),100dvh-276px)]',
         'print:hidden',
       )}
       data-bottom-nav
     >
-      <nav className="flex justify-around flex-1 min-w-0 max-md:gap-0.5" aria-label="Primary">
+      <nav className="flex justify-around flex-1 min-w-0 max-md:gap-0.5 rail:flex-col rail:gap-0" aria-label="Primary">
         {APP_SECTIONS.map((section) => {
           const href = section.key === 'lineup' ? lineupHref : SECTION_HREF[section.key];
           const isGuestTab = section.key === 'more' && !user;
@@ -123,7 +130,7 @@ export default function BottomNav() {
               className={cn(
                 'max-w-full overflow-hidden text-ellipsis whitespace-nowrap',
                 'max-[359px]:hidden',
-                '[@media(max-height:480px)_and_(orientation:landscape)]:hidden',
+                'short:hidden',
                 badged && 'order-2',
               )}
             >
@@ -142,7 +149,7 @@ export default function BottomNav() {
                 'bg-transparent text-text-muted type-micro no-underline',
                 'rounded-sm min-h-11 min-w-0 flex-1 overflow-hidden',
                 // Short landscape phones: icons only (the link keeps its aria-label) to give the page the height.
-                '[@media(max-height:480px)_and_(orientation:landscape)]:justify-center [@media(max-height:480px)_and_(orientation:landscape)]:py-1',
+                'short:justify-center short:py-1',
                 'transition-[color,scale] duration-(--duration-fast) ease-(--ease-out) press-scale [&_svg]:transition-[fill] [&_svg]:duration-(--duration-fast)',
                 '[&_svg]:size-5 md:[&_svg]:size-6',
                 'max-[480px]:px-[2px] max-[480px]:py-1.5 max-[480px]:gap-1',
@@ -180,7 +187,7 @@ export default function BottomNav() {
         })}
       </nav>
       {/* SosDock puts the SOS button here below lg. The negative margin lets it use the bar's own padding, so the bar keeps its height. */}
-      <div id="sos-slot-bar" className="shrink-0 px-2 -my-1.5 empty:hidden" />
+      <div id="sos-slot-bar" className="shrink-0 px-2 -my-1.5 rail:px-1 rail:my-0 empty:hidden" />
     </div>
   );
 }

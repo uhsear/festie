@@ -10,6 +10,12 @@
 
 @source "../**/*.{ts,tsx,js,jsx}";
 
+/* A phone held sideways: height is scarce and width is not. The shared width tokens cannot say that. */
+@custom-variant short (@media (max-height: 480px) and (orientation: landscape));
+/* The same phone when the tab bar fits as a rail down the right edge: five 44px tabs and the 56px SOS need 276px of
+   height. A smaller window (or a zoomed one) keeps the bar at the bottom, and from lg the header holds the tabs. */
+@custom-variant rail (@media (min-height: 280px) and (max-height: 480px) and (min-width: 480px) and (width < 64rem) and (orientation: landscape));
+
 @utility scrollbar-hide {
   scrollbar-width: none;
   &::-webkit-scrollbar {

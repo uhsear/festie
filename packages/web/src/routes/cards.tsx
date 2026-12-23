@@ -317,7 +317,7 @@ function CardsViewInner() {
           // Layout: one column on a phone. From md up, stage groups are side-by-side columns (one column of
           // cards per stage), and time or A-Z groups flow down balanced columns, so a group of one to three
           // cards no longer leaves most of a 1440px page blank. Top/side padding is intentionally NOT set
-          // here: the shell `#main-content` (`px-6 py-4`) owns the single inset for every route.
+          // here: the shell `#main-content` (`px-4 sm:px-6 py-4`) owns the single inset for every route.
           className={cn(
             'card-grid w-full mx-auto max-w-[1440px] md:[--cards-gap:var(--space-4)]',
             stageColumns

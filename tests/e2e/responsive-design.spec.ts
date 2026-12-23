@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { test, expect, DEFAULT_PASSWORD, FIXTURE_NOW, joinFestivalViaApi, registerViaApi, signIn } from './fixtures.js';
+import { test, expect, DEFAULT_PASSWORD, FIXTURE_NOW, createCrewViaApi, joinFestivalViaApi, registerViaApi, signIn } from './fixtures.js';
 
 const viewports = [
   { name: 'iphone-se', width: 320, height: 568 },
@@ -146,6 +146,66 @@ test.describe('responsive design', () => {
     const firstCard = await page.locator('.card-grid .set-card').first().boundingBox();
     expect(firstCard).toBeTruthy();
     expect(firstCard!.y).toBeLessThan(300);
+  });
+
+  // A phone held sideways: the tab bar is a rail on the right from 280px of height, and a bar at the bottom below that.
+  for (const { width, height, rail } of [
+    { width: 844, height: 390, rail: true },
+    { width: 568, height: 320, rail: true },
+    { width: 640, height: 260, rail: false },
+  ]) {
+    test(`tabs, SOS and the page share a ${width} by ${height} window without covering each other`, async ({ app, page }) => {
+      await createJoinedUser(page, app);
+      await createCrewViaApi(page.context(), app, 'Sideways crew');
+      await page.setViewportSize({ width, height });
+      await gotoSchedule(page, app);
+
+      const bar = (await page.locator('[data-bottom-nav]').boundingBox())!;
+      expect(bar.height > bar.width).toBe(rail);
+      const sos = page.getByTestId('sos-control');
+      await expect(sos).toBeVisible();
+      const s = (await sos.boundingBox())!;
+      expect(s.y + s.height).toBeLessThanOrEqual(height);
+      const tabs = page.getByRole('navigation', { name: 'Primary' }).getByRole('link');
+      await expect(tabs).toHaveCount(5);
+      for (const tab of await tabs.all()) {
+        const t = (await tab.boundingBox())!;
+        expect(t.width).toBeGreaterThanOrEqual(44);
+        expect(t.height).toBeGreaterThanOrEqual(44);
+        const apart = rail ? t.y + t.height <= s.y + 0.5 : t.x + t.width <= s.x + 0.5;
+        expect(apart, `a tab ${JSON.stringify(t)} runs under SOS ${JSON.stringify(s)}`).toBe(true);
+      }
+      // The page area ends where the tabs start, and nothing scrolls sideways.
+      const area = (await page.locator('.main-content').boundingBox())!;
+      expect(Math.round(rail ? area.x + area.width : area.y + area.height)).toBe(Math.round(rail ? bar.x : bar.y));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
+  }
+
+  for (const [width, height] of [[844, 390], [568, 320]] as const) {
+    test(`the first set card is on screen at ${width} by ${height}, and Filters still shows every control`, async ({ app, page }) => {
+      await page.setViewportSize({ width, height });
+      await gotoSchedule(page, app);
+      expect((await page.locator('.card-grid .set-card').first().boundingBox())!.y).toBeLessThan(height - 44);
+
+      await expect(page.getByRole('search')).toBeHidden();
+      await page.getByRole('button', { name: /^Filters/ }).click();
+      await expect(page.getByRole('search')).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Group by' })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Filter by stage' })).toBeVisible();
+    });
+  }
+
+  test('a link to an account section scrolls the page, not the shell, so the header stays on screen', async ({ app, page }) => {
+    await createJoinedUser(page, app);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`${app.baseUrl}/account#danger`);
+    await expect(page.locator('#danger')).toBeInViewport();
+    const shell = await page.locator('#app').evaluate((el) => ({ top: el.scrollTop, overflow: el.scrollHeight - el.clientHeight }));
+    expect(shell).toEqual({ top: 0, overflow: 0 });
+    expect((await page.locator('#app > header').boundingBox())!.y).toBe(0);
+    await expect(page.getByRole('navigation', { name: 'Account sections' }).getByRole('link').last()).toBeInViewport({ ratio: 1 });
   });
 
   test('detail panel opens above schedule', async ({ app, page }) => {

@@ -61,7 +61,7 @@ export default function Toast() {
   // Inside an open modal it sits at the end of the dialog (sticky), because a transformed dialog would break `fixed`.
   if (toasts.length === 0) return null;
   return createPortal(
-    <div role="region" aria-label="Notifications" className={modal ? 'sticky bottom-0 z-10 mt-2 flex flex-col gap-2' : 'fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--update-bar-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-4 left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm'}>
+    <div role="region" aria-label="Notifications" className={modal ? 'sticky bottom-0 z-10 mt-2 flex flex-col gap-2' : 'fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--update-bar-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-[calc(1rem+var(--nav-rail-w,0px))] left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm'}>
       {toasts.map((t) => {
         return (
           <div

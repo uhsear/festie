@@ -8,7 +8,7 @@ import { cn } from '../../lib/utils';
 
 /**
  * In-page switcher for the schedule views (Cards / Grid),
- * mirroring the mobile SegmentedControl. SubHeader renders it in its first row; below sm only the icons show. Folds what used to be three separate
+ * mirroring the mobile SegmentedControl. SubHeader renders it in its first row; below sm and in short windows only the icons show. Folds what used to be three separate
  * bottom-nav/header tabs into one "Schedule" destination — the nav now carries
  * a single Schedule tab and this control swaps the view in place.
  *
@@ -62,7 +62,7 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
                 className="inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 max-sm:px-3 max-sm:min-w-11 min-h-11 text-[length:var(--font-size-14)] font-semibold bg-transparent text-text-muted opacity-60 cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4"
               >
                 <Icon aria-hidden="true" />
-                <span className="max-sm:sr-only">{label}</span>
+                <span className="max-sm:sr-only short:sr-only">{label}</span>
                 <span className="sr-only">{COPY.grid.tbaTitle}</span>
               </button>
             );
@@ -84,7 +84,7 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
               )}
             >
               <Icon aria-hidden="true" />
-              <span className="max-sm:sr-only">{label}</span>
+              <span className="max-sm:sr-only short:sr-only">{label}</span>
             </Link>
           );
         })}
