@@ -322,6 +322,17 @@ describe('CardsView announced lineup', () => {
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
   });
 
+  it.each([
+    ['stage', { activeStages: ['s1'] }],
+    ['genre', { activeGenres: ['house'] }],
+  ])('an active %s filter empties a list with no sets, because the page still shows it as on', (_name, filter) => {
+    Object.assign(festivalState, { stages: [{ id: 's1', name: 'Main' }, { id: 's2', name: 'Forest' }] }, filter);
+    render(<CardsView />);
+    Object.assign(festivalState, { stages: [], activeStages: [], activeGenres: [] });
+    expect(cardIds()).toEqual([]);
+    expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+  });
+
   it('shows the announced acts that match a search as cards with the set results', () => {
     festivalState.sets = [mkSet('s1', '20:00', '21:00')];
     festivalState.searchQuery = 'second';

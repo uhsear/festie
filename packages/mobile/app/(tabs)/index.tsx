@@ -387,6 +387,16 @@ export default function TimelineScreen() {
   const restSets = useStableValue(split.rest, reuseItems);
   const filteredSets = useMemo(() => [...earlierSets, ...restSets], [earlierSets, restSets]);
 
+  // The rows of the filter panel in ScheduleControls. With none of them the filter icon would open nothing.
+  const hasFilterPanel =
+    (!!currentProfile && canFilterMine) ||
+    canFilterStages ||
+    (days.length > 1 && phase !== 'post') ||
+    genreChips.length > 0 ||
+    (viewMode === 'cards' && filteredSets.length > 0);
+  // An open panel hides the ready card and the status line, so close one that lost its last row: its icon is gone too.
+  if (showFilters && !hasFilterPanel) setShowFilters(false);
+
   // Search spans every day: matches on days other than the selected one, plus the
   // first other day that has any sets (the empty states' "Show another day").
   const otherDayGroups = useMemo(
@@ -953,6 +963,7 @@ export default function TimelineScreen() {
         timesNotOut={!festivalHasTimedSets}
         filtersActive={filtersActive}
         filtersOpen={filtersOpen}
+        hasFilterPanel={hasFilterPanel}
         hPad={hPad}
         revealControls={revealControls}
         searchOpen={searchOpen}

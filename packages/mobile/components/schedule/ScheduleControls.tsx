@@ -135,8 +135,9 @@ export default function ScheduleControls({
   // Group by only applies to the Cards list, and only when there is something to group.
   const showGroupBy = viewMode === 'cards' && filteredSets.length > 0;
   const showReadyCard = ready.visible && !searchOpen && !filtersOpen;
-  // The card leaves its offline step out while every set waits for a time; the chip is then the only download control.
-  const cardOffersDownload = showReadyCard && ready.items.some((item) => item.key === 'offline');
+  // The card leaves its offline step out while every set waits for a time, and a done step has no button. The chip is
+  // then the only download control, and the only place that says a step the card does not count has failed.
+  const cardOffersDownload = showReadyCard && ready.items.some((item) => item.key === 'offline' && !item.done);
   // Tied to ready.visible, not showReadyCard, or the shortcuts would pop in when search or the filters open.
   const showPhaseActions = !ready.visible && homeActions.length > 0 && !!phase && dismissedPhase !== phase;
   const timeline = viewMode === 'timeline';

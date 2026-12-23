@@ -106,10 +106,11 @@ describe('Lineup controls', () => {
     const row = controls.slice(controls.indexOf('const statusItems'), controls.indexOf('  return (\n<>'));
     expect(row).toContain("{user && phase !== 'post' ? <OfflineStatusChip remind hidden={cardOffersDownload} /> : null}");
     expect(controls).toContain('{statusItems}');
-    // Hidden, never unmounted, and only while the ready card on screen has its own download row.
+    // Hidden, never unmounted, and only while the ready card on screen can start the download: a done row cannot.
     expect(controls).toContain(
-      "const cardOffersDownload = showReadyCard && ready.items.some((item) => item.key === 'offline');",
+      "const cardOffersDownload = showReadyCard && ready.items.some((item) => item.key === 'offline' && !item.done);",
     );
+    expect(read('components/FestivalReadyCard.tsx')).toContain("if (item.key === 'offline' && !item.done && user && festivalId) {");
   });
 
   it('offers Clear all only when more than the search text narrows the list', () => {

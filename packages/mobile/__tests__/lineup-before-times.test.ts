@@ -73,6 +73,19 @@ describe('Lineup screen before set times are out', () => {
     expect(controls).toContain('activeGenreCount: genreFilterActive ? activeGenres.length : 0,');
   });
 
+  it('draws the filter icon only while the panel behind it has a row, and closes a panel that lost its last row', () => {
+    const [, terms] = /\{filtersOpen && !searchOpen && \((.*)\) \? \(/.exec(controls)!;
+    // The panel names some terms; the screen spells them out, so expand each name to its definition.
+    const expanded = terms!.replace(/\bshow\w+/g, (name) => `(${new RegExp(`const ${name} = (.*);`).exec(controls)![1]})`);
+    const [, onScreen] = /const hasFilterPanel =\s*([^;]*);/.exec(index)!;
+    expect(onScreen!.replace(/\s+/g, ' ')).toBe(expanded);
+    expect(index).toContain('hasFilterPanel={hasFilterPanel}');
+    expect(index).toContain('if (showFilters && !hasFilterPanel) setShowFilters(false);');
+    const icon = switcher.slice(switcher.indexOf('{hasFilterPanel ? ('));
+    expect(icon).toMatch(/^\{hasFilterPanel \? \(\s*<AppPressable[^]*name="options-outline"[^]*<\/AppPressable>\s*\) : null\}/);
+    expect(switcher.match(/options-outline/g)).toHaveLength(1);
+  });
+
   it('shows a button that looks like the search field and opens the real one', () => {
     expect(switcher).toMatch(
       /style=\{timesNotOut \? styles\.searchRow : styles\.toggleButton\}\s*onPress=\{toggleSearch\}[^>]*accessibilityRole="button"/,

@@ -21,6 +21,8 @@ interface ScheduleViewSwitcherProps {
   timesNotOut: boolean;
   filtersActive: boolean;
   filtersOpen: boolean;
+  /** The filter panel has a row to show; without one there is no filter icon. */
+  hasFilterPanel: boolean;
   hPad: number;
   revealControls: () => void;
   /** The search row stands in for the heading, segments and icons. */
@@ -38,6 +40,7 @@ export default function ScheduleViewSwitcher({
   timesNotOut,
   filtersActive,
   filtersOpen,
+  hasFilterPanel,
   hPad,
   revealControls,
   searchOpen,
@@ -148,6 +151,7 @@ export default function ScheduleViewSwitcher({
         <Ionicons name="search" size={t.iconSize.action} color={t.colors.text.secondary} />
       )}
     </AppPressable>
+    {hasFilterPanel ? (
     <AppPressable
       style={[styles.toggleButton, timesNotOut && styles.toggleButtonLevel, filtersOpen && styles.toggleButtonActive]}
       onPress={() => {
@@ -166,6 +170,7 @@ export default function ScheduleViewSwitcher({
       />
       {filtersActive ? <View style={styles.toggleDot} /> : null}
     </AppPressable>
+    ) : null}
   </View>
   );
 }

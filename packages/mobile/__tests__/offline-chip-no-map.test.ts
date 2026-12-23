@@ -140,6 +140,15 @@ describe('the download row of the Festival ready card', () => {
     const blocked = row('idle', 'idle');
     expect(blocked.props).toMatchObject({ disabled: true, accessibilityLabel: `${item.a11y}, Connect to download` });
   });
+
+  it('is a plain row once done, so only the chip can say that another step failed', () => {
+    const ready = { visible: true, items: [{ ...item, done: true }], doneCount: 1, total: 4, progressLabel: '', hide: vi.fn() };
+    const card = FestivalReadyCard({ ready: ready as never }) as ReactElement<{ children: ReactElement<Props>[] }>;
+    const done = (card.props.children[2]!.props.children as unknown as ReactElement<Props>[])[0]!;
+    expect(done.type).toBe('View');
+    expect(done.props.onPress).toBeUndefined();
+    expect(chip('ready', 'error').text).toBe('Offline download incomplete · Try again');
+  });
 });
 
 describe('the saved map after the festival', () => {
