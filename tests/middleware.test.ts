@@ -1277,13 +1277,24 @@ describe('middleware: legal pages revalidate, other HTML stays no-store', () => 
 });
 
 describe('middleware: requests in flight', () => {
+  it('counts a request until its response is sent', async () => {
+    const { app, inFlightRequests } = makeMiddlewareApp();
+    let during = -1;
+    app.get('/api/v1/held', (_req: any, res: any) => {
+      during = inFlightRequests.count;
+      res.json({});
+    });
+    await request(app).get('/api/v1/held');
+    assert.equal(during, 1);
+    assert.equal(inFlightRequests.count, 0);
+  });
+
   it('does not count a request whose client left before the counter ran', async () => {
     // A slow rate limit check: the client is gone by the time it lets the request through.
     let passed!: () => void;
     const through = new Promise<void>((resolve) => { passed = resolve; });
     const waitForClose = (_req: any, res: any, next: any) => res.once('close', () => { next(); passed(); });
     const { app, inFlightRequests } = makeMiddlewareApp({ ctx: { rateLimit: (...args: any[]) => (args.length === 0 ? waitForClose : (_q: any, _s: any, n: any) => n()) } });
-    app.use((_req: any, _res: any) => {});
 
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
