@@ -165,6 +165,8 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[3],
     minHeight: 56,
+    // On the strip, not its wrapper, so there is no gap when it renders nothing.
+    marginBottom: t.spacing[2],
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
