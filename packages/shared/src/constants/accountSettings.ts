@@ -28,7 +28,7 @@ export const ACCOUNT_COPY = {
   manageHint: 'Drafts, team and review for your organization',
   privacyTitle: 'Privacy policy',
   privacyHint: 'How we handle your data',
-  displayNamePlaceholder: 'How your name appears to your crew',
+  displayNamePlaceholder: 'The name your crew sees',
   emailLabel: 'Email',
   emailNotSet: 'Not set',
   verifySent: 'Verification email sent',

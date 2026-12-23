@@ -212,6 +212,28 @@ describe('AccountPage', () => {
     expect(jump.closest('details')).toHaveTextContent(ACCOUNT_COPY.railJump);
   });
 
+  it('marks the rail from the scrolling area, not the window: first section at the top, last at the bottom', () => {
+    autoIntersect = false;
+    const scroller = document.body.appendChild(document.createElement('main'));
+    scroller.style.overflowY = 'auto';
+    Object.defineProperties(scroller, {
+      scrollHeight: { value: 2000 },
+      clientHeight: { value: 800 },
+      scrollTop: { value: 0, writable: true },
+    });
+    render(<AccountPage />, { container: scroller.appendChild(document.createElement('div')) });
+    const rail = screen.getByRole('navigation', { name: 'Account sections' });
+    const current = () => rail.querySelector('[aria-current]')?.textContent;
+    const labels = Array.from(rail.querySelectorAll('a'), (a) => a.textContent);
+    expect(observed.find((o) => o.target.id === 'account')?.options?.root).toBe(scroller);
+    fireEvent.scroll(scroller);
+    expect(current()).toBe(labels[0]);
+    scroller.scrollTop = 1200;
+    fireEvent.scroll(scroller);
+    expect(current()).toBe(labels.at(-1));
+    scroller.remove();
+  });
+
   it('closes the Jump to menu after a section is chosen', () => {
     render(<AccountPage />);
     const nav = screen.getByRole('navigation', { name: 'Jump to a section', hidden: true });
