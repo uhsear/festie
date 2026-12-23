@@ -260,7 +260,7 @@ describe('isInDndWindow — DND window math', () => {
     const d = new _realDate();
     d.setHours(12, 30, 0, 0);
     freezeTime(d.toISOString());
-    assert.equal(isInDndWindow({ dndStart: '00:00', dndEnd: '23:59' }), true);
+    assert.equal(isInDndWindow({ dndStart: '00:00', dndEnd: '23:59' }, new Date(2026, 8, 5, 12, 0)), true);
   });
 
   it('short window: 14:00 - 14:05 includes 14:02', () => {

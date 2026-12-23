@@ -746,7 +746,7 @@ describe('rate_prompt through createSendService: Wrap pref and DND', () => {
   });
 
   it('is held back inside quiet hours (not a critical type)', async () => {
-    const { svc, sent } = buildService({ wrapReady: 1, dndStart: '00:00', dndEnd: '23:59', dndTimeZone: 'UTC' });
+    const { svc, sent } = buildService({ wrapReady: 1, dndStart: '00:00', dndEnd: '24:00', dndTimeZone: 'UTC' });
     const r = await svc.send({ userId: 'u1', type: 'rate_prompt', title: 't', body: 'b', data: {} });
     assert.equal(r.reason, 'dnd_active');
     assert.equal(sent.length, 0);
