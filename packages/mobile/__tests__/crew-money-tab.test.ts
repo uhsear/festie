@@ -75,3 +75,30 @@ describe('RowActions', () => {
     expect(actions).toMatch(/Platform\.OS !== 'ios' \? \(\s*<SheetShell/);
   });
 });
+
+describe('failed expense add', () => {
+  it('waits for the form to be free before it hands the draft back, and says so', () => {
+    const addAtOnce = between('const addAtOnce =', 'const handleAdd =');
+    expect(addAtOnce).toMatch(/await formTurn\.wait\(\);[\s\S]*?throw err;[\s\S]*?\.catch\(\(\) => \{\s*setDescription/);
+    expect(addAtOnce).toContain('comes back in Money when the open expense form closes');
+    // Another row cannot take the form while a save that will reset it runs.
+    expect(between('const startEdit =', '};\n')).toContain('if (busy) return;');
+    expect(src).toContain('useEffect(() => formTurn.setOpen(showForm), [formTurn, showForm]);');
+  });
+});
+
+describe('expense form that outlives its screen', () => {
+  it('keeps the draft, the turn and a running save when the Money tab unmounts', () => {
+    expect(src).toContain('const form = `expense-form:${currentUserId}:${crewId}`;');
+    const fields = ['open', 'turn', 'description', 'amount', 'category', 'planned', 'split', 'editing', 'paidBy'];
+    for (const field of [...fields, 'payerOpened', 'splitOpened', 'busy']) {
+      expect(src).toMatch(new RegExp(`useKeptState(<[^(]+>)?\\(\`\\$\\{form\\}:${field}\``));
+    }
+  });
+
+  it('cannot be closed while a save runs, so the late reset cannot wipe a returned draft', () => {
+    expect(between('<View style={styles.formHeader}>', '</AppPressable>')).toMatch(
+      /onPress=\{reset\}\s*disabled=\{busy\}[\s\S]*accessibilityState=\{\{ disabled: busy \}\}/,
+    );
+  });
+});
