@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
+import { useUIStore } from '@festie/shared/stores';
 import { STATUS_ROW_COPY } from '@festie/shared/constants/statusRowCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -19,9 +20,11 @@ interface StaleRowProps {
  */
 export default function StaleRow({ show, onRetry, style }: StaleRowProps) {
   const s = useStyles();
+  // Offline, the bar at the top already says the schedule is a saved copy, and a retry cannot work.
+  const offline = useUIStore((st) => st.offlineMode);
   return (
     <View testID="stale-row">
-      {show ? (
+      {show && !offline ? (
         <View style={[s.row, style]}>
           <Text style={s.text} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {STATUS_ROW_COPY.staleRefresh}

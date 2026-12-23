@@ -4,10 +4,11 @@ import { read } from './read-source';
 
 
 describe('T17 mobile Grid (source-level guards)', () => {
-  it('grid screen uses shared filtering and a day-aware title', () => {
+  it('grid screen uses shared filtering and is titled by the festival', () => {
     const src = read('app/grid.tsx');
     expect(src).toContain('getFilteredSets');
-    expect(src).toContain('· ${COPY.grid.title}');
+    expect(src).toContain('const screenTitle = currentFestival?.name ?? COPY.grid.title;');
+    expect(src).toContain('testID="grid-screen"');
     expect(src).not.toContain("'Schedule grid'");
     expect(src).toContain('<ScheduleDayChips');
   });

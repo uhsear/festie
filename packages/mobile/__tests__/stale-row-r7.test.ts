@@ -22,6 +22,10 @@ describe('StaleRow', () => {
     }
   });
 
+  it('stays away while the offline bar says the same', () => {
+    expect(row).toContain('{show && !offline ? (');
+  });
+
   it('shares the sentence with web StaleNote', () => {
     expect(read('../shared/src/constants/statusRowCopy.ts')).toContain("Couldn't refresh. Showing saved data.");
   });

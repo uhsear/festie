@@ -9,6 +9,9 @@ describe('t47 tab badges and inbox refresh', () => {
     expect(src).toContain('crewTabBadge(');
     expect(src).toContain('useInboxRefresh(');
   });
+  it('never shows an empty badge on Android, where it covers the icon', () => {
+    expect(read('app/(tabs)/_layout.tsx')).toContain("{badge.label || (Platform.OS === 'android' ? '1' : undefined)}");
+  });
   it('crew screen marks the badge seen', () => {
     expect(read('app/(tabs)/crew.tsx')).toContain('markCrewBadgeSeen');
   });
