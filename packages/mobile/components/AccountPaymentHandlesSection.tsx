@@ -123,7 +123,7 @@ export default function AccountPaymentHandlesSection({ divider, onFormShown }: A
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="wallet-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
@@ -137,7 +137,7 @@ export default function AccountPaymentHandlesSection({ divider, onFormShown }: A
             <Text style={styles.countText}>{count}</Text>
           </View>
         ) : null}
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {open ? (
@@ -163,7 +163,7 @@ export default function AccountPaymentHandlesSection({ divider, onFormShown }: A
 
           {saved ? (
             <View style={styles.savedRow}>
-              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
+              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} accessible={false} importantForAccessibility="no" />
               <LiveText kind="status" style={styles.savedText}>Saved</LiveText>
             </View>
           ) : null}

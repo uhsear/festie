@@ -33,7 +33,7 @@ export default function LinkRow({
       accessibilityRole={external ? 'link' : 'button'}
       testID={testID}
     >
-      <View style={styles.rowIcon}>
+      <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Ionicons name={icon} size={t.iconSize.md} color={t.colors.text.secondary} />
       </View>
       <View style={styles.rowBody}>
@@ -44,7 +44,7 @@ export default function LinkRow({
           </Text>
         ) : null}
       </View>
-      <Ionicons name={external ? 'open-outline' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+      <Ionicons name={external ? 'open-outline' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
     </AppPressable>
   );
 }

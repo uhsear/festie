@@ -60,12 +60,12 @@ function MatchRevealRow({ matchState, reveal, onToggle }: { matchState: MatchSta
     <View style={styles.metaRow}>
       {matchState === 'match' ? (
         <View style={styles.matchPill}>
-          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.matchIcon} />
+          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.matchIcon} accessible={false} importantForAccessibility="no" />
           <LiveText kind="status" style={[styles.matchText, { color: t.colors.status.verified }]}>{ACCOUNT_COPY.passwordsMatch}</LiveText>
         </View>
       ) : matchState === 'mismatch' ? (
         <View style={styles.matchPill}>
-          <Ionicons name="close-circle" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.matchIcon} />
+          <Ionicons name="close-circle" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.matchIcon} accessible={false} importantForAccessibility="no" />
           <LiveText style={[styles.matchText, { color: t.colors.text.danger }]}>{ACCOUNT_COPY.passwordsMismatch}</LiveText>
         </View>
       ) : (
@@ -139,14 +139,14 @@ function SetPasswordForm({ onDone, divider, onFormShown }: RowProps & { onDone: 
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="key-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{PROVIDER_COPY.setPassword}</Text>
           <Text style={styles.rowHint}>So you can also sign in with a password</Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
       {open ? (
         <View style={styles.form} onLayout={onFormLayout}>
@@ -296,14 +296,14 @@ function ChangePasswordForm({ divider, onFormShown }: RowProps) {
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="key-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{ACCOUNT_COPY.changePasswordTitle}</Text>
           <Text style={styles.rowHint}>{ACCOUNT_COPY.changePasswordHint}</Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {open ? (
@@ -372,7 +372,7 @@ function ChangePasswordForm({ divider, onFormShown }: RowProps) {
 
           {saved ? (
             <View style={styles.savedRow}>
-              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
+              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} accessible={false} importantForAccessibility="no" />
               <LiveText kind="status" style={styles.savedText}>{PASSWORD_CHANGED_MESSAGE}</LiveText>
             </View>
           ) : null}

@@ -194,7 +194,7 @@ export default function AccountIdentityCard() {
         accessibilityState={{ disabled: locked }}
         style={styles.avatarTap}
       >
-        <Avatar name={displayName} image={avatarUrl} size="lg" borderColor={t.colors.bg.secondary} decorative />
+        <Avatar name={displayName} image={avatarUrl} size="lg" borderColor={t.colors.bg.primary} decorative />
         {/* Camera affordance badge so it reads as tappable. */}
         <View style={styles.camBadge}>
           <Ionicons name="camera" size={t.iconSize.xs} color={t.colors.text.onLightAccent} />
@@ -231,7 +231,7 @@ export default function AccountIdentityCard() {
           <View style={styles.photoLine}>
             {saved ? (
               <View style={styles.savedRow}>
-                <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
+                <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} accessible={false} importantForAccessibility="no" />
                 <LiveText kind="status" style={styles.savedText}>Saved</LiveText>
               </View>
             ) : (
@@ -278,7 +278,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[4],
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -299,7 +299,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: t.colors.bg.secondary,
+    // Opaque in both themes; bg.card lets the photo show through in Stage.
+    borderColor: t.colors.bg.primary,
   },
   identityText: {
     flex: 1,

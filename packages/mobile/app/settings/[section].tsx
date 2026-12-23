@@ -172,7 +172,7 @@ function AppearancePage() {
               accessibilityHint={o.hint}
               testID={o.value === 'daylight' ? 'daylight-switch' : `theme-${o.value}`}
             >
-              <View style={styles.rowIcon}>
+              <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Ionicons
                   name={checked ? 'radio-button-on' : 'radio-button-off'}
                   size={t.iconSize.md}
@@ -192,7 +192,7 @@ function AppearancePage() {
       </View>
       <View style={styles.card}>
         <View style={styles.row}>
-          <View style={styles.rowIcon}>
+          <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Ionicons
               name={hapticsEnabled ? 'phone-portrait' : 'phone-portrait-outline'}
               size={t.iconSize.md}
@@ -417,7 +417,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[4],
   },
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,

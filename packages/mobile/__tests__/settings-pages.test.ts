@@ -58,6 +58,23 @@ describe('More tab index and settings pages', () => {
     expect(card).not.toContain('AVATAR_COPY.rules');
   });
 
+  const cards = [
+    'app/(tabs)/account.tsx', 'app/settings/[section].tsx', 'components/settings/LinkRow.tsx', 'components/AccountIdentityCard.tsx',
+    'components/AccountDisplayNameSection.tsx', 'components/AccountEmailSection.tsx', 'components/AccountPasswordSection.tsx',
+    'components/AccountPaymentHandlesSection.tsx', 'components/AccountEmailVerifySection.tsx', 'components/AccountDangerSection.tsx',
+  ];
+
+  it.each(cards)('%s hides its decorative icons from screen readers', (file) => {
+    const src = read(file);
+    for (const [tag] of src.matchAll(/<View style=\{styles\.rowIcon\}[^>]*>/g)) expect(tag).toContain('accessibilityElementsHidden');
+    for (const [tag] of src.matchAll(/<Ionicons[^>]*'chevron-forward'[^>]*>/g)) expect(tag).toContain('accessibilityElementsHidden');
+    for (const [tag] of src.matchAll(/<Ionicons[^>]*styles\.(?:saved|notice|match|callout)Icon[^>]*>/g)) expect(tag).toContain('accessible={false}');
+  });
+
+  it.each([cards[0]!, cards[1]!, cards[3]!, cards[8]!, cards[9]!])('%s fills its card with bg.card, so it does not look switched off in Daylight', (file) => {
+    expect(read(file)).toMatch(/^ {2}(?:card|identity): \{[^}]*backgroundColor: t\.colors\.bg\.card,/m);
+  });
+
   it('switches on a page use AppSwitch', () => {
     expect(page).not.toMatch(/<Switch\b/);
   });

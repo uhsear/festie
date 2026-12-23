@@ -164,21 +164,21 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="trash-outline" size={t.iconSize.md} color={t.colors.text.danger} />
         </View>
         <View style={styles.rowBody}>
           <Text style={[styles.rowTitle, styles.dangerText]}>{ACCOUNT_COPY.deleteTitle}</Text>
           <Text style={styles.rowHint}>{ACCOUNT_COPY.deletedHint}</Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.danger} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.danger} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {open ? (
         <View style={styles.form} onLayout={onFormLayout}>
           {/* Spell out exactly what deletion touches before they commit. */}
           <View style={styles.callout}>
-            <Ionicons name="warning" size={t.iconSize.sm} color={t.colors.accent.coral} style={styles.calloutIcon} />
+            <Ionicons name="warning" size={t.iconSize.sm} color={t.colors.accent.coral} style={styles.calloutIcon} accessible={false} importantForAccessibility="no" />
             <View style={styles.calloutBody}>
               <Text ref={calloutTitleRef} style={styles.calloutTitle}>{ACCOUNT_COPY.deletedAfter30Days}</Text>
               <Text style={styles.calloutText}>{ACCOUNT_DELETION_EXPLAINER}</Text>
@@ -277,7 +277,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,

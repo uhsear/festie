@@ -110,7 +110,7 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="person-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
@@ -119,7 +119,7 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
             {currentName || (username ? `@${username}` : 'Set a display name')}
           </Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {open ? (
@@ -177,7 +177,7 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
 
           {saved ? (
             <View style={styles.savedRow}>
-              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
+              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} accessible={false} importantForAccessibility="no" />
               <LiveText kind="status" style={styles.savedText}>{ACCOUNT_COPY.displayNameSaved}</LiveText>
             </View>
           ) : null}

@@ -107,7 +107,7 @@ export default function AccountEmailSection({ hasPassword, divider, onFormShown 
         }`}
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="mail-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
@@ -117,14 +117,14 @@ export default function AccountEmailSection({ hasPassword, divider, onFormShown 
           </Text>
         </View>
         {current ? null : <Text style={styles.action}>{ACCOUNT_COPY.emailAdd}</Text>}
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </AppPressable>
 
       {!current && !open ? <Text style={styles.prompt}>{ACCOUNT_COPY.emailAddPrompt}</Text> : null}
 
       {sentTo && !open ? (
         <View style={styles.notice}>
-          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.noticeIcon} />
+          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.noticeIcon} accessible={false} importantForAccessibility="no" />
           <LiveText kind="status" style={styles.noticeText}>{ACCOUNT_COPY.emailSent(sentTo)}</LiveText>
         </View>
       ) : null}

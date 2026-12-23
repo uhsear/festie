@@ -147,7 +147,7 @@ function AccountScreen() {
 
         {offlineMode ? (
           <View style={styles.offlineNote} accessible accessibilityLiveRegion="polite">
-            <Ionicons name="cloud-offline-outline" size={t.iconSize.compact} color={t.colors.accent.amber} />
+            <Ionicons name="cloud-offline-outline" size={t.iconSize.compact} color={t.colors.accent.amber} accessible={false} importantForAccessibility="no" />
             <Text style={styles.offlineNoteText}>{ACCOUNT_COPY.offlineNote}</Text>
           </View>
         ) : null}
@@ -179,7 +179,7 @@ function AccountScreen() {
             accessibilityHint={ACCOUNT_COPY.signOutAccountHint}
             accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
           >
-            <View style={styles.rowIcon}>
+            <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Ionicons name="log-out-outline" size={t.iconSize.md} color={t.colors.text.danger} />
             </View>
             <View style={styles.rowBody}>
@@ -230,7 +230,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[4],
   },
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
