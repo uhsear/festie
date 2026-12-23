@@ -55,7 +55,7 @@ export default function ScheduleViewSwitcher({
   setShowSearch,
   showSearch,
   viewMode,
-}:ScheduleViewSwitcherProps) {
+}: ScheduleViewSwitcherProps) {
   const styles = useStyles();
   const t = useTokens();
   const router = useRouter();

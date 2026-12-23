@@ -1,15 +1,15 @@
 import {
-  Text,
   FlatList,
   type ListRenderItem,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
-import AppPressable from '../AppPressable';
-import { Ionicons } from '@expo/vector-icons';
 import { type FestivalPhase } from '@festie/shared/utils';
-import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useTokens } from '../../hooks/useTokens';
+import ScrollTopButton from '../ScrollTopButton';
 import SetTimesBanner from '../SetTimesBanner';
 import DiscoverRow from '../DiscoverRow';
-import type { ReactElement, RefObject } from 'react';
+import { useEffect, type ReactElement, type RefObject } from 'react';
 import type { ListRow } from './listRow';
 import { useStyles } from './styles';
 
@@ -19,7 +19,8 @@ interface ScheduleCardsViewProps {
   controls: ReactElement;
   genreFilterActive: boolean;
   hPad: number;
-  handleCardsScroll: (e: { nativeEvent: { contentOffset: { y: number; }; }; }) => void;
+  handleCardsScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  hideScrollTop: () => void;
   keyExtractor: (item: ListRow) => string;
   listBottomPad: number;
   listRef: RefObject<FlatList<ListRow> | null>;
@@ -42,6 +43,7 @@ export default function ScheduleCardsView({
   genreFilterActive,
   hPad,
   handleCardsScroll,
+  hideScrollTop,
   keyExtractor,
   listBottomPad,
   listRef,
@@ -58,6 +60,8 @@ export default function ScheduleCardsView({
 }: ScheduleCardsViewProps) {
   const styles = useStyles();
   const t = useTokens();
+  // Timeline replaces this view, and Cards comes back at the top of a new list.
+  useEffect(() => hideScrollTop, [hideScrollTop]);
   return (
     <>
       <FlatList
@@ -97,18 +101,12 @@ export default function ScheduleCardsView({
         contentInsetAdjustmentBehavior="automatic"
       />
       {showScrollTop ? (
-        <AppPressable
-          style={[styles.scrollTopFab, { right: hPad, bottom: t.spacing[5] + scheduleViewportBottomInset }]}
+        <ScrollTopButton
+          bottom={t.spacing[5] + scheduleViewportBottomInset}
+          right={hPad}
+          label="Scroll to top of the lineup"
           onPress={scrollCardsToTop}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Scroll to top of the lineup"
-        >
-          <Ionicons name="chevron-up" size={t.iconSize.action} color={t.colors.text.onLightAccent} />
-          <Text style={styles.scrollTopText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            Top
-          </Text>
-        </AppPressable>
+        />
       ) : null}
     </>
   );

@@ -50,6 +50,29 @@ describe('Lineup view switcher', () => {
   });
 });
 
+describe('Lineup scroll-to-top button', () => {
+  it('is a quiet round arrow at the minimum touch target, with a spoken name and no word', () => {
+    const button = read('components/ScrollTopButton.tsx');
+    expect(button).toContain('accessibilityLabel={label}');
+    expect(button).toContain('name="arrow-up"');
+    expect(button).not.toContain('<Text');
+    const styles = read('components/schedule/styles.ts');
+    expect(styles).toContain("const SCROLL_TOP_SIZE = Platform.OS === 'ios' ? 44 : 48;");
+    const block = styles.slice(styles.indexOf('scrollTopButton: {'), styles.indexOf('zoneLabel: {'));
+    expect(block).toContain('backgroundColor: t.colors.bg.elevated');
+    expect(block).not.toContain('accent.aqua');
+  });
+
+  it('hides when the app scrolls the list up itself, and when the Cards list goes away', () => {
+    const cards = read('components/schedule/ScheduleCardsView.tsx');
+    expect(cards).toContain('label="Scroll to top of the lineup"');
+    expect(cards).toContain('useEffect(() => hideScrollTop, [hideScrollTop]);');
+    const index = read('app/(tabs)/index.tsx');
+    expect(index).toMatch(/const revealControls = \(\) => \{\s*hideScrollTop\(\);/);
+    expect(index).toMatch(/const scrollCardsToTop = useCallback\(\(\) => \{\s*haptics\.select\(\);\s*hideScrollTop\(\);/);
+  });
+});
+
 describe('Lineup controls', () => {
   const controls = read('components/schedule/ScheduleControls.tsx');
 

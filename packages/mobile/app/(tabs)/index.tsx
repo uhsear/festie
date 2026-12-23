@@ -70,6 +70,7 @@ import {
 import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
+import { useScrollTopReveal } from '../../hooks/useScrollTopReveal';
 import { safeStageColor } from '../../lib/stageColor';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -193,11 +194,10 @@ export default function TimelineScreen() {
   // my-picks filter) so a user can't lose track of a filter that's hiding rows.
   const [showSearch, setShowSearch] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  // Cards view: a scroll-to-top affordance for long lineups. We track whether
-  // the list is scrolled past a threshold and expose a ref to snap it back.
   const listRef = useRef<FlatList<ListRow>>(null);
   const timelineScrollRef = useRef<ScrollViewInstance>(null);
-  const [showScrollTop, setShowScrollTop] = useState(false);
+  // Cards view: a scroll-to-top affordance for long lineups.
+  const { shown: showScrollTop, onScroll: handleCardsScroll, hide: hideScrollTop } = useScrollTopReveal();
   // Sets that ended earlier today fold into one row; collapsed by default.
   const [earlierOpen, setEarlierOpen] = useState(false);
   // useNow ticks, so the "today" dot follows the festival's own day (06:00
@@ -531,25 +531,16 @@ export default function TimelineScreen() {
     clearScheduleFilters();
   }, [haptics, clearScheduleFilters]);
 
-  // Cards scroll tracking: reveal the scroll-to-top FAB once the user is well
-  // past the fold. Guarded so the setState only fires on an actual transition.
-  const handleCardsScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
-    const y = e.nativeEvent.contentOffset.y;
-    setShowScrollTop((prev) => {
-      const next = y > 640;
-      return prev === next ? prev : next;
-    });
-  }, []);
-
   const scrollCardsToTop = useCallback(() => {
     haptics.select();
+    hideScrollTop();
     listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
-    setShowScrollTop(false);
-  }, [haptics, reduceMotion]);
+  }, [haptics, hideScrollTop, reduceMotion]);
 
   // The filter rows and the search results start at the top of the scrolling
   // page, so bring it into view when a toggle opens them.
   const revealControls = () => {
+    hideScrollTop();
     listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     timelineScrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
   };
@@ -982,6 +973,7 @@ export default function TimelineScreen() {
           genreFilterActive={genreFilterActive}
           hPad={hPad}
           handleCardsScroll={handleCardsScroll}
+          hideScrollTop={hideScrollTop}
           keyExtractor={keyExtractor}
           listBottomPad={listBottomPad}
           listRef={listRef}

@@ -63,7 +63,7 @@ interface ScheduleControlsProps {
   onlyMine: boolean;
   /** The person opened the filter panel; unlike filtersOpen, an active filter alone does not set it. */
   panelOpen: boolean;
-  phase:FestivalPhase | null;
+  phase: FestivalPhase | null;
   ready: { visible: boolean; items: FestivalReadyItem[]; doneCount: number; total: number; progressLabel: string; hide: () => void; };
   resolveStageColor: (stageId: string) => string;
   searchOpen: boolean;
