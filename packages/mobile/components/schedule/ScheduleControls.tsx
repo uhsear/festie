@@ -1,8 +1,4 @@
-import {
-  View,
-  Text,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -25,7 +21,6 @@ import { useHaptics } from '../../hooks/useHaptics';
 import NowNextStrip from '../NowNextStrip';
 import PhaseHomeActions from '../PhaseHomeActions';
 import FestivalReadyCard from '../FestivalReadyCard';
-import ScheduleDayChips from '../ScheduleDayChips';
 import { FadeScrollRow } from '../EndFade';
 import ScheduleResultsRow from '../ScheduleResultsRow';
 import ScheduleStatusLine from '../ScheduleStatusLine';
@@ -33,8 +28,6 @@ import OfflineStatusChip from '../OfflineStatusChip';
 import StageChips from './StageChips';
 import { useStyles } from './styles';
 import type { UseViewAsReturn } from '@festie/shared/hooks';
-
-const COMPACT_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
 
 interface ScheduleControlsProps {
   activeGenres: string[];
@@ -57,10 +50,8 @@ interface ScheduleControlsProps {
   genreFilterActive: boolean;
   groupBy: ScheduleGroupBy;
   hPad: number;
-  handleRefresh: () => void;
   hiddenDays: number[];
   homeActions: HomeAction[];
-  isLoading: boolean;
   mineActive: boolean;
   onlyMine: boolean;
   /** The person opened the filter panel; unlike filtersOpen, an active filter alone does not set it. */
@@ -103,10 +94,8 @@ export default function ScheduleControls({
   genreFilterActive,
   groupBy,
   hPad,
-  handleRefresh,
   hiddenDays,
   homeActions,
-  isLoading,
   mineActive,
   onlyMine,
   panelOpen,
@@ -148,29 +137,7 @@ export default function ScheduleControls({
   const queryIsOnlyFilter = !stageFilterActive && !genreFilterActive && !mineActive && !viewAs.target;
   const statusItems = (
     <>
-      <ScheduleStatusLine showSave={!!currentProfile}>
-        {/* Cards and fallback views support pull-to-refresh. Timeline owns both
-            scroll axes, so it needs this compact manual action. It sits here, not
-            in the header, so the festival title keeps its room. */}
-        {timeline ? (
-          <AppPressable
-            style={styles.compactRefreshButton}
-            onPress={handleRefresh}
-            disabled={isLoading}
-            hitSlop={COMPACT_HIT_SLOP}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={COPY.grid.refreshSchedule}
-            accessibilityState={{ busy: isLoading }}
-          >
-            {isLoading ? (
-              <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-            ) : (
-              <Ionicons name="refresh" size={t.iconSize.action} color={t.colors.accent.aqua} />
-            )}
-          </AppPressable>
-        ) : null}
-      </ScheduleStatusLine>
+      <ScheduleStatusLine showSave={!!currentProfile} />
       {showPhaseActions && phase ? (
         <PhaseHomeActions compact actions={homeActions} onDismiss={() => dismissPhaseBand(phase)} />
       ) : null}
@@ -185,10 +152,10 @@ export default function ScheduleControls({
       a control the person has just opened, which would otherwise open below it.
       Otherwise the next-step shortcuts from shared getHomeActions ride in the
       status line below (see PhaseHomeActions).
-      While search is open only the day chips and the results show here, so the keyboard
+      While search is open only the results show here, so the keyboard
       leaves a result in view. */}
   {showReadyCard ? (
-    <View style={{ paddingHorizontal: hPad }}>
+    <View style={{ paddingHorizontal: hPad, paddingTop: timeline ? t.spacing[1] : 0 }}>
       <FestivalReadyCard ready={ready} />
     </View>
   ) : null}
@@ -209,10 +176,12 @@ export default function ScheduleControls({
       matching the crew tab's chip. Driven by festivalDataStore's
       _festivalCachedAt; it shows only for stale, offline or queued data.
       Both views keep the status chips, phase shortcuts and offline chip on one scrolling
-      line (the edges fade) so the day tabs and the lineup start high on the screen.
-      Search, and the filter panel on Cards, hide the line without unmounting it: the offline chip
-      owns a reminder. The Timeline keeps it, because its only refresh button is there. */}
-  <View style={searchOpen || (panelOpen && !timeline) ? styles.statusHidden : styles.statusLine}>
+      line (the edges fade) so the lineup starts high on the screen.
+      Search and the filter panel hide the line without unmounting it: the offline chip
+      owns a reminder. */}
+  <View
+    style={searchOpen || panelOpen ? styles.statusHidden : [styles.statusLine, timeline && styles.statusLineTimeline]}
+  >
     <FadeScrollRow
       style={styles.statusScroll}
       contentContainerStyle={[styles.statusScrollContent, { paddingHorizontal: hPad }]}
@@ -223,12 +192,9 @@ export default function ScheduleControls({
   </View>
 
   {/* DC1 — the stage / my-picks filters are folded behind the filter toggle in
-      the control row above; only the day chips (the one mid-festival control)
-      stay always visible. The panel expands inline here when toggled (or when
-      it carries active state), so on small phones the timeline keeps ~70% of
-      the viewport. */}
-  {/* Day selector */}
-  <ScheduleDayChips hPad={hPad} />
+      the control row above. The panel expands inline here when toggled (or when
+      it carries active state). The day chips (the one mid-festival control) stay
+      pinned above the scrolling page, so they are not in here. */}
   {!searchOpen && days.length > 1 && zoneLabel ? (
     <Text style={[styles.zoneLabel, { paddingHorizontal: hPad }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
       {zoneLabel}

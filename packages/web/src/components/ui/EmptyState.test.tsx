@@ -125,7 +125,7 @@ describe('EmptyState', () => {
 
   it('reserves the shared 160 by 112 slot, draws the art once its chunk loads and keeps an icon fallback', async () => {
     const { container } = render(
-      <EmptyState title="Empty" illustration="noPicks" icon={<span data-testid="empty-icon" />} />,
+      <EmptyState title="Empty" illustration="emptyList" icon={<span data-testid="empty-icon" />} />,
     );
     const slot = container.querySelector('.empty-state-illustration');
     expect(slot).toHaveStyle({ width: '160px', height: '112px' });
@@ -141,7 +141,7 @@ describe('EmptyState', () => {
   });
 
   it('falls back to a default icon when an illustration has no icon prop', () => {
-    const { container } = render(<EmptyState title="Empty" illustration="noCrew" />);
+    const { container } = render(<EmptyState title="Empty" illustration="emptyList" />);
     expect(container.querySelector('.empty-state-fallback-icon svg')).not.toBeNull();
   });
 
@@ -182,7 +182,7 @@ describe('EmptyState ghost row', () => {
     ['crew', ['Your friend', 'Picks and plans in one place']],
     ['inbox', ['Notifications']],
   ] as const)('draws the %s ghost row with product labels and no illustration', (kind, labels) => {
-    const { container } = render(<EmptyState title="Empty" ghostRow={kind} illustration="noPicks" />);
+    const { container } = render(<EmptyState title="Empty" ghostRow={kind} illustration="emptyList" />);
     const row = screen.getByTestId('ghost-row');
     for (const label of labels) expect(row).toHaveTextContent(label);
     for (const pill of ['Must', 'Want', 'Maybe', 'Member']) expect(row).not.toHaveTextContent(pill);

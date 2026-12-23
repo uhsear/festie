@@ -6,6 +6,7 @@ import {
   sanitizeSchedulePrefs,
   visibleDayIndexes,
   type ScheduleFilterPrefs,
+  type ScheduleFilterReason,
   type ScheduleGroupBy,
   type ScheduleView,
 } from '../utils/scheduleFilters';
@@ -57,6 +58,8 @@ export interface FestivalUIActions {
   setViewAs: (profileId: string | null) => void;
   /** Resets every schedule filter. Hidden days are a preference, not a filter, so they stay. */
   clearScheduleFilters: (o?: { keepSearch?: boolean }) => void;
+  /** Resets only the filter that `scheduleEmptyReason` blames for an empty list. */
+  undoScheduleFilter: (reason: ScheduleFilterReason) => void;
   restoreForFestival: (festivalId: string, scope: FestivalUIScope & { todayIdx: number; isLive?: boolean }) => void;
 }
 
@@ -203,6 +206,16 @@ export const useFestivalUIStore = create<FestivalUIStore>()(
             { onlyMine: false, activeStages: [], ...(keepSearch ? {} : { searchQuery: '' }) },
             { activeGenres: [], viewAsProfileId: null },
           ),
+
+        undoScheduleFilter: (reason) => {
+          const undo: Record<ScheduleFilterReason, () => void> = {
+            viewAs: () => set({ viewAsProfileId: null }),
+            picks: () => update({ onlyMine: false }),
+            stages: () => update({ activeStages: [] }),
+            genres: () => set({ activeGenres: [] }),
+          };
+          undo[reason]();
+        },
 
         restoreForFestival: (festivalId, { todayIdx, isLive, ...scope }) => {
           const s = get();

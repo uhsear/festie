@@ -6,10 +6,7 @@ import {
   routePollCreated,
   routePollVoted,
   routePollClosed,
-  routeExpensesChanged,
-  routePackingChanged,
-  routeRidesChanged,
-  routeActivityLogged,
+  routeCrewScoped,
   routeLocationPeerUpdate,
 } from '../crewEventRouter';
 import { createStoreSink } from '../crewRealtimeSink';
@@ -214,48 +211,22 @@ describe('crewEventRouter — pure routers', () => {
     });
   });
 
-  describe('expense / activity (camelCase crewId guard)', () => {
-    it('routeExpensesChanged accepts added for active crew', () => {
-      expect(routeExpensesChanged(expenseAddedPayload, ACTIVE)).toEqual({
-        kind: 'expenses-changed',
-        crewId: ACTIVE,
-      });
+  describe('routeCrewScoped (camelCase crewId guard)', () => {
+    it.each([
+      ['expense-added', expenseAddedPayload],
+      ['expense-deleted', expenseDeletedPayload],
+      ['expense-updated', { _v: 1, crewId: ACTIVE }],
+      ['packing', { crewId: ACTIVE }],
+      ['ride', { crewId: ACTIVE }],
+      ['activity', activityPayload],
+    ])('routes a %s event for the active crew only', (_event, payload) => {
+      expect(routeCrewScoped(payload, ACTIVE)).toBe(ACTIVE);
+      expect(routeCrewScoped(payload, OTHER)).toBeNull();
+      expect(routeCrewScoped(payload, null)).toBeNull();
     });
 
-    it('routeExpensesChanged accepts deleted for active crew', () => {
-      expect(routeExpensesChanged(expenseDeletedPayload, ACTIVE)).toEqual({
-        kind: 'expenses-changed',
-        crewId: ACTIVE,
-      });
-    });
-
-    it('routeExpensesChanged rejects a different-crew event', () => {
-      expect(routeExpensesChanged(expenseAddedPayload, OTHER)).toBeNull();
-    });
-
-    it('routeExpensesChanged accepts an expense-updated payload and ignores another crew', () => {
-      const updated = { _v: 1, crewId: ACTIVE };
-      expect(routeExpensesChanged(updated, ACTIVE)).toEqual({ kind: 'expenses-changed', crewId: ACTIVE });
-      expect(routeExpensesChanged(updated, OTHER)).toBeNull();
-    });
-
-    it('routePackingChanged and routeRidesChanged route the active crew only', () => {
-      const payload = { crewId: ACTIVE };
-      expect(routePackingChanged(payload, ACTIVE)).toEqual({ kind: 'packing-changed', crewId: ACTIVE });
-      expect(routeRidesChanged(payload, ACTIVE)).toEqual({ kind: 'rides-changed', crewId: ACTIVE });
-      expect(routePackingChanged(payload, OTHER)).toBeNull();
-      expect(routeRidesChanged(payload, OTHER)).toBeNull();
-      expect(routePackingChanged(payload, null)).toBeNull();
-      expect(routeRidesChanged(payload, null)).toBeNull();
-    });
-
-    it('routeActivityLogged accepts active crew, rejects others / null', () => {
-      expect(routeActivityLogged(activityPayload, ACTIVE)).toEqual({
-        kind: 'activity-logged',
-        crewId: ACTIVE,
-      });
-      expect(routeActivityLogged(activityPayload, OTHER)).toBeNull();
-      expect(routeActivityLogged(activityPayload, null)).toBeNull();
+    it('ignores an event with no payload', () => {
+      expect(routeCrewScoped(undefined as unknown as { crewId: string }, ACTIVE)).toBeNull();
     });
   });
 });
@@ -412,8 +383,7 @@ describe('crewEventRouter + createStoreSink integration', () => {
     vi.mocked(api.get)
       .mockResolvedValueOnce([{ id: 'e1' }])
       .mockResolvedValueOnce([]);
-    const intent = routeExpensesChanged(expenseAddedPayload, ACTIVE)!;
-    sink().onExpensesChanged(intent.crewId);
+    sink().onExpensesChanged(routeCrewScoped(expenseAddedPayload, ACTIVE)!);
     await new Promise((r) => setTimeout(r, 0));
     expect(api.get).toHaveBeenCalledWith(`/crews/${ACTIVE}/expenses`);
     expect(useCrewStore.getState().expenses).toEqual([{ id: 'e1' }]);
@@ -421,8 +391,7 @@ describe('crewEventRouter + createStoreSink integration', () => {
 
   it('activity-logged intent reloads activity', async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ items: [{ id: 'a1' }], nextCursor: null });
-    const intent = routeActivityLogged(activityPayload, ACTIVE)!;
-    sink().onActivityLogged(intent.crewId);
+    sink().onActivityLogged(routeCrewScoped(activityPayload, ACTIVE)!);
     await new Promise((r) => setTimeout(r, 0));
     expect(api.get).toHaveBeenCalledWith(`/crews/${ACTIVE}/activity`);
     expect(useCrewStore.getState().activity).toEqual([{ id: 'a1' }]);

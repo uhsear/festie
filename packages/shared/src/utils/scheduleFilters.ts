@@ -235,7 +235,7 @@ export function filterScheduleSets(
 }
 
 /**
- * Splits a day's sets into the ones a grid or timeline can draw and the TBA list.
+ * Splits a day's sets into the ones a grid or timeline can draw and the TBA list, which groupUntimedByStage sorts.
  * A timed set whose stage is not in the festival's stage list has no column, so it goes to the TBA
  * list (grouped under "Stage not set") instead of vanishing and widening the time range.
  * With no stages at all nothing is orphaned: the grid screens show their "No stages yet" state.
@@ -243,7 +243,6 @@ export function filterScheduleSets(
 export function splitDaySets(
   sets: readonly FestivalSet[],
   stages: readonly Stage[],
-  b2bSeparator?: string,
 ): { timedSets: FestivalSet[]; timelessSets: FestivalSet[] } {
   const known = new Set(stages.map((st) => st.id));
   const timedSets: FestivalSet[] = [];
@@ -252,9 +251,6 @@ export function splitDaySets(
     const drawable = !!set.startTime && !!set.endTime && (known.size === 0 || known.has(set.stageId));
     (drawable ? timedSets : timelessSets).push(set);
   }
-  timelessSets.sort((a, b) =>
-    compareNames(artistDisplayName(a, b2bSeparator), artistDisplayName(b, b2bSeparator)),
-  );
   return { timedSets, timelessSets };
 }
 
@@ -263,7 +259,9 @@ export function setTimeRangeLabel(set: Pick<FestivalSet, 'startTime' | 'endTime'
   return set.startTime && set.endTime ? `${fmtShort(set.startTime)} to ${fmtShort(set.endTime)}` : null;
 }
 
-type ScheduleEmptyReason = 'search' | 'viewAs' | 'picks' | 'stages' | 'genres' | 'day';
+/** A filter that undoScheduleFilter can clear on its own. */
+export type ScheduleFilterReason = 'viewAs' | 'picks' | 'stages' | 'genres';
+type ScheduleEmptyReason = 'search' | ScheduleFilterReason | 'day';
 
 export function scheduleEmptyReason(o: {
   query: string;
@@ -359,7 +357,7 @@ export function setTimesPending(sets: readonly FestivalSet[] | null | undefined)
   return !!sets && sets.length > 0 && sets.every((s) => !s.startTime);
 }
 
-/** True when any set on the day has a start and end time, whatever the filters hide. */
+/** True when any set in the list (a day's or the whole festival's) has a start and end time, whatever the filters hide. */
 export function dayHasTimedSets(daySets: readonly FestivalSet[]): boolean {
   return daySets.some((s) => !!s.startTime && !!s.endTime);
 }

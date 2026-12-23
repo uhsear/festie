@@ -132,7 +132,7 @@ function CardsViewInner() {
   const setDetailAutoSpotify = useUIStore((state) => state.setDetailAutoSpotify);
   const { getMyPick, getOtherPicks } = usePicks();
   const canPick = useCanPick();
-  const { getStageColor: getStageColorRaw, getStageName, getDays, getFilteredSets } = useFestival();
+  const { getStageColor: getStageColorRaw, getStageName, getDays, getCurrentDaySets, getFilteredSets } = useFestival();
   // Map shared's platform-neutral fallback sentinel to the web stage-fallback CSS var.
   const getStageColor = useCallback(
     (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-stage-fallback)'),
@@ -213,10 +213,10 @@ function CardsViewInner() {
   }, [getDays]);
   const q = searchQuery.trim();
 
-  // Per-set badge naming the other set it clashes with and the overlap.
+  // Per-set badge naming the other set it clashes with and the overlap. Reads the whole day: a filter must not hide a clash.
   const clashBadges = useMemo(
-    () => clashBadgeBySetId(detectConflicts(filteredSets, getMyPick), currentFestival?.b2bSeparator),
-    [filteredSets, getMyPick, currentFestival?.b2bSeparator],
+    () => clashBadgeBySetId(detectConflicts(getCurrentDaySets(), getMyPick), currentFestival?.b2bSeparator),
+    [getCurrentDaySets, getMyPick, currentFestival?.b2bSeparator],
   );
 
   // P1-5 — festival lifecycle phase (pre / live / post), derived from the
@@ -289,7 +289,7 @@ function CardsViewInner() {
             dayLabel={dayLabels[selectedDay] ?? 'this day'}
             dayFallback={
               sets.length === 0
-                ? { title: "The lineup isn't out yet", description: 'Check back once the festival publishes it.' }
+                ? { title: COPY.grid.lineupNotOutTitle, description: COPY.grid.lineupNotOutBody }
                 : {
                     title: 'No sets for this day',
                     description: 'Pick another day from the day selector to browse the schedule.',
@@ -345,7 +345,7 @@ function CardsViewInner() {
           {earlier.length > 0 && !earlierForced && (
             <button
               type="button"
-              className="col-span-full [column-span:all] mb-3 inline-flex w-full items-center justify-center gap-1.5 min-h-11 rounded-lg border border-glass-border bg-bg-card text-sm font-medium text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+              className="col-span-full [column-span:all] mb-3 flex w-full items-center justify-center gap-1.5 min-h-11 rounded-lg border border-glass-border bg-bg-card text-sm font-medium text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
               aria-expanded={showEarlier}
               aria-label={showEarlier ? undefined : `Earlier today (${earlier.length}), show sets that ended earlier`}
               onClick={() => setShowEarlier((v) => !v)}

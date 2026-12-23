@@ -35,4 +35,13 @@ describe('useCrewPickLine', () => {
     setup({ crew: null });
     expect(renderHook(() => useCrewPickLine()).result.current('s1')).toBeNull();
   });
+
+  it('is null while the open crew belongs to another festival', () => {
+    useFestivalStore.setState({ currentFestivalId: 'f1' });
+    setup({ crew: { id: 'c1', festivalId: 'f1' } });
+    expect(renderHook(() => useCrewPickLine()).result.current('s1')).toBe('Amy picked this');
+    setup({ crew: { id: 'c2', festivalId: 'f2' } });
+    expect(renderHook(() => useCrewPickLine()).result.current('s1')).toBeNull();
+    useFestivalStore.setState({ currentFestivalId: null });
+  });
 });

@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import type { CrewRideOffer } from '@festie/shared/types';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalArchivedById, useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
   isPending,
@@ -103,7 +103,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
     "Couldn't remove the ride. Try again.",
   );
 
-  const readOnly = useFestivalReadOnly();
+  // The festival on screen can be another one: only the end of the crew's own festival closes this crew's lists.
+  const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
+  const readOnly = useFestivalReadOnly() && crewArchived !== false;
   const [showForm, setShowForm] = useState(false);
   const onFormLayout = useFormShown(showForm, onFormShown);
   const [editingId, setEditingId] = useState<string | null>(null);

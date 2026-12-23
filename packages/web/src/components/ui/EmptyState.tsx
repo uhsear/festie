@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { illustrationAccent, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations/meta';
-import { AlertCircle, Compass, Heart, Inbox, Users, WifiOff, type LucideIcon } from 'lucide-react';
+import { AlertCircle, Compass, Inbox, WifiOff, type LucideIcon } from 'lucide-react';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
 import Button from './Button';
 import GhostRow from './GhostRow';
@@ -10,8 +10,6 @@ import { cn } from '../../lib/utils';
 
 // Shown at 48px instead of the illustration when the viewport is short (theme.css).
 const FALLBACK_ICON: Record<IllustrationName, LucideIcon> = {
-  noPicks: Heart,
-  noCrew: Users,
   emptyList: Inbox,
   offline: WifiOff,
   loadError: AlertCircle,

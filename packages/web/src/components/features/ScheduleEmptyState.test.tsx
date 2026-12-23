@@ -8,8 +8,7 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 
 let viewAs: { name: string } | null = null;
-const clearViewAs = vi.fn();
-vi.mock('@festie/shared/hooks', () => ({ useViewAs: () => ({ target: viewAs, clear: clearViewAs }) }));
+vi.mock('@festie/shared/hooks', () => ({ useViewAs: () => ({ target: viewAs }) }));
 
 vi.mock('../ui/EmptyState', () => ({
   default: ({
@@ -33,9 +32,8 @@ import ScheduleEmptyState from './ScheduleEmptyState';
 
 const dayFallback = { title: 'Day empty', description: 'Try another day.' };
 const setSearchQuery = vi.fn();
-const setOnlyMine = vi.fn();
-const setActiveStages = vi.fn();
-const setActiveGenres = vi.fn();
+// What each reason resets is proved in festivalUIStore.test.ts.
+const undoScheduleFilter = vi.fn();
 const clearScheduleFilters = vi.fn();
 
 function setStore(overrides: Record<string, unknown> = {}) {
@@ -53,9 +51,7 @@ function setStore(overrides: Record<string, unknown> = {}) {
     sets: [],
     selectedDay: 0,
     setSearchQuery,
-    setOnlyMine,
-    setActiveStages,
-    setActiveGenres,
+    undoScheduleFilter,
     clearScheduleFilters,
     ...overrides,
   });
@@ -103,7 +99,7 @@ describe('ScheduleEmptyState', () => {
     render(<ScheduleEmptyState dayLabel="Sunday" dayFallback={dayFallback} />);
     expect(screen.getByText('No picks for this day yet')).toBeInTheDocument();
     screen.getByText('Show all sets').click();
-    expect(setOnlyMine).toHaveBeenCalledWith(false);
+    expect(undoScheduleFilter).toHaveBeenCalledExactlyOnceWith('picks');
   });
 
   it('stages: names the day and offers All stages', () => {
@@ -111,7 +107,7 @@ describe('ScheduleEmptyState', () => {
     render(<ScheduleEmptyState dayLabel="Sunday" dayFallback={dayFallback} />);
     expect(screen.getByText('Nothing on these stages on Sunday')).toBeInTheDocument();
     screen.getByText('All stages').click();
-    expect(setActiveStages).toHaveBeenCalledWith([]);
+    expect(undoScheduleFilter).toHaveBeenCalledExactlyOnceWith('stages');
   });
 
   it('genres: names the day and offers All genres', () => {
@@ -119,8 +115,7 @@ describe('ScheduleEmptyState', () => {
     render(<ScheduleEmptyState dayLabel="Sunday" dayFallback={dayFallback} />);
     expect(screen.getByText('Nothing in these genres on Sunday')).toBeInTheDocument();
     screen.getByText('All genres').click();
-    expect(setActiveGenres).toHaveBeenCalledWith([]);
-    expect(setActiveStages).not.toHaveBeenCalled();
+    expect(undoScheduleFilter).toHaveBeenCalledExactlyOnceWith('genres');
   });
 
   it('day: uses the fallback and has no button', () => {
@@ -135,6 +130,6 @@ describe('ScheduleEmptyState', () => {
     expect(screen.getByText('Ana has no picks on Saturday')).toBeInTheDocument();
     expect(screen.getByText("Show everyone's sets, or pick another day.")).toBeInTheDocument();
     screen.getByText('Show everyone').click();
-    expect(clearViewAs).toHaveBeenCalledOnce();
+    expect(undoScheduleFilter).toHaveBeenCalledExactlyOnceWith('viewAs');
   });
 });

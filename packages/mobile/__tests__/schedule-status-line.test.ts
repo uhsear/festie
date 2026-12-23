@@ -45,7 +45,7 @@ beforeEach(() => {
 describe('Lineup and Picks header status line', () => {
   it('ScheduleControls renders one status line, not a freshness chip beside a separate save chip', () => {
     const src = read('components/schedule/ScheduleControls.tsx');
-    expect(src).toContain('<ScheduleStatusLine showSave={!!currentProfile}>');
+    expect(src).toContain('<ScheduleStatusLine showSave={!!currentProfile} />');
     expect(src).not.toContain('<SaveStatusChip');
     expect(src).not.toContain('<FreshnessChip');
   });

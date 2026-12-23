@@ -91,7 +91,7 @@ export const MinimalTitleOnly: Story = {
 
 export const WithIllustration: Story = {
   args: {
-    illustration: 'noPicks',
+    illustration: 'emptyList',
     title: 'No picks yet',
     description: 'Browse the lineup and tap the sets you want to see.',
     cta: { label: 'Browse the lineup', onClick: fn() },
@@ -102,7 +102,7 @@ export const WithIllustration: Story = {
 
 export const WithTwoButtons: Story = {
   args: {
-    illustration: 'noCrew',
+    illustration: 'emptyList',
     title: 'No crew yet',
     description: 'Plan with your friends. Make a crew, or join one with a code.',
     cta: { label: 'Create crew', onClick: fn() },

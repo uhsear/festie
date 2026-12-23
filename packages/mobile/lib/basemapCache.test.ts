@@ -104,6 +104,8 @@ beforeEach(() => {
   fs.dirs.clear();
   fs.download.mockReset();
   downloadWrites(1_513_213);
+  // The download asks the server for the file size first. Without this, that request leaves for the live site.
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
 });
 
 describe('basemapCacheKey', () => {

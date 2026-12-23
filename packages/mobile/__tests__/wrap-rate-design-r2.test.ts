@@ -56,7 +56,7 @@ describe('wrap and rate design sweep round 2 source guards', () => {
 
   it('crew superlatives wrap instead of truncating', () => {
     expect(wrap).not.toMatch(/styles\.superValue\} numberOfLines/);
-    expect(wrap).toContain('sharedSets.slice(0, 3)');
+    expect(wrap).toContain('overlapText(wrap.topOverlap)');
   });
 
   it('rate: progress is named for position, focus moves to the artist, skip and festival name match web', () => {

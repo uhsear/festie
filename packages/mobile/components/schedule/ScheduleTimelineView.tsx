@@ -34,6 +34,8 @@ interface ScheduleTimelineViewProps {
   lineupStandsIn: boolean;
   listBottomPad: number;
   myPicks: Record<string, Priority> | null;
+  /** Drawn under the timeline. Without a timeline, `emptyScheduleState` already holds it. */
+  otherDayMatches: ReactElement;
   refreshControl: ReactElement;
   resolveStageColor: (stageId: string) => string;
   scheduleColdLoading: boolean;
@@ -67,6 +69,7 @@ export default function ScheduleTimelineView({
   lineupStandsIn,
   listBottomPad,
   myPicks,
+  otherDayMatches,
   refreshControl,
   resolveStageColor,
   scheduleColdLoading,
@@ -87,8 +90,8 @@ export default function ScheduleTimelineView({
   const [activePage, setActivePage] = useState(0);
   const carouselRef = useRef<FlatList<Stage>>(null);
   const { searchOpen, filtersOpen, mineActive, stageFilterActive, genreFilterActive } = controls.props;
-  const { nowIndicator, scrollToNow, setStripH, setRowsH, onScroll, onScrollBeginDrag } = useTimelineScroll({
-    timeBounds,
+  const { nowIndicator, scrollToNow, setStripH, onRowsHeight, onScroll, onScrollBeginDrag } = useTimelineScroll({
+    timeBounds: hasTimeline ? timeBounds : null,
     dayDate: days[selectedDay]?.date,
     timeZone: resolveFestivalTimeZone(currentFestival),
     scrollRef: timelineScrollRef,
@@ -154,7 +157,7 @@ export default function ScheduleTimelineView({
               activePage={activePage}
               setActivePage={setActivePage}
               carouselRef={carouselRef}
-              onRowsHeight={setRowsH}
+              onRowsHeight={onRowsHeight}
             />
           </View>
         ) : null}
@@ -167,6 +170,7 @@ export default function ScheduleTimelineView({
           emptyScheduleState
         )}
         {tbaSection}
+        {hasTimeline ? <View style={{ paddingHorizontal: hPad }}>{otherDayMatches}</View> : null}
         {/* The lineup follows the day's own content; a search lists the matching acts here too. */}
         {lineup}
       </ScrollView>

@@ -1,6 +1,8 @@
 import type { FestivalSet, Priority, Stage } from '../types/domain';
 import type { ConflictGroup } from './pickConflicts';
+import { compareNames } from './collate';
 import { artistDisplayName } from './format';
+import { setMinuteRange } from './setStatus';
 import { clashesWith } from '../constants/copy';
 
 /** Zoom levels in px per minute, smallest first. Index 1 is the phone default, 2 the wide default. */
@@ -23,6 +25,26 @@ export function gridTileHeightPx(blockPx: number, maxHeightPx?: number): number 
 /** Whether a day spans too many 15-minute slots to draw as a grid or timeline. */
 export function gridTimesOff(totalSlots: number): boolean {
   return totalSlots > GRID_MAX_SLOTS;
+}
+
+/**
+ * Earliest start and latest end of the sets, in minutes from the day's midnight, rounded outward to `stepMin`.
+ * Null when no set has both times.
+ */
+export function timelineBounds(
+  sets: readonly FestivalSet[],
+  stepMin: number,
+): { minMin: number; maxMin: number } | null {
+  let min = Infinity;
+  let max = 0;
+  for (const set of sets) {
+    const range = setMinuteRange(set);
+    if (!range) continue;
+    min = Math.min(min, range.start);
+    max = Math.max(max, range.end);
+  }
+  if (min === Infinity) return null;
+  return { minMin: Math.floor(min / stepMin) * stepMin, maxMin: Math.ceil(max / stepMin) * stepMin };
 }
 
 export function defaultZoomIndex(viewportW: number): number {
@@ -98,8 +120,8 @@ export function groupUntimedByStage(
   stages: Stage[],
   b2bSeparator?: string,
 ): UntimedStageGroup[] {
-  const name = (s: FestivalSet) => artistDisplayName(s, b2bSeparator).toLowerCase();
-  const byName = (a: FestivalSet, b: FestivalSet) => name(a).localeCompare(name(b));
+  const byName = (a: FestivalSet, b: FestivalSet) =>
+    compareNames(artistDisplayName(a, b2bSeparator), artistDisplayName(b, b2bSeparator));
   const known = new Set(stages.map((s) => s.id));
   const groups: UntimedStageGroup[] = stages.map((stage) => ({
     stage,

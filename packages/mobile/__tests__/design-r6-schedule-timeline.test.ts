@@ -11,7 +11,7 @@ describe('design r6 schedule and grid (source-level guards)', () => {
 
   it('R6-2: schedule controls take their strings from COPY', () => {
     const controls = read('components/schedule/ScheduleControls.tsx');
-    expect(controls).toContain('COPY.grid.refreshSchedule');
+    expect(controls).toContain('COPY.schedule.myPicks');
     const switcher = read('components/schedule/ScheduleViewSwitcher.tsx');
     expect(switcher).toContain('COPY.schedule.searchPlaceholder');
     expect(controls + switcher).not.toContain('"Search artists or stages"');
@@ -20,11 +20,13 @@ describe('design r6 schedule and grid (source-level guards)', () => {
     expect(read('app/(tabs)/index.tsx')).not.toContain("'this day'");
   });
 
-  it('Timeline refresh sits in the status row at every width, so the header keeps its room for the festival title', () => {
-    const controls = read('components/schedule/ScheduleControls.tsx');
-    expect(controls).toContain('{timeline ? (');
-    expect(controls).not.toContain('width < 400');
-    expect(read('components/schedule/ScheduleHeaderActions.tsx')).not.toContain('refreshSchedule');
+  it('the Timeline refreshes by pull, like Cards, with no refresh button in the status row or the header', () => {
+    const timeline = read('components/schedule/ScheduleTimelineView.tsx');
+    expect(timeline).toMatch(/<ScrollView\s+ref=\{timelineScrollRef\}[^]*?refreshControl=\{refreshControl\}[^]*?\n {6}>/);
+    const index = read('app/(tabs)/index.tsx');
+    expect(index).toContain('onRefresh={handleRefresh}');
+    expect(index.match(/refreshControl=\{refreshControl\}/g)!.length).toBeGreaterThanOrEqual(4);
+    expect(index).not.toMatch(/refreshSchedule|name="refresh"/);
   });
 
   it('R6-4/5: the grid hints at off-screen stages and filters them in place', () => {

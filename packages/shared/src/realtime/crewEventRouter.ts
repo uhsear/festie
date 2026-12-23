@@ -7,7 +7,8 @@
  * Each exported function takes a raw socket payload + the active crew id and
  * returns a typed *intent descriptor* describing what the consumer should do, or
  * `null` when the event should be ignored (no active crew, or the event is
- * scoped to a different crew than the one currently open).
+ * scoped to a different crew than the one currently open). `routeCrewScoped`
+ * serves the events that only trigger a reload and returns just the crew id.
  *
  * The functions deliberately know nothing about sockets, stores, or React: they
  * mirror the guard + crewId-resolution logic of the mobile `useRealtimeSync`
@@ -46,12 +47,6 @@ import type {
   CrewPollCreatedPayload,
   CrewPollVotedPayload,
   CrewPollClosedPayload,
-  CrewExpensePayload,
-  CrewExpenseDeletedPayload,
-  CrewExpenseUpdatedPayload,
-  CrewPackingChangedPayload,
-  CrewRidesChangedPayload,
-  CrewActivityPayload,
   LocationPeerUpdatePayload,
   LocationPeerStoppedPayload,
   LocationPeerStoppedReason,
@@ -114,29 +109,9 @@ interface PollClosedIntent {
   pollId: string;
 }
 
-interface ExpensesChangedIntent {
-  kind: 'expenses-changed';
-  crewId: string;
-}
-
-interface PackingChangedIntent {
-  kind: 'packing-changed';
-  crewId: string;
-}
-
-interface RidesChangedIntent {
-  kind: 'rides-changed';
-  crewId: string;
-}
-
-interface ActivityLoggedIntent {
-  kind: 'activity-logged';
-  crewId: string;
-}
-
 // ── Live Location + SOS intents ─────────────────────────────────────────────
 // All four payloads carry an explicit crewId, so the guard is exact (no reliance
-// on room-scoping like the poll events). Unlike the reload-style intents above,
+// on room-scoping like the poll events). Unlike the reload-style events,
 // these carry full payloads and are applied IMMEDIATELY (no debounce).
 
 interface LocationPeerUpdateIntent {
@@ -185,7 +160,8 @@ function matchesActiveCrew(crewId: string | undefined, activeCrewId: string | nu
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// Routers — one pure function per server→client crew sub-feature event.
+// Routers — one pure function per crew event that carries data to apply, and
+// routeCrewScoped for the events that only trigger a reload.
 // ════════════════════════════════════════════════════════════════════════════
 
 export function routeHomeBaseUpdated(
@@ -270,36 +246,9 @@ export function routePollClosed(payload: CrewPollClosedPayload, activeCrewId: st
   };
 }
 
-export function routeExpensesChanged(
-  payload: CrewExpensePayload | CrewExpenseDeletedPayload | CrewExpenseUpdatedPayload,
-  activeCrewId: string | null,
-): ExpensesChangedIntent | null {
-  if (!matchesActiveCrew(payload?.crewId, activeCrewId)) return null;
-  return { kind: 'expenses-changed', crewId: payload.crewId };
-}
-
-export function routePackingChanged(
-  payload: CrewPackingChangedPayload,
-  activeCrewId: string | null,
-): PackingChangedIntent | null {
-  if (!matchesActiveCrew(payload?.crewId, activeCrewId)) return null;
-  return { kind: 'packing-changed', crewId: payload.crewId };
-}
-
-export function routeRidesChanged(
-  payload: CrewRidesChangedPayload,
-  activeCrewId: string | null,
-): RidesChangedIntent | null {
-  if (!matchesActiveCrew(payload?.crewId, activeCrewId)) return null;
-  return { kind: 'rides-changed', crewId: payload.crewId };
-}
-
-export function routeActivityLogged(
-  payload: CrewActivityPayload,
-  activeCrewId: string | null,
-): ActivityLoggedIntent | null {
-  if (!matchesActiveCrew(payload?.crewId, activeCrewId)) return null;
-  return { kind: 'activity-logged', crewId: payload.crewId };
+/** Expense, packing, ride and activity events only trigger a reload, so the crew id is all the consumer needs. */
+export function routeCrewScoped(payload: { crewId: string }, activeCrewId: string | null): string | null {
+  return matchesActiveCrew(payload?.crewId, activeCrewId) ? payload.crewId : null;
 }
 
 export function routeLocationPeerUpdate(

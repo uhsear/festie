@@ -45,11 +45,20 @@ describe('mobile Grid screen', () => {
     expect(src).not.toContain('<Avatar');
     expect(src).not.toContain('getOverlapCount');
   });
-  it('makes the stage count the filter button, so the chips take a row only while open or filtering', () => {
+  it('names the stage filter button like the Lineup filter, so the chips take a row only while open or filtering', () => {
     expect(src).toContain('const stageChipsShown = stagesOpen || stageFilterActive;');
     expect(src).toContain('accessibilityState={{ expanded: stageChipsShown }}');
     expect(src).toContain('{stages.length > 1 && stageChipsShown ? (');
-    expect(src).toContain('COPY.scheduleLabels.stageCount(visibleStages.length)');
+    // The bare word opens it; a count shows only while a filter narrows the columns.
+    expect(src).toMatch(
+      /const stageFilterLabel = stageFilterActive\s*\? COPY\.scheduleLabels\.stagesShown\(visibleStages\.length, stages\.length\)\s*: COPY\.grid\.stagesLabel;/,
+    );
+    expect(src).toContain('accessibilityLabel={COPY.scheduleLabels.filterByStageA11y(stageFilterLabel)}');
+    const button = src.slice(src.indexOf('styles.stageToggle,'), src.indexOf('<ClashChip count={clashCount}'));
+    expect(button).toContain('stageChipsShown && scheduleStyles.toggleButtonActive');
+    expect(button).toContain('name="options-outline"');
+    expect(button).toContain('{stageFilterLabel}');
+    expect(src).not.toMatch(/chevron-(up|down)/);
   });
   it('offers the grid image and the lock screen image from the one header share button', () => {
     expect(src).toContain('onPress={openShareMenu}');

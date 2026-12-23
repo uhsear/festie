@@ -10,11 +10,11 @@ import {
   buildWrapCards,
   crewAwardRows,
   crewWrapCaption,
-  bothLovedLabel,
   CREW_SHARE_LOCKED,
   LOVED_SECTION_LABEL,
   lovedTogetherLabel,
   othersWithoutTopSetsLabel,
+  overlapText,
   festivalLoadState,
   formatAmount,
   isWrapUnlocked,
@@ -507,16 +507,7 @@ function CrewWrapTab({
           {/* Superlatives: only a result gets a card. A missing one is left out, not shown as a call to action. */}
           {(wrap.topOverlap || wrap.biggestSpender) && (
             <section className="flex flex-col gap-3">
-              {wrap.topOverlap && (
-                <Superlative
-                  label="Most-overlapping taste"
-                  value={`${wrap.topOverlap.aName} + ${wrap.topOverlap.bName}`}
-                  sub={
-                    bothLovedLabel(wrap.topOverlap.shared) +
-                    (wrap.topOverlap.sharedSets.length ? ` · ${wrap.topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
-                  }
-                />
-              )}
+              {wrap.topOverlap && <Superlative label="Most-overlapping taste" {...overlapText(wrap.topOverlap)} />}
               {wrap.biggestSpender && (
                 <Superlative
                   label="Biggest spender"

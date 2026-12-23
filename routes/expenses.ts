@@ -62,9 +62,10 @@ export default function createExpenseRoutes(deps: RouteDeps) {
 
   // Every split target and the payer must be current crew members, with no
   // duplicates — otherwise a non-member's share is counted but never owed,
-  // leaving the ledger non-zero-sum. Returns the members, or null after
-  // sending the 400.
-  async function checkPeople(crewId: string, body: any, res: Response) {
+  // leaving the ledger non-zero-sum. An edit may keep the people in `storedSplit`:
+  // the ledger handles those who left, and dropping one who had settled up would
+  // bring their debt back. Returns the members, or null after sending the 400.
+  async function checkPeople(crewId: string, body: any, res: Response, storedSplit: string[] = []) {
     const members = await stores.crews.getMembers(crewId);
     const memberIds = new Set(members.map((m: any) => m.userId));
     const { splitWith, paidBy } = body;
@@ -72,7 +73,7 @@ export default function createExpenseRoutes(deps: RouteDeps) {
       sendError(res, 400, 'splitWith contains duplicate users', ErrorCodes.INVALID_INPUT);
       return null;
     }
-    if (splitWith.some((id: string) => !memberIds.has(id))) {
+    if (splitWith.some((id: string) => !memberIds.has(id) && !storedSplit.includes(id))) {
       sendError(res, 400, 'splitWith includes users who are not crew members', ErrorCodes.INVALID_INPUT);
       return null;
     }
@@ -207,7 +208,10 @@ export default function createExpenseRoutes(deps: RouteDeps) {
           );
         }
         const body = req.validatedBody as z.infer<typeof schemas.expenseUpdate>;
-        const members = await checkPeople(crewId, body, res);
+        // The ledger never counted a plan, so a person who left must not get a share when it becomes real.
+        // One that stays a plan may keep them: a client that lost the response sends the same edit again.
+        const storedSplit = existing.planned && !body.planned ? [] : (existing.split_with ?? []);
+        const members = await checkPeople(crewId, body, res, storedSplit);
         if (!members) return;
 
         const { description, amount, splitWith, category, planned, paidBy, shares } = body;

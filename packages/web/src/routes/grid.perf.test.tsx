@@ -50,6 +50,7 @@ vi.mock('@festie/shared/hooks', () => {
     usePickClear: () => vi.fn(),
     useCanPick: () => true,
     useCrew: () => ({ getCrewScopedOtherPicks: () => [] }),
+    useCurrentFestivalCrew: () => null,
     usePicks: () => ({
       getMyPick: (id: string) => picks()[id] ?? null,
       getOtherPicks: () => [],
