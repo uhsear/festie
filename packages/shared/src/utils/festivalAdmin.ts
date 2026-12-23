@@ -226,8 +226,9 @@ export function countFestivalChanges(
     if (norm(x.label) !== norm(y.label) || norm(x.date) !== norm(y.date)) total++;
   }
 
-  const setsBefore = new Map<string, string>();
-  daysBefore.forEach((d, i) => (d.sets ?? []).forEach((s) => setsBefore.set(s.id, setSignature(s, i))));
+  // Runs on every keystroke, and an edit keeps the objects it did not touch: only a different object or day is signed.
+  const setsBefore = new Map<string, { set: EditableSet; day: number }>();
+  daysBefore.forEach((d, day) => (d.sets ?? []).forEach((s) => setsBefore.set(s.id, { set: s, day })));
   const changedSetIds = new Set<string>();
   const newSetIds = new Set<string>();
   const seen = new Set<string>();
@@ -235,13 +236,13 @@ export function countFestivalChanges(
     (d.sets ?? []).forEach((s) => {
       seen.add(s.id);
       const old = setsBefore.get(s.id);
-      if (old === undefined) newSetIds.add(s.id);
-      else if (old !== setSignature(s, i)) changedSetIds.add(s.id);
+      if (!old) newSetIds.add(s.id);
+      else if ((old.set !== s || old.day !== i) && setSignature(old.set, old.day) !== setSignature(s, i)) changedSetIds.add(s.id);
     }),
   );
   for (const id of setsBefore.keys()) if (!seen.has(id)) total++;
   // The announced lineup counts as one change however many lines moved.
-  if (lineupSignature(a.lineup) !== lineupSignature(after.lineup)) total++;
+  if (a.lineup !== after.lineup && lineupSignature(a.lineup) !== lineupSignature(after.lineup)) total++;
   total += newSetIds.size + changedSetIds.size;
   return { total, changedSetIds, newSetIds };
 }

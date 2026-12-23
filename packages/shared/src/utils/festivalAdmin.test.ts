@@ -102,6 +102,15 @@ describe('countFestivalChanges', () => {
     expect([...r.newSetIds]).toEqual(['n']);
     expect([...r.changedSetIds].sort()).toEqual(['e', 'm']);
   });
+  it('counts the same set object as changed only when it moves to another day', () => {
+    const [stays, moves] = [set('stays'), set('moves')];
+    const r = countFestivalChanges(
+      { days: [{ sets: [stays, moves] }, { sets: [] }] },
+      { days: [{ sets: [stays] }, { sets: [moves] }] },
+    );
+    expect([...r.changedSetIds]).toEqual(['moves']);
+    expect(r.total).toBe(1);
+  });
 });
 
 describe('festivalStatusLine', () => {
