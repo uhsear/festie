@@ -24,7 +24,6 @@
 import crypto from 'crypto';
 import { loadConfig } from './config.js';
 import { redisRateCheck as redisRateCheckFn } from './redis.js';
-import { MAX_SHARE_WINDOW_MS } from './live-location-cache.js';
 import { redactInviteCodePath } from './helpers/sanitize.js';
 import { clientIpKey } from './helpers/ip-key.js';
 
@@ -68,7 +67,6 @@ function createRateLimiters({
   ErrorCodes,
   hashSessionToken,
   resolveRequestToken,
-  redisRateLimiter,
   redisAuthRateLimiter,
   redisLoginIpRateLimiter,
   redisSocketConnectLimiter,
@@ -143,22 +141,6 @@ function createRateLimiters({
       } catch (err) {
         recordFallback(tier, err);
       }
-    } else if (tier === 'global' && redisRateLimiter) {
-      try {
-        const result = await redisRateLimiter.check(redisKey);
-        if (!result.fallback) {
-          return {
-            limited: result.limited,
-            remaining: result.remaining,
-            retryAfter: Math.ceil(result.resetMs / 1000),
-            resetHeader: Math.ceil((Date.now() + result.resetMs) / 1000),
-            limit: max,
-          };
-        }
-        recordFallback(tier, new Error('redisRateLimiter signaled fallback'));
-      } catch (err) {
-        recordFallback(tier, err);
-      }
     }
 
     // In-memory fallback (per-process, cluster-aware divisor applied)
@@ -206,6 +188,25 @@ function createRateLimiters({
     scope = '',
     { anonIpCap = true, keyFromBody }: { anonIpCap?: boolean; keyFromBody?: (req: any) => unknown } = {},
   ) {
+    const respond = (req: any, res: any, next: any, { result, key }: { result: any; key: string }) => {
+      res.setHeader('X-RateLimit-Limit', String(result.limit));
+      res.setHeader('X-RateLimit-Remaining', String(result.remaining));
+      res.setHeader('X-RateLimit-Reset', String(result.resetHeader));
+      if (!result.limited) return next();
+      if (!result.fallback || result.firstExceeded) {
+        log.warn('rate-limit:exceeded', {
+          scope: scope && !result.fallback ? `${scope}:${key}` : key,
+          ip: getRequestIp(req),
+          path: redactInviteCodePath(req.path),
+          userId: req.user?.userId,
+          ...(result.fallback ? { fallback: true } : {}),
+        });
+      }
+      res.setHeader('Retry-After', String(result.retryAfter));
+      promMetrics?.rateLimitHitsCounter?.inc({ tier: 'route', action: scope || 'default' });
+      return sendError(res, 429, 'Too many requests', ErrorCodes.RATE_LIMITED);
+    };
+
     return async (req: any, res: any, next: any) => {
       const ip = getRequestIp(req);
       let rateLimitKey = ip;
@@ -237,35 +238,13 @@ function createRateLimiters({
             fallbackKey: `${scope}:${key}`,
             tier: 'scoped',
           });
-        const checked = await checkTokenAndIp(checkScoped, rateLimitKey, max, ip, anonToken && ip !== UNRESOLVED_IP);
-        const result = checked.result;
-        rateLimitKey = checked.key;
-
-        res.setHeader('X-RateLimit-Limit', String(result.limit));
-        res.setHeader('X-RateLimit-Remaining', String(result.remaining));
-        res.setHeader('X-RateLimit-Reset', String(result.resetHeader));
-        if (result.limited) {
-          if (!result.fallback || result.firstExceeded) {
-            log.warn('rate-limit:exceeded', {
-              scope: result.fallback ? rateLimitKey : `${scope}:${rateLimitKey}`,
-              ip: getRequestIp(req),
-              path: redactInviteCodePath(req.path),
-              userId: req.user?.userId,
-              ...(result.fallback ? { fallback: true } : {}),
-            });
-          }
-          res.setHeader('Retry-After', String(result.retryAfter));
-          promMetrics?.rateLimitHitsCounter?.inc({ tier: 'route', action: scope });
-          return sendError(res, 429, 'Too many requests', ErrorCodes.RATE_LIMITED);
-        }
-        return next();
+        return respond(req, res, next, await checkTokenAndIp(checkScoped, rateLimitKey, max, ip, anonToken && ip !== UNRESOLVED_IP));
       }
 
       // Global API rate limit
       const checkGlobal = (key: string, limit: number) =>
         tryRedisRateCheck({
           redisClient: redis,
-          // Same 'api' prefix as the fixed-max redisRateLimiter, so both paths share counters; redisRateCheck honours the per-call max.
           redisKey: `api:${key}`,
           max: limit,
           windowMs: config.RATE_LIMIT_WINDOW,
@@ -273,27 +252,7 @@ function createRateLimiters({
           fallbackKey: key,
           tier: 'global',
         });
-      const checked = await checkTokenAndIp(checkGlobal, rateLimitKey, max, ip, anonToken && ip !== UNRESOLVED_IP);
-      const result = checked.result;
-      rateLimitKey = checked.key;
-      res.setHeader('X-RateLimit-Limit', String(result.limit));
-      res.setHeader('X-RateLimit-Remaining', String(result.remaining));
-      res.setHeader('X-RateLimit-Reset', String(result.resetHeader));
-      if (result.limited) {
-        if (!result.fallback || result.firstExceeded) {
-          log.warn('rate-limit:exceeded', {
-            scope: rateLimitKey,
-            ip: getRequestIp(req),
-            path: redactInviteCodePath(req.path),
-            userId: req.user?.userId,
-            ...(result.fallback ? { fallback: true } : {}),
-          });
-        }
-        res.setHeader('Retry-After', String(result.retryAfter));
-        promMetrics?.rateLimitHitsCounter?.inc({ tier: 'route', action: 'default' });
-        return sendError(res, 429, 'Too many requests', ErrorCodes.RATE_LIMITED);
-      }
-      return next();
+      return respond(req, res, next, await checkTokenAndIp(checkGlobal, rateLimitKey, max, ip, anonToken && ip !== UNRESOLVED_IP));
     };
   }
 
@@ -395,12 +354,7 @@ function createRateLimiters({
     return entry.count <= effectiveMax;
   }
 
-  function consumeSocketConnectRateLimit(ip: any) {
-    return consumeSocketConnectRateLimitLocal(ip);
-  }
-
   const authRateLimit = createAuthRateLimiter(state.authRateLimits, redisAuthRateLimiter);
-  const adminAuthRateLimit = createAuthRateLimiter(state.adminAuthRateLimits, redisAuthRateLimiter);
   // Login only: a looser per-IP cap than the strict one above. Like it, it also counts the shared 'unknown' IP.
   const loginIpRateLimit = createAuthRateLimiter(
     state.loginIpRateLimits,
@@ -416,12 +370,10 @@ function createRateLimiters({
     createAuthRateLimiter,
     authRateLimit,
     loginIpRateLimit,
-    adminAuthRateLimit,
     consumeSocketRateLimit,
     consumeUserAuthRateLimit,
     consumeSocketConnectRateLimitAsync,
     consumeSocketConnectRateLimitLocal,
-    consumeSocketConnectRateLimit,
     // Diagnostics (Phase 3 hardening)
     _getFallbackStats: () => ({ ...fallbackStats }),
     _getClusterSize: () => CLUSTER_SIZE,
@@ -714,240 +666,6 @@ const socketEventLimits = {
   SOS_RAISE_MIN_GAP,
 };
 
-// ─────────────────────────────────────────────────────────────────────────
-// Live-location: cluster-wide concurrent-sharing-socket cap (M3)
-// ─────────────────────────────────────────────────────────────────────────
-//
-// SECURITY (audit 2026-06-06 M3): the per-message LOCATION_UPDATE_LIMIT only
-// bounds a single socket's fire-rate. A user opening K sockets (one share each)
-// could still fan K×12/min into the crew room. Cap the number of *concurrently
-// sharing* sockets per user cluster-wide via a short-TTL Redis set so the abuse
-// ceiling is bounded regardless of how many workers the sockets land on. Best
-// effort: when Redis is unavailable we allow (the H1/M2 membership controls and
-// the per-socket limiter still apply).
-const MAX_CONCURRENT_SHARING_SOCKETS = 3;
-const SHARING_SOCKET_TTL_MS = 5 * 60 * 1000; // refreshed on every share and every accepted update
-
-/**
- * Register a sharing socket for a user and report whether the per-user
- * concurrent-sharing cap is exceeded. Uses a Redis sorted set keyed by userId
- * (score = expiry) so stale/disconnected sockets age out without explicit
- * cleanup. Returns `{ allowed: true }` (fail-open) when Redis is unavailable.
- * @param redis - shared ioredis client (or null)
- * @param userId - sharer's user id
- * @param socketId - the sharing socket's id
- */
-async function registerSharingSocket(redis: any, userId: any, socketId: any) {
-  if (!redis || !userId || !socketId) return { allowed: true, count: 0 };
-  try {
-    const key = `loc:sharing:${userId}`;
-    const now = Date.now();
-    const pipeline = redis.pipeline();
-    pipeline.zremrangebyscore(key, 0, now); // drop expired socket entries
-    pipeline.zadd(key, now + SHARING_SOCKET_TTL_MS, socketId);
-    pipeline.zcard(key);
-    pipeline.pexpire(key, SHARING_SOCKET_TTL_MS);
-    const results = await pipeline.exec();
-    const count = (results?.[2]?.[1] as number) || 0;
-    const allowed = count <= MAX_CONCURRENT_SHARING_SOCKETS;
-    // A rejected socket must not hold a slot for the TTL.
-    if (!allowed) await redis.zrem(key, socketId);
-    return { allowed, count };
-  } catch {
-    return { allowed: true, count: 0 };
-  }
-}
-
-// Clock-skew allowance on the far end of the share window.
-const EXPIRES_AT_SKEW_MS = 60_000;
-
-/** Time-box check shared by the HTTP and socket paths. An absent expiresAt is allowed. */
-export function shareWindowError(expiresAt: string | undefined, nowMs: number): 'ended' | 'too-long' | null {
-  if (!expiresAt) return null;
-  const exp = Date.parse(expiresAt);
-  if (exp <= nowMs) return 'ended';
-  if (exp > nowMs + MAX_SHARE_WINDOW_MS + EXPIRES_AT_SKEW_MS) return 'too-long';
-  return null;
-}
-
-/**
- * Remove a sharing socket from the per-user set (on stop/leave/disconnect).
- * Best-effort; failures are swallowed (the TTL ages the entry out anyway).
- */
-async function unregisterSharingSocket(redis: any, userId: any, socketId: any) {
-  if (!redis || !userId || !socketId) return;
-  try {
-    await redis.zrem(`loc:sharing:${userId}`, socketId);
-  } catch {
-    /* TTL will reap it */
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-// SOS: cluster-wide active-state tracking + raise throttle (L3)
-// ─────────────────────────────────────────────────────────────────────────
-//
-// SECURITY (audit 2026-06-06 L3): /sos/clear had no active-SOS guard, so a
-// member could spam clear → DND-bypassing sos:cleared broadcasts; and the
-// per-process SOS_RAISE_LIMIT drifts under PM2. Track each raiser's active SOS
-// in Redis so (a) clear is a no-op when that SOS is not active and (b) the raise
-// throttle is cluster-wide. Best-effort: when Redis is unavailable the in-handler
-// SOS_RAISE_LIMIT + coarse rateLimit() middleware remain the bound and clear is
-// allowed (fail-open) so a safety action is never silently blocked.
-const SOS_ACTIVE_TTL_MS = 60 * 60 * 1000; // an SOS auto-expires after 1h if never cleared
-
-// One hash per crew, field = raiser userId, value = the JSON `sos:raised`
-// payload, so each raiser's SOS is tracked and cleared on its own.
-// New key name (not `sos:active:`) avoids WRONGTYPE against the old string key during rollout.
-const sosRaisersKey = (crewId: any) => `sos:raisers:${crewId}`;
-
-/**
- * Mark one raiser's SOS active (raise). Stores the `sos:raised` payload (coarse
- * position only) under the raiser's userId and refreshes the key's 1h expiry.
- * Returns `{ active: true }` when stored; `{ active: false }` when Redis is
- * unavailable or throws.
- */
-async function markSosActive(redis: any, crewId: any, entry: any) {
-  if (!redis || !crewId || !entry?.userId) return { active: false };
-  try {
-    const key = sosRaisersKey(crewId);
-    await redis.hset(key, entry.userId, JSON.stringify(entry));
-    await redis.pexpire(key, SOS_ACTIVE_TTL_MS);
-    return { active: true };
-  } catch {
-    return { active: false };
-  }
-}
-
-/**
- * Merge a late position into one raiser's active SOS (send first, locate later).
- * Returns `{ active: false }` when that raiser has no active SOS, `{ unknown: true }`
- * when Redis is unavailable, else `{ active: true }`. Never revives a cleared SOS.
- */
-async function updateSosPosition(redis: any, crewId: any, raiserId: any, position: any) {
-  if (!redis || !crewId || !raiserId) return { unknown: true };
-  try {
-    const key = sosRaisersKey(crewId);
-    const raw = await redis.hget(key, raiserId);
-    if (!raw) return { active: false };
-    await redis.hset(key, raiserId, JSON.stringify({ ...JSON.parse(raw), position }));
-    return { active: true };
-  } catch {
-    return { unknown: true };
-  }
-}
-
-/**
- * Atomically clear one raiser's SOS. Returns:
- *   - `{ wasActive: true }`  → that raiser's SOS was active and is now cleared
- *   - `{ wasActive: false }` → nothing was active for them (caller should 409 / no-op)
- *   - `{ unknown: true }`    → Redis unavailable; caller should fail-open
- */
-async function clearSosActive(redis: any, crewId: any, raiserId: any) {
-  if (!redis || !crewId || !raiserId) return { unknown: true };
-  try {
-    const removed = await redis.hdel(sosRaisersKey(crewId), raiserId);
-    return { wasActive: removed > 0 };
-  } catch {
-    return { unknown: true };
-  }
-}
-
-/**
- * Read a crew's active SOS entries (the late-joiner read), newest first.
- * Skips values that fail to parse and entries older than SOS_ACTIVE_TTL_MS
- * (the hash TTL is refreshed per raise, so one raiser can outlive another).
- * Returns `[]` when Redis is unavailable or throws.
- */
-async function listActiveSos(redis: any, crewId: any, now: number) {
-  if (!redis || !crewId) return [];
-  try {
-    const raw = (await redis.hgetall(sosRaisersKey(crewId))) || {};
-    const entries: any[] = [];
-    for (const value of Object.values(raw)) {
-      let entry: any;
-      try {
-        entry = JSON.parse(value as string);
-      } catch {
-        continue;
-      }
-      if (!entry || typeof entry !== 'object') continue;
-      // NaN (missing/bad raisedAt) fails the comparison and is dropped.
-      if (!(now - Date.parse(entry.raisedAt) <= SOS_ACTIVE_TTL_MS)) continue;
-      entries.push(entry);
-    }
-    return entries.sort((a, b) => Date.parse(b.raisedAt) - Date.parse(a.raisedAt));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Is this raiser's SOS active? `true` / `false`, or `null` when Redis is
- * unavailable or throws (caller decides how to fail open).
- */
-async function isSosActive(redis: any, crewId: any, raiserId: any): Promise<boolean | null> {
-  if (!redis || !crewId || !raiserId) return null;
-  try {
-    return (await redis.hexists(sosRaisersKey(crewId), raiserId)) === 1;
-  } catch {
-    return null;
-  }
-}
-
-// "Seen by": one hash per SOS, field = viewer userId, value = viewer username.
-const sosSeenKey = (crewId: any, raiserId: any) => `sos:seen:${crewId}:${raiserId}`;
-
-interface SosViewer {
-  userId: string;
-  username: string;
-}
-
-function toViewers(raw: Record<string, string> | null | undefined): SosViewer[] {
-  return Object.entries(raw || {})
-    .map(([userId, username]) => ({ userId, username: String(username) }))
-    .sort((a, b) => a.username.localeCompare(b.username));
-}
-
-/**
- * Read who has seen one raiser's SOS, sorted by username. Returns `[]` when
- * Redis is unavailable or throws.
- */
-async function listSosSeen(redis: any, crewId: any, raiserId: any): Promise<SosViewer[]> {
-  if (!redis || !crewId || !raiserId) return [];
-  try {
-    return toViewers(await redis.hgetall(sosSeenKey(crewId, raiserId)));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Record that `viewer` saw one raiser's SOS and refresh the 1h expiry. Returns
- * the full seen list, or `null` when Redis is unavailable or throws.
- */
-async function markSosSeen(redis: any, crewId: any, raiserId: any, viewer: SosViewer): Promise<SosViewer[] | null> {
-  if (!redis || !crewId || !raiserId || !viewer?.userId) return null;
-  try {
-    const key = sosSeenKey(crewId, raiserId);
-    await redis.hset(key, viewer.userId, viewer.username);
-    await redis.pexpire(key, SOS_ACTIVE_TTL_MS);
-    return toViewers(await redis.hgetall(key));
-  } catch {
-    return null;
-  }
-}
-
-/** Drop one raiser's seen list (after a clear). Best-effort; the TTL reaps it anyway. */
-async function clearSosSeen(redis: any, crewId: any, raiserId: any): Promise<void> {
-  if (!redis || !crewId || !raiserId) return;
-  try {
-    await redis.del(sosSeenKey(crewId, raiserId));
-  } catch {
-    /* TTL will reap it */
-  }
-}
-
 export {
   createRateLimiters,
   createPasswordResetRateLimit,
@@ -962,15 +680,4 @@ export {
   SOS_RAISE_LIMIT,
   SOS_RAISE_MIN_GAP,
   socketEventLimits,
-  // Live-location concurrent-sharing cap (M3) + SOS active-state tracking (L3)
-  registerSharingSocket,
-  unregisterSharingSocket,
-  markSosActive,
-  updateSosPosition,
-  clearSosActive,
-  listActiveSos,
-  isSosActive,
-  markSosSeen,
-  listSosSeen,
-  clearSosSeen,
 };
