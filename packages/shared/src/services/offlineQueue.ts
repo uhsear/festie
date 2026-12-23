@@ -464,7 +464,7 @@ const MERGED_PICKS = /^(?:bulk|guest-merge|interest-merge)-/;
 /** Note and reminder clientIds name one set, but every such write carries the profile's whole map. */
 const WHOLE_MAP = /^(?:note|reminder)-/;
 
-type WriteTarget = Pick<PendingEntry, 'clientId' | 'url' | 'body'>;
+type WriteTarget = Pick<PendingEntry, 'clientId' | 'url' | 'method' | 'body'>;
 
 /** When the edit behind a queued write was made. `createdAt` is only when it was queued. */
 export function madeAtOf(entry: Pick<PendingEntry, 'createdAt' | 'madeAt'>): number {
@@ -480,6 +480,13 @@ function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
   return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
 }
 
+/** What is left of a rating that newer stars replace: its unsent note, with the new stars. Null when they carry a note or it has none. */
+function noteWithNewStars<T extends WriteTarget>(newer: WriteTarget, older: T): T | null {
+  const merged = keepQueuedNote(newer, older);
+  // A fresh key, because the old one can replay the answer to the old stars.
+  return merged === newer ? null : { ...older, body: merged.body, idempotencyKey: freshIdempotencyKey(), maybeSent: false };
+}
+
 /**
  * What a later drain must still send of a pending entry once `sent` went out, or null when nothing. An older
  * entry held by a 5xx or 429 would otherwise put its value back. A rating note that the newer stars do not
@@ -487,10 +494,8 @@ function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
  */
 export function leftAfterSent<T extends PendingEntry>(sent: PendingEntry, queued: T): T | null {
   if (madeAtOf(queued) >= madeAtOf(sent)) return queued;
-  if (!replacesQueued(sent, queued)) return withoutNewerPicks(queued, sent);
-  const merged = keepQueuedNote(sent, queued);
-  // A fresh key, because the old one can replay the answer to the old stars.
-  return merged === sent ? null : { ...queued, body: merged.body, idempotencyKey: freshIdempotencyKey(), maybeSent: false };
+  if (replacesPatch(sent, queued)) return null;
+  return replacesQueued(sent, queued) ? noteWithNewStars(sent, queued) : withoutNewerPicks(queued, sent);
 }
 
 /** True when the newer body sets every top-level field that the older one does. */
@@ -515,12 +520,17 @@ export function hasNewerWrite(queue: readonly PendingEntry[], write: WriteTarget
 
 /**
  * What to queue of a write made at `madeAt`, or null when edits queued since replace all of it. The result
- * stores `madeAt` when it is known to be earlier than now (Infinity: a new edit). Both queues use it.
+ * stores `madeAt` when it is known to be earlier than now (Infinity: a new edit). An unsent rating note comes
+ * back with the queued newer stars, as new as they are, to replace their entry. Both queues use it.
  */
 export function leftToQueue<T extends WriteTarget>(queue: readonly PendingEntry[], write: T, madeAt: number): (T & { madeAt?: number }) | null {
   if (madeAt === Infinity) return write;
-  if (hasNewerWrite(queue, write, madeAt)) return null;
   const newer = queue.filter((q) => madeAtOf(q) >= madeAt);
+  if (hasNewerWrite(newer, write, madeAt)) {
+    const same = newer.find((q) => q.clientId === write.clientId);
+    const left = same && noteWithNewStars(same, write);
+    return left ? { ...left, madeAt: madeAtOf(same) } : null;
+  }
   return newer.reduce<(T & { madeAt?: number }) | null>((left, q) => left && withoutNewerPicks(left, q), { ...write, madeAt });
 }
 
@@ -543,6 +553,22 @@ export async function forgetReplacedFailure(write: WriteTarget & { method: strin
     if (merged !== write) surfaceFailedSync({ ...f, body: merged.body, maybeSent: false });
     else await forgetFailed(f.clientId);
   }
+}
+
+/**
+ * A pick write was sent: take its sets out of the older failed ones, or Try again would put an old pick back. Not
+ * when it is only queued: leftToQueue covers that, and the newer write can still be refused. Direct writes and
+ * both queues use it.
+ */
+export async function forgetSentPicks(sent: PendingEntry): Promise<void> {
+  const failed: FailedSyncRecord[] = useUIStore.getState().failedSync;
+  // Every row changes in this tick, so a sign-out during the storage writes cannot bring one back.
+  await Promise.all(failed.map((f) => {
+    const left = (f.madeAt ?? 0) > madeAtOf(sent) ? f : withoutNewerPicks(f, sent);
+    if (left === null) return forgetFailed(f.clientId);
+    if (left !== f) surfaceFailedSync(left);
+    return undefined;
+  }));
 }
 
 const DEFAULT_RATE_LIMIT_WAIT_MS = 30_000;
@@ -748,6 +774,7 @@ export async function drainQueue(): Promise<DrainResult> {
         await removeSent(m);
         if (cleared()) break;
         await rewriteQueued((q) => leftAfterSent(m, q));
+        await forgetSentPicks(m);
         if (m.method === 'POST') {
           for (const reconcile of _createReconcilers) {
             try {

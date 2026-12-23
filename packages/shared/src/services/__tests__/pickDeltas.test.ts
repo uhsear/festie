@@ -271,6 +271,32 @@ describe('pick delta writes through api and the offline queue', () => {
         expect(useUIStore.getState().failedSync).toEqual([]);
       });
 
+      it.each(['directly', 'by a drain'])('does not bring back a pick on Try again once its removal was sent %s', async (how) => {
+        await offline(bulk);
+        refuse(400);
+        await drainQueue();
+        if (how === 'directly') await unpick();
+        else {
+          await offline(unpick);
+          await drainQueue();
+        }
+        expect(failed('bulk-p1-1').body).toEqual({ pickDeltas: { s2: 'must' } });
+        await retryFailed(failed('bulk-p1-1'));
+        expect(bodies(1)).toEqual([{ s1: null }, { s2: 'must' }]);
+        expect(useUIStore.getState().failedSync).toEqual([]);
+      });
+
+      it('forgets a failed bulk once newer pick writes set all of its sets, but not one of another profile or a newer one', async () => {
+        const row = (clientId: string, url: string, madeAt?: number) => ({
+          clientId, label: 'x', method: 'PUT', url, body: { pickDeltas: { s1: 'must' } }, error: 'x', at: 1, madeAt,
+        });
+        useUIStore.setState({
+          failedSync: [row('bulk-p1-1', '/profiles/p1'), row('bulk-p2-1', '/profiles/p2'), row('bulk-p1-2', '/profiles/p1', Date.now() + 60_000)],
+        });
+        await api.put('/profiles/p1', pickDeltaBody({ s1: null, s3: 'must' }), { clientId: 'bulk-p1-3' });
+        expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['bulk-p2-1', 'bulk-p1-2']);
+      });
+
       it('sends all sets on Try again when the held pick is older', async () => {
         await offline(() => api.put('/profiles/p1', pickDeltaBody({ s1: 'maybe' }), { clientId: 'pick-p1-s1' }));
         await offline(bulk);

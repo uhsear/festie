@@ -582,6 +582,61 @@ describe('an online write while an older one is still queued', () => {
     expect((await queue.readQueueRaw()).map((q) => q.body)).toEqual([{ v: 'newer' }]);
   });
 
+  it('keeps the note of a rating that times out after newer stars were queued', async () => {
+    const { api: realApi, net, ui, queue } = await setup();
+    net.holdNext();
+    const direct = realApi.post('/ratings/s1', { rating: 4, note: 'x' }, { clientId: 'rate-s1' });
+    await net.held();
+    await tick();
+    ui.setState({ offlineMode: true });
+    await realApi.post('/ratings/s1', { rating: 5 }, { clientId: 'rate-s1' });
+    const [stars] = await queue.readQueueRaw();
+    net.timeOut();
+    await direct;
+    const [merged, ...others] = await queue.readQueueRaw();
+    expect(others).toEqual([]);
+    // As new as the stars, under a key that the server cannot have answered yet.
+    expect(merged).toMatchObject({ madeAt: stars!.createdAt, maybeSent: false });
+    expect(merged!.idempotencyKey).toBeTruthy();
+    expect(merged!.idempotencyKey).not.toBe(stars!.idempotencyKey);
+    ui.setState({ offlineMode: false });
+    await queue.drainQueue();
+    expect(net.sent.map((r) => r.body)).toEqual([{ rating: 4, note: 'x' }, { rating: 5, note: 'x' }]);
+    expect(await queue.readQueueRaw()).toEqual([]);
+    expect(ui.getState().failedSync).toEqual([]);
+  });
+
+  describe('a held patch of a row and a newer patch of it, each under its own id', () => {
+    const ITEM = '/crews/c1/packing/i1';
+    const boom = { ok: false, status: 500, statusText: 'Error', headers: { get: () => null }, json: async () => ({}) } as unknown as Response;
+
+    it.each([
+      // [case, held patch, what a later drain still sends]
+      ['drops a held patch of the same field', { packed: true }, []],
+      ['keeps a held patch that sets another field too', { packed: true, claimed: true }, [{ packed: true, claimed: true }]],
+    ] as const)('%s', async (_n, held, left) => {
+      const { api: realApi, net, hold, queue } = await setup();
+      const patch = (id: string, body: object) => realApi.put(ITEM, body, { clientId: `PUT:${ITEM}:${id}` });
+
+      await hold(() => patch('a', held));
+      await patch('b', { packed: false });
+      await queue.drainQueue();
+      expect(net.sent.map((r) => r.body)).toEqual([{ packed: false }, ...left]);
+
+      // The same, when one drain holds the older patch and sends the newer one.
+      net.sent.length = 0;
+      await hold(() => patch('c', held));
+      await hold(() => patch('d', { packed: false }));
+      net.holdNext();
+      const drain = queue.drainQueue();
+      await net.held();
+      net.release(boom);
+      await drain;
+      await queue.drainQueue();
+      expect(net.sent.map((r) => r.body)).toEqual([held, { packed: false }, ...left]);
+    });
+  });
+
   it.each([
     // [case, path, older id, older body, newer id, newer body, what the drain may still send]
     ['the same thing', '/crews/c1/status', 'status-c1-me', { status: 'old' }, 'status-c1-me', { status: 'new' }, []],

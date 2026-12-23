@@ -4,7 +4,7 @@ import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
 import { legacyPickBody, withoutNewerPicks } from './pickDeltas';
-import { enqueueMutation, drainQueue, rewriteQueued, leftAfterSent, forgetReplacedFailure, madeAtOf } from './offlineQueue';
+import { enqueueMutation, drainQueue, rewriteQueued, leftAfterSent, forgetReplacedFailure, forgetSentPicks, madeAtOf } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
 
@@ -296,11 +296,11 @@ async function dropReplacedWrites(url: string, method: string, options: ApiOptio
   if (options._bypassOfflineQueue || !isMutatingMethod(method) || !isOfflineEligible(url)) return;
   const { clientId = `${method}:${url}`, body } = options;
   const wholeValue = options.clientId !== undefined;
+  const sent = { clientId, url, method, body, createdAt: startedAt };
   try {
     const { pendingSync, failedSync } = useUIStore.getState();
-    if (wholeValue && pendingSync > 0) {
-      await rewriteQueued((queued) => leftAfterSent({ clientId, url, method, body, createdAt: startedAt }, queued));
-    }
+    if (wholeValue && pendingSync > 0) await rewriteQueued((queued) => leftAfterSent(sent, queued));
+    if (failedSync.length > 0) await forgetSentPicks(sent);
     // A failed create stays: its queued children need its own replay to learn the real id.
     if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, url, method, body, wholeValue });
   } catch (err) {

@@ -8,6 +8,7 @@ import {
   hasNewerWrite,
   leftToQueue,
   leftAfterSent,
+  forgetSentPicks,
   madeAtOf,
   signOutCount,
   failedCreateIds,
@@ -247,20 +248,6 @@ async function getPending(clientId: string): Promise<QueuedMutation | undefined>
   return (await getAll()).find((m) => m.clientId === clientId && m.status === 'pending');
 }
 
-async function removeMutation(id: number): Promise<void> {
-  try {
-    const { tx, store } = openTx('readwrite');
-    try {
-      await idbRequest(store.delete(id));
-    } catch (err) {
-      abortTx(tx);
-      throw err;
-    }
-  } catch {
-    // Ignore
-  }
-}
-
 /** Direct localStorage access to the fallback queue; the shared service owns the key name. Hook reads of an unreadable value go through readQueueRaw, which parks it. */
 function readLocalQueue(): QueuedMutation[] {
   return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
@@ -271,11 +258,11 @@ function writeLocalQueue(queue: QueuedMutation[]): void {
 }
 
 /**
- * Remove the version that was sent. IndexedDB gives every version its own numeric id; localStorage
- * fallback rows have none, so those match by version and a newer edit under the same clientId stays.
+ * Remove the version that was sent. Both backends match by version, because a newer edit can hold the
+ * same clientId, and a rewrite during the send (rewritePending) also keeps the numeric id.
  */
 async function removeSent(sent: QueuedMutation): Promise<void> {
-  if (sent.id) return removeMutation(sent.id);
+  if (sent.id) return changeSentRow(sent, null);
   try {
     writeLocalQueue(readLocalQueue().filter((m) => !isSameVersion(m, sent)));
   } catch (err) {
@@ -285,7 +272,7 @@ async function removeSent(sent: QueuedMutation): Promise<void> {
 
 /** Update the version that was sent, in whichever backend holds it. No-op once it was removed or replaced. */
 async function updateSent(sent: QueuedMutation, updates: Partial<QueuedMutation>): Promise<void> {
-  if (sent.id) return updateMutation(sent.id, updates);
+  if (sent.id) return changeSentRow(sent, updates);
   try {
     writeLocalQueue(readLocalQueue().map((m) => (isSameVersion(m, sent) ? { ...m, ...updates } : m)));
   } catch (err) {
@@ -293,21 +280,20 @@ async function updateSent(sent: QueuedMutation, updates: Partial<QueuedMutation>
   }
 }
 
-async function updateMutation(id: number, updates: Partial<QueuedMutation>): Promise<void> {
+/** Update the IndexedDB row of the version that was sent, or delete it (null). */
+async function changeSentRow(sent: QueuedMutation, updates: Partial<QueuedMutation> | null): Promise<void> {
   try {
     const { tx, store } = openTx('readwrite');
     try {
-      const existing = await idbRequest(store.get(id));
-      if (existing) {
-        Object.assign(existing, updates);
-        await idbRequest(store.put(existing));
-      }
+      const existing = await idbRequest<QueuedMutation | undefined>(store.get(sent.id!));
+      if (!existing || !isSameVersion(existing, sent)) return;
+      await (updates ? idbRequest(store.put({ ...existing, ...updates })) : idbRequest(store.delete(sent.id!)));
     } catch (err) {
       abortTx(tx);
       throw err;
     }
   } catch (err) {
-    console.warn('Offline queue: updateMutation failed', err);
+    console.warn('Offline queue: changing a sent row failed', err);
   }
 }
 
@@ -649,6 +635,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               await rewritePending((q) => leftAfterSent(mutation, q)).catch((dropErr: unknown) =>
                 console.warn('Offline queue: dropping a replaced write failed', dropErr),
               );
+              await forgetSentPicks(mutation);
               const sent: SentWrite = { url: mutation.url, method: mutation.method || 'POST' };
               if ((mutation.method || 'POST').toUpperCase() === 'POST') {
                 const realId = extractRealId(result);
