@@ -94,4 +94,11 @@ else
     exit 1
 fi
 
+# One probe only, and boot applies migrations, so a slow start can look unhealthy.
+if [ "$HEALTHY" -ne 1 ]; then
+    echo "NOT HEALTHY YET: $APP is online but /api/health did not answer."
+    echo "Check 'pm2 logs $APP' and probe health again before restarting."
+    exit 1
+fi
+
 echo "=== DONE ==="

@@ -13,7 +13,8 @@
 #
 # Fix: keep a pinned Playwright toolchain OUTSIDE the repo and run a small
 # read-only smoke spec (scripts/e2e-nightly-smoke.spec.mjs) copied into it, so
-# @playwright/test resolves. The full suite runs in CI (.github/workflows/e2e-web.yml).
+# @playwright/test resolves. CI runs only part of the repo suite (.github/workflows/e2e-web.yml
+# and web-load-smoke.yml).
 # Keep PW_VERSION in step with package.json's @playwright/test.
 #
 # Owner: whoever owns production operations (the cron host's maintainer). The spec

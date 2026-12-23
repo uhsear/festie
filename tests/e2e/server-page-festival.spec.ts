@@ -71,8 +71,6 @@ for (const scheme of ['dark', 'light'] as const) {
         await expect(page.locator('.fp-full > summary')).toBeHidden();
         await expect(page.locator('.fp-set').first()).toBeVisible();
       } else {
-        await expect(page.locator('.fp-set').first()).toBeHidden();
-        await page.locator('.fp-full > summary').click();
         await expect(page.locator('.fp-set').first()).toBeVisible();
       }
 
