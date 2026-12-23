@@ -7,10 +7,10 @@ import {
   formatTime,
   fmtDurationMinutes,
   fmtZonedClock,
-  resolveStageColor,
 } from '@festie/shared/utils';
 import type { MyDay, MyDayItem } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
+import { useStageColor } from '../../hooks/useStageColor';
 import StageBadge from '../ui/StageBadge';
 import PriorityIcon from '../ui/PriorityIcon';
 import ArtistName, { RowOpenButton } from './ArtistName';
@@ -31,7 +31,7 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading,
   const b2bSeparator = useFestivalStore((state) => state.currentFestival?.b2bSeparator);
   const myPicks = useFestivalStore((state) => state.currentProfile?.picks);
   const { getStageName, getStageColor } = useFestival();
-  const stageColor = (stageId: string) => resolveStageColor(getStageColor(stageId), 'var(--color-text-muted)');
+  const stageColor = useStageColor(getStageColor);
 
   const renderSet = (item: Extract<MyDayItem, { kind: 'set' }>) => {
     const { set, walkFromPrev, clashLabel } = item;

@@ -332,6 +332,8 @@ describe('TimelineGridCell badge layout', () => {
   it('shows the pick as a small glyph, and the pick buttons are not the 40px tile', () => {
     const el = renderCell('a', 0, 4, 'want-to-see');
     expect(el.querySelector('[data-pick-glyph] svg')!.getAttribute('class')).toContain('w-3.5');
+    // Without a display class the glyph sits in a 24px text line and pushes the time away from the name.
+    expect(el.querySelector('[data-pick-glyph]')).toHaveClass('flex');
     for (const b of el.querySelectorAll('button[aria-pressed]')) expect(b.className).not.toContain('min-w-10');
     expect(absolute(el.querySelector('.tl-pick-row'))).toBe(false);
   });

@@ -8,11 +8,11 @@ import {
   artistSubtitle,
   clashingSets,
   getSetLinks,
-  resolveStageColor,
   reminderLeadForSet,
   setDetailStageName,
   whoGoingTitle,
 } from '@festie/shared/utils';
+import { useStageColor } from '../../hooks/useStageColor';
 
 export function useDetailPanelData(set: FestivalSet) {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
@@ -23,8 +23,7 @@ export function useDetailPanelData(set: FestivalSet) {
 
   const { getMyPick, savePick, getPickCount, saveReminder } = usePicks();
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
-  // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
-  const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
+  const getStageColor = useStageColor(getStageColorRaw);
 
   const b2bSeparator = currentFestival?.b2bSeparator;
   const stageColor = getStageColor(set.stageId);

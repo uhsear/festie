@@ -236,7 +236,7 @@ function TimelineGridCell({
                 </span>
               )}
               {myPick && (
-                <span data-pick-glyph aria-hidden="true">
+                <span data-pick-glyph className="flex" aria-hidden="true">
                   <PriorityIcon priority={myPick} filled className={cn('w-3.5 h-3.5', PICK_ICON_COLOR[myPick])} />
                 </span>
               )}
@@ -246,7 +246,7 @@ function TimelineGridCell({
         {/* Time label: compact format so the end time fits; wraps between start and end, never clips. */}
         <span
           className={cn(
-            'mt-px flex flex-wrap gap-x-0.5 tabular-nums text-[length:var(--font-size-12)] leading-[1.15]',
+            'mt-px flex flex-wrap tabular-nums text-[length:var(--font-size-12)] leading-[1.15]',
             'text-[var(--color-text-secondary)]',
             isShort && 'sr-only',
           )}

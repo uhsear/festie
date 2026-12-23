@@ -6,6 +6,7 @@ import { COPY, PRIORITY_LABELS } from '@festie/shared/constants';
 import { artistDisplayName } from '@festie/shared/utils';
 import type { SetContextEntry } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
+import PriorityIcon, { PRIORITY_COLOR } from '../ui/PriorityIcon';
 import ArtistName, { RowOpenButton } from './ArtistName';
 import SectionLabel from './SectionLabel';
 
@@ -50,7 +51,12 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
             </span>
             <span className="block text-xs text-text-muted">{lead ? e.time : `${stage} · ${e.time}`}</span>
           </span>
-          {pick && <span className="text-sm font-medium text-accent-aqua">{PRIORITY_LABELS[pick]}</span>}
+          {pick && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium" style={{ color: PRIORITY_COLOR[pick] }}>
+              <PriorityIcon priority={pick} filled />
+              {PRIORITY_LABELS[pick]}
+            </span>
+          )}
         </div>
       </li>
     );

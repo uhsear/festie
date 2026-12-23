@@ -65,6 +65,22 @@ describe('SetContextSection', () => {
     expect(setDetailSet).toHaveBeenCalledWith(expect.objectContaining({ id: 'o' }));
   });
 
+  it('colours each pick with its own priority and shows the glyph', () => {
+    state.picks = { m: 'must', y: 'maybe' };
+    state.ctx = {
+      before: { set: mk('m', 'Must act', 'st1'), time: '6:00 PM - 7:00 PM' },
+      after: { set: mk('y', 'Maybe act', 'st1'), time: '8:00 PM - 9:00 PM' },
+      overlaps: [],
+    };
+    render(<SetContextSection set={me} />);
+    const must = screen.getByText('Must See');
+    const maybe = screen.getByText('Maybe');
+    expect(must.style.color).toBe('var(--color-priority-must)');
+    expect(maybe.style.color).toBe('var(--color-priority-maybe)');
+    expect(must.querySelector('svg')).not.toBeNull();
+    expect(maybe.querySelector('svg')).not.toBeNull();
+  });
+
   it('says Before and After in the row button name', () => {
     state.ctx = {
       before: { set: mk('p', 'Prev', 'st1'), time: '6:00 PM - 7:00 PM' },

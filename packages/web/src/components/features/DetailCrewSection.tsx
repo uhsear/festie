@@ -4,6 +4,7 @@ import { getAvatarColor, getInitials, viewAsButtonLabel, whoGoingEmptyLine } fro
 import { PRIORITY_LABELS, SET_SHEET_COPY } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { avatarInk } from '../../lib/avatarInk';
+import { PRIORITY_COLOR } from '../ui/PriorityIcon';
 import SectionLabel from './SectionLabel';
 
 interface OtherPick {
@@ -30,12 +31,6 @@ interface Props {
 }
 
 const COLLAPSED_ROWS = 8;
-
-const priColors: Record<string, string> = {
-  must: 'var(--color-priority-must)',
-  'want-to-see': 'var(--color-priority-want)',
-  maybe: 'var(--color-priority-maybe)',
-};
 
 export default function DetailCrewSection({ title, others, crewNotes, total, canViewAs, onViewAs }: Props) {
   const [showAll, setShowAll] = useState(false);
@@ -88,7 +83,7 @@ export default function DetailCrewSection({ title, others, crewNotes, total, can
                   {viewAsButtonLabel(o.name)}
                 </button>
               )}
-              <span className={viewable ? 'text-xs font-semibold' : 'text-xs ml-auto font-semibold'} style={{ color: priColors[o.priority] }}>
+              <span className={viewable ? 'text-xs font-semibold' : 'text-xs ml-auto font-semibold'} style={{ color: PRIORITY_COLOR[o.priority as Priority] }}>
                 {PRIORITY_LABELS[o.priority as Priority]}
               </span>
             </li>

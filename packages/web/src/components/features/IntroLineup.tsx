@@ -8,14 +8,7 @@ import {
   findIntroClash,
 } from '@festie/shared/utils';
 import type { IntroPicks } from '@festie/shared/utils';
-import type { Priority } from '@festie/shared/types';
-import PriorityIcon from '../ui/PriorityIcon';
-
-const PRIORITY_COLOR: Record<Priority, string> = {
-  must: 'var(--color-priority-must)',
-  'want-to-see': 'var(--color-priority-want)',
-  maybe: 'var(--color-priority-maybe)',
-};
+import PriorityIcon, { PRIORITY_COLOR } from '../ui/PriorityIcon';
 
 /** A scripted miniature Friday card. Tapping a set cycles its priority; overlapping picks draw one clash line. */
 export default function IntroLineup() {

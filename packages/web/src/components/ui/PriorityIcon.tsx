@@ -5,6 +5,13 @@ import { PRIORITY_SYMBOLS, type PrioritySymbolKey } from '@festie/shared/constan
 
 const ICONS: Record<PrioritySymbolKey, LucideIcon> = { star: Star, heart: Heart, circle: Circle };
 
+/** Ink per priority for a word or glyph on a normal surface. Not for filled chips. */
+export const PRIORITY_COLOR: Record<Priority, string> = {
+  must: 'var(--color-priority-must)',
+  'want-to-see': 'var(--color-priority-want)',
+  maybe: 'var(--color-priority-maybe)',
+};
+
 export function priorityLucide(priority: Priority): LucideIcon {
   return ICONS[(PRIORITY_SYMBOLS[priority] ?? PRIORITY_SYMBOLS['want-to-see']).icon];
 }

@@ -2,9 +2,10 @@ import { Bell, StickyNote } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
-import { artistDisplayName, formatTime, reminderBeforeLabel, resolveStageColor } from '@festie/shared/utils';
+import { artistDisplayName, formatTime, reminderBeforeLabel } from '@festie/shared/utils';
 import type { PlanListItem, PlanListKind } from '@festie/shared/utils';
 import type { FestivalDay, FestivalSet } from '@festie/shared/types';
+import { useStageColor } from '../../hooks/useStageColor';
 import EmptyState from '../ui/EmptyState';
 import PriorityIcon from '../ui/PriorityIcon';
 import StageBadge from '../ui/StageBadge';
@@ -21,6 +22,7 @@ interface PlanNotesListProps {
 export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNotesListProps) {
   const b2bSeparator = useFestivalStore((state) => state.currentFestival?.b2bSeparator);
   const { getStageName, getStageColor } = useFestival();
+  const stageColor = useStageColor(getStageColor);
 
   if (items.length === 0) {
     const isReminders = kind === 'reminders';
@@ -81,7 +83,7 @@ export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNote
                     <StageBadge
                       variant="pick"
                       stageName={stageName}
-                      stageColor={resolveStageColor(getStageColor(set.stageId), 'var(--color-text-muted)')}
+                      stageColor={stageColor(set.stageId)}
                     />
                   )}
                 </span>

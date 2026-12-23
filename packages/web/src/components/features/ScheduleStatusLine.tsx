@@ -50,11 +50,17 @@ export default function ScheduleStatusLine({ showFreshness, className }: { showF
       )}
     >
       {updated && (
-        <span data-testid="last-synced-badge" data-signal={signal} className="inline-flex items-center gap-1.5">
+        <span
+          data-testid="last-synced-badge"
+          data-signal={signal}
+          title={showAge ? updated : undefined}
+          className="inline-flex items-center gap-1.5"
+        >
           {signal && <SignalDot state={signal} />}
           {showAge ? (
-            <span data-testid="signal-age" className="font-bold text-text-primary" aria-label={updated}>
-              {signalAgeNumeral(cachedAt)}
+            <span data-testid="signal-age" className="font-bold text-text-primary">
+              <span className="sr-only">{updated}</span>
+              <span aria-hidden="true">{signalAgeNumeral(cachedAt)}</span>
             </span>
           ) : (
             updated
