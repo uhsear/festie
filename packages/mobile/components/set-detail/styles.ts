@@ -31,6 +31,9 @@ export const useStyles = makeStyles((t) => ({
   // Fixed header above the scroll body: stage, status and the two buttons, then the time.
   // Side padding matches the scroll content so the pill lines up with the name.
   headerBar: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     paddingHorizontal: t.spacing[5],
     paddingBottom: t.spacing[2],
     gap: t.spacing[1],
@@ -69,6 +72,9 @@ export const useStyles = makeStyles((t) => ({
     zIndex: 10,
   },
   content: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     padding: t.spacing[5],
     paddingTop: t.spacing[2],
     // paddingBottom is applied at the call site via useListBottomInset (F11) so

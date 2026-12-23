@@ -121,7 +121,7 @@ export default function InboxScreen() {
 
   const body =
     !loaded && loading && items.length === 0 ? (
-      <View style={styles.skeletonList} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading notifications">
+      <View style={[styles.column, styles.skeletonList]} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading notifications">
         {Array.from({ length: 4 }, (_, i) => (
           <View key={i} style={styles.skeletonRow}>
             <Skeleton width="66%" />
@@ -144,7 +144,7 @@ export default function InboxScreen() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshing={pulling}
         onRefresh={() => void onPull()}
-        contentContainerStyle={[{ paddingBottom: bottomPad }, items.length === 0 && styles.emptyGrow]}
+        contentContainerStyle={[styles.column, { paddingBottom: bottomPad }, items.length === 0 && styles.emptyGrow]}
         ListHeaderComponent={
           error ? (
             <View style={styles.message}>
@@ -169,6 +169,7 @@ export default function InboxScreen() {
 
 const useStyles = makeStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.colors.bg.primary },
+  column: { width: '100%', maxWidth: 600, alignSelf: 'center' },
   emptyGrow: { flexGrow: 1 },
   skeletonList: { paddingTop: t.spacing[2] },
   skeletonRow: { gap: t.spacing[2], paddingHorizontal: t.spacing[4], paddingVertical: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },

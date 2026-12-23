@@ -55,6 +55,15 @@ describe('verify banner error state and toast role', () => {
     expect(src).toContain('t.colors.text.danger');
     expect(src).toContain('error ? ACCOUNT_COPY.tryAgain');
   });
+  it('shows the short title while idle and still speaks the full sentence', () => {
+    const src = read('components/VerifyEmailBanner.tsx');
+    expect(src).toContain('const idle = !error && !sent;');
+    expect(src).toContain('accessibilityLabel={idle ? ACCOUNT_COPY.verifyBannerBody(user.email) : undefined}');
+    expect(src).toMatch(/idle\s+\? ACCOUNT_COPY\.verifyBannerTitle/);
+    expect(src).toMatch(/ {2}messageIdle: \{ flexBasis: 0, minWidth: 0 \}/);
+    // label sets no fontFamily, so it cannot sit on top of body: the two never merge.
+    expect(src).toContain('idle ? s.textIdle : s.text,');
+  });
   it('gives the toast message a button role', () => {
     const toast = read('components/Toaster.tsx');
     expect(toast).toContain('accessibilityLabel={`${toast.message}. Dismiss`}');
