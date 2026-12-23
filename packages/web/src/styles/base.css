@@ -173,7 +173,6 @@ blockquote {
 }
 
 /* Digits in times/counters/prices shouldn't jitter when they tick. */
-.tabular,
 time,
 .tabular-nums {
   font-variant-numeric: tabular-nums;

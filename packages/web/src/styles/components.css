@@ -101,9 +101,7 @@
 
 /* Scrollbar — single global definition (8px, matching base.css). This block
    loads after base.css and is authoritative: refined transparent track +
-   overlay thumb + aqua active. Narrower 6px bars are scoped per-context via
-   .scrollbar-thin below (e.g. stage-filter rows) rather than overriding the
-   global width here, which previously fought base.css's 8px. */
+   overlay thumb + aqua active. */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -128,12 +126,6 @@
   scrollbar-width: thin;
   scrollbar-color: var(--color-overlay-5) transparent;
 }
-/* Opt-in narrow scrollbar for dense horizontal contexts (e.g. filter rows). */
-.scrollbar-thin::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
 /* Input focus glow */
 input:focus,
 select:focus,
