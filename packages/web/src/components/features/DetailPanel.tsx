@@ -384,7 +384,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                     onPriorityClick={handlePriorityClick}
                   />
                 )}
-                {currentProfile && (
+                {currentProfile && !readOnly && (
                   <ClashPrompt
                     currentSet={set}
                     conflicts={conflicts}
@@ -394,7 +394,6 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                     stages={stages}
                     getPriority={getMyPick}
                     onClear={handleClashClear}
-                    readOnly={readOnly}
                   />
                 )}
                 {!ended && ratingBlock}
@@ -438,7 +437,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               onViewAs={handleViewAs}
             />
 
-            {currentProfile && (
+            {currentProfile && (!readOnly || crew.value) && (
               <DetailNotesSection
                 crewNote={crew.value}
                 onCrewChange={crew.setValue}
