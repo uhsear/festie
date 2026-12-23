@@ -1509,6 +1509,82 @@ describe('festivalDataStore', () => {
     });
   });
 
+  describe('persist skips a write when no persisted field changed', () => {
+    const KEY = 'festie-festival';
+    const asyncSetItem = () => vi.fn(async (_key: string, _value: string) => {});
+
+    /** A fresh store on an async adapter, as on mobile, hydrated and with its first write done. */
+    async function freshStore(setItem: ReturnType<typeof asyncSetItem>) {
+      vi.resetModules();
+      const { configureStorage } = await import('../platform/storage');
+      configureStorage({ getItem: async () => null, setItem, removeItem: async () => {} });
+      const { useFestivalDataStore: store } = await import('./festivalDataStore');
+      await store.persist.rehydrate();
+      store.setState({ _festivalCachedAt: 1 });
+      await Promise.resolve();
+      setItem.mockClear();
+      return store;
+    }
+
+    it('writes for a change to every persisted field, and only for those', async () => {
+      const setItem = asyncSetItem();
+      const store = await freshStore(setItem);
+      const { partialize } = store.persist.getOptions();
+      const keys = Object.keys(partialize!(store.getState()) as object);
+      expect(keys).toHaveLength(12);
+      for (const key of keys) {
+        const value = key === 'allProfiles' ? [mockProfile] : { changed: key };
+        store.setState({ [key]: value });
+        expect(setItem, key).toHaveBeenCalledTimes(1);
+        const [name, text] = setItem.mock.calls[0]!;
+        expect(name).toBe(KEY);
+        expect(text).toBe(JSON.stringify({ state: partialize!(store.getState()), version: 0 }));
+        store.setState({ error: key, savesInFlight: 1, lastSavedAt: 5, pickSync: {} });
+        expect(setItem, key).toHaveBeenCalledTimes(1);
+        setItem.mockClear();
+      }
+    });
+
+    it('writes again after a rejected write, a clearStorage and a rehydrate', async () => {
+      const setItem = asyncSetItem();
+      const store = await freshStore(setItem);
+      const touch = async () => {
+        await Promise.resolve(store.setState({ error: null })).catch(() => {});
+      };
+
+      setItem.mockRejectedValueOnce(new Error('disk full'));
+      await Promise.resolve(store.setState({ _festivalCachedAt: 2 })).catch(() => {});
+      await touch();
+      expect(setItem).toHaveBeenCalledTimes(2);
+      await touch();
+      expect(setItem).toHaveBeenCalledTimes(2);
+
+      store.persist.clearStorage();
+      await touch();
+      expect(setItem).toHaveBeenCalledTimes(3);
+
+      await store.persist.rehydrate();
+      await touch();
+      expect(setItem).toHaveBeenCalledTimes(4);
+    });
+
+    it('writes again after localStorage throws on quota', () => {
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      try {
+        setItem.mockImplementationOnce(() => {
+          throw new Error('QuotaExceededError');
+        });
+        expect(() => useFestivalDataStore.setState({ _festivalCachedAt: 99 })).toThrow('QuotaExceededError');
+        // Still synchronous on localStorage: a promise here would turn act(() => setState(...)) async.
+        expect(useFestivalDataStore.setState({ error: null })).toBeUndefined();
+        expect(setItem).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(localStorage.getItem(KEY)!).state._festivalCachedAt).toBe(99);
+      } finally {
+        setItem.mockRestore();
+      }
+    });
+  });
+
   // ── F1: selectFestival freshness stamps + cross-festival staleness guard ──
   describe('selectFestival F1 bookkeeping', () => {
     it('stamps _festivalCachedAt, _profilesCachedAt and _cachedFestivalId on success', async () => {

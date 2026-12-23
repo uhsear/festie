@@ -1,5 +1,5 @@
 import { create, StateCreator } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, type PersistStorage } from 'zustand/middleware';
 import { api } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
 import { festivalArchivedError, onFestivalArchivedConflict } from '../services/festivalArchive';
@@ -1347,10 +1347,57 @@ function withoutGuestUnpicked(picks: Record<string, Record<string, Priority>>) {
   return out;
 }
 
+/**
+ * persist runs partialize and a full stringify on every set(), also for fields it does not store (error, pickSync,
+ * savesInFlight). This returns the previous result while each field in it still comes from the same source value.
+ * partialize may therefore read only fields that it also stores.
+ */
+function reuseUnchanged<S extends object, P extends object>(partialize: (state: S) => P): (state: S) => P {
+  let last: { state: S; out: P } | null = null;
+  return (state) => {
+    const prev = last;
+    if (prev && (Object.keys(prev.out) as (keyof S)[]).every((key) => state[key] === prev.state[key])) return prev.out;
+    last = { state, out: partialize(state) };
+    return last.out;
+  };
+}
+
+/** Skips the stringify and the write for the state object last written (see reuseUnchanged), or still being written. */
+function skipSameState<P>(base: PersistStorage<P> | undefined): PersistStorage<P> | undefined {
+  let last: { state: P; done: unknown } | null = null;
+  return (
+    base && {
+      getItem: (name) => {
+        last = null;
+        return base.getItem(name);
+      },
+      setItem: (name, value) => {
+        if (last?.state === value.state) return last.done;
+        // Dropped first, and again on a rejection, so the next set() retries a write that failed.
+        last = null;
+        const result = base.setItem(name, value);
+        const entry = { state: value.state, done: result };
+        last = entry;
+        // set() returns this value, so a sync storage must stay sync.
+        if (!(result instanceof Promise)) return result;
+        entry.done = result.catch((err: unknown) => {
+          if (last === entry) last = null;
+          throw err;
+        });
+        return entry.done;
+      },
+      removeItem: (name) => {
+        last = null;
+        return base.removeItem(name);
+      },
+    }
+  );
+}
+
 export const useFestivalDataStore = create<FestivalDataStore>()(
   persist(festivalDataStore, {
     name: 'festie-festival',
-    storage: createJSONStorage(() => getStorage()),
+    storage: skipSameState(createJSONStorage(() => getStorage())),
     // Persist the selected festival's schedule + the user's own profile so a
     // cold start with no signal (the festival condition) renders the cached
     // schedule and picks/reminders instantly; selectFestival revalidates when
@@ -1364,7 +1411,7 @@ export const useFestivalDataStore = create<FestivalDataStore>()(
     // festival's picks never bleed into another's views. Required Profile fields
     // not used by those views (notes/reminders/festivalId/updatedAt) are dropped
     // here and backfilled with empties on rehydrate to keep the type valid.
-    partialize: (state) => ({
+    partialize: reuseUnchanged((state: FestivalDataStore) => ({
       currentFestivalId: state.currentFestivalId,
       currentFestival: state.currentFestival,
       sets: state.sets,
@@ -1384,7 +1431,7 @@ export const useFestivalDataStore = create<FestivalDataStore>()(
       _cachedFestivalId: state._cachedFestivalId,
       guestPicks: state.guestPicks,
       guestInterests: state.guestInterests,
-    }),
+    })),
     // Hydration-vs-live-state guard: persist rehydrates ASYNCHRONOUSLY (the
     // AsyncStorage read), so a user can start selecting a festival BEFORE
     // hydration lands. The default merge ({...current, ...persisted}) would
