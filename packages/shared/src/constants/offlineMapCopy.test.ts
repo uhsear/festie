@@ -27,8 +27,10 @@ describe('offlineMapCopy', () => {
     expect(OFFLINE_MAP_COPY.siteplanNeedsConnection).toContain('base map still works offline');
   });
 
-  it('tells the user how to bring hidden amenities back', () => {
-    expect(OFFLINE_MAP_COPY.zoomForAmenities).toBe('Zoom in to see amenities');
+  it('never tells the user to zoom: the chip row, not the zoom, picks the amenities', () => {
+    const texts = Object.values(OFFLINE_MAP_COPY).filter((v) => typeof v === 'string');
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.filter((v) => /zoom/i.test(v))).toEqual([]);
   });
 
   it('has a plain message for a failed download', () => {

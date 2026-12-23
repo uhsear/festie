@@ -68,15 +68,17 @@ describe('artist names open the shared artist sheet', () => {
     expect(read(file)).toMatch(/ArtistName(Runs|Button|Inline)?\b/);
   });
 
-  it('the set card keeps the name button and the body halves as siblings', () => {
+  it('the set card is one body button with the name as plain text', () => {
     const card = read('components/SetCardMobile.tsx');
-    expect(card).toContain('<ArtistName');
-    expect(card).toContain('importantForAccessibility="no-hide-descendants"');
+    expect(card).not.toMatch(/<ArtistName/);
+    expect(card.match(/onPress=\{onPress\}/g)).toHaveLength(1);
+    expect(card).toMatch(/onPress=\{onPress\}[\s\S]{0,300}testID=\{`set-card-\$\{set\.id\}`\}/);
+    expect(card).toContain('{...artistOpenActions(set, b2bSeparator)}');
   });
 
-  it('the set card does not clip a B2B name, so every artist stays pressable', () => {
+  it('the set card does not clip a B2B name', () => {
     const card = read('components/SetCardMobile.tsx');
-    expect(card).not.toMatch(/<ArtistName[^>]*numberOfLines=\{2\}/s);
+    expect(card).toContain('numberOfLines={(set.artists?.length ?? 0) > 1 ? undefined : 2}');
   });
 
   it.each(['components/TimelineView.tsx', 'app/grid.tsx'])(
@@ -87,6 +89,7 @@ describe('artist names open the shared artist sheet', () => {
   );
 
   it.each([
+    'components/SetCardMobile.tsx',
     'components/PlanRows.tsx',
     'components/SetContextSection.tsx',
     'components/AlsoPickedSection.tsx',

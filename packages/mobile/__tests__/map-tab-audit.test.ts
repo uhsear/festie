@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { spacing } from '@festie/shared/tokens';
 
 const src = readFileSync(join(__dirname, '..', 'components/OfflineMap.tsx'), 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -93,6 +94,19 @@ describe('OfflineMap audit source guards', () => {
     expect(src).toContain("const fabInset = (Platform.OS === 'ios' ? insets.bottom : 0) + bottomInset;");
     expect(src).toContain('styles.dropPinButton.bottom + fabInset');
     expect(src).toContain('styles.recenterFab.bottom + fabInset');
+  });
+
+  it('stacks SOS, locate and add point on one centre line with 12 pt gaps', () => {
+    const style = (name: string, prop: string): number => {
+      const block = src.slice(src.indexOf(`  ${name}: {`));
+      const value = new RegExp(`\\n    ${prop}: (.+),\\n`).exec(block.slice(0, block.indexOf('\n  },')))![1];
+      return new Function('t', `return ${value};`)({ spacing });
+    };
+    const sos = { top: spacing[5] + 64, centre: spacing[4] + 32 };
+    expect(style('recenterFab', 'bottom') - sos.top).toBe(12);
+    expect(style('dropPinButton', 'bottom') - (style('recenterFab', 'bottom') + style('recenterFab', 'height'))).toBe(12);
+    expect(style('recenterFab', 'right') + style('recenterFab', 'width') / 2).toBe(sos.centre);
+    expect(style('dropPinButton', 'right') + style('dropPinButton', 'minWidth') / 2).toBe(sos.centre);
   });
 });
 
