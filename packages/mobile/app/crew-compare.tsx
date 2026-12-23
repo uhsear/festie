@@ -424,7 +424,7 @@ export default function CrewCompareScreen() {
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
                     <View style={styles.rowHeaderText}>
-                      <Text style={styles.setArtist} numberOfLines={3}maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      <Text style={styles.setArtist} numberOfLines={3} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
                       </Text>
                       <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
