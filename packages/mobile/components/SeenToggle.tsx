@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 import AppPressable from './AppPressable';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE, useLargeText } from '../hooks/useTokens';
 import { inkOnFill } from '../lib/inkOnFill';
 
 interface SeenToggleProps {
@@ -16,12 +16,13 @@ interface SeenToggleProps {
 export default function SeenToggle({ name, value, onChange }: SeenToggleProps) {
   const styles = useStyles();
   const t = useTokens();
+  const largeText = useLargeText();
   // Aqua is dark on Daylight, so the ink on Saw it flips to white there.
   const sawInk = inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent);
   return (
     <View style={styles.pill}>
       <AppPressable
-        style={[styles.half, value === true && styles.saw]}
+        style={[styles.half, largeText && styles.halfFill, value === true && styles.saw]}
         onPress={() => onChange(true)}
         accessibilityRole="button"
         accessibilityLabel={`Saw it, ${name}`}
@@ -32,7 +33,7 @@ export default function SeenToggle({ name, value, onChange }: SeenToggleProps) {
         </Text>
       </AppPressable>
       <AppPressable
-        style={[styles.half, styles.divider, value === false && styles.missed]}
+        style={[styles.half, largeText && styles.halfFill, styles.divider, value === false && styles.missed]}
         onPress={() => onChange(false)}
         accessibilityRole="button"
         accessibilityLabel={`Missed it, ${name}`}
@@ -55,11 +56,14 @@ const useStyles = makeStyles((t) => ({
     overflow: 'hidden',
   },
   half: {
-    flexGrow: 1,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: t.spacing[3],
+  },
+  // Only when the pill has its own line: growing halves beside a name take the whole row and squeeze the name out.
+  halfFill: {
+    flexGrow: 1,
   },
   divider: {
     borderLeftWidth: 1,
