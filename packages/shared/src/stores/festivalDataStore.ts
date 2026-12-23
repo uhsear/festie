@@ -693,8 +693,10 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       // a preserved (stale) list keeps its prior timestamp so freshness UI stays honest.
       const profilesAreFresh = !(profilesFetchFailed && profiles.length === 0);
 
-      // Superseded by another festival, or the session ended while the requests were out: the answer is not wanted.
-      if (_lastSelectFestivalId !== festivalId || (viewerId && useAuthStore.getState().user?.id !== viewerId)) {
+      // Superseded by another festival: the answer is not wanted, and the load state belongs to the newer call.
+      if (_lastSelectFestivalId !== festivalId) return;
+      // The session ended while the requests were out: the answer is not wanted either.
+      if (viewerId && useAuthStore.getState().user?.id !== viewerId) {
         set({ isLoading: false });
         return;
       }
@@ -751,13 +753,13 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       }
       if (!useAuthStore.getState().user) get().convertGuestInterests();
     } catch (err) {
+      // A superseded call leaves the newer selection's id, error and load state alone.
+      if (_lastSelectFestivalId !== festivalId) throw err;
       const message = mapErrorToUserMessage(err, 'Failed to load festival');
       // Point the id back at the festival whose data is still loaded, so the id
       // and the data agree. With no data loaded (cold offline start), keep the
-      // requested id so the next attempt retries it. A superseded call leaves
-      // the newer selection's id alone.
-      const currentFestivalId =
-        _lastSelectFestivalId === festivalId ? (get().currentFestival?.id ?? festivalId) : get().currentFestivalId;
+      // requested id so the next attempt retries it.
+      const currentFestivalId = get().currentFestival?.id ?? festivalId;
       set({ error: message, isLoading: false, currentFestivalId, refreshFailed: get().sets.length > 0 });
       throw err;
     }
@@ -1207,7 +1209,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
           const profile = await api.post<Profile>('/profiles', { festivalId }, { _bypassOfflineQueue: true });
           const state = get();
           const lineup =
-            festivalId === state.currentFestivalId && state.currentFestival?.lineup
+            festivalId === state.currentFestival?.id && state.currentFestival.lineup
               ? state.currentFestival.lineup
               : ((await api.get<FestivalDetailResponse>(`/festivals/${festivalId}`)).lineup ?? []);
           const ids = guestInterestIdsToMerge(guest, profile.interests, new Set(lineup.map((entry) => entry.id)));
@@ -1299,8 +1301,9 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         try {
           const profile = await api.post<Profile>('/profiles', { festivalId }, { _bypassOfflineQueue: true });
           const state = get();
+          // currentFestivalId moves before the data does, so only currentFestival says whose sets are loaded.
           const setIds =
-            festivalId === state.currentFestivalId && state.sets.length > 0
+            festivalId === state.currentFestival?.id && state.sets.length > 0
               ? state.sets.map((s) => s.id)
               : (await api.get<FestivalDetailResponse>(`/festivals/${festivalId}`)).days.flatMap((d) =>
                   (d.sets ?? []).map((s) => s.id),

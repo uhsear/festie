@@ -319,6 +319,51 @@ describe('festivalDataStore', () => {
       expect(state.isLoading).toBe(false);
     });
 
+    it('leaves the load state to the newer selection when a superseded one succeeds first', async () => {
+      const detailA = { ...mockFestival, id: 'fest-A', stages: [], days: [] };
+      const detailB = { ...mockFestival, id: 'fest-B', stages: [], days: [] };
+      let resolveB!: (v: unknown) => void;
+      vi.mocked(api.get)
+        .mockResolvedValueOnce(detailA)
+        .mockReturnValueOnce(new Promise((r) => (resolveB = r)));
+
+      const selectionA = useFestivalDataStore.getState().selectFestival('fest-A');
+      const selectionB = useFestivalDataStore.getState().selectFestival('fest-B');
+      await selectionA;
+      expect(useFestivalDataStore.getState()).toMatchObject({ currentFestivalId: 'fest-B', isLoading: true });
+
+      resolveB(detailB);
+      await selectionB;
+      expect(useFestivalDataStore.getState()).toMatchObject({ currentFestival: { id: 'fest-B' }, isLoading: false });
+    });
+
+    it('leaves the load state to the newer selection when a superseded one fails first', async () => {
+      const detailB = { ...mockFestival, id: 'fest-B', stages: [], days: [] };
+      useFestivalDataStore.setState({ sets: [{ id: 's1' }] as never, refreshFailed: false });
+      let resolveB!: (v: unknown) => void;
+      vi.mocked(api.get)
+        .mockRejectedValueOnce(Object.assign(new Error('Festival not found'), { status: 404 }))
+        .mockReturnValueOnce(new Promise((r) => (resolveB = r)));
+
+      const selectionA = useFestivalDataStore.getState().selectFestival('fest-A');
+      const selectionB = useFestivalDataStore.getState().selectFestival('fest-B');
+      await expect(selectionA).rejects.toThrow('Festival not found');
+      expect(useFestivalDataStore.getState()).toMatchObject({
+        currentFestivalId: 'fest-B',
+        isLoading: true,
+        error: null,
+        refreshFailed: false,
+      });
+
+      resolveB(detailB);
+      await selectionB;
+      expect(useFestivalDataStore.getState()).toMatchObject({
+        currentFestival: { id: 'fest-B' },
+        isLoading: false,
+        error: null,
+      });
+    });
+
     it('records whose profiles a select loaded, for callers that share it', async () => {
       const detail = { ...mockFestival, stages: [], days: [] };
       expect(selectedViewerFor('fest-1')).toBeNull();
