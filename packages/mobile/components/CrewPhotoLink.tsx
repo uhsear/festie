@@ -11,6 +11,8 @@ import TextField from './TextField';
 interface CrewPhotoLinkProps {
   crewId: string;
   photoAlbumUrl: string | null | undefined;
+  /** Archived festival: only a saved album shows, with Open and no edit control. */
+  readOnly?: boolean;
 }
 
 /**
@@ -20,7 +22,7 @@ interface CrewPhotoLinkProps {
  * everyone can open via expo-linking. Mirrors web CrewPhotosCard; writes via the
  * shared updatePhotoAlbum (member-gated PUT /crews/:id/photo-album).
  */
-export default function CrewPhotoLink({ crewId, photoAlbumUrl }: CrewPhotoLinkProps) {
+export default function CrewPhotoLink({ crewId, photoAlbumUrl, readOnly = false }: CrewPhotoLinkProps) {
   const t = useTokens();
   const styles = useStyles();
   const updatePhotoAlbum = useCrewStore((s) => s.updatePhotoAlbum);
@@ -91,7 +93,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl }: CrewPhotoLinkPr
     setEditing(false);
   };
 
-  if (editing) {
+  if (editing && !readOnly) {
     return (
       <View style={styles.editBox}>
         <View style={styles.editHeader}>
@@ -150,6 +152,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl }: CrewPhotoLinkPr
   const noticeText = notice ? <Text style={styles.notice}>{notice}</Text> : null;
 
   if (!hasAlbum) {
+    if (readOnly) return null;
     return (
       <>
         <AppPressable
@@ -188,15 +191,17 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl }: CrewPhotoLinkPr
           <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
           <Text style={styles.actionText}>Open</Text>
         </AppPressable>
-        <AppPressable
-          onPress={() => setEditing(true)}
-          style={styles.iconButton}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Edit crew photo album link"
-        >
-          <Ionicons name="pencil" size={t.iconSize.compact} color={t.colors.text.secondary} />
-        </AppPressable>
+        {readOnly ? null : (
+          <AppPressable
+            onPress={() => setEditing(true)}
+            style={styles.iconButton}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Edit crew photo album link"
+          >
+            <Ionicons name="pencil" size={t.iconSize.compact} color={t.colors.text.secondary} />
+          </AppPressable>
+        )}
       </View>
       {noticeText}
     </>

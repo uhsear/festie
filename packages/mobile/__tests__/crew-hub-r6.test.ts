@@ -16,7 +16,9 @@ describe('crew hub design sweep round 6', () => {
 
   it('hides owner and leave actions on an archived festival (R6-57)', () => {
     expect(screen).toContain('useFestivalReadOnly()');
-    expect(screen.match(/readOnly=\{readOnly\}/g)?.length).toBe(3);
+    for (const tab of ['Members', 'Plan', 'Find']) {
+      expect(screen).toMatch(new RegExp(`<Crew${tab}Tab\\b[^>]*\\breadOnly=\\{readOnly\\}`));
+    }
     expect(members).toContain('isOwner && !readOnly && !rowIsOwner');
     expect(members).toContain('{readOnly ? null : (');
   });

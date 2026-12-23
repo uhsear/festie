@@ -4,14 +4,14 @@ import { read } from './read-source';
 const INK = 'inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent)';
 
 describe('mobile contrast design sweep round 3 source guards', () => {
-  it.each(['app/picks-image.tsx', 'components/CrewCheckIn.tsx'])(
-    '%s picks ink for the aqua fill and never pairs it with raw onAccent',
-    (file) => {
-      const src = read(file);
-      expect(src).toContain(INK);
-      expect(src).not.toMatch(/color: ?\{?t\.colors\.text\.onAccent/);
-    },
-  );
+  // Save image draws its aqua fill through the shared Button, so the ink is checked there.
+  it.each(['components/Button.tsx', 'components/ClashCards.tsx', 'components/CrewCheckIn.tsx'])('%s picks ink for the aqua fill', (file) => {
+    expect(read(file)).toContain(INK);
+  });
+
+  it.each(['app/picks-image.tsx', 'components/ClashCards.tsx', 'components/CrewCheckIn.tsx'])('%s never pairs the aqua fill with raw onAccent', (file) => {
+    expect(read(file)).not.toMatch(/color: ?\{?t\.colors\.text\.onAccent/);
+  });
 
   it('stage header text is contrast-fixed while dot and border keep the raw colour', () => {
     const src = read('components/TimelineView.tsx');

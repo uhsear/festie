@@ -15,6 +15,8 @@ import {
   type CrewWhereabout,
 } from '../utils/dayOf';
 import { selectCrewFaces, type CrewFace, type SelectCrewFacesInput } from '../utils/crewFaces';
+import { isFestivalArchived } from '../utils/festivalArchive';
+import { isFestivalOver } from '../utils/festivalTime';
 
 /**
  * Keeps the live-location store scoped to the active crew app-wide, and the active crew
@@ -192,7 +194,10 @@ export async function refreshDayOf(
   } else if (crewStatus === 'failed') retryCrews();
 }
 
-/** The crew hub's face row: each crewmate with their stage and a walk or last-seen caption. */
+/**
+ * The crew hub's face row: each crewmate with their stage and a walk or last-seen caption.
+ * Empty once the festival is over or archived, unless someone still shares a live location or has an SOS.
+ */
 export function useCrewFaces(
   nowMs: number,
   days: ReadonlyArray<FestivalDay>,
@@ -202,8 +207,10 @@ export function useCrewFaces(
   const { whereabouts } = useCrewDayOf(nowMs, days, timeZone);
   const peers = useLiveLocationStore((s) => s.peers);
   const stages = useFestivalStore((s) => s.stages);
-  return useMemo(
-    () => selectCrewFaces({ whereabouts, peers, stages, viewer, nowMs }),
-    [whereabouts, peers, stages, viewer, nowMs],
-  );
+  const festival = useFestivalStore((s) => s.currentFestival);
+  return useMemo(() => {
+    const ended = isFestivalArchived(festival) || isFestivalOver(festival, days, new Date(nowMs));
+    if (ended && !whereabouts.some((w) => w.sos || w.live)) return [];
+    return selectCrewFaces({ whereabouts, peers, stages, viewer, nowMs });
+  }, [festival, days, whereabouts, peers, stages, viewer, nowMs]);
 }
