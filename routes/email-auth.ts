@@ -20,8 +20,8 @@
  *   per-email attempts without revealing rate limiting (to block enumeration).
  */
 
-import crypto from 'crypto';
 import type { Router } from 'express';
+import { hashSessionToken, mintEmailToken } from '../lib/crypto-auth';
 import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rate-limiting';
 import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
 import { escapeHtml } from '../lib/helpers/sanitize';
@@ -81,8 +81,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     await stores.emailTokens.invalidateResetTokens(user.id);
 
     // Generate new reset token
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+    const { token: resetToken, hash: tokenHash } = mintEmailToken();
     await stores.emailTokens.createResetToken(user.id, tokenHash);
 
     const resetUrl = `${config.PUBLIC_ORIGIN}/reset-password?token=${resetToken}`;
@@ -146,7 +145,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
 
   const runVerification = async (token: string): Promise<VerifyOutcome> => {
     try {
-      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      const tokenHash = hashSessionToken(token);
       // Atomic claim: the UPDATE ... RETURNING is the only place a token is
       // consumed, so two concurrent clicks on one link cannot both proceed.
       const tokenRow = await stores.emailTokens.consumeVerificationToken(tokenHash);
@@ -336,8 +335,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
       // link for another address stays live.
       await stores.emailTokens.invalidateTokensForEmail(req.user.userId, user.email);
 
-      const verifyToken = crypto.randomBytes(32).toString('hex');
-      const tokenHash = crypto.createHash('sha256').update(verifyToken).digest('hex');
+      const { token: verifyToken, hash: tokenHash } = mintEmailToken();
       await stores.emailTokens.createVerificationToken(
         req.user.userId,
         tokenHash,
@@ -364,10 +362,8 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
   // TOKEN_EXPIRED lets clients tell a dead link from a weak password without matching text.
   const RESET_LINK_EXPIRED = 'This reset link has expired or was already used';
 
-  const hashResetToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
-
   async function resolveResetToken(token: string) {
-    const tokenHash = hashResetToken(token);
+    const tokenHash = hashSessionToken(token);
 
     const consumed = await stores.emailTokens.consumeResetToken(tokenHash);
     if (consumed) return { userId: consumed.user_id };
@@ -389,7 +385,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
         }
         // Look the account up without consuming the link, so the policy can reject a password that
         // contains the username or email and the user can still retry with the same link.
-        const live = await stores.emailTokens.findResetToken(hashResetToken(token));
+        const live = await stores.emailTokens.findResetToken(hashSessionToken(token));
         if (!live) return sendError(res, 400, RESET_LINK_EXPIRED, ErrorCodes.TOKEN_EXPIRED);
         const owner = await getUserById(live.user_id);
         const pwError = checkPasswordPolicy(newPassword, { username: owner?.username, email: owner?.email });

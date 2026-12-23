@@ -3,6 +3,7 @@
 import type { AdminMountArgs } from '../lib/types/admin-ctx.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
+import { mintEmailToken } from '../lib/crypto-auth.js';
 import { revokeAppleForUser } from '../lib/oauth/revoke-user.js';
 import { decodeCursor, encodeCursor, takePage } from '../lib/pagination.js';
 
@@ -12,9 +13,9 @@ import { decodeCursor, encodeCursor, takePage } from '../lib/pagination.js';
  * Mounts: /users, /users/:id (GET detail, DELETE), /users/:id/roles, /users/:id/reset-link, /users/:id/reset-password
  *
  * Called by routes/admin.js::createAdminRoutes() with { router, deps, ctx } where
- * ctx carries: adminWriteLimit, crypto, parsePageParams, enrichAuditEntries
+ * ctx carries: adminWriteLimit, parsePageParams, enrichAuditEntries
  */
-export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit' | 'passwordResetRateLimit' | 'crypto' | 'parsePageParams' | 'enrichAuditEntries'>): void {
+export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit' | 'passwordResetRateLimit' |'parsePageParams' | 'enrichAuditEntries'>): void {
   const {
     config,
     log,
@@ -44,7 +45,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     requireRecentAuth,
     hasRecentAuth,
   } = deps;
-  const { adminWriteLimit, passwordResetRateLimit, crypto, parsePageParams, enrichAuditEntries } = ctx;
+  const { adminWriteLimit, passwordResetRateLimit, parsePageParams, enrichAuditEntries } = ctx;
 
   const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
 
@@ -282,8 +283,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
         }
 
         // Generate a one-time reset token (stored in DB for cross-worker access)
-        const resetToken = crypto.randomBytes(32).toString('hex');
-        const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+        const { token: resetToken, hash: tokenHash } = mintEmailToken();
 
         // Store reset token in password_reset_tokens (proper table for this purpose)
         const expiresAt = new Date(Date.now() + config.RESET_TOKEN_TTL);

@@ -1,12 +1,11 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import crypto from 'crypto';
-
 import type { NextFunction, Request, Response } from 'express';
 import type { z } from 'zod';
 
 import { createPasswordResetRateLimit } from '../lib/rate-limiting';
+import { mintEmailToken } from '../lib/crypto-auth';
 import type { RouteDeps } from '../lib/types';
 import type {
   displayNameChangeSchema,
@@ -750,8 +749,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
           return sendError(res, 400, 'Email address already in use', ErrorCodes.ALREADY_EXISTS);
         }
 
-        const verifyToken = crypto.randomBytes(32).toString('hex');
-        const tokenHash = crypto.createHash('sha256').update(verifyToken).digest('hex');
+        const { token: verifyToken, hash: tokenHash } = mintEmailToken();
         // Single transaction, taken under a row lock on the user: supersede the
         // pending change tokens and issue the replacement together. The
         // unlocked invalidate-then-insert pair let two parallel requests both
@@ -795,8 +793,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
         if (currentUser.email) {
           let resetUrl: string | undefined;
           if (currentUser.emailVerifiedAt) {
-            const resetToken = crypto.randomBytes(32).toString('hex');
-            const resetHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+            const { token: resetToken, hash: resetHash } = mintEmailToken();
             await stores.emailTokens.createResetToken(
               req.user.userId,
               resetHash,

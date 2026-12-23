@@ -21,7 +21,6 @@
 //
 //   Agent 1's passwordResetRateLimit is constructed here and passed via `ctx`
 //   so admin-users.js can attach it to the reset routes.
-import crypto from 'crypto';
 import { createPasswordResetRateLimit } from '../lib/rate-limiting.js';
 import { parsePageParams, paginateArray } from '../lib/pagination.js';
 import mountAdminUserRoutes from './admin-users.js';
@@ -150,7 +149,6 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   const ctx = {
     adminWriteLimit,
     passwordResetRateLimit,
-    crypto,
     parsePageParams,
     paginateArray,
     enrichAuditEntries,

@@ -7,10 +7,10 @@
  * (routes/auth.ts) and provider sign-in (routes/oauth.ts).
  */
 
-import crypto from 'crypto';
 import type { Request, Response } from 'express';
 import { sendVerificationEmail, verifyEmailUrl } from '../email';
 import { TOS_VERSION } from '../constants';
+import { mintEmailToken } from '../crypto-auth';
 import { DELETED_USER_ID } from '../db/stores/users';
 import { describeDevice } from '../helpers/device-label';
 import type {} from '../types';
@@ -50,8 +50,7 @@ export async function createUserWithProfile(userData: any, deps: any) {
   // Send verification email if an unverified email was provided
   if (cleanEmail && !emailVerified) {
     try {
-      const verifyToken = crypto.randomBytes(32).toString('hex');
-      const tokenHash = crypto.createHash('sha256').update(verifyToken).digest('hex');
+      const { token: verifyToken, hash: tokenHash } = mintEmailToken();
       await stores.pool.query(
         "INSERT INTO email_verification_tokens (user_id, token_hash, email, expires_at) VALUES ($1, $2, $3, NOW() + ($4 || ' hours')::INTERVAL)",
         [user.id, tokenHash, cleanEmail, config.EMAIL_VERIFY_TOKEN_TTL_HOURS],
