@@ -12,7 +12,7 @@ const cfg = () => (_loaded ??= loadConfig());
 
 // M3 re-engagement triggers (after-festival growth loops): lineup_drop / crew_reformed / wrap_ready.
 // All event-gated (never cron-spam), per-type opt-out, DND-respecting, deduped once-per-event-per-user.
-export const ALLOWED_NOTIFICATION_TYPES = new Set([
+const NOTIFICATION_TYPES = [
   'crew_update',
   'schedule_change',
   'set_reminder',
@@ -37,7 +37,9 @@ export const ALLOWED_NOTIFICATION_TYPES = new Set([
   'crew_sos',
   // Admin announcement to everyone who joined a festival (lib/announcements.ts). Opt-out via scheduleChanges.
   'festival_announcement',
-]);
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+export const ALLOWED_NOTIFICATION_TYPES = new Set<string>(NOTIFICATION_TYPES);
 export const MAX_TITLE_LENGTH = 100;
 export const MAX_BODY_LENGTH = 200;
 export const MAX_DATA_KEYS = 10;
