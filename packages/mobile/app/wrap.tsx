@@ -928,7 +928,7 @@ function CrewWrapTab({
               onPress={() => void handleShare()}
             />
           </View>
-        ) : hasData ? (
+        ) : hasData && archived === false ? (
           <Text style={styles.crewFestival}>{CREW_SHARE_LOCKED}</Text>
         ) : null}
 
