@@ -35,7 +35,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useHaptics } from '../hooks/useHaptics';
-import { cardSettle } from '../lib/wrapPager';
+import { atSnapPoint, cardSettle } from '../lib/wrapPager';
 import EmptyState from '../components/EmptyState';
 import Button from '../components/Button';
 import LoadErrorState from '../components/LoadErrorState';
@@ -339,6 +339,7 @@ export default function WrapScreen() {
               pagerX.value = Math.min(cardIndex, cards.length - 1) * cardStep;
             }}
             onMomentumScrollEnd={(e) => {
+              if (!atSnapPoint(e.nativeEvent.contentOffset.x / cardStep)) return;
               settleCard(Math.max(0, Math.min(Math.round(e.nativeEvent.contentOffset.x / cardStep), cards.length - 1)));
             }}
             getItemLayout={(_, i) => ({ length: cardStep, offset: cardStep * i, index: i })}

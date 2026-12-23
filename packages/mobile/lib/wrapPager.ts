@@ -7,3 +7,11 @@ export function cardSettle(i: number, settled: number, last: number, celebrated:
   if (i === last && !celebrated) return 'success';
   return i === settled ? null : 'select';
 }
+
+/**
+ * Whether a scroll end really is a rest, `position` being the offset in card steps. Android also
+ * emits one, mid-flight, when a touch or a new scroll cancels the snap animation; another follows.
+ */
+export function atSnapPoint(position: number): boolean {
+  return Math.abs(position - Math.round(position)) <= 0.02;
+}

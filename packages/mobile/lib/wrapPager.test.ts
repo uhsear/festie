@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardSettle } from './wrapPager';
+import { atSnapPoint, cardSettle } from './wrapPager';
 
 describe('cardSettle', () => {
   it('ticks only when a different card comes to rest', () => {
@@ -16,5 +16,18 @@ describe('cardSettle', () => {
 
   it('celebrates a one-card wrap, which never changes card', () => {
     expect(cardSettle(0, 0, 0, false)).toBe('success');
+  });
+});
+
+describe('atSnapPoint', () => {
+  it('rejects a scroll end caught in mid-flight, which would tick, celebrate or move the card', () => {
+    expect(atSnapPoint(2.6)).toBe(false);
+    expect(atSnapPoint(1.4)).toBe(false);
+  });
+
+  it('accepts a rest on a card, with the pixel rounding Android leaves', () => {
+    expect(atSnapPoint(0)).toBe(true);
+    expect(atSnapPoint(2.99)).toBe(true);
+    expect(atSnapPoint(3.01)).toBe(true);
   });
 });
