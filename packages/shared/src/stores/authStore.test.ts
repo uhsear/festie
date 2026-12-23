@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAuthStore, accountDeletionNotice } from './authStore';
 import { api, setAuthToken, clearAuthToken, getAuthToken } from '../services/api';
+import { configureSecureStorage } from '../platform/storage';
 import type { User } from '../types/domain';
 import { AVATAR_COPY } from '../constants/accountSettings';
 
@@ -30,6 +31,7 @@ vi.mock('../services/api', () => ({
 
 vi.mock('./resetStores', () => ({
   resetAllStores: vi.fn(),
+  resetAccountStores: vi.fn(),
 }));
 
 const mergeGuestPicks = vi.hoisted(() => vi.fn());
@@ -396,6 +398,179 @@ describe('authStore', () => {
       await useAuthStore.getState().logout();
       expect(useAuthStore.getState().user).toBeNull();
       expect(clearAuthToken).toHaveBeenCalled();
+    });
+  });
+
+  describe('a sign-out the server did not get', () => {
+    const PENDING_KEY = 'festie-logout-pending';
+    const bob = { ...mockUser, id: 'user-2', username: 'bob' };
+    const offline = Object.assign(new Error('Failed to fetch'), { status: 0, isNetworkError: true });
+    // The httpOnly cookie: a sign-in reply sets it, a sign-out reply clears it.
+    let cookie: User | null;
+    let sent: string[];
+    let onLogout: () => Promise<unknown>;
+    let signInReply: () => Promise<unknown>;
+
+    beforeEach(() => {
+      localStorage.removeItem(PENDING_KEY);
+      cookie = mockUser;
+      sent = [];
+      onLogout = async () => undefined;
+      signInReply = async () => ({ status: 'signed-in', user: bob });
+      vi.mocked(api.post).mockImplementation(async (path) => {
+        sent.push(path);
+        if (path === '/auth/logout') {
+          await onLogout();
+          cookie = null;
+          return undefined;
+        }
+        const reply = (await signInReply()) as { user?: User };
+        if (reply.user) cookie = reply.user;
+        return reply;
+      });
+      vi.mocked(api.get).mockImplementation(async (path) => {
+        sent.push(path);
+        if (!cookie) throw Object.assign(new Error('auth'), { status: 401 });
+        return { user: cookie };
+      });
+      useAuthStore.setState({ user: mockUser });
+    });
+    afterEach(() => {
+      configureSecureStorage(null as never);
+      vi.mocked(api.post).mockReset();
+      vi.mocked(api.get).mockReset();
+    });
+
+    const failLogoutWith = (err: unknown) => {
+      onLogout = () => Promise.reject(err);
+    };
+    const signedInAs = () => useAuthStore.getState().user?.id ?? null;
+    const store = () => useAuthStore.getState();
+
+    it.each([
+      ['a network error', offline],
+      ['429', Object.assign(new Error('slow down'), { status: 429 })],
+      ['503', Object.assign(new Error('down'), { status: 503 })],
+    ])('is sent again before the next session check after %s', async (_label, err) => {
+      failLogoutWith(err);
+      await store().logout();
+      onLogout = async () => undefined;
+      sent = [];
+
+      expect(await store().checkSession()).toBe(false);
+      expect(sent).toEqual(['/auth/logout', '/auth/me']);
+      expect(signedInAs()).toBeNull();
+      expect(cookie).toBeNull();
+
+      await store().checkSession();
+      expect(sent.filter((p) => p === '/auth/logout')).toHaveLength(1);
+    });
+
+    it('reports signed out without asking for the user while the server cannot be reached', async () => {
+      failLogoutWith(offline);
+      await store().logout();
+      // Another tab can write the old user back to storage.
+      useAuthStore.setState({ user: mockUser, sessionChecked: false });
+      sent = [];
+      expect(await store().checkSession()).toBe(false);
+      expect(sent).toEqual(['/auth/logout']);
+      expect(store()).toMatchObject({ user: null, sessionChecked: true, sessionVerified: false });
+      expect(localStorage.getItem(PENDING_KEY)).not.toBeNull();
+    });
+
+    it('is sent when the browser comes back online', async () => {
+      failLogoutWith(offline);
+      await store().logout();
+      onLogout = async () => undefined;
+      window.dispatchEvent(new Event('online'));
+      await vi.waitFor(() => expect(localStorage.getItem(PENDING_KEY)).toBeNull());
+      expect(cookie).toBeNull();
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['login', () => store().login({ username: 'bob', password: 'p' })],
+      ['register', () => store().register({ username: 'bob' } as never)],
+      ['signInWithProvider', () => store().signInWithProvider('google', { idToken: 'x' })],
+      ['redeemDiscord', () => store().redeemDiscord('c')],
+      ['completeProviderSignup', () => store().completeProviderSignup({ username: 'bob' } as never)],
+    ])('never ends the session that %s opened, even when the retry failed first', async (_name, signIn) => {
+      failLogoutWith(offline);
+      await store().logout();
+      await signIn();
+      onLogout = async () => undefined;
+
+      window.dispatchEvent(new Event('online'));
+      expect(await store().checkSession()).toBe(true);
+      expect(signedInAs()).toBe('user-2');
+      expect(cookie).toEqual(bob);
+    });
+
+    it('finishes before a new sign-in that starts while it is in flight', async () => {
+      failLogoutWith(offline);
+      await store().logout();
+      let answer!: () => void;
+      onLogout = () => {
+        onLogout = async () => undefined;
+        return new Promise<void>((resolve) => (answer = resolve));
+      };
+      window.dispatchEvent(new Event('online'));
+      await vi.waitFor(() => expect(answer).toBeDefined());
+
+      const signIn = store().signInWithProvider('google', { idToken: 'x' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(sent).not.toContain('/auth/oauth/google');
+      answer();
+      await signIn;
+
+      expect(await store().checkSession()).toBe(true);
+      expect(signedInAs()).toBe('user-2');
+    });
+
+    it('waits for a sign-in that is in flight, then has nothing to send', async () => {
+      failLogoutWith(offline);
+      await store().logout();
+      let answer!: (reply: unknown) => void;
+      signInReply = () => new Promise((resolve) => (answer = resolve));
+      const signIn = store().login({ username: 'bob', password: 'p' });
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      onLogout = async () => undefined;
+      sent = [];
+
+      window.dispatchEvent(new Event('online'));
+      const check = store().checkSession();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(sent).toEqual([]);
+      answer({ user: bob });
+      await signIn;
+
+      expect(await check).toBe(true);
+      expect(sent).toEqual(['/auth/me']);
+      expect(cookie).toEqual(bob);
+    });
+
+    it('stays pending after a sign-in that failed or still needs a sign-up', async () => {
+      failLogoutWith(offline);
+      await store().logout();
+      signInReply = () => Promise.reject(new Error('nope'));
+      await expect(store().login({ username: 'bob', password: 'x' })).rejects.toThrow('nope');
+      signInReply = async () => ({ status: 'needs-signup' });
+      await store().redeemDiscord('c');
+      expect(await store().checkSession()).toBe(false);
+      expect(signedInAs()).toBeNull();
+      expect(sent).not.toContain('/auth/me');
+    });
+
+    it('is not kept when the server says the session is already gone', async () => {
+      failLogoutWith(Object.assign(new Error('auth'), { status: 401 }));
+      await store().logout();
+      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    });
+
+    it('is not kept in bearer mode, where the device deletes its own token', async () => {
+      configureSecureStorage({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
+      failLogoutWith(offline);
+      await store().logout();
+      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
     });
   });
 
