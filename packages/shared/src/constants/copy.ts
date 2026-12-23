@@ -29,8 +29,14 @@ export const COPY = {
       description: "We'll put together your highlights the day after the festival ends.",
     },
     empty: {
-      title: 'Nothing to wrap yet',
-      description: 'Wraps are built from the sets you pick and rate. Rate any set you saw from its detail page.',
+      title: 'No sets in your Wrap',
+      description: 'Mark the sets you saw and your Wrap fills in.',
+      cta: 'Add sets I caught',
+    },
+    emptyEnded: {
+      title: 'No Wrap for you here',
+      description: "You didn't pick or mark any sets at this festival.",
+      cta: 'See the Crew Wrap',
     },
     moneyHint: 'Adds what the crew spent and who paid the most.',
   },

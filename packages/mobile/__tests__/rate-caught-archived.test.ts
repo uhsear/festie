@@ -17,7 +17,7 @@ describe('rating controls on an archived festival', () => {
 
   it('rate says ratings are closed before it looks for sets to rate', () => {
     expect(rate).toMatch(/if \(archived\) \{[\s\S]*?title="This festival is archived"/);
-    expect(rate.indexOf('if (archived) {')).toBeLessThan(rate.indexOf('No ended picks at'));
+    expect(rate.indexOf('if (archived) {')).toBeLessThan(rate.indexOf('Nothing to rate at'));
   });
 
   it('both screens keep loading while the archived state is unknown', () => {
