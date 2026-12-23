@@ -4,6 +4,7 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import {
   AMENITY_ICON_STROKE,
+  amenityDiscsToKeep,
   amenityGlyph,
   amenityIconPath,
   humanizeAmenityType,
@@ -39,7 +40,8 @@ function amenityIconElement(type: Pin['amenityType']): SVGSVGElement {
  * draw (shared `amenitiesToDraw`) and keys the effect on that set; the pin
  * array is read through a ref so the deps stay honest (`[status, amenitiesKey]`).
  * A tap or Enter/Space calls `onSelectPlace`; without it (authoring) the marker
- * adds no listener, so a tap still reaches the map click.
+ * adds no listener, so a tap still reaches the map click. Outside authoring, discs of one type that would
+ * sit on each other at this zoom show as one (shared `amenityDiscsToKeep`); `selectedId` always shows.
  */
 export function useAmenityMarkers(
   mapRef: MapRefObject,
@@ -49,11 +51,14 @@ export function useAmenityMarkers(
   amenitiesKey: string,
   markersRef: MutableRefObject<GlMarker[]>,
   onSelectPlace?: (pin: Pin) => void,
+  selectedId: string | null = null,
 ): void {
   const pinsRef = useRef(drawnAmenityPins);
   pinsRef.current = drawnAmenityPins;
   const selectRef = useRef(onSelectPlace);
   selectRef.current = onSelectPlace;
+  const discsRef = useRef<{ pin: Pin; el: HTMLElement }[]>([]);
+  const authoring = !onSelectPlace;
 
   useEffect(() => {
     const map = mapRef.current;
@@ -62,6 +67,7 @@ export function useAmenityMarkers(
 
     for (const m of markersRef.current) m.remove();
     markersRef.current = [];
+    discsRef.current = [];
 
     for (const p of pinsRef.current) {
       const el = document.createElement('div');
@@ -85,6 +91,26 @@ export function useAmenityMarkers(
         });
       }
       markersRef.current.push(marker);
+      discsRef.current.push({ pin: p, el });
     }
   }, [status, amenitiesKey, mapRef, glRef, markersRef]);
+
+  // After the effect above, so it reads the discs just drawn. The map editor keeps every pin reachable.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (status !== 'ready' || !map || authoring) return;
+    const at = (p: Pin) => map.project([p.longitude, p.latitude]);
+    const thin = () => {
+      const discs = discsRef.current;
+      const keep = amenityDiscsToKeep(discs.map((d) => d.pin), selectedId, (a, b) => at(a).dist(at(b)));
+      discs.forEach(({ el }, i) => {
+        el.style.display = keep[i] ? '' : 'none';
+      });
+    };
+    thin();
+    map.on('zoomend', thin);
+    return () => {
+      map.off('zoomend', thin);
+    };
+  }, [status, amenitiesKey, selectedId, authoring, mapRef]);
 }

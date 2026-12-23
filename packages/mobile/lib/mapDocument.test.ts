@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
-import { shadeForDaylight } from '@festie/shared/utils';
+import { amenityDiscsToKeep, shadeForDaylight, type MapPin } from '@festie/shared/utils';
 import { buildMapHtml } from './mapDocument';
 import {
   MAPLIBRE_CSS_SRC,
@@ -331,15 +331,29 @@ describe('map document live markers', () => {
 
   describe('place markers', () => {
     interface Place { id: string; label: string; kind: string; latitude: number; longitude: number; color?: string; amenityType?: string }
-    interface PlaceMarker { getElement: () => StubElement; options: { anchor: string; offset?: number[] } }
+    interface PlaceMarker { festiePlace: string; getElement: () => StubElement; options: { anchor: string; offset?: number[] } }
+    /** The element a screen reader stops on: a stage's name tag, or the whole marker. */
+    const buttonOf = (m: PlaceMarker) =>
+      [m.getElement(), ...m.getElement().children].filter((el) => el.attrs.role === 'button');
 
     /** Runs the document's own renderPins and renderMapData against stub DOM and MapLibre objects. */
     function loadPlaces(source = html) {
       const markers: PlaceMarker[] = [];
+      const posted: unknown[] = [];
+      const view = { pxPerDegree: 1e5 };
+      const map = {
+        project: ([lng, lat]: [number, number]) => {
+          const p = { x: lng * view.pxPerDegree, y: lat * view.pxPerDegree };
+          return { ...p, dist: (o: typeof p) => Math.hypot(o.x - p.x, o.y - p.y) };
+        },
+      };
       class Marker {
+        festiePlace = '';
+        at: number[] = [];
         constructor(readonly options: { element: StubElement; anchor: string; offset?: number[] }) {}
         getElement() { return this.options.element; }
-        setLngLat() { return this; }
+        getLngLat() { return this.at; }
+        setLngLat(at: number[]) { this.at = at; return this; }
         addTo() { markers.push(this); return this; }
         remove() { markers.splice(markers.indexOf(this), 1); }
       }
@@ -352,14 +366,28 @@ describe('map document live markers', () => {
       const create = () => new StubElement();
       const api = new Function(
         'window', 'document', 'maplibregl', 'post', 'fitTo',
-        `var FRAMED_PINS = false, PLACE_TAPS = true; ${code}; return { renderPins, renderMapData };`,
-      )(win, { createElement: create, createElementNS: create }, { Marker, LngLatBounds }, () => {}, () => {}) as Record<
-        'renderPins' | 'renderMapData',
-        (map: unknown, places: Place[]) => void
-      >;
+        `var FRAMED_PINS = false, PLACE_TAPS = true; ${code}; return { renderPins, renderMapData, thinAmenities };`,
+      )(win, { createElement: create, createElementNS: create }, { Marker, LngLatBounds }, (msg: unknown) => posted.push(msg), () => {}) as {
+        renderPins: (map: unknown, places: Place[]) => void;
+        renderMapData: (map: unknown, places: Place[], keepAll?: boolean) => void;
+        thinAmenities: () => void;
+      };
       const ringed = () =>
-        markers.filter((m) => m.getElement().classes.has('festie-selected')).map((m) => m.getElement().attrs['aria-label']);
-      return { ...api, markers, ringed, select: win.__festieSetSelected };
+        markers.filter((m) => m.getElement().classes.has('festie-selected')).flatMap(buttonOf).map((el) => el.attrs['aria-label']);
+      return {
+        ...api,
+        renderMapData: (_map: unknown, places: Place[], keepAll?: boolean) => api.renderMapData(map, places, keepAll),
+        markers,
+        posted,
+        ringed,
+        select: win.__festieSetSelected,
+        /** The ids of the discs on screen. */
+        shown: () => markers.filter((m) => m.getElement().style.display !== 'none').map((m) => m.festiePlace.split(':')[1]),
+        zoomTo: (pxPerDegree: number) => {
+          view.pxPerDegree = pxPerDegree;
+          api.thinAmenities();
+        },
+      };
     }
 
     const place = (kind: string, id: string, over: Partial<Place> = {}): Place => ({
@@ -434,6 +462,72 @@ describe('map document live markers', () => {
       expect(doc.markers.map((m) => m.getElement().classes.has('festie-medical'))).toEqual([true, false]);
       expect(html).toMatch(/\.festie-amenity \{[^}]*width: 20px; height: 20px/);
       expect(html).toMatch(/\.festie-medical \{ width: 24px; height: 24px/);
+    });
+
+    it('makes the name tag the stage button, so its frame is the tag and not the clipped text around it', () => {
+      const doc = loadPlaces();
+      doc.renderMapData({}, [place('stage', 'main', { label: 'Neon Garden' }), place('amenity', 'tap')]);
+      const [stage, tap] = doc.markers;
+      const el = stage!.getElement();
+      expect(el.attrs).toEqual({});
+      expect(buttonOf(stage!)).toEqual([el.children[0]]);
+      expect(el.children[0]!.attrs).toEqual({ role: 'button', 'aria-label': 'Stage: Neon Garden', title: 'Stage: Neon Garden' });
+      expect(buttonOf(tap!)).toEqual([tap!.getElement()]);
+      // The whole signpost stays the tap target: a press on the tag bubbles to it.
+      (el.click as (e: unknown) => void)({ stopPropagation: () => {} });
+      expect(doc.posted).toEqual([{ type: 'place-select', id: 'main', kind: 'stage' }]);
+    });
+
+    describe('amenity discs that would sit on each other', () => {
+      const wc = (id: string, dLng: number, amenityType = 'toilet') =>
+        place('amenity', id, { amenityType, longitude: -81.4 + dLng });
+      // 10 px apart at 1e5 px per degree, 100 px apart at 1e6.
+      const pair = [wc('a', 0), wc('b', 1e-4)];
+
+      it('shows one of a crowded pair, and both once the map is zoomed in', () => {
+        const doc = loadPlaces();
+        doc.renderMapData({}, [place('stage', 'main'), place('stage', 'side'), ...pair]);
+        expect(doc.shown()).toEqual(['main', 'side', 'a']);
+        doc.zoomTo(1e6);
+        expect(doc.shown()).toEqual(['main', 'side', 'a', 'b']);
+        doc.zoomTo(1e5);
+        expect(doc.shown()).toEqual(['main', 'side', 'a']);
+        expect(html).toContain("map.on('zoomend', thinAmenities);");
+      });
+
+      it('gives the spot to the chosen place and hands it back when the card closes', () => {
+        const doc = loadPlaces();
+        doc.renderMapData({}, pair);
+        doc.select('amenity', 'b');
+        expect(doc.shown()).toEqual(['b']);
+        doc.select(null, null);
+        expect(doc.shown()).toEqual(['a']);
+      });
+
+      it('hides nothing in the organizer editor, where every pin must stay reachable', () => {
+        const doc = loadPlaces();
+        doc.renderMapData({}, pair, true);
+        expect(doc.shown()).toEqual(['a', 'b']);
+      });
+
+      it('keeps the same discs as the shared rule that web uses', () => {
+        const types = ['toilet', 'medical', 'water', 'toilet', 'toilet'] as const;
+        const discs = Array.from({ length: 40 }, (_, i) => wc(`d${i}`, ((i * 37) % 101) * 1e-5, types[i % types.length]));
+        const doc = loadPlaces();
+        doc.renderMapData({}, discs);
+        for (const pxPerDegree of [1e5, 3e5, 1e6, 1e7]) {
+          for (const selected of [null, 'd3', 'd38']) {
+            doc.select(selected && 'amenity', selected);
+            doc.zoomTo(pxPerDegree);
+            const keep = amenityDiscsToKeep(
+              discs as (Place & Pick<MapPin, 'amenityType'>)[],
+              selected,
+              (a, b) => Math.abs(a.longitude - b.longitude) * pxPerDegree,
+            );
+            expect(doc.shown()).toEqual(discs.filter((_, i) => keep[i]).map((d) => d.id));
+          }
+        }
+      });
     });
   });
 });

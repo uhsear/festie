@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   amenitiesToDraw,
   amenityChipTypes,
+  amenityDiscsToKeep,
   mapPlaceRef,
   nextAmenityType,
   geoStateFromErrorCode,
@@ -125,6 +126,33 @@ describe('amenity chips', () => {
   it('keeps the pin of an open card or a route, and draws every pin for an editor', () => {
     expect(ids(amenitiesToDraw(pins, { chosen: null, keepId: 'f:2', all: false }))).toEqual(['m', 'f:2']);
     expect(amenitiesToDraw(pins, { chosen: null, all: true })).toEqual(pins);
+  });
+
+  describe('discs that would sit on each other', () => {
+    const at = (id: string, amenityType: MapPin['amenityType'], x: number) => ({ id, amenityType, x });
+    const kept = (discs: ReturnType<typeof at>[], selectedId: string | null = null) => {
+      const keep = amenityDiscsToKeep(discs, selectedId, (a, b) => Math.abs(a.x - b.x));
+      return discs.filter((_, i) => keep[i]).map((d) => d.id);
+    };
+
+    it('keeps the first of a crowded pair and both when they only touch', () => {
+      expect(kept([at('a', 'toilet', 0), at('b', 'toilet', 23.9)])).toEqual(['a']);
+      expect(kept([at('a', 'toilet', 0), at('b', 'toilet', 24)])).toEqual(['a', 'b']);
+    });
+
+    it('measures from the discs that stay, so a row of close ones thins out instead of leaving one', () => {
+      expect(kept([at('a', 'toilet', 0), at('b', 'toilet', 20), at('c', 'toilet', 40)])).toEqual(['a', 'c']);
+    });
+
+    it('never hides first aid, or a disc of another type', () => {
+      expect(kept([at('a', 'medical', 0), at('b', 'medical', 1), at('c', 'toilet', 2), at('d', 'water', 3)])).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('gives the spot to the selected place, whatever its order', () => {
+      const pair = [at('a', 'toilet', 0), at('b', 'toilet', 10)];
+      expect(kept(pair, 'a')).toEqual(['a']);
+      expect(kept(pair, 'b')).toEqual(['b']);
+    });
   });
 
   it('clears on a second tap only when no route or location request is active', () => {

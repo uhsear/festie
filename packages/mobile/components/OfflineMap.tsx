@@ -84,6 +84,7 @@ import { compassHref, peerCompassHref } from '../lib/dayOfRoutes';
 import AmenityIcon from './AmenityIcon';
 import Button from './Button';
 import EmptyState from './EmptyState';
+import EndFade, { useScrollMore } from './EndFade';
 import MapPlaceCard from './MapPlaceCard';
 import { useScreenReaderEnabled } from './SosControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -342,6 +343,7 @@ export default function OfflineMap({
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const bottomPad = useListBottomInset();
+  const chipScroll = useScrollMore();
   const lowPowerMode = useFestivalModeStore((s) => s.lowPowerMode);
   // App-wide connectivity, driven from NetInfo by the root OfflineBanner. Used
   // only to decide whether a basemap is reachable at all (see canRenderMap).
@@ -1277,8 +1279,8 @@ export default function OfflineMap({
   const mapDataJson = useMemo(() => safeJsonForScript(mapMarkers), [mapMarkers]);
   useEffect(() => {
     if (phase !== 'map' || !webRef.current) return;
-    webRef.current.injectJavaScript(`window.__festieSetMapData && window.__festieSetMapData(${mapDataJson}); true;`);
-  }, [phase, docGen, mapDataJson]);
+    webRef.current.injectJavaScript(`window.__festieSetMapData && window.__festieSetMapData(${mapDataJson}, ${inEditor}); true;`);
+  }, [phase, docGen, mapDataJson, inEditor]);
 
   // Ring the place that the open card, or the way bar after it, is about.
   const selectedArgs = useMemo(() => {
@@ -1932,34 +1934,39 @@ export default function OfflineMap({
       {/* One amenity type at a time; Medical, Water and Restrooms also show the way to the nearest. It is in the
           loading phase too, so the WebView does not resize when the map comes up. The editor draws every pin. */}
       {!inEditor && chipTypes.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.chipRow}
-          contentContainerStyle={styles.chipRowContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          {chipTypes.map((type) => {
-            const name = humanizeAmenityType(type);
-            const on = chosenAmenity === type;
-            return (
-              <AppPressable
-                key={type}
-                style={[styles.chip, on ? styles.chipOn : null]}
-                onPress={() => chooseAmenity(type)}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={findsNearest(type) ? MAP_COPY.nearestWayLabel(name) : `Show ${name} on map`}
-              >
-                <AmenityIcon type={type} size={t.iconSize.sm} color={amenityGlyph(type, theme).color} />
-                <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {name}
-                </Text>
-              </AppPressable>
-            );
-          })}
-        </ScrollView>
+        <View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipRow}
+            contentContainerStyle={styles.chipRowContent}
+            keyboardShouldPersistTaps="handled"
+            {...chipScroll.scrollProps}
+          >
+            {chipTypes.map((type) => {
+              const name = humanizeAmenityType(type);
+              const on = chosenAmenity === type;
+              return (
+                <AppPressable
+                  key={type}
+                  style={[styles.chip, on ? styles.chipOn : null]}
+                  onPress={() => chooseAmenity(type)}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={findsNearest(type) ? MAP_COPY.nearestWayLabel(name) : `Show ${name} on map`}
+                >
+                  <AmenityIcon type={type} size={t.iconSize.sm} color={amenityGlyph(type, theme).color} />
+                  <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {name}
+                  </Text>
+                </AppPressable>
+              );
+            })}
+          </ScrollView>
+          <EndFade side="left" visible={chipScroll.less} bottom={t.spacing[2]} />
+          <EndFade visible={chipScroll.more} bottom={t.spacing[2]} />
+        </View>
       ) : null}
       <View style={styles.mapArea}>
       {waitingForArchive ? (
@@ -2474,9 +2481,11 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 0,
     flexShrink: 0,
   },
+  // Five chips must fit a 430 pt screen, so the gap and the end padding are tight.
   chipRowContent: {
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[4],
+    gap: t.spacing[1],
+    paddingLeft: t.spacing[4],
+    paddingRight: t.spacing[2],
     paddingBottom: t.spacing[2],
   },
   chip: {
@@ -2484,7 +2493,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
-    paddingHorizontal: t.spacing[2],
+    paddingHorizontal: 6,
     borderRadius: t.radii.pill,
     borderWidth: 1,
     borderColor: t.colors.border.default,
