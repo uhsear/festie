@@ -36,6 +36,12 @@ describe('CrewTabBar layout', () => {
     expect(list.className).not.toMatch(/\bpx-\d/);
   });
 
+  it('drops to two columns, and hides the icons, at breakpoints that follow the text size', () => {
+    render(<CrewTabBar activeTab="find" onTabChange={() => {}} />);
+    expect(screen.getByRole('tablist')).toHaveClass('max-[17rem]:grid-cols-2');
+    for (const tab of screen.getAllByRole('tab')) expect(tab.querySelector('svg')).toHaveClass('max-[22.4rem]:hidden');
+  });
+
   it('keeps every tab at the 44px touch height', () => {
     render(<CrewTabBar activeTab="find" onTabChange={() => {}} />);
     for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveClass('min-h-11');

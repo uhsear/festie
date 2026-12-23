@@ -5,11 +5,12 @@ import { useRovingTabs } from '@/hooks/useRovingTabs';
 import { cn } from '@/lib/utils';
 import CountBadge from '@/components/ui/CountBadge';
 
+// The breakpoints are in rem so they follow the reader's text size as well as the screen width.
 const TAB_ICONS: Record<CrewTabKey, React.ReactNode> = {
-  find: <MapPin className="w-4 h-4 shrink-0 max-[359px]:hidden" aria-hidden="true" />,
-  members: <Users className="w-4 h-4 shrink-0 max-[359px]:hidden" aria-hidden="true" />,
-  plan: <CalendarClock className="w-4 h-4 shrink-0 max-[359px]:hidden" aria-hidden="true" />,
-  money: <Banknote className="w-4 h-4 shrink-0 max-[359px]:hidden" aria-hidden="true" />,
+  find: <MapPin className="w-4 h-4 shrink-0 max-[22.4rem]:hidden" aria-hidden="true" />,
+  members: <Users className="w-4 h-4 shrink-0 max-[22.4rem]:hidden" aria-hidden="true" />,
+  plan: <CalendarClock className="w-4 h-4 shrink-0 max-[22.4rem]:hidden" aria-hidden="true" />,
+  money: <Banknote className="w-4 h-4 shrink-0 max-[22.4rem]:hidden" aria-hidden="true" />,
 };
 
 interface CrewTabBarProps {
@@ -26,7 +27,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
   const tablistRef = useRef<HTMLDivElement>(null);
   useRovingTabs(tablistRef);
   return (
-    <div ref={tablistRef} className="grid grid-cols-4 gap-1 min-w-0 w-full" role="tablist" aria-label="Crew tabs">
+    <div ref={tablistRef} className="grid grid-cols-4 max-[17rem]:grid-cols-2 gap-1 min-w-0 w-full" role="tablist" aria-label="Crew tabs">
       {CREW_TABS.map((t) => (
         <button
           key={t.key}
