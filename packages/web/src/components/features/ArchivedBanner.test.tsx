@@ -18,16 +18,16 @@ describe('ArchivedBanner', () => {
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
-  it('names the archived, read-only state', () => {
+  it('says in plain words that the festival has ended', () => {
     readOnly.value = true;
     render(<ArchivedBanner />);
-    expect(screen.getByRole('status').textContent).toContain('Archived \u00b7 read-only');
+    expect(screen.getByRole('status').textContent).toContain('This festival has ended');
   });
 
   it('shows the title only, then opens the detail on tap', () => {
     readOnly.value = true;
     render(<ArchivedBanner />);
-    const toggle = screen.getByRole('button', { name: /Archived/ });
+    const toggle = screen.getByRole('button', { name: /This festival has ended/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle.className).toContain('min-h-11');
     expect(screen.queryByText(/look back at the lineup/)).toBeNull();
