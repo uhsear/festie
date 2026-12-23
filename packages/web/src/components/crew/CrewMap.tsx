@@ -498,11 +498,12 @@ export default function CrewMap({
   const findsNearest = (type: AmenityType) => !readOnly && NEAREST_AMENITY_TYPES.includes(type);
   const chooseAmenity = (type: AmenityType) => {
     const mapped = amenityPins.some((p) => p.amenityType === type);
-    const next = mapped ? nextAmenityType(chosenAmenity, type, pursue !== null || pendingNearest !== null) : null;
-    setChosenAmenity(next);
+    // A Nearest chip can stay chosen after its route ended, so a second tap starts the route again instead of clearing it.
+    const keep = findsNearest(type) || pursue !== null || pendingNearest !== null;
+    setChosenAmenity(mapped ? nextAmenityType(chosenAmenity, type, keep) : null);
     setNearestNotice(null);
-    if (!findsNearest(type)) setPendingNearest(null); // the last tap wins over a Nearest tap still waiting for a fix
-    else if (next || !mapped) pursueNearest(type);
+    if (findsNearest(type)) pursueNearest(type);
+    else setPendingNearest(null); // the last tap wins over a Nearest tap still waiting for a fix
   };
 
   // A fix far from the grounds still gets the dot, plus a notice with a way back

@@ -934,6 +934,33 @@ describe('CrewMap amenity chips', () => {
     expect(chip('Show the way to the nearest water')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('starts the route again on one tap after another marker ended it', async () => {
+    extractStagePins.mockReturnValue([STAGE_PIN]);
+    await renderReadyMap();
+    const stage = markerElements.find((el) => el.getAttribute('aria-label')?.includes('Mainstage'))!;
+    const medical = chip('Show the way to the nearest medical');
+    fireEvent.click(medical);
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
+    expect(chip('Stop showing the way')).toBeInTheDocument();
+    act(() => stage.click());
+    fireEvent.click(chip('Close'));
+    expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+    fireEvent.click(medical);
+    expect(chip('Stop showing the way')).toBeInTheDocument();
+    expect(medical).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('asks for location again on one tap after the location notice was dismissed', async () => {
+    await renderReadyMap();
+    const water = chip('Show the way to the nearest water');
+    fireEvent.click(water);
+    act(() => watchPosition.mock.calls[0]![1]({ code: 1 }));
+    fireEvent.click(chip('Dismiss'));
+    fireEvent.click(water);
+    expect(watchPosition).toHaveBeenCalledTimes(2);
+    expect(water).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('chooses nothing when the tapped type is not mapped', async () => {
     await renderReadyMap();
     fireEvent.click(chip('Show the way to the nearest restroom'));

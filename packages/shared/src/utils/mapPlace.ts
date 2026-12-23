@@ -78,9 +78,12 @@ export function amenitiesToDraw(
   );
 }
 
-/** The chosen type after a chip tap. A second tap clears it, but never while a route or a location request runs. */
-export function nextAmenityType(current: AmenityType | null, tapped: AmenityType, routeActive: boolean): AmenityType | null {
-  return current === tapped && !routeActive ? null : tapped;
+/**
+ * The chosen type after a chip tap. A second tap clears it unless `keep`: pass true while a route or a
+ * location request runs, and for a chip that starts a Nearest route, so one tap always starts it.
+ */
+export function nextAmenityType(current: AmenityType | null, tapped: AmenityType, keep: boolean): AmenityType | null {
+  return current === tapped && !keep ? null : tapped;
 }
 
 /** Copy when no pin of the type is mapped. */
