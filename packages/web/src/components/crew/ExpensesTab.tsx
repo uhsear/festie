@@ -415,7 +415,8 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     );
 
   return (
-    <div className="space-y-3">
+    <div className="page-panes space-y-3 lg:space-y-0">
+      <div className="space-y-3">
       <StaleNote
         show={isError || planError}
         onRetry={() => {
@@ -506,20 +507,6 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         </div>
       )}
 
-      {/* Planned-vs-actual filter. 'Actual' is the real ledger (settle-up); */}
-      {/* 'Planned' is the budget/forecast view. */}
-      {expenses.length > 0 && (
-        <SegmentedTablist
-          label="Filter expenses"
-          panelId="expenses-list-panel"
-          options={EXPENSE_VIEWS}
-          value={view}
-          onChange={setView}
-          className="grid grid-cols-3 gap-1 bg-bg-card"
-          tabClassName="capitalize text-sm"
-        />
-      )}
-
       {/* Payments the current user was paid, waiting on "Got it" / "Not received". */}
       {!readOnly && toConfirm.length > 0 && (
         <div className={inlineFormCard}>
@@ -577,6 +564,22 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           onPay={setPaidTarget}
           readOnly={readOnly}
           onRemind={(userId, name) => remind.mutate({ userId, name })}
+        />
+      )}
+      </div>
+
+      <div className="space-y-3">
+      {/* Planned-vs-actual filter. 'Actual' is the real ledger (settle-up); */}
+      {/* 'Planned' is the budget/forecast view. */}
+      {expenses.length > 0 && (
+        <SegmentedTablist
+          label="Filter expenses"
+          panelId="expenses-list-panel"
+          options={EXPENSE_VIEWS}
+          value={view}
+          onChange={setView}
+          className="grid grid-cols-3 gap-1 bg-bg-card"
+          tabClassName="capitalize text-sm"
         />
       )}
 
@@ -665,6 +668,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           readOnly={readOnly}
         />
       )}
+      </div>
 
       <ConfirmDialog
         open={undoTarget !== null}

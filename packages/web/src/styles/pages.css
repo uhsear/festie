@@ -347,3 +347,16 @@
     transform: none;
   }
 }
+
+/* Panes beside each other where they fit; one column below 64rem. */
+.page-panes > * {
+  min-width: 0;
+}
+@media (width >= 64rem) {
+  .page-panes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1.5rem;
+    align-items: start;
+  }
+}

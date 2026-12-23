@@ -57,7 +57,8 @@ export default function MembersTab({
   // Day answers are positional, so they only map onto the crew's own festival's days.
   const festivalDays = useFestivalStore((s) => (s.currentFestival?.id === crewFestivalId ? s.days : NO_DAYS));
   return (
-    <div className="space-y-1.5">
+    <div className="page-panes space-y-1.5 lg:space-y-0">
+      <div className="space-y-1.5">
       {isAdmin && (
         <div className="py-1.5 px-2 rounded-md border border-border bg-bg-card flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs text-text-secondary">
@@ -147,7 +148,6 @@ export default function MembersTab({
             );
           })}
         </div>
-        <MyDaysCard currentUserId={currentUserId} />
         </>
       ) : (
         <EmptyState
@@ -156,6 +156,9 @@ export default function MembersTab({
           description="Share the invite link — friends appear here the moment they join."
         />
       )}
+      </div>
+      <div className="space-y-1.5">
+      {members.length > 0 && <MyDaysCard currentUserId={currentUserId} />}
       {tail}
       {onLeaveCrew && (
         <section aria-labelledby="crew-membership-heading" className="mt-6 pt-4 border-t border-border space-y-2">
@@ -178,6 +181,7 @@ export default function MembersTab({
           <p className="text-xs text-text-muted">Deletes the crew for everyone.</p>
         </section>
       )}
+      </div>
     </div>
   );
 }
