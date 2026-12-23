@@ -54,12 +54,6 @@ interface LiveLocationState {
   shareIntent: LiveShareIntent | null;
   /** Why the last session ended, for a one-time notice. Null while sharing or after clearShareEnded. */
   shareEndedReason: LiveShareEndReason | null;
-  /**
-   * Phase 4C: ISO timestamp our own time-boxed share auto-stops, or null. Drives
-   * the "sharing ends in Nm" countdown on our own sharing indicator (peers get
-   * theirs from each peer's relayed expiresAt). Cleared on stop/reset.
-   */
-  sharingExpiresAt: string | null;
   /** Publisher bookkeeping: epoch ms of our last published fix. */
   lastSentAt: number | null;
   /** Publisher bookkeeping: our last published coordinate (for move-threshold). */
@@ -77,13 +71,6 @@ interface LiveLocationState {
    * crew members can have an SOS up at once; each is its own keyed slot.
    */
   sosByUser: Record<string, SosEntry>;
-  /**
-   * BACKWARD-COMPAT (do NOT remove): the single most-recent active SOS, DERIVED
-   * from `sosByUser` (latest by `raisedAt`), or null when none. Every existing
-   * consumer that reads `state.sos` keeps working unchanged; it now simply tracks
-   * the newest of possibly several active SOS entries.
-   */
-  sos: SosEntry | null;
   /** All active SOS entries as an array, newest first (derived from `sosByUser`). */
   activeSosList: SosEntry[];
 }
@@ -94,12 +81,8 @@ interface LiveLocationActions {
    * when the crew changes so stale markers from another crew never render.
    */
   setActiveCrew: (crewId: string | null) => void;
-  /**
-   * Mark that we have started publishing our own position to `crewId`. `expiresAt`
-   * (Phase 4C) is the ISO auto-stop time for the "sharing ends in Nm" own-side
-   * countdown; omit it to leave the window unset.
-   */
-  startSharing: (crewId: string, expiresAt?: string | null) => void;
+  /** Mark that we have started publishing our own position to `crewId`. */
+  startSharing: (crewId: string) => void;
   /** Stop publishing our own position; clears publisher bookkeeping. */
   stopSharing: () => void;
   /** Start a time-boxed share session. Clears any earlier end reason. */
@@ -145,28 +128,23 @@ const EMPTY: LiveLocationState = {
   sharingCrewId: null,
   shareIntent: null,
   shareEndedReason: null,
-  sharingExpiresAt: null,
   lastSentAt: null,
   lastSentCoord: null,
   peers: {},
   lostContact: {},
   sosByUser: {},
-  sos: null,
   activeSosList: [],
 };
 
 /**
- * Recompute the derived SOS views (`activeSosList` newest-first + the
- * backward-compat single `sos`) from the keyed `sosByUser` map. Centralized so
- * every mutation that touches `sosByUser` keeps the derived fields in sync.
+ * Recompute `activeSosList` (newest first) from the keyed `sosByUser` map.
+ * Centralized so every mutation that touches `sosByUser` keeps the list in sync.
  */
-function deriveSos(
-  sosByUser: Record<string, SosEntry>,
-): Pick<LiveLocationState, 'sosByUser' | 'sos' | 'activeSosList'> {
+function deriveSos(sosByUser: Record<string, SosEntry>): Pick<LiveLocationState, 'sosByUser' | 'activeSosList'> {
   const activeSosList = Object.values(sosByUser).sort(
     (a, b) => new Date(b.raisedAt).getTime() - new Date(a.raisedAt).getTime(),
   );
-  return { sosByUser, activeSosList, sos: activeSosList[0] ?? null };
+  return { sosByUser, activeSosList };
 }
 
 /** Longer than the server's 5 s wait between tries to reconnect to its cache. */
@@ -189,12 +167,12 @@ const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
     set({ ...EMPTY, crewId });
   },
 
-  startSharing: (crewId, expiresAt = null) => {
-    set({ crewId, sharingCrewId: crewId, sharingExpiresAt: expiresAt, lastSentAt: null, lastSentCoord: null });
+  startSharing: (crewId) => {
+    set({ crewId, sharingCrewId: crewId, lastSentAt: null, lastSentCoord: null });
   },
 
   stopSharing: () => {
-    set({ sharingCrewId: null, sharingExpiresAt: null, lastSentAt: null, lastSentCoord: null });
+    set({ sharingCrewId: null, lastSentAt: null, lastSentCoord: null });
   },
 
   beginShare: (crewId, expiresAt, shareBattery, background = false) => {

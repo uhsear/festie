@@ -49,7 +49,6 @@ function resetStore() {
     lastSentCoord: null,
     peers: {},
     sosByUser: {},
-    sos: null,
     activeSosList: [],
   });
 }
@@ -70,7 +69,6 @@ describe('liveLocationStore', () => {
       expect(s.lastSentCoord).toBeNull();
       expect(s.peers).toEqual({});
       expect(s.sosByUser).toEqual({});
-      expect(s.sos).toBeNull();
       expect(s.activeSosList).toEqual([]);
     });
   });
@@ -122,7 +120,7 @@ describe('liveLocationStore', () => {
       expect(s.crewId).toBe('crew-2');
       // Everything scoped to the previous crew is gone.
       expect(s.peers).toEqual({});
-      expect(s.sos).toBeNull();
+      expect(s.activeSosList).toEqual([]);
       // Critically: sharing does NOT carry over to the new crew.
       expect(s.sharingCrewId).toBeNull();
       expect(s.lastSentAt).toBeNull();
@@ -138,7 +136,7 @@ describe('liveLocationStore', () => {
       const s = useLiveLocationStore.getState();
       expect(s.crewId).toBeNull();
       expect(s.peers).toEqual({});
-      expect(s.sos).toBeNull();
+      expect(s.activeSosList).toEqual([]);
     });
   });
 
@@ -304,7 +302,7 @@ describe('liveLocationStore', () => {
 
     it('sets the active SOS for the scoped crew', () => {
       useLiveLocationStore.getState().applySos(makeSos());
-      expect(useLiveLocationStore.getState().sos).toMatchObject({ username: 'Carol' });
+      expect(useLiveLocationStore.getState().activeSosList[0]).toMatchObject({ username: 'Carol' });
     });
 
     it('keys SOS by raiser userId and exposes it in sosByUser', () => {
@@ -332,34 +330,34 @@ describe('liveLocationStore', () => {
       expect(s.sosByUser['user-3']!.message).toBe('updated');
     });
 
-    it('BACKWARD-COMPAT: `sos` reflects the most-recent active SOS (latest raisedAt)', () => {
+    it('lists the most-recent active SOS first (latest raisedAt)', () => {
       const store = useLiveLocationStore.getState();
       store.applySos(makeSos({ userId: 'older', username: 'Old', raisedAt: isoFor(NOW, 10_000) }));
       store.applySos(makeSos({ userId: 'newer', username: 'New', raisedAt: isoFor(NOW, 1_000) }));
       // Newest-first regardless of insertion order.
       const s = useLiveLocationStore.getState();
-      expect(s.sos).toMatchObject({ username: 'New' });
+      expect(s.activeSosList[0]).toMatchObject({ username: 'New' });
       expect(s.activeSosList.map((x) => x.username)).toEqual(['New', 'Old']);
     });
 
-    it('`sos` falls back to the next-newest after the newest is cleared', () => {
+    it('puts the next-newest first after the newest is cleared', () => {
       const store = useLiveLocationStore.getState();
       store.applySos(makeSos({ userId: 'older', username: 'Old', raisedAt: isoFor(NOW, 10_000) }));
       store.applySos(makeSos({ userId: 'newer', username: 'New', raisedAt: isoFor(NOW, 1_000) }));
       store.clearSos('newer');
-      expect(useLiveLocationStore.getState().sos).toMatchObject({ username: 'Old' });
+      expect(useLiveLocationStore.getState().activeSosList[0]).toMatchObject({ username: 'Old' });
     });
 
     it('crew-scope guard DROPS an SOS targeting a different crew', () => {
       useLiveLocationStore.getState().applySos(makeSos({ crewId: 'crew-OTHER' }));
-      expect(useLiveLocationStore.getState().sos).toBeNull();
+      expect(useLiveLocationStore.getState().activeSosList).toEqual([]);
       expect(useLiveLocationStore.getState().sosByUser).toEqual({});
     });
 
     it('accepts an SOS when no crew is scoped yet (crewId null)', () => {
       resetStore();
       useLiveLocationStore.getState().applySos(makeSos({ crewId: 'whatever' }));
-      expect(useLiveLocationStore.getState().sos).not.toBeNull();
+      expect(useLiveLocationStore.getState().activeSosList).toHaveLength(1);
     });
 
     it('clearSos(raiserId) removes just that raiser, leaving others', () => {
@@ -369,7 +367,7 @@ describe('liveLocationStore', () => {
       store.clearSos('user-3');
       const s = useLiveLocationStore.getState();
       expect(Object.keys(s.sosByUser)).toEqual(['user-4']);
-      expect(s.sos).toMatchObject({ userId: 'user-4' });
+      expect(s.activeSosList[0]).toMatchObject({ userId: 'user-4' });
     });
 
     it('clearSos() with no arg clears ALL active SOS (socket clear-all path)', () => {
@@ -379,7 +377,6 @@ describe('liveLocationStore', () => {
       store.clearSos();
       const s = useLiveLocationStore.getState();
       expect(s.sosByUser).toEqual({});
-      expect(s.sos).toBeNull();
       expect(s.activeSosList).toEqual([]);
     });
 
@@ -409,7 +406,7 @@ describe('liveLocationStore', () => {
       expect(s.lastSentAt).toBeNull();
       expect(s.lastSentCoord).toBeNull();
       expect(s.peers).toEqual({});
-      expect(s.sos).toBeNull();
+      expect(s.activeSosList).toEqual([]);
     });
   });
 
@@ -583,7 +580,7 @@ describe('liveLocationStore', () => {
       store.applySosSeen('nobody', [{ userId: 'c', username: 'Cat' }]);
       const state = useLiveLocationStore.getState();
       expect(state.sosByUser['raiser']!.seenBy!.map((v) => v.userId).sort()).toEqual(['a', 'b']);
-      expect(state.sos!.seenBy).toHaveLength(2);
+      expect(state.activeSosList[0]!.seenBy).toHaveLength(2);
       expect(state.sosByUser['nobody']).toBeUndefined();
     });
   });

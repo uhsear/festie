@@ -59,6 +59,41 @@ describe('useLiveShareSession', () => {
     expect(shares[1]![1]).toEqual({ _v: 1, crewId: 'c1', expiresAt: END });
   });
 
+  it('a foreground share runs to its end time, then stops the watcher, tells the crew and ends as expired', () => {
+    const { socket, emit } = makeSocket();
+    const w = makeWatcher();
+    renderHook(() => useLiveShareSession({ socket, watchPosition: w.watchPosition }));
+    act(() => useLiveLocationStore.getState().beginShare('c1', END, false));
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000 - 1);
+    });
+    expect(useLiveLocationStore.getState().sharingCrewId).toBe('c1');
+    expect(w.teardown).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(emit.mock.calls.filter((c) => c[0] === 'location:stop')).toEqual([['location:stop', { _v: 1, crewId: 'c1' }]]);
+    expect(w.teardown).toHaveBeenCalledTimes(1);
+    expect(useLiveLocationStore.getState().sharingCrewId).toBeNull();
+    expect(useLiveLocationStore.getState().shareIntent).toBeNull();
+    expect(useLiveLocationStore.getState().shareEndedReason).toBe('expired');
+  });
+
+  it('an end time already in the past shares nothing and ends as expired', () => {
+    vi.setSystemTime(10 * 60_000 + 1);
+    const { socket, emit } = makeSocket();
+    const watch = vi.fn(makeWatcher().watchPosition);
+    renderHook(() => useLiveShareSession({ socket, watchPosition: watch }));
+    act(() => useLiveLocationStore.getState().beginShare('c1', END, false));
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(emit).not.toHaveBeenCalled();
+    expect(watch).not.toHaveBeenCalled();
+    expect(useLiveLocationStore.getState().shareIntent).toBeNull();
+    expect(useLiveLocationStore.getState().shareEndedReason).toBe('expired');
+  });
+
   it('expiry while paused ends the session as expired', () => {
     const { socket } = makeSocket();
     const w = makeWatcher();

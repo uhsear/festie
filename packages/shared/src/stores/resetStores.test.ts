@@ -159,7 +159,7 @@ describe('resetAllStores', () => {
     expect(state.shareIntent).toBeNull();
     expect(state.crewId).toBeNull();
     expect(state.peers).toEqual({});
-    expect(state.sos).toBeNull();
+    expect(state.activeSosList).toEqual([]);
   });
 
   it('resets festivalModeStore to defaults', () => {
