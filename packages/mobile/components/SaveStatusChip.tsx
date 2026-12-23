@@ -25,13 +25,14 @@ export default function SaveStatusChip() {
   }, [label]);
   if (!status) return null;
 
-  // Amber for offline and failed; coral is reserved for danger and SOS.
-  const warn = status.kind === 'offline' || status.kind === 'failed';
-  const color = warn ? t.colors.accent.amber : t.colors.text.muted;
+  // Only offline gets the wash: it is amber and must not sit behind the red failed text.
+  const offline = status.kind === 'offline';
+  const color =
+    status.kind === 'failed' ? t.colors.text.danger : offline ? t.colors.accent.amber : t.colors.text.muted;
 
   return (
     <View
-      style={[styles.chip, warn && styles.chipWarn]}
+      style={[styles.chip, offline && styles.chipWarn]}
       accessible
       accessibilityRole="text"
       accessibilityLabel={status.label}

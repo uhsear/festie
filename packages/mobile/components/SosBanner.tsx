@@ -43,7 +43,7 @@ interface SosBannerProps {
  * dismiss control: it clears when the SOS does. Screen readers hear it once
  * per change in who raised an SOS, not on every minute tick. It slides in at the medium spatial
  * duration and flashes coral twice for each new raiser; Reduce Motion shows it with neither.
- * It floats over the screen from the root overlay, so its arrival never moves the content below.
+ * It sits in flow above the navigator, so its arrival pushes the screen down.
  * After FULL_WIDTH_MS it shrinks to a one-line strip. The strip is always a 44 pt tap target.
  */
 export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {

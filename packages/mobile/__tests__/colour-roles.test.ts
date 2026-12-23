@@ -14,7 +14,21 @@ describe('colour roles (DP-29)', () => {
     }
   });
 
-  it('the failed-sync banner is amber delivery.failed and its error text is text.danger', () => {
+  it('a failed save is red, while offline, queued and retrying stay amber', () => {
+    expect(read('components/SetCardMobile.tsx')).toMatch(/failedText: \{[^}]*colors\.text\.danger/);
+    expect(read('components/SetCardMobile.tsx')).toMatch(/retryText: \{[^}]*colors\.text\.danger/);
+    expect(read('components/SetCardMobile.tsx')).toMatch(/retryingInk: \{[^}]*colors\.accent\.amber/);
+    expect(read('components/CrewSyncMarker.tsx')).toContain('failed ? t.colors.text.danger : t.colors.text.secondary');
+    const chip = read('components/SaveStatusChip.tsx');
+    expect(chip).toContain("status.kind === 'failed'");
+    expect(chip).toContain('? t.colors.text.danger');
+    expect(chip).toContain('offline && styles.chipWarn');
+    expect(chip).toContain('offline ? t.colors.accent.amber : t.colors.text.muted');
+    expect(chip).toMatch(/chipWarn: \{[^}]*colors\.amberAlpha/);
+    expect(read('app/set/[setId].tsx')).toContain('retryingPick ? styles.statusWarn : styles.statusFailed');
+  });
+
+  it('the failed-sync banner is coral delivery.failed, not accent.coral', () => {
     const src = read('components/OfflineBanner.tsx');
     expect(src).toContain('backgroundColor: t.colors.delivery.failed');
     expect(src).not.toContain('accent.coral');

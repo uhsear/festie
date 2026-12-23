@@ -94,7 +94,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
       </button>
     )}
     {sync?.state === 'failed' && (
-      <div role="status" className="mt-2 text-xs text-accent-amber">
+      <div role="status" className="mt-2 text-xs text-text-danger">
         {SET_SHEET_COPY.status.pickNotSaved}{' '}
         <button
           type="button"

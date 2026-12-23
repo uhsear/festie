@@ -28,6 +28,16 @@ describe('ScheduleStatusLine', () => {
     expect(screen.getByRole('status')).toHaveTextContent(label);
   });
 
+  it.each([
+    ['failed', 'text-text-danger'],
+    ['offline', 'text-accent-amber'],
+  ])('colours the %s state with %s', (kind, colour) => {
+    mockStatus = { kind, label: kind };
+    mockCachedAt = null;
+    render(<ScheduleStatusLine showFreshness />);
+    expect(screen.getByTestId('save-status-chip')).toHaveClass(colour);
+  });
+
   it('merges freshness and save state into one status line', () => {
     mockStatus = { kind: 'saved', label: 'Saved' };
     mockCachedAt = Date.now();

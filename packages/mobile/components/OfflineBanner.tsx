@@ -88,7 +88,7 @@ function confirmDismiss(title: string, message: string, confirmLabel: string, on
  * shared uiStore (connectivity and drain are wired in app/_layout.tsx) and
  * surfaces three states (priority order):
  *
- *  1. FAILED  — failedSync.length > 0: an amber bar "{n} couldn't sync" (plus the offline
+ *  1. FAILED  — failedSync.length > 0: a coral bar "{n} couldn't sync" (plus the offline
  *     state and waiting count when offline) that opens a modal listing each item with
  *     Retry / Dismiss.
  *  2. OFFLINE — offlineMode: a slim persistent status row (neutral ground, amber on the
@@ -97,7 +97,7 @@ function confirmDismiss(title: string, message: string, confirmLabel: string, on
  *  4. SOCKET DOWN — online and signed in to a festival, but the live-updates socket has been
  *     down for 5 s: the same slim neutral row, "Live updates paused, reconnecting…". Lowest priority.
  *
- * Mounted once at the app root so it overlays every screen.
+ * Mounted once at the app root, in flow above the navigator, so a bar pushes every screen down.
  */
 interface OfflineBannerProps {
   /**
@@ -148,9 +148,9 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   const active = showFailed || showOffline || showSyncing || showSocketDown;
 
   // Report the bar's live presence to the chrome so the stack below it knows whether a bar
-  // already paints behind the status bar. The bars float over the screen; the root reports
-  // the overlay's height (TopBannerContext), so a screen header pads below them. Reset to
-  // false on unmount so a stale "active" can't strand the inset.
+  // already paints behind the status bar. The bars sit in flow above the navigator; the root
+  // measures the stack (TopBannerContext) and zeroes the navigator's top inset while it shows.
+  // Reset to false on unmount so a stale "active" can't strand the inset.
   useEffect(() => {
     onActiveChange?.(active);
     return () => onActiveChange?.(false);

@@ -480,8 +480,8 @@ function SetCardMobileImpl({
 
       {sync?.state === 'failed' || retrying ? (
         <View style={styles.failedRow} accessibilityLiveRegion="polite">
-          <Ionicons name="alert-circle" size={t.iconSize.sm} color={t.colors.accent.amber} />
-          <Text style={styles.failedText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Ionicons name="alert-circle" size={t.iconSize.sm} color={retrying ? t.colors.accent.amber : t.colors.text.danger} />
+          <Text style={[styles.failedText, retrying && styles.retryingInk]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {retrying ? 'Saving…' : 'Pick not saved.'}
           </Text>
           <Pressable
@@ -493,7 +493,7 @@ function SetCardMobileImpl({
             accessibilityRole="button"
             accessibilityLabel={`${RETRY_LABEL}: save your pick for ${artistName}`}
           >
-            <Text style={styles.retryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            <Text style={[styles.retryText, retrying && styles.retryingInk]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {RETRY_LABEL}
             </Text>
           </Pressable>
@@ -840,7 +840,7 @@ const useStyles = makeStyles((t) => ({
   },
   failedText: {
     ...typeStyle('caption'),
-    color: t.colors.accent.amber,
+    color: t.colors.text.danger,
     flexShrink: 1,
   },
   retryButton: {
@@ -852,6 +852,9 @@ const useStyles = makeStyles((t) => ({
   },
   retryText: {
     ...typeStyle('label', 700),
+    color: t.colors.text.danger,
+  },
+  retryingInk: {
     color: t.colors.accent.amber,
   },
   priorityPressed: {

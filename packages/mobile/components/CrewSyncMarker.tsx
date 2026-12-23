@@ -16,7 +16,7 @@ export default function CrewSyncMarker({ item }: { item: { id: string; _optimist
   const state = rowSyncState(item, failedIds);
   if (!state) return null;
   const failed = state === 'failed';
-  const color = failed ? t.colors.accent.amber : t.colors.text.secondary;
+  const color = failed ? t.colors.text.danger : t.colors.text.secondary;
   return (
     <View style={styles.row} accessible accessibilityLabel={failed ? FAILED_ROW_SHORT_LABEL : PENDING_ROW_LABEL}>
       <Ionicons name={failed ? 'alert-circle-outline' : 'cloud-offline-outline'} size={t.iconSize.xs} color={color} />

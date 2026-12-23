@@ -56,6 +56,13 @@ describe('DetailNotesSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(text);
   });
 
+  it('marks a failed note save red and a queued one muted', () => {
+    const { rerender } = render(<DetailNotesSection {...defaultProps} crewStatus="failed" />);
+    expect(screen.getByRole('status')).toHaveClass('text-text-danger');
+    rerender(<DetailNotesSection {...defaultProps} crewStatus="queued" />);
+    expect(screen.getByRole('status')).toHaveClass('text-text-muted');
+  });
+
   it('renders nothing visible for idle', () => {
     render(<DetailNotesSection {...defaultProps} />);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();

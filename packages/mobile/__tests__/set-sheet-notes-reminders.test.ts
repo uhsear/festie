@@ -31,10 +31,15 @@ describe('T3 mobile set sheet', () => {
     expect(src).toContain('SET_SHEET_COPY.status.reminderNotSaved');
     expect(src).toContain('setReminderFailed({ minutes })');
   });
-  it('matches web note copy and uses amber, not danger, for save failures', () => {
+  // Owner decision R6gaps-63: red for failed saves, amber for pending or offline.
+  it('matches web note copy and uses danger, not amber, for save failures', () => {
     expect(noteStatus).toContain('>Not saved.<');
     expect(src + noteStatus).not.toContain('Note not saved.');
     expect(styles).toMatch(/statusWarn: \{[^}]*accent\.amber/);
+    expect(styles).toMatch(/statusFailed: \{[^}]*colors\.text\.danger/);
+    expect(noteStatus).toContain('style={styles.statusFailed}>Not saved.');
+    expect(src).toContain('style={styles.statusFailed}>{SET_SHEET_COPY.status.reminderNotSaved}');
+    expect(src.match(/style=\{styles\.statusWarn\}>\{deliveryMessage\}/g)).toHaveLength(2);
   });
   it('no longer manages its own note timers', () => {
     expect(src).not.toContain('clearTimeout(personalTimer');

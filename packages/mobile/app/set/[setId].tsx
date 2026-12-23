@@ -697,7 +697,7 @@ export default function SetDetailScreen() {
             ) : null}
             {pickSync?.state === 'failed' || retryingPick ? (
               <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                <Text style={styles.statusWarn}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
+                <Text style={retryingPick ? styles.statusWarn : styles.statusFailed}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
                 <AppPressable
                   style={styles.statusAction}
                   onPress={handleRetryPick}
@@ -864,7 +864,7 @@ export default function SetDetailScreen() {
                       ) : null}
                       {reminderFailed ? (
                         <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                          <Text style={styles.statusWarn}>{SET_SHEET_COPY.status.reminderNotSaved}</Text>
+                          <Text style={styles.statusFailed}>{SET_SHEET_COPY.status.reminderNotSaved}</Text>
                           <AppPressable
                             style={styles.statusAction}
                             onPress={() => handleReminder(reminderFailed.minutes)}
