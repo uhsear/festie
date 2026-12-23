@@ -22,10 +22,10 @@ describe('t11 crew member actions are labelled', () => {
   ])('%s closes the menu only after the store call succeeds', (handler, call) => {
     const src = read('app/(tabs)/crew.tsx');
     const body = src.slice(src.indexOf(`const ${handler} = `));
-    const [attempt, failure] = body.slice(body.indexOf('try {'), body.indexOf('reportFailure(')).split('} catch');
+    const [attempt, failure] = body.slice(body.indexOf('try {'), body.indexOf('cancelable: true')).split('} catch');
     expect(attempt).toContain(call);
     expect(attempt!.indexOf('onDone?.()')).toBeGreaterThan(attempt!.indexOf(call));
-    expect(failure).toBeDefined();
+    expect(failure).toContain('reportFailure(');
     expect(failure).not.toContain('onDone');
   });
 });
