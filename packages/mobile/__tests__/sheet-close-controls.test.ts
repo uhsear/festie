@@ -40,4 +40,10 @@ describe('sheet close controls', () => {
     const src = read(file);
     expect(src).toContain('const { width } = useWindowDimensions();');
     expect(src).toContain('Math.min(300, width - 2 * t.spacing[5] - 2 * t.spacing[4])');
-  });});
+  });
+
+  it('marks the chosen report reason with a radio icon', () => {
+    const src = read('components/crew/MemberSafetySheet.tsx');
+    expect(src).toContain("name={reason === r ? 'radio-button-on' : 'radio-button-off'}");
+  });
+});

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Alert, Linking, ScrollView, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { blockUser, reportUser, unblockUser } from '@festie/shared/services/moderation';
 import { useModerationStore, useUIStore } from '@festie/shared/stores';
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '@festie/shared/types';
-import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import AppPressable from '../AppPressable';
 import TextField from '../TextField';
 import Button from '../Button';
@@ -65,6 +66,7 @@ export async function submitUnblock(userId: string, crewId: string) {
 
 /** Report or block another crew member. Report and block state lives here, so no screen prop is needed. */
 export default function MemberSafetySheet({ visible, crewId, member, onClose }: MemberSafetySheetProps) {
+  const t = useTokens();
   const styles = useStyles();
   const [step, setStep] = useState<'menu' | 'report'>('menu');
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -140,6 +142,12 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
                 accessibilityLabel={MODERATION_COPY.reasonLabels[r]}
               >
                 <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.reasonLabels[r]}</Text>
+                <Ionicons
+                  name={reason === r ? 'radio-button-on' : 'radio-button-off'}
+                  size={t.iconSize.md}
+                  color={reason === r ? t.colors.accent.aqua : t.colors.text.secondary}
+                  importantForAccessibility="no"
+                />
               </AppPressable>
             ))}
             <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.detailsLabel}</Text>
@@ -179,7 +187,10 @@ const useStyles = makeStyles((t) => ({
   list: { flexGrow: 0 },
   listContent: { gap: t.spacing[2] },
   row: {
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[3],
     minHeight: 56,
     paddingHorizontal: t.spacing[3],
     borderRadius: t.radii.default,
@@ -188,7 +199,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.input,
   },
   rowSelected: { borderColor: t.colors.accent.aqua },
-  rowText: { ...typeStyle('body'), color: t.colors.text.primary },
+  rowText: { flex: 1, ...typeStyle('body'), color: t.colors.text.primary },
   input: {
     minHeight: 96,
     textAlignVertical: 'top',
