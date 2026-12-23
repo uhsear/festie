@@ -1,7 +1,7 @@
 /**
  * Expense shares and the sentences built from them. Integer cents throughout,
  * matching the server's computeBalanceCents so what a row says is what the
- * ledger does.
+ * ledger does, except after a settled member left (see expenseShareCents).
  */
 import type { CrewExpense, CrewExpenseBalance, CrewMember, CrewSettlement } from '../types';
 import { memberDisplayName } from './crewLogistics';
