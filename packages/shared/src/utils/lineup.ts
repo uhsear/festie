@@ -335,6 +335,11 @@ export function lineupEntryCardSet(entry: LineupEntry, cover: LineupCover | unde
   };
 }
 
+/** False on a names-only lineup, where a stage filter can only hide every act. */
+export function hasSetOnStage(sets: readonly FestivalSet[], stages: readonly Stage[]): boolean {
+  return sets.some((set) => stages.some((stage) => stage.id === set.stageId));
+}
+
 /**
  * The acts with no set that show as cards under the selected day's sets: the day's acts and the
  * "Day TBA" acts, or every matching act during a search. A stage, genre or "View as" filter hides them

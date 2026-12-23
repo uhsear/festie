@@ -41,6 +41,8 @@ interface ScheduleControlsProps {
   activeStages: string[];
   anyFilterActive: boolean;
   canFilterMine: boolean;
+  /** More than one stage, and some set is on one: otherwise a stage chip could only empty the list. */
+  canFilterStages: boolean;
   clearAllFilters: () => void;
   currentProfile: Profile | null;
   days: { index: number; date: string; label?: string; }[];
@@ -87,6 +89,7 @@ export default function ScheduleControls({
   activeStages,
   anyFilterActive,
   canFilterMine,
+  canFilterStages,
   clearAllFilters,
   currentProfile,
   days,
@@ -231,9 +234,9 @@ export default function ScheduleControls({
 
   {/* Stage + my-picks filters, Group by, then the days the person attends — folded
       behind the filter toggle (DC1). Search hides the panel; the results row still names the active filters. */}
-  {filtersOpen && !searchOpen && (showMyPicks || stages.length > 1 || showDaysGoing || genreChips.length > 0 || showGroupBy) ? (
+  {filtersOpen && !searchOpen && (showMyPicks || canFilterStages || showDaysGoing || genreChips.length > 0 || showGroupBy) ? (
     <View style={styles.filterRow}>
-      {showMyPicks || stages.length > 1 || genreChips.length > 0 ? (
+      {showMyPicks || canFilterStages || genreChips.length > 0 ? (
         // Fade plus chevron on each side with hidden chips, on iOS and Android alike.
         <FadeScrollRow contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}>
           {showMyPicks ? (
@@ -262,7 +265,7 @@ export default function ScheduleControls({
               </Text>
             </AppPressable>
           ) : null}
-          {stages.length > 1 ? (
+          {canFilterStages ? (
             <StageChips
               stages={stages}
               activeStages={activeStages}
@@ -418,7 +421,7 @@ export default function ScheduleControls({
         count: filteredSets.length + (viewMode === 'cards' ? entryCardCount : 0),
         onlyMine: mineActive,
         activeStageCount: stageFilterActive ? activeStages.length : 0,
-        activeGenreCount: activeGenres.length,
+        activeGenreCount: genreFilterActive ? activeGenres.length : 0,
         viewAsName: viewAs.target?.name,
         tbaCount: viewMode === 'timeline' ? timelessSets.length : 0,
       })}

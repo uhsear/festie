@@ -3,6 +3,7 @@ import { useFestivalStore, selectMyInterests } from '../stores';
 import type { FestivalSet, LineupEntry } from '../types';
 import {
   buildAnnouncedLineupModel,
+  hasSetOnStage,
   lineupEntryCardSet,
   lineupIsOver,
   unscheduledCardEntries,
@@ -42,9 +43,11 @@ interface UnscheduledCard {
  */
 export function useUnscheduledCards(model: AnnouncedLineupModel): UnscheduledCard[] {
   const festivalId = useFestivalStore((s) => s.currentFestival?.id ?? '');
-  const stages = useFestivalStore((s) => s.stages);
-  const activeStages = useFestivalStore((s) => s.activeStages);
-  const activeGenres = useFestivalStore((s) => s.activeGenres);
+  // A filter stored before the sets went away can match nothing, so it does not hide the acts.
+  const stageFilterOn = useFestivalStore(
+    (s) => isStageFilterActive(s.activeStages, s.stages.length) && hasSetOnStage(s.sets, s.stages),
+  );
+  const genreFilterOn = useFestivalStore((s) => s.activeGenres.length > 0 && s.sets.length > 0);
   const searchQuery = useFestivalStore((s) => s.searchQuery);
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const marks = useFestivalStore(selectMyInterests);
@@ -55,11 +58,11 @@ export function useUnscheduledCards(model: AnnouncedLineupModel): UnscheduledCar
     () =>
       unscheduledCardEntries(model, {
         query: searchQuery,
-        narrowed: isStageFilterActive(activeStages, stages.length) || activeGenres.length > 0 || target !== null,
+        narrowed: stageFilterOn || genreFilterOn || target !== null,
         onlyMine,
         hasPicks,
         marks,
       }).map((entry) => ({ entry, set: lineupEntryCardSet(entry, model.cover[entry.id], festivalId) })),
-    [model, searchQuery, activeStages, stages.length, activeGenres.length, target, onlyMine, hasPicks, marks, festivalId],
+    [model, searchQuery, stageFilterOn, genreFilterOn, target, onlyMine, hasPicks, marks, festivalId],
   );
 }

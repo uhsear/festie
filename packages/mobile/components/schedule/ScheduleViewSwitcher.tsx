@@ -16,15 +16,8 @@ const VIEW_OPTIONS: readonly { value: ScheduleView; label: string }[] = SCHEDULE
   label: v.label,
 }));
 
-// With no set times there is no grid to open and nothing for the timeline to lay out,
-// so Grid is left out, Timeline is inert and Cards shows.
-const UNTIMED_OPTIONS = VIEW_OPTIONS.filter((o) => o.value !== 'grid').map((o) => ({
-  ...o,
-  disabled: o.value === 'timeline',
-}));
-
 interface ScheduleViewSwitcherProps {
-  /** No set has a time: only Cards can show the lineup, so Timeline is disabled. */
+  /** No set has a time: only Cards can show the lineup, so a search button replaces the segments. */
   timesNotOut: boolean;
   filtersActive: boolean;
   filtersOpen: boolean;
@@ -119,29 +112,44 @@ export default function ScheduleViewSwitcher({
     );
   }
   return (
-  <View style={[styles.viewSwitcher, { paddingHorizontal: hPad }]}>
+  <View style={[styles.viewSwitcher, timesNotOut && styles.viewSwitcherUntimed, { paddingHorizontal: hPad }]}>
     {/* No now-indicator here: it crowded the row and truncated the
         Timeline/Cards labels on narrow phones. The real now/next surface is
         NowNextStrip above (shown only when a pick is actually live). */}
+    {timesNotOut ? null : (
     <View style={styles.switcherFlex}>
       <SegmentedControl
-        options={timesNotOut ? UNTIMED_OPTIONS : VIEW_OPTIONS}
+        options={VIEW_OPTIONS}
         value={viewMode}
         onChange={(view) => (view === 'grid' ? router.push('/grid') : setScheduleView(view))}
         accessibilityLabel={COPY.grid.scheduleView}
       />
     </View>
+    )}
     <AppPressable
-      style={styles.toggleButton}
+      style={timesNotOut ? styles.searchRow : styles.toggleButton}
       onPress={toggleSearch}
       activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityLabel={COPY.schedule.searchShow}
     >
-      <Ionicons name="search" size={t.iconSize.action} color={t.colors.text.secondary} />
+      {timesNotOut ? (
+        <>
+          <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} />
+          <Text
+            style={[styles.searchInput, { color: t.colors.text.placeholder }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
+            {COPY.schedule.searchPlaceholder}
+          </Text>
+        </>
+      ) : (
+        <Ionicons name="search" size={t.iconSize.action} color={t.colors.text.secondary} />
+      )}
     </AppPressable>
     <AppPressable
-      style={[styles.toggleButton, filtersOpen && styles.toggleButtonActive]}
+      style={[styles.toggleButton, timesNotOut && styles.toggleButtonLevel, filtersOpen && styles.toggleButtonActive]}
       onPress={() => {
         if (!filtersOpen) revealControls();
         setShowFilters((v) => !v);

@@ -56,6 +56,7 @@ import {
   groupScheduleSets,
   defaultScheduleView,
   hasAnyPickOrMark,
+  hasSetOnStage,
   pickOrMarkCount,
   isStageFilterActive,
   festivalGenres,
@@ -357,8 +358,10 @@ export default function TimelineScreen() {
   const picks = myPicks ?? undefined;
   const canFilterMine = hasAnyPickOrMark(picks, myMarks);
   const mineActive = onlyMine && canFilterMine;
-  const stageFilterActive = isStageFilterActive(activeStages, stages.length);
-  const genreFilterActive = activeGenres.length > 0;
+  // Before any set exists a stage or genre filter can match nothing: no chips, and a stored filter counts as off.
+  const canFilterStages = useMemo(() => stages.length > 1 && hasSetOnStage(allSets, stages), [allSets, stages]);
+  const stageFilterActive = canFilterStages && isStageFilterActive(activeStages, stages.length);
+  const genreFilterActive = allSets.length > 0 && activeGenres.length > 0;
   const genreChips = useMemo(() => festivalGenres(allSets), [allSets]);
   // The genre chips come from Spotify, so the filter carries the attribution (Spotify Developer Policy II.4).
   const genreAttribution = useMemo(() => spotifyAttributionFor(allSets.flatMap((set) => set.artists ?? [])), [allSets]);
@@ -885,6 +888,7 @@ export default function TimelineScreen() {
       activeStages={activeStages}
       anyFilterActive={anyFilterActive}
       canFilterMine={canFilterMine}
+      canFilterStages={canFilterStages}
       clearAllFilters={clearAllFilters}
       currentProfile={currentProfile}
       days={days}
@@ -925,8 +929,9 @@ export default function TimelineScreen() {
     />
   );
 
-  // The Now button lives in the header's trailing slot.
-  const headerActions = <ScheduleHeaderActions phase={phase} />;
+  // The Now button lives in the header's trailing slot. Before the festival it opens "Coming up", which
+  // is empty until a set has a time.
+  const headerActions = phase === 'pre' && !festivalHasTimedSets ? null : <ScheduleHeaderActions phase={phase} />;
 
   return (
     // ScreenHeader owns the top safe-area inset (insets.top + spacing[4]) — the

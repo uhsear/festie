@@ -30,6 +30,15 @@ export const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
   },
+  // Before set times are out the row holds a search button and the filter icon, with no heading or
+  // track to line up with. It is as high as searchBar, so opening search moves nothing below it.
+  viewSwitcherUntimed: {
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
+  toggleButtonLevel: {
+    marginBottom: 0,
+  },
   // minWidth:0 prevents the flex child from overflowing its flex allocation when
   // the SegmentedControl's natural content width exceeds the available space.
   switcherFlex: {

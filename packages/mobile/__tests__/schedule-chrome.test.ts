@@ -4,9 +4,9 @@ import { read } from './read-source';
 describe('Lineup view switcher', () => {
   const src = read('components/schedule/ScheduleViewSwitcher.tsx');
 
-  it('offers Grid as the third segment only when the festival has timed sets', () => {
-    expect(src).toContain('options={timesNotOut ? UNTIMED_OPTIONS : VIEW_OPTIONS}');
-    expect(src).toContain("VIEW_OPTIONS.filter((o) => o.value !== 'grid')");
+  it('offers Cards, Timeline and Grid only when the festival has timed sets', () => {
+    expect(src).toMatch(/\{timesNotOut \? null : \(\s*<View [^>]*>\s*<SegmentedControl\s+options=\{VIEW_OPTIONS\}/);
+    expect(src).toContain('= SCHEDULE_VIEWS.map((v) => ({');
     expect(src).not.toContain('full-grid-action');
   });
 
