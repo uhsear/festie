@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { duration as motionDuration } from '@festie/shared/tokens';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { fetchLifetime, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import type { LifetimeResponse } from '@festie/shared/types';
@@ -36,6 +37,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
   const router = useRouter();
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const festivalDays = useFestivalDataStore((s) => s.days);
+  const readOnly = useFestivalReadOnly();
   // Auth gate: /ratings/lifetime 401s for guests (section can be mounted
   // eagerly by NativeTabs even when the user never opens Account).
   const user = useAuthStore((s) => s.user);
@@ -142,7 +144,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
         </View>
         <Text style={styles.emptyTitle}>No history yet</Text>
         <Text style={styles.emptyText}>Rate sets at a festival and your year-over-year timeline builds here.</Text>
-        {currentFestival && ['live', 'post'].includes(festivalPhase(currentFestival, festivalDays) ?? '') ? (
+        {currentFestival && !readOnly && ['live', 'post'].includes(festivalPhase(currentFestival, festivalDays) ?? '') ? (
           <Button
             label={`Rate sets from ${currentFestival.name}`}
             variant="secondary"
