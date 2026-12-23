@@ -6,7 +6,8 @@ import { View, Text, ScrollView, AppState, Linking, AccessibilityInfo } from 're
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { selectMyPicks, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
+import { isOffline } from '@festie/shared/services/offlineQueue';
+import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
 import {
   decodePlanSnapshot,
   extractPlanSnapshotText,
@@ -31,26 +32,29 @@ import { ArtistNameRuns } from './ArtistName';
 // throws — we only ever act on `{ ok: true }`. We never eval/JSON.parse it
 // ourselves. On success we show a preview and write NOTHING until the user taps
 // Add; Undo restores the previous values. Writes go through the stores' existing setters (the same offline-queued write paths the rest of the
-// app uses), so this works with no signal on either phone.
+// app uses), so this works with no signal on either phone, once a signed-in viewer's own picks have loaded.
 
 interface ScanPreview {
   snapshot: PlanSnapshot;
   preview: PlanImportPreview;
   /** Active crew the meeting point can go into; null when none or it is a duplicate. */
   meetingTarget: { id: string; name: string } | null;
+  /** The profile compared against; null for a guest, or when no profile is loaded. */
+  profileId: string | null;
 }
 
 /**
  * Compare a validated snapshot with the local plan. Writes nothing. Picks only
- * import when the snapshot's festival matches the CURRENT profile and the set id
- * exists in the loaded schedule (previewPlanImport enforces both).
+ * import when the snapshot is for the OPEN festival and the set id exists in the
+ * loaded schedule (previewPlanImport enforces both). A viewer with no picks, or
+ * not joined yet, compares against an empty plan.
  */
-function buildPreview(snapshot: PlanSnapshot): ScanPreview {
+export function buildPreview(snapshot: PlanSnapshot): ScanPreview {
   const fest = useFestivalDataStore.getState();
   const crew = useCrewStore.getState();
   const preview = previewPlanImport(snapshot, {
     currentFestivalId: fest.currentFestivalId,
-    picks: (selectMyPicks(fest) ?? undefined) as Record<string, Priority> | undefined,
+    picks: selectMyPicks(fest) ?? {},
     setIds: new Set((fest.sets as FestivalSet[]).map((s) => s.id)),
   });
 
@@ -70,7 +74,37 @@ function buildPreview(snapshot: PlanSnapshot): ScanPreview {
     );
     if (!dup) meetingTarget = { id: crew.activeCrew.id, name: crew.activeCrew.name };
   }
-  return { snapshot, preview, meetingTarget };
+  return { snapshot, preview, meetingTarget, profileId: fest.currentProfile?.id ?? null };
+}
+
+/** Load a signed-in viewer's own picks if they are missing. False when they stay unknown; a guest's are always known. */
+async function ensureOwnPicks(): Promise<boolean> {
+  const { currentProfile, currentFestivalId, joinFestival } = useFestivalDataStore.getState();
+  if (!currentProfile) {
+    if (!useAuthStore.getState().user) return true;
+    if (!currentFestivalId || isOffline()) return false;
+    await joinFestival(currentFestivalId);
+  }
+  // An offline join stands in an empty profile under its queue id; the account may still hold picks.
+  const id = useFestivalDataStore.getState().currentProfile?.id;
+  return !!id && !id.startsWith('POST:/profiles:');
+}
+
+/**
+ * Add the scanned picks. Compares again first, because the viewer's picks may have loaded since the preview.
+ * Null, with nothing written, when those picks are unknown: the import could replace picks the server holds.
+ */
+export async function importScan(snapshot: PlanSnapshot): Promise<{ scan: ScanPreview; added: number } | null> {
+  if (!(await ensureOwnPicks())) return null;
+  const scan = buildPreview(snapshot);
+  return { scan, added: await applyPlanImport(scan.preview, useFestivalDataStore.getState().bulkSavePicks) };
+}
+
+/** Undo an import, unless the viewer signed in since: the old values are then a guest's, not the account's. */
+export async function undoScan({ preview, profileId }: ScanPreview): Promise<void> {
+  const { currentProfile, restorePicks } = useFestivalDataStore.getState();
+  if ((currentProfile?.id ?? null) !== profileId) throw new Error('The profile changed since the import');
+  await restorePicks(preview.previous);
 }
 
 async function addMeetingPoint(snapshot: PlanSnapshot, crewId: string): Promise<void> {
@@ -164,8 +198,16 @@ export default function PlanQRScan() {
     setNotice(null);
     setPhase('importing');
     try {
-      setAdded(await applyPlanImport(scan.preview, useFestivalDataStore.getState().bulkSavePicks));
-      setPhase('done');
+      const result = await importScan(scan.snapshot);
+      if (!result) {
+        setNotice("Your own picks haven't loaded yet. Connect to the internet and try again.");
+        setPhase('preview');
+        return;
+      }
+      setScan(result.scan);
+      setAdded(result.added);
+      // Nothing added: the preview now says why.
+      setPhase(result.added > 0 ? 'done' : 'preview');
     } catch {
       setNotice("Couldn't save the picks to this device. Try again.");
       setPhase('preview');
@@ -176,7 +218,7 @@ export default function PlanQRScan() {
     if (!scan) return;
     setNotice(null);
     try {
-      await useFestivalDataStore.getState().restorePicks(scan.preview.previous);
+      await undoScan(scan);
       setUndone(true);
     } catch {
       setNotice("Couldn't undo. Your picks are unchanged from the import.");

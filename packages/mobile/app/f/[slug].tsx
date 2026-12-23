@@ -41,16 +41,20 @@ export default function FestivalLinkScreen() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Leaving the screen, or opening another link, must not switch festival or navigate later.
+    let cancelled = false;
     (async () => {
       let found = slug ? findBySlug(slug) : undefined;
       // A failed load is not "not found": the next list may still have it, and if none does the user can retry.
       let loadFailed = false;
       if (!found && slug) {
         await useFestivalDataStore.getState().loadFestivals().catch(() => { loadFailed = true; });
+        if (cancelled) return;
         found = findBySlug(slug);
       }
       if (!found && slug) {
         await useFestivalDataStore.getState().loadArchivedFestivals().catch(() => { loadFailed = true; });
+        if (cancelled) return;
         found = findBySlug(slug);
       }
       if (!found) {
@@ -64,10 +68,12 @@ export default function FestivalLinkScreen() {
         switched = false;
         useUIStore.getState().showToast(mapErrorToUserMessage(err, "Couldn't switch festivals. Try again."), { kind: 'error' });
       }
+      if (cancelled) return;
       // After a failed switch the tabs show the previous festival, so its remembered view must not change.
       const scheduleView = switched ? scheduleViewForLink(view) : undefined;
       router.dismissTo(scheduleView ? { pathname: '/(tabs)', params: { scheduleView } } : '/(tabs)');
     })();
+    return () => { cancelled = true; };
   }, [slug, view, router, attempt]);
 
   const missing = outcome === 'missing';
