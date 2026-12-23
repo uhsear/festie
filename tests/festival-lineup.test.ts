@@ -9,21 +9,11 @@ import { schemas, validate, sanitizeFestivalPayload } from '../lib/schemas.js';
 import { validateFestivalIssues } from '../lib/helpers/validation.js';
 import { FestivalChangedError } from '../lib/db/stores/festivals.js';
 import { MAX_ARTISTS_PER_SET } from '../lib/constants.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const noop = () => {};
 const pass = (_req: any, _res: any, next: any) => next();
 const config = { MAX_STAGES: 20, MAX_DAYS: 10, MAX_SETS_PER_DAY: 200 };
-const ErrorCodes = {
-  INVALID_INPUT: 'INVALID_INPUT',
-  VALIDATION_ERROR: 'VALIDATION_ERROR',
-  NOT_FOUND: 'NOT_FOUND',
-  INTERNAL_ERROR: 'INTERNAL_ERROR',
-  ALREADY_EXISTS: 'ALREADY_EXISTS',
-  REAUTH_REQUIRED: 'REAUTH_REQUIRED',
-  CONFIRM_REMOVALS: 'CONFIRM_REMOVALS',
-  FESTIVAL_CHANGED: 'FESTIVAL_CHANGED',
-};
-
 const UPDATED_AT = '2026-11-16T12:00:00.000Z';
 const storedEntry = {
   id: 'lu-kept',
@@ -54,9 +44,8 @@ function appFor(stores: any) {
     express,
     config,
     log: { info: noop, warn: noop, error: noop, debug: noop },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, status, code } }),
+    sendSuccess,
+    sendError,
     ErrorCodes,
     adminAuth: (req: any, _res: any, next: any) => {
       req.user = { userId: 'admin-1' };

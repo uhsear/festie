@@ -4,6 +4,7 @@ import { describe, it, mock } from 'node:test';
 import express from 'express';
 import createActivityRoutes from '../routes/activity';
 import { createActivityStore, logCrewActivity } from '../lib/db/stores/activity';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 
 function mockReq(overrides: any = {}): any {
   return {
@@ -50,13 +51,9 @@ function buildDeps(overrides: any = {}): any {
       ...overrides.stores,
     },
     userAuth: (_req: any, _res: any, next: any) => next(),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, msg: any, code: any) => res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      FORBIDDEN: 'FORBIDDEN',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     log: {
       info: mock.fn(),
       warn: mock.fn(),

@@ -13,6 +13,7 @@ import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { ioEmitter } from './_io-emitter';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 
 type TestReq = Request & Record<string, unknown>;
 
@@ -57,13 +58,9 @@ function makeCrewDeps(overrides: Record<string, unknown> = {}) {
     createOpaqueId: (prefix: string) => `${prefix}-mock-id`,
     _getRequestIp: () => '127.0.0.1',
     getFestivalById: mock.fn(async (id: string) => ({ id, name: 'Test Fest', festivalId: id })),
-    sendSuccess: (res: Response, data: unknown) => res.json({ data, error: null }),
-    sendError: (res: Response, status: number, msg: string, code?: string) => res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT', NOT_FOUND: 'NOT_FOUND', FORBIDDEN: 'FORBIDDEN',
-      MISSING_FIELD: 'MISSING_FIELD', INTERNAL_ERROR: 'INTERNAL_ERROR',
-      ALREADY_EXISTS: 'ALREADY_EXISTS', MAX_LIMIT_REACHED: 'MAX_LIMIT_REACHED',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => (_req: Request, _res: Response, next: NextFunction) => next(),
     validate: () => (req: TestReq, _res: Response, next: NextFunction) => { req.validatedBody = req.body; next(); },
     validateQuery: () => (req: TestReq, _res: Response, next: NextFunction) => { req.validatedQuery = req.query; next(); },
@@ -1393,13 +1390,9 @@ function makeProfileDeps(overrides: Record<string, unknown> = {}) {
     serializeOwnProfile: mock.fn((profile: Record<string, unknown>, user?: { username?: string }) => ({ ...profile, username: user?.username })),
     _buildAvatarUrl: () => '',
     createOpaqueId: (prefix: string) => `${prefix}-mock-id`,
-    sendSuccess: (res: Response, data: unknown, meta?: unknown) => { const body: Record<string, unknown> = { data, error: null }; if (meta) body.meta = meta; return res.json(body); },
-    sendError: (res: Response, status: number, msg: string, code?: string) => res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT', NOT_FOUND: 'NOT_FOUND', FORBIDDEN: 'FORBIDDEN',
-      MISSING_FIELD: 'MISSING_FIELD', INTERNAL_ERROR: 'INTERNAL_ERROR',
-      MAX_LIMIT_REACHED: 'MAX_LIMIT_REACHED', VERSION_MISMATCH: 'VERSION_MISMATCH',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => (_req: Request, _res: Response, next: NextFunction) => next(),
     validate: () => (req: TestReq, _res: Response, next: NextFunction) => { req.validatedBody = req.body; next(); },
     validateParams: () => (req: TestReq, _res: Response, next: NextFunction) => { req.validatedParams = req.params; next(); },
@@ -2076,11 +2069,9 @@ function makeShareDeps(overrides: Record<string, unknown> = {}) {
     getUserById: mock.fn(async (id: string) => ({ id, username: 'testuser' })),
     buildAvatarUrl: mock.fn(() => ''),
     rateLimit: () => (_req: Request, _res: Response, next: NextFunction) => next(),
-    sendSuccess: (res: Response, data: unknown) => res.json({ data, error: null }),
-    sendError: (res: Response, status: number, msg: string, code?: string) => res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     ...overrides,
   };
 }

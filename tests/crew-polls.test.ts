@@ -15,6 +15,7 @@ import request from 'supertest';
 import { makeIo } from './_make-io';
 import { ioEmitter } from './_io-emitter';
 import { validate, schemas } from '../lib/schemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 // ── Shared helpers ───────────────────────────────────────────────────
 
@@ -86,15 +87,9 @@ function makePollDeps(overrides: any = {}) {
     }),
     createOpaqueId: (prefix: string) => `${prefix}-test`,
     sanitizeIdentifier: overrides.sanitizeIdentifier || ((s: any) => (typeof s === 'string' ? s.trim() : '')),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, msg: any, code: any) => res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      NOT_FOUND: 'NOT_FOUND',
-      FORBIDDEN: 'FORBIDDEN',
-      CONFLICT: 'CONFLICT',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: overrides.rateLimit || ((_max: any, _key: any) => (_req: any, _res: any, next: any) => next()),
     schemas: overrides.schemas || {
       crewIdParams: {},

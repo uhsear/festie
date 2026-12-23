@@ -20,6 +20,7 @@ import { schemas, validate, validateParams, validateQuery } from '../lib/schemas
 import { makeIo } from './_make-io';
 import { createSessionHelpers } from '../lib/app-context/session.js';
 import { ioEmitter } from './_io-emitter';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 // ── Shared helpers ───────────────────────────────────────────────────
 
@@ -126,18 +127,9 @@ function makeDeps(overrides: any = {}) {
     }),
     setNoStore: overrides.setNoStore || ((_res: any) => {}),
     sanitizeIdentifier: overrides.sanitizeIdentifier || ((s: any, _max?: any) => (typeof s === 'string' ? s.trim() : '')),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, msg: any, code: any) => res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      NOT_FOUND: 'NOT_FOUND',
-      FORBIDDEN: 'FORBIDDEN',
-      ALREADY_EXISTS: 'ALREADY_EXISTS',
-      MAX_LIMIT_REACHED: 'MAX_LIMIT_REACHED',
-      MISSING_FIELD: 'MISSING_FIELD',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-      CONFLICT: 'CONFLICT',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: overrides.rateLimit || ((_max: any, _key: any) => (_req: any, _res: any, next: any) => next()),
     validate: overrides.validate || validate,
     validateQuery: overrides.validateQuery || validateQuery,
@@ -249,8 +241,6 @@ describe('routes/crew-members.js — GET /search-users', () => {
 
   test('real adminAuth returns 403 for a valid non-admin session', async () => {
     const hasRole = mock.fn(async () => false);
-    const sendError = (res: any, status: number, msg: string, code: string) =>
-      res.status(status).json({ data: null, error: { message: msg, status, code } });
     const { adminAuth } = createSessionHelpers({
       config: { SESSION_TTL: 86400000, USER_SESSION_MAX: 5, USER_SESSION_COOKIE: 'festie_session' },
       stores: {
@@ -264,7 +254,7 @@ describe('routes/crew-members.js — GET /search-users', () => {
       disconnectUserSockets: () => {},
       fetchRevocationSockets: async () => [],
       sendError,
-      ErrorCodes: { AUTH_REQUIRED: 'AUTH_REQUIRED', FORBIDDEN: 'FORBIDDEN' },
+      ErrorCodes,
     });
     const { app } = await buildApp({ adminAuth, stores: { roles: { hasRole } } });
 

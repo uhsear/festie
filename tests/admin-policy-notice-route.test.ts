@@ -12,6 +12,7 @@ import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createPolicyNoticesStore } from '../lib/db/stores/policy-notices.js';
 import { sendPolicyNoticeEmail } from '../lib/email.js';
 import { policyNoticeSchema } from '../lib/schemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import mountAdminPolicyNoticeRoutes from '../routes/admin-policy-notice.js';
 
 const pass = (_req: any, _res: any, next: any) => next();
@@ -82,9 +83,9 @@ function build(opts: Opts = {}) {
       next();
     },
     schemas: { policyNotice: policyNoticeSchema },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { ALREADY_EXISTS: 'ALREADY_EXISTS', INTERNAL_ERROR: 'INTERNAL_ERROR', REAUTH_REQUIRED: 'REAUTH_REQUIRED' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     getRequestIp: () => '127.0.0.1',
     setNoStore: (res: any) => res.setHeader('Cache-Control', 'no-store'),
     requireRecentAuth: (_req: any, res: any, next: any) =>

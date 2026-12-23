@@ -8,6 +8,7 @@ import request from 'supertest';
 import { blockCreateSchema, blockUserParams, reportCreateSchema, setReportCreateSchema } from '../lib/schemas/moderation.js';
 import { buildReportNoticeText } from '../lib/moderation-email.js';
 import createModerationRoutes from '../routes/moderation.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const noop = () => {};
 const SET_REPORT = { festivalId: 'fest-1', setId: 'set-1', reason: 'wrong_time', details: 'starts at 9' };
@@ -43,9 +44,9 @@ function build(opts: { setFound?: boolean; members?: string[]; mailThrows?: bool
       next();
     },
     sanitizeIdentifier: (s: any) => String(s).trim(),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', FORBIDDEN: 'FORBIDDEN', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: (max: number, name: string) => {
       rateLimits.push([max, name]);
       let calls = 0;

@@ -17,6 +17,7 @@ import { bootServer } from './_boot-server';
 import { registerUser as registerSharedUser } from './_integration-helpers';
 import createProfilesRoutes from '../routes/profiles.js';
 import { serializeProfileForViewer } from '../lib/helpers/export-utils.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { requireTestDatabaseUrl } from './_test-schema';
 
 const DEFAULT_PASSWORD = 'Str0ngTest!Pw';
@@ -563,9 +564,9 @@ describe('profiles: festival list reads picks only', () => {
       getFestivalById: async (id: string) => ({ id }),
       getUserFestivalProfile: async () => own,
       serializeProfileForViewer,
-      sendSuccess: (res: any, data: any, meta: any) => res.json({ data, meta }),
-      sendError: (res: any, status: number, message: string) => res.status(status).json({ error: message }),
-      ErrorCodes: {},
+      sendSuccess,
+      sendError,
+      ErrorCodes,
       rateLimit: pass,
       schemas: {},
       validate: pass,
