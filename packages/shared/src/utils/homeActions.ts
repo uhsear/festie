@@ -39,7 +39,7 @@ export function getHomeActions(input: {
       hasCrew ? { key: 'find', kind: 'link', label: COPY.find.action, a11y: 'Find your crew on the map' } : CREW,
     );
   } else {
-    // With nothing picked or marked, the Wrap that opens is the crew's, so the label does not call it mine.
+    // With nothing picked, either the crew's Wrap or my own (caught sets) can open, so the label stays neutral.
     const wrap = pickCount === 0 ? COPY.wrap.openNeutral : COPY.wrap.open;
     actions.push({ key: 'wrap', kind: 'link', label: wrap, a11y: wrap });
     if (balanceCents(myBalance) !== 0) {

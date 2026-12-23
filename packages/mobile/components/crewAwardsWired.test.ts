@@ -15,5 +15,9 @@ describe('mobile Crew Wrap awards', () => {
     expect(wrap).toContain('awardRows.length > 0');
     expect(wrap).toContain('<SectionLabel>Crew highlights</SectionLabel>');
     expect(wrap).not.toContain('accessibilityRole="list"');
+    // The result is the strong line and the name sits under it, on screen and when read aloud.
+    expect(wrap).toMatch(
+      /accessibilityLabel=\{`\$\{row\.label\}, \$\{row\.name\}`\}>\s*<Text style=\{styles\.superValue\}>\{row\.label\}<\/Text>\s*<Text style=\{styles\.superSub\}>\{row\.name\}<\/Text>/,
+    );
   });
 });
