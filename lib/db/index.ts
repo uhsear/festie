@@ -43,9 +43,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const users = createUsersStore(pool, utils);
   const festivals = createFestivalsStore(pool, utils);
 
-  const profilesResult = createProfilesStore(pool, utils);
-  const profiles = profilesResult.profiles;
-  const picks = profilesResult.picks;
+  const { profiles } = createProfilesStore(pool, utils);
 
   const crewsResult = createCrewsStore(pool, utils);
   const crews = crewsResult.crews;
@@ -93,7 +91,6 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
     users,
     festivals,
     profiles,
-    picks,
     sessions,
     deviceTokens,
     notificationPrefs,

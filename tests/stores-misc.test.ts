@@ -1190,52 +1190,6 @@ describe('ProfilesStore', () => {
       assert.equal(count, 0);
     });
   });
-
-  describe('picks.bySetId()', () => {
-    it('returns pick rows for a set', async () => {
-      const rows = [
-        { profileId: 'p1', userId: 'u1', profileName: 'Alice', priority: 1 },
-      ];
-      const pool = mockPool([{ rows }]);
-      const store = createProfilesStore(pool, mockUtils);
-      const result = await store.picks.bySetId('s1');
-
-      assert.equal(result.length, 1);
-      assert.equal(result[0].priority, 1);
-      assert.deepEqual(pool.queries[0].params, ['s1']);
-    });
-
-    it('returns empty array when no picks exist', async () => {
-      const pool = mockPool([{ rows: [] }]);
-      const store = createProfilesStore(pool, mockUtils);
-      const result = await store.picks.bySetId('s-none');
-
-      assert.deepEqual(result, []);
-    });
-  });
-
-  describe('picks.byFestival()', () => {
-    it('returns all picks for a festival', async () => {
-      const rows = [
-        { setId: 's1', priority: 1, userId: 'u1' },
-        { setId: 's2', priority: 2, userId: 'u2' },
-      ];
-      const pool = mockPool([{ rows }]);
-      const store = createProfilesStore(pool, mockUtils);
-      const result = await store.picks.byFestival('f1');
-
-      assert.equal(result.length, 2);
-      assert.deepEqual(pool.queries[0].params, ['f1']);
-    });
-
-    it('returns empty array for a festival with no picks', async () => {
-      const pool = mockPool([{ rows: [] }]);
-      const store = createProfilesStore(pool, mockUtils);
-      const result = await store.picks.byFestival('f-empty');
-
-      assert.deepEqual(result, []);
-    });
-  });
 });
 
 describe('buildUpdate', () => {

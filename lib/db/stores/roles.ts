@@ -104,47 +104,6 @@ export default function createRolesStore(
       notifyRolesChanged?.(userId);
     },
 
-    /**
-     * List all available roles.
-     */
-    async listRoles() {
-      const result = await pool.query(`
-        SELECT
-          id,
-          name,
-          description,
-          created_at AS "createdAt"
-        FROM
-          roles
-        ORDER BY
-          id
-      `);
-      return result.rows;
-    },
-
-    /**
-     * Get all users who have a specific role.
-     */
-    async getUsersByRole(roleName: string) {
-      const result = await pool.query(`
-        SELECT
-          u.id,
-          u.username,
-          ur.granted_at AS "grantedAt",
-          ur.granted_by AS "grantedBy"
-        FROM
-          user_roles ur
-          JOIN users u ON u.id = ur.user_id
-          JOIN roles r ON r.id = ur.role_id
-        WHERE
-          r.name = $1
-          AND u.deleted_at IS NULL
-        ORDER BY
-          ur.granted_at
-      `, [roleName]);
-      return result.rows;
-    },
-
     async getUserRolesBatch(userIds: string[]) {
       if (userIds.length === 0) return new Map();
       const result = await pool.query(`
