@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { Resend } from 'resend';
 import { emailColors } from './design-css';
 import { escapeHtml } from './helpers';
+import { appOrigin } from './notifications/links';
 import { truncate } from './notifications/payload';
 import { isSafeOrganizationName } from './schemas/organization';
 
@@ -342,7 +343,7 @@ export async function sendPublishDecisionEmail({ to, organizationName, festivalN
         'Edit your festival, then submit it again.',
       ];
   const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
-    ${_buttonHtml(`${_origin(config)}/manage`, 'Open your festivals')}`;
+    ${_buttonHtml(`${appOrigin(config)}/manage`, 'Open your festivals')}`;
   const reason = recipientRole === 'requester' ? `you asked Festie to review ${festivalName}` : `you are an owner of ${organizationName}`;
   const footer = `You get this email because ${escapeHtml(reason)} on Festie.`;
   const subjectName = String(festivalName).replace(/[\r\n]+/g, ' ');
@@ -350,7 +351,7 @@ export async function sendPublishDecisionEmail({ to, organizationName, festivalN
     to,
     subject: approved ? `${subjectName} is live on Festie` : `Festie asked for changes to ${subjectName}`,
     html: _wrapTemplate(approved ? 'Festival live' : 'Changes requested', bodyHtml, footer),
-    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${_origin(config)}/manage\n\nYou get this email because ${reason} on Festie.`,
+    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${appOrigin(config)}/manage\n\nYou get this email because ${reason} on Festie.`,
     config,
     log,
     _client,
@@ -374,13 +375,13 @@ export async function sendOrganizationStatusEmail({ to, organizationName, status
       ]
     : [`${organizationName} is active again on Festie. You can edit its festivals now.`];
   const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
-    ${_buttonHtml(`${_origin(config)}/manage`, 'Open your festivals')}`;
+    ${_buttonHtml(`${appOrigin(config)}/manage`, 'Open your festivals')}`;
   const footer = `You get this email because you are an owner of ${escapeHtml(organizationName)} on Festie.`;
   return sendEmail({
     to,
     subject: suspended ? 'Your Festie organization is paused' : 'Your Festie organization is active again',
     html: _wrapTemplate(suspended ? 'Organization paused' : 'Organization active', bodyHtml, footer),
-    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${_origin(config)}/manage\n\nYou get this email because you are an owner of ${organizationName} on Festie.`,
+    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${appOrigin(config)}/manage\n\nYou get this email because you are an owner of ${organizationName} on Festie.`,
     config,
     log,
     _client,
@@ -401,7 +402,7 @@ export async function sendOrganizationMemberEmail({ to, organizationName: stored
     `You were added to ${organizationName} on Festie as ${role === 'viewer' ? 'a viewer' : `an ${role}`}.`,
     'Sign in with this email address, or create an account with it and confirm it. Then open Manage to see the festivals of your team.',
   ];
-  const url = `${_origin(config)}/manage`;
+  const url = `${appOrigin(config)}/manage`;
   const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
     ${_buttonHtml(url, 'Open Manage')}`;
   const footer = `You get this email because ${escapeHtml(organizationName)} added this address on Festie. If this is a mistake, ignore it.`;
@@ -422,10 +423,6 @@ export async function sendOrganizationMemberEmail({ to, organizationName: stored
 // All of these follow the _wrapTemplate + _buttonHtml pattern and deep-link to the
 // relevant surface. They degrade gracefully when RESEND_API_KEY is unset
 // (sendEmail logs a warning and returns false). Origin defaults to festie.us.
-
-function _origin(config: any) {
-  return (config?.PUBLIC_ORIGIN || 'https://festie.us').replace(/\/+$/, '');
-}
 
 // Non-transactional ("re-engagement", CAN-SPAM commercial) mail. sendEmail refuses these types unless
 // EMAIL_POSTAL_ADDRESS is set and the message carries the RFC 8058 one-click unsubscribe headers.
@@ -470,7 +467,7 @@ function _marketingPrep(type: string, userId: any, config: any, log: any) {
     log?.debug?.('email:marketing-skip', { type, reason: 'postal address, signing secret or user id missing' });
     return null;
   }
-  const url = `${_origin(config)}/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubscribeToken(String(userId), secret))}`;
+  const url = `${appOrigin(config)}/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubscribeToken(String(userId), secret))}`;
   const headers = { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
   return { url, address, headers };
 }
@@ -478,7 +475,7 @@ function _marketingPrep(type: string, userId: any, config: any, log: any) {
 // Footer + plain-text line naming the notification setting that gates this email, a one-click
 // unsubscribe link and the CAN-SPAM postal address (from config because the repo is public).
 function _reengagementFooter(label: string, config: any, prep: { url: string; address: string }) {
-  const settings = `${_origin(config)}/account`;
+  const settings = `${appOrigin(config)}/account`;
   return {
     html: `You get this email because "${label}" is on in your Festie notification settings. <a href="${prep.url}" style="color:${emailColors.textMuted}">Turn off lineup, crew and Wrap emails and alerts</a> in one click, or change your <a href="${settings}" style="color:${emailColors.textMuted}">notification settings</a>.<br>${escapeHtml(prep.address)}`,
     text: `You get this email because "${label}" is on in your Festie notification settings. Turn off lineup, crew and Wrap emails and alerts in one click: ${prep.url}
@@ -487,72 +484,83 @@ ${prep.address}`,
   };
 }
 
+const LEAD_P = `color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px`;
+
+// The frame all marketing emails share. leadHtml is raw markup, so the caller escapes every value
+// it puts there; leadText is plain text and stays unescaped.
+async function _sendMarketingEmail(
+  { to, userId, username, config, log, _client, redis }: any,
+  { type, label, heading, subject, leadHtml, leadText, cta, url }: Record<'type' | 'label' | 'heading' | 'subject' | 'leadHtml' | 'leadText' | 'cta' | 'url', string>,
+) {
+  const prep = _marketingPrep(type, userId, config, log);
+  if (!prep) return false;
+  const bodyHtml = `
+    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
+    ${leadHtml}
+    ${_buttonHtml(url, cta)}
+    ${_urlFallback(url)}`;
+  const footer = _reengagementFooter(label, config, prep);
+  const html = _wrapTemplate(heading, bodyHtml, footer.html);
+  const text = `Hey ${username || 'there'},\n\n${leadText}\n\n${cta}: ${url}\n\n${footer.text}`;
+  return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type, redis });
+}
+
 /**
  * "Your Wrap is ready" — deep-links to /wrap for the finished festival.
  */
-export async function sendWrapReadyEmail({ to, userId, username, festivalName, festivalId, config, log, _client, redis }: any) {
-  const prep = _marketingPrep('wrap_ready', userId, config, log);
-  if (!prep) return false;
-  const origin = _origin(config);
-  const wrapUrl = `${origin}/wrap${festivalId ? `?festival=${encodeURIComponent(festivalId)}` : ''}`;
+export async function sendWrapReadyEmail({ festivalName, festivalId, ...recipient }: any) {
   // With no festival name the sentence cannot start with it, so the name lines are left out.
   const lead = festivalName ? `${festivalName} wrapped up. ` : '';
   const leadHtml = festivalName ? `<strong style="color:${emailColors.text}">${escapeHtml(festivalName)}</strong> wrapped up. ` : '';
-  const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${leadHtml}Your Wrap is ready: top sets, crew superlatives and your numbers.</p>
-    ${_buttonHtml(wrapUrl, 'Open your Wrap')}
-    ${_urlFallback(wrapUrl)}`;
-  const footer = _reengagementFooter('Wrap and rating nudges', config, prep);
-  const html = _wrapTemplate('Your Wrap is ready', bodyHtml, footer.html);
-  const text = `Hey ${username || 'there'},\n\n${lead}Your Wrap is ready: top sets, crew superlatives and your numbers.\n\nOpen your Wrap: ${wrapUrl}\n\n${footer.text}`;
-  return sendEmail({ to, subject: festivalName ? `${festivalName}: your Wrap is ready` : 'Your Wrap is ready', html, text, headers: prep.headers, config, log, _client, type: 'wrap_ready', redis });
+  return _sendMarketingEmail(recipient, {
+    type: 'wrap_ready',
+    label: 'Wrap and rating nudges',
+    heading: 'Your Wrap is ready',
+    subject: festivalName ? `${festivalName}: your Wrap is ready` : 'Your Wrap is ready',
+    leadHtml: `<p style="${LEAD_P}">${leadHtml}Your Wrap is ready: top sets, crew superlatives and your numbers.</p>`,
+    leadText: `${lead}Your Wrap is ready: top sets, crew superlatives and your numbers.`,
+    cta: 'Open your Wrap',
+    url: `${appOrigin(recipient.config)}/wrap${festivalId ? `?festival=${encodeURIComponent(festivalId)}` : ''}`,
+  });
 }
 
 /**
  * "The lineup just dropped" — deep-links to the festival page.
  */
-export async function sendLineupDropEmail({ to, userId, username, festivalName, festivalId, hasTimes = true, config, log, _client, redis }: any) {
-  const prep = _marketingPrep('lineup_drop', userId, config, log);
-  if (!prep) return false;
-  const origin = _origin(config);
-  const festivalUrl = `${origin}/?festival=${encodeURIComponent(festivalId || '')}`;
+export async function sendLineupDropEmail({ festivalName, festivalId, hasTimes = true, ...recipient }: any) {
   const name = festivalName || 'a festival you love';
   // With no timed set there is nothing to pick yet, so the mail only promises a later alert.
   const sentence = hasTimes
     ? 'is out. Start picking your sets.'
     : "is out. See who is playing. We'll tell you when set times are out.";
-  const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">The lineup for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> ${escapeHtml(sentence)}</p>
-    ${_buttonHtml(festivalUrl, 'See the lineup')}
-    ${_urlFallback(festivalUrl)}`;
-  const footer = _reengagementFooter('New lineups, days and set times', config, prep);
-  const html = _wrapTemplate('New lineup', bodyHtml, footer.html);
-  const text = `Hey ${username || 'there'},\n\nThe lineup for ${name} ${sentence}\n\nSee the lineup: ${festivalUrl}\n\n${footer.text}`;
-  const subject = hasTimes ? `${name} lineup just dropped` : `${name} lineup is out`;
-  return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type: 'lineup_drop', redis });
+  return _sendMarketingEmail(recipient, {
+    type: 'lineup_drop',
+    label: 'New lineups, days and set times',
+    heading: 'New lineup',
+    subject: hasTimes ? `${name} lineup just dropped` : `${name} lineup is out`,
+    leadHtml: `<p style="${LEAD_P}">The lineup for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> ${escapeHtml(sentence)}</p>`,
+    leadText: `The lineup for ${name} ${sentence}`,
+    cta: 'See the lineup',
+    url: `${appOrigin(recipient.config)}/?festival=${encodeURIComponent(festivalId || '')}`,
+  });
 }
 
 /**
  * "{Festival} days are out" — sent from the admin "Announce days" action, before any set has a time.
  */
-export async function sendDaysOutEmail({ to, userId, username, festivalName, festivalId, config, log, _client, redis }: any) {
-  const prep = _marketingPrep('days_out', userId, config, log);
-  if (!prep) return false;
-  const origin = _origin(config);
-  const festivalUrl = `${origin}/?festival=${encodeURIComponent(festivalId || '')}`;
+export async function sendDaysOutEmail({ festivalName, festivalId, ...recipient }: any) {
   const name = festivalName || 'Your festival';
   const sentence = 'See who plays which day. Set times come later.';
-  const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">The days for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. ${sentence}</p>
-    ${_buttonHtml(festivalUrl, 'See the lineup')}
-    ${_urlFallback(festivalUrl)}`;
-  const footer = _reengagementFooter('New lineups, days and set times', config, prep);
-  const html = _wrapTemplate('Days are out', bodyHtml, footer.html);
-  const text = `Hey ${username || 'there'},\n\nThe days for ${name} are out. ${sentence}\n\nSee the lineup: ${festivalUrl}\n\n${footer.text}`;
-  return sendEmail({ to, subject: `${name} days are out`, html, text, headers: prep.headers, config, log, _client, type: 'days_out', redis });
+  return _sendMarketingEmail(recipient, {
+    type: 'days_out',
+    label: 'New lineups, days and set times',
+    heading: 'Days are out',
+    subject: `${name} days are out`,
+    leadHtml: `<p style="${LEAD_P}">The days for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. ${sentence}</p>`,
+    leadText: `The days for ${name} are out. ${sentence}`,
+    cta: 'See the lineup',
+    url: `${appOrigin(recipient.config)}/?festival=${encodeURIComponent(festivalId || '')}`,
+  });
 }
 
 /** "Friday", "Friday and Saturday", "Fri, Sat and Sun". The set-times push and email share it. */
@@ -565,61 +573,43 @@ export function joinDayLabels(labels: string[]): string {
  * "{Festival} set times are out" — deep-links to the festival page. `dayLabels` names the released days
  * ("Friday and Saturday"); without them the mail says "the set times". `note` is the admin's own line.
  */
-export async function sendSetTimesOutEmail({ to, userId, username, festivalName, festivalId, dayLabels = [], note, config, log, _client, redis }: any) {
-  const prep = _marketingPrep('set_times_out', userId, config, log);
-  if (!prep) return false;
-  const origin = _origin(config);
-  const festivalUrl = `${origin}/?festival=${encodeURIComponent(festivalId || '')}`;
+export async function sendSetTimesOutEmail({ festivalName, festivalId, dayLabels = [], note, ...recipient }: any) {
   const name = festivalName || 'Your festival';
   const days = joinDayLabels(dayLabels);
   const the = days ? `The ${days} set times` : 'The set times';
-  const noteHtml = note ? `<p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${escapeHtml(note)}</p>` : '';
-  const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${escapeHtml(the)} for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. Pick your sets and spot clashes.</p>
-    ${noteHtml}
-    ${_buttonHtml(festivalUrl, 'See the schedule')}
-    ${_urlFallback(festivalUrl)}`;
-  const footer = _reengagementFooter('New lineups, days and set times', config, prep);
-  const html = _wrapTemplate('Set times are out', bodyHtml, footer.html);
+  const noteHtml = note ? `<p style="${LEAD_P}">${escapeHtml(note)}</p>` : '';
   const noteText = note ? `\n\n${note}` : '';
-  const text = `Hey ${username || 'there'},\n\n${the} for ${name} are out. Pick your sets and spot clashes.${noteText}\n\nSee the schedule: ${festivalUrl}\n\n${footer.text}`;
-  const subject = days ? `${name}: ${days} set times are out` : `${name} set times are out`;
-  return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type: 'set_times_out', redis });
+  return _sendMarketingEmail(recipient, {
+    type: 'set_times_out',
+    label: 'New lineups, days and set times',
+    heading: 'Set times are out',
+    subject: days ? `${name}: ${days} set times are out` : `${name} set times are out`,
+    leadHtml: `<p style="${LEAD_P}">${escapeHtml(the)} for <strong style="color:${emailColors.text}">${escapeHtml(name)}</strong> are out. Pick your sets and spot clashes.</p>
+    ${noteHtml}`,
+    leadText: `${the} for ${name} are out. Pick your sets and spot clashes.${noteText}`,
+    cta: 'See the schedule',
+    url: `${appOrigin(recipient.config)}/?festival=${encodeURIComponent(festivalId || '')}`,
+  });
 }
 
 /**
  * "Your crew reformed for the next one" — deep-links to the new crew.
  */
-export async function sendCrewReformEmail({
-  to,
-  userId,
-  username,
-  crewName,
-  festivalName,
-  inviteUrl,
-  config,
-  log,
-  _client,
-  redis,
-}: any) {
-  const prep = _marketingPrep('crew_reformed', userId, config, log);
-  if (!prep) return false;
-  const origin = _origin(config);
-  // Prefer an explicit invite link (the invitee may not have a festival profile
-  // yet); otherwise deep-link to the crew page.
-  const url = inviteUrl || `${origin}/crew`;
+export async function sendCrewReformEmail({ crewName, festivalName, inviteUrl, ...recipient }: any) {
   const crew = crewName || 'Your crew';
   const fest = festivalName ? ` for ${festivalName}` : '';
-  const bodyHtml = `
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px"><strong style="color:${emailColors.text}">${escapeHtml(crew)}</strong> is back together${escapeHtml(fest)}. Jump in.</p>
-    ${_buttonHtml(url, 'Join the crew')}
-    ${_urlFallback(url)}`;
-  const footer = _reengagementFooter('Crew re-forms', config, prep);
-  const html = _wrapTemplate('Your crew is back together', bodyHtml, footer.html);
-  const text = `Hey ${username || 'there'},\n\n${crew} is back together${fest}. Jump in.\n\nJoin the crew: ${url}\n\n${footer.text}`;
-  return sendEmail({ to, subject: `${crew} reformed${fest}`, html, text, headers: prep.headers, config, log, _client, type: 'crew_reformed', redis });
+  return _sendMarketingEmail(recipient, {
+    type: 'crew_reformed',
+    label: 'Crew re-forms',
+    heading: 'Your crew is back together',
+    subject: `${crew} reformed${fest}`,
+    leadHtml: `<p style="${LEAD_P}"><strong style="color:${emailColors.text}">${escapeHtml(crew)}</strong> is back together${escapeHtml(fest)}. Jump in.</p>`,
+    leadText: `${crew} is back together${fest}. Jump in.`,
+    cta: 'Join the crew',
+    // Prefer an explicit invite link (the invitee may not have a festival profile
+    // yet); otherwise deep-link to the crew page.
+    url: inviteUrl || `${appOrigin(recipient.config)}/crew`,
+  });
 }
 
 const POLICY_NOTICE_LINE = 'This is a service notice about changes to the Festie Privacy Policy and Terms. We send it to every account.';
