@@ -13,9 +13,12 @@ import {
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { api, fetchWrap, isApiClientError, markCaught, mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
+import { useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import {
   applyCaughtMark,
+  archivedCountLine,
+  archivedMark,
   artistDisplayName,
   billedNameSegments,
   buildCaughtChecklist,
@@ -40,6 +43,7 @@ import Button from '../components/Button';
 import TextField from '../components/TextField';
 import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
+import SeenToggle from '../components/SeenToggle';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { ArtistNameButton } from '../components/ArtistName';
@@ -83,6 +87,7 @@ function BilledName({ name, separator, textStyle }: { name: string | null | unde
  * "What you caught": every pick for a festival plus sets the user added,
  * grouped by day, with Saw it / Missed it marks and the rating row. All marks go
  * through markCaught so they queue offline. Ratings stay online-only on mobile.
+ * On an archived festival the server refuses marks and ratings, so the rows are plain text.
  */
 export default function CaughtScreen() {
   const { festival: festivalParam } = useLocalSearchParams<{ festival?: string }>();
@@ -107,6 +112,7 @@ function CaughtBody() {
   const userId = useAuthStore((s) => s.user?.id);
   const festivalId = festivalParam || currentFestival?.id;
   const isCurrent = !!festivalId && festivalId === currentFestival?.id;
+  const archived = useFestivalArchivedById(festivalId);
 
   const subtitleRef = useRef<HostInstance>(null);
   // Section header nodes by day, so Remove can land screen reader focus on the day instead of the list top.
@@ -175,7 +181,10 @@ function CaughtBody() {
   }, []);
 
   const checklist = useMemo(() => (data ? buildCaughtChecklist(data) : null), [data]);
-  const countLine = checklist ? checklistCountLine(checklist.counts) : '';
+  const countLine = useMemo(() => {
+    if (!checklist) return '';
+    return archived ? archivedCountLine(checklist) : checklistCountLine(checklist.counts);
+  }, [checklist, archived]);
   const sections = useMemo(
     () => (checklist ? checklist.days.map((d) => ({ title: d.label, dayKey: dayKeyOf(d.dayIndex), data: d.rows })) : []),
     [checklist],
@@ -193,81 +202,65 @@ function CaughtBody() {
       <View style={styles.row}>
         <View style={[styles.rowHead, largeText && styles.rowHeadStacked]}>
           <View style={styles.rowText}>
-            <BilledName name={item.artist} separator={b2bSeparator} textStyle={styles.artist} />
+            <BilledName name={item.artist} separator={b2bSeparator} textStyle={[styles.artist, item.caught === false && styles.artistMissed]} />
             {meta ? (
               <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {meta}
               </Text>
             ) : null}
-            {item.added ? (
+            {item.added && !archived ? (
               <Text style={styles.tag} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 Added
               </Text>
             ) : null}
           </View>
-          {!item.started ? (
+          {archived ? (
+            <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {archivedMark(item)}
+            </Text>
+          ) : !item.started ? (
             <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               Not played yet
             </Text>
-          ) : null}
+          ) : item.added ? (
+            <Button
+              label="Remove"
+              variant="ghost"
+              accessibilityLabel={`Remove ${artist}`}
+              onPress={() => {
+                mark(item.setId, null, '');
+                useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' });
+                focusNode(dayHeaderRefs.current.get(dayKeyOf(item.dayIndex)) ?? subtitleRef.current);
+              }}
+            />
+          ) : (
+            <SeenToggle
+              name={artist}
+              value={item.caught}
+              onChange={(next) => toggle(next, next ? `Marked ${artist} as seen` : `Marked ${artist} as missed`)}
+            />
+          )}
         </View>
-        {item.started ? (
-          <>
-            <View style={[styles.buttons, largeText && styles.buttonsStacked]}>
-              {item.added ? (
-                <Button
-                  label="Remove"
-                  variant="ghost"
-                  accessibilityLabel={`Remove ${artist}`}
-                  onPress={() => {
-                    mark(item.setId, null, '');
-                    useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' });
-                    focusNode(dayHeaderRefs.current.get(dayKeyOf(item.dayIndex)) ?? subtitleRef.current);
-                  }}
-                />
-              ) : (
-                <>
-                  <Button
-                    label="Saw it"
-                    variant={item.caught === true ? 'primary' : 'secondary'}
-                    accessibilityLabel={`Saw it, ${artist}`}
-                    accessibilityState={{ selected: item.caught === true }}
-                    onPress={() => toggle(true, `Marked ${artist} as seen`)}
-                    style={styles.button}
-                  />
-                  <Button
-                    label="Missed it"
-                    variant={item.caught === false ? 'primary' : 'secondary'}
-                    accessibilityLabel={`Missed it, ${artist}`}
-                    accessibilityState={{ selected: item.caught === false }}
-                    onPress={() => toggle(false, `Marked ${artist} as missed`)}
-                    style={styles.button}
-                  />
-                </>
-              )}
-            </View>
-            {item.caught === true || item.added ? (
-              <RatingButtons
-                key={item.setId}
-                setId={item.setId}
-                festivalId={festivalId ?? ''}
-                name={artist}
-                initial={{ rating: item.rating, note: null }}
-                compact
-                showMemory={false}
-                showCaption={false}
-                showHeading={false}
-                onRated={() => {
-                  if (item.caught !== true) mark(item.setId, true, `Marked ${artist} as seen`);
-                }}
-              />
-            ) : null}
-          </>
+        {!archived && item.started && (item.caught === true || item.added) ? (
+          <RatingButtons
+            key={item.setId}
+            setId={item.setId}
+            festivalId={festivalId ?? ''}
+            name={artist}
+            initial={{ rating: item.rating, note: null }}
+            compact
+            showMemory={false}
+            showCaption={false}
+            showHeading={false}
+            onRated={() => {
+              if (item.caught !== true) mark(item.setId, true, `Marked ${artist} as seen`);
+            }}
+          />
         ) : null}
       </View>
     );
     },
-    [mark, largeText, festivalId, styles, focusNode, b2bSeparator],
+    [mark, largeText, festivalId, styles, focusNode, b2bSeparator, archived],
   );
 
   const header = <Stack.Screen options={{ title: CAUGHT_COPY.title, headerShown: true }} />;
@@ -338,7 +331,7 @@ function CaughtBody() {
     );
   }
 
-  if (!data || !checklist) return loadingView;
+  if (!data || !checklist || archived === undefined) return loadingView;
 
   if (isWrapUpcoming(data.festival)) {
     return (
@@ -407,24 +400,26 @@ function CaughtBody() {
                 />
               </View>
             ) : null}
-            {checklist.days.length > 0 ? (
+            {checklist.days.length === 0 ? (
+              <EmptyState
+                icon="musical-notes-outline"
+                title={archived ? 'Nothing marked' : 'Nothing to check off yet'}
+                message={archived ? "You didn't pick or mark any sets at this festival." : 'Pick sets from the lineup, or add a set you caught.'}
+              />
+            ) : archived ? null : (
               <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {CAUGHT_COPY.rateHint}
               </Text>
-            ) : (
-              <EmptyState
-                icon="musical-notes-outline"
-                title="Nothing to check off yet"
-                message="Pick sets from the lineup, or add a set you caught."
+            )}
+            {archived ? null : (
+              <AddPanel
+                festivalId={festivalId}
+                data={data}
+                onlyAction={checklist.days.length === 0}
+                mark={mark}
+                focusNode={focusNode}
               />
             )}
-            <AddPanel
-              festivalId={festivalId}
-              data={data}
-              onlyAction={checklist.days.length === 0}
-              mark={mark}
-              focusNode={focusNode}
-            />
           </View>
         }
       />
@@ -638,10 +633,11 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.card,
   },
-  rowHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing[2] },
-  rowHeadStacked: { flexDirection: 'column' },
+  rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing[2] },
+  rowHeadStacked: { flexDirection: 'column', alignItems: 'stretch' },
   rowText: { flex: 1, gap: 2 },
   artist: { ...typeStyle('body'), color: t.colors.text.primary },
+  artistMissed: { color: t.colors.text.secondary },
   meta: { ...typeStyle('caption'), color: t.colors.text.secondary },
   tag: {
     ...typeStyle('caption'),
@@ -652,9 +648,6 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.pill,
     paddingHorizontal: t.spacing[2],
   },
-  buttons: { flexDirection: 'row', gap: t.spacing[2] },
-  buttonsStacked: { flexDirection: 'column' },
-  button: { flex: 1 },
   addSection: { marginTop: t.spacing[4], gap: t.spacing[2] },
   addBody: { gap: t.spacing[2] },
   input: {
