@@ -855,6 +855,8 @@ export default function createAccountRoutes(deps: RouteDeps) {
         // Owned crews are handed over first, so a failure there deletes nothing,
         // and a retry finds no owned crew with members left to hand over.
         const handedOver: Array<{ crewId: string; newOwnerId: string }> = [];
+        // Also collected across attempts: a retry does not get back rows the first attempt deleted.
+        const removedProfiles: Array<{ id: string; festivalId: string }> = [];
         const performSoftDelete = async () => {
           if (stores.crews) {
             handedOver.push(...(await stores.crews.handOverOwnedCrews(req.user.userId, crewHandover ?? [])));
@@ -865,7 +867,8 @@ export default function createAccountRoutes(deps: RouteDeps) {
           if (stores.refreshTokens) await stores.refreshTokens.revokeAll(req.user.userId);
           if (stores.deviceTokens) await stores.deviceTokens.deleteByUser(req.user.userId);
           if (stores.profiles) {
-            await stores.profiles.deleteByUserId(req.user.userId, { reason: 'account-deleted', keepPicks: true });
+            const removed = await stores.profiles.deleteByUserId(req.user.userId, { reason: 'account-deleted', keepPicks: true });
+            removedProfiles.push(...((removed ?? []) as typeof removedProfiles));
           }
           await disconnectUserSockets(req.user.userId, io);
         };
@@ -876,6 +879,14 @@ export default function createAccountRoutes(deps: RouteDeps) {
             await performSoftDelete();
           } else {
             throw new Error('Account soft-delete failed', { cause: err });
+          }
+        }
+        for (const profile of removedProfiles) {
+          try {
+            emitter.profileDeleted({ festivalId: profile.festivalId, profileId: profile.id });
+          } catch (err) {
+            // The account is already deleted, so a failed announcement must not answer 500.
+            log.warn('account:soft-delete announce failed', { error: (err as Error).message, profileId: profile.id });
           }
         }
 
