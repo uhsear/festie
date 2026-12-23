@@ -2361,7 +2361,7 @@ describe('routes/festivals.js — read routes (characterisation)', () => {
       'POST / 4',
       'PUT /:id 5',
       'GET /:id/impact 3',
-      'POST /:id/publish 4',
+      'POST /:id/publish 5',
       'POST /:id/publish/decline 5',
       'POST /:id/restore 4',
       'POST /:id/archive 5',
