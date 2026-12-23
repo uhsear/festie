@@ -53,7 +53,7 @@ export function useDetailPanelData(set: FestivalSet) {
   // Non-crew picks arrive only as an anonymous count, so the title shows the number without names.
   // A crew view lists named members, so the anonymous count only applies outside a crew.
   const whoTotal = activeCrew ? 0 : getPickCount(set.id);
-  const whoTitle = whoGoingTitle({ inCrew: !!activeCrew,going: others.length, total: whoTotal, over: useFestivalReadOnly() });
+  const whoTitle = whoGoingTitle({ inCrew: !!activeCrew, going: others.length, total: whoTotal, over: useFestivalReadOnly() });
 
   return {
     currentFestival,

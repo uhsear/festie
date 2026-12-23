@@ -309,7 +309,7 @@ export default function SetDetailScreen() {
 
   // Non-crew picks arrive only as an anonymous count, so the fallback shows the number without names.
   const othersTotal = set ? getPickCount(set.id) : 0;
-  const whoTitle = whoGoingTitle({ inCrew: !!activeCrew,going: others.length, total: othersTotal, over: readOnly });
+  const whoTitle = whoGoingTitle({ inCrew: !!activeCrew, going: others.length, total: othersTotal, over: readOnly });
   const whoEmptyLine = whoGoingEmptyLine({
     going: others.length,
     notes: crewNotes.length,
