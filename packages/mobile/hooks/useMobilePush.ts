@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import { api, isApiClientError, mapErrorToUserMessage } from '@festie/shared/services';
 import { isTransientAuthError, useAuthStore } from '@festie/shared/stores/authStore';
+import { useNotificationPrefsStore } from '@festie/shared/stores/notificationPrefsStore';
 import { createSendGuard, isRateLimited } from '../lib/pushSendGuard';
 
 const TOKEN_KEY = 'festie-push-token';
@@ -35,27 +36,33 @@ function afterLastTokenPost(send: () => Promise<void>): Promise<void> {
   return sent;
 }
 
+// The last coverage this phone reported, also without a token, so register() can send it with a new one.
+// Every path that cancels the reminders must clear it, or register() must check for that path: a stale value turns the server push off and the user gets no reminder.
+let lastCoverage: { userId: string | undefined; festivalId: string | null; cutoff: number | null } | null = null;
+
 /**
  * Tell the server which festival this phone schedules local set reminders for,
  * so the reminder scheduler skips the duplicate push. Pass null to turn the
  * skip off. `coversUntil` limits the skip to reminders firing at or before that
  * time (the phone holds only its soonest 64); null covers the whole festival.
- * No-op without a registered token or when the values are unchanged.
+ * Sends nothing without a registered token or when the values are unchanged.
  */
 export async function reportLocalRemindersFestival(festivalId: string | null, coversUntil: number | null = null): Promise<void> {
+  const cutoff = festivalId ? coversUntil : null;
+  // Recorded now, not on its turn: a sign-out while it waits must be able to clear it.
+  lastCoverage = { userId: useAuthStore.getState().user?.id, festivalId, cutoff };
   try {
-    await afterLastTokenPost(() => postLocalReminders(festivalId, coversUntil));
+    await afterLastTokenPost(() => postLocalReminders(festivalId, cutoff));
   } catch (e) {
     if (!isRateLimited(e)) Sentry.captureException(e);
   }
 }
 
-async function postLocalReminders(festivalId: string | null, coversUntil: number | null): Promise<void> {
+async function postLocalReminders(festivalId: string | null, cutoff: number | null): Promise<void> {
   const token = await signedInToken();
   if (!token) return;
   const reported = await AsyncStorage.getItem(LOCAL_FESTIVAL_KEY);
   const reportedUntil = await AsyncStorage.getItem(LOCAL_COVERS_KEY);
-  const cutoff = festivalId ? coversUntil : null;
   if (reported === (festivalId ?? NO_FESTIVAL) && (reportedUntil || null) === (cutoff === null ? null : String(cutoff))) return;
   await localRemindersGuard.run(JSON.stringify([token, festivalId, cutoff]), async () => {
     await api.post('/notifications/token', {
@@ -65,10 +72,14 @@ async function postLocalReminders(festivalId: string | null, coversUntil: number
       localRemindersFestivalId: festivalId,
       localRemindersCoversUntil: cutoff,
     });
-    await AsyncStorage.setItem(LOCAL_FESTIVAL_KEY, festivalId ?? NO_FESTIVAL);
-    if (cutoff === null) await AsyncStorage.removeItem(LOCAL_COVERS_KEY);
-    else await AsyncStorage.setItem(LOCAL_COVERS_KEY, String(cutoff));
+    await storeReported(festivalId, cutoff);
   });
+}
+
+async function storeReported(festivalId: string | null, cutoff: number | null): Promise<void> {
+  await AsyncStorage.setItem(LOCAL_FESTIVAL_KEY, festivalId ?? NO_FESTIVAL);
+  if (cutoff === null) await AsyncStorage.removeItem(LOCAL_COVERS_KEY);
+  else await AsyncStorage.setItem(LOCAL_COVERS_KEY, String(cutoff));
 }
 
 /**
@@ -140,6 +151,7 @@ export async function unregisterPushOnSignOut(): Promise<void> {
     if (token) await api.delete('/notifications/token', { body: { token } }).catch(() => {});
     // The session had already run out, so the server refused the delete and still holds the token: keep it for the next sign-in.
     if (signedIn && !useAuthStore.getState().userToken) return await resetRemindersOnForcedSignOut();
+    lastCoverage = null;
     localRemindersGuard.reset();
     await AsyncStorage.removeMany([TOKEN_KEY, LOCAL_FESTIVAL_KEY, LOCAL_COVERS_KEY]);
     await Notifications.cancelAllScheduledNotificationsAsync();
@@ -154,6 +166,7 @@ export async function unregisterPushOnSignOut(): Promise<void> {
  */
 export async function resetRemindersOnForcedSignOut(): Promise<void> {
   try {
+    lastCoverage = null;
     localRemindersGuard.reset();
     await AsyncStorage.removeMany([LOCAL_FESTIVAL_KEY, LOCAL_COVERS_KEY]);
     await Notifications.cancelAllScheduledNotificationsAsync();
@@ -376,15 +389,25 @@ export function useMobilePush(): MobilePush {
       await ensureAndroidChannels();
 
       const { data: token } = await Notifications.getDevicePushTokenAsync();
-      await api.post('/notifications/token', {
-        token,
-        platform: Platform.OS,
-        linkSession: true,
-        deviceName: Device.deviceName ?? undefined,
+      await afterLastTokenPost(async () => {
+        // useLocalReminders cancels the reminders without a report when the set-reminders preference is off.
+        const remindersOn = useNotificationPrefsStore.getState().prefs.setReminders;
+        const coverage = remindersOn && lastCoverage?.userId === useAuthStore.getState().user?.id ? lastCoverage : null;
+        await api.post('/notifications/token', {
+          token,
+          platform: Platform.OS,
+          linkSession: true,
+          deviceName: Device.deviceName ?? undefined,
+          // Null, not left out: the server keeps an older row's festival when the field is missing.
+          localRemindersFestivalId: coverage?.festivalId ?? null,
+          localRemindersCoversUntil: coverage?.cutoff ?? null,
+        });
+        await AsyncStorage.setItem(TOKEN_KEY, token);
+        localRemindersGuard.reset();
+        await AsyncStorage.removeMany([LOCAL_FESTIVAL_KEY, LOCAL_COVERS_KEY]);
+        // Changed while the request was out: a newer report sends itself next, and a sign-out must leave nothing stored.
+        if (coverage && coverage === lastCoverage) await storeReported(coverage.festivalId, coverage.cutoff);
       });
-      await AsyncStorage.setItem(TOKEN_KEY, token);
-      localRemindersGuard.reset();
-      await AsyncStorage.removeMany([LOCAL_FESTIVAL_KEY, LOCAL_COVERS_KEY]);
       setRegistered(true);
     } catch (err) {
       // Native errors (SERVICE_NOT_AVAILABLE, "No projectId found") are not user copy, so only a server error keeps its message.

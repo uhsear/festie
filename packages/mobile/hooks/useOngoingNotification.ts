@@ -3,7 +3,6 @@ import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Sentry from '@sentry/react-native';
 import { useFestivalDataStore, useCrewStore } from '@festie/shared/stores';
-import { useFestival } from '@festie/shared/hooks';
 import {
   artistDisplayName,
   buildOngoingNotificationModel,
@@ -95,7 +94,8 @@ export function useOngoingNotification(enabled: boolean = true): void {
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const meetingPointsSyncedAt = useCrewStore((s) => s._cachedAt);
-  const { getStageName } = useFestival();
+  // Not useFestival(): it follows the search text and filters, and this hook re-renders the whole app shell.
+  const stages = useFestivalDataStore((s) => s.stages);
 
   const picks = currentProfile?.picks;
   const b2bSeparator = currentFestival?.b2bSeparator;
@@ -139,11 +139,11 @@ export function useOngoingNotification(enabled: boolean = true): void {
       out.push({
         set: s,
         name: artistDisplayName(s, b2bSeparator),
-        stageName: getStageName(s.stageId) ?? null,
+        stageName: stages.find((stage) => stage.id === s.stageId)?.name ?? null,
       });
     }
     return out;
-  }, [picks, sets, b2bSeparator, getStageName]);
+  }, [picks, sets, b2bSeparator, stages]);
 
   const model = useMemo(
     () =>

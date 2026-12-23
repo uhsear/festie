@@ -75,12 +75,10 @@ vi.mock('../lib/liveActivity', () => ({
   updateWidgetSnapshot: h.native.snapshot,
   clearWidgetSnapshot: h.native.clear,
 }));
-vi.mock('@festie/shared/hooks', () => ({ useFestival: () => ({ getStageName }) }));
 vi.mock('@festie/shared/stores', () => ({
   useFestivalDataStore: (sel: (s: unknown) => unknown) => sel(h.festival),
   useCrewStore: (sel: (s: unknown) => unknown) => sel(crew),
 }));
-const getStageName = () => 'Main';
 const crew = { meetingPoints: [], _cachedAt: null };
 
 const { useOngoingNotification: runHook } = await import('./useOngoingNotification');
@@ -126,6 +124,7 @@ beforeEach(() => {
   h.festival = {
     currentFestival: { id: 'f', timeZone: 'UTC' },
     days: [{ id: 'd', dayIndex: 0, date: '2027-01-10' }],
+    stages: [{ id: 'm', name: 'Main' }],
     sets: [{ id: 's', artist: 'A', dayIndex: 0, stageId: 'm', startTime: '16:00', endTime: '18:00' }],
     currentProfile: { picks: { s: 'must' } },
   };
@@ -136,6 +135,7 @@ describe('useOngoingNotification native calls', () => {
   it('iOS: one start for a set, none while nothing changes, one more per foreground return', async () => {
     mount('ios', DURING);
     await render();
+    expect(JSON.stringify(h.native.start.mock.lastCall)).toContain('A · Main');
     expect(calls()).toEqual({ start: 1, snapshot: 1 });
     await minutes(10);
     expect(calls()).toEqual({});

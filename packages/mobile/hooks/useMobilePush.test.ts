@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useNotificationPrefsStore } from '@festie/shared/stores/notificationPrefsStore';
 
 import {
   relinkPushToken,
@@ -18,7 +19,7 @@ const h = vi.hoisted(() => ({
   permission: 'granted',
   capture: vi.fn(),
   cancelAll: vi.fn(),
-  auth: { sessionChecked: true, userToken: 'session-1' as string | null },
+  auth: { sessionChecked: true, userToken: 'session-1' as string | null, user: { id: 'user-1' } },
   appState: new Set<(s: string) => void>(),
   slots: [] as any[],
   cursor: 0,
@@ -102,7 +103,7 @@ beforeEach(() => {
   h.deviceToken.mockReset().mockResolvedValue({ data: 'token-1' });
   h.capture.mockReset();
   h.permission = 'granted';
-  h.auth = { sessionChecked: true, userToken: 'session-1' };
+  h.auth = { sessionChecked: true, userToken: 'session-1', user: { id: 'user-1' } };
 });
 
 describe('relinkPushToken', () => {
@@ -328,5 +329,99 @@ describe('useMobilePush', () => {
     h.post.mockRejectedValueOnce(failure({ status: 400 }));
     await relinkPushToken();
     await vi.waitFor(() => expect(render(useMobilePush).registered).toBe(false));
+  });
+});
+
+describe('turning notifications on with reminders already on the phone', () => {
+  const COVERS = 'festie-push-local-covers-until';
+  const register = () => render(useMobilePush).register();
+  const signIn = (id: string) => (h.auth = { sessionChecked: true, userToken: `session-${id}`, user: { id } });
+  const covered = (localRemindersFestivalId: string | null, localRemindersCoversUntil: number | null = null) =>
+    expect.objectContaining({ token: 'token-1', localRemindersFestivalId, localRemindersCoversUntil });
+
+  beforeEach(() => resetRemindersOnForcedSignOut());
+  afterEach(unmount);
+
+  it('reports them in the same request, and the next reconcile sends nothing', async () => {
+    await reportLocalRemindersFestival('fest-1', 500);
+    expect(h.post).not.toHaveBeenCalled();
+    await register();
+    expect(h.post).toHaveBeenCalledExactlyOnceWith('/notifications/token', covered('fest-1', 500));
+    await reportLocalRemindersFestival('fest-1', 500);
+    expect(h.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports them again after the switch goes off and on', async () => {
+    await register();
+    await reportLocalRemindersFestival('fest-1');
+    await render(useMobilePush).unregister();
+    await register();
+    expect(h.post).toHaveBeenLastCalledWith('/notifications/token', covered('fest-1'));
+  });
+
+  it('keeps the server push on when the last schedule failed', async () => {
+    await reportLocalRemindersFestival('fest-1', 500);
+    await reportLocalRemindersFestival(null);
+    await register();
+    expect(h.post).toHaveBeenLastCalledWith('/notifications/token', covered(null));
+  });
+
+  it('claims nothing while set reminders are off, and reports again once they are back on', async () => {
+    const { prefs } = useNotificationPrefsStore.getState();
+    await reportLocalRemindersFestival('fest-1', 500);
+    useNotificationPrefsStore.setState({ prefs: { ...prefs, setReminders: false } });
+    try {
+      await register();
+      expect(h.post).toHaveBeenCalledExactlyOnceWith('/notifications/token', covered(null));
+    } finally {
+      useNotificationPrefsStore.setState({ prefs });
+    }
+    await reportLocalRemindersFestival('fest-1', 500);
+    expect(h.post).toHaveBeenCalledTimes(2);
+    expect(h.post).toHaveBeenLastCalledWith('/notifications/token', covered('fest-1', 500));
+  });
+
+  it.each([
+    ['a sign-out', 'user-2', unregisterPushOnSignOut],
+    ['a sign-out', 'user-1', unregisterPushOnSignOut],
+    ['a session that ran out', 'user-2', resetRemindersOnForcedSignOut],
+    ['a session that ran out', 'user-1', resetRemindersOnForcedSignOut],
+  ])('claims nothing after %s, when %s registers', async (_name, next, signOut) => {
+    await reportLocalRemindersFestival('fest-1');
+    await signOut();
+    signIn(next);
+    await register();
+    expect(h.post).toHaveBeenCalledExactlyOnceWith('/notifications/token', covered(null));
+    expect(h.store.has(FESTIVAL)).toBe(false);
+  });
+
+  it('claims nothing for the next account when a report lands between the cleanup and the sign-out', async () => {
+    await unregisterPushOnSignOut();
+    await reportLocalRemindersFestival('fest-1');
+    signIn('user-2');
+    await register();
+    expect(h.post).toHaveBeenCalledExactlyOnceWith('/notifications/token', covered(null));
+  });
+
+  it('saves no coverage when the reminders are cancelled while the request is out', async () => {
+    await reportLocalRemindersFestival('fest-1', 500);
+    h.post.mockImplementationOnce(() => resetRemindersOnForcedSignOut());
+    await register();
+    expect(h.store.has(FESTIVAL)).toBe(false);
+    expect(h.store.has(COVERS)).toBe(false);
+  });
+
+  it('lets a report made while the request is out land last', async () => {
+    await reportLocalRemindersFestival('fest-1');
+    let report: Promise<void> | undefined;
+    h.post.mockImplementationOnce(async () => {
+      report = reportLocalRemindersFestival(null);
+      // Time for an unordered report to look for the token before it is stored.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await register();
+    await report;
+    expect(h.post).toHaveBeenCalledTimes(2);
+    expect(h.post).toHaveBeenLastCalledWith('/notifications/token', covered(null));
   });
 });
