@@ -3,14 +3,7 @@ import { Drawer } from 'vaul';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { cn } from '../../lib/utils';
-import { useReturnFocus } from '../../hooks/useReturnFocus';
-
-// A sheet opened from a URL has no opener to refocus, so land on the page's main region.
-function mainRegion() {
-  const main = document.getElementById('main-content');
-  main?.setAttribute('tabindex', '-1');
-  return main;
-}
+import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
 
 interface SheetProps {
   open: boolean;

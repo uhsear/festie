@@ -64,11 +64,20 @@ vi.mock('./SubHeader', () => ({
 vi.mock('./PageTransition', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div data-testid="page-transition">{children}</div>,
 }));
-const detailPanel = vi.hoisted(() => ({ fail: false, loads: 0 }));
+const detailPanel = vi.hoisted(() => ({
+  fail: false,
+  loads: 0,
+  openerRef: undefined as { current: HTMLElement | null } | undefined,
+}));
 vi.mock('../features/DetailPanel', () => {
   detailPanel.loads += 1;
   if (detailPanel.fail) throw new Error('chunk failed');
-  return { default: ({ set }: { set: { id: string } }) => <div data-testid="detail-panel" data-set={set.id} /> };
+  return {
+    default: ({ set, openerRef }: { set: { id: string }; openerRef?: { current: HTMLElement | null } }) => {
+      detailPanel.openerRef = openerRef;
+      return <div data-testid="detail-panel" data-set={set.id} />;
+    },
+  };
 });
 vi.mock('../features/OfflineBanner', () => ({ default: () => <div data-testid="offline-banner" /> }));
 vi.mock('../features/UpdatePrompt', () => ({ default: () => <div data-testid="update-prompt" /> }));
@@ -208,6 +217,18 @@ describe('AppShell', () => {
     mockDetailSet = { id: 's1' };
     render(<AppShell />);
     await waitFor(() => expect(screen.getByTestId('detail-panel')).toBeInTheDocument(), { timeout: 200, interval: 10 });
+  });
+
+  it('hands the set sheet one opener ref that survives a switch to another set', async () => {
+    mockDetailSet = { id: 's1' };
+    const { rerender } = render(<AppShell />);
+    await screen.findByTestId('detail-panel');
+    const first = detailPanel.openerRef;
+    expect(first).toEqual({ current: null });
+    mockDetailSet = { id: 's2' };
+    rerender(<AppShell />);
+    expect(screen.getByTestId('detail-panel')).toHaveAttribute('data-set', 's2');
+    expect(detailPanel.openerRef).toBe(first);
   });
 
   it('syncs the theme on sign-in pages, which render no Header', () => {

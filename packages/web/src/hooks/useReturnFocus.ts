@@ -1,4 +1,11 @@
-import { useRef } from 'react';
+import { useRef, type RefObject } from 'react';
+
+// A sheet opened from a URL has no opener to refocus, so land on the page's main region.
+export function mainRegion() {
+  const main = document.getElementById('main-content');
+  main?.setAttribute('tabindex', '-1');
+  return main;
+}
 
 /**
  * Focus return for Radix-based dialogs opened without a Radix Trigger.
@@ -7,11 +14,14 @@ import { useRef } from 'react';
  * `body`. Pass these to the Content: they remember what had focus on open
  * and restore it on close, or leave focus on `body` if that element is gone.
  * `fallback` finds a replacement when the opener is gone or was just `body`.
+ * `openerRef` keeps the opener outside the dialog, for a parent that remounts it while it is open.
  */
-export function useReturnFocus(fallback?: () => HTMLElement | null) {
-  const returnTo = useRef<HTMLElement | null>(null);
+export function useReturnFocus(fallback?: () => HTMLElement | null, openerRef?: RefObject<HTMLElement | null>) {
+  const ownRef = useRef<HTMLElement | null>(null);
+  const returnTo = openerRef ?? ownRef;
   return {
     onOpenAutoFocus: () => {
+      if (openerRef?.current?.isConnected) return;
       const active = document.activeElement;
       returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
     },
