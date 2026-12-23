@@ -37,3 +37,13 @@ describe('rating controls on an archived festival', () => {
     expect(read('components/AccountHistorySection.tsx')).toMatch(/!readOnly && \['live', 'post'\]/);
   });
 });
+
+// Growing halves in a row made Android stretch the control to the full width, and the set's name was gone.
+describe('the Saw it control beside a set name', () => {
+  const toggle = read('components/SeenToggle.tsx');
+
+  it('grows only at large text, when it has its own line', () => {
+    expect(toggle.match(/largeText && styles\.halfFill/g)).toHaveLength(2);
+    expect(toggle).not.toMatch(/ {2}half: \{[^}]*flexGrow/);
+  });
+});
