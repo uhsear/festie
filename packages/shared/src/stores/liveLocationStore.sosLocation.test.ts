@@ -24,7 +24,7 @@ describe('applySosLocation', () => {
     const next = useLiveLocationStore.getState();
     expect(next.sosByUser.u1?.position).toEqual(position);
     expect(next.sosByUser.u1?.seenBy).toHaveLength(1);
-    expect(next.sos?.position).toEqual(position);
+    expect(next.activeSosList[0]?.position).toEqual(position);
   });
 
   it('ignores a fix for an SOS that is gone', () => {
