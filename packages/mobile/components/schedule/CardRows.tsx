@@ -59,7 +59,6 @@ interface EntryRowProps {
   set: FestivalSet;
   name: string;
   b2bSeparator?: string;
-  stageColor: string;
   onEntryPick: (entry: LineupEntry, name: string, priority: Priority | null) => void;
   onOpenEntry: (entry: LineupEntry, name: string) => void;
 }
@@ -70,7 +69,6 @@ export const EntryRow = memo(function EntryRow({
   set,
   name,
   b2bSeparator,
-  stageColor,
   onEntryPick,
   onOpenEntry,
 }: EntryRowProps) {
@@ -81,7 +79,6 @@ export const EntryRow = memo(function EntryRow({
       b2bSeparator={b2bSeparator}
       unscheduled
       stageName=""
-      stageColor={stageColor}
       myPick={mark ? (mark.priority ?? 'want-to-see') : null}
       onPickChange={(priority) => onEntryPick(entry, name, priority)}
       onPress={() => onOpenEntry(entry, name)}

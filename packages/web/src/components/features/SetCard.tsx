@@ -210,7 +210,8 @@ function SetCard({
         // Base styles: tonal card (DESIGN.md: glass is chrome only). Time leads and a 6px stage
         // rail on the left carries the stage colour, with the stage name in text-primary.
         'relative bg-bg-card border border-glass-border rounded-lg',
-        'p-4 pl-6 cursor-pointer overflow-hidden',
+        'p-4 cursor-pointer overflow-hidden',
+        stageName && 'pl-6',
         // Tailwind writes -translate-y-* to `translate`, so the list names `translate`.
         'transition-[background-color,box-shadow,translate] duration-(--duration-med) ease-(--ease-out)',
         'motion-reduce:transition-none motion-reduce:hover:translate-y-0',
@@ -260,12 +261,14 @@ function SetCard({
       />
 
       {/* Stage rail: decorative colour. The stage name below carries the meaning in text-primary. */}
-      <span
-        data-testid="set-card-rail"
-        aria-hidden="true"
-        className="card-rail pointer-events-none absolute inset-y-0 left-0 w-1.5"
-        style={{ background: dimmed ? 'var(--color-overlay-3)' : stageColor }}
-      />
+      {stageName && (
+        <span
+          data-testid="set-card-rail"
+          aria-hidden="true"
+          className="card-rail pointer-events-none absolute inset-y-0 left-0 w-1.5"
+          style={{ background: dimmed ? 'var(--color-overlay-3)' : stageColor }}
+        />
+      )}
 
       {/* Listen: an icon button in the top-right corner, above the click target. Opens the set with the player open. */}
       {/* An act with no set has no player to open, so its card has no Listen button. */}

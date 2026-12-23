@@ -4,7 +4,6 @@ import { GHOST_ROWS, resolveGhostToken, type GhostRow as GhostRowModel, type Gho
 import { MAX_FONT_SCALE, makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 
 const GLYPH: Record<GhostRowModel['glyph'], keyof typeof Ionicons.glyphMap> = {
-  music: 'musical-notes-outline',
   person: 'person-outline',
   bell: 'notifications-outline',
 };
