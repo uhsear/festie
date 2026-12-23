@@ -47,9 +47,10 @@ vi.mock('@festie/shared/hooks', async () => {
     useCrew: () => ({ getCrewScopedOtherPicks: () => [] }),
     usePicks: vi.fn(() => ({
       getMyPick: vi.fn(() => null),
-      getOtherPicks: vi.fn(() => []),
+      getOtherPicks: vi.fn(() => storeState.otherPicks ?? []),
       savePick: vi.fn(),
     })),
+    useCurrentFestivalCrew: () => storeState.festivalCrew ?? null,
     useFestival: vi.fn(() => ({
       getStageColor: vi.fn(() => '#ccc'),
       getStageName: vi.fn(() => 'Main Stage'),
@@ -113,10 +114,12 @@ vi.mock('../components/features/TimelineGrid', () => ({
     gridRef,
     timedSets,
     rowHeight,
+    crewBySet,
   }: {
     gridRef: React.RefObject<HTMLDivElement | null>;
     timedSets: FestivalSet[];
     rowHeight: number;
+    crewBySet: Map<string, { label: string }>;
   }) => (
     <div ref={gridRef} data-testid="timeline-grid" style={{ gridTemplateRows: `auto repeat(4, ${rowHeight}px)` }}>
       {timedSets.map((s) => (
@@ -124,6 +127,7 @@ vi.mock('../components/features/TimelineGrid', () => ({
           <button type="button" data-open>
             {s.artist}
           </button>
+          {crewBySet.get(s.id)?.label}
         </div>
       ))}
     </div>
@@ -174,6 +178,7 @@ import GridView from './grid';
 import { useTimelineFilters } from '../hooks/useTimelineFilters';
 import { useNowIndicator } from '../hooks/useNowIndicator';
 import { useDayClashes } from '@festie/shared/hooks';
+import { useCrewStore } from '@festie/shared/stores/crewStore';
 
 function setFilters(overrides: Record<string, unknown> = {}) {
   const merged = { ...mockTimelineFilters, ...overrides };
@@ -435,6 +440,15 @@ describe('GridView', () => {
     expect(screen.getByTestId('timeline-legend')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share grid as image' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zoom in' })).toBeInTheDocument();
+  });
+
+  it('counts everyone who picked a set while the open crew belongs to another festival, as the set sheet does', () => {
+    useCrewStore.setState({ activeCrew: { id: 'c2', festivalId: 'f2' } as never });
+    storeState.otherPicks = [{ profileId: 'p2', priority: 'must' }, { profileId: 'p3', priority: 'maybe' }];
+    setFilters(timedDay);
+    render(<GridView />);
+    useCrewStore.setState({ activeCrew: null });
+    expect(screen.getByText('2 others picked this')).toBeInTheDocument();
   });
 
   it('lets the legend and toolbar scroll away vertically so the sticky stage header row keeps the top edge', () => {

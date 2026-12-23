@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores';
-import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
-import { usePicks, useCanPick, useFestival, useDayClashes, usePickClear, useViewAs, useCrew } from '@festie/shared/hooks';
+import {
+  usePicks,
+  useCanPick,
+  useFestival,
+  useDayClashes,
+  usePickClear,
+  useViewAs,
+  useCrew,
+  useCurrentFestivalCrew,
+} from '@festie/shared/hooks';
 import { Priority } from '@festie/shared/types';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
@@ -79,7 +87,7 @@ function GridViewInner() {
   const lowPowerMode = useFestivalModeStore((state) => state.lowPowerMode);
   const { getMyPick, getOtherPicks, savePick } = usePicks();
   const { getCrewScopedOtherPicks } = useCrew();
-  const hasActiveCrew = useCrewStore((s) => !!s.activeCrew);
+  const hasActiveCrew = !!useCurrentFestivalCrew();
   const allProfiles = useFestivalStore((state) => state.allProfiles);
   const clearPick = usePickClear(useUndoNotifier());
   const { toast } = useToast();

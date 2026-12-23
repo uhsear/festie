@@ -18,8 +18,17 @@ import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore, useUIStore } from '@festie/shared/stores';
-import { usePicks, useCanPick, useFestival, useDayClashes, useViewAs, useCrew, useFestivalReadOnly } from '@festie/shared/hooks';
+import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
+import {
+  usePicks,
+  useCanPick,
+  useFestival,
+  useDayClashes,
+  useViewAs,
+  useCrew,
+  useCurrentFestivalCrew,
+  useFestivalReadOnly,
+} from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import {
   festivalLoadState,
@@ -185,7 +194,7 @@ export default function GridScreen() {
   // With an active crew: crew-scoped avatars (same accessor as the set sheet). Without
   // one: the plain count, as before. Built from the persisted profiles, so they render offline.
   const { getCrewScopedOtherPicks } = useCrew();
-  const hasActiveCrew = useCrewStore((s) => !!s.activeCrew);
+  const hasActiveCrew = !!useCurrentFestivalCrew();
   const allProfiles = useFestivalDataStore((s) => s.allProfiles);
 
   // Stage color resolver that substitutes a real token for web's `var(...)`
