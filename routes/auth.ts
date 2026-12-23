@@ -24,6 +24,7 @@ import {
   createUserWithProfile,
   deviceOf,
   finishSignIn,
+  isNativeClient,
   issueRefreshToken,
   USERNAME_RULE_MESSAGE,
 } from '../lib/auth/sign-in';
@@ -112,15 +113,15 @@ function computeSessionOpaqueId(tokenHash: string) {
 }
 
 /**
- * Disconnect sockets belonging to a user whose session token hash matches
- * `targetTokenHash`, emitting a revocation event before disconnecting.
+ * Disconnect sockets belonging to a user whose session token hash is in
+ * `tokenHashes`, emitting a revocation event before disconnecting.
  */
-async function disconnectSessionSockets(userId: string, targetTokenHash: string, reason: string, deps: RouteDeps) {
+async function disconnectSessionSockets(userId: string, tokenHashes: ReadonlySet<string>, reason: string, deps: RouteDeps) {
   const { io, hashSessionToken: hashToken, fetchRevocationSockets } = deps;
   for (const socket of await fetchRevocationSockets(io)) {
     if (socket.data?.userId === userId) {
       const socketTokenHash = socket.data.userSessionToken ? hashToken(socket.data.userSessionToken) : null;
-      if (socketTokenHash === targetTokenHash) {
+      if (socketTokenHash && tokenHashes.has(socketTokenHash)) {
         socket.emit('session:revoked', { reason });
         socket.disconnect(true);
       }
@@ -147,7 +148,6 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
     clearUserSessionCookie,
     userAuth,
     getUserById,
-    getUsers: _getUsers,
     disconnectUserSockets,
     createOpaqueId,
     sendSuccess,
@@ -160,12 +160,6 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
     validate,
     stores,
     invalidateUserCache,
-
-    _pool,
-    _state,
-    _hashSessionToken,
-    _createAuditLog,
-    _getRequestIp,
   } = deps;
 
   const router = express.Router();
@@ -215,21 +209,10 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
         const refreshToken = await issueRefreshToken(user.id, token, deps, familyId);
 
         const { serializePublicUser } = deps;
-        const _roles = await stores.roles.getUserRoles(user.id);
         res.status(201);
-        // H4: only the native (bearer-mode) client receives the session +
-        // refresh tokens in the body — it has no cookie jar and authenticates
-        // with the Authorization header. The web (cookie-mode) client gets the
-        // httpOnly cookie set above and must NOT receive a replayable token in
-        // the body. The mobile shared api-layer flags itself via X-Festie-Client.
-        // Native bearer clients get body tokens; web cookie clients don't. New
-        // mobile builds send X-Festie-Client; for backward-compat, a missing
-        // Origin header also signals native (RN fetch omits Origin; browsers
-        // always send it), so this is safe to deploy before the mobile OTA lands.
-        const wantsBodyTokens = req.get('x-festie-client') === 'native' || !req.get('origin');
         return sendSuccess(res, {
           user: serializePublicUser(user),
-          ...(wantsBodyTokens ? { token, refreshToken } : {}),
+          ...(isNativeClient(req) ? { token, refreshToken } : {}),
           emailVerificationSent: !!cleanEmail,
         });
       } catch (error: any) {
@@ -405,14 +388,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
       const { serializePublicUser } = deps;
       const user = await getUserById(req.user.userId);
       if (!user) return sendError(res, 401, 'User not found', ErrorCodes.AUTH_REQUIRED);
-      // H4: native bearer client gets the new token in the body (no cookie jar);
-      // web cookie client relies on the refreshed httpOnly cookie set above.
-      // Native bearer clients get body tokens; web cookie clients don't. New
-      // mobile builds send X-Festie-Client; for backward-compat, a missing
-      // Origin header also signals native (RN fetch omits Origin; browsers
-      // always send it), so this is safe to deploy before the mobile OTA lands.
-      const wantsBodyTokens = req.get('x-festie-client') === 'native' || !req.get('origin');
-      return sendSuccess(res, { user: serializePublicUser(user), ...(wantsBodyTokens ? { token } : {}) });
+      return sendSuccess(res, { user: serializePublicUser(user), ...(isNativeClient(req) ? { token } : {}) });
     } catch (error: any) {
       log.error('token refresh failed', { error: error.message });
       return sendError(res, 500, 'Token refresh failed', ErrorCodes.INTERNAL_ERROR);
@@ -433,14 +409,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
     const familyId = crypto.createHash('sha256').update(rotated.familyId).digest('hex').slice(0, 16);
     log.warn('auth:refresh-reuse', { userId: rotated.userId, familyId });
     if (sessionHashes.length === 0) return;
-    const revoked = new Set(sessionHashes);
-    for (const socket of await deps.fetchRevocationSockets(io)) {
-      const sessionToken = socket.data?.userSessionToken;
-      if (socket.data?.userId === rotated.userId && sessionToken && revoked.has(deps.hashSessionToken(sessionToken))) {
-        socket.emit('session:revoked', { reason: 'refresh-token-reuse' });
-        socket.disconnect(true);
-      }
-    }
+    await disconnectSessionSockets(rotated.userId, new Set(sessionHashes), 'refresh-token-reuse', deps);
   }
 
   // ── POST /refresh-token — exchange refresh token for new session + new refresh token ──
@@ -492,17 +461,9 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
         });
 
         const { serializePublicUser } = deps;
-        const _roles = await stores.roles.getUserRoles(user.id);
-        // H4: body tokens only for the native bearer client; the web cookie
-        // client gets the rotated httpOnly cookie set above.
-        // Native bearer clients get body tokens; web cookie clients don't. New
-        // mobile builds send X-Festie-Client; for backward-compat, a missing
-        // Origin header also signals native (RN fetch omits Origin; browsers
-        // always send it), so this is safe to deploy before the mobile OTA lands.
-        const wantsBodyTokens = req.get('x-festie-client') === 'native' || !req.get('origin');
         return sendSuccess(res, {
           user: serializePublicUser(user),
-          ...(wantsBodyTokens ? { token: newSessionToken, refreshToken: newRefreshToken } : {}),
+          ...(isNativeClient(req) ? { token: newSessionToken, refreshToken: newRefreshToken } : {}),
         });
       } catch (error: any) {
         log.error('refresh-token failed', { error: error.message });
@@ -556,7 +517,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
       }
 
       await stores.sessions.deleteUserSession(target.token);
-      await disconnectSessionSockets(req.user.userId, target.token, 'Session revoked by user', deps);
+      await disconnectSessionSockets(req.user.userId, new Set([target.token]), 'Session revoked by user', deps);
 
       log.info('session:revoked', { userId: req.user.userId, sessionId });
       return sendSuccess(res, { success: true });
@@ -661,9 +622,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
         await disconnectUserSockets(req.user.userId, io, token);
         setNoStore(res);
         setUserSessionCookie(res, token);
-        // H4: body token only for the native bearer client (see login).
-        const wantsBodyTokens = req.get('x-festie-client') === 'native' || !req.get('origin');
-        return sendSuccess(res, { success: true, ...(wantsBodyTokens ? { token } : {}) });
+        return sendSuccess(res, { success: true, ...(isNativeClient(req) ? { token } : {}) });
       } catch (error: any) {
         log.error('change-password failed', { error: error.message });
         return sendError(res, 500, 'Failed to change password', ErrorCodes.INTERNAL_ERROR);

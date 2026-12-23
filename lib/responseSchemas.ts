@@ -646,7 +646,7 @@ export const notificationPrefsResponseSchema = z.object({
  * The shared auth response envelope. Every auth success wraps the public
  * `user` (serializePublicUser → userResponseSchema). `token` and `refreshToken`
  * are present ONLY when the client opts into body tokens (the
- * `wantsBodyTokens` branch — native clients that can't use the httpOnly
+ * `isNativeClient` branch — native clients that can't use the httpOnly
  * cookie); the cookie path omits both — hence `.optional()`. This single shape
  * backs register (201), login, /me, and refresh-token (RefreshTokenResponse).
  */
