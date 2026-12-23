@@ -141,14 +141,16 @@ vi.mock('./CrewMap', () => ({
       <button type="button" onClick={() => onMapClick?.({ latitude: 1, longitude: 2 })}>
         fake map click
       </button>
-      <button
-        type="button"
-        onClick={() =>
-          onSetMeetingPoint?.({ id: 's1', kind: 'stage', name: 'Mainstage', kindLabel: 'Stage', coord: { latitude: 3, longitude: 4 } })
-        }
-      >
-        fake set meeting point
-      </button>
+      {onSetMeetingPoint && (
+        <button
+          type="button"
+          onClick={() =>
+            onSetMeetingPoint({ id: 's1', kind: 'stage', name: 'Mainstage', kindLabel: 'Stage', coord: { latitude: 3, longitude: 4 } })
+          }
+        >
+          fake set meeting point
+        </button>
+      )}
     </>
   ),
 }));
@@ -507,6 +509,14 @@ describe('MeetingPointsTab', () => {
     expect(screen.getByDisplayValue('Meet at Mainstage')).toBeInTheDocument();
     expect(screen.getAllByDisplayValue('Mainstage')).toHaveLength(2);
     expect(screen.getByText(/3\.0000, 4\.0000/)).toBeInTheDocument();
+  });
+
+  it('offers no Set as meeting point on an archived festival map', async () => {
+    const user = userEvent.setup();
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" readOnly />);
+    await user.click(screen.getByRole('tab', { name: /Map/ }));
+    await screen.findByRole('button', { name: 'fake map click' });
+    expect(screen.queryByRole('button', { name: 'fake set meeting point' })).not.toBeInTheDocument();
   });
 
   it('opens the form once from a map prefill, then clears the params', () => {
