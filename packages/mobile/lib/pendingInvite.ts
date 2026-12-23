@@ -1,12 +1,8 @@
-const CODE_SHAPE = /^[a-zA-Z0-9]{4,12}$/;
+import { isValidInviteCode } from '@festie/shared/utils';
 
 // In-memory on purpose: it only has to survive the hop from the invite screen
 // through sign-in or sign-up, and a cold start should not replay a stale invite.
 let pendingCode: string | null = null;
-
-export function isValidInviteCode(code: unknown): code is string {
-  return typeof code === 'string' && CODE_SHAPE.test(code);
-}
 
 export function setPendingInvite(code: string | null): void {
   pendingCode = isValidInviteCode(code) ? code : null;

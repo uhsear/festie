@@ -5,7 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useJoinCrewByInvite } from '@festie/shared/hooks';
-import { inviteIsDead, type InviteStatus } from '@festie/shared/utils';
+import { inviteIsDead, isValidInviteCode, type InviteStatus } from '@festie/shared/utils';
 import type { InvitePreview } from '@festie/shared/types';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
@@ -14,7 +14,7 @@ import LiveText from '../../components/LiveText';
 import DisplayWords from '../../components/DisplayWords';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useHaptics } from '../../hooks/useHaptics';
-import { isValidInviteCode, setPendingInvite } from '../../lib/pendingInvite';
+import { setPendingInvite } from '../../lib/pendingInvite';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 
 const INVALID_LINK_MESSAGE = 'This invite link is not valid. Ask the crew owner to share it again.';

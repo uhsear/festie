@@ -1,4 +1,4 @@
-import { getPendingInvite, isValidInviteCode, setPendingInvite, shouldSkipIntro } from './pendingInvite';
+import { getPendingInvite, setPendingInvite, shouldSkipIntro } from './pendingInvite';
 
 describe('pending invite', () => {
   afterEach(() => setPendingInvite(null));
@@ -8,7 +8,6 @@ describe('pending invite', () => {
     expect(getPendingInvite()).toBe('ABC123');
     setPendingInvite('no way!');
     expect(getPendingInvite()).toBeNull();
-    expect(isValidInviteCode('AB')).toBe(false);
   });
 
   it('skips the intro on the join route', () => {
