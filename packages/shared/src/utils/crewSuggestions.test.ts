@@ -20,4 +20,5 @@ describe('crew suggestion copy', () => {
     );
     // Singular, and no breakdown when the shared builder produced none.
     expect(clusterLabel('Aphex Twin', 1, '')).toBe('1 crew member going to Aphex Twin');
-  });});
+  });
+});
