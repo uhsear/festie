@@ -57,6 +57,7 @@ export const PRIVACY_COPY = {
   },
   noFriendGraph: 'Festie has no friends list and never suggests people to you. Only your crews see your crew data.',
   shortOff: 'Off',
+  shortOffDevice: 'Off on this device',
   shortNone: 'None',
   stopButton: 'Stop all sharing',
   stopHintNone: 'Nothing is shared right now.',

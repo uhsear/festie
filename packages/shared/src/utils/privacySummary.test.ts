@@ -120,7 +120,7 @@ describe('buildPrivacySummary', () => {
       publicPage: 'Off',
       picksLinks: undefined,
       paymentHandles: 'None',
-      liveLocation: 'Off',
+      liveLocation: 'Off on this device',
       statusLocation: 'None',
       discordPicks: 'Off',
       profile: undefined,

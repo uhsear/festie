@@ -15,7 +15,7 @@ interface PrivacyRow {
   label: string;
   value: string;
   active: boolean;
-  /** One word for a row that is really off or empty. `value` still holds the whole sentence. */
+  /** Short form for an off or empty row; it keeps any limit on what is known. `value` holds the whole sentence. */
   short?: string;
 }
 
@@ -106,7 +106,7 @@ export function buildPrivacySummary(input: {
       label: C.liveLocation.label,
       value: liveValue,
       active: liveOn,
-      short: liveOn ? undefined : C.shortOff,
+      short: liveOn ? undefined : C.shortOffDevice,
     },
     {
       key: 'statusLocation',
