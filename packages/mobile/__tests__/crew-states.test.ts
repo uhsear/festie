@@ -19,6 +19,14 @@ describe('crew tab states', () => {
     expect(card).toContain("offlineMode ? 'offline' : 'loadError'");
     expect(read('app/(tabs)/crew.tsx')).toContain('error !== loadError');
   });
+  it('does not show a failed background read as a failed action on an archived festival', () => {
+    const src = read('app/(tabs)/crew.tsx');
+    // A crew of another festival stays editable, so its action errors must still show.
+    expect(src).toContain('const crewArchived = readOnly && !!crewFestival;');
+    expect(src).toContain('const actionError = error && error !== loadError && !crewArchived ? error : null;');
+    // The hidden error must not hide the stale row as well.
+    expect(src.match(/\(stale && !actionError\)/g)).toHaveLength(2);
+  });
   it('announces a queued home base save', () => {
     const src = read('components/CrewHomeBase.tsx');
     expect(src).toContain("outcome === 'queued'");
