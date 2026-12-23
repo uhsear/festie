@@ -5,6 +5,7 @@
  * Shared constants — prevents enum duplication across modules (#57)
  * Used by both server.js (Sets) and lib/schemas.js (Zod enums)
  */
+import { REMINDER_LEAD_MINUTES } from '../packages/shared/src/utils/reminderDelivery';
 
 // Version of the Terms of Service a new account accepts, stored in users.tos_version.
 // Bump it in the same change that edits public/terms.html.
@@ -13,8 +14,8 @@ export const TOS_VERSION = 1;
 export const ALLOWED_PICK_PRIORITIES = new Set(['must', 'want-to-see', 'maybe']);
 export const PICK_PRIORITY_VALUES = ['must', 'want-to-see', 'maybe'] as const;
 
-export const ALLOWED_REMINDER_MINUTES = new Set([5, 10, 15, 30, 60]);
-export const REMINDER_MINUTE_VALUES = [5, 10, 15, 30, 60] as const;
+export const ALLOWED_REMINDER_MINUTES = new Set<number>(REMINDER_LEAD_MINUTES);
+export const REMINDER_MINUTE_VALUES = REMINDER_LEAD_MINUTES;
 
 export const ALLOWED_AVATAR_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
