@@ -15,6 +15,11 @@ describe('CrewPlanSkeleton', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Crew plan' })).toBeInTheDocument();
   });
 
+  it('uses the panes of the loaded view', () => {
+    const { container } = render(<CrewPlanSkeleton />);
+    expect(container.querySelector('.page-panes')!.children).toHaveLength(2);
+  });
+
   it('renders 4 list rows', () => {
     render(<CrewPlanSkeleton />);
     expect(screen.getAllByTestId('crew-plan-row')).toHaveLength(4);
