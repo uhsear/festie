@@ -5,7 +5,7 @@ vi.mock('../api', () => ({ api: { post, get } }));
 
 import { lineupImportApi } from '../lineupImport';
 
-const body = { rows: [], updateExisting: false, createMissing: true, skipSpotify: false };
+const body = { rows: [], updateExisting: false, createMissing: true };
 
 describe('lineupImportApi', () => {
   beforeEach(() => {

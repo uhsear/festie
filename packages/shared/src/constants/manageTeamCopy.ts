@@ -21,6 +21,10 @@ export const TEAM_EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 /** An owner's own row never offers Remove or a role change: owners are Festie's to set. */
 export const canChangeTeamMember = (canManage: boolean, memberRole: OrgRole) => canManage && memberRole !== 'owner';
 
+/** The server's stand-in labels start a phrase, so after "by" their article is lower case. Names keep their case. */
+export const nameAfterBy = (label: string): string =>
+  /^A (former teammate$|teammate($| at ))/.test(label) ? `a${label.slice(1)}` : label;
+
 export const MANAGE_TEAM_COPY = {
   title: 'Team',
   loading: 'Loading team…',
@@ -33,7 +37,7 @@ export const MANAGE_TEAM_COPY = {
   contactFestie: 'Contact Festie',
   members: (count: number) => `Members (${count})`,
   teammate: 'A teammate',
-  addedBy: (name: string, active: boolean) => `Added by ${name}.${active ? '' : ' Not active yet.'}`,
+  addedBy: (name: string, active: boolean) => `Added by ${nameAfterBy(name)}.${active ? '' : ' Not active yet.'}`,
   roleOf: (label: string) => `Role of ${label}`,
   roleChanged: 'Role changed.',
   roleChangeFailed: "Couldn't change the role. Try again.",
@@ -45,7 +49,7 @@ export const MANAGE_TEAM_COPY = {
   removedMember: (label: string) => `Removed ${label}.`,
   waiting: (count: number) => `Waiting to join (${count})`,
   invitationRole: (role: OrgRole) => (role === 'viewer' ? 'Viewer' : role === 'editor' ? 'Editor' : 'Owner'),
-  invitationAddedBy: (name: string) => `Added by ${name}.`,
+  invitationAddedBy: (name: string) => `Added by ${nameAfterBy(name)}.`,
   invitationExpired: 'Expired: they can no longer join with this invitation. Add them again to send a new one.',
   invitationLive: 'Joins when they sign in with this email and confirm it.',
   removeInvitationA11y: (email: string) => `Remove ${email} from the waiting list`,

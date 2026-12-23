@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
+import { nameAfterBy } from '@festie/shared/constants/manageTeamCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import {
   ApiClientError,
@@ -17,7 +18,8 @@ import {
 } from '@festie/shared/services';
 import {
   LINEUP_IMPORT_FIELDS,
-  LINEUP_IMPORT_LIMITS,
+  lineupRowLimitProblem,
+  lineupSizeProblem,
   LINEUP_SAMPLE_CSV,
   buildResultCsv,
   columnLetter,
@@ -308,7 +310,6 @@ export default function LineupImportScreen() {
       rows,
       updateExisting: update,
       createMissing: create,
-      skipSpotify: false,
       ...(move ? { moveDays: true } : {}),
     }),
     [],
@@ -339,13 +340,14 @@ export default function LineupImportScreen() {
   );
 
   const handleNext = useCallback(() => {
-    if (byteLength(importText) > LINEUP_IMPORT_LIMITS.maxBytes) {
-      say('This is larger than 200 KB. Split it and import it in parts.', true);
+    const tooBig = lineupSizeProblem(byteLength(importText));
+    if (tooBig) {
+      say(tooBig, true);
       return;
     }
     const parsed = parseLineupTable(importText);
     if (parsed.rows.length === 0) {
-      say('Nothing was read from the pasted data.', true);
+      say('No rows found in that data.', true);
       return;
     }
     const header = looksLikeHeader(parsed.rows[0] ?? []);
@@ -370,11 +372,9 @@ export default function LineupImportScreen() {
 
   const handleCheckRows = useCallback(() => {
     const rows = toImportRows(table, mapping, hasHeader, lines);
-    if (rows.length > LINEUP_IMPORT_LIMITS.maxRows) {
-      say(
-        `This file has ${rows.length} rows. The limit is ${LINEUP_IMPORT_LIMITS.maxRows}. Split the file and import it in parts.`,
-        true,
-      );
+    const tooMany = lineupRowLimitProblem(rows.length, 'rows');
+    if (tooMany) {
+      say(tooMany, true);
       return;
     }
     const hasSetId = mapping.setId !== undefined;
@@ -388,8 +388,9 @@ export default function LineupImportScreen() {
 
   // A pasted list of names has no columns to match: each line becomes an announced name.
   const handleCheckList = useCallback(() => {
-    if (byteLength(importText) > LINEUP_IMPORT_LIMITS.maxBytes) {
-      say('This is larger than 200 KB. Split it and import it in parts.', true);
+    const tooBig = lineupSizeProblem(byteLength(importText));
+    if (tooBig) {
+      say(tooBig, true);
       return;
     }
     const rows = parseNameList(importText);
@@ -397,8 +398,9 @@ export default function LineupImportScreen() {
       say('No names found in that data.', true);
       return;
     }
-    if (rows.length > LINEUP_IMPORT_LIMITS.maxRows) {
-      say(`That list has ${rows.length} names. The limit is ${LINEUP_IMPORT_LIMITS.maxRows}. Split it and import it in parts.`, true);
+    const tooMany = lineupRowLimitProblem(rows.length, 'names');
+    if (tooMany) {
+      say(tooMany, true);
       return;
     }
     checkedWithSetId.current = null;
@@ -960,7 +962,7 @@ export default function LineupImportScreen() {
         <View key={h.id} style={styles.card}>
           <Text style={styles.previewArtist}>
             {dateTime(h.createdAt)}
-            {h.createdBy ? ` by ${h.createdBy}` : ''}
+            {h.createdBy ? ` by ${nameAfterBy(h.createdBy)}` : ''}
           </Text>
           <Text style={styles.previewMeta}>
             Added {h.counts.created} · Updated {h.counts.updated} · {pluralize(h.counts.newStages, 'stage')} · {pluralize(h.counts.newDays, 'day')}

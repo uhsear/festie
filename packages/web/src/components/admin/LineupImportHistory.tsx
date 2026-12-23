@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { rowButton } from './adminFestivalStyles';
 import { pluralize } from '@festie/shared/utils/format';
+import { nameAfterBy } from '@festie/shared/constants/manageTeamCopy';
 import { lineupImportApi } from '@festie/shared/services/lineupImport';
 import type { FestivalScope } from '@festie/shared/services/festivalAdmin';
 import { undoReleaseWarning, type TimeReleasePanelData } from '@festie/shared/utils/timeReleases';
@@ -170,7 +171,7 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
                 <div className="text-sm min-w-0 break-words">
                   <p className="text-text-primary">
                     {new Date(item.createdAt).toLocaleString()}
-                    {item.createdBy ? ` by ${item.createdBy}` : ''}
+                    {item.createdBy ? ` by ${nameAfterBy(item.createdBy)}` : ''}
                   </p>
                   <p className="text-text-muted">
                     Added {item.counts.created} · Updated {item.counts.updated} · {pluralize(item.counts.newStages, 'stage')} ·{' '}

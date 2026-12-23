@@ -43,7 +43,6 @@ export interface LineupImportRequest {
   rows: LineupImportRow[];
   updateExisting: boolean;
   createMissing: boolean;
-  skipSpotify: boolean;
   /** On: a row with a set id and another day moves that set. Off: the row is skipped. */
   moveDays?: boolean;
 }
@@ -285,6 +284,19 @@ export const LINEUP_IMPORT_FIELDS: {
 
 export const LINEUP_IMPORT_LIMITS = { maxRows: 500, maxBytes: 200_000 } as const;
 
+/** The message for pasted text or a file over the size limit, or null. */
+export const lineupSizeProblem = (bytes: number): string | null =>
+  bytes > LINEUP_IMPORT_LIMITS.maxBytes ? 'This is larger than 200 KB. Split it and import it in parts.' : null;
+
+/** The message for a table or a name list with too many rows, or null. */
+export function lineupRowLimitProblem(count: number, kind: 'rows' | 'names'): string | null {
+  const { maxRows } = LINEUP_IMPORT_LIMITS;
+  if (count <= maxRows) return null;
+  return kind === 'rows'
+    ? `This file has ${count} rows. The limit is ${maxRows}. Split the file and import it in parts.`
+    : `That list has ${count} names. The limit is ${maxRows}. Split it and import it in parts.`;
+}
+
 export const LINEUP_SAMPLE_CSV = `artist,stage,day,date,start,end
 Aurora Lights,Main Stage,Friday,2026-08-21,21:00,22:30
 Kai b2b Mira,Forest,Friday,2026-08-21,23:30,01:30
@@ -310,7 +322,6 @@ export function parseLineupTable(text: string): { rows: string[][]; lines: numbe
     header: false,
     worker: false,
   });
-  result.errors.unshift(...guess.errors.filter((e) => e.type === 'Delimiter'));
   const startLine: number[] = [];
   let line = 1;
   for (const raw of result.data) {
