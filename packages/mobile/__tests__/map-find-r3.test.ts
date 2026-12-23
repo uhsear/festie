@@ -18,7 +18,7 @@ describe('R3 map and find-friend', () => {
   });
 
   it('uses the caption role, not micro, for chip labels and the placement hint', () => {
-    for (const name of ['nearestChipText', 'filterChipText', 'mapHintText']) {
+    for (const name of ['chipText', 'mapHintText']) {
       expect(map).toMatch(new RegExp(`${name}: \\{\\s*\\.\\.\\.typeStyle\\('caption'`));
     }
   });

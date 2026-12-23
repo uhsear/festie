@@ -369,7 +369,7 @@ describe('DetailPanel', () => {
 
   it('renders formatted time range', () => {
     render(<DetailPanel {...defaultProps} />);
-    expect(screen.getByTestId('set-when')).toHaveTextContent('2:00 PM - 3:00 PM');
+    expect(screen.getByTestId('set-when')).toHaveTextContent('2:00 PM – 3:00 PM');
   });
 
   it('renders the when line from formatSetWhen', () => {

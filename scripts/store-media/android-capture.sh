@@ -253,7 +253,7 @@ DELETE FROM festival_profile_picks
    AND set_id IN ('demo-moonlit-orchard-ninth-floor-collective', 'demo-moonlit-orchard-cobalt-pantry');
 SQL
 adb shell am force-stop us.festie.app
-link festie://cards 'Set priority for Ninth Floor Collective' || rc=1
+link festie://cards 'Pick Ninth Floor Collective' || rc=1
 record beat-1 beat-1.yaml
 link festie://timeline 'Ninth Floor Collective.*' || rc=1
 record beat-2 beat-2.yaml

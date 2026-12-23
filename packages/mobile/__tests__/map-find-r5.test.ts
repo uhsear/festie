@@ -16,12 +16,13 @@ describe('R5 offline map, compass and nudge', () => {
     expect(active).not.toContain('onAccent,');
   });
 
-  it('explains hidden amenities with a polite, non-blocking zoom cue', () => {
-    expect(map).toContain("msg.type === 'amenity-zoom'");
-    expect(map).toContain('hasAmenities && authoringMode === \'off\' && amenitiesZoomHidden');
-    const cue = map.slice(map.indexOf('styles.zoomCue, {'), map.indexOf('{OFFLINE_MAP_COPY.zoomForAmenities}'));
-    expect(cue).toContain('pointerEvents="none"');
-    expect(cue).toContain('accessibilityLiveRegion="polite"');
+  it('puts the chip row above the map, not over it, so no chip needs a cue', () => {
+    const row = map.slice(map.indexOf('style={styles.chipRow}'), map.indexOf('<View style={styles.mapArea}>'));
+    expect(row).toContain('chooseAmenity(type)');
+    expect(map.indexOf('<View style={styles.mapArea}>')).toBeLessThan(map.indexOf('ref={webRef}'));
+    const style = map.slice(map.indexOf('  chipRow: {'), map.indexOf('  chipRowContent: {'));
+    expect(style).toContain('flexGrow: 0');
+    expect(style).not.toContain('absolute');
   });
 
   it('lets the offline list ask for a fix, with Settings after a refusal', () => {
@@ -65,15 +66,19 @@ describe('R5 offline map, compass and nudge', () => {
     expect(map).not.toContain('[...(amenityGroups.get(key) ?? []), pin]');
   });
 
-  it('uses a stable amenity filter name and cancels placement on Back', () => {
-    expect(map).toContain('`Show ${name} on map`');
+  it('names each chip by what it does, marks the chosen one, and cancels placement on Back', () => {
+    expect(map).toContain('findsNearest(type) ? MAP_COPY.nearestWayLabel(name) : `Show ${name} on map`');
+    expect(map).toContain('accessibilityState={{ selected: on }}');
     expect(map).not.toContain("on ? 'Hide' : 'Show'");
     expect(map).toContain('const overlayOpen = placing || !!place || pursue !== null;');
     expect(map).toContain('if (placing) togglePlacement();');
   });
 
-  it('cues overflow in the chip bar', () => {
-    expect(map).toContain('chipBar.contentW > chipBar.viewW + chipBar.x + 8');
+  it('has one scrolling chip row with no caption and no chevron', () => {
+    expect(map.match(/<ScrollView\b/g)).toHaveLength(1);
+    expect(map).toMatch(/<ScrollView\s+horizontal/);
+    expect(map).not.toContain('MAP_COPY.nearest}');
+    expect(map).not.toContain('chevron-forward');
   });
 
   it('explains a disabled nudge and keeps the stale chip readable in the map document', () => {

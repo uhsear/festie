@@ -17,8 +17,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore } from '@festie/shared/stores';
+import { useCanGoBack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore, useArtistSheetStore } from '@festie/shared/stores';
 import {
   usePicks,
   useCanPick,
@@ -41,6 +41,7 @@ import {
   getSetStatus,
   artistDisplayName,
   artistSubtitle,
+  artistNameSegments,
   getSetLinks,
   platformLabel,
   isSafeExternalUrl,
@@ -149,10 +150,13 @@ export default function SetDetailScreen() {
   // Bottom padding that clears the home indicator (F11 — this stack/modal
   // surface MUST include the inset per the useListBottomInset contract).
   const bottomPad = useListBottomInset();
-  // Headerless modal: anchor the top affordances to the status-bar inset so the
-  // drag handle / close / share clear the notch on Android and any full-screen
-  // presentation. Inside an iOS formSheet the sheet already sits below the status bar.
-  const topInset = Platform.OS === 'ios' ? t.spacing[3] : Math.max(t.spacing[3], insets.top);
+  // The form sheet sits below the status bar at both detents. With nothing under
+  // it (a cold link) the router shows this route as a full-screen card, which must
+  // clear the status bar itself. Keep the first value: a screen pushed on top flips it.
+  // The hook, because router.canGoBack() is still stale during the first render.
+  const canGoBack = useCanGoBack();
+  const [openedAsCard] = useState(!canGoBack);
+  const topInset = openedAsCard ? Math.max(t.spacing[3], insets.top) : t.spacing[3];
   const { setId, listen } = useLocalSearchParams<{ setId: string; listen?: string }>();
 
   // Safe dismiss: on a cold deep link there is no back stack, so router.back()
@@ -563,7 +567,7 @@ export default function SetDetailScreen() {
         <CloseButton onPress={dismiss} />
       </View>
 
-      {/* F1/F15: keyboard avoidance for the note inputs at the sheet bottom.
+      {/* F1/F15: keyboard avoidance for the note inputs.
           NO KeyboardAvoidingView here — behavior="padding" inside an iOS
           formSheet miscomputes the keyboard frame against the sheet's detent
           and collapses the content to zero height (the "blank sheet" bug).
@@ -604,6 +608,7 @@ export default function SetDetailScreen() {
             <View style={styles.titleRow}>
               <Text
                 style={styles.artist}
+                testID="set-sheet-artist"
                 accessibilityRole="header"
                 maxFontSizeMultiplier={typeScaleCap('display-lg')}
                 // The nested name presses are not focusable by VoiceOver or TalkBack, so offer each as an action.
@@ -611,13 +616,19 @@ export default function SetDetailScreen() {
               >
                 <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
               </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={t.iconSize.sm}
-                color={t.colors.text.muted}
+              {/* Opens the name beside it. Screen readers use the name's own actions, so it is hidden from them. */}
+              <AppPressable
+                onPress={() => {
+                  const last = artistNameSegments(set, b2bSeparator).at(-1);
+                  if (last) useArtistSheetStore.getState().open(last.target);
+                }}
+                hitSlop={{ top: 12, bottom: 12, left: 4, right: 12 }}
+                accessible={false}
                 accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} />
+              </AppPressable>
             </View>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </View>
@@ -710,7 +721,7 @@ export default function SetDetailScreen() {
                 onPress={() => handlePriority(null)}
               />
             ) : null}
-            {pickSync?.state === 'failed' || retryingPick ? (
+            {!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (
               <View style={styles.statusRow} accessibilityLiveRegion="polite">
                 <Text style={retryingPick ? styles.statusWarn : styles.statusFailed}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
                 <AppPressable

@@ -24,7 +24,7 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
   const stages = useFestivalDataStore((s) => s.stages);
   const { getMyPick, savePick } = usePicks();
   const canPick = useCanPick();
-  // An archived festival is read-only: the chip stays visible but disabled, like the pick buttons above.
+  // An archived festival is read-only: the chip stays visible but disabled.
   const readOnly = useFestivalReadOnly();
   const [savingId, setSavingId] = useState<string | null>(null);
   const myPick = getMyPick(set.id);
