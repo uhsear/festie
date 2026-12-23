@@ -12,7 +12,6 @@ import {
   Platform,
   type TextInputInstance,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Sentry from '@sentry/react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalStore, useFestivalModeStore, useUIStore } from '@festie/shared/stores';
@@ -45,7 +44,7 @@ import {
 import type { Crew, CrewMember } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
-import { useListBottomInset } from '../../hooks/useListBottomInset';
+import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
 import Button from '../../components/Button';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
@@ -72,9 +71,6 @@ import CrewFindTab from '../../components/crew/CrewFindTab';
 import CrewMoneyTab from '../../components/crew/CrewMoneyTab';
 import DeferUntilFocused from '../../components/DeferUntilFocused';
 
-/** Mirrors IOS_NATIVE_TAB_BAR_HEIGHT in (tabs)/index.tsx: the native iOS tab bar overlays content. */
-const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
-
 // How often to retry a failed crew load while the error is showing.
 const CREW_ERROR_RETRY_MS = 30_000;
 
@@ -99,11 +95,8 @@ function CrewScreen() {
   // NativeTabs floats above screen content on iOS, so shrink each scroll body by
   // the tab bar + home indicator (as the Schedule tab does). Without it the last
   // Manage control, Delete crew, sat under the tab bar and could not be reached.
-  const insets = useSafeAreaInsets();
-  const tabBodyStyle = useMemo(
-    () => [styles.flex1, { marginBottom: Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0 }],
-    [styles.flex1, insets.bottom],
-  );
+  const tabBarInset = useTabBarInset();
+  const tabBodyStyle = useMemo(() => [styles.flex1, { marginBottom: tabBarInset }], [styles.flex1, tabBarInset]);
   const listBottomPad = useListBottomInset({ includeSafeArea: false });
   // The SOS control floats over every crew tab, so the lists end clear of it.
   const memberBottomPad = useListBottomInset({ base: SOS_CONTROL_CLEARANCE, includeSafeArea: false });
@@ -758,7 +751,6 @@ function CrewScreen() {
       <ScreenHeader
         title={crew.name}
         subtitle={headerSubtitle}
-        icon="people"
         onTitlePress={() => {
           setSwitcherMode('list');
           setSwitcherOpen(true);
@@ -956,10 +948,7 @@ function CrewScreen() {
           user={user}
         />
       )}
-      <SosControl
-        crewId={crew.id}
-        bottomInset={Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0}
-      />
+      <SosControl crewId={crew.id} bottomInset={tabBarInset} />
     </View>
   );
 }
