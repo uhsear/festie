@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
 import {
-  fmtCountdown,
   byStartTime,
   setLabel,
   fmtDurationMinutes,
@@ -16,35 +15,6 @@ import {
 import { zonedWallTimeToMs } from './setStatus';
 import type { SetStatus } from './setStatus';
 import type { FestivalSet } from '../types/domain';
-
-// ---------------------------------------------------------------------------
-// fmtCountdown
-// ---------------------------------------------------------------------------
-
-describe('fmtCountdown', () => {
-  it('returns "now" when mins < 1', () => {
-    expect(fmtCountdown(0)).toBe('now');
-    expect(fmtCountdown(-1)).toBe('now');
-  });
-
-  it('returns "in Nm" for sub-hour countdowns', () => {
-    expect(fmtCountdown(1)).toBe('in 1m');
-    expect(fmtCountdown(25)).toBe('in 25m');
-    expect(fmtCountdown(59)).toBe('in 59m');
-  });
-
-  it('returns "in Nh Nm" for countdowns with leftover minutes', () => {
-    expect(fmtCountdown(90)).toBe('in 1h 30m');
-    expect(fmtCountdown(75)).toBe('in 1h 15m');
-    expect(fmtCountdown(125)).toBe('in 2h 5m');
-  });
-
-  it('omits the minutes component when it is exactly 0', () => {
-    expect(fmtCountdown(60)).toBe('in 1h');
-    expect(fmtCountdown(120)).toBe('in 2h');
-    expect(fmtCountdown(180)).toBe('in 3h');
-  });
-});
 
 // ---------------------------------------------------------------------------
 // byStartTime

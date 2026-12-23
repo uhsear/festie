@@ -9,6 +9,7 @@ import {
   startsAfterMidnight,
   isAfterMidnight,
   setMinuteRange,
+  wallMs,
   zoneOffsetMsAt,
 } from './setStatus';
 import type { FestivalSet, FestivalDay } from '../types/domain';
@@ -131,6 +132,15 @@ describe('zonedWallTimeToMs (festival-zone anchoring)', () => {
   it('keeps the first occurrence for a New York fall-back ambiguous wall time', () => {
     // 2026-11-01 01:30 happens twice in New York; first is EDT = 05:30Z.
     expect(zonedWallTimeToMs('2026-11-01', 1, 30, 'America/New_York')).toBe(Date.UTC(2026, 10, 1, 5, 30, 0));
+  });
+});
+
+describe('wallMs', () => {
+  it('reads the clock in the zone, else device-local, and rolls hour 30 to 06:00 the next day', () => {
+    expect(wallMs('2026-09-04', 20, 15, 'America/New_York')).toBe(Date.UTC(2026, 8, 5, 0, 15));
+    expect(wallMs('2026-09-04', 30, 0, 'America/New_York')).toBe(Date.UTC(2026, 8, 5, 10, 0));
+    expect(wallMs('2026-09-04', 20, 15)).toBe(localMs('2026-09-04', 20, 15));
+    expect(wallMs('2026-09-04', 30, 0)).toBe(localMs('2026-09-04', 6, 0, 1));
   });
 });
 

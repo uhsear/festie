@@ -4,7 +4,7 @@
  */
 import type { CreateCrewRideOfferRequest, CrewMember, CrewPackingItem, CrewRideOffer, FestivalDay } from '../types';
 import { formatClock } from './format';
-import { createDateInLocalFrame, zonedWallTimeToMs } from './setStatus';
+import { wallMs } from './setStatus';
 
 type PackingClaimInput = Pick<CrewPackingItem, 'claimed' | 'brought_by' | 'packed'>;
 type RideInput = Pick<CrewRideOffer, 'seats' | 'passenger_ids' | 'created_by'>;
@@ -93,9 +93,7 @@ export function rideDepartIso(date: string, time: string, timeZone?: string): st
   const hours = Number(t[1]);
   const minutes = Number(t[2]);
   if (hours > 23 || minutes > 59) return null;
-  const ms = timeZone
-    ? zonedWallTimeToMs(date, hours, minutes, timeZone)
-    : createDateInLocalFrame(date, hours, minutes).getTime();
+  const ms = wallMs(date, hours, minutes, timeZone);
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 

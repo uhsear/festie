@@ -1,11 +1,5 @@
 import type { Festival } from '../types';
-import {
-  FESTIVAL_DAY_START_HOUR,
-  createDateInLocalFrame,
-  getSetTimeBounds,
-  zonedWallTimeToMs,
-  zoneOffsetMsAt,
-} from './setStatus';
+import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs, zoneOffsetMsAt } from './setStatus';
 
 interface DayLike {
   date?: string | null;
@@ -111,11 +105,8 @@ export function festivalStatus(
   if (!first || !last) return null;
 
   const tz = resolveFestivalTimeZone(festival);
-  // Hour 30 is 06:00 the next morning; both converters normalize it.
-  const wallMs = (date: string, hours: number) =>
-    tz ? zonedWallTimeToMs(date, hours, 0, tz) : createDateInLocalFrame(date, hours, 0).getTime();
-  const startMs = wallMs(first, 0);
-  const endMs = wallMs(last, FESTIVAL_DAY_START_HOUR + 24);
+  const startMs = wallMs(first, 0, 0, tz);
+  const endMs = wallMs(last, FESTIVAL_DAY_START_HOUR + 24, 0, tz);
   if (Number.isNaN(startMs) || Number.isNaN(endMs)) return null;
 
   const nowMs = now.getTime();

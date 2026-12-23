@@ -9,6 +9,7 @@
  * whose own imports stay free of React and other bare packages, because the build
  * keeps bare imports external.
  */
+import { formatTime } from '../packages/shared/src/utils/format';
 import { zonedWallTimeToMs as sharedZonedWallTimeToMs } from '../packages/shared/src/utils/setStatus';
 
 export { FESTIVAL_DAY_START_HOUR, festivalStartMinutes, setMinuteRange } from '../packages/shared/src/utils/setStatus';
@@ -34,9 +35,5 @@ export function zonedWallTimeToMs(
   }
 }
 
-// Keep in sync with packages/shared format.ts formatTime.
 /** `21:30` to `9:30 PM`, `00:15` to `12:15 AM`. */
-export function formatClock12(hhmm: string): string {
-  const [h, m] = String(hhmm).split(':').map(Number);
-  return `${h! % 12 || 12}:${String(m).padStart(2, '0')} ${h! < 12 ? 'AM' : 'PM'}`;
-}
+export const formatClock12 = (hhmm: string): string => formatTime(hhmm, 'en-US');

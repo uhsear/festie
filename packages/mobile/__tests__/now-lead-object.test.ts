@@ -1,5 +1,101 @@
-import { describe, it, expect } from 'vitest';
+import type { ReactElement } from 'react';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { read } from './read-source';
+
+const h = vi.hoisted(() => ({ nowMs: 0, selectedDay: 0, announce: vi.fn(), data: {} as Record<string, unknown> }));
+
+// No React renderer in this node harness: every hook is mocked, so the strip is called as a plain function.
+vi.mock('react', async (original) => ({
+  ...(await original<typeof import('react')>()),
+  useEffect: (run: () => void) => run(),
+  useMemo: (make: () => unknown) => make(),
+  useRef: (current: unknown) => ({ current }),
+}));
+vi.mock('react-native', () => ({
+  AccessibilityInfo: { announceForAccessibility: h.announce },
+  View: 'View',
+  Text: 'Text',
+}));
+vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
+vi.mock('@festie/shared/hooks', () => ({ useFestival: () => ({ getStageName: () => 'Main Stage' }) }));
+vi.mock('@festie/shared/stores', () => ({
+  selectMyPicks: (s: { picks: unknown }) => s.picks,
+  useFestivalDataStore: (sel: (s: unknown) => unknown) => sel(h.data),
+  useFestivalStore: (sel: (s: unknown) => unknown) => sel({ selectedDay: h.selectedDay }),
+}));
+vi.mock('../hooks/useTokens', () => ({
+  makeStyles: () => () => ({}),
+  typeStyle: () => ({}),
+  useTokens: () => ({ iconSize: {}, colors: { text: {} } }),
+}));
+vi.mock('../hooks/useNow', () => ({ useNow: () => h.nowMs }));
+vi.mock('../components/LiveDot', () => ({ default: 'LiveDot' }));
+vi.mock('../components/AppPressable', () => ({ default: 'AppPressable' }));
+vi.mock('../components/ArtistName', () => ({ default: 'ArtistName', artistOpenActions: () => ({}) }));
+vi.mock('../components/SetChangeEnter', () => ({ default: 'SetChangeEnter' }));
+
+const { default: NowNextStrip } = await import('../components/NowNextStrip');
+
+/** The strip's spoken label, or null when it draws nothing. */
+function stripLabel() {
+  const out = NowNextStrip({ onPress: () => {} }) as ReactElement<{
+    children: ReactElement<{ accessibilityLabel: string }>;
+  }> | null;
+  return out && out.props.children.props.accessibilityLabel;
+}
+
+// September in New York is UTC-4.
+const ny = (day: number, hours: number, minutes = 0) => Date.UTC(2026, 8, day, hours + 4, minutes);
+
+describe('Now & Next strip on a festival night', () => {
+  const set = (id: string, dayIndex: number, startTime: string, endTime: string) => ({
+    id,
+    festivalId: 'f',
+    stageId: 's',
+    artist: id,
+    dayIndex,
+    startTime,
+    endTime,
+  });
+
+  beforeEach(() => {
+    h.announce.mockClear();
+    h.selectedDay = 0;
+    h.data = {
+      currentFestival: { timeZone: 'America/New_York' },
+      days: [{ date: '2026-09-04' }, { date: '2026-09-05' }],
+      sets: [set('Dusk', 0, '20:00', '21:00'), set('Late', 0, '00:10', '01:00'), set('Sunset', 1, '18:00', '19:00')],
+      picks: { Dusk: 'must', Late: 'must', Sunset: 'must' },
+    };
+  });
+
+  it('counts down to a pick after midnight, since it belongs to the same festival night', () => {
+    h.nowMs = ny(4, 23, 50);
+    expect(stripLabel()).toBe('Up next: Late at Main Stage, in 20m. Open Now & Next.');
+    h.nowMs = ny(4, 22);
+    expect(stripLabel()).toContain(', in 2h 10m.');
+  });
+
+  it('names the day and clock for a pick 12 hours or more away', () => {
+    h.nowMs = ny(5, 2);
+    expect(stripLabel()).toBe('Up next: Sunset at Main Stage, Sat 6:00 PM. Open Now & Next.');
+  });
+
+  it("hides on another day's tab while the festival runs, and still announces the live pick", () => {
+    h.nowMs = ny(4, 20, 30);
+    expect(stripLabel()).toContain('Now playing: Dusk');
+    h.announce.mockClear();
+    h.selectedDay = 1;
+    expect(stripLabel()).toBeNull();
+    expect(h.announce).toHaveBeenCalledWith('Now playing: Dusk at Main Stage');
+  });
+
+  it('shows on every tab when today is not a festival day', () => {
+    h.nowMs = ny(4, 5);
+    h.selectedDay = 1;
+    expect(stripLabel()).toContain('Up next: Dusk');
+  });
+});
 
 describe('Now & Next lead object (DP-37)', () => {
   const src = read('components/NowSurface.tsx');
