@@ -17,6 +17,7 @@ import { duration, durationEffects, elevation, spacing } from '@festie/shared/to
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useSosRaise } from '../hooks/useSosRaise';
+import EndFade from './EndFade';
 
 const SOS_CONTROL_SIZE = 64;
 const SIZE = SOS_CONTROL_SIZE;
@@ -149,7 +150,14 @@ export default function SosControl({ crewId, bottomInset = 0, docked = false }: 
       </Pressable>
     </View>
   );
-  return docked ? <View style={s.docked}>{control}</View> : control;
+  return docked ? (
+    <View style={s.docked}>
+      <EndFade visible side="bottom" />
+      {control}
+    </View>
+  ) : (
+    control
+  );
 }
 
 const useStyles = makeStyles((t) => ({
@@ -165,13 +173,11 @@ const useStyles = makeStyles((t) => ({
     position: 'absolute',
     right: t.spacing[4],
   },
-  // The line shows where the scrolling page stops.
   docked: {
     alignItems: 'flex-end',
     paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[2],
-    borderTopWidth: 1,
-    borderTopColor: t.colors.border.default,
+    paddingTop: t.spacing[1],
+    paddingBottom: t.spacing[2],
   },
   alertRing: {
     position: 'absolute',

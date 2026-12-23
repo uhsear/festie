@@ -71,16 +71,17 @@ describe('the one SOS control (DP-38)', () => {
   it('floats on the map and stands in its own row under the crew and Now & Next bodies', () => {
     expect(control).toContain('bottom: bottomInset + BOTTOM_GAP');
     expect(control).toContain('!docked && [s.floating, {');
-    expect(control).toContain('return docked ? <View style={s.docked}>{control}</View> : control;');
+    expect(control).toMatch(/return docked \? \(\s*<View style=\{s\.docked\}>\s*<EndFade visible side="bottom" \/>\s*\{control\}\s*<\/View>\s*\) : \(\s*control\s*\);/);
     // One absolute wrapper (floating); the other two are the pulse and the hold ring inside the button.
     expect(control.match(/position: 'absolute'/g)).toHaveLength(3);
     expect(control).toMatch(/floating: \{\s*position: 'absolute',/);
     const block = (name: string) => control.match(new RegExp(`\\n  ${name}: \\{[^}]*\\}`))?.[0];
     expect(block('wrap')).toContain('height: SIZE');
     expect(block('wrap')).not.toContain('position');
-    // The row is the 64 pt button plus spacing[2] above and below, under a line that ends the page.
-    expect(block('docked')).toContain('paddingVertical: t.spacing[2]');
-    expect(block('docked')).toContain('borderTopColor: t.colors.border.default');
+    // The row is the 64 pt button, spacing[1] above it and spacing[2] between it and the tab bar.
+    expect(block('docked')).toContain('paddingTop: t.spacing[1]');
+    expect(block('docked')).toContain('paddingBottom: t.spacing[2]');
+    expect(block('docked')).not.toContain('border');
     expect(block('docked')).not.toContain('position');
     for (const file of ['app/(tabs)/crew.tsx', 'app/festival-mode.tsx']) {
       expect(read(file), file).toMatch(/<SosControl docked /);
@@ -88,11 +89,19 @@ describe('the one SOS control (DP-38)', () => {
     expect(read('app/(tabs)/map.tsx')).not.toContain('docked');
   });
 
+  it('fades the page out above the row, over the full width and without taking touches', () => {
+    const fade = read('components/EndFade.tsx');
+    expect(fade).toContain("bottom: { position: 'absolute', left: 0, right: 0, bottom: '100%' }");
+    expect(fade).toContain('[styles.bottom, { height: t.spacing[6] }]');
+    expect(fade).toContain('pointerEvents="none"');
+  });
+
   it('ends the Now & Next body above the row, and the row above the home indicator', () => {
     const now = read('app/festival-mode.tsx');
     expect(now).toContain('const sosRow = !!currentFestival && !after && !!crewId;');
     expect(now).toContain('sosRow && { paddingBottom: insets.bottom }');
-    expect(now).toContain('paddingBottom: sosRow ? t.spacing[4] : Math.max(t.spacing[4], insets.bottom + t.spacing[2])');
+    // The last card clears the spacing[6] fade once the page is scrolled to its end.
+    expect(now).toContain('paddingBottom: sosRow ? t.spacing[6] : Math.max(t.spacing[4], insets.bottom + t.spacing[2])');
     expect(now.indexOf('</ScrollView>')).toBeLessThan(now.indexOf('{sosRow ? <SosControl docked'));
   });
 });

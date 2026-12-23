@@ -185,7 +185,7 @@ export default function FestivalModeScreen() {
           }
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: sosRow ? t.spacing[4] : Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
+            { paddingBottom: sosRow ? t.spacing[6] : Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
           ]}
         >
           <View style={styles.header}>
