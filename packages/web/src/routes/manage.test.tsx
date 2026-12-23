@@ -207,10 +207,10 @@ describe('/manage', () => {
     render();
     await screen.findByText('festivals organizer: Venue A owner');
     expect(pageBox()).toHaveClass('lg:max-w-6xl');
-    expect(screen.getByRole('tabpanel')).not.toHaveClass('max-w-[45rem]');
+    expect(screen.getByRole('tabpanel')).not.toHaveClass('max-w-[46rem]');
     for (const name of ['Team', 'Artists', 'Activity']) {
       await userEvent.click(screen.getByRole('tab', { name }));
-      expect(screen.getByRole('tabpanel')).toHaveClass('max-w-[45rem]');
+      expect(screen.getByRole('tabpanel')).toHaveClass('max-w-[46rem]');
     }
   });
 
