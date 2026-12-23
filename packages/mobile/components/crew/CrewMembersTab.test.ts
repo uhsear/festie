@@ -110,6 +110,27 @@ describe('CrewMembersTab invite code', () => {
   });
 });
 
+describe('CrewMembersTab member row', () => {
+  const nameRow = (userId: string) => {
+    const crew = { id: 'c1', name: 'Crew', owner: 'u1' };
+    const member = { userId, username: 'asir' };
+    const list = find(
+      CrewMembersTab({ crew, user: { id: 'u1' }, members: [member] } as unknown as Parameters<typeof CrewMembersTab>[0]),
+      'FlatList',
+    )!;
+    const row = (list.renderItem as (i: { item: unknown }) => { props: { children: { props: { children: unknown[] } }[] } })({ item: member });
+    return (row.props.children[1]!.props.children[0] as { props: Record<string, unknown> }).props;
+  };
+
+  it('reads your own name and "(you)" as one stop', () => {
+    expect(nameRow('u1')).toMatchObject({ accessible: true, accessibilityLabel: 'asir (you)' });
+  });
+
+  it('leaves the name of another member as plain text', () => {
+    expect(nameRow('u2')).toMatchObject({ accessible: false, accessibilityLabel: undefined });
+  });
+});
+
 describe('CrewMembersTab member menu', () => {
   // The first useState is the open member; hand one in to mount the sheet.
   const sheet = async (member: { userId: string; role?: string }, over: Record<string, unknown> = {}, setMember = vi.fn()) => {
