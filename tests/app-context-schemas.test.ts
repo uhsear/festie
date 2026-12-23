@@ -572,7 +572,7 @@ describe('schemas: meetingPointUpdate refinement', () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════════
-// Part 2: lib/app-context/index.js — payload normalizer partial application
+// Part 2: lib/schemas.js normalizers called with a bound config
 // ════════════════════════════════════════════════════════════════════════════════
 
 // ── Payload normalizer wrappers (lines 270-273) ────────────────────────
