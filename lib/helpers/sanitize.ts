@@ -86,7 +86,10 @@ export function parseCookies(cookieHeader: any) {
 }
 
 export function escapeHtml(value: any) {
-  return String(value)
+  const text = String(value);
+  // Most values need no escaping. A character added to the chain below must be added here too.
+  if (!/[&<>"'`]/.test(text)) return text;
+  return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
