@@ -39,7 +39,7 @@ export function useNowNextFocus() {
 }
 
 /**
- * Compact "Now / Up next" strip for the schedule views (Cards, Timeline, Grid).
+ * Compact "Now / Up next" strip for the lineup cards.
  * Reads the picked set playing now (a "+N more live" count covers concurrent
  * picks), else the soonest upcoming pick, and opens Now & Next. Renders nothing for guests, users without picks, or when nothing
  * is playing or upcoming. Uses the same selector as festival-mode.
@@ -93,7 +93,7 @@ export default function NowNextStrip() {
             <ArtistName set={focus.set} separator={currentFestival?.b2bSeparator} />
           </span>
           {(stage || moreLabel) && (
-            <span className="flex flex-wrap items-baseline gap-x-2 text-text-secondary">
+            <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-text-secondary">
               <span className="min-w-0 line-clamp-2 break-words">{stage}</span>
               {moreLabel && (
                 <span data-testid="now-next-more" className="shrink-0 text-xs font-semibold text-live-text">
