@@ -65,6 +65,28 @@ describe('SetContextSection', () => {
     expect(setDetailSet).toHaveBeenCalledWith(expect.objectContaining({ id: 'o' }));
   });
 
+  it('says Before and After in the row button name', () => {
+    state.ctx = {
+      before: { set: mk('p', 'Prev', 'st1'), time: '6:00 PM - 7:00 PM' },
+      after: { set: mk('n', 'Next', 'st1'), time: '8:00 PM - 9:00 PM' },
+      overlaps: [],
+    };
+    render(<SetContextSection set={me} />);
+    expect(screen.getByRole('button', { name: /^Before: Prev, Main/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^After: Next, Main/ })).toBeInTheDocument();
+  });
+
+  it('shows four overlaps in full, because See all would take the room of the fourth', () => {
+    state.ctx = {
+      before: null,
+      after: null,
+      overlaps: ['a', 'b', 'c', 'd'].map((id) => ({ set: mk(id, `Act ${id}`, 'st2'), time: '8:30 PM - 9:30 PM' })),
+    };
+    render(<SetContextSection set={me} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: /See all/ })).toBeNull();
+  });
+
   it('previews three overlaps and reveals the rest on See all', async () => {
     const user = userEvent.setup();
     state.ctx = {
