@@ -226,7 +226,7 @@ function ReauthDialog({ visible, password, onChangePassword, onConfirm, onCancel
           accessibilityLabel={REAUTH_COPY.button}
           accessibilityState={{ disabled: !canConfirm }}
         >
-          <Text style={styles.confirmLabel}>{REAUTH_COPY.button}</Text>
+          <Text style={[styles.confirmLabel, !canConfirm && styles.confirmDisabledLabel]}>{REAUTH_COPY.button}</Text>
         </AppPressable>
       </View>
     </DialogShell>
@@ -244,7 +244,8 @@ const useStyles = makeStyles((t) => {
       textAlign: 'center',
     },
     confirmButton: base.confirmPrimary,
-    confirmDisabled: { opacity: 0.4 },
+    confirmDisabled: { backgroundColor: t.colors.bg.disabled },
+    confirmDisabledLabel: { color: t.colors.text.disabled },
     confirmLabel: base.confirmPrimaryLabel,
   };
 });
