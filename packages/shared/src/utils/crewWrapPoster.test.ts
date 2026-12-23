@@ -74,7 +74,7 @@ describe('crewPosterContent', () => {
 
   it('counts the members without a card, and says nothing at none', () => {
     expect(othersWithoutTopSetsLabel(0)).toBeNull();
-    expect(othersWithoutTopSetsLabel(1)).toBe('1 other has no set rated 4 or higher');
-    expect(othersWithoutTopSetsLabel(9)).toBe('9 others have no set rated 4 or higher');
+    expect(othersWithoutTopSetsLabel(1)).toBe('1 other has no set rated Good or Fire');
+    expect(othersWithoutTopSetsLabel(9)).toBe('9 others have no set rated Good or Fire');
   });
 });

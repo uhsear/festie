@@ -32,6 +32,11 @@ describe('rating controls on an archived festival', () => {
     expect(caught).toMatch(/\{archived \? null : \(\s*<AddPanel/);
   });
 
+  it('the set sheet and the crew wrap stop asking for ratings', () => {
+    expect(read('app/set/[setId].tsx')).toMatch(/currentFestival && !readOnly && hasSetStarted\([^)]*\) \? \([\s\S]{0,200}Rate this set/);
+    expect(read('app/wrap.tsx')).toMatch(/hasData && archived === false \? \(\s*<Text[^>]*>\{CREW_SHARE_LOCKED\}/);
+  });
+
   it('the picks banner and the account shortcut drop their Rate action', () => {
     expect(read('components/RateNightBanner.tsx')).toMatch(/const eligible = [^;]*!readOnly/);
     expect(read('components/AccountHistorySection.tsx')).toMatch(/!readOnly && \['live', 'post'\]/);
