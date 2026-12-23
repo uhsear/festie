@@ -268,6 +268,39 @@ describe('DangerZone', () => {
     });
   });
 
+  it('forgets the owner choice after Cancel', async () => {
+    const user = userEvent.setup();
+    mockCrews = [
+      ownedCrew([
+        { userId: 'u2', name: 'Bea', username: 'bea', joinedAt: '2026-01-02T00:00:00Z' },
+        { userId: 'u3', name: 'Cal', username: 'cal', joinedAt: '2026-01-01T00:00:00Z' },
+      ]),
+    ];
+    render(<DangerZone />);
+    await user.click(screen.getByText('Delete my account'));
+    await user.selectOptions(screen.getByLabelText('New owner for Night Owls'), 'u2');
+    await user.click(screen.getByText('Cancel'));
+    await user.click(screen.getByText('Delete my account'));
+
+    expect(screen.getByLabelText('New owner for Night Owls')).toHaveValue('u3');
+  });
+
+  it('drops an old crew-list failure when the form reopens with crews loaded elsewhere', async () => {
+    const user = userEvent.setup();
+    mockLoadCrews.mockRejectedValueOnce(new Error('offline'));
+    render(<DangerZone />);
+    await user.click(screen.getByText('Delete my account'));
+    expect(await screen.findByText(ACCOUNT_COPY.crewsLoadFailed)).toBeInTheDocument();
+    await user.click(screen.getByText('Cancel'));
+
+    mockCrews = [ownedCrew([{ userId: 'u2', username: 'bea' }])];
+    await user.click(screen.getByText('Delete my account'));
+    await user.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'pw');
+
+    expect(screen.queryByText(ACCOUNT_COPY.crewsLoadFailed)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ACCOUNT_COPY.deleteConfirm })).toBeEnabled();
+  });
+
   it('says solo crews are deleted with the account', async () => {
     const user = userEvent.setup();
     mockCrews = [ownedCrew([])];
