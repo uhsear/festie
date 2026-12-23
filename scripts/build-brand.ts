@@ -117,6 +117,16 @@ async function png(markup: string, alpha = true): Promise<Buffer> {
   return (alpha ? image.ensureAlpha() : image.removeAlpha()).png({ compressionLevel: 9 }).toBuffer();
 }
 
+/**
+ * For the web icons and the email header: the palette encoding of `full`, unless it changes a pixel (a palette
+ * holds 256 colours). The Play icon keeps `full`, because its listing needs 32-bit colour.
+ */
+async function paletted(full: Buffer): Promise<Buffer> {
+  const small = await sharp(full).png({ palette: true, compressionLevel: 9, effort: 10, quality: 100 }).toBuffer();
+  const [a, b] = await Promise.all([full, small].map((data) => sharp(data).ensureAlpha().raw().toBuffer()));
+  return a!.equals(b!) ? small : full;
+}
+
 /** An .ico that holds PNG frames. */
 function ico(frames: { size: number; data: Buffer }[]): Buffer {
   const header = Buffer.alloc(6 + 16 * frames.length);
@@ -176,19 +186,19 @@ async function writeIcons() {
   write('packages/mobile/assets/favicon.png', await small(48));
 
   // Web and store.
-  write('packages/web/public/apple-touch-icon.png', await png(opaque(180)));
-  write('packages/web/public/icons/icon-192.png', await png(opaque(192)));
+  write('packages/web/public/apple-touch-icon.png', await paletted(await png(opaque(180))));
+  write('packages/web/public/icons/icon-192.png', await paletted(await png(opaque(192))));
   const icon512 = await png(opaque(512));
-  write('packages/web/public/icons/icon-512.png', icon512);
+  write('packages/web/public/icons/icon-512.png', await paletted(icon512));
   write('packages/mobile/store/play/images/en-US/icon/icon.png', icon512);
   // Maskable: 0.9375 px per unit keeps the whole mark inside the 80% circle.
-  write('packages/web/public/icons/icon-maskable-512.png', await png(svg(512, 512, steps(FESTIE_MARK_PATHS, STAGE, ...centred(512, 0.9375)), { ground: GROUND })));
+  write('packages/web/public/icons/icon-maskable-512.png', await paletted(await png(svg(512, 512, steps(FESTIE_MARK_PATHS, STAGE, ...centred(512, 0.9375)), { ground: GROUND }))));
   write('packages/web/public/favicon.ico', ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, data: await small(size) })))));
 
   // Email header, a 2x band: the lockup with a 56 px cap height above a rule drawn as one trail.
   const rule = [[64, 304, STAGE.old], [312, 632, STAGE.mid], [640, 1136, STAGE.new]]
     .map(([x0, x1, fill]) => `<rect x="${x0}" y="144" width="${(x1 as number) - (x0 as number)}" height="8" fill="${fill}"/>`).join('');
-  write('public/icons/email-header.png', await png(svg(1200, 176, lockupHorizontal(colors, 0.56, 52.8, 36.8) + rule, { ground: GROUND })));
+  write('public/icons/email-header.png', await paletted(await png(svg(1200, 176, lockupHorizontal(colors, 0.56, 52.8, 36.8) + rule, { ground: GROUND }))));
 }
 
 // ── Graphics that hold sentences ─────────────────────────────────────

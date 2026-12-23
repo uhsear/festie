@@ -123,6 +123,12 @@ describe('helpers/sanitize: escapeHtml', () => {
   it('returns empty string for empty input', () => {
     assert.equal(escapeHtml(''), '');
   });
+
+  it('lets every character of the replace chain past the clean-string guard', () => {
+    const chain = [...escapeHtml.toString().matchAll(/\.replace\(\/(.)\/g/g)].map((match) => match[1]!);
+    assert.equal(chain.length, 6);
+    for (const character of chain) assert.notEqual(escapeHtml(character), character, character);
+  });
 });
 
 describe('helpers/sanitize: sanitizeLogMeta', () => {
