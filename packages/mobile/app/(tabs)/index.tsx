@@ -547,8 +547,8 @@ export default function TimelineScreen() {
     setShowScrollTop(false);
   }, [haptics, reduceMotion]);
 
-  // The search field and filter rows live in the scrolling controls, so bring
-  // them into view when a toggle opens them.
+  // The filter rows and the search results start at the top of the scrolling
+  // page, so bring it into view when a toggle opens them.
   const revealControls = () => {
     listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     timelineScrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
@@ -883,13 +883,11 @@ export default function TimelineScreen() {
   // Clear-all chip.
   const anyFilterActive = emptyReason !== 'day';
 
-  // Schedule controls (Now & Next, phase actions, search, day + stage filters).
+  // Schedule controls (Now & Next, phase actions, day + stage filters).
   // In Cards view these ride in the FlatList's ListHeaderComponent so the WHOLE
   // page scrolls as one — the cards get full height instead of a small window
   // pinned under a tall fixed chrome stack. In Timeline view they stay fixed
   // above the bounded 2D timeline (which manages its own internal scroll).
-  // Passed as an element (not an inline component) so the search TextInput keeps
-  // focus across keystroke re-renders.
   const controls = (
     <ScheduleControls
       activeGenres={activeGenres}
@@ -919,14 +917,11 @@ export default function TimelineScreen() {
       ready={ready}
       resolveStageColor={resolveStageColor}
       searchOpen={searchOpen}
-      searchQuery={searchQuery}
       setActiveGenres={setActiveGenres}
       setActiveStages={setActiveStages}
       setHiddenDays={setHiddenDays}
       setOnlyMine={setOnlyMine}
       setScheduleGroupBy={setScheduleGroupBy}
-      setSearchQuery={setSearchQuery}
-      showSearch={showSearch}
       stageFilterActive={stageFilterActive}
       stages={stages}
       timelessSets={timelessSets}
@@ -954,10 +949,10 @@ export default function TimelineScreen() {
         titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}
       />
       <StaleRow show={refreshFailed} onRetry={handleRefresh} />
-      {/* DC1 — one consolidated control row: LiveDot now-indicator, the
-          view switcher, and the search/filter toggles. The search bar and the
-          stage/phase filters fold inline below (in `controls`) only when their
-          toggle is on or they carry active state, reclaiming vertical space. */}
+      {/* DC1 — one consolidated control row: the view switcher and the
+          search/filter toggles, or the search row while search is open. The
+          filters fold inline below (in `controls`) only when their toggle is on
+          or they carry active state, reclaiming vertical space. */}
       <ScheduleViewSwitcher
         timesNotOut={!festivalHasTimedSets}
         filtersActive={filtersActive}
@@ -965,10 +960,12 @@ export default function TimelineScreen() {
         hPad={hPad}
         revealControls={revealControls}
         searchOpen={searchOpen}
+        searchQuery={searchQuery}
         setScheduleView={setScheduleView}
         setSearchQuery={setSearchQuery}
         setShowFilters={setShowFilters}
         setShowSearch={setShowSearch}
+        showSearch={showSearch}
         viewMode={viewMode}
       />
 

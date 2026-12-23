@@ -13,6 +13,41 @@ describe('Lineup view switcher', () => {
   it('pushes the Grid route without storing it as the view', () => {
     expect(src).toContain("onChange={(view) => (view === 'grid' ? router.push('/grid') : setScheduleView(view))}");
   });
+
+  const searchBar = src.slice(src.indexOf('  if (searchOpen) {\n    return ('), src.indexOf('  <View style={[styles.viewSwitcher'));
+
+  it('draws one search row in place of the heading, segments and icons while search is open', () => {
+    expect(searchBar).toMatch(/^ {2}if \(searchOpen\) \{\s*return \(\s*<View style=\{\[styles\.searchBar/);
+    expect(searchBar).not.toContain('<SegmentedControl');
+    expect(searchBar).not.toContain('options-outline');
+    expect(read('components/schedule/ScheduleControls.tsx')).not.toContain('<TextInput');
+  });
+
+  it('keeps the one search field mounted while the text changes, so it keeps focus and the keyboard', () => {
+    expect(src.match(/<TextInput\b/g)).toHaveLength(1);
+    // Only the clear button depends on the text.
+    expect(searchBar.match(/ \? \(/g)).toHaveLength(1);
+    expect(searchBar.indexOf('{searchQuery.length > 0 ? (')).toBeGreaterThan(searchBar.indexOf('<TextInput'));
+    // A restored query opens the row with showSearch off, so an edit must hold the row open.
+    expect(src).toMatch(/const editQuery = \(query: string\) => \{\s*setShowSearch\(true\);\s*setSearchQuery\(query\);/);
+    expect(searchBar).toContain('onChangeText={editQuery}');
+    expect(searchBar).toContain("onPress={() => editQuery('')}");
+    expect(searchBar).toContain('autoFocus={showSearch && searchQuery.length === 0}');
+    expect(searchBar).toContain('Raw TextInput on purpose');
+  });
+
+  it('has one way to close search, Cancel, and no X on the search icon', () => {
+    expect(searchBar).toMatch(/onPress=\{toggleSearch\}[^>]*accessibilityLabel=\{COPY\.schedule\.searchHide\}\s*>\s*<Text[^>]*>\s*Cancel\s*<\/Text>/);
+    expect(src).not.toContain("'close'");
+    expect(src).toMatch(/if \(searchOpen\) \{[^}]*setSearchQuery\(''\);\s*setShowSearch\(false\);/);
+  });
+
+  it('sets the search text level with the magnifier, in a 44 pt row', () => {
+    const styles = read('components/schedule/styles.ts');
+    expect(styles).toMatch(/searchInput: \{[^}]*typeStyle\('body'\),[^}]*lineHeight: undefined,/);
+    expect(styles).toMatch(/searchRow: \{[^}]*minHeight: 44,/);
+    expect(styles).toMatch(/searchCancel: \{[^}]*minHeight: 44,/);
+  });
 });
 
 describe('Lineup controls', () => {
@@ -50,7 +85,16 @@ describe('Lineup controls', () => {
     expect(controls).toContain('{statusItems}');
   });
 
-  it('shows only the field, day chips and results while searching, hiding the status row without unmounting it', () => {
+  it('offers Clear all only when more than the search text narrows the list', () => {
+    expect(controls).toContain(
+      'const queryIsOnlyFilter = !stageFilterActive && !genreFilterActive && !mineActive && !viewAs.target;',
+    );
+    expect(controls).toContain('onClearAll={queryIsOnlyFilter ? undefined : clearAllFilters}');
+    expect(read('components/ScheduleResultsRow.tsx')).toMatch(/\{onClearAll \? \(\s*<AppPressable/);
+  });
+
+  it('shows only the day chips and results while searching, hiding the status row without unmounting it', () => {
+    expect(controls).toContain('{filtersOpen && !searchOpen && (');
     expect(controls).toContain('<View style={searchOpen ? styles.statusHidden : styles.statusLine}>');
     expect(controls).toContain('{ready.visible && !searchOpen ? (');
     expect(controls).toContain('{!searchOpen && days.length > 1 && zoneLabel ? (');

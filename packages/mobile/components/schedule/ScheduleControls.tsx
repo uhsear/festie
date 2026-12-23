@@ -1,7 +1,6 @@
 import {
   View,
   Text,
-  TextInput,
   ActivityIndicator,
 } from 'react-native';
 import AppPressable from '../AppPressable';
@@ -72,14 +71,11 @@ interface ScheduleControlsProps {
   ready: { visible: boolean; items: FestivalReadyItem[]; doneCount: number; total: number; progressLabel: string; hide: () => void; };
   resolveStageColor: (stageId: string) => string;
   searchOpen: boolean;
-  searchQuery: string;
   setActiveGenres: (genres: string[]) => void;
   setActiveStages: (stageIds: string[]) => void;
   setHiddenDays: (days: number[]) => void;
   setOnlyMine: (onlyMine: boolean) => void;
   setScheduleGroupBy: (groupBy: ScheduleGroupBy | null) => void;
-  setSearchQuery: (query: string) => void;
-  showSearch: boolean;
   stageFilterActive: boolean;
   stages: Stage[];
   timelessSets: FestivalSet[];
@@ -118,14 +114,11 @@ export default function ScheduleControls({
   ready,
   resolveStageColor,
   searchOpen,
-  searchQuery,
   setActiveGenres,
   setActiveStages,
   setHiddenDays,
   setOnlyMine,
   setScheduleGroupBy,
-  setSearchQuery,
-  showSearch,
   stageFilterActive,
   stages,
   timelessSets,
@@ -147,6 +140,7 @@ export default function ScheduleControls({
   const showDaysGoing = days.length > 1 && phase !== 'post';
   // With no picks the filter would blank the lineup, so there is no chip.
   const showMyPicks = !!currentProfile && canFilterMine;
+  const queryIsOnlyFilter = !stageFilterActive && !genreFilterActive && !mineActive && !viewAs.target;
   const statusItems = (
     <>
       <ScheduleStatusLine showSave={!!currentProfile}>
@@ -186,8 +180,8 @@ export default function ScheduleControls({
       first-run guidance, so it is not gated on the filters.
       Otherwise the next-step shortcuts from shared getHomeActions ride in the
       status line below (see PhaseHomeActions).
-      While search is open only the field, the day chips and the results show, so the keyboard
-      leaves a result in view. Each hidden block keeps its own slot, so the field is not remounted. */}
+      While search is open only the day chips and the results show here, so the keyboard
+      leaves a result in view. */}
   {ready.visible && !searchOpen ? (
     <View style={{ paddingHorizontal: hPad }}>
       <FestivalReadyCard ready={ready} />
@@ -222,40 +216,11 @@ export default function ScheduleControls({
     </FadeScrollRow>
   </View>
 
-  {/* DC1 — search and the stage / my-picks + phase-action setup chrome are
-      folded behind the search/filter toggles in the control row above; only
-      the day chips (the one mid-festival control) stay always visible. The
-      panels expand inline here when toggled (or when they carry active
-      state), so on small phones the timeline keeps ~70% of the viewport. */}
-  {searchOpen ? (
-    <View style={[styles.searchRow, { marginHorizontal: hPad }]}>
-      <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} style={styles.searchIcon} />
-      {/* Raw TextInput on purpose: the searchRow owns the border, icon and clear button, so TextField's own row would double them. */}
-      <TextInput
-        style={styles.searchInput}
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder={COPY.schedule.searchPlaceholder}
-        placeholderTextColor={t.colors.text.placeholder}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoFocus={showSearch && searchQuery.length === 0}
-        accessibilityLabel={COPY.schedule.searchShow}
-        returnKeyType="search"
-      />
-      {searchQuery.length > 0 ? (
-        <AppPressable
-          onPress={() => setSearchQuery('')}
-          accessibilityRole="button"
-          accessibilityLabel="Clear search"
-          hitSlop={13}
-        >
-          <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.muted} />
-        </AppPressable>
-      ) : null}
-    </View>
-  ) : null}
-
+  {/* DC1 — the stage / my-picks filters are folded behind the filter toggle in
+      the control row above; only the day chips (the one mid-festival control)
+      stay always visible. The panel expands inline here when toggled (or when
+      it carries active state), so on small phones the timeline keeps ~70% of
+      the viewport. */}
   {/* Day selector */}
   <ScheduleDayChips hPad={hPad} />
   {!searchOpen && days.length > 1 && zoneLabel ? (
@@ -265,8 +230,8 @@ export default function ScheduleControls({
   ) : null}
 
   {/* Stage + my-picks filters, Group by, then the days the person attends — folded
-      behind the filter toggle (DC1). */}
-  {filtersOpen && (showMyPicks || stages.length > 1 || showDaysGoing || genreChips.length > 0 || showGroupBy) ? (
+      behind the filter toggle (DC1). Search hides the panel; the results row still names the active filters. */}
+  {filtersOpen && !searchOpen && (showMyPicks || stages.length > 1 || showDaysGoing || genreChips.length > 0 || showGroupBy) ? (
     <View style={styles.filterRow}>
       {showMyPicks || stages.length > 1 || genreChips.length > 0 ? (
         // Fade plus chevron on each side with hidden chips, on iOS and Android alike.
@@ -434,7 +399,7 @@ export default function ScheduleControls({
         viewAsName: viewAs.target?.name,
         tbaCount: viewMode === 'timeline' ? timelessSets.length : 0,
       })}
-      onClearAll={clearAllFilters}
+      onClearAll={queryIsOnlyFilter ? undefined : clearAllFilters}
       hPad={hPad}
     />
   ) : null}

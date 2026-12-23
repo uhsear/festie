@@ -88,11 +88,19 @@ export const useStyles = makeStyles((t) => ({
     borderRadius: 3,
     backgroundColor: t.colors.accent.aqua,
   },
+  // Stands in for viewSwitcher while search is open, with the same vertical padding.
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    paddingVertical: t.spacing[3],
+  },
   searchRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-    marginHorizontal: t.spacing[4],
+    minHeight: 44,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.default,
@@ -100,14 +108,21 @@ export const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.input,
     backgroundColor: t.colors.bg.secondary,
   },
-  searchIcon: {
-    marginRight: 0,
-  },
   searchInput: {
     flex: 1,
     ...typeStyle('body'),
+    // The body line height draws the text lower than the magnifier.
+    lineHeight: undefined,
     color: t.colors.text.primary,
     padding: 0,
+  },
+  searchCancel: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  searchCancelText: {
+    ...typeStyle('label', 600),
+    color: t.colors.accent.aqua,
   },
   // One slim status line that scrolls sideways. The 6 pt padding keeps the chips' hit slop inside
   // the row and the matching negative margin gives the height back, so an empty line takes none.

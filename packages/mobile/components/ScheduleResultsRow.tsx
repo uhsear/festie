@@ -5,7 +5,8 @@ import { makeStyles, typeStyle, MAX_FONT_SCALE, type Tokens } from '../hooks/use
 
 interface Props {
   summary: string;
-  onClearAll: () => void;
+  /** Left out when the search text is the only filter: the search row already clears it. */
+  onClearAll?: () => void;
   hPad: number;
 }
 
@@ -17,16 +18,18 @@ export default function ScheduleResultsRow({ summary, onClearAll, hPad }: Props)
       <Text style={styles.resultsText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {summary}
       </Text>
-      <AppPressable
-        onPress={onClearAll}
-        hitSlop={14}
-        accessibilityRole="button"
-        accessibilityLabel={COPY.schedule.clearAllFilters}
-      >
-        <Text style={styles.clearAllText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {COPY.schedule.clearAll}
-        </Text>
-      </AppPressable>
+      {onClearAll ? (
+        <AppPressable
+          onPress={onClearAll}
+          hitSlop={14}
+          accessibilityRole="button"
+          accessibilityLabel={COPY.schedule.clearAllFilters}
+        >
+          <Text style={styles.clearAllText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {COPY.schedule.clearAll}
+          </Text>
+        </AppPressable>
+      ) : null}
     </View>
   );
 }
