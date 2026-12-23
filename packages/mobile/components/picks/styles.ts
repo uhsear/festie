@@ -99,83 +99,6 @@ export const useStyles = makeStyles((t) => ({
   separator: {
     height: t.spacing[2],
   },
-  // ── Inline all-days clash banner ──────────────────────────────────────────
-  clashWrap: {
-    marginBottom: t.spacing[2],
-    gap: t.spacing[2],
-  },
-  clashHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-  },
-  clashHeadingText: {
-    ...typeStyle('label'),
-    color: t.colors.accent.coral,
-  },
-  clashCard: {
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.coral,
-    borderLeftWidth: 4,
-    backgroundColor: t.colors.bg.card,
-    padding: t.spacing[3],
-    gap: t.spacing[2],
-  },
-  clashCardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: t.spacing[2],
-  },
-  clashCardTime: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-    flexShrink: 1,
-  },
-  clashDecideRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  clashDecideText: {
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
-  },
-  clashActList: {
-    gap: t.spacing[1],
-  },
-  clashActRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-  },
-  clashPriorityDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  clashActName: {
-    ...typeStyle('body'),
-    color: t.colors.text.secondary,
-    flexShrink: 1,
-  },
-  clashActNameKeep: {
-    ...typeStyle('body', 700),
-    color: t.colors.text.primary,
-  },
-  clashKeepTag: {
-    paddingHorizontal: t.spacing[2],
-    paddingVertical: 1,
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.bg.secondary,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-  },
-  clashKeepTagText: {
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
-  },
   // ── Summary / focus-filter chips ─────────────────────────────────────────
   summaryRow: {
     flexDirection: 'row',
@@ -199,10 +122,6 @@ export const useStyles = makeStyles((t) => ({
   statChipActive: {
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.aquaAlpha[10],
-  },
-  statChipActiveDanger: {
-    borderColor: t.colors.accent.coral,
-    backgroundColor: t.colors.ring.coral,
   },
   statDot: {
     width: 8,
@@ -383,11 +302,6 @@ export const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
     minHeight: 44,
-  },
-  bulkChipDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
   bulkChipActive: {
     borderColor: t.colors.accent.aqua,
