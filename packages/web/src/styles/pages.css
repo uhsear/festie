@@ -209,14 +209,12 @@
     --color-border: dimgray !important;
     --color-border-light: dimgray !important;
   }
-  .sub-header-wrap,
   [data-testid='festival-day-banner'],
   .skip-link,
   .timeline-legend > summary,
   .admin-mobile-only,
   .admin-desktop-sidebar,
-  [role='dialog'],
-  .guest-banner {
+  [role='dialog'] {
     display: none !important;
   }
   html,

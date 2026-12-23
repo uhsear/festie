@@ -108,6 +108,19 @@ export function remindedUserIdsToday(
   );
 }
 
+/** One list to look a crew's festival up in: the active list alone lacks archived festivals. The first of an id wins. */
+export function mergeFestivals(
+  festivals: Festival[],
+  archivedFestivals: Festival[],
+  currentFestival: Festival | null | undefined,
+): Festival[] {
+  const byId = new Map<string, Festival>();
+  for (const f of [...festivals, ...archivedFestivals, ...(currentFestival ? [currentFestival] : [])]) {
+    if (!byId.has(f.id)) byId.set(f.id, f);
+  }
+  return [...byId.values()];
+}
+
 export function groupCrewsByFestival(
   crews: Crew[],
   festivals: Festival[],

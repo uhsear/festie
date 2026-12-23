@@ -258,6 +258,7 @@ export default function createExportRoutes(deps: RouteDeps) {
       for (const members of membersByCrew.values()) {
         for (const m of members) crewUserIds.add(m.userId);
       }
+      for (const id of await deps.stores.moderation.blockedIds(req.user.userId)) crewUserIds.delete(id);
       const festivalProfiles = crewUserIds.size === 0
         ? []
         : deps.stores.profiles.getByFestival

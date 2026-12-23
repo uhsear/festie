@@ -118,6 +118,7 @@ describe('PlanSnapshotPage', () => {
       'https://www.google.com/maps/search/?api=1&query=1.5,2.5',
     );
     expect(apiGet).toHaveBeenCalledWith('/festivals/fest-1');
+    expect(screen.getByRole('link', { name: /create/i })).toHaveClass('text-text-primary');
     await waitFor(() => expect(document.title).toBe('Live Fest picks \u00b7 Festie'));
   });
 

@@ -13,8 +13,6 @@ import {
   STATUS_UPDATE_LIMIT,
   PRESENCE_UPDATE_LIMIT,
   socketEventLimits,
-  clearSosActive,
-  listActiveSos,
 } from '../lib/rate-limiting.js';
 import { redisRateCheck as realRedisRateCheck } from '../lib/redis.js';
 import { sendError, ErrorCodes } from '../lib/response.js';
@@ -38,7 +36,6 @@ function makeDeps(overrides: any = {}) {
     state: {
       rateLimits: new Map(),
       authRateLimits: new Map(),
-      adminAuthRateLimits: new Map(),
       loginIpRateLimits: new Map(),
       routeRateLimits: new Map(),
       socketRateLimits: new Map(),
@@ -57,7 +54,6 @@ function makeDeps(overrides: any = {}) {
     ErrorCodes: { RATE_LIMITED: 'RATE_LIMITED' },
     hashSessionToken: (t: string) => `hash:${t}`,
     resolveRequestToken: () => ({ token: null }),
-    redisRateLimiter: null,
     redisAuthRateLimiter: null,
     redisSocketConnectLimiter: null,
     redis: null,
@@ -91,10 +87,8 @@ describe('rate-limiting: createRateLimiters', () => {
     assert.equal(typeof rl.rateLimit, 'function');
     assert.equal(typeof rl.authRateLimit, 'function');
     assert.equal(typeof rl.loginIpRateLimit, 'function');
-    assert.equal(typeof rl.adminAuthRateLimit, 'function');
     assert.equal(typeof rl.consumeSocketRateLimit, 'function');
     assert.equal(typeof rl.consumeUserAuthRateLimit, 'function');
-    assert.equal(typeof rl.consumeSocketConnectRateLimit, 'function');
     assert.equal(typeof rl._getFallbackStats, 'function');
     assert.equal(typeof rl._getClusterSize, 'function');
   });
@@ -292,19 +286,19 @@ describe('rate-limiting: consumeUserAuthRateLimit', () => {
   });
 });
 
-describe('rate-limiting: consumeSocketConnectRateLimit', () => {
+describe('rate-limiting: consumeSocketConnectRateLimitLocal', () => {
   it('allows connections under the limit', () => {
     const deps = makeDeps();
     const rl = createRateLimiters(deps);
-    assert.ok(rl.consumeSocketConnectRateLimit('10.0.0.1')); // secret-scan: allow test address in a documentation range
+    assert.ok(rl.consumeSocketConnectRateLimitLocal('10.0.0.1')); // secret-scan: allow test address in a documentation range
   });
 
   it('blocks connections over the limit', () => {
     const deps = makeDeps({ config: { SOCKET_CONNECT_RATE_LIMIT: 2 } });
     const rl = createRateLimiters(deps);
-    rl.consumeSocketConnectRateLimit('10.0.0.1'); // secret-scan: allow test address in a documentation range
-    rl.consumeSocketConnectRateLimit('10.0.0.1'); // secret-scan: allow test address in a documentation range
-    assert.ok(!rl.consumeSocketConnectRateLimit('10.0.0.1')); // secret-scan: allow test address in a documentation range
+    rl.consumeSocketConnectRateLimitLocal('10.0.0.1'); // secret-scan: allow test address in a documentation range
+    rl.consumeSocketConnectRateLimitLocal('10.0.0.1'); // secret-scan: allow test address in a documentation range
+    assert.ok(!rl.consumeSocketConnectRateLimitLocal('10.0.0.1')); // secret-scan: allow test address in a documentation range
   });
 });
 
@@ -463,52 +457,6 @@ describe('rate-limiting: createAdminWriteRateLimit', () => {
   });
 });
 
-// ── SOS per-raiser state ────────────────────────────────────────────────
-
-describe('rate-limiting: SOS active state', () => {
-  it('listActiveSos skips an unparseable value and sorts newest first', async () => {
-    const now = Date.parse('2026-07-11T22:00:00.000Z');
-    const redis = {
-      hgetall: async () => ({
-        'user-a': JSON.stringify({ userId: 'user-a', raisedAt: '2026-07-11T21:50:00.000Z' }),
-        'user-bad': '{not json',
-        'user-b': JSON.stringify({ userId: 'user-b', raisedAt: '2026-07-11T21:55:00.000Z' }),
-      }),
-    };
-    const list = await listActiveSos(redis, 'crew-1', now);
-    assert.deepEqual(
-      list.map((e: any) => e.userId),
-      ['user-b', 'user-a'],
-    );
-  });
-
-  it('listActiveSos returns [] when Redis is missing or throws', async () => {
-    assert.deepEqual(await listActiveSos(null, 'crew-1', Date.now()), []);
-    const redis = {
-      hgetall: async () => {
-        throw new Error('down');
-      },
-    };
-    assert.deepEqual(await listActiveSos(redis, 'crew-1', Date.now()), []);
-  });
-
-  it('clearSosActive returns { unknown: true } when Redis throws', async () => {
-    const redis = {
-      hdel: async () => {
-        throw new Error('down');
-      },
-    };
-    assert.deepEqual(await clearSosActive(redis, 'crew-1', 'user-a'), { unknown: true });
-  });
-
-  it('clearSosActive reports whether that raiser was active', async () => {
-    const redis = { hdel: mock.fn(async (_key: string, field: string) => (field === 'user-a' ? 1 : 0)) };
-    assert.deepEqual(await clearSosActive(redis, 'crew-1', 'user-a'), { wasActive: true });
-    assert.deepEqual(await clearSosActive(redis, 'crew-1', 'user-b'), { wasActive: false });
-    assert.deepEqual((redis.hdel.mock.calls as any[])[0].arguments, ['sos:raisers:crew-1', 'user-a']);
-  });
-});
-
 describe('rate-limiting: scoped rateLimit with unvalidated tokens', () => {
   const tokenDeps = () =>
     makeDeps({ resolveRequestToken: (req: any) => ({ token: req.headers['x-user-token'] || null }) });
@@ -631,19 +579,12 @@ describe('rate-limiting: global limiter with rotating tokens', () => {
 });
 
 describe('rate-limiting: global limiter on the Redis path honours the per-call max', () => {
-  // Counting stubs: the fixed-max limiter caps every key at the base max; redisRateCheck takes max per call.
-  function makeRedisStubs(baseMax: number) {
+  // Counting stub: redisRateCheck takes max per call.
+  function makeRedisStubs() {
     const counts = new Map<string, number>();
-    const bump = (key: string) => counts.set(key, (counts.get(key) || 0) + 1).get(key)!;
     return {
-      redisRateLimiter: {
-        check: async (key: string) => {
-          const count = bump(`api:${key}`);
-          return { limited: count > baseMax, remaining: Math.max(0, baseMax - count), resetMs: 1000 };
-        },
-      },
       redisRateCheck: async (_redis: any, key: string, max: number) => {
-        const count = bump(key);
+        const count = counts.set(key, (counts.get(key) || 0) + 1).get(key)!;
         return { limited: count > max, count, remaining: Math.max(0, max - count), resetMs: 1000 };
       },
     };
@@ -653,7 +594,7 @@ describe('rate-limiting: global limiter on the Redis path honours the per-call m
     const max = 3;
     const deps = makeDeps({
       redis: {},
-      ...makeRedisStubs(max),
+      ...makeRedisStubs(),
       resolveRequestToken: (req: any) => ({ token: req.headers['x-user-token'] || null }),
     });
     const middleware = createRateLimiters(deps).rateLimit(max);
@@ -728,7 +669,8 @@ describe('rate-limiting: Redis failure paths (characterization)', () => {
   it('global: a Redis limiter throw falls back to memory and counts the fallback', async () => {
     const deps = makeDeps({
       config: { RATE_LIMIT_MAX: 1 },
-      redisRateLimiter: { check: async () => { throw new Error('redis down'); } },
+      redis: {},
+      redisRateCheck: async () => { throw new Error('redis down'); },
     });
     const rl = createRateLimiters(deps);
     const middleware = rl.rateLimit();
@@ -740,7 +682,7 @@ describe('rate-limiting: Redis failure paths (characterization)', () => {
   });
 
   it('global: a Redis limiter that signals fallback is served from memory', async () => {
-    const deps = makeDeps({ redisRateLimiter: { check: async () => ({ fallback: true }) } });
+    const deps = makeDeps({ redis: {}, redisRateCheck: async () => ({ fallback: true }) });
     const rl = createRateLimiters(deps);
     let nextCalled = false;
     await rl.rateLimit()(mockReq(), mockRes(), () => { nextCalled = true; });
@@ -884,6 +826,27 @@ describe('rate-limiting: token and IP checks (characterization)', () => {
     assert.equal(r.status, 429);
     assert.equal(r.headers.limit, '40');
     assert.equal(r.warns[0].scope, 'crews:ip:1.2.3.4');
+  });
+
+  it('scoped: a limit reached on the in-memory fallback logs the bare key once', async () => {
+    const warns: any[] = [];
+    const d = makeDeps({
+      log: { info() {}, error() {}, debug() {}, warn: (msg: string, meta: any) => { if (msg === 'rate-limit:exceeded') warns.push(meta); } },
+    });
+    const limiter = createRateLimiters(d).rateLimit(1, 'crews');
+    for (let i = 0; i < 3; i++) await limiter(mockReq(), mockRes(), () => {});
+    assert.deepEqual(warns, [{ scope: '1.2.3.4', ip: '1.2.3.4', path: '/api/test', userId: undefined, fallback: true }]);
+  });
+
+  it('counts a global 429 with action default and a scoped 429 with the scope as action', async () => {
+    const inc = mock.fn();
+    const deps = { promMetrics: { rateLimitHitsCounter: { inc } } };
+    await run({ script: { [tokKey]: stubResult(true, 0) }, deps });
+    await run({ scope: 'crews', script: { [`rl:crews:tok:hash:${TOKEN}`]: stubResult(true, 0) }, deps });
+    assert.deepEqual(inc.mock.calls.map((c: any) => c.arguments[0]), [
+      { tier: 'route', action: 'default' },
+      { tier: 'route', action: 'crews' },
+    ]);
   });
 
   it('a fallback result for one key is served from memory and still compared with the other', async () => {

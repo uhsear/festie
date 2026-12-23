@@ -75,7 +75,6 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[3],
   },
   guestButton: {
-    marginTop: t.spacing[5],
     alignItems: 'center' as const,
     minHeight: 44,
     justifyContent: 'center' as const,
@@ -85,7 +84,7 @@ const useStyles = makeStyles((t) => ({
     marginTop: t.spacing[2],
   },
   linkButton: {
-    marginTop: t.spacing[5],
+    marginTop: t.spacing[2],
     alignItems: 'center' as const,
     minHeight: 44,
     justifyContent: 'center' as const,
@@ -218,7 +217,7 @@ export default function RegisterScreen() {
         ref={scrollRef}
         contentContainerStyle={[
           styles.inner,
-          { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
+          { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[2] },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -327,7 +326,7 @@ export default function RegisterScreen() {
           style={styles.button}
         />
 
-        <ProviderButtons mode="signin" register />
+        <ProviderButtons mode="signin" />
 
         <Link href="/(auth)/login" asChild>
           <AppPressable

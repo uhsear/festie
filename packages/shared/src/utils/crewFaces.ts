@@ -1,7 +1,6 @@
 import type { PeerLocation, Stage } from '../types/domain';
-import { etaMinutes, haversineMeters, type Coord } from './geo';
+import { etaMinutes, haversineMeters, RECENT_FIX_MS, type Coord } from './geo';
 import type { CrewWhereabout } from './dayOf';
-import { RECENT_FIX_MS } from './mapPlace';
 
 /** A member counts as "at" a stage when their fix is this close (metres). */
 const FACE_STAGE_RADIUS_M = 200;

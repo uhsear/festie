@@ -6,10 +6,11 @@
  * web CrewMap and the mobile OfflineMap, so both show the same copy and math.
  */
 
-import { ARRIVED_LABEL, buildPursuit, etaMinutes, formatDistance, haversineMeters, nearestPin } from './geo';
+import { ARRIVED_LABEL, RECENT_FIX_MS, buildPursuit, etaMinutes, formatDistance, haversineMeters, nearestPin } from './geo';
 import type { Coord, Pursuit } from './geo';
 import { humanizeAmenityType } from './mapAuthoring';
 import type { FestivalCamera, MapPin } from './mapPins';
+import type { MeetingPointPrefillSearch } from './meetingPointSearch';
 import type { AmenityType, PeerLocation, SosEntry, Stage } from '../types/domain';
 
 /** Location state shared by web and mobile maps. */
@@ -52,6 +53,40 @@ export const MAP_AMENITY_CATEGORIES: AmenityType[] = [
 /** The "Nearest" quick targets, in order. */
 export const NEAREST_AMENITY_TYPES: AmenityType[] = ['medical', 'water', 'toilet'];
 
+/**
+ * The types on the map's chip row, in order: the three Nearest types always, so a miss can
+ * say so, then the other mapped types. Read-only has no Nearest, so it lists mapped types only.
+ */
+export function amenityChipTypes(amenityPins: readonly MapPin[], { readOnly }: { readOnly: boolean }): AmenityType[] {
+  if (amenityPins.length === 0) return [];
+  const mapped = (type: AmenityType) => amenityPins.some((p) => p.amenityType === type);
+  return [
+    ...NEAREST_AMENITY_TYPES.filter((type) => !readOnly || mapped(type)),
+    ...MAP_AMENITY_CATEGORIES.filter((type) => !NEAREST_AMENITY_TYPES.includes(type) && mapped(type)),
+  ];
+}
+
+/**
+ * The amenity pins to draw: first aid always, the chosen type, and the pin of the open card or
+ * the way bar (`keepId`). `all` draws every pin, for the map editors.
+ */
+export function amenitiesToDraw(
+  amenityPins: readonly MapPin[],
+  { chosen, keepId, all }: { chosen: AmenityType | null; keepId?: string | null; all: boolean },
+): MapPin[] {
+  return amenityPins.filter(
+    (p) => all || p.amenityType === 'medical' || p.amenityType === chosen || p.id === keepId,
+  );
+}
+
+/**
+ * The chosen type after a chip tap. A second tap clears it unless `keep`: pass true while a route or a
+ * location request runs, and for a chip that starts a Nearest route, so one tap always starts it.
+ */
+export function nextAmenityType(current: AmenityType | null, tapped: AmenityType, keep: boolean): AmenityType | null {
+  return current === tapped && !keep ? null : tapped;
+}
+
 /** Copy when no pin of the type is mapped. */
 export function nearestMissingCopy(type: AmenityType): string {
   switch (type) {
@@ -60,7 +95,7 @@ export function nearestMissingCopy(type: AmenityType): string {
     case 'water':
       return 'No water point is mapped. Ask any staff member.';
     case 'toilet':
-      return 'No toilets are mapped. Ask any staff member.';
+      return 'No restrooms are mapped. Ask any staff member.';
     default:
       return 'None is mapped. Ask any staff member.';
   }
@@ -98,6 +133,19 @@ export function placeTargetId(place: MapPlace): string {
   return `place:${place.kind}:${place.id}`;
 }
 
+/**
+ * The pin the map is about: the open card's, else the one the way bar points at (`place:<kind>:<id>`
+ * or `amenity:<id>`, where the id may hold a colon). Null for a peer, an SOS or nothing.
+ */
+export function mapPlaceRef(
+  place: Pick<MapPlace, 'kind' | 'id'> | null,
+  pursueId: string | null | undefined,
+): Pick<MapPlace, 'kind' | 'id'> | null {
+  if (place) return { kind: place.kind, id: place.id };
+  const m = /^(?:place:(stage|meeting-point|amenity)|amenity):(.+)$/.exec(pursueId ?? '');
+  return m ? { kind: (m[1] as MapPlaceKind | undefined) ?? 'amenity', id: m[2]! } : null;
+}
+
 // toFixed(6) rounds the binary value (28.5383355 -> 28.538335); round half away from zero on the decimal instead.
 function round6(n: number): string {
   return `${n < 0 ? '-' : ''}${(Math.round(Math.abs(n) * 1e6) / 1e6).toFixed(6)}`;
@@ -108,9 +156,10 @@ function externalMapUrl(coord: Coord): string {
   return `https://maps.google.com/?q=${round6(coord.latitude)},${round6(coord.longitude)}`;
 }
 
-/** `${name} (${kindLabel}): ${externalMapUrl(coord)}` */
+/** `${name} (${kindLabel}): ${externalMapUrl(coord)}`, without the bracket when the kind repeats the name. */
 export function placeShareText(place: MapPlace): string {
-  return `${place.name} (${place.kindLabel}): ${externalMapUrl(place.coord)}`;
+  const kind = place.name.trim().toLowerCase() === place.kindLabel.toLowerCase() ? '' : ` (${place.kindLabel})`;
+  return `${place.name}${kind}: ${externalMapUrl(place.coord)}`;
 }
 
 /** The place's walking line, `4 min walk · 310 m`, or null when there is no fix. */
@@ -132,9 +181,6 @@ export function stageCoord(
   if (!s || !Number.isFinite(s.latitude) || !Number.isFinite(s.longitude)) return null;
   return { latitude: s.latitude as number, longitude: s.longitude as number };
 }
-
-/** A fix is recent when it is 5 minutes old or less. */
-export const RECENT_FIX_MS = 300_000;
 
 export function isFixRecent(fixAtMs: number | null | undefined, nowMs: number): boolean {
   return typeof fixAtMs === 'number' && Number.isFinite(fixAtMs) && nowMs - fixAtMs <= RECENT_FIX_MS;
@@ -281,15 +327,6 @@ export function meetingPointPrefill(place: MapPlace): { label: string; location:
   };
 }
 
-/** The /crew search a web place card sends to the Find tab, so the meeting-point form opens with the spot filled in. */
-export interface MeetingPointPrefillSearch {
-  mpLat: number;
-  mpLng: number;
-  mpLabel: string;
-  mpLocation: string;
-  mpStage?: string;
-}
-
 export function meetingPointPrefillSearch(place: MapPlace): MeetingPointPrefillSearch {
   const { label, location, stageReference } = meetingPointPrefill(place);
   return {
@@ -298,33 +335,6 @@ export function meetingPointPrefillSearch(place: MapPlace): MeetingPointPrefillS
     mpLabel: label,
     mpLocation: location,
     ...(stageReference ? { mpStage: stageReference } : {}),
-  };
-}
-
-// A router parses a bare "5" in the URL to a number, so a short stage name arrives as one.
-function searchText(value: unknown, max: number): string {
-  const text = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
-  return typeof text === 'string' ? text.trim().slice(0, max) : '';
-}
-
-function searchCoord(value: unknown, limit: number): number | null {
-  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-  return typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= limit ? n : null;
-}
-
-/** The prefill search, or null unless a finite in-range coordinate pair and a location are present. Lengths follow meetingPointPrefill. */
-export function parseMeetingPointPrefillSearch(search: Record<string, unknown>): MeetingPointPrefillSearch | null {
-  const mpLat = searchCoord(search.mpLat, 90);
-  const mpLng = searchCoord(search.mpLng, 180);
-  const mpLocation = searchText(search.mpLocation, 200);
-  if (mpLat === null || mpLng === null || !mpLocation) return null;
-  const mpStage = searchText(search.mpStage, 100);
-  return {
-    mpLat,
-    mpLng,
-    mpLabel: searchText(search.mpLabel, 100) || `Meet at ${mpLocation}`.slice(0, 100),
-    mpLocation,
-    ...(mpStage ? { mpStage } : {}),
   };
 }
 
@@ -338,11 +348,6 @@ export function placeFromMeetingPointPrefill(prefill: MeetingPointPrefillSearch)
     kindLabel: isStage ? 'Stage' : 'Place',
     coord: { latitude: prefill.mpLat, longitude: prefill.mpLng },
   };
-}
-
-/** A meeting-point id from the URL (`/crew?mp=<id>`), or null when it is not a usable id. */
-export function parseMeetingPointFocusId(value: unknown): string | null {
-  return searchText(value, 100) || null;
 }
 
 /** The pin behind a place-select or an open card, or null when it is no longer mapped. */
@@ -405,8 +410,9 @@ export const MAP_COPY = {
   skipMarkers: 'Skip map markers',
   filterAmenities: 'Filter amenities by category',
   dismiss: 'Dismiss',
-  showOnMap: 'Show on map',
-  nearestWayLabel: (name: string) => `Show the way to the nearest ${name.toLowerCase()}`,
+  /** "Restrooms" is the only plural type name; the nearest one is a single restroom. */
+  nearestWayLabel: (name: string) =>
+    `Show the way to the nearest ${name.toLowerCase().replace(/^restrooms$/, 'restroom')}`,
   noMappedMeetingPoints: 'No mapped meeting points yet',
   addLocationToMeetingPoint: 'Add a location to a meeting point to see it here.',
   organizersAddStages: 'Stages and amenities show here once the organizers add them.',

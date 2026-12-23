@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { REMINDER_LEAD_MINUTES } from '@festie/shared/utils';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import { reminderDeliveryState } from '../../lib/reminderDeliveryState';
 import { useToast } from '../../lib/toastContext';
@@ -17,9 +18,6 @@ interface Props {
   reminderBusy: number | null | 'clear';
   onReminderClick: (minutes: number | null) => Promise<void>;
 }
-
-// Must match the server's allowed lead times (ALLOWED_REMINDER_MINUTES).
-const options = [5, 10, 15, 30, 60] as const;
 
 const baseButtonClass =
   'flex-1 py-2.5 min-h-[44px] rounded-full text-center bg-bg-card border-2 border-border-input cursor-pointer transition-[background-color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
@@ -78,7 +76,7 @@ export default function DetailReminderPicker({
         Remind me before it starts
       </SectionLabel>
       <div role="group" aria-labelledby={titleId} className={cn('flex gap-2', problem || reminderIsDefault ? 'mb-2' : 'mb-6')}>
-        {options.map((m) => {
+        {REMINDER_LEAD_MINUTES.map((m) => {
           const active = myReminder === m;
           const isThisBusy = reminderBusy === m;
           // The active chip keeps its fill (aria-disabled) while a save runs or the festival is archived.

@@ -12,8 +12,6 @@ const meta = {
     },
     name: { control: 'text' },
     image: { control: 'text' },
-    showOnline: { control: 'boolean' },
-    isOnline: { control: 'boolean' },
   },
 } satisfies Meta<typeof Avatar>;
 
@@ -69,26 +67,6 @@ export const Large: Story = {
   },
 };
 
-// -- Online Status --
-
-export const OnlineIndicator: Story = {
-  args: {
-    name: 'Bob Smith',
-    size: 'md',
-    showOnline: true,
-    isOnline: true,
-  },
-};
-
-export const OfflineIndicator: Story = {
-  args: {
-    name: 'Bob Smith',
-    size: 'md',
-    showOnline: true,
-    isOnline: false,
-  },
-};
-
 // -- Combined --
 
 export const AllSizes: Story = {
@@ -98,19 +76,6 @@ export const AllSizes: Story = {
       <Avatar name="User" size="sm" />
       <Avatar name="User" size="md" />
       <Avatar name="User" size="lg" />
-    </div>
-  ),
-};
-
-export const WithOnlineStatus: Story = {
-  render: () => (
-    <div className="flex items-end gap-4">
-      <Avatar name="Online User" size="sm" showOnline isOnline />
-      <Avatar name="Offline User" size="sm" showOnline isOnline={false} />
-      <Avatar name="Online User" size="md" showOnline isOnline />
-      <Avatar name="Offline User" size="md" showOnline isOnline={false} />
-      <Avatar name="Online User" size="lg" showOnline isOnline />
-      <Avatar name="Offline User" size="lg" showOnline isOnline={false} />
     </div>
   ),
 };

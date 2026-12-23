@@ -12,6 +12,7 @@ import {
   timeZoneCity,
   TOPIC_GLOBAL_KEY,
   visibleNotificationRows,
+  type ReminderLead,
 } from '@festie/shared/utils';
 import { useNotificationTopics } from '@festie/shared/hooks';
 import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
@@ -406,8 +407,6 @@ function PushSubsection({ push }: { push: PushState }) {
 
 type PushState = ReturnType<typeof usePushNotifications>;
 
-type MustSeeMinutes = 5 | 10 | 15 | 30 | 60;
-
 /**
  * Per-category notification preferences plus quiet hours, backed by the shared
  * notificationPrefs store (GET/PUT /notifications/prefs). Web parity with the mobile
@@ -485,7 +484,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
                     disabled={offlineMode}
                     onChange={(e) =>
                       void updatePrefs({
-                        mustSeeReminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as MustSeeMinutes),
+                        mustSeeReminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as ReminderLead),
                       })
                     }
                     className="w-auto px-2 disabled:opacity-60"

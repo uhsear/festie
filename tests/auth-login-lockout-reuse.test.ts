@@ -58,7 +58,7 @@ describe('login limits', { concurrency: 1 }, () => {
   });
 
   test('the login IP cap counts the shared "unknown" IP too', async () => {
-    const state: any = { loginIpRateLimits: new Map(), authRateLimits: new Map(), adminAuthRateLimits: new Map() };
+    const state: any = { loginIpRateLimits: new Map(), authRateLimits: new Map() };
     const { loginIpRateLimit } = createRateLimiters({
       config: { CLUSTER_SIZE: 1, AUTH_RATE_LIMIT_WINDOW: 300000, AUTH_RATE_LIMIT_MAX: 10, AUTH_LOGIN_IP_RATE_LIMIT_MAX: 3, MAX_RATE_LIMIT_ENTRIES: 100 },
       state,
@@ -70,7 +70,6 @@ describe('login limits', { concurrency: 1 }, () => {
       ErrorCodes: { RATE_LIMITED: 'RATE_LIMITED' },
       hashSessionToken: (t: string) => t,
       resolveRequestToken: () => ({ token: null }),
-      redisRateLimiter: null,
       redisAuthRateLimiter: null,
       redisLoginIpRateLimiter: null,
       redisSocketConnectLimiter: null,

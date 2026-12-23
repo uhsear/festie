@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { QUEUED_WRITE_MESSAGE } from '@festie/shared/utils/crewWrites';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import RidesTab from './RidesTab';
 
@@ -17,8 +18,9 @@ vi.mock('@festie/shared/stores', async (importOriginal) => ({
       days: [{ id: 'd1', date: '2026-07-04' }],
     }),
 }));
+const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock('../../lib/toastContext', () => ({
-  useToast: () => ({ toast: vi.fn(), toastError: vi.fn(), toastUndo: vi.fn() }),
+  useToast: () => ({ toast, toastError: vi.fn(), toastUndo: vi.fn() }),
 }));
 vi.mock('../../hooks/useHaptics', () => ({ useHaptics: () => ({ select: vi.fn(), warning: vi.fn() }) }));
 
@@ -205,6 +207,17 @@ describe('RidesTab', () => {
     const request = update.mock.calls[0]![2];
     expect(request).not.toHaveProperty('departTime');
     expect(request.departAt).toBe('after lunch');
+  });
+
+  it.each([
+    ['queued offline', { _optimistic: true }, [QUEUED_WRITE_MESSAGE, 'info']],
+    ['sent', {}, ['Ride saved', 'success']],
+  ])('a saved edit that was %s says so', async (_name, saved, expected) => {
+    setup([offer({ created_by: 'me' })]);
+    (state.updateRideOffer as ReturnType<typeof vi.fn>).mockResolvedValue(offer(saved));
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit ride/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save ride' }));
+    await waitFor(() => expect(toast.mock.calls).toEqual([expected]));
   });
 
   it('saving an edit with a festival frame keeps the legacy free-text time', async () => {

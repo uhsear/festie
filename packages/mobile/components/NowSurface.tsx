@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet } from '@festie/shared/types';
@@ -9,7 +9,6 @@ import {
   fmtZonedClock,
   fmtZonedWeekday,
   festivalStartCopy,
-  festivalTint,
   LIVE_CARD_LIMIT,
   startsInIsRelative,
   formatBatteryLabel,
@@ -22,6 +21,7 @@ import {
 } from '@festie/shared/utils';
 import { COPY, PRIORITY_SYMBOLS, wrapUpBalanceLine } from '@festie/shared/constants';
 import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens, iconSize } from '../hooks/useTokens';
+import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { priorityColor } from '../lib/priorityColor';
 import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from './AppPressable';
@@ -46,32 +46,21 @@ const MAX_CREW_ROWS = 5;
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-/** Small stand-in for the Wrap poster (9:16, festival tint). Decorative; the Wrap button carries the action. */
-function WrapThumb({ festivalName }: { festivalName?: string }) {
-  const s = useStyles();
-  const tint = festivalTint(festivalName);
-  return (
-    <View
-      testID="fm-wrap-thumb"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={[s.wrapThumb, { backgroundColor: tint.bg, borderTopColor: tint.active }]}
-    />
-  );
-}
-
 function Quiet({
   icon,
   title,
   body,
   action,
   lead,
+  heading = false,
 }: {
-  icon: IconName | ReactNode;
+  icon: IconName;
   title: string;
   body?: string;
   action?: ReactNode;
   lead?: string;
+  /** The title is the section heading, for a card with no label above it. */
+  heading?: boolean;
 }) {
   const t = useTokens();
   const s = useStyles();
@@ -83,9 +72,9 @@ function Quiet({
         </Text>
       ) : null}
       <View style={s.quietRow}>
-        {isValidElement(icon) ? icon : <Ionicons name={icon as IconName} size={iconSize.md} color={t.colors.text.muted} />}
+        <Ionicons name={icon} size={iconSize.md} color={t.colors.text.muted} />
         <View style={s.flex}>
-          <Text style={s.quietTitle} maxFontSizeMultiplier={typeScaleCap('title')}>
+          <Text style={s.quietTitle} accessibilityRole={heading ? 'header' : undefined} maxFontSizeMultiplier={typeScaleCap('title')}>
             {title}
           </Text>
           {body ? <Text style={s.secondary}>{body}</Text> : null}
@@ -105,8 +94,6 @@ interface HeroProps {
   getStageName: (stageId: string) => string | undefined;
   /** Resolved colour for a stage; drawn as the card's leading rail, never as text (raw stage hues fail contrast). */
   getStageColor?: (stageId: string) => string;
-  /** Tints the Wrap thumbnail once the festival is over. Never rendered as text. */
-  festivalName?: string;
   onOpenSet: (set: FestivalSet) => void;
   onBrowse: () => void;
   onWrap?: () => void;
@@ -123,7 +110,6 @@ export function NowHero({
   lineupMode,
   getStageName,
   getStageColor,
-  festivalName,
   onOpenSet,
   onBrowse,
   onWrap,
@@ -210,10 +196,11 @@ export function NowHero({
   } else if (phase === 'after') {
     body = (
       <Quiet
-        icon={<WrapThumb festivalName={festivalName} />}
+        heading
+        icon={CONCEPT_IONICON.wrap}
         title="That's a wrap"
         body="The festival is over."
-        action={onWrap ? <Button label={COPY.wrap.open} variant="secondary" onPress={onWrap} /> : undefined}
+        action={onWrap ? <Button label={COPY.wrap.open} onPress={onWrap} /> : undefined}
       />
     );
   } else if (!lineupMode && todayCount === 0) {
@@ -285,15 +272,17 @@ export function NowHero({
 
   return (
     <View style={s.section}>
-      <View style={s.headingRow}>
-        {live ? (
-          <View accessible accessibilityRole="header">
-            <LiveDot label={heading.toUpperCase()} live={live} />
-          </View>
-        ) : (
-          <SectionLabel style={s.flushLabel}>{heading}</SectionLabel>
-        )}
-      </View>
+      {phase === 'after' ? null : (
+        <View style={s.headingRow}>
+          {live ? (
+            <View accessible accessibilityRole="header">
+              <LiveDot label={heading.toUpperCase()} live={live} />
+            </View>
+          ) : (
+            <SectionLabel style={s.flushLabel}>{heading}</SectionLabel>
+          )}
+        </View>
+      )}
       {body}
     </View>
   );
@@ -529,6 +518,7 @@ export function CrewWrapUp({
 }) {
   const t = useTokens();
   const s = useStyles();
+  const unsettled = balance !== null && Math.abs(balance) > 0.01;
   return (
     <View style={[s.card, s.section]}>
       <View style={s.quietRow}>
@@ -540,7 +530,7 @@ export function CrewWrapUp({
           <Text style={s.secondary}>{wrapUpBalanceLine(balance, balanceFailed)}</Text>
         </View>
       </View>
-      <Button label={balance !== null && Math.abs(balance) > 0.01 ? 'Settle up' : 'See expenses'} onPress={onSettle} />
+      <Button label={unsettled ? 'Settle up' : 'See expenses'} variant={unsettled ? 'primary' : 'secondary'} onPress={onSettle} />
       <Button label="Manage crew" variant="secondary" onPress={onReform} />
     </View>
   );
@@ -643,7 +633,6 @@ const useStyles = makeStyles((t) => ({
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.spacing[3], rowGap: t.spacing[1] },
   leadCountdown: { ...typeStyle('heading', undefined, { tabular: true }), color: t.colors.text.primary },
   leadCountdownLg: { ...typeStyle('display-lg', undefined, { tabular: true }), color: t.colors.text.primary },
-  wrapThumb: { width: 54, height: 96, borderRadius: t.radii.default, borderWidth: 1, borderColor: t.colors.border.default, borderTopWidth: 3 },
   figure: { ...typeStyle('numeral', 600), color: t.colors.text.primary },
   figureMuted: { ...typeStyle('numeral'), color: t.colors.text.secondary },
   nextRow: {
