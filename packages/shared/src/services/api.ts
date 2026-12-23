@@ -4,7 +4,7 @@ import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
 import { legacyPickBody, withoutNewerPicks } from './pickDeltas';
-import { enqueueMutation, drainQueue, discardQueued, rewriteQueued, replacesQueued, forgetReplacedFailure } from './offlineQueue';
+import { enqueueMutation, drainQueue, discardQueued, rewriteQueued, replacesQueued, forgetReplacedFailure, madeAtOf } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
 
@@ -207,7 +207,7 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
 }
 
 /**
- * Take the sets a pick write names out of the pick writes queued before it, or a held one puts their old pick
+ * Take the sets a pick write names out of the queued pick writes made before it, or a held one puts their old pick
  * back. An entry with no other set is dropped only once this write is `sent`: here for a direct write, in the
  * drain (leftAfterSent) for a queued one. Never throws.
  */
@@ -215,7 +215,7 @@ async function dropOlderPicks(url: string, body: unknown, madeAt: number, sent: 
   if (!(body as { pickDeltas?: unknown } | undefined)?.pickDeltas) return;
   try {
     await rewriteQueued((queued) => {
-      if (queued.createdAt >= madeAt) return queued;
+      if (madeAtOf(queued) >= madeAt) return queued;
       const left = withoutNewerPicks(queued, { url, body });
       return left === null && !sent ? queued : left;
     });
@@ -294,8 +294,8 @@ async function maybeQueueOffline<T>(path: string, method: string, options: ApiOp
 /**
  * An online write succeeded: drop the older queued and failed writes it replaces, or the next drain
  * or Try again puts their value back. Dropping a queued one needs an explicit clientId, because a body
- * under the default `METHOD:path` key can be partial (one home base field). Entries queued after
- * `startedAt` are newer edits and stay. An older replay already on the wire cannot be recalled.
+ * under the default `METHOD:path` key can be partial (one home base field). Edits made after
+ * `startedAt` stay. An older replay already on the wire cannot be recalled.
  */
 async function dropReplacedWrites(url: string, method: string, options: ApiOptions, startedAt: number): Promise<void> {
   if (options._bypassOfflineQueue || !isMutatingMethod(method) || !isOfflineEligible(url)) return;
@@ -304,7 +304,7 @@ async function dropReplacedWrites(url: string, method: string, options: ApiOptio
   try {
     const { pendingSync, failedSync } = useUIStore.getState();
     if (wholeValue && pendingSync > 0) {
-      await discardQueued((queued) => queued.createdAt < startedAt && replacesQueued({ clientId, url }, queued));
+      await discardQueued((queued) => madeAtOf(queued) < startedAt && replacesQueued({ clientId, url }, queued));
       await dropOlderPicks(url, body, startedAt, true);
     }
     // A failed create stays: its queued children need its own replay to learn the real id.

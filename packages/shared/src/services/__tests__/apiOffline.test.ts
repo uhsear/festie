@@ -582,6 +582,35 @@ describe('an online write while an older one is still queued', () => {
     expect((await queue.readQueueRaw()).map((q) => q.body)).toEqual([{ v: 'newer' }]);
   });
 
+  it.each([
+    // [case, path, older id, older body, newer id, newer body, what the drain may still send]
+    ['the same thing', '/crews/c1/status', 'status-c1-me', { status: 'old' }, 'status-c1-me', { status: 'new' }, []],
+    ['another note of the same profile', '/profiles/p1', 'note-p1-a', { notes: { a: 'x' } }, 'note-p1-b', { notes: { a: 'x', b: 'y' } }, []],
+    ['one set of a bulk pick', '/profiles/p1', 'bulk-p1-1', { pickDeltas: { s1: 'must', s2: 'must' } }, 'pick-p1-s1', { pickDeltas: { s1: null } }, [{ pickDeltas: { s2: 'must' } }]],
+  ])('does not send an older write of %s that timed out while the newer one was on the wire', async (_n, path, olderId, older, newerId, newer, left) => {
+    const { api: realApi, queue, ui } = await setup();
+    const sent: unknown[] = [];
+    const wire: { answer: (r: Response) => void; fail: (e: Error) => void }[] = [];
+    vi.stubGlobal('fetch', (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body));
+      if (sent.length > 2) return Promise.resolve(okResponse({ data: {}, error: null }));
+      return new Promise<Response>((answer, fail) => wire.push({ answer, fail }));
+    });
+    const first = realApi.put(path, older, { clientId: olderId });
+    await vi.waitFor(() => expect(wire).toHaveLength(1));
+    await tick();
+    const second = realApi.put(path, newer, { clientId: newerId });
+    await vi.waitFor(() => expect(wire).toHaveLength(2));
+    await tick();
+    wire[0]!.fail(new TypeError('Network request failed'));
+    await first;
+    expect(ui.getState().pendingSync).toBe(1);
+    wire[1]!.answer(okResponse({ data: {}, error: null }));
+    await second;
+    await vi.waitFor(async () => expect(await queue.readQueueRaw()).toEqual([]));
+    expect(sent).toEqual([older, newer, ...left]);
+  });
+
   it('still replaces an entry that was held from before when the online write times out', async () => {
     const { api: realApi, net, hold, queue } = await setup();
     await hold(() => realApi.put('/crews/c1/status', { status: 'old' }, { clientId: 'status-c1-me' }));
