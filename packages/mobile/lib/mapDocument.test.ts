@@ -838,6 +838,20 @@ describe('map document — saved archive read over the bridge', () => {
     expect(html).toMatch(/\.festie-chip \{[^}]*font: 600 12px/);
   });
 
+  it.each([
+    ['stage', colors],
+    ['daylight', colorsDaylight],
+  ] as const)('pulses the SOS marker in coral, never in the aqua of a live friend (%s)', (theme, c) => {
+    const doc = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+    const pulseOf = (cls: string) => {
+      const name = doc.match(new RegExp(`\\.${cls} \\{[^}]*animation: (\\w+) `))![1]!;
+      return doc.match(new RegExp(`@keyframes ${name} \\{(?:[^{}]*\\{[^}]*\\})*`))![0];
+    };
+    expect(pulseOf('festie-sos').match(/rgba\([\d,]+/g)).toEqual([`rgba(${rgb(c.accent.coral)},0`, `rgba(${rgb(c.accent.coral)},0`]);
+    expect(pulseOf('festie-peer')).toContain(`rgba(${rgb(c.accent.aqua)},`);
+  });
+
   it('leaves marker positioning to MapLibre', () => {
     const html = buildMapHtml(CENTER, RASTER_STYLE, null);
     for (const cls of ['festie-marker', 'festie-peer', 'festie-sos', 'festie-stage', 'festie-amenity', 'festie-zone-label', 'festie-draft-dot', 'festie-self']) {

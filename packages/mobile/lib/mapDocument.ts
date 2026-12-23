@@ -284,12 +284,16 @@ export function buildMapHtml(
       font: 700 ${px(18)} -apple-system, system-ui, sans-serif;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 6px ${withAlpha(brand.coral, 0.35)};
-      animation: festiePulse 1.2s ease-out infinite;
+      animation: festieSosPulse 1.2s ease-out infinite;
       z-index: 6;
     }
     @keyframes festiePulse {
       0% { box-shadow: 0 0 0 0 ${withAlpha(brand.aqua, 0.45)}; }
       100% { box-shadow: 0 0 0 14px ${withAlpha(brand.aqua, 0)}; }
+    }
+    @keyframes festieSosPulse {
+      0% { box-shadow: 0 0 0 0 ${withAlpha(brand.coral, 0.45)}; }
+      100% { box-shadow: 0 0 0 14px ${withAlpha(brand.coral, 0)}; }
     }
     /* Respect the OS Reduce Motion setting inside the WebView (the RN reduce-motion
        hook can't reach this document) — drop the infinite pulse, keep the dot. */
