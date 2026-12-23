@@ -150,6 +150,7 @@ describe('map tab bottom inset', () => {
     expect(src).not.toContain('IOS_NATIVE_TAB_BAR_HEIGHT');
     // OfflineMap adds insets.bottom itself, and inside a tab that already includes the bar.
     expect(src.match(/bottomInset=/g)).toHaveLength(1);
-    expect(src).toContain("bottomInset={Platform.OS === 'ios' ? insets.bottom : 0}");
+    expect(src).toContain('const tabBarInset = useTabBarInset();');
+    expect(src).toContain('bottomInset={tabBarInset}');
   });
 });
