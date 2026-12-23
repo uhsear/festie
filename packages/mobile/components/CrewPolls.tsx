@@ -104,7 +104,8 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   const stageName = (stageId: string): string | null => stages.find((st) => st.id === stageId)?.name ?? null;
 
-  const readOnly = useFestivalReadOnly();
+  // The festival on screen can be another one: its end must not close this crew's lists.
+  const readOnly = useFestivalReadOnly() && !!crewFestival;
   /** The kind of poll the form is making; null while the form is closed. */
   const [kind, setKind] = useState<PollKind | null>(null);
   const [question, setQuestion] = useState('');

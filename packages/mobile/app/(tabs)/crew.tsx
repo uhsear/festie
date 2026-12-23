@@ -194,7 +194,7 @@ function CrewScreen() {
 
   // Loads crews and selects the first one; status drives the loading/error/none branches.
   const { status, retry, error: activeCrewError, stale } = useActiveCrew();
-  const readOnly = useFestivalReadOnly();
+  const festivalReadOnly = useFestivalReadOnly();
 
   // Reset the transient sub-feature UI whenever the active crew changes. Done
   // with the render-time "previous value" pattern (keyed off the crew id) rather
@@ -682,6 +682,8 @@ function CrewScreen() {
   // Current user's role within this crew drives which admin controls show.
   const isOwner = isCrewOwner(crew, members, user.id);
   const crewFestival = festivalForCrew(crew, currentFestival);
+  // The festival on screen can be another one: its end must not close this crew.
+  const readOnly = festivalReadOnly && !!crewFestival;
   const inviteExpiry = formatInviteExpiry(crew.inviteExpiresAt);
   const inviteExpired = inviteExpiry === 'Expired';
   // The count sits above the member list, so the festival name has this line to itself.

@@ -103,7 +103,8 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
     "Couldn't remove the ride. Try again.",
   );
 
-  const readOnly = useFestivalReadOnly();
+  // The festival on screen can be another one: its end must not close this crew's lists.
+  const readOnly = useFestivalReadOnly() && !!crewFestival;
   const [showForm, setShowForm] = useState(false);
   const onFormLayout = useFormShown(showForm, onFormShown);
   const [editingId, setEditingId] = useState<string | null>(null);
