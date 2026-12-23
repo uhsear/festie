@@ -32,8 +32,8 @@ export type ZoneFeature = NonNullable<FestivalMapConfig['zones']>['features'][nu
 
 /**
  * Neutral fill/stroke color for a zone whose feature carries no (valid) color.
- * Indigo — reads on the dark basemap and is distinct from the coral meeting
- * pins + aqua peers (mirrors the amenity "info" treatment).
+ * Indigo — reads on the dark basemap and is distinct from the aqua meeting
+ * points + peers (mirrors the amenity "info" treatment).
  */
 export const ZONE_DEFAULT_COLOR = '#8aa4ff';
 
