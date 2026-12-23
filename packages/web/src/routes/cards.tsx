@@ -90,12 +90,13 @@ function useMountLimit(total: number, resetKey: string, all: boolean): number {
 
 export default function CardsView() {
   return (
-    <>
+    // `cards-page` makes the sub-header scroll with the page (pages.css), also when the list is empty and no .card-grid renders.
+    <div className="cards-page contents">
       <h1 className="sr-only">Schedule</h1>
       <RenderErrorBoundary name="cards">
         <CardsViewInner />
       </RenderErrorBoundary>
-    </>
+    </div>
   );
 }
 

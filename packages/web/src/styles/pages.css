@@ -115,12 +115,13 @@
 }
 
 /* ── Cards route: sub-header scrolls with content (:has) ─────────────── */
-.main-content:has(#main-content > .card-grid),
+/* .card-grid covers the route skeleton, .cards-page the loaded page, whose list can be empty. */
+.main-content:has(#main-content .cards-page),
 .main-content:has(#main-content .card-grid) {
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
 }
-.main-content:has(#main-content > .card-grid) > #main-content,
+.main-content:has(#main-content .cards-page) > #main-content,
 .main-content:has(#main-content .card-grid) > #main-content {
   overflow: visible !important;
   flex: none !important;

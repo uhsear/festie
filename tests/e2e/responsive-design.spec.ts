@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { test, expect, DEFAULT_PASSWORD, FIXTURE_NOW, createCrewViaApi, joinFestivalViaApi, registerViaApi, signIn } from './fixtures.js';
 
@@ -195,6 +195,28 @@ test.describe('responsive design', () => {
       await expect(page.getByRole('group', { name: 'Filter by stage' })).toBeVisible();
     });
   }
+
+  test('a search with no match scrolls with the open Filters panel in a 568 by 320 window', async ({ app, page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await gotoSchedule(page, app);
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await page.getByRole('textbox', { name: 'Search festival artists' }).fill('zzzz');
+    const message = page.getByRole('heading', { name: /No artist called/ });
+    await expect(message).toBeAttached();
+
+    // The wheel scrolls only what a finger can; scrollIntoView would also move a box that hides its overflow.
+    const wheelTo = async (target: Locator, dy: number) => {
+      await page.mouse.move(200, 200);
+      await expect(async () => {
+        await page.mouse.wheel(0, dy);
+        await expect(target).toBeInViewport({ ratio: 1, timeout: 500 });
+      }).toPass({ timeout: 8_000 });
+    };
+    await wheelTo(page.getByRole('button', { name: 'Clear all filters' }), 40);
+    await wheelTo(message, 40);
+    await wheelTo(page.locator('#main-content').getByRole('button', { name: 'Clear search' }), 40);
+    await wheelTo(page.getByRole('search'), -80);
+  });
 
   test('a link to an account section scrolls the page, not the shell, so the header stays on screen', async ({ app, page }) => {
     await createJoinedUser(page, app);
