@@ -5,6 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { duration, easing } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { inkOnFill } from '../lib/inkOnFill';
+import { TAB_ROLE } from '../lib/tabRole';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
 import PressableScale from './PressableScale';
@@ -16,6 +17,8 @@ const SEGMENT_FONT_SCALE = 1.2;
 export interface SegmentOption<T extends string> {
   value: T;
   label: string;
+  /** What a screen reader says instead of `label`; start it with `label` so Voice Control still matches. */
+  a11yLabel?: string;
   /** Dims the segment and makes it inert, for a view the screen cannot show right now. */
   disabled?: boolean;
 }
@@ -51,9 +54,9 @@ function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>)
       style={[s.segment, option.disabled && s.segmentDisabled]}
       onPress={() => onPress(option.value)}
       disabled={option.disabled}
-      accessibilityRole="tab"
+      accessibilityRole={TAB_ROLE}
       accessibilityState={{ selected: active, disabled: !!option.disabled }}
-      accessibilityLabel={option.label}
+      accessibilityLabel={option.a11yLabel ?? option.label}
     >
       <Text
         style={[s.label, active && { color: activeInk }]}

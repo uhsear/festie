@@ -35,6 +35,7 @@ import { useNowIndicator, type TimeBounds } from '../hooks/useNowIndicator';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useQuickPick } from '../hooks/useQuickPick';
 import { priorityIconName } from '../lib/prioritySymbol';
+import { TAB_ROLE } from '../lib/tabRole';
 import AppPressable from './AppPressable';
 import ClashHatch from './ClashHatch';
 import ClashChip from './ClashChip';
@@ -688,7 +689,7 @@ export default function TimelineView({
                   key={st.id}
                   onPress={() => jumpToStage(i)}
                   style={styles.dotTarget}
-                  accessibilityRole="tab"
+                  accessibilityRole={TAB_ROLE}
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={`${st.name}${live ? `, ${COPY.schedule.liveNow}` : ''}`}
                 >
