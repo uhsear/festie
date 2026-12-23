@@ -133,7 +133,7 @@ describe('loadInvitePreview', () => {
 
 describe('formatInviteDateRange', () => {
   it('formats a range in the shared festival-date style', () => {
-    assert.equal(formatInviteDateRange('2026-11-06', '2026-11-08'), 'Nov 6 – Nov 8, 2026');
+    assert.equal(formatInviteDateRange('2026-11-06', '2026-11-08'), 'Nov 6–8, 2026');
   });
 
   it('shows one date for a single-day festival and both years across a year change', () => {
