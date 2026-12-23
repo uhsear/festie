@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-vi.mock('../services/api', () => ({
+vi.mock('../services/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/api')>()),
   api: { get: vi.fn(), post: vi.fn() },
 }));
 
 import { api } from '../services/api';
+import type { User } from '../types';
+import { useAuthStore } from './authStore';
 import { useInboxStore, selectInboxUnread, type InboxItem } from './inboxStore';
 
 const mockApi = api as unknown as { get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> };
@@ -197,5 +200,115 @@ describe('inboxStore', () => {
       expect(mockApi.get).toHaveBeenCalledTimes(2);
       expect(useInboxStore.getState().items.map((i) => i.id)).toEqual(['new']);
     });
+  });
+
+  describe('a session that ends by a 401', () => {
+    const KEY = 'festie-inbox';
+    const saved = () => JSON.parse(localStorage.getItem(KEY)!).state;
+    const signIn = (id: string) => useAuthStore.getState().setUser({ id, username: id } as User);
+
+    async function endSession() {
+      mockApi.get.mockRejectedValueOnce(Object.assign(new Error('auth'), { status: 401 }));
+      await useAuthStore.getState().checkSession();
+      expect(useAuthStore.getState().user).toBeNull();
+    }
+
+    beforeEach(async () => {
+      useAuthStore.setState({ user: null, ownerId: null });
+      useInboxStore.setState({ ownerId: undefined });
+      signIn('a');
+      mockApi.get.mockResolvedValueOnce([item('a1', '2026-01-01T00:00:00Z')]);
+      await useInboxStore.getState().load();
+      await endSession();
+    });
+
+    afterEach(() => {
+      useAuthStore.setState({ user: null, ownerId: null });
+    });
+
+    it('leaves another account no rows, on screen or on disk, and no unread count', async () => {
+      signIn('b');
+      expect(useInboxStore.getState()).toMatchObject({ items: [], seenAt: null, loaded: false });
+      expect(saved()).toEqual({ items: [], seenAt: null, ownerId: 'b' });
+
+      mockApi.get.mockResolvedValueOnce([item('b2', '2026-02-02T00:00:00Z'), item('b1', '2026-02-01T00:00:00Z')]);
+      await useInboxStore.getState().load();
+      expect(selectInboxUnread(useInboxStore.getState())).toBe(0);
+    });
+
+    it('clears the rows even when the auth store lost its own owner', () => {
+      useAuthStore.setState({ ownerId: null });
+      signIn('b');
+      expect(useInboxStore.getState()).toMatchObject({ items: [], seenAt: null, loaded: false });
+    });
+
+    it('keeps the rows and the seen marker for the same account', () => {
+      signIn('a');
+      expect(useInboxStore.getState().items.map((i) => i.id)).toEqual(['a1']);
+      expect(useInboxStore.getState().seenAt).toBe('2026-01-01T00:00:00Z');
+    });
+
+    it('ignores the rows of the old account when the disk answers after another one signed in', async () => {
+      const disk = localStorage.getItem(KEY)!;
+      signIn('b');
+      localStorage.setItem(KEY, disk);
+      await useInboxStore.persist.rehydrate();
+      expect(useInboxStore.getState()).toMatchObject({ items: [], seenAt: null, ownerId: 'b' });
+      expect(saved().items).toEqual([]);
+    });
+
+    it('gives a blob from before the owner was saved to the account that is signed in', async () => {
+      const { ownerId: _owner, ...old } = saved();
+      useInboxStore.setState({ items: [], seenAt: null, ownerId: undefined });
+      signIn('a');
+      localStorage.setItem(KEY, JSON.stringify({ state: old, version: 0 }));
+      await useInboxStore.persist.rehydrate();
+      expect(useInboxStore.getState()).toMatchObject({ items: [{ id: 'a1' }], seenAt: '2026-01-01T00:00:00Z', ownerId: 'a' });
+      expect(saved().ownerId).toBe('a');
+    });
+  });
+
+  it('keeps the saved rows on disk when the sign-in comes before the disk answers', async () => {
+    const state = { items: [item('a1', '2026-01-01T00:00:00Z')], seenAt: '2026-01-01T00:00:00Z' };
+    let answer!: (blob: string) => void;
+    let disk = '';
+    vi.resetModules();
+    const { configureStorage } = await import('../platform/storage');
+    configureStorage({
+      getItem: () => new Promise<string>((r) => (answer = r)),
+      setItem: async (_key, blob) => void (disk = blob),
+      removeItem: async () => {},
+    });
+    const { useInboxStore: store, claimInbox } = await import('./inboxStore');
+    claimInbox('a');
+    answer(JSON.stringify({ state, version: 0 }));
+    await vi.waitFor(() => expect(store.persist.hasHydrated()).toBe(true));
+    expect(store.getState().items).toHaveLength(1);
+    expect(JSON.parse(disk).state).toEqual({ ...state, ownerId: 'a' });
+  });
+
+  it('writes to disk only when a refresh or a read marker changed something', async () => {
+    const rows = () => [item('b', '2026-01-02T00:00:00Z'), item('a', '2026-01-01T00:00:00Z')];
+    mockApi.get.mockImplementation(async () => rows());
+    mockApi.post.mockResolvedValue({});
+    await useInboxStore.getState().load();
+    const before = useInboxStore.getState().items;
+    const setItem = vi.spyOn(localStorage, 'setItem');
+    try {
+      later();
+      await useInboxStore.getState().load();
+      await useInboxStore.getState().load();
+      expect(useInboxStore.getState().items).toBe(before);
+      expect(setItem).not.toHaveBeenCalled();
+
+      mockApi.get.mockImplementation(async () => [item('c', '2026-01-03T00:00:00Z'), ...rows()]);
+      await useInboxStore.getState().load();
+      expect(setItem).toHaveBeenCalledTimes(1);
+      await useInboxStore.getState().markAllSeen();
+      expect(setItem).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(localStorage.getItem('festie-inbox')!).state.seenAt).toBe('2026-01-03T00:00:00Z');
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });
