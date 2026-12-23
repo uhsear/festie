@@ -7,7 +7,7 @@ const root = join(__dirname, '..');
 
 describe('design sweep: account deep links and inbox', () => {
   it('pull-to-refresh bumps Devices, Privacy and Public schedule', () => {
-    const src = read('app/(tabs)/account.tsx');
+    const src = read('app/settings/[section].tsx');
     for (const name of ['AccountDevicesSection', 'AccountPrivacySection', 'AccountPublicScheduleSection']) {
       expect(src).toContain(`<${name} refreshSignal={historyReload} />`);
       expect(read(`components/${name}.tsx`)).toMatch(/refreshSignal = 0/);

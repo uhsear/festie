@@ -1,7 +1,7 @@
 import { isAdminRouteBlocked, isGuestBlocked, ORGANIZER_ADMIN_ROUTES } from './authRoutes';
 
 describe('isGuestBlocked', () => {
-  it.each([['wrap'], ['rate'], ['caught'], ['crew-plan'], ['crew-compare'], ['admin'], ['manage'], ['inbox'], ['(tabs)', 'account']])(
+  it.each([['wrap'], ['rate'], ['caught'], ['crew-plan'], ['crew-compare'], ['admin'], ['manage'], ['inbox'], ['settings', '[section]'], ['(tabs)', 'account']])(
     'blocks %j',
     (...segments) => {
       expect(isGuestBlocked(segments)).toBe(true);

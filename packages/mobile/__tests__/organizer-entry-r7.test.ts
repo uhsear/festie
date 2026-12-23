@@ -3,7 +3,7 @@ import { read } from './read-source';
 
 // Source-level guards (mobile tests run without an RN renderer). R4-291: organizer entry and home on mobile.
 describe('organizer entry on mobile (R4-291)', () => {
-  const account = read('app/(tabs)/account.tsx');
+  const account = read('app/settings/[section].tsx');
   const manage = read('app/manage/index.tsx');
 
   it('Account opens the manage screen in the app, not a browser, and hides it when organizer tools are paused', () => {

@@ -23,12 +23,11 @@ describe('design r5 account cluster', () => {
     expect(src).not.toContain('Account password to confirm deletion');
   });
 
-  it('account screen has a jump row, scrolls the danger form into view and catches openURL (R5-186, R5-277; the manage link is in-app since R4-291)', () => {
+  it('More has a row per page, scrolls the danger form into view and catches openURL (R5-186, R5-277; the manage link is in-app since R4-291)', () => {
     const src = read('app/(tabs)/account.tsx');
-    expect(src).toContain('testID={`account-jump-${s.id}`}');
-    expect(src).toContain('scrollRef.current?.scrollTo({ y: sectionTops.current[id] ?? 0 })');
+    expect(src).toContain('testID={`account-row-${s.id}`}');
     expect(src).toContain('scrollToEnd');
-    expect(src).toContain('Linking.openURL(url).catch(');
+    expect(read('app/settings/[section].tsx')).toContain('Linking.openURL(url).catch(');
   });
 
   it('account forms show a visible label above every field (R5-190)', () => {

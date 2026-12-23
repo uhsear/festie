@@ -3,7 +3,7 @@
 // open so cold deep-links and casual browsing work without an account.
 // Everything that exposes another user's data or admin surface is gated to
 // match the web router's guards: wrap, rate, caught, crew-plan, crew-compare, admin,
-// inbox, and the account tab. (Web /compare === mobile crew-compare; the segment is
+// inbox, the account tab and its settings pages. (Web /compare === mobile crew-compare; the segment is
 // 'crew-compare', not 'compare'.) The picks and crew tabs show a sign-in
 // teaser in place, so they are not gated here. Web /manage needs sign-in
 // too, so manage is gated (a guest there only gets a 401). A signed-in
@@ -19,6 +19,7 @@ export function isGuestBlocked(segments: string[]): boolean {
     segments[0] === 'admin' ||
     segments[0] === 'manage' ||
     segments[0] === 'inbox' ||
+    segments[0] === 'settings' ||
     segments[1] === 'account'
   );
 }

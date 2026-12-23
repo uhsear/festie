@@ -133,14 +133,23 @@ env:
     timeout: 30000
 
 - tapOn: "More"
-- scrollUntilVisible:
-    element:
+- tapOn:
+    id: "account-row-appearance"
+- extendedWaitUntil:
+    visible:
       id: "daylight-switch"
     timeout: 20000
-# The row title is plain text; only the Switch toggles the theme.
 - tapOn:
     id: "daylight-switch"
 - waitForAnimationToEnd
+# Maestro has no Back on iOS; the edge swipe returns to the tabs.
+- swipe:
+    start: "0%,50%"
+    end: "90%,50%"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 20000
 
 - runFlow:
     file: _surfaces.yaml

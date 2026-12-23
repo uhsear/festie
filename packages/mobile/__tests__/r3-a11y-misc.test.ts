@@ -10,7 +10,7 @@ describe('design sweep r3: mobile a11y misc', () => {
   });
 
   it('Vibration row sits outside the Appearance radiogroup', () => {
-    const src = read('app/(tabs)/account.tsx');
+    const src = read('app/settings/[section].tsx');
     const group = src.indexOf('accessibilityRole="radiogroup"');
     expect(group).toBeGreaterThan(-1);
     expect(src.indexOf('testID="haptics-switch"')).toBeGreaterThan(group);

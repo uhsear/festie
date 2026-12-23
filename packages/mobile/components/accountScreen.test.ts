@@ -13,10 +13,13 @@ describe('Account screen', () => {
     expect(source).not.toContain('<SectionLabel>Preferences');
   });
 
-  it('keeps the Maestro theme testID and refreshes the session on pull', async () => {
-    const source = await read('app', '(tabs)', 'account.tsx');
-    expect(source).toContain("'daylight-switch'");
-    expect(source).toContain('checkSession');
+  it('keeps the Maestro testIDs and refreshes the session on pull, on the tab and on its pages', async () => {
+    const tab = await read('app', '(tabs)', 'account.tsx');
+    const page = await read('app', 'settings', '[section].tsx');
+    expect(tab).toContain('testID="account-screen"');
+    expect(page).toContain("'daylight-switch'");
+    expect(tab).toContain('checkSession');
+    expect(page).toContain('checkSession');
   });
 
   it('identity card uploads a bytes() part Expo fetch accepts with the shared copy', async () => {
@@ -41,8 +44,9 @@ describe('Account screen', () => {
     const prefs = await read('components', 'AccountNotificationPrefsSection.tsx');
     expect(prefs).not.toContain('Must-see reminders');
     expect(prefs).not.toContain("title: 'Crew picks'");
-    const account = await read('app', '(tabs)', 'account.tsx');
-    expect(account).not.toContain('top sets after the festival');
+    for (const parts of [['(tabs)', 'account.tsx'], ['settings', '[section].tsx']]) {
+      expect(await read('app', ...parts)).not.toContain('top sets after the festival');
+    }
   });
 
   it('email card re-checks the session when the app returns to the foreground', async () => {
