@@ -810,6 +810,39 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(ui.setPendingSync).toHaveBeenLastCalledWith(1);
   });
 
+  it('takes a set out of a queued bulk pick when a later pick write names it', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const { api, registerOfflineQueue } = await import('@festie/shared/services');
+    const unregister = registerOfflineQueue({
+      ...queue(),
+      queueMutation: queue().queueMutation as (args: unknown) => Promise<unknown>,
+      processQueue: vi.fn(),
+    });
+    ui.offlineMode = true;
+    await act(async () => {
+      await api.put('/profiles/p1', { pickDeltas: { s1: 'must', s2: 'must' } }, { clientId: 'bulk-p1-1' });
+      await new Promise((r) => setTimeout(r, 5));
+      await api.put('/profiles/p1', { pickDeltas: { s1: null } }, { clientId: 'pick-p1-s1' });
+    });
+    unregister();
+    expect(stored().map((m) => [m.clientId, m.body])).toEqual([
+      ['bulk-p1-1', { pickDeltas: { s2: 'must' } }],
+      ['pick-p1-s1', { pickDeltas: { s1: null } }],
+    ]);
+  });
+
+  it('rewrite changes or drops only pending entries, returns the dropped ids and publishes the new count', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    let dropped: string[] = [];
+    await act(async () => {
+      for (const clientId of ['drop', 'change', 'keep']) await queue().queueMutation({ ...status(clientId), clientId });
+      dropped = await queue().rewrite((m) => (m.clientId === 'drop' ? null : m.clientId === 'change' ? { ...m, body: { v: 'new' } } : m));
+    });
+    expect(dropped).toEqual(['drop']);
+    expect(stored().map((m) => m.body)).toEqual([{ v: 'new' }, { v: 'keep' }]);
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(2);
+  });
+
   it('holds a child while its create is in the failed list, and Try again sends the create first', async () => {
     const { queue, stored } = await mountQueue(backend);
     const { forgetFailed } = await import('@festie/shared/services');
@@ -840,7 +873,7 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
   it('dismissing a failed create drops its held children through the bridge', async () => {
     const { queue, stored } = await mountQueue(backend);
     const { dismissFailed, registerOfflineQueue } = await import('@festie/shared/services');
-    const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: queue().discard });
+    const unregister = registerOfflineQueue({ queueMutation: vi.fn(), processQueue: vi.fn(), discard: queue().discard, rewrite: queue().rewrite });
     await act(async () => {
       await queue().queueMutation({ clientId: 'claim-1', type: 'api', url: '/crews/abc/packing/tmp-item-1', method: 'PUT', body: {} });
       await queue().queueMutation(status('x'));

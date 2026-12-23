@@ -5,7 +5,7 @@ import { isFestivalArchivedError } from './festivalArchive';
 import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
 import { OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from './offlineQueueKeys';
-import { getOfflineQueue, type PendingEntry } from './offlineQueueRegistry';
+import { getOfflineQueue, type PendingEntry, type RewriteEntry } from './offlineQueueRegistry';
 import { keepQueuedNote } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
@@ -440,6 +440,17 @@ export async function discardQueued(matches: (entry: PendingEntry) => boolean): 
     const dropped = queue.filter(matches);
     if (dropped.length > 0) await writeQueue(queue.filter((q) => !dropped.includes(q)));
     return dropped.map((q) => q.clientId);
+  });
+}
+
+/** Change or drop pending entries in one step, on whichever queue this platform uses. */
+export async function rewriteQueued(update: RewriteEntry): Promise<void> {
+  const webQueue = getOfflineQueue();
+  if (webQueue) return void (await webQueue.rewrite(update));
+  await withQueueLock(async () => {
+    const queue = await readQueue();
+    const next = queue.map((q) => update(q));
+    if (next.some((q, i) => q !== queue[i])) await writeQueue(next.filter((q) => q !== null));
   });
 }
 

@@ -8,6 +8,9 @@ export interface PendingEntry {
   body?: unknown;
 }
 
+/** What to store for a pending entry: the entry itself (no change), a changed copy, or null to drop it. */
+export type RewriteEntry = <T extends PendingEntry>(entry: T) => T | null;
+
 export interface OfflineQueueBridge {
   /** Resolves with null when the write was not queued. */
   queueMutation: (args: unknown) => Promise<unknown>;
@@ -15,6 +18,8 @@ export interface OfflineQueueBridge {
   processQueue: () => Promise<DrainResult | void>;
   /** Drop every pending entry that matches. Resolves with the clientIds it dropped. */
   discard: (matches: (entry: PendingEntry) => boolean) => Promise<string[]>;
+  /** Change or drop pending entries in one atomic step. Resolves with the clientIds it dropped. */
+  rewrite: (update: RewriteEntry) => Promise<string[]>;
 }
 
 let bridge: OfflineQueueBridge | null = null;

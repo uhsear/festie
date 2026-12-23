@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { registerOfflineQueue, getOfflineQueue } from './offlineQueueRegistry';
 
-const make = () => ({ queueMutation: vi.fn(async () => {}), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+const make = () => ({ queueMutation: vi.fn(async () => {}), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) });
 
 describe('offlineQueueRegistry', () => {
   it('is empty until a bridge registers', () => {

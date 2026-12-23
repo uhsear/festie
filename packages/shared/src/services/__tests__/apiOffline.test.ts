@@ -148,7 +148,7 @@ describe('api offline interception', () => {
 
     it('queues through the registered web bridge', async () => {
       const queueMutation = vi.fn(async () => {});
-      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) });
       try {
         await api.post('/crews/c1/polls', { title: 'x' });
         expect(queueMutation).toHaveBeenCalledWith(
@@ -163,7 +163,7 @@ describe('api offline interception', () => {
 
     it('hands the web bridge a plain-words label naming the change', async () => {
       const queueMutation = vi.fn(async () => {});
-      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) });
       try {
         await api.post('/crews/c1/meeting-points', { label: 'Main gate' });
         await api.put('/profiles/p1', { picks: {} }, { offlineLabel: 'Update notes' });
@@ -176,7 +176,7 @@ describe('api offline interception', () => {
 
     it('falls back to the native queue once the bridge unregisters', async () => {
       const queueMutation = vi.fn(async () => {});
-      registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) })();
+      registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) })();
       await api.post('/crews/c1/polls', { title: 'x' });
       expect(queueMutation).not.toHaveBeenCalled();
       expect(enqueueMutation).toHaveBeenCalledTimes(1);
@@ -286,7 +286,7 @@ describe('api offline interception', () => {
 
     it('tells the web bridge that the write may have been sent', async () => {
       const queueMutation = vi.fn(async () => {});
-      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) });
       try {
         fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));
         await api.delete('/crews/c1/polls/x');
@@ -636,7 +636,7 @@ describe('an online write while an older one is still queued', () => {
     const { api: realApi, ui } = await setup();
     const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');
     const discard = vi.fn(async (_matches: (e: { clientId: string; createdAt: number }) => boolean) => [] as string[]);
-    const unregister = register({ queueMutation: vi.fn(async () => {}), processQueue: vi.fn(async () => {}), discard });
+    const unregister = register({ queueMutation: vi.fn(async () => {}), processQueue: vi.fn(async () => {}), discard, rewrite: vi.fn(async () => []) });
     try {
       ui.setState({ pendingSync: 1 });
       await realApi.put('/crews/c1/status', { status: 'new' }, { clientId: 'status-c1-me' });
@@ -761,7 +761,7 @@ describe('a newer write of something in the failed list', () => {
   it('keeps the failed row when the web queue could not store the newer write', async () => {
     const { api: realApi, queue, ui } = await loadRealQueue();
     const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');
-    const unregister = register({ queueMutation: vi.fn(async () => null), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []) });
+    const unregister = register({ queueMutation: vi.fn(async () => null), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) });
     try {
       queue.surfaceFailedSync({ clientId: `PUT:${HOME}`, label: 'x', method: 'PUT', url: HOME, body: { location: 'new' }, error: 'storage full', at: 1 });
       ui.setState({ offlineMode: true });
