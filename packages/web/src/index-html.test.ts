@@ -18,12 +18,13 @@ describe('index.html boot shell', () => {
     expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(html).not.toContain('font-loader.js');
     expect(html).toContain('<link rel="preload" as="font" type="font/woff2" href="/fonts/space-grotesk/space-grotesk-latin.woff2" crossorigin />');
-    expect(html).toContain('<link rel="stylesheet" href="/fonts/space-grotesk/space-grotesk.css" />');
+    expect(html.match(/@font-face \{\s*font-family: 'Space Grotesk';/g)).toHaveLength(3);
   });
 
-  it('ships the Space Grotesk files, the licence and a stylesheet that declares every weight in use', () => {
+  it('ships the Space Grotesk files, the licence and inline faces that declare every weight in use', () => {
     const dir = resolve(__dirname, '../public/fonts/space-grotesk');
-    const css = readFileSync(resolve(dir, 'space-grotesk.css'), 'utf8');
+    // Only the style block: the rest of the page holds absolute share-card URLs.
+    const css = /<style>[\s\S]*?<\/style>/.exec(html)![0];
     for (const file of ['space-grotesk-latin.woff2', 'space-grotesk-latin-ext.woff2', 'space-grotesk-vietnamese.woff2']) {
       expect(readFileSync(resolve(dir, file)).subarray(0, 4).toString('latin1')).toBe('wOF2');
       expect(css).toContain(`/fonts/space-grotesk/${file}`);
