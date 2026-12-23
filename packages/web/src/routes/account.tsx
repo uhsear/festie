@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Building2, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
+import { Building2, ChevronDown, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS, COPY } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
@@ -334,11 +334,15 @@ function useActiveSection(ids: string[]) {
     if (typeof IntersectionObserver === 'undefined') return;
     const sectionIds = key.split('|');
     const visible = new Set<string>();
+    // The app scrolls inside the main area, not the window.
+    const first = document.getElementById(sectionIds[0] ?? '');
+    const scroller = first && scrollParent(first);
     const update = () => {
       // The last section is short, so at the page bottom it never reaches the top band; pick it then.
-      const { scrollHeight } = document.documentElement;
-      const atBottom = scrollHeight > window.innerHeight && window.innerHeight + window.scrollY >= scrollHeight - 2;
-      setActive(atBottom ? (sectionIds.at(-1) ?? null) : (sectionIds.find((id) => visible.has(id)) ?? null));
+      const { scrollTop, clientHeight, scrollHeight } = scroller ?? document.documentElement;
+      const atBottom = scrollHeight > clientHeight && scrollTop + clientHeight >= scrollHeight - 2;
+      // At the top, the first section can start below the band.
+      setActive(atBottom ? (sectionIds.at(-1) ?? null) : (sectionIds.find((id) => visible.has(id)) ?? sectionIds[0] ?? null));
     };
     const observer = new IntersectionObserver(
       (entries) => {
@@ -348,15 +352,16 @@ function useActiveSection(ids: string[]) {
         }
         update();
       },
-      { rootMargin: '0px 0px -60% 0px' },
+      { root: scroller, rootMargin: '0px 0px -60% 0px' },
     );
     sectionIds.forEach((id) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
-    window.addEventListener('scroll', update, { passive: true });
+    const scrollTarget = scroller ?? window;
+    scrollTarget.addEventListener('scroll', update, { passive: true });
     return () => {
-      window.removeEventListener('scroll', update);
+      scrollTarget.removeEventListener('scroll', update);
       observer.disconnect();
     };
   }, [key]);
@@ -401,9 +406,10 @@ function SectionRail({ sections, onBeforeJump }: { sections: readonly RailSectio
       <nav aria-label="Account sections" className="hidden lg:block sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
         {list}
       </nav>
-      <details className="mb-4 lg:hidden rounded-xl border border-border-light bg-bg-card">
-        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-text-secondary">
+      <details className="group mb-4 lg:hidden rounded-xl border border-border-light bg-bg-card">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between px-3 text-sm font-semibold text-text-secondary">
           {ACCOUNT_COPY.railJump}
+          <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
         <nav aria-label="Jump to a section" className="px-1 pb-2">
           {list}

@@ -47,6 +47,43 @@ describe('PaymentHandlesSection', () => {
     expect(mockUpdate).toHaveBeenCalledWith({ venmoHandle: 'sam', cashappCashtag: '', paypalHandle: '' });
   });
 
+  it('follows a refreshed user without turning Save on', () => {
+    storeUser = { id: 'u1', venmoHandle: 'old' };
+    const { rerender } = render(<PaymentHandlesSection />);
+    storeUser = { id: 'u1', venmoHandle: 'new' };
+    rerender(<PaymentHandlesSection />);
+    expect(screen.getByLabelText('Venmo username')).toHaveValue('new');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('shows the normalized stored value after a successful save', async () => {
+    const { rerender } = render(<PaymentHandlesSection />);
+    await userEvent.type(screen.getByLabelText('Venmo username'), '@sam');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    storeUser = { id: 'u1', venmoHandle: 'sam' };
+    rerender(<PaymentHandlesSection />);
+    expect(screen.getByLabelText('Venmo username')).toHaveValue('sam');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('saves the refreshed handle, not the old one, when another field is edited', async () => {
+    storeUser = { id: 'u1', venmoHandle: 'old' };
+    const { rerender } = render(<PaymentHandlesSection />);
+    storeUser = { id: 'u1', venmoHandle: 'new' };
+    rerender(<PaymentHandlesSection />);
+    await userEvent.type(screen.getByLabelText('Cash App $cashtag'), 'cash');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(mockUpdate).toHaveBeenCalledWith({ venmoHandle: 'new', cashappCashtag: 'cash', paypalHandle: '' });
+  });
+
+  it('keeps a cleared field as an edit', async () => {
+    storeUser = { id: 'u1', venmoHandle: 'old' };
+    render(<PaymentHandlesSection />);
+    await userEvent.clear(screen.getByLabelText('Venmo username'));
+    expect(screen.getByLabelText('Venmo username')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
   it('shows a failed save inline', async () => {
     mockUpdate.mockRejectedValue(new Error('rejected'));
     render(<PaymentHandlesSection />);

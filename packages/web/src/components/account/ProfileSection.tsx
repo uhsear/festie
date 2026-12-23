@@ -24,7 +24,9 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
   const updateDisplayName = useAuthStore((s) => s.updateDisplayName);
   const offlineMode = useUIStore((s) => s.offlineMode);
 
-  const [displayName, setDisplayName] = useState(user.name || '');
+  // Only the user's edit is state, so a refreshed name shows through an untouched field.
+  const [draft, setDraft] = useState<string | null>(null);
+  const displayName = draft ?? user.name ?? '';
   const [savingDisplayName, setSavingDisplayName] = useState(false);
   // Mirrors the server's noMarkup rule so the message shows while typing, not only after a failed save.
   const markupError = displayNameError(displayName) ?? undefined;
@@ -37,6 +39,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
     setSavingDisplayName(true);
     try {
       await updateDisplayName(next);
+      setDraft(null);
       toast(ACCOUNT_COPY.displayNameSaved, 'success');
     } catch (err) {
       toast(mapErrorToUserMessage(err, ACCOUNT_COPY.displayNameFailed), 'error');
@@ -54,13 +57,12 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
           {ACCOUNT_COPY.displayNameLabel}
         </h3>
 
-        {/* mt-7 on Save = the Input label (20px line + 8px gap), so the button sits level with the field. */}
         <form onSubmit={handleDisplayNameChange} className="flex items-start gap-2">
           <Input
             value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
+            onChange={(e) => setDraft(e.target.value)}
             placeholder={ACCOUNT_COPY.displayNamePlaceholder}
-            label={ACCOUNT_COPY.displayNameLabel}
+            aria-label={ACCOUNT_COPY.displayNameLabel}
             error={markupError}
             className="flex-1"
             autoComplete="name"
@@ -73,7 +75,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
             isLoading={savingDisplayName}
             disabled={offlineMode || !!markupError || !displayName.trim() || displayName.trim() === (user.name ?? '')}
             aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
-            className="mt-7 min-h-[44px] min-w-[44px]"
+            className="min-h-[44px] min-w-[44px]"
           >
             {ACCOUNT_COPY.save}
           </Button>

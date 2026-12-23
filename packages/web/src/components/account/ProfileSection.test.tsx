@@ -152,6 +152,37 @@ describe('ProfileSection — Save button enablement', () => {
   });
 });
 
+describe('ProfileSection — refreshed user', () => {
+  it('follows a newer name after a successful save', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ProfileSection user={{ name: 'Old Name' }} />);
+    await user.clear(screen.getByLabelText('Display name'));
+    await user.type(screen.getByLabelText('Display name'), 'Saved');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Display name updated', 'success'));
+    rerender(<ProfileSection user={{ name: 'Newer Name' }} />);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Newer Name');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('follows a newer name without turning Save on', () => {
+    const { rerender } = render(<ProfileSection user={{ name: 'Old Name' }} />);
+    rerender(<ProfileSection user={{ name: 'New Name' }} />);
+    expect(screen.getByLabelText('Display name')).toHaveValue('New Name');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('keeps a typed edit across a refresh', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ProfileSection user={{ name: 'Old Name' }} />);
+    await user.clear(screen.getByLabelText('Display name'));
+    await user.type(screen.getByLabelText('Display name'), 'Typed');
+    rerender(<ProfileSection user={{ name: 'New Name' }} />);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Typed');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+});
+
 describe('ProfileSection — inline display-name validation', () => {
   it('flags angle brackets inline and blocks the save', async () => {
     const user = userEvent.setup();

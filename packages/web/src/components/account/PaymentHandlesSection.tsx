@@ -30,7 +30,9 @@ export default function PaymentHandlesSection() {
     cashappCashtag: user?.cashappCashtag ?? '',
     paypalHandle: user?.paypalHandle ?? '',
   };
-  const [values, setValues] = useState<Values>(saved);
+  // Only the user's edits are state, so a refreshed user shows through every untouched field.
+  const [draft, setDraft] = useState<Partial<Values>>({});
+  const values: Values = { ...saved, ...draft };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,17 +44,13 @@ export default function PaymentHandlesSection() {
     setSaving(true);
     setError(null);
     try {
-      const res = await updatePaymentHandles({
+      await updatePaymentHandles({
         venmoHandle: values.venmoHandle.trim(),
         cashappCashtag: values.cashappCashtag.trim(),
         paypalHandle: values.paypalHandle.trim(),
       });
-      // Reflect normalized (stripped) values back into the inputs.
-      setValues({
-        venmoHandle: res?.venmoHandle ?? '',
-        cashappCashtag: res?.cashappCashtag ?? '',
-        paypalHandle: res?.paypalHandle ?? '',
-      });
+      // The store now holds the normalized (stripped) values.
+      setDraft({});
       toast(PAYMENT_COPY.saved, 'success');
     } catch (err) {
       setError(mapErrorToUserMessage(err, PAYMENT_COPY.saveFailed));
@@ -87,7 +85,7 @@ export default function PaymentHandlesSection() {
                   <Input
                     id={inputId}
                     value={values[f.key]}
-                    onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                    onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
                     placeholder={f.placeholder}
                     aria-label={f.label}
                     maxLength={64}

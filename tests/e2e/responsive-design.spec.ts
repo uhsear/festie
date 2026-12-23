@@ -284,8 +284,13 @@ test.describe('responsive design, touch at 390 by 844', () => {
     await createJoinedUser(page, app);
     await gotoSchedule(page, app);
     // A new account sees the dismissible "Confirm your email" banner (#789), which pushes the page down about 97px.
-    await page.getByTestId('verify-email-banner').getByRole('button', { name: 'Dismiss' }).tap();
-    await expect(page.getByTestId('verify-email-banner')).toBeHidden();
+    const banner = page.getByTestId('verify-email-banner');
+    const send = await banner.getByRole('button', { name: 'Send link' }).boundingBox();
+    const dismiss = await banner.getByRole('button', { name: 'Dismiss' }).boundingBox();
+    // One row: the two buttons share a vertical centre.
+    expect(Math.abs(send!.y + send!.height / 2 - (dismiss!.y + dismiss!.height / 2))).toBeLessThan(4);
+    await banner.getByRole('button', { name: 'Dismiss' }).tap();
+    await expect(banner).toBeHidden();
     const alpha = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
     await alpha.getByRole('button', { name: /^Set priority for Alpha/ }).tap();
     await alpha.getByRole('button', { name: /^Must See: Alpha/ }).tap();
