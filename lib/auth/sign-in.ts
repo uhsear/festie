@@ -51,9 +51,11 @@ export async function createUserWithProfile(userData: any, deps: any) {
   if (cleanEmail && !emailVerified) {
     try {
       const { token: verifyToken, hash: tokenHash } = mintEmailToken();
-      await stores.pool.query(
-        "INSERT INTO email_verification_tokens (user_id, token_hash, email, expires_at) VALUES ($1, $2, $3, NOW() + ($4 || ' hours')::INTERVAL)",
-        [user.id, tokenHash, cleanEmail, config.EMAIL_VERIFY_TOKEN_TTL_HOURS],
+      await stores.emailTokens.createVerificationToken(
+        user.id,
+        tokenHash,
+        cleanEmail,
+        config.EMAIL_VERIFY_TOKEN_TTL_HOURS,
       );
       const verifyUrl = verifyEmailUrl(config, verifyToken);
       await sendVerificationEmail({ to: cleanEmail, username: cleanUsername, verifyUrl, config, log });
@@ -85,9 +87,21 @@ export async function issueRefreshToken(userId: string, sessionToken: string, de
   return refreshToken;
 }
 
-// Same native test the token responses use (x-festie-client, or no Origin).
+/**
+ * H4: only the native (bearer-mode) client receives session and refresh tokens
+ * in the response body: it has no cookie jar and authenticates with the
+ * Authorization header. The web (cookie-mode) client gets the httpOnly cookie
+ * and must NOT receive a replayable token in the body.
+ *
+ * Mobile builds send X-Festie-Client. For backward compatibility a missing
+ * Origin header also signals native: RN fetch omits Origin, browsers send it.
+ */
+export function isNativeClient(req: Request): boolean {
+  return req.get('x-festie-client') === 'native' || !req.get('origin');
+}
+
 export function deviceOf(req: Request) {
-  return describeDevice(req.get('user-agent'), req.get('x-festie-client') === 'native' || !req.get('origin'));
+  return describeDevice(req.get('user-agent'), isNativeClient(req));
 }
 
 /** True when any user row, soft-deleted or not, holds the username (CITEXT, so case-insensitive). */
@@ -126,13 +140,7 @@ export async function checkRegistrationConflicts(cleanUsername: string, cleanEma
   if (taken) return 'Username already taken';
   if (userCount >= config.MAX_USERS) return 'Maximum users reached';
 
-  if (cleanEmail) {
-    const emailExists = await stores.pool.query(
-      'SELECT id FROM users WHERE LOWER(email) = $1 AND deleted_at IS NULL',
-      [cleanEmail],
-    );
-    if (emailExists.rows.length > 0) return 'Email address already in use';
-  }
+  if (cleanEmail && (await stores.users.emailInUse(cleanEmail))) return 'Email address already in use';
   return null;
 }
 
@@ -168,18 +176,11 @@ export async function finishSignIn(
 
   const { serializePublicUser, sendSuccess } = deps;
   const roles = await stores.roles.getUserRoles(user.id);
-  // H4: body tokens only for the native bearer client (see register note);
-  // the web cookie client relies on the httpOnly cookie set above.
-  // Native bearer clients get body tokens; web cookie clients don't. New
-  // mobile builds send X-Festie-Client; for backward-compat, a missing
-  // Origin header also signals native (RN fetch omits Origin; browsers
-  // always send it), so this is safe to deploy before the mobile OTA lands.
-  const wantsBodyTokens = req.get('x-festie-client') === 'native' || !req.get('origin');
   res.status(status);
   return sendSuccess(res, {
     ...extra,
     user: serializePublicUser(user),
-    ...(wantsBodyTokens ? { token, refreshToken } : {}),
+    ...(isNativeClient(req) ? { token, refreshToken } : {}),
     roles,
     ...(reactivated ? { reactivated: true } : {}),
   });

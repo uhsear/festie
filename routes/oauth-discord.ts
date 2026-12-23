@@ -18,7 +18,13 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response, Router } from 'express';
 import { REAUTH_WINDOW_MS } from '../lib/app-context/session';
-import { createIdentityHelpers, publicIdentity, type PendingSignup } from '../lib/auth/identity-helpers';
+import {
+  createIdentityHelpers,
+  linkIdentity,
+  type PendingSignup,
+  PROVIDER_ALREADY_LINKED_MESSAGE,
+  publicIdentity,
+} from '../lib/auth/identity-helpers';
 import { finishSignIn } from '../lib/auth/sign-in';
 import { isAllowedName } from '../lib/helpers/name-filter';
 import { parseCookies } from '../lib/helpers/sanitize';
@@ -84,11 +90,7 @@ const ERROR_OUTCOMES = {
   exchange_failed: { status: 502, code: 'DISCORD_EXCHANGE_FAILED', message: 'Discord did not answer. Try again in a moment.' },
   IDENTITY_EMAIL_IN_USE: { status: 409, code: 'IDENTITY_EMAIL_IN_USE', message: OAUTH_MESSAGES.IDENTITY_EMAIL_IN_USE },
   IDENTITY_LINKED_ELSEWHERE: { status: 409, code: 'IDENTITY_LINKED_ELSEWHERE', message: OAUTH_MESSAGES.IDENTITY_LINKED_ELSEWHERE },
-  PROVIDER_ALREADY_LINKED: {
-    status: 409,
-    code: 'PROVIDER_ALREADY_LINKED',
-    message: 'You already linked an account from this provider. Unlink it first.',
-  },
+  PROVIDER_ALREADY_LINKED: { status: 409, code: 'PROVIDER_ALREADY_LINKED', message: PROVIDER_ALREADY_LINKED_MESSAGE },
   IDENTITY_NOT_LINKED: { status: 403, code: 'IDENTITY_NOT_LINKED', message: 'That account is not linked to you.' },
   PROVIDER_TOKEN_INVALID: { status: 401, code: 'PROVIDER_TOKEN_INVALID', message: OAUTH_MESSAGES.PROVIDER_TOKEN_INVALID },
 } as const;
@@ -435,7 +437,7 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
           case 'linked': {
             const resolved = await sessionOfFlow(req, res, result.userId, result.sessionHash);
             if (!resolved) return undefined;
-            return await linkIdentity(res, result);
+            return await redeemLink(res, result);
           }
           default:
             return stateInvalid(res);
@@ -448,37 +450,21 @@ export default function createDiscordOAuthRoutes(deps: RouteDeps): Router {
   );
 
   // Attach the Discord identity. The callback checked the same two conflicts, but a parallel link can have landed since.
-  async function linkIdentity(res: Response, linked: Extract<Outcome, { outcome: 'linked' }>) {
-    const { userId, subject } = linked;
+  async function redeemLink(res: Response, linked: Extract<Outcome, { outcome: 'linked' }>) {
+    const { userId, subject, email, emailVerified } = linked;
     res.locals.auditDetail = { provider: 'discord', outcome: 'linked' };
-    const answeredByExisting = async (): Promise<boolean> => {
-      const existing = await stores.identities.findBySubject('discord', subject);
-      if (!existing) return false;
-      if (existing.userId !== userId) {
-        sendError(res, 409, OAUTH_MESSAGES.IDENTITY_LINKED_ELSEWHERE, ErrorCodes.IDENTITY_LINKED_ELSEWHERE);
-      } else {
-        await stores.identities.touch(existing.id);
-        sendSuccess(res, { status: 'linked', identity: publicIdentity(existing) });
-      }
-      return true;
-    };
-    if (await answeredByExisting()) return undefined;
-    try {
-      const created = await stores.identities.create({
-        userId,
-        provider: 'discord',
-        subject,
-        email: linked.email,
-        emailVerified: linked.emailVerified,
-      });
+    const link = await linkIdentity({ userId, provider: 'discord', subject, email, emailVerified }, stores);
+    if (link.kind === 'elsewhere') {
+      return sendError(res, 409, OAUTH_MESSAGES.IDENTITY_LINKED_ELSEWHERE, ErrorCodes.IDENTITY_LINKED_ELSEWHERE);
+    }
+    if (link.kind === 'provider-taken') {
+      return sendError(res, 409, PROVIDER_ALREADY_LINKED_MESSAGE, ErrorCodes.PROVIDER_ALREADY_LINKED);
+    }
+    if (link.kind === 'created') {
       log.info('identity:linked', { userId, provider: 'discord' });
       res.status(201);
-      return sendSuccess(res, { status: 'linked', identity: publicIdentity(created) });
-    } catch (err: any) {
-      if (err?.code !== '23505') throw err;
-      if (await answeredByExisting()) return undefined;
-      return sendError(res, 409, ERROR_OUTCOMES.PROVIDER_ALREADY_LINKED.message, ErrorCodes.PROVIDER_ALREADY_LINKED);
     }
+    return sendSuccess(res, { status: 'linked', identity: publicIdentity(link.identity) });
   }
 
   // The app has no session cookie to carry into the system browser, so it trades its session for a one-time ticket.
