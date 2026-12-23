@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { View, Text, ScrollView, type ScrollViewInstance } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { CREW_TABS, crewCopy, type CrewTabKey } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import EndFade, { useScrollMore } from './EndFade';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
@@ -15,18 +14,12 @@ export type { CrewTabKey };
 // Keys and labels come from @festie/shared so web and mobile stay in step.
 // 'Find' owns the mid-festival "where is everyone / where do we meet" cluster
 // (SOS, live location, meeting points) and is the default tab.
-const TAB_ICONS: Record<CrewTabKey, keyof typeof Ionicons.glyphMap> = {
-  find: 'location-outline',
-  members: 'people-outline',
-  plan: 'calendar-outline',
-  money: 'cash-outline',
-};
 
 interface CrewTabBarProps {
   activeTab: CrewTabKey;
   onTabChange: (tab: CrewTabKey) => void;
   /**
-   * Per-tab badge content rendered after the label. A number renders a small
+   * Per-tab badge content on the pill's top right corner. A number renders a small
    * count pill; `true` renders a dot indicator. Falsy values render nothing.
    */
   badges?: Partial<Record<CrewTabKey, number | boolean>>;
@@ -35,7 +28,8 @@ interface CrewTabBarProps {
 /**
  * P1-2 — segmented Crew tab bar (mobile mirror of web's CrewTabBar). Splits the
  * crew screen's many sections into Find / Members / Plan / Money tabs so
- * the screen reads as tabs instead of one long scroll. Horizontally scrollable
+ * the screen reads as tabs instead of one long scroll. It stands beside the SOS
+ * button, so it is label-only and as wide as its parent. Horizontally scrollable
  * for narrow phones; each tab is a >=44pt touch target. Coral is reserved for
  * the badges (open polls / unsettled balance), matching the web pattern.
  *
@@ -48,15 +42,14 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
   const styles = useStyles();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
-  const largeText = useLargeText();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const xs = useRef<Record<string, number>>({});
-  const { more, scrollProps } = useScrollMore();
+  const { more, less, scrollProps } = useScrollMore();
 
-  // Keep the active tab in view when it changes (narrow phones / large text).
+  // Keep the active tab in view, clear of the left edge fade, when it changes (narrow phones / large text).
   useEffect(() => {
     const x = xs.current[activeTab];
-    if (x != null) scrollRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: !reduceMotion });
+    if (x != null) scrollRef.current?.scrollTo({ x: Math.max(0, x - t.spacing[8]), animated: !reduceMotion });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reduceMotion only sets animation, not when to scroll
   }, [activeTab]);
 
@@ -99,13 +92,6 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
                     : tab.label
               }
             >
-              {/* Large text: labels carry the meaning (WCAG 2.5.3) and icon + label for four tabs
-                  is ~397dp at 1.3x, over the 349dp a 393dp phone leaves. Label-only is ~317dp, so
-                  all four names stay visible; narrower screens still scroll with the EndFade. */}
-              {!largeText ? (
-                // DC25: 15 is off-grid; snap to iconSize.sm (16).
-                <Ionicons name={TAB_ICONS[tab.key]} size={t.iconSize.sm} color={active ? t.colors.accent.aqua : t.colors.text.secondary} />
-              ) : null}
               {/* Trailing NBSP absorbs Fabric's single-line under-measure that clipped "Money" to "Mone" (see OfflineStatusChip). */}
               <Text
                 style={[styles.label, active && styles.labelActive]}
@@ -115,7 +101,9 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
                 {tab.label + ' '}
               </Text>
               {typeof badge === 'number' && badge > 0 ? (
-                <CountBadge>{badge}</CountBadge>
+                <View style={styles.countBadge}>
+                  <CountBadge>{badge}</CountBadge>
+                </View>
               ) : badge === true ? (
                 <View style={styles.dotBadge} />
               ) : null}
@@ -123,7 +111,8 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
           );
         })}
       </ScrollView>
-      <EndFade visible={more} bottom={t.spacing[2]} />
+      <EndFade side="left" visible={less} chevron />
+      <EndFade visible={more} chevron />
     </View>
   );
 }
@@ -137,9 +126,9 @@ const useStyles = makeStyles((t) => ({
   bar: {
     flexDirection: 'row',
     gap: t.spacing[1],
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[2],
-    // Fill the viewport when the four tabs fit (a 393dp phone at normal text) so the
+    // Room for the count badge above the pill: the scroll view clips what leaves it.
+    paddingVertical: t.spacing[2],
+    // Fill the viewport when the four tabs fit (a 360dp phone at normal text) so the
     // bar has no dead horizontal scroll; narrower screens scroll and show EndFade.
     flexGrow: 1,
   },
@@ -148,8 +137,8 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: t.spacing[1],
-    paddingHorizontal: t.spacing[2],
+    // 2 under the grid step: at 8 the four labels need 265dp, over the 256dp a 360dp phone leaves beside SOS.
+    paddingHorizontal: t.spacing[2] - 2,
     paddingVertical: t.spacing[2],
     minHeight: 44, // WCAG 2.5.5 / Apple HIG minimum touch target
     minWidth: 44, // keeps a short label such as Find a full touch target
@@ -169,7 +158,20 @@ const useStyles = makeStyles((t) => ({
   labelActive: {
     color: t.colors.accent.aqua,
   },
+  // The badges lie over the pill, so they add no width.
+  countBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -2,
+    borderRadius: t.radii.pill,
+    // CountBadge is translucent: without this the pill border shows through the number.
+    backgroundColor: t.colors.bg.primary,
+  },
+  // Inside the corner, on the border: past the edge the scroll view would cut the last tab's dot.
   dotBadge: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
     width: 8,
     height: 8,
     borderRadius: 4,

@@ -6,10 +6,9 @@ const findTab = read('components/crew/CrewFindTab.tsx');
 
 describe('crew invite card scrolls with the tab body', () => {
   it('is not pinned in the crew chrome', () => {
-    const chrome = src.slice(
-      src.indexOf('<View style={[styles.crewChrome, tabletInset]}>'),
-      src.indexOf('<CrewTabBar'),
-    );
+    const start = src.indexOf('<View style={[styles.crewChrome, tabletInset]}>');
+    const chrome = src.slice(start, src.indexOf('<View style={tabBodyStyle}>', start));
+    expect(chrome).toContain('{notice ? (');
     expect(chrome).not.toContain('inviteCard');
   });
 
