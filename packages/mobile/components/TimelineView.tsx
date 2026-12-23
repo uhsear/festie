@@ -69,6 +69,9 @@ const GUTTER_W_LARGE = 56;
 const STAGE_HEADER_H = 40;
 // The 44pt stage-dot targets, and so the least height of the strip that holds them.
 const DOT_TARGET_H = 44;
+// The least width the strip keeps for the stage name, and the width of the "Stages" heading at normal text size.
+const STAGE_NAME_W = 96;
+const DOTS_HEADING_W = 44;
 // From this window width two or three stage columns show at once.
 const MULTI_COLUMN_W = 600;
 
@@ -459,7 +462,7 @@ export function TimelineStageStrip({
 }: TimelineStageStripProps) {
   const t = useTokens();
   const styles = useStyles();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const reduceMotion = useReduceMotion();
 
   const jumpToStage = (index: number) => {
@@ -486,6 +489,9 @@ export function TimelineStageStrip({
   const stage = visibleStages[activePage] ?? visibleStages[0];
   if (!stage) return null;
   const stageColor = safeStageColor(getStageColor(stage.id), t.colors.text.muted);
+  // The heading is the first thing to go: the stage's own name must stay readable.
+  const headingFits =
+    width - t.spacing[3] * 2 - t.spacing[2] * 2 - visibleStages.length * DOT_TARGET_H - DOTS_HEADING_W * fontScale >= STAGE_NAME_W;
 
   return (
     <View
@@ -502,9 +508,11 @@ export function TimelineStageStrip({
       {visibleStages.length > 1 ? (
         visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[3] * 2 ? (
           <>
-            <Text style={styles.dotsHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {COPY.grid.stagesLabel}
-            </Text>
+            {headingFits ? (
+              <Text style={styles.dotsHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {COPY.grid.stagesLabel}
+              </Text>
+            ) : null}
             <View style={styles.dotsRow} accessibilityRole="tablist">
               {visibleStages.map((st, i) => {
                 const active = i === activePage;
@@ -824,7 +832,8 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     flexGrow: 1,
     flexShrink: 1,
-    flexBasis: 96,
+    flexBasis: STAGE_NAME_W,
+    minWidth: STAGE_NAME_W,
     minHeight: t.spacing[8],
   },
   dotsHeading: {

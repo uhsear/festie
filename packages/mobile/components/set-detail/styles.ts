@@ -244,7 +244,8 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
     // WCAG 2.5.5 / 2.5.8 minimum touch target.
     minHeight: MIN_TARGET,
-    paddingHorizontal: t.spacing[2],
+    // The label is centred, so side padding only matters on a small phone, where "Maybe" needs the room.
+    paddingHorizontal: t.spacing[1],
     paddingVertical: t.spacing[3],
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.overlay[3],
