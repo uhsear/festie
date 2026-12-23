@@ -207,7 +207,7 @@ describe('SetCard', () => {
 
   it('renders the time range', () => {
     render(<SetCard {...defaultProps} />);
-    expect(screen.getByText('2:00 PM - 3:00 PM')).toBeInTheDocument();
+    expect(screen.getByText('2:00 PM – 3:00 PM')).toBeInTheDocument();
   });
 
   it('renders TBA when times are missing', () => {
@@ -650,7 +650,7 @@ describe('SetCard', () => {
 
   it('leads with the time in tabular numerals, above the stage and the artist', () => {
     render(<SetCard {...defaultProps} />);
-    const time = screen.getByText('2:00 PM - 3:00 PM').parentElement!;
+    const time = screen.getByText('2:00 PM – 3:00 PM').parentElement!;
     expect(time).toHaveClass('tabular-nums');
     const order = [time, document.querySelector('.card-stage')!, document.querySelector('.card-artist')!];
     order.slice(1).forEach((el, i) => expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());

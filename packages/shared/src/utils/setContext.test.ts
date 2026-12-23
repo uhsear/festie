@@ -27,7 +27,7 @@ describe('buildSetContext', () => {
     const r = ctx(me, sets);
     expect(r.before?.set.id).toBe('prev');
     expect(r.after?.set.id).toBe('next');
-    expect(r.before?.time).toBe('6:00 PM - 7:30 PM');
+    expect(r.before?.time).toBe('6:00 PM – 7:30 PM');
   });
 
   it('has no before for the first set and no after for the last set of a stage', () => {
@@ -70,7 +70,7 @@ describe('buildSetContext', () => {
     ];
     const r = ctx(me, sets);
     expect(ids(r.overlaps)).toEqual(['c', 'b']);
-    expect(r.overlaps[0]!.time).toBe('8:30 PM - 9:30 PM');
+    expect(r.overlaps[0]!.time).toBe('8:30 PM – 9:30 PM');
   });
 
   it('hides everything for a TBA set and skips TBA candidates', () => {

@@ -12,7 +12,7 @@ interface SetContextOptions {
 
 export interface SetContextEntry {
   set: FestivalSet;
-  /** '9:00 PM - 10:30 PM', or just the start when the end is missing. */
+  /** '9:00 PM – 10:30 PM', or just the start when the end is missing. */
   time: string;
 }
 
@@ -27,7 +27,7 @@ const EMPTY: SetContext = { before: null, after: null, overlaps: [] };
 
 const entry = (set: FestivalSet): SetContextEntry => ({
   set,
-  time: set.endTime ? `${formatTime(set.startTime)} - ${formatTime(set.endTime)}` : formatTime(set.startTime),
+  time: set.endTime ? `${formatTime(set.startTime)} – ${formatTime(set.endTime)}` : formatTime(set.startTime),
 });
 
 /** Empty for a TBA set: with no times there is nothing to place it against. */
