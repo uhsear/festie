@@ -3,16 +3,24 @@ import 'dotenv/config';
  * Integration tests for the account lifecycle fixes of tranche T5:
  * change password (body token only for native clients), delete-then-sign-in
  * reactivation with picks and notes restored, the 30-day bound, and a
- * pending email change that survives "resend verification".
+ * pending email change that survives "resend verification" but not an admin
+ * password reset, and the profile:deleted event of a self-service deletion.
  *
- * DB-gated like tests/account.test.ts: set TEST_DATABASE_URL to run.
+ * DB-gated like tests/account.test.ts: set TEST_DATABASE_URL to run. The
+ * 'account deletion announcements' suite uses mocks and always runs.
  */
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { afterEach, describe, test } from 'node:test';
+import express from 'express';
 import request from 'supertest';
+import createAccountRoutes from '../routes/account';
 import { bootServer } from './_boot-server';
-import { TEST_DATABASE_URL, skip, withPool } from './_test-schema';
+import { ADMIN_PASSWORD, TEST_DATABASE_URL, loginAdmin, skip, withPool } from './_test-schema';
+
+// The helpers exit the process without a test database, so load them only behind the skip gate.
+const helpers = skip ? null : await import('./_integration-helpers');
 
 const PASSWORD = 'Str0ngLife!Cycle9';
 const NEW_PASSWORD = 'N3wer!Cycle#Pass';
@@ -256,5 +264,187 @@ describe('account lifecycle', { concurrency: 1, skip }, () => {
     const me = await server.request.get('/api/v1/auth/me').set('x-user-token', user.token);
     assert.equal(me.status, 200);
     assert.equal(me.body.data.pendingEmail, emailB);
+  });
+
+  test('an admin password reset kills the pending email-change link and every reset link', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const ownEmail = `own-${RUN_TAG}@example.org`;
+    const attackerEmail = `attacker-${RUN_TAG}@example.org`;
+    const user = await register(server, uniqueName('adm'), ownEmail);
+
+    const changed = await server.request
+      .post('/api/v1/account/email')
+      .set('x-user-token', user.token)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ email: attackerEmail, password: PASSWORD });
+    assert.equal(changed.status, 200, JSON.stringify(changed.body));
+
+    // Only the hash is stored, so give the pending row a token this test knows.
+    const linkToken = crypto.randomBytes(32).toString('hex');
+    const { rowCount } = await withPool((pool) =>
+      pool.query(
+        'UPDATE email_verification_tokens SET token_hash = $3 WHERE user_id = $1 AND email = $2 AND used_at IS NULL',
+        [user.id, attackerEmail, crypto.createHash('sha256').update(linkToken).digest('hex')],
+      ),
+    );
+    assert.equal(rowCount, 1, 'the change link is live before the reset');
+
+    const adminToken = await loginAdmin(server, uniqueName('root'));
+    await server.request
+      .post('/api/v1/auth/reauth')
+      .set('x-user-token', adminToken)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ password: ADMIN_PASSWORD })
+      .expect(200);
+
+    // Not through /forgot-password: it answers before it stores its link, so the test would race.
+    await withPool((pool) =>
+      pool.query(
+        "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, NOW() + INTERVAL '1 hour')",
+        [user.id, `reset-${RUN_TAG}`],
+      ),
+    );
+
+    await server.request
+      .put(`/api/v1/admin/users/${user.id}/reset-password`)
+      .set('x-user-token', adminToken)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ newPassword: NEW_PASSWORD })
+      .expect(200);
+
+    const clicked = await server.request
+      .post('/api/v1/auth/verify-email')
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ token: linkToken });
+    assert.equal(clicked.status, 400, 'the change link must be dead after the reset');
+    const { rows } = await withPool((pool) => pool.query('SELECT email FROM users WHERE id = $1', [user.id]));
+    assert.equal(rows[0].email, ownEmail);
+    const resetLinks = await withPool((pool) =>
+      pool.query('SELECT used_at FROM password_reset_tokens WHERE user_id = $1', [user.id]),
+    );
+    assert.equal(resetLinks.rows.length, 1);
+    assert.ok(resetLinks.rows[0].used_at, 'the reset link must be dead after the reset');
+  });
+
+  test('deleting your own account sends profile:deleted to the festival', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const watcher = await register(server, uniqueName('see'));
+    const leaver = await register(server, uniqueName('bye'));
+    const join = (token: string) =>
+      server.request
+        .post('/api/v1/profiles')
+        .set('x-user-token', token)
+        .set(TRUSTED_MUTATION_HEADER, '1')
+        .send({ festivalId: FESTIVAL_ID })
+        .expect(200);
+    await join(watcher.token);
+    const profileId = (await join(leaver.token)).body.data.id;
+
+    const { connectSocket, waitForEvent } = helpers!;
+    const socket = connectSocket(server.baseUrl);
+    try {
+      await waitForEvent(socket, 'connect');
+      const ack = await socket.emitWithAck('join:festival', FESTIVAL_ID, { userToken: watcher.token });
+      assert.equal(ack.ok, true, JSON.stringify(ack));
+
+      const [event] = await Promise.all([
+        waitForEvent(socket, 'profile:deleted'),
+        server.request
+          .delete('/api/v1/account/')
+          .set('x-user-token', leaver.token)
+          .set(TRUSTED_MUTATION_HEADER, '1')
+          .send({ password: PASSWORD })
+          .expect(200),
+      ]);
+      assert.deepEqual(event, { _v: 1, festivalId: FESTIVAL_ID, profileId });
+    } finally {
+      socket.close();
+    }
+  });
+});
+
+describe('account deletion announcements', () => {
+  const pass = (_req: any, _res: any, next: any) => next();
+
+  // `disconnectErrors` fail the step after the profile delete, one per attempt.
+  function build({ disconnectErrors = [] as Error[], profileDeleted = (_event: any): void => {} }) {
+    const profiles = [
+      { id: 'p1', festivalId: 'f1' },
+      { id: 'p2', festivalId: 'f2' },
+    ];
+    const deps: any = {
+      express,
+      config: {},
+      log: { info() {}, warn() {}, error() {}, debug() {} },
+      userAuth: (req: any, _res: any, next: any) => {
+        req.user = { userId: 'user-1' };
+        next();
+      },
+      handleAvatarUpload: pass,
+      rateLimit: () => pass,
+      validate: () => (req: any, _res: any, next: any) => {
+        req.validatedBody = req.body;
+        next();
+      },
+      schemas: {},
+      sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
+      sendError: (res: any, status: number, message: string, code: string) =>
+        res.status(status).json({ data: null, error: { message, code } }),
+      ErrorCodes: { INTERNAL_ERROR: 'INTERNAL_ERROR' },
+      getUserById: async () => ({ id: 'user-1', username: 'leaver', passwordHash: 'hashed' }),
+      verifyPassword: async () => true,
+      invalidateUserCache: () => {},
+      invalidateUserSessions: async () => {},
+      disconnectUserSockets: async () => {
+        const error = disconnectErrors.shift();
+        if (error) throw error;
+      },
+      clearUserSessionCookie: () => {},
+      getRequestIp: () => '127.0.0.1',
+      emitter: { profileDeleted },
+      stores: {
+        users: { update: async () => {} },
+        // Like the real store: rows that are already deleted are not returned again.
+        profiles: { deleteByUserId: async () => profiles.splice(0) },
+      },
+    };
+    const app = express();
+    app.use(express.json());
+    app.use(createAccountRoutes(deps));
+    return app;
+  }
+
+  test('a deadlock retry still announces the profiles that the first attempt deleted', async () => {
+    const events: any[] = [];
+    const app = build({
+      disconnectErrors: [Object.assign(new Error('deadlock detected'), { code: '40P01' })],
+      profileDeleted: (event) => events.push(event),
+    });
+    await request(app).delete('/').send({ password: PASSWORD }).expect(200);
+    assert.deepEqual(events, [
+      { festivalId: 'f1', profileId: 'p1' },
+      { festivalId: 'f2', profileId: 'p2' },
+    ]);
+  });
+
+  test('a failed deletion announces nothing', async () => {
+    const events: any[] = [];
+    const app = build({ disconnectErrors: [new Error('down')], profileDeleted: (event) => events.push(event) });
+    await request(app).delete('/').send({ password: PASSWORD }).expect(500);
+    assert.deepEqual(events, []);
+  });
+
+  test('a failing announcement does not fail the completed deletion', async () => {
+    let calls = 0;
+    const app = build({
+      profileDeleted: () => {
+        calls += 1;
+        throw new Error('adapter down');
+      },
+    });
+    await request(app).delete('/').send({ password: PASSWORD }).expect(200);
+    assert.equal(calls, 2, 'each profile is still tried');
   });
 });
