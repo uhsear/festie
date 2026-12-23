@@ -929,6 +929,28 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored()[1]).not.toHaveProperty('startedAt');
   });
 
+  it('takes the sets a newer queued pick names out of an older write that is queued again', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const picks = (clientId: string, pickDeltas: object) => ({ clientId, type: 'api' as const, url: '/profiles/p1', method: 'PUT', body: { pickDeltas } });
+    const bulk = picks('bulk-p1-1', { s1: 'must', s2: 'must' });
+    const refused = Object.assign(new Error('bad'), { status: 400 });
+    const results: (string | null)[] = [];
+    await act(async () => {
+      await queue().queueMutation(bulk);
+      await queue().processQueue(vi.fn().mockRejectedValue(refused));
+      await queue().queueMutation(picks('pick-p1-s1', { s1: null }));
+      // What PendingSyncSheet does for Try again.
+      results.push(await queue().queueMutation({ ...bulk, onlyIfAbsent: true, startedAt: ui.failedSync[0]!.madeAt as number }));
+      results.push(await queue().queueMutation({ ...picks('bulk-p1-2', { s1: 'must' }), startedAt: Date.now() - 1000 }));
+    });
+    expect(results).toEqual(['bulk-p1-1', null]);
+    expect(stored().map((m) => m.body)).toEqual([{ pickDeltas: { s1: null } }, { pickDeltas: { s2: 'must' } }]);
+
+    // The waiting pick is older than this write, so nothing is taken out.
+    await act(async () => void (await queue().queueMutation({ ...bulk, onlyIfAbsent: true, startedAt: Date.now() + 1000 })));
+    expect(stored().at(-1)!.body).toEqual(bulk.body);
+  });
+
   it('keeps a queued rating note when the stars change, and drops it with a delete', async () => {
     const { queue, stored } = await mountQueue(backend);
     const rate = { clientId: 'rate-s1', type: 'api' as const, url: '/ratings/s1' };

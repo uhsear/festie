@@ -4,6 +4,8 @@ import type { DrainResult } from './offlineQueue';
 export interface PendingEntry {
   clientId: string;
   createdAt: number;
+  /** When the edit was made, if the write was queued later than that (Try again, or a request that timed out). */
+  madeAt?: number;
   url?: string;
   body?: unknown;
 }

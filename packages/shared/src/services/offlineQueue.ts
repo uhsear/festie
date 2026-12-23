@@ -34,7 +34,7 @@ const FAILED_KEY = OFFLINE_FAILED_KEY;
 const MAX_FAILED_PERSISTED = 50;
 
 /** A failed item plus the replay state retryFailed must hand back to the queue. */
-export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent'>;
+export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent' | 'madeAt'>;
 
 /** Drop queued mutations older than this on read (mirrors the web queue policy). */
 export const MAX_QUEUE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days: outlasts a multi-day festival with patchy signal
@@ -81,6 +81,8 @@ export interface QueuedMutation {
   /** Human-readable label surfaced in failedSync if this write can't be replayed. */
   label?: string;
   createdAt: number;
+  /** See PendingEntry. */
+  madeAt?: number;
   /** Transient-failure replay count; at MAX_RETRIES the write is surfaced + dropped. */
   retries?: number;
   /** Epoch ms before which drain skips this entry (set from a 429 Retry-After). */
@@ -182,6 +184,7 @@ function recordFailed(m: QueuedMutation, error: string): void {
     method: m.method,
     url: m.url,
     body: m.body,
+    madeAt: madeAtOf(m),
     error,
     at: Date.now(),
   };
@@ -411,7 +414,7 @@ export function createdAtBeforeChildren(queue: readonly PendingEntry[], clientId
 
 /**
  * Upsert a mutation by clientId (latest write for a resource wins on replay). `madeAt` is when an older
- * write was made: an edit of the same thing queued since wins instead, and the result is false.
+ * write was made: an edit of the same thing queued since wins instead. False when that leaves nothing to queue.
  */
 export function enqueueMutation(
   mutation: Omit<QueuedMutation, 'createdAt'> & { createdAt?: number },
@@ -419,9 +422,10 @@ export function enqueueMutation(
 ): Promise<boolean> {
   return withQueueLock(async () => {
     const queue = await readQueue();
-    if (hasNewerWrite(queue, mutation, madeAt)) return false;
+    const write = leftToQueue(queue, mutation, madeAt);
+    if (!write) return false;
     const entry: QueuedMutation = {
-      ...mutation,
+      ...write,
       createdAt: mutation.createdAt ?? createdAtBeforeChildren(queue, mutation.clientId) ?? Date.now(),
     };
     const idx = queue.findIndex((m) => m.clientId === entry.clientId);
@@ -462,6 +466,11 @@ const WHOLE_MAP = /^(?:note|reminder)-/;
 
 type WriteTarget = Pick<PendingEntry, 'clientId' | 'url' | 'body'>;
 
+/** When the edit behind a queued write was made. `createdAt` is only when it was queued. */
+export function madeAtOf(entry: Pick<PendingEntry, 'createdAt' | 'madeAt'>): number {
+  return entry.madeAt ?? entry.createdAt;
+}
+
 /** True when a newer write leaves nothing of the queued or failed one to send: the same value, or the same profile's map. */
 export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
   // A create ("POST:") is never replaced: its queued children need its own replay to learn the real id.
@@ -476,7 +485,7 @@ export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean
  * entry held by a 5xx or 429 would otherwise put its value back. Both queues use it.
  */
 export function leftAfterSent<T extends PendingEntry>(sent: PendingEntry, queued: T): T | null {
-  if (queued.createdAt >= sent.createdAt) return queued;
+  if (madeAtOf(queued) >= madeAtOf(sent)) return queued;
   return replacesQueued(sent, queued) ? null : withoutNewerPicks(queued, sent);
 }
 
@@ -497,7 +506,18 @@ function replacesPatch(newer: WriteTarget, older: WriteTarget): boolean {
 
 /** True when `queue` holds an edit from `madeAt` or later that `write` must not replace, or be sent after. */
 export function hasNewerWrite(queue: readonly PendingEntry[], write: WriteTarget, madeAt: number): boolean {
-  return queue.some((q) => q.createdAt >= madeAt && (q.clientId === write.clientId || replacesQueued(q, write) || replacesPatch(q, write)));
+  return queue.some((q) => madeAtOf(q) >= madeAt && (q.clientId === write.clientId || replacesQueued(q, write) || replacesPatch(q, write)));
+}
+
+/**
+ * What to queue of a write made at `madeAt`, or null when edits queued since replace all of it. The result
+ * stores `madeAt` when it is known to be earlier than now (Infinity: a new edit). Both queues use it.
+ */
+export function leftToQueue<T extends WriteTarget>(queue: readonly PendingEntry[], write: T, madeAt: number): (T & { madeAt?: number }) | null {
+  if (madeAt === Infinity) return write;
+  if (hasNewerWrite(queue, write, madeAt)) return null;
+  const newer = queue.filter((q) => madeAtOf(q) >= madeAt);
+  return newer.reduce<(T & { madeAt?: number }) | null>((left, q) => left && withoutNewerPicks(left, q), { ...write, madeAt });
 }
 
 /**
@@ -543,7 +563,7 @@ function removeSent(m: QueuedMutation): Promise<boolean> {
     const kept = queue.filter((q) => !isSameVersion(q, m));
     if (kept.length === queue.length) return false;
     await writeQueue(kept);
-    return !hasNewerWrite(kept, m, m.createdAt);
+    return !hasNewerWrite(kept, m, madeAtOf(m));
   });
 }
 
@@ -852,7 +872,7 @@ export function freshIdempotencyKey(): string {
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
-  // madeAt 0: this item failed before any edit that is queued now, so it must not replace one.
+  // An item that an older app version saved has no time: 0 lets every edit that is queued now win over it.
   const queued = await enqueueMutation({
     clientId: item.clientId,
     idempotencyKey: retryIdempotencyKey(item),
@@ -861,7 +881,7 @@ export async function retryFailed(item: FailedSyncRecord): Promise<void> {
     method,
     body: item.body,
     label: item.label,
-  }, 0);
+  }, item.madeAt ?? 0);
   // Drop the persisted copy so a synced retry does not come back as failed on the
   // next hydrate; a retry that fails again is re-persisted by recordFailed.
   if (queued) await forgetFailed(item.clientId);

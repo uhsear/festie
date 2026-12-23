@@ -20,7 +20,7 @@ async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Pr
   if (!q) return false;
   // Dismissed while the retry was starting: the user discarded it, so do not bring it back.
   if (!useUIStore.getState().failedSync.some((f) => f.clientId === item.clientId)) return true;
-  const { maybeSent, idempotencyKey } = item as FailedSyncRecord;
+  const { maybeSent, idempotencyKey, madeAt } = item as FailedSyncRecord;
   try {
     const queued = await q.queueMutation({
       type: 'api',
@@ -33,6 +33,7 @@ async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Pr
       maybeSent,
       label: item.label,
       onlyIfAbsent: true,
+      startedAt: madeAt,
     });
     if (queued === null) return false;
   } catch {
