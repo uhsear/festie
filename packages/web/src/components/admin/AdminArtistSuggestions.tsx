@@ -8,7 +8,7 @@ import {
   type ArtistSuggestion,
 } from '@festie/shared/services/adminArtistSuggestions';
 import { artistTitle } from '@festie/shared/services/adminArtists';
-import { pluralize } from '@festie/shared/utils/format';
+import { localShortDate, pluralize } from '@festie/shared/utils/format';
 import { smallButton } from './adminStyles';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
@@ -21,12 +21,6 @@ import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 type Action = { kind: 'accept' | 'reject'; suggestion: ArtistSuggestion } | null;
-
-
-const day = (iso: string) => {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-};
 
 /**
  * The organizer suggestions for artists (artist plan 8.3). An organizer's change to an artist that another organization
@@ -118,7 +112,7 @@ export default function AdminArtistSuggestions() {
                   <p className="min-w-0 break-words text-base font-semibold text-text-primary">{artistTitle(s.artist)}</p>
                   <p className="text-xs text-text-muted">
                     {s.organization?.name ?? 'An organization'}
-                    {s.createdBy ? `, sent by ${s.createdBy}` : ''}. {day(s.createdAt)}. The artist is on {pluralize(s.festivalCount, 'festival')}.
+                    {s.createdBy ? `, sent by ${s.createdBy}` : ''}. {localShortDate(s.createdAt)}. The artist is on {pluralize(s.festivalCount, 'festival')}.
                   </p>
                   <ul className="list-disc space-y-1 pl-5 text-sm text-text-primary">
                     {describeSuggestedChanges(s.changes).map((line) => (

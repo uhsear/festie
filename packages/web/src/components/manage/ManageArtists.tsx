@@ -13,6 +13,7 @@ import {
   updateManageArtist,
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
+import { localShortDate } from '@festie/shared/utils/format';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -45,11 +46,6 @@ const STATUS_CHIP = {
   rejected: 'border-glass-border text-text-secondary',
 } as const;
 
-const day = (iso: string) => {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-};
-
 /**
  * The artists screen of /manage: search and match artists, create one, edit one, and read the verdicts on the
  * suggestions the organization sent (routes/manage-artists.ts). The server decides whether an edit saves at once or
@@ -67,7 +63,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   const [newLink, setNewLink] = useState('');
   const [editing, setEditing] = useState<AdminArtistRow | null>(null);
   const [draft, setDraft] = useState({ name: '', label: '', addLink: '' });
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'match' | 'create' | 'save' | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [editTried, setEditTried] = useState(false);
@@ -113,13 +109,13 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     e.preventDefault();
     const items = names.split('\n').map((n) => n.trim()).filter(Boolean).slice(0, MAX_MATCH_NAMES).map((name) => ({ name }));
     if (items.length === 0) return;
-    setBusy(true);
+    setBusy('match');
     try {
       setMatches(await matchManageArtists(items));
     } catch (err) {
       toastError(err, "Couldn't match the names. Try again.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -136,7 +132,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     e.preventDefault();
     setCreateTried(true);
     if (!newName.trim() || (newLink.trim() && !isWebAddress(newLink.trim()))) return;
-    setBusy(true);
+    setBusy('create');
     try {
       const artist = await createManageArtist(
         { name: newName.trim(), ...(newLabel.trim() && { label: newLabel.trim() }), ...(newLink.trim() && { link: newLink.trim() }) },
@@ -152,7 +148,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     } catch (err) {
       toastError(err, COPY.createFailed);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -170,7 +166,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
     if (!draft.name.trim() || (draft.addLink.trim() && !isWebAddress(draft.addLink.trim()))) return;
     const changes = artistDraftChanges(editing, { ...draft, removed: [] });
     if (Object.keys(changes).length === 0) return toast(COPY.nothingChanged, 'info');
-    setBusy(true);
+    setBusy('save');
     try {
       const result = await updateManageArtist(editing.id, editing.updatedAt, changes, organization.id);
       toast(result.status === 'suggested' ? result.message : COPY.saved(result.festivalsUpdated), 'success');
@@ -193,7 +189,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
         toastError(err, COPY.saveFailed);
       }
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -210,6 +206,9 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   const editLinkError = editTried && draft.addLink.trim() && !isWebAddress(draft.addLink.trim()) ? COPY.linkError : '';
   const createNameError = createTried && !newName.trim() ? COPY.nameError : '';
   const createLinkError = createTried && newLink.trim() && !isWebAddress(newLink.trim()) ? COPY.linkError : '';
+
+  // The running button stays focusable (isLoading); only the other two get a native disabled.
+  const otherRuns = (action: typeof busy) => busy !== null && busy !== action;
 
   const editForm = editing && (
     <form aria-label={COPY.editA11y(artistTitle(editing))} noValidate onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
@@ -231,7 +230,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
       </label>
       <p className="text-xs text-text-muted">{COPY.reviewNote}</p>
       <div className="flex gap-2">
-        <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite}>{COPY.save}</Button>
+        <Button size="sm" type="submit" isLoading={busy === 'save'} disabled={otherRuns('save') || !canWrite}>{COPY.save}</Button>
         <Button size="sm" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>{COPY.cancel}</Button>
       </div>
     </form>
@@ -299,7 +298,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
           <p id="manage-artists-match-hint" className="text-xs text-text-muted">
             {nameCount} of {MAX_MATCH_NAMES} names.{nameCount > MAX_MATCH_NAMES ? ` Only the first ${MAX_MATCH_NAMES} are matched.` : ''}
           </p>
-          <Button size="sm" type="submit" variant="secondary" isLoading={busy} disabled={nameCount === 0}>Match</Button>
+          <Button size="sm" type="submit" variant="secondary" isLoading={busy === 'match'} disabled={otherRuns('match') || nameCount === 0}>Match</Button>
         </form>
         {matches && (
           <>
@@ -354,7 +353,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
             <input type="url" inputMode="url" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} aria-invalid={!!createLinkError || undefined} aria-describedby={createLinkError ? 'manage-artist-create-link-error' : undefined} className={INPUT_CLASS} placeholder={COPY.linkPlaceholder} />
             {createLinkError && <FieldError id="manage-artist-create-link-error" text={createLinkError} />}
           </label>
-          <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite || !newName.trim()} title={canWrite ? undefined : reason}>{COPY.create}</Button>
+          <Button size="sm" type="submit" isLoading={busy === 'create'} disabled={otherRuns('create') || !canWrite || !newName.trim()} title={canWrite ? undefined : reason}>{COPY.create}</Button>
         </form>
       </section>
 
@@ -378,7 +377,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
                 <p>
                   {s.artistName}{' '}
                   <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_CHIP[s.status]}`}>{COPY.status[s.status]}</span>
-                  {day(s.createdAt) && COPY.sent(day(s.createdAt))}
+                  {localShortDate(s.createdAt) && COPY.sent(localShortDate(s.createdAt))}
                 </p>
                 <p className="text-xs text-text-muted">{describeSuggestedChanges(s.changes).join('. ')}.</p>
                 {s.note && <p className="text-xs text-text-secondary">{COPY.festieSays(s.note)}</p>}

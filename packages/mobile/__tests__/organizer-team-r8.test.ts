@@ -45,9 +45,18 @@ describe('organizer team on mobile (R4-291)', () => {
 
   it('uses house components with 44pt targets and has no profile section', () => {
     expect(team).toContain("from '../../components/TextField'");
-    expect(team).toContain('AppPressable');
-    expect(team).toContain('minHeight: 44');
+    // Button owns the target height: 48 by default, 44 for size sm.
+    expect(team).toContain("from '../../components/Button'");
+    expect(team).toContain('<Button label={COPY.contactFestie} variant="secondary" size="sm"');
+    expect(team).not.toMatch(/AppPressable|Pressable|TouchableOpacity/);
+    expect(read('components/Button.tsx')).toMatch(/sizeSm: \{[^}]*minHeight: 44/);
     expect(team).not.toContain('updateManageOrganization');
+  });
+
+  it('scrolls to each result note and speaks it, because the buttons sit far below it', () => {
+    expect(team).toContain('const scrollRef = useNoticeScroll<ScrollViewInstance>(note);');
+    expect(team).toMatch(/<ScrollView\s+ref=\{scrollRef\}/);
+    expect(team).toContain('accessibilityRole="alert" accessibilityLiveRegion="polite"');
   });
 
   it('takes its words and rules from shared manageTeamCopy, and web uses the same file', () => {
