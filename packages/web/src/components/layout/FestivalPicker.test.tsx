@@ -172,8 +172,8 @@ describe('FestivalPicker dialog', () => {
     render(<FestivalPicker />);
     await openPicker();
     expect(screen.queryByTestId('festival-progress-t')).not.toBeInTheDocument();
-    expect(screen.getByTestId('festival-progress-d')).toHaveTextContent('Days only');
-    expect(screen.getByTestId('festival-progress-l')).toHaveTextContent('Lineup only');
+    expect(screen.getByTestId('festival-progress-d')).toHaveTextContent('Set times not out yet');
+    expect(screen.getByTestId('festival-progress-l')).toHaveTextContent('Days and set times not out yet');
     expect(screen.queryByTestId('festival-progress-n')).not.toBeInTheDocument();
     expect(screen.queryByTestId('festival-progress-o')).not.toBeInTheDocument();
   });

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import SubHeader from './SubHeader';
 
 // Minimal store state used by SubHeader. Selectors are applied against this.
@@ -306,13 +306,20 @@ describe('SubHeader guarded My picks and hidden days', () => {
     mockPathname = '/cards';
   });
 
-  it('reads "Pick a set first" and ignores clicks when there are no picks', () => {
+  it('renders no My picks chip without picks, so a stored onlyMine has nothing to apply it', () => {
     storeState.currentProfile = { id: 'p1', picks: {} };
-    render(<SubHeader dayOnly={false} festivalOnly={false} />);
-    const chip = screen.getByText('Pick a set first').closest('button') as HTMLElement;
-    expect(chip).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(chip);
-    expect(storeState.setOnlyMine).not.toHaveBeenCalled();
+    storeState.onlyMine = true;
+    try {
+      render(<SubHeader dayOnly={false} festivalOnly={false} />);
+      expect(screen.queryByRole('button', { name: 'Show only my picks' })).not.toBeInTheDocument();
+      expect(screen.queryByText('My picks')).not.toBeInTheDocument();
+      expect(screen.queryByText('Pick a set first')).not.toBeInTheDocument();
+      // A filter that cannot apply is not counted either.
+      expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+      expect(storeState.setOnlyMine).not.toHaveBeenCalled();
+    } finally {
+      storeState.onlyMine = false;
+    }
   });
 
   it('drops a hidden day tab on /cards and offers "+1 hidden"; /picks shows every day', () => {
@@ -583,6 +590,12 @@ describe('SubHeader genre chips', () => {
     storeState.sets = richSets;
     storeState.activeGenres = ['house'];
     storeState.hiddenDays = [1];
+    // The days row is hidden once the festival is over, so render during the fixture's first day.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-29T18:00:00'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     const classes = (name: string) => screen.getByRole('button', { name }).className.split(' ').sort();
     const oneLine = ['shrink-0', 'whitespace-nowrap'];
@@ -594,6 +607,19 @@ describe('SubHeader genre chips', () => {
     expect(classes('Fri')).toEqual(on);
     expect(classes('House')).toEqual([...on, ...oneLine].sort());
     expect(classes('All genres')).toEqual([...off, ...oneLine].sort());
+  });
+
+  it.each([
+    ['during the festival', '2026-05-29T18:00:00', 1],
+    ['after it has ended', '2026-06-10T18:00:00', 0],
+  ])('offers the days row %s: %i row(s)', (_when, now, rows) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(now));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    expect(screen.queryAllByRole('group', { name: "Only show the days I'm going" })).toHaveLength(rows);
   });
 
   it('shows the Spotify attribution only when the genres come from Spotify artists', () => {
