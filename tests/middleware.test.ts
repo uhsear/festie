@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, it, mock } from 'node:test';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -1270,5 +1273,38 @@ describe('middleware: legal pages revalidate, other HTML stays no-store', () => 
     const res = await request(app).get('/offline.html');
     assert.equal(res.status, 200);
     assert.equal(res.headers['cache-control'], 'no-store');
+  });
+});
+
+describe('middleware: requests in flight', () => {
+  it('counts a request until its response is sent', async () => {
+    const { app, inFlightRequests } = makeMiddlewareApp();
+    let during = -1;
+    app.get('/api/v1/held', (_req: any, res: any) => {
+      during = inFlightRequests.count;
+      res.json({});
+    });
+    await request(app).get('/api/v1/held');
+    assert.equal(during, 1);
+    assert.equal(inFlightRequests.count, 0);
+  });
+
+  it('does not count a request whose client left before the counter ran', async () => {
+    // A slow rate limit check: the client is gone by the time it lets the request through.
+    let passed!: () => void;
+    const through = new Promise<void>((resolve) => { passed = resolve; });
+    const waitForClose = (_req: any, res: any, next: any) => res.once('close', () => { next(); passed(); });
+    const { app, inFlightRequests } = makeMiddlewareApp({ ctx: { rateLimit: (...args: any[]) => (args.length === 0 ? waitForClose : (_q: any, _s: any, n: any) => n()) } });
+
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const client = http.get({ port: (server.address() as AddressInfo).port, host: '127.0.0.1', path: '/api/v1/anything' });
+    client.on('error', () => {});
+    await once(server, 'request');
+    client.destroy();
+    await through;
+    // Shutdown waits for this count to reach 0, up to its 30 s limit.
+    assert.equal(inFlightRequests.count, 0);
+    server.close();
   });
 });

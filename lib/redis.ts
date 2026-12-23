@@ -107,7 +107,7 @@ function createRedisClient(opts: any = {}): Redis | null {
     reconnectOnError: shouldReconnectOnError,
     lazyConnect: false,
     enableReadyCheck: true,
-    keyPrefix: cfg().REDIS_PREFIX,
+    keyPrefix: opts.keyPrefix ?? cfg().REDIS_PREFIX,
   });
 
   client.on('connect', () => log.info('redis connected', { url: cfg().REDIS_URL.replace(/\/\/.*@/, '//***@') }));

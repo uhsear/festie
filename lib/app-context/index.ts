@@ -141,7 +141,7 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
   } as Stores;
 
   // ── Redis ─────────────────────────────────────────────────────────────
-  const redis = createRedisClient({ log, enabled: config.REDIS_ENABLED });
+  const redis = createRedisClient({ log, enabled: config.REDIS_ENABLED, keyPrefix: config.REDIS_PREFIX });
   const redisAuthRateLimiter = redis
     ? createRedisRateLimiter(redis, {
         windowMs: config.AUTH_RATE_LIMIT_WINDOW,
