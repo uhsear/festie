@@ -14,6 +14,7 @@ const SPLIT_SCREENS: Record<string, string[]> = {
   'app/(tabs)/picks.tsx': ['components/picks', 'hooks/usePicksCalendar.ts'],
   'app/admin/festival-edit.tsx': ['components/admin/festival-edit'],
   'app/admin/festival-map.tsx': ['components/admin/festival-map'],
+  'components/CrewLiveLocation.tsx': ['components/LiveShareBanner.tsx'],
 };
 
 const readPart = (rel: string): string[] =>
