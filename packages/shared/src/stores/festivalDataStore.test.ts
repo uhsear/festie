@@ -617,6 +617,49 @@ describe('festivalDataStore', () => {
     });
   });
 
+  describe('a save acknowledged while the profiles response is on its way', () => {
+    const saveNote = () => useFestivalDataStore.getState().saveNote({ festivalId: 'fest-1', setId: 'set-1', note: 'new' });
+    const notes = () => useFestivalDataStore.getState().currentProfile?.notes;
+    let answerProfiles: (profiles: Profile[]) => void;
+
+    beforeEach(() => {
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+      useFestivalDataStore.setState({ currentProfile: mockProfile });
+      vi.mocked(api.put).mockResolvedValue(undefined);
+    });
+
+    const holdProfiles = () =>
+      vi.mocked(api.get).mockImplementationOnce(() => new Promise((resolve) => (answerProfiles = resolve)));
+
+    it('loadProfiles keeps the saved note over the older response', async () => {
+      holdProfiles();
+      const load = useFestivalDataStore.getState().loadProfiles('fest-1');
+      await saveNote();
+      expect(useFestivalDataStore.getState().savesInFlight).toBe(0);
+      answerProfiles([mockProfile]);
+      await load;
+      expect(notes()).toEqual({ 'set-1': 'new' });
+    });
+
+    it('selectFestival keeps the saved note over the older response', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce({ ...mockFestival, stages: [], days: [] });
+      holdProfiles();
+      const select = useFestivalDataStore.getState().selectFestival('fest-1');
+      await vi.waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+      await saveNote();
+      answerProfiles([mockProfile]);
+      await select;
+      expect(notes()).toEqual({ 'set-1': 'new' });
+    });
+
+    it('takes the server note when the save was acknowledged before the request', async () => {
+      await saveNote();
+      vi.mocked(api.get).mockResolvedValueOnce([{ ...mockProfile, notes: { 'set-1': 'newer, other device' } }]);
+      await useFestivalDataStore.getState().loadProfiles('fest-1');
+      expect(notes()).toEqual({ 'set-1': 'newer, other device' });
+    });
+  });
+
   describe('setCurrentProfile', () => {
     it('sets the current profile', () => {
       useFestivalDataStore.getState().setCurrentProfile(mockProfile);
@@ -956,6 +999,106 @@ describe('festivalDataStore', () => {
       expect(profile.reminders?.['set-3']).toBe(15); // sibling's reminder survives
       expect(profile.picks['set-2']).toBeUndefined(); // failed call rolled back
       expect(profile.picks['set-1']).toBe('must'); // untouched
+    });
+  });
+
+  describe('two writes to the same key (an older failure keeps the newer value)', () => {
+    type Pending = { resolve: (v?: unknown) => void; reject: (err: Error) => void };
+    let puts: Pending[];
+    const store = () => useFestivalDataStore.getState();
+    const pick = (priority: 'must' | 'want-to-see' | null) => store().savePick({ festivalId: 'fest-1', setId: 'set-2', priority });
+    const failed = (write: Promise<unknown>) => expect(write).rejects.toThrow('Server error');
+
+    beforeEach(() => {
+      puts = [];
+      vi.mocked(api.put).mockImplementation(() => new Promise((resolve, reject) => puts.push({ resolve, reject })));
+      useFestivalDataStore.setState({ currentProfile: mockProfile, currentFestivalId: 'fest-1' });
+    });
+    afterEach(() => {
+      vi.mocked(api.put).mockReset();
+    });
+
+    it.each(['before', 'after'])('keeps the newer pick when the older one fails %s the newer save', async (order) => {
+      const older = pick('must');
+      const newer = pick('want-to-see');
+      if (order === 'after') {
+        puts[1]!.resolve();
+        await newer;
+      }
+      puts[0]!.reject(new Error('Server error'));
+      await failed(older);
+      puts[1]!.resolve();
+      await newer;
+
+      expect(store().currentProfile!.picks['set-2']).toBe('want-to-see');
+      expect(store().pickSync['set-2']).toBeUndefined();
+      expect(store().error).toBe('Server error');
+    });
+
+    it('keeps a pick that was cleared and set again to the value the failed write sent', async () => {
+      const first = pick('must');
+      const cleared = pick(null);
+      const again = pick('must');
+      puts[1]!.resolve();
+      puts[2]!.resolve();
+      await Promise.all([cleared, again]);
+      puts[0]!.reject(new Error('Server error'));
+      await failed(first);
+
+      expect(store().currentProfile!.picks['set-2']).toBe('must');
+    });
+
+    it('returns to the saved pick when the newer write fails first and the older one after it', async () => {
+      const older = pick('must');
+      const newer = pick('want-to-see');
+      puts[1]!.reject(new Error('Server error'));
+      await failed(newer);
+      puts[0]!.reject(new Error('Server error'));
+      await failed(older);
+
+      expect(store().currentProfile!.picks['set-2']).toBeUndefined();
+    });
+
+    it('still rolls back when a festival refresh reset pickSync while the write was in flight', async () => {
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+      const write = pick('must');
+      vi.mocked(api.get)
+        .mockResolvedValueOnce({ ...mockFestival, stages: [], days: [] })
+        .mockResolvedValueOnce([mockProfile]);
+      await store().selectFestival('fest-1');
+      expect(store().currentProfile!.picks['set-2']).toBe('must');
+      expect(store().pickSync).toEqual({});
+
+      puts[0]!.reject(new Error('Server error'));
+      await failed(write);
+      expect(store().currentProfile!.picks['set-2']).toBeUndefined();
+    });
+
+    it('keeps the newer note, reminder, interest mark and bulk-changed pick', async () => {
+      const olderWrites = [
+        store().saveNote({ festivalId: 'fest-1', setId: 'set-2', note: 'old' }),
+        store().saveReminder({ festivalId: 'fest-1', setId: 'set-2', minutes: 15 }),
+        store().setInterestPriority('lu-a', 'maybe'),
+        store().bulkSavePicks(['set-2', 'set-3'], 'maybe'),
+        store().restorePicks({ 'set-4': 'maybe' }),
+      ];
+      const newerWrites = [
+        store().saveNote({ festivalId: 'fest-1', setId: 'set-2', note: 'new' }),
+        store().saveReminder({ festivalId: 'fest-1', setId: 'set-2', minutes: 30 }),
+        store().setInterestPriority('lu-a', 'must'),
+        store().bulkSavePicks(['set-2', 'set-4'], 'must'),
+      ];
+      puts.slice(0, olderWrites.length).forEach((put) => put.reject(new Error('Server error')));
+      await Promise.all(olderWrites.map(failed));
+      puts.slice(olderWrites.length).forEach((put) => put.resolve());
+      await Promise.all(newerWrites);
+
+      const profile = store().currentProfile!;
+      expect(profile.notes['set-2']).toBe('new');
+      expect(profile.reminders).toEqual({ 'set-2': 30 });
+      expect(profile.interests?.['lu-a']?.priority).toBe('must');
+      // set-3 had only the failed write, so it still rolls back.
+      expect(profile.picks).toEqual({ 'set-1': 'must', 'set-2': 'must', 'set-4': 'must' });
     });
   });
 
@@ -1406,6 +1549,82 @@ describe('festivalDataStore', () => {
       expect(out._cachedFestivalId).toBe('fest-1');
       expect(out._profilesCachedAt).toBe(111);
       expect(out._festivalCachedAt).toBe(222);
+    });
+  });
+
+  describe('persist skips a write when no persisted field changed', () => {
+    const KEY = 'festie-festival';
+    const asyncSetItem = () => vi.fn(async (_key: string, _value: string) => {});
+
+    /** A fresh store on an async adapter, as on mobile, hydrated and with its first write done. */
+    async function freshStore(setItem: ReturnType<typeof asyncSetItem>) {
+      vi.resetModules();
+      const { configureStorage } = await import('../platform/storage');
+      configureStorage({ getItem: async () => null, setItem, removeItem: async () => {} });
+      const { useFestivalDataStore: store } = await import('./festivalDataStore');
+      await store.persist.rehydrate();
+      store.setState({ _festivalCachedAt: 1 });
+      await Promise.resolve();
+      setItem.mockClear();
+      return store;
+    }
+
+    it('writes for a change to every persisted field, and only for those', async () => {
+      const setItem = asyncSetItem();
+      const store = await freshStore(setItem);
+      const { partialize } = store.persist.getOptions();
+      const keys = Object.keys(partialize!(store.getState()) as object);
+      expect(keys).toHaveLength(12);
+      for (const key of keys) {
+        const value = key === 'allProfiles' ? [mockProfile] : { changed: key };
+        store.setState({ [key]: value });
+        expect(setItem, key).toHaveBeenCalledTimes(1);
+        const [name, text] = setItem.mock.calls[0]!;
+        expect(name).toBe(KEY);
+        expect(text).toBe(JSON.stringify({ state: partialize!(store.getState()), version: 0 }));
+        store.setState({ error: key, savesInFlight: 1, lastSavedAt: 5, pickSync: {} });
+        expect(setItem, key).toHaveBeenCalledTimes(1);
+        setItem.mockClear();
+      }
+    });
+
+    it('writes again after a rejected write, a clearStorage and a rehydrate', async () => {
+      const setItem = asyncSetItem();
+      const store = await freshStore(setItem);
+      const touch = async () => {
+        await Promise.resolve(store.setState({ error: null })).catch(() => {});
+      };
+
+      setItem.mockRejectedValueOnce(new Error('disk full'));
+      await Promise.resolve(store.setState({ _festivalCachedAt: 2 })).catch(() => {});
+      await touch();
+      expect(setItem).toHaveBeenCalledTimes(2);
+      await touch();
+      expect(setItem).toHaveBeenCalledTimes(2);
+
+      store.persist.clearStorage();
+      await touch();
+      expect(setItem).toHaveBeenCalledTimes(3);
+
+      await store.persist.rehydrate();
+      await touch();
+      expect(setItem).toHaveBeenCalledTimes(4);
+    });
+
+    it('writes again after localStorage throws on quota', () => {
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      try {
+        setItem.mockImplementationOnce(() => {
+          throw new Error('QuotaExceededError');
+        });
+        expect(() => useFestivalDataStore.setState({ _festivalCachedAt: 99 })).toThrow('QuotaExceededError');
+        // Still synchronous on localStorage: a promise here would turn act(() => setState(...)) async.
+        expect(useFestivalDataStore.setState({ error: null })).toBeUndefined();
+        expect(setItem).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(localStorage.getItem(KEY)!).state._festivalCachedAt).toBe(99);
+      } finally {
+        setItem.mockRestore();
+      }
     });
   });
 

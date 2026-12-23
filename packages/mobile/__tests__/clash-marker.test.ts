@@ -18,6 +18,13 @@ describe('one clash marker (DP-44)', () => {
     }
   });
 
+  it('marks the Picks clash filter chip with the swatch, not a coral triangle', () => {
+    const row = read('components/picks/PicksSummaryRow.tsx');
+    expect(row).not.toContain('icon="warning"');
+    expect(row).not.toContain('accent.coral');
+    expect(read('components/picks/StatChip.tsx')).toContain('<ClashSwatch color={t.colors.clash.mark}');
+  });
+
   it('shows the minutes numeral on the grid and timeline blocks and drops the duplicate outline', () => {
     for (const file of ['components/TimelineView.tsx', 'app/grid.tsx']) {
       const src = read(file);

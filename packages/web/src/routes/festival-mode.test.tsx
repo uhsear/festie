@@ -316,6 +316,16 @@ describe('FestivalModeView (Now surface)', () => {
     expect(screen.queryByTestId('fm-crew-prompt')).toBeNull();
   });
 
+  it('after the festival: drops the freshness and offline chips and keeps the festival name out of the hero', () => {
+    vi.setSystemTime(new Date('2026-06-14T12:00:00Z'));
+    setup({ user: true, picks: { s1: 'must' } });
+    render(<FestivalModeView />);
+    expect(screen.getByRole('heading', { level: 2, name: "That's a wrap" })).toBeInTheDocument();
+    expect(screen.queryByTestId('freshness-chip')).toBeNull();
+    expect(screen.queryByTestId('offline-chip')).toBeNull();
+    expect(screen.queryByText(/Bonnaroo/)).toBeNull();
+  });
+
   it('keeps the DOM in the phone reading order: the idle Up Next follows the crew card', () => {
     setup({ user: true, picks: { s2: 'must', s3: 'must' } });
     render(<FestivalModeView />);

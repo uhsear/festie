@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { api, fetchWrap, isApiClientError, markCaught, mapErrorToUserMessage } from '@festie/shared/services';
-import { COPY, WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
+import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import {
   applyCaughtMark,
@@ -409,7 +409,7 @@ function CaughtBody() {
             ) : null}
             {checklist.days.length > 0 ? (
               <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {ratingCaption(null)}
+                {CAUGHT_COPY.rateHint}
               </Text>
             ) : (
               <EmptyState

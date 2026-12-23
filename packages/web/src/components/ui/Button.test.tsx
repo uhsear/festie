@@ -67,6 +67,8 @@ describe('Button', () => {
     it('applies secondary variant', () => {
       render(<Button variant="secondary">Secondary</Button>);
       expect(screen.getByRole('button').className).toContain('border-accent-aqua/70');
+      expect(screen.getByRole('button').className).toContain('text-text-primary');
+      expect(screen.getByRole('button').className).not.toContain('text-text-secondary');
     });
   });
 

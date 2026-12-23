@@ -3,6 +3,7 @@ import { makeFestivalSet } from '../test-fixtures/festivalSet';
 import {
   pluralize,
   localIsoDate,
+  localShortDate,
   formatFestivalDate,
   formatDateSpan,
   formatClock,
@@ -454,6 +455,14 @@ describe('localIsoDate', () => {
   it('uses local calendar fields, zero-padded', () => {
     expect(localIsoDate(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
     expect(localIsoDate(new Date(2026, 11, 31, 0, 5))).toBe('2026-12-31');
+  });
+});
+
+describe('localShortDate', () => {
+  it('gives the month and day in the device zone, and nothing for an invalid date', () => {
+    expect(localShortDate(new Date(2026, 1, 5, 23, 30).toISOString())).toBe(new Date(2026, 1, 5).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+    expect(localShortDate('')).toBe('');
+    expect(localShortDate('not a date')).toBe('');
   });
 });
 

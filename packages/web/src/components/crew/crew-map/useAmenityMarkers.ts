@@ -1,34 +1,57 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { amenitiesVisibleAt, amenityGlyph, humanizeAmenityType, type MapPin as Pin } from '@festie/shared/utils';
+import { useEffect, useRef, type MutableRefObject } from 'react';
+import {
+  AMENITY_ICON_STROKE,
+  amenityGlyph,
+  amenityIconPath,
+  humanizeAmenityType,
+  type MapPin as Pin,
+} from '@festie/shared/utils';
 import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** The AmenityIcon drawing as a DOM node, because MapLibre takes a plain element. The ink comes from the marker's CSS colour. */
+function amenityIconElement(type: Pin['amenityType']): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  const attrs = {
+    width: '14',
+    height: '14',
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': String(AMENITY_ICON_STROKE),
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  };
+  for (const [name, value] of Object.entries(attrs)) svg.setAttribute(name, value);
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', amenityIconPath(type));
+  svg.append(path);
+  return svg;
+}
+
 /**
- * Amenity markers (festival-mapped; category glyph + color). Keyed off the
- * VISIBLE set so toggling a filter chip re-runs this effect (hide/show); the pin
+ * Amenity markers (festival-mapped; category icon + color). The caller passes only the pins to
+ * draw (shared `amenitiesToDraw`) and keys the effect on that set; the pin
  * array is read through a ref so the deps stay honest (`[status, amenitiesKey]`).
  * A tap or Enter/Space calls `onSelectPlace`; without it (authoring) the marker
- * adds no listener, so a tap still reaches the map click. Below AMENITY_MIN_ZOOM
- * the markers get `festie-amenity-hidden` (a class toggle, so DOM order and
- * listeners survive); stage and meeting-point markers are never gated, and
- * neither are amenities while authoring (no `onSelectPlace`), so an organiser
- * always sees the amenity they drop or move.
+ * adds no listener, so a tap still reaches the map click.
  */
 export function useAmenityMarkers(
   mapRef: MapRefObject,
   glRef: GlRefObject,
   status: MapStatus,
-  visibleAmenityPins: Pin[],
+  drawnAmenityPins: Pin[],
   amenitiesKey: string,
   markersRef: MutableRefObject<GlMarker[]>,
   onSelectPlace?: (pin: Pin) => void,
-): boolean {
-  // True while the zoom gate hides the markers, so the map can say why.
-  const [zoomHidden, setZoomHidden] = useState(false);
-  const pinsRef = useRef(visibleAmenityPins);
-  pinsRef.current = visibleAmenityPins;
+): void {
+  const pinsRef = useRef(drawnAmenityPins);
+  pinsRef.current = drawnAmenityPins;
   const selectRef = useRef(onSelectPlace);
   selectRef.current = onSelectPlace;
 
@@ -39,17 +62,15 @@ export function useAmenityMarkers(
 
     for (const m of markersRef.current) m.remove();
     markersRef.current = [];
-    const els: HTMLElement[] = [];
 
     for (const p of pinsRef.current) {
-      const { glyph, color } = amenityGlyph(p.amenityType);
       const el = document.createElement('div');
       el.className = 'festie-amenity-marker';
-      el.style.setProperty('--amenity-color', color);
+      el.style.setProperty('--amenity-color', amenityGlyph(p.amenityType).color);
       el.setAttribute('aria-label', `${p.amenityType ? humanizeAmenityType(p.amenityType) : 'Amenity'}: ${p.label}`);
       el.setAttribute('role', 'button');
       el.setAttribute('tabindex', '0');
-      el.textContent = glyph;
+      el.append(amenityIconElement(p.amenityType));
       const marker = new gl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
       if (selectRef.current) {
         el.addEventListener('click', (e) => {
@@ -63,21 +84,7 @@ export function useAmenityMarkers(
           }
         });
       }
-      els.push(el);
       markersRef.current.push(marker);
     }
-
-    const gated = !!selectRef.current;
-    const applyZoomGate = () => {
-      const hidden = gated && !amenitiesVisibleAt(map.getZoom());
-      for (const el of els) el.classList.toggle('festie-amenity-hidden', hidden);
-      setZoomHidden(hidden);
-    };
-    applyZoomGate();
-    map.on('zoom', applyZoomGate);
-    return () => {
-      map.off('zoom', applyZoomGate);
-    };
   }, [status, amenitiesKey, mapRef, glRef, markersRef]);
-  return zoomHidden;
 }
