@@ -15,6 +15,23 @@ export function pickDeltaBody(deltas: PickDeltas) {
   return { pickDeltas: deltas };
 }
 
+interface QueuedPicks { url?: string; body?: unknown }
+
+const deltasOf = (body: unknown) => (body as { pickDeltas?: PickDeltas } | null | undefined)?.pickDeltas;
+
+/**
+ * An older queued write without the picks that a newer one sets, or null when none is left (the server
+ * rejects an empty delta). Any other entry comes back as it is. It keeps its key: if the server already
+ * ran the longer version, a replay of the cached answer leaves the newer picks alone.
+ */
+export function withoutNewerPicks<T extends QueuedPicks>(older: T, newer: QueuedPicks): T | null {
+  const [was, now] = [deltasOf(older.body), deltasOf(newer.body)];
+  if (!was || !now || older.url !== newer.url) return older;
+  const left = Object.entries(was).filter(([setId]) => !Object.hasOwn(now, setId));
+  if (left.length === Object.keys(was).length) return older;
+  return left.length === 0 ? null : { ...older, body: { ...(older.body as object), pickDeltas: Object.fromEntries(left) } };
+}
+
 type LocalPicks = (profileId: string) => Record<string, Priority> | null;
 let _localPicks: LocalPicks | null = null;
 

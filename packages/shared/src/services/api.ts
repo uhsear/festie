@@ -3,8 +3,8 @@ import { useUIStore } from '../stores/uiStore';
 import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
-import { legacyPickBody } from './pickDeltas';
-import { enqueueMutation, drainQueue, discardQueued, replacesQueued, forgetReplacedFailure } from './offlineQueue';
+import { legacyPickBody, withoutNewerPicks } from './pickDeltas';
+import { enqueueMutation, drainQueue, rewriteQueued, leftAfterSent, forgetReplacedFailure, forgetSentPicks, madeAtOf } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
 
@@ -162,6 +162,7 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   // apiRequest set this key for the call, so each queued version has its own and its replays dedup.
   const idempotencyKey = Object.entries(options.headers || {}).find(([k]) => k.toLowerCase() === 'idempotency-key')?.[1];
 
+  const madeAt = startedAt ?? Date.now();
   // Web PWA: hand off to the IndexedDB-backed bridge so the web + RN paths share
   // one durable queue surface per platform.
   const webQueue = getOfflineQueue();
@@ -180,7 +181,10 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
       maybeSent,
     }, startedAt)) !== false;
   }
-  if (stored) await forgetReplacedFailure({ clientId, url: path, body, wholeValue: options.clientId !== undefined });
+  if (stored) {
+    await forgetReplacedFailure({ clientId, url: path, method, body, wholeValue: options.clientId !== undefined });
+    await dropOlderPicks(path, body, madeAt);
+  }
 
   if (method === 'POST') {
     const optimistic = { ...(body as object), id: clientId, _optimistic: true } as T;
@@ -200,6 +204,19 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   }
   // DELETE
   return { ok: true, _optimistic: true } as T;
+}
+
+/**
+ * Take the sets a pick write names out of the queued pick writes made before it, or a held one puts their old pick
+ * back. An entry with no other set stays until this write is sent (leftAfterSent). Never throws.
+ */
+async function dropOlderPicks(url: string, body: unknown, madeAt: number): Promise<void> {
+  if (!(body as { pickDeltas?: unknown } | undefined)?.pickDeltas) return;
+  try {
+    await rewriteQueued((queued) => (madeAtOf(queued) >= madeAt ? queued : withoutNewerPicks(queued, { url, body }) ?? queued));
+  } catch (err) {
+    console.warn('offline queue: dropping replaced picks failed', err);
+  }
 }
 
 /** Best-effort store flip into offline mode (banner + pre-emptive write queueing). */
@@ -272,20 +289,20 @@ async function maybeQueueOffline<T>(path: string, method: string, options: ApiOp
 /**
  * An online write succeeded: drop the older queued and failed writes it replaces, or the next drain
  * or Try again puts their value back. Dropping a queued one needs an explicit clientId, because a body
- * under the default `METHOD:path` key can be partial (one packing field). Entries queued after
- * `startedAt` are newer edits and stay. An older replay already on the wire cannot be recalled.
+ * under the default `METHOD:path` key can be partial (one home base field). Edits made after
+ * `startedAt` stay. An older replay already on the wire cannot be recalled.
  */
 async function dropReplacedWrites(url: string, method: string, options: ApiOptions, startedAt: number): Promise<void> {
   if (options._bypassOfflineQueue || !isMutatingMethod(method) || !isOfflineEligible(url)) return;
   const { clientId = `${method}:${url}`, body } = options;
   const wholeValue = options.clientId !== undefined;
+  const sent = { clientId, url, method, body, createdAt: startedAt };
   try {
     const { pendingSync, failedSync } = useUIStore.getState();
-    if (wholeValue && pendingSync > 0) {
-      await discardQueued((queued) => queued.createdAt < startedAt && replacesQueued({ clientId, url }, queued));
-    }
+    if (wholeValue && pendingSync > 0) await rewriteQueued((queued) => leftAfterSent(sent, queued));
+    if (failedSync.length > 0) await forgetSentPicks(sent);
     // A failed create stays: its queued children need its own replay to learn the real id.
-    if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, url, body, wholeValue });
+    if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, url, method, body, wholeValue });
   } catch (err) {
     console.warn('offline queue: dropping a replaced write failed', err);
   }

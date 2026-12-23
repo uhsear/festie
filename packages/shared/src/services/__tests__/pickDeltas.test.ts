@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { api } from '../api';
-import { drainQueue, type QueuedMutation } from '../offlineQueue';
+import { drainQueue, retryFailed, type QueuedMutation } from '../offlineQueue';
 import { bulkPickClientId, changedPickDeltas, legacyPickBody, pickDeltaBody, registerLocalPicks } from '../pickDeltas';
 import { useUIStore } from '../../stores/uiStore';
 import { getStorage } from '../../platform/storage';
@@ -183,6 +183,166 @@ describe('pick delta writes through api and the offline queue', () => {
 
     expect(sent().map((s) => s.body.pickDeltas)).toEqual([{ s1: null }, { s1: 'maybe' }]);
     vi.restoreAllMocks();
+  });
+
+  describe('a held bulk write and a later write of one of its sets', () => {
+    const BOOM = { code: 'INTERNAL', message: 'boom' };
+    const tick = () => new Promise((r) => setTimeout(r, 5));
+    const bulk = (body: object = pickDeltaBody({ s1: 'must', s2: 'must' })) => api.put('/profiles/p1', body, { clientId: 'bulk-p1-1' });
+    const unpick = () => api.put('/profiles/p1', pickDeltaBody({ s1: null }), { clientId: 'pick-p1-s1' });
+    const offline = async (write: () => Promise<unknown>) => {
+      useUIStore.setState({ offlineMode: true });
+      await write();
+      useUIStore.setState({ offlineMode: false });
+      await tick(); // entries are compared by age
+    };
+
+    it('does not bring the pick back when the later write went out directly', async () => {
+      await offline(bulk);
+      fetchSpy.mockResolvedValueOnce(reply(500, BOOM));
+      await drainQueue();
+      await unpick();
+      await drainQueue();
+      expect(sent().slice(1).map((s) => s.body)).toEqual([{ pickDeltas: { s1: null } }, { pickDeltas: { s2: 'must' } }]);
+      expect(queued()).toEqual([]);
+    });
+
+    it('does not bring the pick back when the later write was queued and sent in the pass that held the bulk', async () => {
+      await offline(bulk);
+      await offline(unpick);
+      fetchSpy.mockResolvedValueOnce(reply(500, BOOM));
+      await drainQueue();
+      await drainQueue();
+      expect(sent().slice(1).map((s) => s.body)).toEqual([{ pickDeltas: { s1: null } }, { pickDeltas: { s2: 'must' } }]);
+    });
+
+    it.each([
+      ['a bulk whose sets were each unpicked later', [['bulk-p1-1', { s1: 'must', s2: 'must' }], ['pick-p1-s1', { s1: null }], ['pick-p1-s2', { s2: null }]]],
+      ['a pick that a later bulk covers', [['pick-p1-s1', { s1: 'must' }], ['bulk-p1-1', { s1: 'maybe', s2: 'must' }]]],
+    ] as const)('never replays %s, once the later writes went out in the pass that held it', async (_n, writes) => {
+      for (const [clientId, deltas] of writes) await offline(() => api.put('/profiles/p1', pickDeltaBody(deltas), { clientId }));
+      fetchSpy.mockResolvedValueOnce(reply(500, BOOM));
+      await drainQueue();
+      expect(queued()).toEqual([]);
+      await drainQueue();
+      expect(sent().slice(1).map((s) => s.body)).toEqual(writes.slice(1).map(([, pickDeltas]) => ({ pickDeltas })));
+    });
+
+    it('drops a bulk that has no other set once the later write is sent, and never sends an empty delta', async () => {
+      await offline(() => bulk(pickDeltaBody({ s1: 'must' })));
+      await unpick();
+      await drainQueue();
+      expect(sent().map((s) => s.body)).toEqual([{ pickDeltas: { s1: null } }]);
+      expect(useUIStore.getState().pendingSync).toBe(0);
+    });
+
+    it('leaves a bulk of another profile, and one queued after the direct write started', async () => {
+      await offline(() => api.put('/profiles/p2', pickDeltaBody({ s1: 'must' }), { clientId: 'bulk-p2-1' }));
+      let answer!: (r: Response) => void;
+      fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+      const direct = unpick();
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      await tick();
+      useUIStore.setState({ offlineMode: true });
+      await bulk();
+      answer(reply(200));
+      await direct;
+      await vi.waitFor(() => expect(queued()).toEqual([]));
+      expect(sent().slice(1).map((s) => s.body)).toEqual([{ pickDeltas: { s1: 'must' } }, { pickDeltas: { s1: 'must', s2: 'must' } }]);
+    });
+
+    describe('queued again later', () => {
+      const refuse = (status: number) => fetchSpy.mockResolvedValueOnce(reply(status, BOOM));
+      const failed = (clientId: string) => useUIStore.getState().failedSync.find((f) => f.clientId === clientId)!;
+      const bodies = (from: number) => sent().slice(from).map((s) => s.body.pickDeltas);
+
+      it('leaves a held newer pick alone on Try again, and sends only the other sets', async () => {
+        await offline(bulk);
+        refuse(400);
+        await drainQueue();
+        await offline(unpick);
+        refuse(500);
+        await retryFailed(failed('bulk-p1-1'));
+        expect(bodies(1)).toEqual([{ s1: null }, { s2: 'must' }]);
+        expect(queued().map((q) => q.body)).toEqual([{ pickDeltas: { s1: null } }]);
+        await drainQueue();
+        expect(bodies(3)).toEqual([{ s1: null }]);
+        expect(queued()).toEqual([]);
+        expect(useUIStore.getState().failedSync).toEqual([]);
+      });
+
+      it.each(['directly', 'by a drain'])('does not bring back a pick on Try again once its removal was sent %s', async (how) => {
+        await offline(bulk);
+        refuse(400);
+        await drainQueue();
+        if (how === 'directly') await unpick();
+        else {
+          await offline(unpick);
+          await drainQueue();
+        }
+        expect(failed('bulk-p1-1').body).toEqual({ pickDeltas: { s2: 'must' } });
+        await retryFailed(failed('bulk-p1-1'));
+        expect(bodies(1)).toEqual([{ s1: null }, { s2: 'must' }]);
+        expect(useUIStore.getState().failedSync).toEqual([]);
+      });
+
+      it('forgets a failed bulk once newer pick writes set all of its sets, but not one of another profile or a newer one', async () => {
+        const row = (clientId: string, url: string, madeAt?: number) => ({
+          clientId, label: 'x', method: 'PUT', url, body: { pickDeltas: { s1: 'must' } }, error: 'x', at: 1, madeAt,
+        });
+        useUIStore.setState({
+          failedSync: [row('bulk-p1-1', '/profiles/p1'), row('bulk-p2-1', '/profiles/p2'), row('bulk-p1-2', '/profiles/p1', Date.now() + 60_000)],
+        });
+        await api.put('/profiles/p1', pickDeltaBody({ s1: null, s3: 'must' }), { clientId: 'bulk-p1-3' });
+        expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['bulk-p2-1', 'bulk-p1-2']);
+      });
+
+      it('sends all sets on Try again when the held pick is older', async () => {
+        await offline(() => api.put('/profiles/p1', pickDeltaBody({ s1: 'maybe' }), { clientId: 'pick-p1-s1' }));
+        await offline(bulk);
+        refuse(500);
+        refuse(400);
+        await drainQueue();
+        refuse(500);
+        await retryFailed(failed('bulk-p1-1'));
+        expect(bodies(2)).toEqual([{ s1: 'maybe' }, { s1: 'must', s2: 'must' }]);
+        expect(queued()).toEqual([]);
+      });
+
+      it('keeps the newer of two failed writes when both are tried again offline', async () => {
+        await offline(bulk);
+        refuse(400);
+        await drainQueue();
+        await offline(() => api.put('/profiles/p1', pickDeltaBody({ s1: null, s3: 'must' }), { clientId: 'bulk-p1-2' }));
+        refuse(400);
+        await drainQueue();
+        await offline(() => retryFailed(failed('bulk-p1-1')));
+        await offline(() => retryFailed(failed('bulk-p1-2')));
+        await drainQueue();
+        expect(bodies(2)).toEqual([{ s1: 'must', s2: 'must' }, { s1: null, s3: 'must' }]);
+      });
+
+      it('leaves a pick made while the write was on the wire alone when that write times out', async () => {
+        let fail!: (e: Error) => void;
+        fetchSpy.mockImplementationOnce(() => new Promise<Response>((_, reject) => (fail = reject)));
+        const direct = bulk();
+        await vi.waitFor(() => expect(fail).toBeDefined());
+        await tick();
+        useUIStore.setState({ offlineMode: true });
+        await unpick();
+        fail(new TypeError('Network request failed'));
+        await direct;
+        expect(queued().map((q) => q.body)).toEqual([{ pickDeltas: { s1: null } }, { pickDeltas: { s2: 'must' } }]);
+      });
+    });
+
+    it('still resends a shortened guest merge as the whole map to an old server', async () => {
+      await offline(() => bulk({ ...pickDeltaBody({ s1: 'must', s2: 'must' }), legacyPicks: { a1: 'maybe', s2: 'must' } }));
+      await unpick();
+      fetchSpy.mockResolvedValueOnce(OLD_SERVER);
+      await drainQueue();
+      expect(sent().at(-1)!.body).toEqual({ picks: { a1: 'maybe', s2: 'must' } });
+    });
   });
 
   it('keeps a replay queued when the edge answers for a dead origin', async () => {
