@@ -54,8 +54,7 @@ interface AnnouncerStores {
 }
 
 interface AnnouncerDeps {
-  // Partial: the app context's Stores type declares none of these keys (index signature only).
-  stores: Partial<AnnouncerStores> | Record<string, unknown>;
+  stores: AnnouncerStores;
   notificationService?: {
     isConfigured?: boolean;
     sendToOfflineUsers(args: {
@@ -73,8 +72,7 @@ interface AnnouncerDeps {
   log: { warn(message: string, meta?: Record<string, unknown>): void };
 }
 
-export function createAnnouncer({ stores: looseStores, notificationService, config, log }: AnnouncerDeps) {
-  const stores = looseStores as AnnouncerStores;
+export function createAnnouncer({ stores, notificationService, config, log }: AnnouncerDeps) {
   async function deliver(row: AnnouncementRow) {
     const festivalId = row.festivalId;
     // getById returns null for a deleted festival; a draft has no publishedAt.
