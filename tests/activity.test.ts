@@ -5,6 +5,7 @@ import express from 'express';
 import createActivityRoutes from '../routes/activity';
 import { createActivityStore, logCrewActivity } from '../lib/db/stores/activity';
 import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
+import { ensureTestSchema, skip, TEST_DATABASE_URL, withPool } from './_test-schema';
 
 function mockReq(overrides: any = {}): any {
   return {
@@ -273,6 +274,39 @@ describe('activity store: getByCrew cursor', () => {
     const [sql2, params2] = (query.mock.calls as any[])[1].arguments;
     assert.match(sql2, /ub\.blocker_id = \$3 /);
     assert.deepEqual(params2, ['crew-1', 2, 'viewer-1']);
+  });
+});
+
+describe('activity store: battery-low rows and blocks', { skip }, () => {
+  it('hides the line from both sides of a block, and only that line from the blocked member', async () => {
+    await ensureTestSchema(TEST_DATABASE_URL!);
+    await withPool(async (pool) => {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const [sharer, blocked, other] = ['sharer', 'blocked', 'other'].map((name) => `batt-${name}-${Date.now()}`) as [string, string, string];
+        for (const id of [sharer, blocked, other]) {
+          await client.query(`INSERT INTO users (id, username, password_hash, created_at) VALUES ($1::text, $1::text, 'x', NOW())`, [id]);
+        }
+        await client.query(`INSERT INTO festivals (id, name) VALUES ($1, 'Battery Fest')`, [sharer]);
+        await client.query(`INSERT INTO crews (id, festival_id, name, created_by) VALUES ($1, $1, 'Crew', $1)`, [sharer]);
+        await client.query('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)', [sharer, blocked]);
+        const store = createActivityStore(client as any);
+        for (const userId of [sharer, blocked]) {
+          await store.log({ crewId: sharer, userId, type: 'battery-low', detail: '7%' });
+          await store.log({ crewId: sharer, userId, type: 'note', detail: 'hi' });
+        }
+        const seenBy = async (viewer: string) =>
+          (await store.getByCrew(sharer, {}, viewer)).items.map((r: any) => `${r.user_id === sharer ? 'sharer' : 'blocked'} ${r.type}`).sort();
+
+        assert.deepEqual(await seenBy(blocked), ['blocked battery-low', 'blocked note', 'sharer note']);
+        assert.deepEqual(await seenBy(sharer), ['sharer battery-low', 'sharer note']);
+        assert.deepEqual(await seenBy(other), ['blocked battery-low', 'blocked note', 'sharer battery-low', 'sharer note']);
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+    });
   });
 });
 
