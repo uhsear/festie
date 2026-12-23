@@ -226,6 +226,41 @@ describe('usePushNotifications', () => {
       await waitFor(() => expect(tokenPosts()).toHaveLength(2));
     });
 
+    it('turns alerts off in this browser when the server says another account still holds the token', async () => {
+      const { auth, result } = await enrolled();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await act(async () => {
+        await auth.getState().checkSession();
+      });
+      expect(result.current.subscribed).toBe(true);
+      post.mockRejectedValue(status(400));
+      await signInAs(auth, 'u2');
+      await waitFor(() => expect(result.current.subscribed).toBe(false));
+      expect(tokenPosts()).toHaveLength(2);
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      error.mockRestore();
+    });
+
+    it.each([
+      ['a network error', new TypeError('Failed to fetch')],
+      ['a 401', status(401)],
+      ['a 429', status(429)],
+      ['a 503', status(503)],
+    ])('keeps alerts on when registering again fails with %s', async (_, failure) => {
+      const { auth, result } = await enrolled();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await act(async () => {
+        await auth.getState().checkSession();
+      });
+      post.mockRejectedValue(failure);
+      await signInAs(auth, 'u1');
+      await waitFor(() => expect(error).toHaveBeenCalledWith(failure));
+      expect(tokenPosts()).toHaveLength(2);
+      expect(unsubscribe).not.toHaveBeenCalled();
+      expect(result.current.subscribed).toBe(true);
+      error.mockRestore();
+    });
+
     it.each([
       ['this device is removed', async () => (await import('@festie/shared/realtime/revocationHandlers')).applySessionRevoked()],
       [

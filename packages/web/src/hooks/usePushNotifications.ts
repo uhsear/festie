@@ -106,6 +106,7 @@ export async function unregisterPushOnSignOut(): Promise<void> {
 useAuthStore.subscribe((state, prev) => {
   if (state.user?.id === prev.user?.id) return;
   // The next sign-in must register again: it links the token to the new session, or takes it over from the last account.
+  // The server refuses the takeover while a session of that account still exists; the hook then unsubscribes.
   _currentToken = null;
   // A session that only ran out keeps its alerts, SOS included (the server does the same). Only logout() clears the
   // user in the step that ends its isLoading. It also runs for a removed device, a password reset, a moved email and
@@ -278,7 +279,17 @@ export function usePushNotifications({ deferKeyUntilGranted = false }: UsePushNo
         await subscription.unsubscribe();
         subscription = await subscribeWithKey(registration, key);
       }
-      await postToken(subscription);
+      try {
+        await postToken(subscription);
+      } catch (err) {
+        // 400: a session of another account still holds this token, so its alerts would show under this account.
+        // Any other failure keeps the subscription, so the same user does not lose SOS alerts.
+        if ((err as { status?: number }).status === 400) {
+          await subscription.unsubscribe();
+          setSubscribed(false);
+        }
+        throw err;
+      }
       setSubscribed(true);
     })().catch((err) => {
       // Swallow silently — the auto-register path is best-effort and
