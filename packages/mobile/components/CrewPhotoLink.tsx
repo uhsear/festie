@@ -11,7 +11,6 @@ import TextField from './TextField';
 interface CrewPhotoLinkProps {
   crewId: string;
   photoAlbumUrl: string | null | undefined;
-  onSaved?: () => void;
 }
 
 /**
@@ -21,7 +20,7 @@ interface CrewPhotoLinkProps {
  * everyone can open via expo-linking. Mirrors web CrewPhotosCard; writes via the
  * shared updatePhotoAlbum (member-gated PUT /crews/:id/photo-album).
  */
-export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPhotoLinkProps) {
+export default function CrewPhotoLink({ crewId, photoAlbumUrl }: CrewPhotoLinkProps) {
   const t = useTokens();
   const styles = useStyles();
   const updatePhotoAlbum = useCrewStore((s) => s.updatePhotoAlbum);
@@ -69,7 +68,6 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
       await updatePhotoAlbum(crewId, { photoAlbumUrl: next });
       setEditing(false);
       showNotice(message);
-      onSaved?.();
     } catch {
       // Error is surfaced via the crew store.
     } finally {

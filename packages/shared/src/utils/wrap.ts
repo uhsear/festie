@@ -105,7 +105,7 @@ export function summarizePlan(
 }
 
 /** Tab labels for the personal and crew wrap views, one pair for web and mobile. */
-export const WRAP_TAB_LABELS = { me: 'My wrap', crew: 'Crew Wrap' } as const;
+export const WRAP_TAB_LABELS = { me: 'Mine', crew: 'Crew' } as const;
 
 /** One decimal, dropped for a whole number, so the headline and the poster number agree. */
 function hoursValue(hours: number): string {
