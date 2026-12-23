@@ -14,8 +14,10 @@ interface ScreenHeaderProps {
   subtitle?: string;
   /** Optional node rendered on the trailing edge (e.g. a button). */
   right?: ReactNode;
-  /** Optional Ionicons name rendered before the title. */
+  /** No longer drawn; callers are being cleaned up. */
   icon?: keyof typeof Ionicons.glyphMap;
+  /** Leaves out the notification bell; only the festival picker does. */
+  hideBell?: boolean;
   /** Makes the title a button (shows a chevron). */
   onTitlePress?: () => void;
   /** Spoken name of the title button; used only with `onTitlePress`. */
@@ -27,8 +29,8 @@ interface ScreenHeaderProps {
 }
 
 /**
- * Standard screen header: optional leading icon, a title with optional
- * subtitle, and an optional trailing slot. Not purely presentational: it
+ * Standard screen header: a title with optional subtitle, and an optional
+ * trailing slot. Not purely presentational: it
  * reads the auth and inbox stores (via InboxBell) to show the notification bell.
  *
  * ## Adoption rule
@@ -55,7 +57,7 @@ export default function ScreenHeader({
   title,
   subtitle,
   right,
-  icon,
+  hideBell = false,
   onTitlePress,
   titleAccessibilityLabel,
   titleLines = 1,
@@ -92,15 +94,6 @@ export default function ScreenHeader({
           <Ionicons name="chevron-back" size={t.iconSize.lg} color={t.colors.accent.aqua} />
         </AppPressable>
       ) : null}
-      {icon ? (
-        <Ionicons
-          name={icon}
-          size={t.iconSize.lg}
-          color={t.colors.accent.aqua}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-      ) : null}
       <View style={styles.titleBlock}>
         {/* Shrink-to-fit instead of truncating: the brand heading is a wide
             24px Clash Display face, so medium/long festival & crew names
@@ -132,7 +125,7 @@ export default function ScreenHeader({
         ) : null}
       </View>
       <View style={styles.right}>
-        <InboxBell />
+        {hideBell ? null : <InboxBell />}
         {right}
       </View>
     </View>
