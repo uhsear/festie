@@ -8,18 +8,29 @@ const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
   start: vi.fn(),
   done: vi.fn(),
+  toast: vi.fn(),
+  permission: vi.fn(async () => ({ granted: false })),
   checkin: null as { dueAt: string; minutes: number } | null,
 }));
 
 vi.mock('react', () => ({ useCallback: (fn: unknown) => fn, useState: (v: unknown) => [v, () => {}] }));
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: mocks.announce },
+  ActivityIndicator: 'ActivityIndicator',
   Alert: { alert: mocks.alert },
   Text: 'Text',
   View: 'View',
 }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
-vi.mock('expo-location', () => ({ getForegroundPermissionsAsync: async () => ({ granted: false }) }));
+vi.mock('expo-location', () => ({ getForegroundPermissionsAsync: mocks.permission }));
+vi.mock('react-native-reanimated', () => ({
+  default: { View: 'AnimatedView' },
+  FadeIn: { duration: () => undefined },
+  FadeOut: { duration: () => undefined },
+  LayoutAnimationConfig: 'LayoutAnimationConfig',
+}));
+vi.mock('@festie/shared/stores', () => ({ useUIStore: { getState: () => ({ showToast: mocks.toast }) } }));
+vi.mock('../hooks/useReduceMotion', () => ({ useReduceMotion: () => false }));
 vi.mock('@festie/shared/hooks', () => ({
   useCheckIn: () => ({ checkin: mocks.checkin, busy: false, start: mocks.start, done: mocks.done }),
   useFestivalReadOnly: () => false,
@@ -29,7 +40,7 @@ vi.mock('../components/AppPressable', () => ({ default: 'AppPressable' }));
 vi.mock('../hooks/useTokens', () => ({
   makeStyles: () => () => ({}),
   typeStyle: () => ({}),
-  useTokens: () => ({ iconSize: {}, colors: { accent: {} } }),
+  useTokens: () => ({ iconSize: {}, colors: { accent: {}, text: {} } }),
   MAX_FONT_SCALE: 1,
 }));
 vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({ success: () => {} }) }));
@@ -82,6 +93,25 @@ describe('CrewCheckIn asks before it starts a timer', () => {
     expect(mocks.announce).toHaveBeenCalledWith(expect.stringMatching(/^Check-in timer set for /));
   });
 
+  it('reads the location at the tap, and reads it again after 30 s', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    tapThirtyMinutes();
+    expect(mocks.permission).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(1_029_000);
+    pressInAlert('Start');
+    await flush();
+    expect(mocks.permission).toHaveBeenCalledTimes(1);
+
+    mocks.alert.mockClear();
+    now.mockReturnValue(2_000_000);
+    tapThirtyMinutes();
+    now.mockReturnValue(2_031_000);
+    pressInAlert('Start');
+    await flush();
+    expect(mocks.permission).toHaveBeenCalledTimes(3);
+    now.mockRestore();
+  });
+
   it('a failed start still shows an alert', async () => {
     mocks.start.mockRejectedValue(new Error('offline'));
     tapThirtyMinutes();
@@ -114,6 +144,15 @@ describe('CrewCheckIn in a crew of one', () => {
     ok!.onPress!();
     await flush();
     expect(mocks.done).toHaveBeenCalledTimes(1);
+  });
+
+  it('confirms a stop with a toast, like web', async () => {
+    mocks.checkin = { dueAt: '2026-06-06T13:40:00.000Z', minutes: 30 };
+    mocks.done.mockResolvedValue(true);
+    pressables(render())[0]!.onPress!();
+    await flush();
+    expect(mocks.toast).toHaveBeenCalledWith(CHECKIN_COPY.done, { kind: 'success' });
+    expect(mocks.alert).not.toHaveBeenCalled();
   });
 
   it('counts exactly one member, so an unloaded list keeps the card', () => {
