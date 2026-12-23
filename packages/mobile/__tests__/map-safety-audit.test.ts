@@ -79,7 +79,7 @@ describe('OfflineMap location, stale fix and fallback rows', () => {
   });
 
   it('draws the blue dot above the stage and amenity markers', () => {
-    expect(read('lib/mapDocument.ts')).toMatch(/\.festie-self \{[^}]*z-index: 3;/);
+    expect(read('lib/mapDocument.ts')).toMatch(/\.festie-self \{[^}]*z-index: 5;/);
   });
 
   it('points both navigate arrows with the shared glyph offset', () => {
