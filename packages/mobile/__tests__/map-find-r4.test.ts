@@ -62,7 +62,8 @@ describe('R4 map and find-friend', () => {
   it('shows the one live-share banner on the Map and Crew tabs, announced by the crew card only', () => {
     for (const src of [live, read('app/(tabs)/map.tsx')]) expect(src).toContain('<LiveShareBanner />');
     expect(banner).toContain('LIVE_SHARE_COPY.lockedOffSub');
-    expect(banner).not.toContain('announceForAccessibility');
+    expect(live).toContain('announceForAccessibility(bannerTitle)');
+    for (const src of [banner, read('app/(tabs)/map.tsx')]) expect(src).not.toContain('announceForAccessibility');
   });
 
   it('keeps map stage and zone labels at the 12px caption floor', () => {

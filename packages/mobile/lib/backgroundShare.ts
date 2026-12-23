@@ -76,7 +76,7 @@ async function readBattery(): Promise<{ battery?: number; lowPower?: boolean }> 
 
 async function startNativeUpdates(intent: { crewId: string; expiresAt: string }): Promise<void> {
   const crewName = useCrewStore.getState().activeCrew?.name ?? 'your crew';
-  // Same zone as the disclosure and banner in CrewLiveLocation, so the notice shows the end time the user accepted.
+  // Same zone as the disclosure in CrewLiveLocation and the LiveShareBanner, so the notice shows the end time the user accepted.
   const timeZone = resolveFestivalTimeZone(useFestivalDataStore.getState().currentFestival);
   await Location.startLocationUpdatesAsync(LIVE_SHARE_TASK, {
     accuracy: Location.Accuracy.Balanced,
