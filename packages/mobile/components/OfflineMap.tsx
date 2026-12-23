@@ -33,8 +33,11 @@ import {
   pmtilesHost,
   hasOfflineBasemap,
   pmtilesVectorStyle,
-  MAP_AMENITY_CATEGORIES,
   NEAREST_AMENITY_TYPES,
+  amenitiesToDraw,
+  amenityChipTypes,
+  mapPlaceRef,
+  nextAmenityType,
   COMPASS_COPY,
   MAP_COPY,
   humanizeAmenityType,
@@ -60,9 +63,9 @@ import {
 } from '@festie/shared/utils';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
-import { FIND_FRIEND_COPY, LIVE_SHARE_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-import { useNudge } from '@festie/shared/hooks';
+import { useFestivalReadOnly, useNudge } from '@festie/shared/hooks';
 import { colors, elevation } from '@festie/shared/tokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -78,6 +81,7 @@ import { loneStageOffScreen, mapCenterKey } from '../lib/mapCenterKey';
 import { initialRecovery, loadTimeoutMs, reduceRecovery } from '../lib/mapLoadRecovery';
 import type { RecoveryEvent } from '../lib/mapLoadRecovery';
 import { compassHref, peerCompassHref } from '../lib/dayOfRoutes';
+import AmenityIcon from './AmenityIcon';
 import Button from './Button';
 import EmptyState from './EmptyState';
 import MapPlaceCard from './MapPlaceCard';
@@ -340,8 +344,6 @@ export default function OfflineMap({
   // that coord (replaces the unreliable long-press/contextmenu gesture). The
   // WebView confirms the actual on/off state back via the 'placement' message.
   const [placing, setPlacing] = useState(false);
-  // Chip bar geometry, to show a "more chips" cue while some sit off-screen.
-  const [chipBar, setChipBar] = useState({ viewW: 0, contentW: 0, x: 0 });
 
   // ── Pursue / filter / nearest state (Phase 2B) ─────────────────────────────
   // The user's own GPS fix (expo-location watch), powering pursuit + nearest-X.
@@ -353,18 +355,20 @@ export default function OfflineMap({
   // The current pursue target id ('peer:<uid>' | 'sos:<uid>' | 'amenity:<id>')
   // plus a captured label/coord. Peer/SOS targets re-resolve to live coords below.
   const [pursue, setPursue] = useState<PursueTarget | null>(null);
-  // Amenity categories toggled off via the filter chips (local only).
-  const [hiddenAmenities, setHiddenAmenities] = useState<Set<AmenityType>>(() => new Set());
+  // The one amenity type the chip row draws besides first aid.
+  const [chosenAmenity, setChosenAmenity] = useState<AmenityType | null>(null);
   // The open place card. It shares the top slot with the pursue bar: opening one clears the other.
   const [place, setPlace] = useState<MapPlace | null>(null);
-  // The WebView reports whether amenity markers are hidden by zoom, so the map can say why they vanished.
-  const [amenitiesZoomHidden, setAmenitiesZoomHidden] = useState(false);
   // A Nearest tap waiting for the first GPS fix, and the "none mapped" notice.
   const [pendingNearest, setPendingNearest] = useState<AmenityType | null>(null);
   const [nearestNotice, setNearestNotice] = useState<{ kind: 'missing'; type: AmenityType } | null>(null);
   // Place cards and Nearest are crew-map only: never while authoring or placing,
   // so a pin tap still reaches the placement click.
   const interactive = authoringMode === 'off' && !placing;
+  // Only the organizer editor passes draft points. `authoringMode` cannot tell: it is 'off' there between two targets.
+  const inEditor = draftPoints !== undefined;
+  // An archived festival has nothing left on site, so its map shows places but leads to none of them.
+  const readOnly = useFestivalReadOnly() && !inEditor;
 
   const pins = useMemo(() => extractMeetingPointPins(meetingPoints), [meetingPoints]);
   // Stage + amenity pins from the festival's map data (Phase A/B contract).
@@ -389,6 +393,14 @@ export default function OfflineMap({
   const listedStages = useMemo(() => nearestFirst(stagePins), [nearestFirst, stagePins]);
   const listedAmenities = useMemo(() => nearestFirst(amenityPins), [nearestFirst, amenityPins]);
 
+  // The full `amenityPins` still feeds the camera and the Nearest search, so Nearest finds a type that is not drawn.
+  const aboutPin = mapPlaceRef(place, pursue?.id);
+  const keepAmenityId = aboutPin?.kind === 'amenity' ? aboutPin.id : null;
+  const drawnAmenityPins = useMemo(
+    () => amenitiesToDraw(amenityPins, { chosen: chosenAmenity, keepId: keepAmenityId, all: inEditor }),
+    [amenityPins, chosenAmenity, keepAmenityId, inEditor],
+  );
+
   // Resolve stage + amenity pins into WebView markers, attaching glyph + color
   // from the shared source so the inline document carries no category logic.
   const mapMarkers = useMemo<MapMarker[]>(() => {
@@ -403,9 +415,7 @@ export default function OfflineMap({
         color: s.color || colors.accent.aqua,
       });
     }
-    for (const a of amenityPins) {
-      // Filtered out by a chip toggle — skip rendering (still searchable for nearest-X).
-      if (a.amenityType && hiddenAmenities.has(a.amenityType)) continue;
+    for (const a of drawnAmenityPins) {
       const { glyph, color } = amenityGlyph(a.amenityType);
       out.push({
         id: a.id,
@@ -418,7 +428,7 @@ export default function OfflineMap({
       });
     }
     return out;
-  }, [stagePins, amenityPins, hiddenAmenities]);
+  }, [stagePins, drawnAmenityPins]);
 
   // Zone centroids feed the camera fallback as pseudo-pins so a zones-only
   // festival still centres on its grounds (explicit config bounds/center win).
@@ -737,7 +747,7 @@ export default function OfflineMap({
     );
   }, []);
 
-  // "Nearest X": searches the FULL amenity set (ignores chip visibility). With no
+  // "Nearest X": searches the FULL amenity set (ignores what is drawn). With no
   // fix it finds you first, and the effect below finishes the same tap.
   const runNearest = useCallback(
     (type: AmenityType) => {
@@ -778,7 +788,7 @@ export default function OfflineMap({
     setPendingRecenter(false);
   }, []);
   // Close a card whose pin is no longer mapped (deleted, coords removed, crew or
-  // festival changed). An amenity hidden by its chip keeps its card: allPins ignores the filter.
+  // festival changed).
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- closes the card when its pin is no longer mapped
     if (place && !findMapPin(place.kind, place.id, allPins)) setPlace(null);
@@ -804,17 +814,23 @@ export default function OfflineMap({
     returnFocusToMap();
   }, [returnFocusToMap]);
   const closePursue = useCallback(() => {
+    // A Nearest route chose its type, so ending it clears the type. Any other route leaves the choice alone.
+    if (pursue?.id.startsWith('amenity:')) setChosenAmenity(null);
     setPursue(null);
     returnFocusToMap();
-  }, [returnFocusToMap]);
-  const toggleAmenity = useCallback((type: AmenityType) => {
-    setHiddenAmenities((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) next.delete(type);
-      else next.add(type);
-      return next;
-    });
-  }, []);
+  }, [pursue, returnFocusToMap]);
+
+  const chipTypes = useMemo(() => amenityChipTypes(amenityPins, { readOnly }), [amenityPins, readOnly]);
+  const findsNearest = (type: AmenityType) => !readOnly && NEAREST_AMENITY_TYPES.includes(type);
+  const chooseAmenity = (type: AmenityType) => {
+    const mapped = amenityPins.some((p) => p.amenityType === type);
+    // A Nearest chip can stay chosen after its route ended, so a second tap starts the route again instead of clearing it.
+    const keep = findsNearest(type) || pursue !== null || pendingNearest !== null;
+    setChosenAmenity(mapped ? nextAmenityType(chosenAmenity, type, keep) : null);
+    setNearestNotice(null);
+    if (findsNearest(type)) runNearest(type);
+    else setPendingNearest(null); // the last tap wins over a Nearest tap still waiting for a fix
+  };
 
   // Phase 3A: choose the basemap style + the (optional) PMTiles host for this
   // festival. A festival with NO offline basemap yields the unchanged online OSM
@@ -1037,7 +1053,6 @@ export default function OfflineMap({
         latitude?: number;
         longitude?: number;
         on?: boolean;
-        hidden?: boolean;
         id?: string | number;
         label?: string;
         kind?: string;
@@ -1070,6 +1085,7 @@ export default function OfflineMap({
           Number.isFinite(longitude)
         ) {
           setPlace(null);
+          setNearestNotice(null);
           setPendingNearest(null);
           setPendingRecenter(false);
           setPursue((prev) =>
@@ -1086,8 +1102,6 @@ export default function OfflineMap({
         if (kind !== 'meeting-point' && kind !== 'stage' && kind !== 'amenity') return;
         const pin = findMapPin(kind, id, allPins);
         if (pin) selectPin(pin);
-      } else if (msg.type === 'amenity-zoom') {
-        setAmenitiesZoomHidden(msg.hidden === true);
       } else if (msg.type === 'placement') {
         // The WebView confirms the true placement state (it auto-exits after a
         // drop) — mirror it so the toggle button reflects reality. Not while authoring: the
@@ -1505,13 +1519,11 @@ export default function OfflineMap({
           ? `Download this festival from the Schedule or Map screen while you still have signal to use the map offline. ${FALLBACK_LIST_NOTE}`
           : `The map needs signal. ${FALLBACK_LIST_NOTE}`;
   const locationRefused = geoState === 'denied' || geoState === 'unavailable';
-  // The map's top-slot notice; null whenever another card owns the slot.
+  // The map's top-slot notice; null whenever another card owns the slot. "None mapped" owns it over a card or
+  // the way bar: the chip row stays under both, so a tap there must get its answer.
+  const slotFree = !liveTarget && !peerGoneName && !place;
   const noticeBody =
-    interactive &&
-    !liveTarget &&
-    !peerGoneName &&
-    !place &&
-    (nearestNotice || pendingNearest || pendingRecenter || farNoticeM !== null)
+    interactive && (nearestNotice || (slotFree && (pendingNearest || pendingRecenter || farNoticeM !== null)))
       ? nearestNotice
         ? nearestMissingCopy(nearestNotice.type)
         : locationRefused
@@ -1540,24 +1552,32 @@ export default function OfflineMap({
       const d = formatDistance(haversineDistance(selfCoord, c));
       return d === '—' ? null : `${d} away`;
     };
-    // Stage and amenity rows open the offline compass at the pin, like meeting-point rows.
+    // Stage and amenity rows open the offline compass at the pin, like meeting-point rows. A read-only
+    // festival's places are text: only its SOS and live people can still be walked to.
     const placeRow = (pin: Pin, sub: string | undefined, leading: ReactNode) => {
       const detail = [sub, awayFrom(pin)].filter(Boolean).join(' · ');
+      const name = `${pin.label}${detail ? ', ' + detail : ''}`;
+      const body = (
+        <>
+          {leading}
+          <View style={styles.rowBody}>
+            <Text style={styles.rowLabel}>{pin.label}</Text>
+            {detail ? <Text style={styles.rowSub}>{detail}</Text> : null}
+          </View>
+        </>
+      );
+      if (readOnly) return <View style={styles.row} accessible accessibilityLabel={name}>{body}</View>;
       return (
         <AppPressable
           key={`${pin.kind}:${pin.id}`}
           style={styles.row}
           accessible
           accessibilityRole="button"
-          accessibilityLabel={`${pin.label}${detail ? ', ' + detail : ''}`}
+          accessibilityLabel={name}
           accessibilityHint={MAP_COPY.pointMeThere}
           onPress={() => router.push(compassHref(pin.label, { latitude: pin.latitude, longitude: pin.longitude }))}
         >
-          {leading}
-          <View style={styles.rowBody}>
-            <Text style={styles.rowLabel}>{pin.label}</Text>
-            {detail ? <Text style={styles.rowSub}>{detail}</Text> : null}
-          </View>
+          {body}
         </AppPressable>
       );
     };
@@ -1614,17 +1634,9 @@ export default function OfflineMap({
         }
         case 'point': {
           const pin = item.pin;
-          return (
-            <AppPressable
-              style={styles.row}
-              // a11y: announce the whole row as one meeting-point entry so the
-              // coords read as metadata, not a separate flat list item.
-              accessible={true}
-              accessibilityRole="button"
-              accessibilityLabel={`Meeting point: ${pin.label}${pin.sublabel ? ', ' + pin.sublabel : ''}`}
-              accessibilityHint={MAP_COPY.pointMeThere}
-              onPress={() => router.push(compassHref(pin.label, { latitude: pin.latitude, longitude: pin.longitude }))}
-            >
+          const name = `Meeting point: ${pin.label}${pin.sublabel ? ', ' + pin.sublabel : ''}`;
+          const body = (
+            <>
               {/* Aqua, not coral: a meeting-point pin is a neutral location cue;
                   coral is danger/SOS-only per the one-accent rule. */}
               <Ionicons name="location" size={iconSize.action} color={t.colors.accent.aqua} />
@@ -1633,6 +1645,21 @@ export default function OfflineMap({
                 {pin.sublabel ? <Text style={styles.rowSub}>{pin.sublabel}</Text> : null}
                 {awayFrom(pin) ? <Text style={styles.rowCoord}>{awayFrom(pin)}</Text> : null}
               </View>
+            </>
+          );
+          if (readOnly) return <View style={styles.row} accessible accessibilityLabel={name}>{body}</View>;
+          return (
+            <AppPressable
+              style={styles.row}
+              // a11y: announce the whole row as one meeting-point entry so the
+              // coords read as metadata, not a separate flat list item.
+              accessible={true}
+              accessibilityRole="button"
+              accessibilityLabel={name}
+              accessibilityHint={MAP_COPY.pointMeThere}
+              onPress={() => router.push(compassHref(pin.label, { latitude: pin.latitude, longitude: pin.longitude }))}
+            >
+              {body}
             </AppPressable>
           );
         }
@@ -1792,7 +1819,6 @@ export default function OfflineMap({
   }
 
   // ── Map (WebView) ───────────────────────────────────────────────────────────
-  const showDock = hasAmenities && authoringMode === 'off';
   const showCard = interactive && !!place;
   // Android's native tab bar already absorbs the bottom inset (see map.tsx), as SOS does.
   const fabInset = (Platform.OS === 'ios' ? insets.bottom : 0) + bottomInset;
@@ -1801,6 +1827,39 @@ export default function OfflineMap({
   };
   return (
     <View style={styles.screen}>
+      {/* One amenity type at a time; Medical, Water and Restrooms also show the way to the nearest. It is in the
+          loading phase too, so the WebView does not resize when the map comes up. The editor draws every pin. */}
+      {!inEditor && chipTypes.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipRow}
+          contentContainerStyle={styles.chipRowContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {chipTypes.map((type) => {
+            const name = humanizeAmenityType(type);
+            const on = chosenAmenity === type;
+            return (
+              <AppPressable
+                key={type}
+                style={[styles.chip, on ? styles.chipOn : null]}
+                onPress={() => chooseAmenity(type)}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={findsNearest(type) ? MAP_COPY.nearestWayLabel(name) : `Show ${name} on map`}
+              >
+                <AmenityIcon type={type} size={t.iconSize.sm} color={amenityGlyph(type, theme).color} />
+                <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {name}
+                </Text>
+              </AppPressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+      <View style={styles.mapArea}>
       {waitingForArchive ? (
         <View style={styles.web} />
       ) : (
@@ -1851,7 +1910,7 @@ export default function OfflineMap({
           long-press). When armed, a hint in the top slot tells the user to tap the map. */}
       {phase === 'map' ? (
         <>
-          {/* Crew controls (drop-pin FAB, find-me, chip bar) are gated OFF in
+          {/* Crew controls (drop-pin FAB, find-me) are gated OFF in
               authoring mode — the admin editor drives placement via its own armed
               toolbar, and these would collide with that flow. The drop-pin FAB
               also hides while a place card is open. */}
@@ -1901,100 +1960,10 @@ export default function OfflineMap({
             </AppPressable>
           ) : null}
 
-          {/* Nearest-X + amenity filter chips, one scrollable bar at the top of the map. */}
-          {showDock ? (
-            <View style={styles.chipDock} pointerEvents="box-none">
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipRow}
-                keyboardShouldPersistTaps="handled"
-                onLayout={(e) => setChipBar((b) => ({ ...b, viewW: e.nativeEvent.layout.width }))}
-                onContentSizeChange={(w) => setChipBar((b) => ({ ...b, contentW: w }))}
-                onScroll={(e) => setChipBar((b) => ({ ...b, x: e.nativeEvent.contentOffset.x }))}
-                scrollEventThrottle={64}
-              >
-                {/* All three show whenever any amenity is mapped, so a miss can say so. */}
-                {NEAREST_AMENITY_TYPES.map((type) => {
-                  const { glyph } = amenityGlyph(type);
-                  const name = humanizeAmenityType(type).toLowerCase();
-                  return (
-                    <AppPressable
-                      key={`near-${type}`}
-                      style={styles.nearestChip}
-                      onPress={() => runNearest(type)}
-                      activeOpacity={0.85}
-                      accessibilityRole="button"
-                      accessibilityLabel={MAP_COPY.nearestWayLabel(name)}
-                    >
-                      <Text style={styles.chipGlyph} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                        {glyph}
-                      </Text>
-                      <Text style={styles.nearestChipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                        {`${MAP_COPY.nearest} ${name}`}
-                      </Text>
-                    </AppPressable>
-                  );
-                })}
-                {MAP_AMENITY_CATEGORIES.filter((type) => amenityPins.some((p) => p.amenityType === type)).map((type) => {
-                  const { glyph } = amenityGlyph(type);
-                  const on = !hiddenAmenities.has(type);
-                  const name = humanizeAmenityType(type);
-                  return (
-                    <AppPressable
-                      key={`filter-${type}`}
-                      style={[styles.filterChip, on ? styles.filterChipOn : styles.filterChipOff]}
-                      onPress={() => toggleAmenity(type)}
-                      activeOpacity={0.85}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: on }}
-                      accessibilityLabel={`Show ${name} on map`}
-                    >
-                      <Text
-                        style={[styles.chipGlyph, on ? null : styles.chipGlyphOff]}
-                        maxFontSizeMultiplier={MAX_FONT_SCALE}
-                      >
-                        {glyph}
-                      </Text>
-                      <Text
-                        style={[styles.filterChipText, on ? styles.filterChipTextOn : null]}
-                        maxFontSizeMultiplier={MAX_FONT_SCALE}
-                      >
-                        {name}
-                      </Text>
-                    </AppPressable>
-                  );
-                })}
-              </ScrollView>
-              {chipBar.contentW > chipBar.viewW + chipBar.x + 8 ? (
-                // Overflow cue: more chips sit off-screen to the right.
-                <View style={styles.chipMore} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                  <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-
-          {/* Why amenities vanished: they hide below AMENITY_MIN_ZOOM. Only while the crew map shows them. */}
-          {hasAmenities && authoringMode === 'off' && amenitiesZoomHidden ? (
-            <View
-              style={[styles.zoomCue, { bottom: styles.zoomCue.bottom + fabInset }]}
-              pointerEvents="none"
-              accessibilityLiveRegion="polite"
-            >
-              <Text style={styles.zoomCueText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {OFFLINE_MAP_COPY.zoomForAmenities}
-              </Text>
-            </View>
-          ) : null}
-
-          {/* One top slot under the chip bar. Priority: pursue bar, place card,
+          {/* One top slot at the top of the map. Priority: "none mapped" notice, pursue bar, place card,
               Nearest notice, placement hint. */}
-          <View
-            style={[styles.topSlot, { top: showDock ? t.spacing[3] + 44 + t.spacing[2] : t.spacing[3] }]}
-            pointerEvents="box-none"
-          >
-            {liveTarget ? (
+          <View style={styles.topSlot} pointerEvents="box-none">
+            {liveTarget && !nearestNotice ? (
               // Pursue overlay: directional arrow + "Alex · 210 m NE · ~3 min".
               <View style={[styles.pursueBar, pursueIsSos ? styles.pursueBarSos : null]}>
                 {/* One accessible stop for name + distance, read on focus. It is not a live region: the
@@ -2083,7 +2052,7 @@ export default function OfflineMap({
                   <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
                 </AppPressable>
               </View>
-            ) : peerGoneName ? (
+            ) : peerGoneName && !nearestNotice ? (
               <View style={styles.pursueBar} accessibilityLiveRegion="polite">
                 <Ionicons name="navigate-outline" size={t.iconSize.lg} color={t.colors.text.muted} />
                 <View style={styles.pursueBody}>
@@ -2101,7 +2070,7 @@ export default function OfflineMap({
                   <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
                 </AppPressable>
               </View>
-            ) : showCard && place ? (
+            ) : showCard && place && !nearestNotice ? (
               <MapPlaceCard
                 place={place}
                 selfCoord={selfCoord}
@@ -2199,6 +2168,7 @@ export default function OfflineMap({
           </View>
         </>
       ) : null}
+      </View>
     </View>
   );
 }
@@ -2207,6 +2177,9 @@ const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
+  },
+  mapArea: {
+    flex: 1,
   },
   web: {
     flex: 1,
@@ -2244,9 +2217,10 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
     ...elevation.low,
   },
-  // ── Top slot under the chip bar: pursue bar, place card, Nearest notice or hint ──
+  // ── Top slot: pursue bar, place card, Nearest notice or hint ──
   topSlot: {
     position: 'absolute',
+    top: t.spacing[3],
     left: t.spacing[4],
     right: t.spacing[4],
   },
@@ -2256,7 +2230,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
+    borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.elevated,
     ...elevation.high,
   },
@@ -2331,80 +2305,33 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     minWidth: 0,
   },
-  // ── Nearest-X + amenity filter chip bar, top of the map ─────────────────────
-  chipDock: {
-    position: 'absolute',
-    top: t.spacing[3],
-    left: 0,
-    right: 0,
-  },
-  chipMore: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.colors.bg.secondary,
-    opacity: 0.92,
-    borderTopLeftRadius: t.radii.pill,
-    borderBottomLeftRadius: t.radii.pill,
-  },
+  // ── Place row above the map: one chip per amenity type ──────────────────────
   chipRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    // A horizontal ScrollView grows to fill the column by default.
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  chipRowContent: {
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[2],
   },
-  chipGlyph: {
-    ...typeStyle('caption'),
-    lineHeight: 16,
-  },
-  chipGlyphOff: {
-    opacity: 0.4,
-  },
-  // The basemap under the chips varies, so they need an opaque themed ground.
-  nearestChip: {
+  chip: {
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
+    paddingHorizontal: t.spacing[2],
     borderRadius: t.radii.pill,
     borderWidth: 1,
-    // Aqua marks a switched-on filter in the same row; these are one-shot actions.
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.elevated,
   },
-  nearestChipText: {
-    ...typeStyle('caption', 600),
-    color: t.colors.text.primary,
-  },
-  filterChip: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-  },
-  filterChipOn: {
+  chipOn: {
     borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.bg.elevated,
   },
-  filterChipOff: {
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  filterChipText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-  },
-  filterChipTextOn: {
+  chipText: {
+    ...typeStyle('caption', 600),
     color: t.colors.text.primary,
   },
   // Tap-to-create hint, centred in the top slot, non-interactive.
@@ -2417,19 +2344,6 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.shade[10],
-  },
-  zoomCue: {
-    position: 'absolute',
-    left: t.spacing[3],
-    bottom: t.spacing[3],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.shade[10],
-  },
-  zoomCueText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.onAccent,
   },
   mapHintText: {
     ...typeStyle('caption'),

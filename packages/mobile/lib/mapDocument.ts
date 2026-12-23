@@ -38,7 +38,7 @@
 
 import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { AMENITY_MIN_ZOOM, DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { safeJsonForScript } from './webviewBridge';
 import {
   MAPLIBRE_CSS_SRC,
@@ -306,7 +306,6 @@ export function buildMapHtml(
       border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
       font-size: ${px(13)}; line-height: 1;
     }
-    .festie-amenity.festie-amenity-hidden { display: none; }
     /* A 44px invisible tap target around each small marker, as on web (the markers are 14-30px). */
     .festie-marker::after, .festie-peer::after, .festie-sos::after, .festie-stage::after, .festie-amenity::after {
       content: ''; position: absolute; top: 50%; left: 50%;
@@ -379,9 +378,6 @@ export function buildMapHtml(
     // authoring is armed. PLACEMENT and AUTHORING live inside init(), so their
     // setters keep this top-level copy in step for renderPins/renderMapData.
     var PLACE_TAPS = true;
-    // Mirrors the web rule: while any authoring mode is armed, amenities stay visible
-    // at every zoom so an organiser sees what they just dropped.
-    var AUTHORING_ON = false;
 
     // The saved archive is read by byte range over the bridge. RN owns the file
     // and answers each request with that slice as base64, so no message or string
@@ -564,22 +560,6 @@ export function buildMapHtml(
     // color arrive resolved from the RN side (shared amenityGlyph) — no category
     // logic here. All text via textContent — never parsed as HTML.
     var MAPDATA_MARKERS = [];
-    // Amenity markers hide below this zoom (shared AMENITY_MIN_ZOOM); stages never do.
-    var AMENITY_MIN_ZOOM = ${AMENITY_MIN_ZOOM};
-    var AMENITY_ZOOM_POSTED = null;
-    function applyAmenityZoom(map) {
-      var zoom = map.getZoom();
-      var hidden = !AUTHORING_ON && isFinite(zoom) && zoom < AMENITY_MIN_ZOOM;
-      // Tell RN only when the state flips (and once on first call) so it can explain why amenities vanished.
-      if (hidden !== AMENITY_ZOOM_POSTED) {
-        AMENITY_ZOOM_POSTED = hidden;
-        post({ type: 'amenity-zoom', hidden: hidden });
-      }
-      MAPDATA_MARKERS.forEach(function (m) {
-        var el = m.getElement();
-        if (el.classList.contains('festie-amenity')) el.classList.toggle('festie-amenity-hidden', hidden);
-      });
-    }
     // Daylight basemap: darken the amenity and zone colours (same factor as the
     // shared shadeForDaylight) so they hold 3:1 on the light ground. Non-hex passes through.
     var DAYLIGHT = ${theme === 'daylight'};
@@ -624,7 +604,6 @@ export function buildMapHtml(
           .addTo(map);
         MAPDATA_MARKERS.push(marker);
       });
-      applyAmenityZoom(map);
     }
 
     // Zone polygons (Phase 4A). A single GeoJSON source + a fill + outline layer
@@ -747,7 +726,6 @@ export function buildMapHtml(
         // Also kill two-finger touch rotation (not covered by dragRotate).
         try { map.touchZoomRotate && map.touchZoomRotate.disableRotation(); } catch (e) {}
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
-        map.on('zoom', function () { applyAmenityZoom(map); });
         map.on('load', function () {
           // MapLibre opens the compact credit until the first drag, wrapping over the map. The OSMF
           // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
@@ -792,8 +770,6 @@ export function buildMapHtml(
           AUTHORING = (mode === 'stage' || mode === 'amenity' || mode === 'zone' || mode === 'siteplan')
             ? mode : 'off';
           PLACE_TAPS = !PLACEMENT && AUTHORING === 'off';
-          AUTHORING_ON = AUTHORING !== 'off';
-          applyAmenityZoom(map);
         };
         map.on('click', function (e) {
           if (!PLACEMENT || !e || !e.lngLat) return;

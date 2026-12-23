@@ -1,0 +1,139 @@
+// There is no React renderer in this node harness, so these run OfflineMap's own blocks with stub state.
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  NEAREST_AMENITY_TYPES,
+  amenitiesToDraw,
+  amenityChipTypes,
+  amenityGlyph,
+  mapPlaceRef,
+  nextAmenityType,
+  type MapPin,
+} from '@festie/shared/utils';
+import { read } from './read-source';
+
+const src = read('components/OfflineMap.tsx');
+
+function between(from: string, to: string): string {
+  const start = src.indexOf(from);
+  expect(start, `marker not found: ${from}`).toBeGreaterThanOrEqual(0);
+  const end = src.indexOf(to, start);
+  expect(end, `marker not found: ${to}`).toBeGreaterThan(start);
+  return src.slice(start, end);
+}
+
+/** Runs a slice of OfflineMap with the given names in scope and returns one of its constants. */
+function run(code: string, scope: Record<string, unknown>, result: string): unknown {
+  const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  return new Function(...Object.keys(scope), `${js}; return ${result};`)(...Object.values(scope));
+}
+
+const amenity = (id: string, amenityType: MapPin['amenityType']): MapPin => ({
+  id, kind: 'amenity', label: id, amenityType, latitude: 28.5, longitude: -81.4,
+});
+const PINS = [amenity('aid', 'medical'), amenity('tap', 'water'), amenity('tacos', 'food')];
+
+describe('what the map draws', () => {
+  const block = between('const aboutPin = mapPlaceRef(', '// Zone centroids feed the camera');
+  const drawn = (over: Record<string, unknown> = {}) => {
+    const scope = {
+      useMemo: (fn: () => unknown) => fn(),
+      colors: { accent: { aqua: 'aqua' } },
+      stagePins: [{ id: 'main', kind: 'stage', label: 'Main', latitude: 28.5, longitude: -81.4 }],
+      amenityPins: PINS,
+      place: null, pursue: null, chosenAmenity: null, inEditor: false,
+      amenitiesToDraw, mapPlaceRef, amenityGlyph,
+      ...over,
+    };
+    return (run(block, scope, 'mapMarkers') as { id: string }[]).map((m) => m.id);
+  };
+
+  it('opens on the stages and first aid, and adds one chosen type', () => {
+    expect(drawn()).toEqual(['main', 'aid']);
+    expect(drawn({ chosenAmenity: 'food' })).toEqual(['main', 'aid', 'tacos']);
+  });
+
+  it('never hides the place that the card or the way bar is about', () => {
+    expect(drawn({ place: { kind: 'amenity', id: 'tap' } })).toEqual(['main', 'aid', 'tap']);
+    expect(drawn({ pursue: { id: 'amenity:tap' } })).toEqual(['main', 'aid', 'tap']);
+    expect(drawn({ pursue: { id: 'sos:u1' }, chosenAmenity: 'water' })).toEqual(['main', 'aid', 'tap']);
+  });
+
+  it('draws every pin in the organizer editor, armed or not', () => {
+    expect(drawn({ inEditor: true })).toEqual(['main', 'aid', 'tap', 'tacos']);
+    // The editor's mode is 'off' between two targets, so the editor is known by its draft points.
+    expect(src).toContain('const inEditor = draftPoints !== undefined;');
+    expect(read('components/admin/festival-map/MapAuthoringPane.tsx')).toContain('draftPoints={draftPoints}');
+    expect(read('app/(tabs)/map.tsx')).not.toContain('draftPoints');
+    expect(src).toContain('{!inEditor && chipTypes.length > 0 ? (');
+  });
+});
+
+describe('chip taps', () => {
+  const block = between('const chipTypes = useMemo(', '// Phase 3A: choose the basemap');
+  const tap = (type: string, over: Record<string, unknown> = {}) => {
+    const calls = { setChosenAmenity: vi.fn(), setNearestNotice: vi.fn(), setPendingNearest: vi.fn(), runNearest: vi.fn() };
+    const scope = {
+      useMemo: (fn: () => unknown) => fn(),
+      amenityPins: PINS, readOnly: false, pursue: null, pendingNearest: null, chosenAmenity: null,
+      NEAREST_AMENITY_TYPES, amenityChipTypes, nextAmenityType,
+      ...calls, ...over,
+    };
+    (run(block, scope, 'chooseAmenity') as (t: string) => void)(type);
+    return calls;
+  };
+
+  it('Medical is chosen and starts the way to the nearest', () => {
+    const calls = tap('medical');
+    expect(calls.setChosenAmenity).toHaveBeenCalledWith('medical');
+    expect(calls.runNearest).toHaveBeenCalledWith('medical');
+  });
+
+  it('Food only filters, and a second tap clears it', () => {
+    const calls = tap('food', { chosenAmenity: 'food' });
+    expect(calls.setChosenAmenity).toHaveBeenCalledWith(null);
+    expect(calls.runNearest).not.toHaveBeenCalled();
+  });
+
+  it('a type with no pin is not chosen, and its tap still asks Nearest for the "none mapped" answer', () => {
+    const calls = tap('toilet');
+    expect(calls.setChosenAmenity).toHaveBeenCalledWith(null);
+    expect(calls.runNearest).toHaveBeenCalledWith('toilet');
+    // The row stays under an open card or way bar, so that answer takes the slot from both.
+    for (const branch of ['liveTarget && !nearestNotice ? (', 'peerGoneName && !nearestNotice ? (', 'place && !nearestNotice ? (']) {
+      expect(src).toContain(branch);
+    }
+  });
+
+  it('an archived festival never starts a Nearest route', () => {
+    for (const type of ['medical', 'water', 'food']) {
+      const calls = tap(type, { readOnly: true });
+      expect(calls.setChosenAmenity).toHaveBeenCalledWith(type);
+      expect(calls.runNearest).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe('closing the way bar', () => {
+  const block = between('const closePursue = useCallback(', 'const chipTypes = useMemo(');
+  const close = (id: string) => {
+    const setChosenAmenity = vi.fn();
+    const scope = { useCallback: (fn: unknown) => fn, pursue: { id }, setPursue: () => {}, returnFocusToMap: () => {}, setChosenAmenity };
+    (run(block, scope, 'closePursue') as () => void)();
+    return setChosenAmenity.mock.calls;
+  };
+
+  it('clears the type a Nearest route chose, and leaves the choice alone after any other route', () => {
+    expect(close('amenity:tap')).toEqual([[null]]);
+    for (const id of ['place:stage:main', 'peer:u1', 'sos:u1']) expect(close(id)).toEqual([]);
+  });
+});
+
+describe('the offline list of an archived festival', () => {
+  it('makes stages, amenities and meeting points plain rows, and keeps SOS and live people tappable', () => {
+    const inert = /if \(readOnly\) return <View style=\{styles\.row\} accessible accessibilityLabel=\{name\}>\{body\}<\/View>;/;
+    expect(between('const placeRow = (', 'const renderRow = (')).toMatch(inert);
+    expect(between("case 'point': {", "case 'uncoorded': {")).toMatch(inert);
+    expect(between("case 'sos': {", "case 'point': {")).not.toContain('readOnly');
+  });
+});

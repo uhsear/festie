@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
-import { AMENITY_MIN_ZOOM } from '@festie/shared/utils';
 import { buildMapHtml } from './mapDocument';
 import {
   MAPLIBRE_CSS_SRC,
@@ -363,29 +362,12 @@ describe('map document place taps and camera padding', () => {
     }
   });
 
-  it('hides amenity markers below the shared zoom threshold and never gates stages', () => {
-    expect(html).toContain(`var AMENITY_MIN_ZOOM = ${AMENITY_MIN_ZOOM};`);
-    expect(html).toContain('.festie-amenity.festie-amenity-hidden { display: none; }');
-    expect(html).toContain("map.on('zoom', function () { applyAmenityZoom(map); });");
-    expect(body('renderMapData')).toContain('applyAmenityZoom(map);');
-    expect(body('applyAmenityZoom')).toContain("classList.contains('festie-amenity')");
-  });
-
-  it('posts amenity-zoom to RN only when the hidden state changes', () => {
-    const fn = body('applyAmenityZoom');
-    expect(fn).toContain('if (hidden !== AMENITY_ZOOM_POSTED)');
-    expect(fn).toContain('AMENITY_ZOOM_POSTED = hidden;');
-    expect(fn).toContain("post({ type: 'amenity-zoom', hidden: hidden });");
-    expect(html).toContain('var AMENITY_ZOOM_POSTED = null;');
-  });
-
-  it('keeps amenities visible at every zoom while authoring is armed', () => {
-    expect(html).toContain('var AUTHORING_ON = false;');
-    expect(body('applyAmenityZoom')).toContain('!AUTHORING_ON && isFinite(zoom) && zoom < AMENITY_MIN_ZOOM');
-    const setter = html.slice(html.indexOf('window.__festieSetAuthoring'));
-    const setterBody = setter.slice(0, setter.indexOf('map.on('));
-    expect(setterBody).toContain("AUTHORING_ON = AUTHORING !== 'off';");
-    expect(setterBody).toContain('applyAmenityZoom(map);');
+  it('draws every marker RN sends at every zoom: RN alone picks which amenities to send', () => {
+    expect(body('renderMapData')).not.toMatch(/zoom|hidden|display/i);
+    const own = html.slice(html.indexOf(':root {'), html.indexOf('<div id="map">'));
+    expect(own).toContain('.festie-amenity {');
+    expect(own).not.toMatch(/\.festie-(amenity|stage)[^{]*\{[^}]*display: none/);
+    expect(html.slice(html.indexOf('function init(mod)'))).not.toMatch(/map\.on\('zoom'/);
   });
 
   it('keeps pursue-select on live markers and opens no popup', () => {
