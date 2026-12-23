@@ -126,6 +126,7 @@ function PicksScreen() {
   const isLoading = useFestivalDataStore((s) => s.isLoading);
   const error = useFestivalDataStore((s) => s.error);
   const refreshFailed = useFestivalDataStore((s) => s.refreshFailed);
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const festivals = useFestivalDataStore((s) => s.festivals);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
@@ -691,8 +692,10 @@ function PicksScreen() {
     />
   ) : null;
 
+  // Offline, the bar at the top already says these are saved picks, and a retry cannot work.
+  const refreshErrorText = error && error !== dismissedError && stats.total > 0 && !offlineMode ? error : null;
   const refreshErrorBanner =
-    error && error !== dismissedError && stats.total > 0 ? (
+    refreshErrorText ? (
       <View
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
@@ -725,7 +728,6 @@ function PicksScreen() {
       </View>
     ) : null;
 
-  const refreshErrorText = error && error !== dismissedError && stats.total > 0 ? error : null;
   useEffect(() => {
     // accessibilityLiveRegion is Android-only; announce the same text on iOS.
     if (refreshErrorText && Platform.OS === 'ios') {
