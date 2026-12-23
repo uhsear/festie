@@ -269,7 +269,7 @@ export default function CrewCompareScreen() {
     );
   }
 
-  // Lives inside the vertical ScrollView so a long Split/Together list or large text scrolls away instead of squeezing the grid.
+  // Lives inside the vertical ScrollView so an open 'Free times and splits' card or large text scrolls away instead of squeezing the grid.
   // The grid pins the day chips with its column header, so only the empty-day list header carries them.
   const renderListHeader = (withDayChips: boolean) => (
     <>

@@ -136,10 +136,10 @@ export default function CrewCompareSummary({ columns, freeTogether, split, toget
               </Text>
               <Limited items={together} label="sets">
                 {(shown) =>
-                  shown.map((t) => (
-                    <Text key={t.set.id} style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      <ArtistNameRuns set={t.set} />
-                      {` · ${fmtZonedClock(t.startMs, timeZone)} · ${names(t.memberIds)}`}
+                  shown.map((item) => (
+                    <Text key={item.set.id} style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      <ArtistNameRuns set={item.set} />
+                      {` · ${fmtZonedClock(item.startMs, timeZone)} · ${names(item.memberIds)}`}
                     </Text>
                   ))
                 }

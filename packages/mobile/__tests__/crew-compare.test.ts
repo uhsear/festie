@@ -81,6 +81,7 @@ describe('crew compare source guards', () => {
     expect(src).toContain('Free times and splits');
     expect(src).toContain('const [open, setOpen] = useState(false);\n  const router');
     expect(src).toContain("name={open ? 'chevron-up' : 'chevron-down'}");
+    expect(src).toMatch(/\{open \? \(\s*<View style=\{styles\.body\}>/);
   });
   it('an archived festival offers no Add and no meeting point', () => {
     const screen = read('app/crew-compare.tsx');
