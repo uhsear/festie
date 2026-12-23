@@ -2,15 +2,16 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useState } from 'react';
-import { Text, ScrollView, Share, Linking, Platform } from 'react-native';
+import { View, Text, ScrollView, Share, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useFestivalDataStore, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
 import { nativeSharePayload, picksShareText } from '@festie/shared/utils';
-import { COPY, GUEST_PROMPT_COPY, SHARE_FAILED_COPY } from '@festie/shared/constants';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { COPY, GUEST_PROMPT_COPY, SET_SHEET_COPY, SHARE_FAILED_COPY } from '@festie/shared/constants';
 import { setReturnTo } from '../lib/returnTo';
-import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
+import { makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 import Button from './Button';
@@ -18,7 +19,7 @@ import LoadingState from './LoadingState';
 import EmptyState from './EmptyState';
 
 const NO_PROFILE = 'Pick a set at this festival first, then share your picks.';
-const SIGNED_OUT = 'Sign in to get a link to your picks. Show QR works without an account.';
+const SIGNED_OUT = 'Sign in to get a link to your picks. My QR works without an account.';
 
 type LinkState =
   | { status: 'loading' }
@@ -27,16 +28,15 @@ type LinkState =
 
 /**
  * The Link tab of the share screen: a revocable public link to the user's picks
- * for the current festival, plus the status of the public schedule page.
+ * for the current festival.
  */
 export default function PlanLinkPanel() {
-  const t = useTokens();
   const styles = useStyles();
   const bottomPad = useListBottomInset();
   const festival = useFestivalDataStore((s) => s.currentFestival);
-  const publicSchedule = useAuthStore((s) => s.user?.publicSchedule === true);
   const signedIn = useAuthStore((s) => !!s.user);
   const festivalId = festival?.id;
+  const readOnly = useFestivalReadOnly();
   const [state, setState] = useState<LinkState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -76,7 +76,6 @@ export default function PlanLinkPanel() {
 
   // A result for another festival counts as loading, so the old URL never shows.
   const view: LinkState = state.status !== 'loading' && state.forId !== festivalId ? { status: 'loading' } : state;
-  const goAccount = () => router.push('/(tabs)/account');
 
   if (!signedIn) {
     return (
@@ -102,10 +101,16 @@ export default function PlanLinkPanel() {
     );
   }
 
+  const copyLink = () => {
+    if (view.status !== 'ready') return;
+    void Clipboard.setStringAsync(view.url)
+      .then(() => setCopied(true))
+      .catch(() => useUIStore.getState().showToast("Couldn't copy the link. Try again.", { kind: 'error' }));
+  };
+
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
-      <Text accessibilityRole="header" style={styles.heading}>Send a link</Text>
-      <Text style={styles.body}>
+      <Text accessibilityRole="header" style={styles.body}>
         {`Anyone with this link can see your ${festival.name} picks. It stays up to date as you change them.`}
       </Text>
 
@@ -115,9 +120,11 @@ export default function PlanLinkPanel() {
       {view.status === 'error' && view.message === NO_PROFILE ? (
         <>
           <Text style={styles.body} accessibilityLiveRegion="polite">
-            {view.message}
+            {readOnly ? SET_SHEET_COPY.picksClosed : view.message}
           </Text>
-          <Button label="Browse the lineup" variant="secondary" onPress={() => router.navigate('/(tabs)')} />
+          {readOnly ? null : (
+            <Button label="Browse the lineup" variant="secondary" onPress={() => router.navigate('/(tabs)')} />
+          )}
         </>
       ) : null}
       {view.status === 'error' && view.message !== NO_PROFILE ? (
@@ -133,9 +140,6 @@ export default function PlanLinkPanel() {
       ) : null}
       {view.status === 'ready' ? (
         <>
-          <Text style={styles.url} selectable>
-            {view.url}
-          </Text>
           <Button
             label="Share link"
             icon="share-outline"
@@ -145,31 +149,16 @@ export default function PlanLinkPanel() {
               )
             }
           />
-          <Button
-            label="Copy link"
-            icon="copy-outline"
-            variant="secondary"
-            onPress={() =>
-              void Clipboard.setStringAsync(view.url)
-                .then(() => setCopied(true))
-                .catch(() => useUIStore.getState().showToast("Couldn't copy the link. Try again.", { kind: 'error' }))
-            }
-          />
-          {copied ? (
-            <Text style={styles.muted} accessibilityLiveRegion="polite">
-              Copied
-            </Text>
-          ) : null}
-          <Button label="Open link" icon="open-outline" variant="secondary" onPress={() => void Linking.openURL(view.url)} />
+          {/* Android drops a live region on a non-accessible View; on iOS, accessible would hide the button from VoiceOver. */}
+          <View accessible={Platform.OS === 'android'} accessibilityLiveRegion="polite">
+            {copied ? (
+              <Button label="Copied" icon="checkmark" variant="secondary" onPress={copyLink} />
+            ) : (
+              <Button label="Copy link" icon="copy-outline" variant="secondary" onPress={copyLink} />
+            )}
+          </View>
         </>
       ) : null}
-
-      <Text style={[styles.muted, { color: t.colors.text.secondary }]}>
-        {publicSchedule
-          ? 'Public schedule page is on. It shows your newest festival.'
-          : 'Public schedule page is off.'}
-      </Text>
-      <Button label="Change page or reset links in More" variant="ghost" onPress={goAccount} />
     </ScrollView>
   );
 }
@@ -179,24 +168,12 @@ const useStyles = makeStyles((t) => ({
     padding: t.spacing[4],
     gap: t.spacing[3],
   },
-  heading: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-  },
   body: {
     ...typeStyle('body'),
     color: t.colors.text.secondary,
   },
-  url: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
   error: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,
-  },
-  muted: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
   },
 }));

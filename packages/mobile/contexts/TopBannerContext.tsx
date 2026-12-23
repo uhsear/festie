@@ -3,6 +3,9 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 // Two contexts so the root, which only writes, does not re-render when the height changes.
 const HeightContext = createContext(0);
 const SetHeightContext = createContext<(height: number) => void>(() => {});
+// Same split: the picker writes, the archived banner reads.
+const PickerOpenContext = createContext(false);
+const SetPickerOpenContext = createContext<(open: boolean) => void>(() => {});
 
 /**
  * Height of the root top banner stack (OfflineBanner, SosBanner, AnnouncementBanner), status-bar
@@ -11,9 +14,14 @@ const SetHeightContext = createContext<(height: number) => void>(() => {});
  */
 export function TopBannerProvider({ children }: { children: ReactNode }) {
   const [height, setHeight] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
   return (
     <SetHeightContext.Provider value={setHeight}>
-      <HeightContext.Provider value={height}>{children}</HeightContext.Provider>
+      <SetPickerOpenContext.Provider value={setPickerOpen}>
+        <HeightContext.Provider value={height}>
+          <PickerOpenContext.Provider value={pickerOpen}>{children}</PickerOpenContext.Provider>
+        </HeightContext.Provider>
+      </SetPickerOpenContext.Provider>
     </SetHeightContext.Provider>
   );
 }
@@ -24,4 +32,13 @@ export function useTopBannerHeight(): number {
 
 export function useSetTopBannerHeight(): (height: number) => void {
   return useContext(SetHeightContext);
+}
+
+/** True while the festival picker is on screen: a bar about the current festival hides, because the picker is not about it. */
+export function useFestivalPickerOpen(): boolean {
+  return useContext(PickerOpenContext);
+}
+
+export function useSetFestivalPickerOpen(): (open: boolean) => void {
+  return useContext(SetPickerOpenContext);
 }

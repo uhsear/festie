@@ -37,7 +37,7 @@ import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
 
 import Avatar from './Avatar';
 import LiveBadge from './LiveBadge';
-import ArtistName from './ArtistName';
+import { artistOpenActions } from './ArtistName';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -90,6 +90,8 @@ interface SetCardMobileProps {
   b2bSeparator?: string;
   /** Opens the set with the player open. Shown only for sets with a Spotify artist link. */
   onListen?: () => void;
+  /** An act with no set yet: the name and the pick share one row, with no "Time TBA" line. */
+  unscheduled?: boolean;
 }
 
 
@@ -212,10 +214,12 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
-  // Archived festivals are read-only: the control stays visible but disabled.
+  // Archived festivals are read-only: without a pick there is nothing to show.
   const readOnly = useFestivalReadOnly();
   const [expanded, setExpanded] = useState(false);
   const chosen = PRIORITY_BUTTONS.find((option) => option.value === myPick);
+
+  if (readOnly && !chosen) return null;
 
   if (expanded && !readOnly) {
     return (
@@ -238,33 +242,46 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
 
   const outline = chosen?.value === 'must';
   const ink = chosen ? (outline ? t.colors.text.primary : t.colors.text.onLightAccent) : t.colors.text.secondary;
-  return (
-    <AppPressable
-      style={[
-        styles.priorityButton,
-        chosen && {
-          backgroundColor: outline ? t.colors.overlay[3] : priorityColor(t, chosen.value),
-          borderColor: priorityColor(t, chosen.value),
-        },
-      ]}
-      onPress={() => {
-        haptics.select();
-        setExpanded(true);
-      }}
-      disabled={readOnly}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: false, disabled: readOnly }}
-      accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
-      accessibilityLabel={
-        chosen
-          ? `${chosen.label}${pending ? (pending === 'queued' ? ', waiting to sync' : ', saving') : ''}, ${artistName}. Change priority`
-          : `Set priority for ${artistName}`
-      }
-    >
+  const pillStyle = [
+    styles.priorityButton,
+    chosen && {
+      backgroundColor: outline ? t.colors.overlay[3] : priorityColor(t, chosen.value),
+      borderColor: priorityColor(t, chosen.value),
+    },
+  ];
+  const label = chosen
+    ? `${chosen.label}${pending ? (pending === 'queued' ? ', waiting to sync' : ', saving') : ''}, ${artistName}`
+    : `Pick ${artistName}`;
+  const content = (
+    <>
       <Ionicons name={chosen ? (pending ? 'time-outline' : chosen.icon) : 'star-outline'} size={t.iconSize.sm} color={outline ? priorityColor(t, 'must') : ink} />
       <Text style={[styles.priorityLabel, { color: ink }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {(chosen ? chosen.short : 'Pick') + ' '}
       </Text>
+    </>
+  );
+
+  // Read-only with a pick: the pick is shown, not offered.
+  if (readOnly) {
+    return (
+      <View style={pillStyle} accessible accessibilityRole="text" accessibilityLabel={label} accessibilityHint={ARCHIVE_COPY.readOnly}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <AppPressable
+      style={pillStyle}
+      onPress={() => {
+        haptics.select();
+        setExpanded(true);
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: false }}
+      accessibilityLabel={chosen ? `${label}. Change priority` : label}
+    >
+      {content}
     </AppPressable>
   );
 }
@@ -292,6 +309,7 @@ function SetCardMobileImpl({
   friendProfiles,
   b2bSeparator,
   onListen,
+  unscheduled = false,
 }: SetCardMobileProps) {
   const t = useTokens();
   const styles = useStyles();
@@ -299,6 +317,7 @@ function SetCardMobileImpl({
   const move = useSetMove(set);
   const { sync, retry } = usePickSync(set.id);
   const haptics = useHaptics();
+  const readOnly = useFestivalReadOnly();
   const [retrying, setRetrying] = useState(false);
   // retryPick never rejects: a second failure shows as the entry being `failed` again.
   const handleRetry = useCallback(async () => {
@@ -329,7 +348,7 @@ function SetCardMobileImpl({
     AccessibilityInfo.announceForAccessibility(`Pick not saved for ${artistName}.`);
   }, [failed, artistName]);
   const subtitle = artistSubtitle(set, b2bSeparator);
-  const timeLabel = formatSetTimeRange(set) || COPY.tba.time;
+  const timeLabel = formatSetTimeRange(set) || (unscheduled && !stageName ? COPY.tba.group : COPY.tba.time);
   const lateNight = isAfterMidnight(set, days);
 
   // R19: live state drives the green border AND the green "now" progress bar.
@@ -351,6 +370,8 @@ function SetCardMobileImpl({
   // Ended sets dim only while the festival is on, mirroring web SetCard.
   const dimmed = setStatus.status === 'past' && setStatus.festivalLive;
   const canListen = !!onListen && primarySpotifyArtist(set) !== null;
+  const showPick = !readOnly || !!myPick;
+  const hasFriends = !!friendProfiles && friendProfiles.length > 0;
 
   const showMeta =
     ['live', 'soon', 'upcoming'].includes(setStatus.status) ||
@@ -358,6 +379,7 @@ function SetCardMobileImpl({
 
   const handlePick = useCallback((priority: Priority | null) => onPickChange(priority), [onPickChange]);
 
+  // The name is plain text, so the whole body opens the set; a screen reader gets the artist as an action.
   // The tappable card body and the priority footer are SIBLINGS inside a plain
   // <View> card — never parent/child touchables. On react-native-web a nested
   // AppPressable renders button-in-button (invalid DOM) and the parent
@@ -366,56 +388,42 @@ function SetCardMobileImpl({
   // buttons stay independently tappable and don't bubble to onPress.
   // R19: Apply live state styling when set status is 'live'.
   return (
-    <View style={[styles.card, isLive && styles.cardLive]}>
+    <View style={[styles.card, isLive && styles.cardLive, unscheduled && styles.cardUnscheduled]}>
       {/* The stage colour is a decorative rail; the stage name below stays in primary text. */}
       <View style={[styles.rail, { backgroundColor: dimmed ? t.colors.overlay[3] : stageColor }]} pointerEvents="none" />
 
-      <AppPressable style={styles.bodyTop} onPress={onPress} accessibilityRole="button" accessibilityLabel={a11yBody} testID={`set-card-${set.id}`}>
+      <AppPressable
+        style={[styles.body, unscheduled && styles.bodyUnscheduled]}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={a11yBody}
+        testID={`set-card-${set.id}`}
+        {...artistOpenActions(set, b2bSeparator)}
+      >
+        {unscheduled && !stageName ? null : (
         <View style={styles.timeRow}>
-          <Text style={[styles.time, dimmed && styles.dimmedText]} maxFontSizeMultiplier={typeScaleCap('title')}>{timeLabel}</Text>
+          {unscheduled ? null : (
+            <Text style={[styles.time, dimmed && styles.dimmedText]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{timeLabel + '\u00A0'}</Text>
+          )}
+          {stageName ? (
+            <Text style={[styles.stageText, dimmed && styles.dimmedText]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {stageName}
+            </Text>
+          ) : null}
           {lateNight ? (
             <Text style={styles.reminderText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {COPY.scheduleLabels.lateNight}
             </Text>
           ) : null}
         </View>
-        {stageName ? (
-          <Text style={[styles.stageText, dimmed && styles.dimmedText]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {stageName}
-          </Text>
-        ) : null}
-      </AppPressable>
-
-      {/* The name is its own button between two halves of the body: the halves are siblings of it, so no
-          touchable nests another. The lower half repeats the body's press but hides from screen readers,
-          which already get the body's accessible name from the top half. */}
-      <View style={styles.nameRow}>
-        <ArtistName
-          set={set}
-          separator={b2bSeparator}
-          textStyle={[styles.artist, dimmed && styles.dimmedText]}
+        )}
+        <Text
+          style={[styles.artist, dimmed && styles.dimmedText]}
           numberOfLines={(set.artists?.length ?? 0) > 1 ? undefined : 2}
           maxFontSizeMultiplier={typeScaleCap('title')}
-        />
-        {/* The space to the right of a short name opens the set, as the whole row did before the name became a button. */}
-        <AppPressable
-          style={styles.nameFill}
-          onPress={onPress}
-          accessible={false}
-          focusable={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-      </View>
-
-      <AppPressable
-        style={styles.body}
-        onPress={onPress}
-        accessible={false}
-        focusable={false}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
+        >
+          {artistName}
+        </Text>
         {subtitle ? (
           <Text style={styles.subtitle} numberOfLines={2}>
             {subtitle}
@@ -423,7 +431,8 @@ function SetCardMobileImpl({
         ) : null}
 
         {showMeta ? (
-        <View style={styles.metaRow}>
+        // The body's label already says this, and a child with its own label would be a second TalkBack stop.
+        <View style={styles.metaRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {setStatus.status !== 'past' || dimmed ? <LiveBadge status={setStatus.status} label={setStatus.label} /> : null}
           {hasNote ? (
             <Ionicons
@@ -461,22 +470,24 @@ function SetCardMobileImpl({
         ) : null}
       </AppPressable>
 
-      <View style={styles.footer}>
-        <PickControl artistName={artistName} myPick={myPick} pending={pickPending} onPick={handlePick} />
+      {showPick || canListen || hasFriends ? (
+        <View style={[styles.footer, unscheduled && styles.footerUnscheduled]}>
+          <PickControl artistName={artistName} myPick={myPick} pending={pickPending} onPick={handlePick} />
 
-        {canListen ? (
-          <AppPressable
-            style={styles.listenButton}
-            onPress={onListen}
-            accessibilityRole="button"
-            accessibilityLabel={`Listen to ${artistName}`}
-          >
-            <Ionicons name="musical-notes" size={t.iconSize.action} color={t.colors.text.secondary} />
-          </AppPressable>
-        ) : null}
+          {canListen ? (
+            <AppPressable
+              style={styles.listenButton}
+              onPress={onListen}
+              accessibilityRole="button"
+              accessibilityLabel={`Listen to ${artistName}`}
+            >
+              <Ionicons name="play" size={t.iconSize.sm} color={t.colors.text.secondary} />
+            </AppPressable>
+          ) : null}
 
-        {friendProfiles && friendProfiles.length > 0 ? <CrewCluster friendProfiles={friendProfiles} /> : null}
-      </View>
+          {hasFriends ? <CrewCluster friendProfiles={friendProfiles!} /> : null}
+        </View>
+      ) : null}
 
       {sync?.state === 'failed' || retrying ? (
         <View style={styles.failedRow} accessibilityLiveRegion="polite">
@@ -560,6 +571,7 @@ function areEqual(prev: SetCardMobileProps, next: SetCardMobileProps): boolean {
     prev.hasNote !== next.hasNote ||
     prev.b2bSeparator !== next.b2bSeparator ||
     !!prev.onListen !== !!next.onListen ||
+    prev.unscheduled !== next.unscheduled ||
     prev.reminderMinutes !== next.reminderMinutes
   ) {
     return false;
@@ -673,7 +685,9 @@ const useStyles = makeStyles((t) => ({
     width: RAIL_WIDTH,
   },
   timeRow: {
+    alignSelf: 'stretch',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     gap: t.spacing[2],
   },
@@ -699,21 +713,40 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.live.fill,
   },
-  bodyTop: {
-    alignSelf: 'stretch',
-  },
-  nameRow: { flexDirection: 'row', alignItems: 'stretch' },
-  nameFill: { flex: 1 },
   body: {
+    alignSelf: 'stretch',
     gap: t.spacing[1],
+  },
+  // An act with no set yet. The name starts from half the row: one pill fits beside it, and the
+  // open Must, Want and Maybe pills wrap to their own line instead of squeezing it.
+  cardUnscheduled: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    paddingVertical: t.spacing[3],
+  },
+  bodyUnscheduled: {
+    alignSelf: 'auto',
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '50%',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  footerUnscheduled: {
+    marginTop: 0,
+    flexShrink: 1,
   },
   stageText: {
     ...typeStyle('caption', 600),
     color: t.colors.text.primary,
+    flexShrink: 1,
   },
   artist: {
     ...typeStyle('title'),
     color: t.colors.text.primary,
+    alignSelf: 'stretch',
   },
   subtitle: {
     ...typeStyle('caption'),
@@ -728,8 +761,8 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[2],
   },
   time: {
-    ...typeStyle('title', undefined, { tabular: true }),
-    color: t.colors.text.primary,
+    ...typeStyle('label', 600, { tabular: true }),
+    color: t.colors.text.secondary,
   },
   reminderMark: {
     flexDirection: 'row',
@@ -763,8 +796,7 @@ const useStyles = makeStyles((t) => ({
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: t.spacing[3],
+    gap: t.spacing[2],
     marginTop: t.spacing[1],
   },
   priorityGroup: {
@@ -782,10 +814,14 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: t.radii.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.overlay[3],
   },
   crewCluster: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginLeft: 'auto',
   },
   avatarOverlap: {
     marginLeft: -8,

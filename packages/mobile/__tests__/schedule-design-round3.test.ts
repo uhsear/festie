@@ -3,9 +3,12 @@
 import { read } from './read-source';
 
 describe('design sweep round 3: schedule timeline and grid', () => {
-  it('lifts the Now button above the stage dots', () => {
-    const src = read('components/TimelineView.tsx');
-    expect(src).toContain('bottom: DOT_TARGET_H + t.spacing[1] * 2 + t.spacing[2]');
+  it('keeps the Now button clear of the tab bar and of the stage dots', () => {
+    expect(read('components/TimelineView.tsx')).toContain('bottom: t.spacing[5] + bottomInset');
+    // The dots sit in the sticky strip at the top of the page; the button floats at its bottom.
+    const page = read('components/schedule/ScheduleTimelineView.tsx');
+    expect(page.indexOf('<TimelineStageStrip')).toBeLessThan(page.indexOf('</ScrollView>'));
+    expect(page.indexOf('<TimelineNowButton')).toBeGreaterThan(page.indexOf('</ScrollView>'));
   });
 
   it('colours the stage name through the contrast helper', () => {
@@ -14,7 +17,7 @@ describe('design sweep round 3: schedule timeline and grid', () => {
 
   it('gives timeline blocks the pick accessibility actions the grid has', () => {
     const src = read('components/TimelineView.tsx');
-    expect(src).toContain('accessibilityActions={pickMenuItems(');
+    expect(src).toContain('accessibilityActions={readOnly ? undefined : pickMenuItems(');
     expect(src).toContain('onAccessibilityAction');
   });
 

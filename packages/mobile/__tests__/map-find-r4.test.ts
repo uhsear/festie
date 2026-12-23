@@ -27,6 +27,15 @@ describe('R4 map and find-friend', () => {
     expect(map).toContain('onClose={closePlace}');
   });
 
+  it('returns focus through a native view, because findNodeHandle throws on a WebView ref', () => {
+    // A WebView ref is a plain object of methods. React Native has no node for it, and the throw closed the app.
+    const webViewRefs = [...map.matchAll(/const (\w+) = useRef<WebView\b/g)].map((m) => m[1]);
+    expect(webViewRefs).toContain('webRef');
+    for (const ref of webViewRefs) expect(map).not.toContain(`findNodeHandle(${ref}.current`);
+    expect(map).toContain('const node = findNodeHandle(screenRef.current);');
+    expect(map).toContain('<View ref={screenRef} collapsable={false} style={styles.screen}>');
+  });
+
   it('gives loading and failure states a role, and the armed toggle an aqua fill', () => {
     expect(map).toContain('accessibilityRole="progressbar"');
     expect(map).toContain("accessibilityRole={loadFailed ? 'alert' : undefined}");
@@ -39,10 +48,11 @@ describe('R4 map and find-friend', () => {
     expect(map).not.toContain('Add a meeting point on the map');
   });
 
-  it('explains the list fallback when offline and imports OFFLINE_MAP_COPY only for the zoom cue', () => {
+  it('explains the list fallback when offline and has no zoom cue', () => {
     expect(map).toContain('The map needs signal.');
-    expect(map.match(/OFFLINE_MAP_COPY/g)).toHaveLength(2);
-    expect(map).toContain('OFFLINE_MAP_COPY.zoomForAmenities');
+    expect(map).not.toContain('OFFLINE_MAP_COPY');
+    expect(map).not.toMatch(/zoomCue|amenity-zoom/);
+    expect(doc).not.toMatch(/amenity-zoom|festie-amenity-hidden/);
     expect(map).not.toContain('Showing your saved meeting points');
   });
 

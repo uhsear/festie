@@ -7,11 +7,12 @@ describe('wrap and rate design sweep round 5 source guards', () => {
   const crewPoster = read('components/CrewWrapPoster.tsx');
   const cardPoster = read('components/wrap/WrapCardPoster.tsx');
 
-  it('rate remembers seen and missed per set, scrolls to the top and announces both steps', () => {
+  it('rate remembers seen and missed per set, scrolls to the top and rates without a Saw it step', () => {
     expect(rate).toContain('Record<string, boolean>');
     expect(rate).not.toContain('seenId');
     expect(rate).toContain('scrollTo({ y: 0, animated: false })');
-    expect(rate).toContain("announceForAccessibility('Rate it')");
+    expect(rate).not.toContain('label="Saw it"');
+    expect(rate).toMatch(/<RatingButtons\s[^>]*initial=/);
     expect(rate).toContain("announceForAccessibility('Saved, next set')");
     expect(rate).toContain('text: `${index + 1} of ${data.sets.length}`');
   });
@@ -37,8 +38,21 @@ describe('wrap and rate design sweep round 5 source guards', () => {
     expect(wrap.match(/\.scrollTo\(\{ y: (ratedListY\b|seenListY\.current)/g)).toHaveLength(2);
   });
 
-  it('crew poster says pick, and the card poster keeps both the rating glyph and the badge', () => {
-    expect(crewPoster).toContain('shared pick');
+  it('crew wrap opens on the tab param, shares only with a loved set and cards only members with top sets', () => {
+    expect(wrap).toContain("useState<'me' | 'crew'>(tabParam === 'crew' ? 'crew' : 'me')");
+    expect(wrap).toContain('canShare = hasData && wrap.setsSeenTogether.length > 0;');
+    expect(wrap.match(/\{canShare \? \(/g)).toHaveLength(2);
+    expect(wrap.match(/showMoney=\{posterMoney\}/g)).toHaveLength(2);
+    expect(wrap).toContain('posterMoney = showMoney && hasMoney;');
+    expect(wrap).toContain('m.topSets.length > 0');
+    expect(crewPoster).toContain('seenTogether.length > 0 ? (');
+    expect(crewPoster).not.toContain('CREW_POSTER_NO_SEEN');
+  });
+
+  it('crew poster says loved, not pick, and the card poster keeps both the rating glyph and the badge', () => {
+    expect(crewPoster).toContain('bothLovedLabel(topOverlap.shared)');
+    expect(read('../shared/src/utils/crewWrapPoster.ts')).toContain('you both loved');
+    expect(crewPoster).not.toContain('shared pick');
     expect(crewPoster).not.toMatch(/favorite/i);
     expect(cardPoster).toContain('{row.rating ? <Ionicons');
     expect(cardPoster).toContain('{row.badge ? <Text');

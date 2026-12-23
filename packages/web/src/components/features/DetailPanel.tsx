@@ -238,9 +238,10 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
     navigate({ to: '/map', search: { focusStage: set.stageId } });
   }, [onClose, navigate, set.stageId]);
 
+  // The server refuses ratings once the festival is archived.
   // The labelled scale says what to tap, so the 'Tap to rate' caption would only repeat the heading.
   const ratingBlock =
-    currentProfile && currentFestival && hasSetStarted(set, currentFestival, festivalDays) ? (
+    currentProfile && currentFestival && !readOnly && hasSetStarted(set, currentFestival, festivalDays) ? (
       <div className="mx-0 text-center">
         <SectionLabel as="h2">Rate this set</SectionLabel>
         <RatingButtons setId={set.id} festivalId={currentFestival.id} showCaption={false} />
@@ -327,7 +328,8 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
             }}
           >
             <div>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="mb-3">
+              <div className="flex flex-wrap items-center gap-2">
               <div
                 className="relative inline-block self-start px-3 py-1 rounded-full type-micro !text-[length:var(--font-size-12)] overflow-hidden"
                 // Opaque ground under the tint: the panel is translucent glass, so the text is solved
@@ -343,6 +345,16 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 <span className="relative">{stageName}</span>
               </div>
               {statusChip && <LiveBadge status={statusChip.status} label={statusChip.label} />}
+              <div className="text-base text-text-secondary tabular-nums" data-testid="set-when">
+                {formatSetWhen(set, festivalDays, null)}
+              </div>
+              </div>
+              {move && (
+                <div data-testid="set-moved" className="type-caption text-text-secondary">
+                  <span aria-hidden="true">{move.line}</span>
+                  <span className="sr-only">{move.a11y}</span>
+                </div>
+              )}
               </div>
 
               <DetailArtistHeader
@@ -355,19 +367,10 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 separator={b2bSeparator}
               />
               {spotifyAttribution && <SpotifyAttribution href={spotifyAttribution.href} />}
-
-              <div className="text-base text-text-secondary tabular-nums" data-testid="set-when">
-                {formatSetWhen(set, festivalDays, null)}
-              </div>
-              {move && (
-                <div data-testid="set-moved" className="type-caption text-text-secondary">
-                  <span aria-hidden="true">{move.line}</span>
-                  <span className="sr-only">{move.a11y}</span>
-                </div>
-              )}
               {/* The action for this moment comes first, then any clash on a pick. */}
               <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
-                {readOnly && (
+                {/* Only for something of the user's own that is locked; otherwise the Ended chip says enough. */}
+                {readOnly && ((canPick && myPick) || personal.value) && (
                   <p role="status" className="m-0 text-[length:var(--font-size-14)] text-text-muted">
                     {SET_SHEET_COPY.readOnlyNote}
                   </p>
@@ -381,7 +384,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                     onPriorityClick={handlePriorityClick}
                   />
                 )}
-                {currentProfile && (
+                {currentProfile && !readOnly && (
                   <ClashPrompt
                     currentSet={set}
                     conflicts={conflicts}
@@ -391,7 +394,6 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                     stages={stages}
                     getPriority={getMyPick}
                     onClear={handleClashClear}
-                    readOnly={readOnly}
                   />
                 )}
                 {!ended && ratingBlock}
@@ -407,20 +409,42 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                   {MAP_COPY.showStageOnMap}
                 </Button>
               )}
-              <AlsoPlaysSection set={set} />
-              <SetContextSection set={set} />
-              {user && currentFestival && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11 self-start mt-2"
-                  icon={<Flag className="w-4 h-4" aria-hidden="true" />}
-                  onClick={() => setReportOpen(true)}
-                >
-                  {MODERATION_COPY.reportSetAction}
-                </Button>
-              )}
             </div>
+
+            {/* With no player and the link already under the logo, the section would be empty. */}
+            {spotifyArtist && !(spotifyStatus === 'none' && spotifyAttribution?.href === spotifyArtist.url) && (
+              <>
+                <hr className="border-t border-border -mx-7" />
+                <DetailSpotifySection
+                  status={spotifyStatus}
+                  preview={spotifyPreview}
+                  spotifyUrl={spotifyArtist.url}
+                  logoHref={spotifyAttribution?.href}
+                  visible={spotifyVisible}
+                  onToggle={() => setSpotifyVisible((v) => !v)}
+                  artistName={spotifyArtist.name}
+                />
+              </>
+            )}
+
+            <hr className="border-t border-border -mx-7" />
+            <DetailCrewSection
+              title={whoTitle}
+              others={others}
+              crewNotes={crewNotes}
+              total={whoTotal}
+              canViewAs={viewAs.canView}
+              onViewAs={handleViewAs}
+            />
+
+            {currentProfile && (!readOnly || crew.value) && (
+              <DetailNotesSection
+                crewNote={crew.value}
+                onCrewChange={crew.setValue}
+                crewStatus={crew.status}
+                onRetryCrew={crew.retry}
+              />
+            )}
 
             {user && currentProfile ? (
               <DetailReminderNotePanel
@@ -435,22 +459,20 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 onRetryPersonal={personal.retry}
                 onExpand={() => setSnap(1)}
               />
-            ) : user ? (
+            ) : readOnly ? null : user ? (
               <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
                 <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
                   {GUEST_PROMPT_COPY.joinForNotes}
                 </p>
-                {!readOnly && (
-                  <Button
-                    variant="primary"
-                    type="button"
-                    isLoading={joining}
-                    loadingLabel={SET_SHEET_COPY.join.busy}
-                    onClick={handleJoin}
-                  >
-                    {SET_SHEET_COPY.join.cta}
-                  </Button>
-                )}
+                <Button
+                  variant="primary"
+                  type="button"
+                  isLoading={joining}
+                  loadingLabel={SET_SHEET_COPY.join.busy}
+                  onClick={handleJoin}
+                >
+                  {SET_SHEET_COPY.join.cta}
+                </Button>
               </div>
             ) : (
               <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
@@ -468,45 +490,25 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               </div>
             )}
 
-            {spotifyArtist && (
-              <>
-                <hr className="border-t border-border -mx-7" />
-                <DetailSpotifySection
-                  status={spotifyStatus}
-                  preview={spotifyPreview}
-                  spotifyUrl={spotifyArtist.url}
-                  visible={spotifyVisible}
-                  onToggle={() => setSpotifyVisible((v) => !v)}
-                  artistName={spotifyArtist.name}
-                />
-              </>
-            )}
-
-
-            <DetailArtistLinks artistLinks={artistLinks} isB2B={isB2B} genres={allGenres} hideLink={spotifyArtist} />
-
-            <hr className="border-t border-border -mx-7" />
-            <DetailCrewSection
-              title={whoTitle}
-              others={others}
-              crewNotes={crewNotes}
-              total={whoTotal}
-              canViewAs={viewAs.canView}
-              onViewAs={handleViewAs}
-            />
+            <div className="empty:hidden">
+              <AlsoPlaysSection set={set} />
+              <SetContextSection set={set} />
+            </div>
 
             <AlsoPickedSection set={set} />
 
-            {currentProfile && (
-              <>
-                <hr className="border-t border-border -mx-7" />
-                <DetailNotesSection
-                  crewNote={crew.value}
-                  onCrewChange={crew.setValue}
-                  crewStatus={crew.status}
-                  onRetryCrew={crew.retry}
-                />
-              </>
+            <DetailArtistLinks artistLinks={artistLinks} isB2B={isB2B} genres={allGenres} hideLink={spotifyArtist} />
+
+            {user && currentFestival && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-h-11 self-start mt-2"
+                icon={<Flag className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => setReportOpen(true)}
+              >
+                {MODERATION_COPY.reportSetAction}
+              </Button>
             )}
           </div>
           {currentFestival && (

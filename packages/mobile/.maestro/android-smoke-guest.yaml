@@ -34,7 +34,7 @@ env:
     id: "festival-card-${FESTIVAL_ID}"
 - extendedWaitUntil:
     visible:
-      text: "Timeline|Cards"
+      id: "schedule-screen"
     timeout: 150000
 - waitForAnimationToEnd:
     timeout: 6000

@@ -31,10 +31,20 @@ describe('control group headings', () => {
   });
 
   it('callers that already print the group name turn the heading off', () => {
-    expect(read('app/picks-image.tsx').match(/showHeading=\{false\}/g)).toHaveLength(5);
+    expect(read('app/picks-image.tsx').match(/showHeading=\{false\}/g)).toHaveLength(3);
     expect(read('components/CrewMyDays.tsx')).toContain('showHeading={false}');
-    expect(read('components/schedule/ScheduleControls.tsx')).toContain('showHeading={false}');
     expect(read('app/caught.tsx')).toContain('showHeading={false}');
+    expect(read('app/set/[setId].tsx')).toContain('showHeading={false}');
+  });
+
+  it('the Lineup Group by chips print their visible header-role heading', () => {
+    const controls = read('components/schedule/ScheduleControls.tsx');
+    expect(controls).toMatch(
+      /<Text\s+style=\{styles\.groupByLabel\}\s+accessibilityRole="header"\s+accessibilityLabel=\{COPY\.schedule\.groupBySets\}[^>]*>\s*\{COPY\.schedule\.groupBy\}\s*<\/Text>\s*<View style=\{styles\.groupByChips\} accessibilityRole="toolbar">/,
+    );
+    expect(read('components/schedule/styles.ts')).toMatch(
+      /groupByLabel: \{\s*\.\.\.typeStyle\('caption', 600\),\s*color: t\.colors\.text\.secondary,/,
+    );
   });
 
   it('picks-image retry uses the shared label', () => {

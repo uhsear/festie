@@ -9,11 +9,19 @@ describe('DP-35 set card spine (source-level guards)', () => {
   it('renders the time before the stage name and the artist name', () => {
     expect(at('styles.time,')).toBeGreaterThan(-1);
     expect(at('styles.time,')).toBeLessThan(at('styles.stageText,'));
-    expect(at('styles.stageText,')).toBeLessThan(at('<ArtistName'));
+    expect(at('styles.stageText,')).toBeLessThan(at('styles.artist,'));
   });
 
-  it('sets the time in a tabular title style', () => {
-    expect(card).toMatch(/time: \{\s*\.\.\.typeStyle\('title', undefined, \{ tabular: true \}\)/);
+  it('sets the time in a quiet tabular label and leaves the title style to the artist', () => {
+    expect(card).toMatch(/\n {2}time: \{\s*\.\.\.typeStyle\('label', 600, \{ tabular: true \}\),\s*color: t\.colors\.text\.secondary/);
+    expect(card).toMatch(/\n {2}artist: \{\s*\.\.\.typeStyle\('title'\)/);
+    expect(card.match(/typeStyle\('title'/g)).toHaveLength(1);
+  });
+
+  it('stretches the time row and the name, so a stale text measure cannot cut them', () => {
+    expect(card).toMatch(/timeRow: \{\s*alignSelf: 'stretch'/);
+    expect(card).toMatch(/\n {2}artist: \{[^}]*alignSelf: 'stretch'/);
+    expect(card).toContain("{timeLabel + '\\u00A0'}");
   });
 
   it('colours the rail from the stage and keeps the stage name in primary text', () => {
@@ -25,7 +33,22 @@ describe('DP-35 set card spine (source-level guards)', () => {
 
   it('shows one pick control that expands the trio on tap and collapses after a pick', () => {
     expect(card).toContain('<PickControl');
-    expect(card).toContain('accessibilityState={{ expanded: false, disabled: readOnly }}');
+    expect(card).toContain('accessibilityState={{ expanded: false }}');
     expect(card).toContain('setExpanded(false)');
+    expect(card).toContain('`Pick ${artistName}`');
+  });
+
+  it('shows nothing when read-only without a pick, and a plain label with one', () => {
+    expect(card).toContain('if (readOnly && !chosen) return null;');
+    expect(card).toMatch(/if \(readOnly\) \{\s*return \(\s*<View style=\{pillStyle\} accessible accessibilityRole="text"/);
+    expect(card).toContain('const showPick = !readOnly || !!myPick;');
+    expect(card).toContain('{showPick || canListen || hasFriends ? (');
+  });
+
+  it('keeps the crew at the right edge and Listen straight after the pick', () => {
+    expect(card).not.toContain("justifyContent: 'space-between'");
+    expect(card).toMatch(/crewCluster: \{[^}]*marginLeft: 'auto'/);
+    expect(at('<PickControl artistName')).toBeLessThan(at('styles.listenButton'));
+    expect(at('styles.listenButton')).toBeLessThan(at('<CrewCluster'));
   });
 });

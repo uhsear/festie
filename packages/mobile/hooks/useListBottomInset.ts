@@ -9,10 +9,11 @@
  * reports that gap (typically ~34px in portrait; 0 on older Touch-ID devices
  * and most Android button-nav phones).
  *
- * The TAB screens (Timeline / Picks / Crew / Account) are mostly covered here:
- * the tab bar in `app/(tabs)/_layout.tsx` already grows its height by the inset
- * and is opaque, so list content scrolls UP TO the tab bar, not under the
- * indicator. The real exposure is every NON-tab scroll surface — the stack /
+ * TAB screens differ. On iOS the native tab bar floats over the screen, and
+ * inside a tab `insets.bottom` already covers the bar AND the home indicator
+ * (49 + 34pt), so never add the bar height again. Lineup and Crew end their
+ * scroll body at the bar with `useTabBarInset`. Android lays the screen out
+ * above its bar. The real exposure is every NON-tab scroll surface — the stack /
  * modal routes (crew-plan, crew-compare, festival-mode, compass, map, wrap,
  * plan-share, set detail, the auth screens) plus any list whose own bottom
  * padding was hand-typed without the inset. On those, a fixed `paddingBottom`
@@ -30,8 +31,8 @@
  *     last item bottom edge ≥ 16px above the home indicator.
  *
  * Pass `base` to pick the visible cushion above the indicator (defaults to
- * spacing[6] = 24px, the comfortable end of the 16–24px range). Tab screens,
- * whose tab bar already eats the inset, pass `includeSafeArea: false` to keep
+ * spacing[6] = 24px, the comfortable end of the 16–24px range). Tab screens
+ * whose body already ends at the tab bar pass `includeSafeArea: false` to keep
  * just the visible cushion and avoid double-padding.
  *
  * ── Usage ─────────────────────────────────────────────────────────────────
@@ -39,7 +40,8 @@
  *   const bottomPad = useListBottomInset();
  *   <FlatList contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]} … />
  *
- *   // Tab screen: tab bar already absorbs the inset — keep only the cushion.
+ *   // Tab screen: end the body at the tab bar, then keep only the cushion.
+ *   const tabBarInset = useTabBarInset(); // marginBottom of the scroll body
  *   const bottomPad = useListBottomInset({ includeSafeArea: false });
  *
  * Returning a single number (not a style object) keeps the call site free to
@@ -73,6 +75,7 @@
  * verifiable contract: any list using `useListBottomInset()` is provably
  * inset-correct on notched iPhones by construction.
  */
+import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing } from '@festie/shared/tokens';
 
@@ -100,4 +103,14 @@ export function useListBottomInset(options: UseListBottomInsetOptions = {}): num
   const { base = spacing[6], includeSafeArea = true } = options;
   const insets = useSafeAreaInsets();
   return includeSafeArea ? base + insets.bottom : base;
+}
+
+/**
+ * The space the tab bar takes at the bottom of a tab screen. On iOS the bar
+ * floats over the screen and the inset inside a tab already includes it.
+ * Android lays the screen out above the bar, so there it is 0.
+ */
+export function useTabBarInset(): number {
+  const insets = useSafeAreaInsets();
+  return Platform.OS === 'ios' ? insets.bottom : 0;
 }

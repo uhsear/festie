@@ -25,7 +25,20 @@ describe('design sweep r4 picks screens', () => {
   });
 
   it('hides Calendar and Save image with no picks, as web does (R4-54, R5-26)', () => {
-    expect(read('components/picks/PicksCalendarButton.tsx')).toContain('if (noPicks) return null;');
-    expect(read('components/picks/PicksHeader.tsx')).toContain('{noPicks ? null : (');
+    // Both live in the share menu, which the title bar leaves out with no picks.
+    expect(read('app/(tabs)/picks.tsx')).toMatch(/currentFestival && !noPicks \? \(\s+<PicksShareMenu/);
+    expect(read('app/(tabs)/picks.tsx').match(/<PicksShareMenu/g)).toHaveLength(1);
+  });
+
+  it('hides the share icon with no picks and offers the scanner in the empty state', () => {
+    expect(read('app/(tabs)/picks.tsx')).toMatch(/right=\{\s+currentFestival && !noPicks \?[\s\S]{0,300}\) : undefined/);
+    expect(read('components/picks/PicksHeader.tsx')).not.toContain('PicksShareMenu');
+    expect(read('app/(tabs)/picks.tsx')).toContain("router.push({ pathname: '/plan-share', params: { tab: 'scan' } })");
+  });
+
+  it('sends an ended festival with no picks to the Crew Wrap, not to picking', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src).toContain("params: { festival: wrapFestivalId, tab: 'crew' }");
+    expect(src).toContain('stats.total === 0 && readOnly');
   });
 });

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet } from '@festie/shared/types';
 import {
   artistDisplayName,
+  fmtMeetingWhen,
   fmtStartsIn,
   fmtTimeLeft,
   fmtZonedClock,
@@ -100,6 +101,8 @@ interface HeroProps {
   walk?: StageWalk | null;
   /** Which crewmates picked a set; null or absent hides the line. */
   getCrewLine?: (setId: string) => string | null;
+  /** The crew card then holds the filled button, so the Wrap one is outlined. */
+  moneyOwed?: boolean;
 }
 
 export function NowHero({
@@ -115,6 +118,7 @@ export function NowHero({
   onWrap,
   walk,
   getCrewLine,
+  moneyOwed = false,
 }: HeroProps) {
   const t = useTokens();
   const s = useStyles();
@@ -200,7 +204,7 @@ export function NowHero({
         icon={CONCEPT_IONICON.wrap}
         title="That's a wrap"
         body="The festival is over."
-        action={onWrap ? <Button label={COPY.wrap.open} onPress={onWrap} /> : undefined}
+        action={onWrap ? <Button label={COPY.wrap.open} variant={moneyOwed ? 'secondary' : 'primary'} onPress={onWrap} /> : undefined}
       />
     );
   } else if (!lineupMode && todayCount === 0) {
@@ -426,7 +430,7 @@ export function MeetNow({
   const s = useStyles();
   let when: string | null = null;
   if (meet?.atMs) {
-    when = `${fmtZonedClock(meet.atMs, timeZone)} · ${meet.atMs > nowMs ? fmtStartsIn(meet.atMs, nowMs, timeZone) : 'now'}`;
+    when = fmtMeetingWhen(meet.atMs, nowMs, timeZone);
   } else if (meet?.timeText) {
     when = meet.timeText;
   }
@@ -506,19 +510,20 @@ export function CrewWrapUp({
   crewName,
   balance,
   balanceFailed = false,
+  moneyOwed,
   onSettle,
-  onReform,
+  onCrewWrap,
 }: {
   crewName: string;
   /** Null until this crew's balances have loaded. */
   balance: number | null;
   balanceFailed?: boolean;
+  moneyOwed: boolean;
   onSettle: () => void;
-  onReform: () => void;
+  onCrewWrap: () => void;
 }) {
   const t = useTokens();
   const s = useStyles();
-  const unsettled = balance !== null && Math.abs(balance) > 0.01;
   return (
     <View style={[s.card, s.section]}>
       <View style={s.quietRow}>
@@ -530,8 +535,8 @@ export function CrewWrapUp({
           <Text style={s.secondary}>{wrapUpBalanceLine(balance, balanceFailed)}</Text>
         </View>
       </View>
-      <Button label={unsettled ? 'Settle up' : 'See expenses'} variant={unsettled ? 'primary' : 'secondary'} onPress={onSettle} />
-      <Button label="Manage crew" variant="secondary" onPress={onReform} />
+      {moneyOwed ? <Button label="Settle up" onPress={onSettle} /> : null}
+      <Button label={COPY.wrap.openCrew} variant="secondary" onPress={onCrewWrap} />
     </View>
   );
 }

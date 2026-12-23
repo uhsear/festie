@@ -336,6 +336,17 @@ export function memberSummary(names: string[]): string {
   return extra > 0 ? `${names.slice(0, 2).join(', ')} +${extra}` : names.join(', ');
 }
 
+/** Title of the after-festival card, which lists the sets most of the crew picked. */
+export const CREW_TOP_PICKS_TITLE = "Your crew's top picks";
+
+/**
+ * Pickers of one set, with no "of N": a mix entry's total leaves out whoever said no
+ * for that day, so it never matches the member count shown above it.
+ */
+export function crewPickCountLabel(count: number, kind: 'picked' | 'want'): string {
+  return `${count} of you ${kind === 'picked' ? 'picked it' : 'want this'}`;
+}
+
 export interface CrewMixEntry {
   set: FestivalSet;
   count: number;

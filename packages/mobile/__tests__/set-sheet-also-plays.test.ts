@@ -16,9 +16,23 @@ describe('set sheet (source-level guards)', () => {
   });
 
   it('labels artist links and groups them per artist for B2B sets', () => {
-    expect(sheet).toContain('platformLabel(key)');
+    expect(sheet).toContain('artistLinkEntries(entry.links)');
+    expect(sheet).toContain('label={link.label}');
     expect(sheet).not.toContain('{key}</Text>');
+    expect(sheet).not.toContain('label={link.key}');
     expect(sheet).toContain('isB2B ?');
+  });
+
+  // A long name was repeated in the button, and the row broke it letter by letter.
+  it('leaves the row to the name: a short button text, and a name that wraps as a whole', () => {
+    expect(sheet).toMatch(/style=\{styles\.viewAsText\}[^>]*>\s*\{VIEW_AS_LABEL\}/);
+    expect(sheet).toContain('accessibilityLabel={viewAsButtonLabel(o.name)}');
+    expect(read('components/set-detail/styles.ts')).not.toMatch(/ {2}crewName: \{[^}]*flex: 1,/);
+  });
+
+  it('offers no empty crew note and no clash to settle on an archived festival', () => {
+    expect(sheet).toContain('set && !readOnly ? clashingSets(');
+    expect(sheet).toContain('{currentProfile && (!readOnly || crew.value) ? (');
   });
 
   it('keeps the View as button outside the accessible info group', () => {
@@ -32,6 +46,14 @@ describe('set sheet (source-level guards)', () => {
 });
 
 describe('AlsoPlaysSection (source-level guards)', () => {
+  // The arrows must line up: "In your picks" sat after the arrow and pushed it out of its column.
+  it('keeps the arrow last in the row link and says in words that a time is picked', () => {
+    const picked = also.indexOf('{COPY.alsoPlays.picked}\n');
+    expect(picked).toBeGreaterThan(0);
+    expect(also.indexOf('name="chevron-forward"')).toBeGreaterThan(picked);
+    expect(also).toContain("${slotPicked ? `, ${COPY.alsoPlays.picked}` : ''}. Open this set.");
+  });
+
   it('uses the shared hook, copy and typeStyle without one-line clipping', () => {
     expect(also).toContain('useAlsoPlays(');
     expect(also).toContain('COPY.alsoPlays');
@@ -57,10 +79,52 @@ describe('set sheet order and same-time cap (DP-36)', () => {
     }
   });
 
+  it('orders the sheet: listen, who is going, note, other sets, links, report', () => {
+    const marks = [
+      'styles.stageActions',
+      'styles.spotifySection',
+      '{whoTitle}',
+      'Crew note (your crew sees this)',
+      'styles.panelButton',
+      '<AlsoPlaysSection',
+      '<SetContextSection',
+      '<AlsoPickedSection',
+      'styles.chipRow',
+      'styles.linkRow',
+      'MODERATION_COPY.reportSetAction',
+    ];
+    const at = marks.map((mark) => sheet.indexOf(mark));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it('opens the set from the whole row, with no name press inside it', () => {
+    for (const rel of ['components/SetContextSection.tsx', 'components/AlsoPickedSection.tsx']) {
+      const src = read(rel);
+      expect(src).not.toContain('<ArtistName');
+      expect(src).toContain('artistDisplayName(');
+      expect(src).toContain('{...artistOpenActions(');
+      expect(src).toContain('name="chevron-forward"');
+    }
+    expect(also).toContain('name="chevron-forward"');
+  });
+
+  it('says Before and After to a screen reader too', () => {
+    expect(read('components/SetContextSection.tsx')).toContain('openA11y(artist, stage, e.time, lead)');
+  });
+
+  it('offers no dead pick or compass control on a read-only festival', () => {
+    expect(sheet).toContain('canPick && (!readOnly || myPick)');
+    expect(sheet).toContain('myPick && !readOnly ?');
+    expect(sheet).toMatch(/\{readOnly \? null : \(\s*<Button[^>]*icon="compass-outline"/);
+  });
+
   it('caps the same-time list at three rows with a See all row', () => {
     const ctx = read('components/SetContextSection.tsx');
     expect(ctx).toContain('OVERLAP_PREVIEW_LIMIT = 3');
     expect(ctx).toContain('overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)');
     expect(ctx).toContain('COPY.setContext.overlapSeeAll(');
+    // "See all" never stands in for a single hidden row.
+    expect(ctx).toContain('overlaps.length <= OVERLAP_PREVIEW_LIMIT + 1');
   });
 });

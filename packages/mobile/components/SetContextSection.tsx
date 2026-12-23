@@ -12,9 +12,9 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTo
 import { priorityColor } from '../lib/priorityColor';
 import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from './AppPressable';
-import { ArtistNameRuns, artistOpenActions } from './ArtistName';
+import { artistOpenActions } from './ArtistName';
 
-/** Rows shown under "Playing at the same time" before "See all"; keeps a B2B set from pushing the sheet's controls down. */
+/** Rows shown under "Playing at the same time" before "See all"; keeps a B2B set from pushing the sections below far down the sheet. */
 const OVERLAP_PREVIEW_LIMIT = 3;
 
 /** "Also on <stage>" neighbours and "Playing at the same time". Each part hides when empty. */
@@ -30,6 +30,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
 
   const stageName = (s: FestivalSet) => stages.find((st) => st.id === s.stageId)?.name ?? s.stageName ?? '';
 
+  const showAll = showAllOverlaps || overlaps.length <= OVERLAP_PREVIEW_LIMIT + 1;
   const row = (e: SetContextEntry, lead?: string) => {
     const artist = artistDisplayName(e.set, separator);
     const stage = stageName(e.set);
@@ -40,13 +41,13 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
         style={styles.row}
         onPress={() => router.replace(`/set/${e.set.id}`)}
         accessibilityRole="button"
-        accessibilityLabel={`${COPY.setContext.openA11y(artist, stage, e.time)}${pick ? ` ${PRIORITY_LABELS[pick]}.` : ''}`}
+        accessibilityLabel={`${COPY.setContext.openA11y(artist, stage, e.time, lead)}${pick ? ` ${PRIORITY_LABELS[pick]}.` : ''}`}
         {...artistOpenActions(e.set, separator)}
       >
         <View style={styles.rowText}>
           <Text style={styles.artist} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {lead ? <Text style={styles.lead}>{`${lead}: `}</Text> : null}
-            <ArtistNameRuns set={e.set} separator={separator} />
+            {artist}
           </Text>
           <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {lead ? e.time : `${stage} · ${e.time}`}
@@ -60,6 +61,13 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
             </Text>
           </View>
         ) : null}
+        <Ionicons
+          name="chevron-forward"
+          size={t.iconSize.sm}
+          color={t.colors.text.muted}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
       </AppPressable>
     );
   };
@@ -80,8 +88,8 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
           <Text style={styles.sectionLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {COPY.setContext.overlapHeading}
           </Text>
-          {(showAllOverlaps ? overlaps : overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)).map((e) => row(e))}
-          {!showAllOverlaps && overlaps.length > OVERLAP_PREVIEW_LIMIT ? (
+          {(showAll ? overlaps : overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)).map((e) => row(e))}
+          {!showAll ? (
             <AppPressable
               style={styles.row}
               onPress={() => setShowAllOverlaps(true)}
@@ -91,6 +99,13 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
               <Text style={styles.seeAll} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {COPY.setContext.overlapSeeAll(overlaps.length)}
               </Text>
+              <Ionicons
+                name="chevron-down"
+                size={t.iconSize.sm}
+                color={t.colors.text.muted}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
             </AppPressable>
           ) : null}
         </View>
@@ -101,13 +116,13 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
 
 const useStyles = makeStyles((t) => ({
   section: { gap: t.spacing[2] },
-  sectionLabel: { ...typeStyle('label'), color: t.colors.text.secondary },
+  sectionLabel: { ...typeStyle('label', 600), color: t.colors.text.primary },
   row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: t.spacing[2] },
   rowText: { flex: 1 },
-  artist: { ...typeStyle('body', 600), color: t.colors.text.primary },
+  artist: { ...typeStyle('body', 500), color: t.colors.text.primary },
   lead: { ...typeStyle('body'), color: t.colors.text.muted },
   meta: { ...typeStyle('caption', undefined, { tabular: true }), color: t.colors.text.muted },
   pickChip: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1] },
   pick: { ...typeStyle('caption') },
-  seeAll: { ...typeStyle('label'), color: t.colors.text.secondary },
+  seeAll: { ...typeStyle('label', 600), color: t.colors.text.primary },
 }));

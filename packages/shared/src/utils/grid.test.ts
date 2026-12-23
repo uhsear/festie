@@ -21,8 +21,6 @@ describe('grid time labels', () => {
     const grid = await gridIn('en-US');
     expect(grid.fmtHour(21 * 60)).toBe('9pm');
     expect(grid.fmtShort('21:30')).toBe('9:30pm');
-    expect(grid.fmtAxisHour(21 * 60)).toBe('9p');
-    expect(grid.fmtAxisHour(9 * 60 + 30)).toBe('9:30a');
   });
 
   it.each(['en-GB', 'de-DE'])('use plain 24-hour times in %s', async (locale) => {
@@ -30,12 +28,10 @@ describe('grid time labels', () => {
     expect(grid.fmtHour(21 * 60)).toBe('21:00');
     expect(grid.fmtShort('21:30')).toBe('21:30');
     expect(grid.fmtShort('9:05')).toBe('09:05');
-    expect(grid.fmtAxisHour(21 * 60)).toBe('21:00');
-    expect(grid.fmtAxisHour(9 * 60 + 30)).toBe('09:30');
   });
 
   it('wraps a festival-day minute past midnight in both cycles', async () => {
-    expect((await gridIn('en-US')).fmtAxisHour(25 * 60)).toBe('1a');
-    expect((await gridIn('en-GB')).fmtAxisHour(25 * 60)).toBe('01:00');
+    expect((await gridIn('en-US')).fmtHour(25 * 60)).toBe('1am');
+    expect((await gridIn('en-GB')).fmtHour(25 * 60)).toBe('01:00');
   });
 });

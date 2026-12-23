@@ -24,8 +24,9 @@ describe('Schedule tab audit fixes', () => {
     expect(src).toMatch(/\} else \{\s*revealControls\(\);\s*setShowSearch\(true\);/);
     expect(src).toMatch(/if \(!filtersOpen\) revealControls\(\);/);
   });
-  it('only snaps the timeline page when the controls fit the viewport', () => {
-    expect(index()).toMatch(/timelineControlsH <= timelineViewportH/);
+  it('never snaps the timeline page, so the end of the day is always reachable', () => {
+    expect(index()).not.toMatch(/snapToOffsets|snapToEnd/);
+    expect(index()).toContain('paddingBottom: listBottomPad');
   });
   it('scrolls the selected day chip into view', () => {
     const src = read('../components/ScheduleDayChips.tsx');
@@ -44,8 +45,9 @@ describe('Schedule tab audit fixes', () => {
     expect(index()).toMatch(/earlierSets\.length > 0 && !earlierForced/);
     expect(index()).not.toMatch(/earlierSets\.length > 0 && !showEarlier/);
   });
-  it('remounts the timeline per day so every column starts at the top', () => {
+  it('remounts the timeline per day so the carousel and the strip start at the first stage', () => {
     expect(index()).toMatch(/<TimelineView\s+key=\{selectedDay\}/);
+    expect(read('../components/TimelineView.tsx')).toMatch(/useLayoutEffect\(\(\) => \{\s*setActivePage\(0\);/);
   });
   it('clamps the timeline active page when a stage filter shrinks the carousel', () => {
     expect(read('../components/TimelineView.tsx')).toMatch(

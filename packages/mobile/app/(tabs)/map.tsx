@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { View, Text, Platform } from 'react-native';
+import { View, Text } from 'react-native';
 import AppPressable from '../../components/AppPressable';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION } from '@festie/shared/constants';
 import { extractSiteplan, festivalLoadState, hasOfflineBasemap, isPeerStale, mapCrewHintCopy } from '@festie/shared/utils';
@@ -11,6 +10,7 @@ import { useFestivalReadOnly, useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useNow } from '../../hooks/useNow';
+import { useTabBarInset } from '../../hooks/useListBottomInset';
 import { SCHEDULE_HREF, meetingPointPrefillHref } from '../../lib/dayOfRoutes';
 import OfflineMap from '../../components/OfflineMap';
 import SosControl from '../../components/SosControl';
@@ -53,7 +53,7 @@ function hasCoords(mp: CrewMeetingPoint): boolean {
 function MapScreen() {
   const t = useTokens();
   const styles = useStyles();
-  const insets = useSafeAreaInsets();
+  const tabBarInset = useTabBarInset();
   const { focusStage } = useLocalSearchParams<{ focusStage?: string }>();
 
   const user = useAuthStore((s) => s.user);
@@ -137,7 +137,7 @@ function MapScreen() {
     const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
     return (
       <View testID="map-screen" style={styles.screen}>
-        <ScreenHeader title="Map" icon="map-outline" right={compassButton} />
+        <ScreenHeader title="Map" right={compassButton} />
         {loadState === 'error' ? (
           <LoadErrorState
             title={COPY.festivalLoad.errorTitle}
@@ -163,7 +163,6 @@ function MapScreen() {
       <ScreenHeader
         title="Map"
         subtitle={mapFestival.name}
-        icon="map-outline"
         right={
           <>
             <MapDownloadButton festivalId={mapFestival.id} />
@@ -206,8 +205,7 @@ function MapScreen() {
       {/* The one SOS control: hold to send, or double-tap with a screen reader. */}
       <SosControl
         crewId={crewLayers ? activeCrew?.id : null}
-        // Inside a tab, insets.bottom already includes the native iOS tab bar.
-        bottomInset={Platform.OS === 'ios' ? insets.bottom : 0}
+        bottomInset={tabBarInset}
       />
     </View>
   );

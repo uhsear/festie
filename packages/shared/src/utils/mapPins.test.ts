@@ -8,13 +8,12 @@ import {
   extractAmenityPins,
   pinsCentroid,
   pickFestivalCamera,
-  amenitiesVisibleAt,
-  AMENITY_MIN_ZOOM,
   type MapPin,
   amenityGlyph,
   shadeForDaylight,
 } from './mapPins';
-import type { CrewMeetingPoint, Stage, Festival, FestivalMapConfig } from '../types/domain';
+import { amenitiesToDraw } from './mapPlace';
+import type { AmenityType, CrewMeetingPoint, Stage, Festival, FestivalMapConfig } from '../types/domain';
 
 function mp(overrides: Partial<CrewMeetingPoint>): CrewMeetingPoint {
   return {
@@ -262,7 +261,7 @@ describe('pickFestivalCamera', () => {
   });
 });
 
-describe('EDC-shaped camera fit and amenity zoom gate', () => {
+describe('EDC-shaped camera fit and opening amenities', () => {
   // Stage pins spanning an EDC-sized site (~1.4 km wide), no mapConfig.
   const edcPins: MapPin[] = [
     { id: 'kinetic', kind: 'stage', label: 'Kinetic Field', latitude: 28.3395, longitude: -81.4535 },
@@ -278,18 +277,22 @@ describe('EDC-shaped camera fit and amenity zoom gate', () => {
     ]);
   });
 
-  it('keeps amenities visible at the zoom the fit lands on for a narrow phone', () => {
-    const [[west], [east]] = pickFestivalCamera(festival({}), edcPins).bounds!;
-    const usablePx = 360 - 56 * 2; // web fit padding on each side
-    const fitZoom = Math.log2((usablePx * 360) / ((east - west) * 256));
-    expect(fitZoom).toBeGreaterThan(AMENITY_MIN_ZOOM);
-    expect(amenitiesVisibleAt(Math.min(fitZoom, 17))).toBe(true);
-  });
-
-  it('hides amenities below the threshold and shows them at or above it', () => {
-    expect(amenitiesVisibleAt(AMENITY_MIN_ZOOM - 0.01)).toBe(false);
-    expect(amenitiesVisibleAt(AMENITY_MIN_ZOOM)).toBe(true);
-    expect(amenitiesVisibleAt(Number.NaN)).toBe(true);
+  it('opens on first aid only, and one chosen type never hides it', () => {
+    const feature = (id: string, amenityType: AmenityType) => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [-81.447, 28.343] as [number, number] },
+      properties: { id, amenityType, label: id },
+    });
+    const pins = extractAmenityPins({
+      version: 1,
+      amenities: {
+        type: 'FeatureCollection',
+        features: [feature('aid', 'medical'), feature('wc', 'toilet'), feature('tap', 'water'), feature('aid2', 'medical')],
+      },
+    });
+    const drawn = (chosen: AmenityType | null) => amenitiesToDraw(pins, { chosen, all: false }).map((p) => p.id);
+    expect(drawn(null)).toEqual(['aid', 'aid2']);
+    expect(drawn('water')).toEqual(['aid', 'tap', 'aid2']);
   });
 });
 

@@ -8,7 +8,7 @@ describe('crew-plan hub source guards', () => {
   it.each([
     'useCrewHub(',
     'useFestivalCrew(',
-    'How the crew did',
+    'CREW_TOP_PICKS_TITLE',
     'Crew mix',
     'Where everyone is',
     'Open polls',
@@ -17,7 +17,7 @@ describe('crew-plan hub source guards', () => {
   ])('contains %s', (needle) => {
     expect(src).toContain(needle);
   });
-  it.each(['variant="ghost"', 'buildSlots('])('does not contain %s', (needle) => {
+  it.each(['variant="ghost"', 'buildSlots(', 'trophy'])('does not contain %s', (needle) => {
     expect(src).not.toContain(needle);
   });
 });

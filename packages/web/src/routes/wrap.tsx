@@ -1,13 +1,20 @@
 import { useMemo, useRef, useState, useCallback, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
 import { useFestivalStore, useAuthStore, useCrewStore, useUIStore } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
+import { useFestivalArchivedById } from '@festie/shared/hooks';
 import type { CrewWrapResponse, WrapResponse } from '@festie/shared/types';
 import {
   buildWrapCards,
   crewAwardRows,
+  crewWrapCaption,
+  bothLovedLabel,
+  CREW_SHARE_LOCKED,
+  LOVED_SECTION_LABEL,
+  lovedTogetherLabel,
+  othersWithoutTopSetsLabel,
   festivalLoadState,
   formatAmount,
   isWrapUnlocked,
@@ -15,7 +22,6 @@ import {
   artistOf,
   selectSetsToRate,
   sortRatingsForWrap,
-  personalWrapHero,
   WRAP_TAB_LABELS,
   wrapByline,
 } from '@festie/shared/utils';
@@ -28,7 +34,6 @@ import WrapSkeleton from '../components/ui/skeletons/WrapSkeleton';
 import Button, { buttonClasses } from '../components/ui/Button';
 import Switch from '../components/ui/Switch';
 import CrewWrapPoster from '../components/features/CrewWrapPoster';
-import CrewPhotosCard from '../components/crew/CrewPhotosCard';
 import { useToast } from '../lib/toastContext';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
 import { sharePoster, wrapShareLink } from '../lib/sharePoster';
@@ -38,7 +43,7 @@ import WrapCarousel from '../components/wrap/WrapCarousel';
 import SegmentedTablist from '../components/ui/SegmentedTablist';
 import { RATING_META } from '../lib/ratingIcon';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { Sparkles, Trophy, Share2, Users } from 'lucide-react';
+import { Sparkles, Trophy, Share2, Users, Images } from 'lucide-react';
 import { CONCEPT_ICON } from '../lib/conceptIcons';
 import { ArtistNameButton } from '../components/features/ArtistName';
 
@@ -65,11 +70,9 @@ function WrapPageInner() {
   const search = useSearch({ from: '/wrap' });
   const user = useAuthStore((s) => s.user);
   const activeCrew = useCrewStore((s) => s.activeCrew);
-  const selectCrew = useCrewStore((s) => s.selectCrew);
   const showHandle = useUIStore((s) => s.wrapShowHandle);
   const setShowHandle = useUIStore((s) => s.setWrapShowHandle);
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const { toast, toastError } = useToast();
   const [sharing, setSharing] = useState(false);
   const [tab, setTab] = useState<'me' | 'crew'>('me');
@@ -77,6 +80,7 @@ function WrapPageInner() {
   const ratedHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const festivalId = useRouteFestivalId(search.festival);
+  const archived = useFestivalArchivedById(festivalId);
   const loadState = useFestivalStore((s) => festivalLoadState(s));
   const slug = useFestivalStore((s) => s.festivals.find((f) => f.id === festivalId)?.slug);
   // The active crew belongs to one festival; only send it for that festival's wrap.
@@ -190,7 +194,6 @@ function WrapPageInner() {
 
   const festivalName = data.festival.name;
 
-  const hero = personalWrapHero(data);
   const byline = wrapByline(data.festival, user.username ?? null, showHandle);
 
   // The tab bar holds one position in the tree for both views, so a switch never remounts it and focus stays on the tab.
@@ -209,23 +212,34 @@ function WrapPageInner() {
           festivalName={festivalName}
           byline={wrapByline(data.festival, null, false)}
           photoAlbumUrl={sameAsActive ? (activeCrew?.photoAlbumUrl ?? null) : (crew?.photoAlbumUrl ?? null)}
-          onPhotosSaved={async () => {
-            await qc.invalidateQueries({ queryKey: ['wrap', festivalId] });
-            if (crew && sameAsActive) await selectCrew(crew.id);
-          }}
         />
       </div>
     );
   } else if (cards.length === 0) {
+    const icon = <WrapIcon className="w-16! h-16!" aria-hidden="true" />;
+    const hasCrewWrap = (data.crew?.memberCount ?? 0) >= 2;
     panel = (
       <div id="wrap-tab-panel" role="tabpanel" aria-labelledby={`wrap-tab-panel-tab-${tab}`} className="max-w-lg mx-auto pt-4">
         <Card padding="lg">
-          <EmptyState
-            icon={<WrapIcon className="w-16! h-16!" aria-hidden="true" />}
-            title={COPY.wrap.empty.title}
-            description={COPY.wrap.empty.description}
-            cta={{ label: 'Open the lineup', onClick: () => navigate({ to: '/' }) }}
-          />
+          {archived ? (
+            <EmptyState
+              icon={icon}
+              title={COPY.wrap.emptyEnded.title}
+              description={COPY.wrap.emptyEnded.description}
+              cta={hasCrewWrap ? { label: COPY.wrap.emptyEnded.cta, onClick: () => setTab('crew') } : undefined}
+            />
+          ) : (
+            <EmptyState
+              icon={icon}
+              title={COPY.wrap.empty.title}
+              description={COPY.wrap.empty.description}
+              cta={
+                archived === false
+                  ? { label: COPY.wrap.empty.cta, onClick: () => void navigate({ to: '/caught', search: { festival: festivalId } }) }
+                  : undefined
+              }
+            />
+          )}
         </Card>
       </div>
     );
@@ -269,8 +283,6 @@ function WrapPageInner() {
           What you caught
         </Link>
 
-        <WrapHero {...hero} />
-
         {/* Full list */}
         {allSorted.length > 0 && (
           <section>
@@ -307,8 +319,6 @@ function WrapPageInner() {
             )}
           </section>
         )}
-
-        <div className="text-center text-xs text-text-muted">festie.us</div>
       </div>
     );
   }
@@ -356,7 +366,6 @@ function CrewWrapTab({
   festivalName,
   byline,
   photoAlbumUrl,
-  onPhotosSaved,
 }: {
   crewId: string | null;
   crewName: string;
@@ -364,9 +373,9 @@ function CrewWrapTab({
   festivalName: string;
   byline: string | null;
   photoAlbumUrl: string | null;
-  onPhotosSaved: () => void | Promise<void>;
 }) {
   const navigate = useNavigate();
+  const archived = useFestivalArchivedById(festivalId);
   const { toast, toastError } = useToast();
   const posterRef = useRef<HTMLDivElement>(null);
   const slug = useFestivalStore((s) => s.festivals.find((f) => f.id === festivalId)?.slug);
@@ -444,53 +453,79 @@ function CrewWrapTab({
   const hasData =
     wrap.memberCount > 0 &&
     (wrap.topOverlap !== null || wrap.biggestSpender !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0 || awardRows.length > 0);
+  // The poster leads with the loved count, so there is nothing to share at zero.
+  const canShare = hasData && wrap.setsSeenTogether.length > 0;
+  const hasMoney = wrap.totalSplit > 0 || wrap.biggestSpender !== null;
+  const ranked = wrap.perMember.filter((m) => m.topSets.length > 0);
+  const others = othersWithoutTopSetsLabel(wrap.perMember.length - ranked.length);
 
   return (
     <div className="max-w-lg mx-auto flex flex-col gap-4 pt-4 pb-6">
       <header className="text-center space-y-1">
-        <div className="inline-flex items-center gap-2 text-accent-aqua text-xs uppercase tracking-[var(--letter-spacing-caps)]">
-          <Users className="w-4 h-4" aria-hidden="true" />
-          {COPY.wrap.crewName}
-        </div>
         <h2 className="text-xl font-display font-bold text-text-primary leading-tight">{crewName}</h2>
-        <p className="text-sm text-text-secondary">{festivalName}</p>
+        <p className="text-sm text-text-secondary">{crewWrapCaption(festivalName, wrap)}</p>
       </header>
 
       {hasData ? (
         <>
-          <WrapHero
-            value={wrap.setsSeenTogether.length}
-            label={`${wrap.setsSeenTogether.length === 1 ? 'set' : 'sets'} seen together`}
-            detail={[
-              `${wrap.memberCount} in the crew`,
-              wrap.totalSplit > 0
-                ? `${formatAmount(wrap.totalSplit, wrap.currency)} split`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          />
+          {wrap.setsSeenTogether.length > 0 && (
+            <WrapHero value={wrap.setsSeenTogether.length} label={lovedTogetherLabel(wrap.setsSeenTogether.length)} />
+          )}
+
+          {wrap.setsSeenTogether.length > 0 && (
+            <section>
+              <h2 ref={seenHeadingRef} className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3 scroll-mt-4">
+                <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
+                {LOVED_SECTION_LABEL}
+              </h2>
+              <ul id="wrap-seen-list" className="list-none m-0 rounded-lg bg-bg-card border border-border p-4 space-y-2">
+                {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
+                  <li key={s.setId} className="flex items-center gap-3">
+                    <span className="flex-1 min-w-0 text-sm text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2"><ArtistNameButton name={artistOf(s)} /></span>
+                    <span className="text-xs font-semibold text-accent-aqua">{lovedByLabel(s.count)}</span>
+                  </li>
+                ))}
+              </ul>
+              {wrap.setsSeenTogether.length > RATED_PREVIEW_ROWS && (
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  className="mt-3 min-h-[44px]"
+                  aria-expanded={showAllSets}
+                  aria-controls="wrap-seen-list"
+                  onClick={() => {
+                    if (showAllSets) seenHeadingRef.current?.scrollIntoView({ block: 'start' });
+                    setShowAllSets((v) => !v);
+                  }}
+                >
+                  {showAllSets ? 'Show fewer' : `Show all ${wrap.setsSeenTogether.length}`}
+                </Button>
+              )}
+            </section>
+          )}
 
           {/* Superlatives: only a result gets a card. A missing one is left out, not shown as a call to action. */}
-          <section className="flex flex-col gap-3">
-            {wrap.topOverlap && (
-              <Superlative
-                label="Most-overlapping taste"
-                value={`${wrap.topOverlap.aName} + ${wrap.topOverlap.bName}`}
-                sub={
-                  `${wrap.topOverlap.shared} shared pick${wrap.topOverlap.shared === 1 ? '' : 's'}` +
-                  (wrap.topOverlap.sharedSets.length ? ` · ${wrap.topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
-                }
-              />
-            )}
-            {wrap.biggestSpender && (
-              <Superlative
-                label="Biggest spender"
-                value={wrap.biggestSpender.name}
-                sub={`fronted ${formatAmount(wrap.biggestSpender.amount, wrap.currency)}`}
-              />
-            )}
-          </section>
+          {(wrap.topOverlap || wrap.biggestSpender) && (
+            <section className="flex flex-col gap-3">
+              {wrap.topOverlap && (
+                <Superlative
+                  label="Most-overlapping taste"
+                  value={`${wrap.topOverlap.aName} + ${wrap.topOverlap.bName}`}
+                  sub={
+                    bothLovedLabel(wrap.topOverlap.shared) +
+                    (wrap.topOverlap.sharedSets.length ? ` · ${wrap.topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
+                  }
+                />
+              )}
+              {wrap.biggestSpender && (
+                <Superlative
+                  label="Biggest spender"
+                  value={wrap.biggestSpender.name}
+                  sub={`paid ${formatAmount(wrap.biggestSpender.amount, wrap.currency)}`}
+                />
+              )}
+            </section>
+          )}
         </>
       ) : (
         // One empty card, instead of a hero of zeros and two cards that are not results. A crew of one is told to invite.
@@ -499,7 +534,7 @@ function CrewWrapTab({
             <EmptyState
               icon={<Users className="w-12 h-12" aria-hidden="true" />}
               title="Invite a crewmate to see your Crew Wrap"
-              description="The Crew Wrap compares your crew: sets you saw together, shared taste and who fronted the money."
+              description="The Crew Wrap compares your crew: sets you loved together, shared taste and what you spent."
               cta={{ label: 'Invite a crewmate', onClick: () => void navigate({ to: '/crew', search: { tab: 'members' } }) }}
             />
           ) : (
@@ -531,9 +566,9 @@ function CrewWrapTab({
             <span className="w-2 h-2 rounded-full bg-accent-amber" aria-hidden="true" />
             Crew awards
           </h2>
-          <ul className="list-none m-0 rounded-lg bg-bg-card border border-border p-4 space-y-2">
+          <ul className="list-none m-0 rounded-lg bg-bg-card border border-border p-4 space-y-3">
             {awardRows.map((row) => (
-              <li key={row.userId} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <li key={row.userId} className="flex flex-col gap-1 text-sm">
                 <span className="font-bold text-text-primary break-words [overflow-wrap:anywhere]">{row.name}</span>
                 <span className="text-text-secondary">{row.label}</span>
               </li>
@@ -542,99 +577,76 @@ function CrewWrapTab({
         </section>
       )}
 
-      <CrewPhotosCard crewId={crewId} currentUrl={photoAlbumUrl} onSaved={onPhotosSaved} />
-
-      {/* Sets seen together */}
-      {wrap.setsSeenTogether.length > 0 && (
-        <section>
-          <h2 ref={seenHeadingRef} className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3 scroll-mt-4">
-            <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
-            Sets you saw together
-          </h2>
-          <ul id="wrap-seen-list" className="list-none m-0 rounded-lg bg-bg-card border border-border p-4 space-y-2">
-            {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
-              <li key={s.setId} className="flex items-center gap-3">
-                <span className="flex-1 min-w-0 text-sm text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2"><ArtistNameButton name={artistOf(s)} /></span>
-                <span className="text-xs font-semibold text-accent-aqua">{lovedByLabel(s.count)}</span>
-              </li>
-            ))}
-          </ul>
-          {wrap.setsSeenTogether.length > RATED_PREVIEW_ROWS && (
-            <Button
-              variant="secondary"
-              fullWidth
-              className="mt-3 min-h-[44px]"
-              aria-expanded={showAllSets}
-              aria-controls="wrap-seen-list"
-              onClick={() => {
-                if (showAllSets) seenHeadingRef.current?.scrollIntoView({ block: 'start' });
-                setShowAllSets((v) => !v);
-              }}
-            >
-              {showAllSets ? 'Show fewer' : `Show all ${wrap.setsSeenTogether.length}`}
-            </Button>
-          )}
-        </section>
-      )}
-
       {/* Per-member top picks */}
-      {wrap.perMember.some((m) => m.topSets.length > 0) && (
+      {ranked.length > 0 && (
         <section>
           <h2 className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3">
             <span className="w-2 h-2 rounded-full bg-accent-coral" aria-hidden="true" />
-            Everyone's top picks
+            Everyone's top 3 sets
           </h2>
           <div className="space-y-3">
-            {wrap.perMember.map((m) => (
+            {ranked.map((m) => (
               <div key={m.userId} className="rounded-lg bg-bg-card border border-border p-4">
                 <div className="text-sm font-semibold text-text-primary mb-1 break-words [overflow-wrap:anywhere]">{m.name}</div>
-                {m.topSets.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {m.topSets.map((s) => (
-                      <span
-                        key={s.setId}
-                        className="text-xs px-2 py-1 rounded-full bg-bg-secondary border border-border text-text-secondary inline-flex min-w-0 max-w-full items-center gap-1 break-words [overflow-wrap:anywhere]"
-                      >
-                        {(() => {
-                          const Icon = RATING_META[s.rating]?.Icon ?? Trophy;
-                          return <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />;
-                        })()}
-                        <ArtistNameButton name={artistOf(s)} />
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-xs text-text-muted">No sets rated 4 or higher yet</div>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {m.topSets.map((s) => (
+                    <span
+                      key={s.setId}
+                      className="text-xs px-2 py-1 rounded-full bg-bg-secondary border border-border text-text-secondary inline-flex min-w-0 max-w-full items-center gap-1 break-words [overflow-wrap:anywhere]"
+                    >
+                      {(() => {
+                        const Icon = RATING_META[s.rating]?.Icon ?? Trophy;
+                        return <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />;
+                      })()}
+                      <ArtistNameButton name={artistOf(s)} />
+                      <span className="shrink-0">{RATING_META[s.rating]?.label ?? `${s.rating}/5`}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
+          {others && <p className="mt-3 text-xs text-text-muted">{others}</p>}
         </section>
       )}
 
-      {/* Poster preview + share — meaningful only with at least some crew data */}
-      {hasData && (
+      {photoAlbumUrl && (
+        <a
+          href={photoAlbumUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonClasses({ variant: 'secondary', fullWidth: true, className: 'min-h-[44px]' })}
+        >
+          <Images className="w-4 h-4" aria-hidden="true" />
+          Open the photo album
+        </a>
+      )}
+
+      {/* Poster preview + share — only once there is a loved set to put on it */}
+      {canShare ? (
         <section className="flex flex-col gap-3">
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-bg-card p-3">
-            <div className="min-w-0 flex-1 text-sm text-text-primary">
-              <p id="wrap-money-title">Show money on poster</p>
-              <p id="wrap-money-hint" className="text-xs text-text-secondary">
-                Off by default. When on, the poster shows the crew's total and who fronted the most.
-              </p>
+          {hasMoney && (
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-bg-card p-3">
+              <div className="min-w-0 flex-1 text-sm text-text-primary">
+                <p id="wrap-money-title">Show money on poster</p>
+                <p id="wrap-money-hint" className="text-xs text-text-secondary">
+                  {COPY.wrap.moneyHint}
+                </p>
+              </div>
+              <Switch checked={showMoney} onChange={setShowMoney} labelledBy="wrap-money-title" describedBy="wrap-money-hint" />
             </div>
-            <Switch checked={showMoney} onChange={setShowMoney} labelledBy="wrap-money-title" describedBy="wrap-money-hint" />
-          </div>
+          )}
           <PosterPreview ref={posterRef} caption>
-            <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney} byline={byline} />
+            <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney && hasMoney} byline={byline} />
           </PosterPreview>
           <Button variant="primary" fullWidth isLoading={sharing} onClick={handleShare} className="min-h-[44px]">
             <Share2 className="w-4 h-4" aria-hidden="true" />
             Share {COPY.wrap.crewName}
           </Button>
         </section>
-      )}
-
-      <div className="text-center text-xs text-text-muted">festie.us</div>
+      ) : hasData && archived === false ? (
+        <p className="text-center text-sm text-text-secondary">{CREW_SHARE_LOCKED}</p>
+      ) : null}
     </div>
   );
 }
