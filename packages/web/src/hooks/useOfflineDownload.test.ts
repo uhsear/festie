@@ -1,11 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
-import { useOfflineDownload } from './useOfflineDownload';
+import { skipLoad, useOfflineDownload } from './useOfflineDownload';
 import { prefetchSmallImage } from '../lib/spotifyImage';
+import { basemapCacheInfo, basemapDisplaySize, ensureBasemapCached } from '../lib/basemapCache';
 
 const h = vi.hoisted(() => ({
   removeBasemap: vi.fn(async (_url: string) => true),
+  basemapProgress: vi.fn((_url: string): number | null => null),
+  notify: () => {},
   downloadForOffline: vi.fn(async () => {}),
   readiness: { byFestival: {} as Record<string, unknown>, downloadingFestivalId: null as string | null },
   crew: { activeCrew: { id: 'crew-1' } as { id: string } | null },
@@ -33,19 +36,23 @@ vi.mock('@festie/shared/stores/festivalStore', () => ({
 }));
 vi.mock('../lib/basemapCache', () => ({
   basemapSupported: () => h.cache.supported,
-  basemapCacheInfo: vi.fn(async () => h.cache.info),
-  basemapDisplaySize: vi.fn(async () => h.cache.size),
+  basemapCacheInfo: vi.fn(async (_url: string) => h.cache.info),
+  basemapDisplaySize: vi.fn(async (_url: string) => h.cache.size),
   ensureBasemapCached: vi.fn(async () => {
     if ((h.cache.ensure as { ok: boolean }).ok) h.cache.info = { cached: true, syncedAt: 123 };
     return h.cache.ensure;
   }),
-  basemapProgress: () => null,
+  basemapProgress: h.basemapProgress,
   removeBasemap: (url: string) => h.removeBasemap(url),
-  subscribeBasemapCache: () => () => {},
+  subscribeBasemapCache: (cb: () => void) => {
+    h.notify = cb;
+    return () => {};
+  },
 }));
 
 const ready = { status: 'ready', syncedAt: 1 };
 const allReady = { schedule: ready, picks: ready, crew: ready, weather: ready, art: ready };
+const storeDeps = { prefetchImage: prefetchSmallImage, loadExpenses: skipLoad, loadActivity: skipLoad };
 const withMap = { id: 'f1', mapConfig: { offlineBasemap: { pmtilesUrl: 'https://cdn.example.com/a.pmtiles' } } };
 
 describe('useOfflineDownload', () => {
@@ -96,7 +103,7 @@ describe('useOfflineDownload', () => {
     await act(async () => {
       await result.current.download();
     });
-    expect(h.downloadForOffline).toHaveBeenCalledWith('f1', 'crew-1', { prefetchImage: prefetchSmallImage });
+    expect(h.downloadForOffline).toHaveBeenCalledWith('f1', 'crew-1', storeDeps);
     expect(result.current.summary.overall).toBe('ready');
   });
 
@@ -150,7 +157,68 @@ describe('useOfflineDownload', () => {
     await act(async () => {
       await result.current.download();
     });
-    expect(h.downloadForOffline).toHaveBeenCalledWith('f1', undefined, { prefetchImage: prefetchSmallImage });
+    expect(h.downloadForOffline).toHaveBeenCalledWith('f1', undefined, storeDeps);
+  });
+
+  describe('when the festival changes while the hook stays mounted', () => {
+    const urlA = withMap.mapConfig.offlineBasemap.pmtilesUrl;
+    const festivalB = { id: 'f2', mapConfig: { offlineBasemap: { pmtilesUrl: 'https://cdn.example.com/b.pmtiles' } } };
+
+    function setCurrentFestival(currentFestival: unknown) {
+      h.festival = { currentFestival, days: [] };
+    }
+
+    /** Starts A's map download, leaves it running and rerenders with B. `finish` settles A's download. */
+    async function switchDuringDownload(cached: string[]) {
+      vi.mocked(basemapCacheInfo).mockImplementation(async (url) => ({ cached: cached.includes(url), syncedAt: null }));
+      vi.mocked(basemapDisplaySize).mockImplementation(async (url) => (url === urlA ? 4_200_000 : null));
+      h.basemapProgress.mockImplementation((url) => (url === urlA ? 0.4 : null));
+      let settle!: (result: Awaited<ReturnType<typeof ensureBasemapCached>>) => void;
+      vi.mocked(ensureBasemapCached).mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+      const hook = renderHook(({ id }) => useOfflineDownload(id), { initialProps: { id: 'f1' } });
+      let running!: Promise<void>;
+      await act(async () => {
+        running = hook.result.current.download();
+        h.notify();
+      });
+      expect(hook.result.current).toMatchObject({ isDownloading: true, mapProgress: 0.4, mapBytes: 4_200_000 });
+      setCurrentFestival(festivalB);
+      await act(async () => hook.rerender({ id: 'f2' }));
+      const finish = (result: Parameters<typeof settle>[0]) =>
+        act(async () => {
+          settle(result);
+          await running;
+        });
+      return { hook, finish };
+    }
+
+    afterEach(() => {
+      vi.mocked(basemapCacheInfo).mockImplementation(async () => h.cache.info);
+      vi.mocked(basemapDisplaySize).mockImplementation(async () => h.cache.size);
+      h.basemapProgress.mockImplementation(() => null);
+    });
+
+    it('shows an unsaved map as idle during and after the other download, and the first map as ready on return', async () => {
+      const cached: string[] = [];
+      const { hook, finish } = await switchDuringDownload(cached);
+      const idle = { isDownloading: false, mapReady: false, mapProgress: null, mapBytes: null };
+      expect(hook.result.current).toMatchObject({ ...idle, mapStatus: { status: 'idle' } });
+      cached.push(urlA);
+      h.basemapProgress.mockImplementation(() => null);
+      await finish({ ok: true });
+      expect(hook.result.current).toMatchObject({ ...idle, mapStatus: { status: 'idle' } });
+
+      setCurrentFestival(withMap);
+      await act(async () => hook.rerender({ id: 'f1' }));
+      expect(hook.result.current).toMatchObject({ mapReady: true, mapProgress: null });
+    });
+
+    it('shows a map that was saved before as ready, and no failure of the other map', async () => {
+      const { hook, finish } = await switchDuringDownload([festivalB.mapConfig.offlineBasemap.pmtilesUrl]);
+      expect(hook.result.current.mapReady).toBe(true);
+      await finish({ ok: false, reason: 'quota', bytes: 9_000_000, freeBytes: 1 });
+      expect(hook.result.current).toMatchObject({ mapReady: true, mapMessage: null, mapBytes: null });
+    });
   });
 
   it('removeMap deletes the festival archive by its URL and flags a cached map as ready', async () => {

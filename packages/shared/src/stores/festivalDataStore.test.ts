@@ -576,6 +576,33 @@ describe('festivalDataStore', () => {
       expect(useFestivalDataStore.getState().isLoading).toBe(false);
     });
 
+    it('drops a late answer or failure for a festival the user has left', async () => {
+      const other = { ...mockProfile, id: 'prof-B', festivalId: 'fest-B' };
+      const onB = {
+        currentFestivalId: 'fest-B',
+        currentProfile: other,
+        allProfiles: [other],
+        _cachedFestivalId: 'fest-B',
+        error: null,
+        refreshFailed: false,
+      };
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+
+      useFestivalDataStore.setState({ currentFestivalId: 'fest-1' });
+      vi.mocked(api.get).mockResolvedValueOnce([mockProfile]);
+      const late = useFestivalDataStore.getState().loadProfiles('fest-1');
+      useFestivalDataStore.setState(onB);
+      await late;
+      expect(useFestivalDataStore.getState()).toMatchObject({ ...onB, isLoading: false });
+
+      useFestivalDataStore.setState({ currentFestivalId: 'fest-1', sets: [{ id: 'set-B' } as never] });
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('Server error'));
+      const failed = useFestivalDataStore.getState().loadProfiles('fest-1');
+      useFestivalDataStore.setState(onB);
+      await expect(failed).rejects.toThrow('Server error');
+      expect(useFestivalDataStore.getState()).toMatchObject({ ...onB, isLoading: false });
+    });
+
     it('handles non-Error thrown values', async () => {
       vi.mocked(api.get).mockRejectedValueOnce('string error');
       await expect(useFestivalDataStore.getState().loadProfiles('fest-1')).rejects.toBe('string error');
@@ -1920,6 +1947,46 @@ describe('festivalDataStore', () => {
       await expect(useFestivalDataStore.getState().bulkSavePicks(['set-2'], 'maybe')).resolves.toBe(1);
       expect(api.post).toHaveBeenCalledTimes(1);
       expect(useFestivalDataStore.getState().currentProfile!.picks).toEqual({ 'set-2': 'maybe' });
+    });
+
+    describe('when the user opens another festival while the join loads', () => {
+      const profileB: Profile = { ...joinedProfile, id: 'prof-B', festivalId: 'fest-B', picks: { 'set-B': 'maybe' } };
+
+      /** Start a write on fest-1, hold its GET /profiles, switch to fest-B, then let the GET answer. */
+      async function switchDuringJoin(write: () => Promise<unknown>, loadedB: Profile | null): Promise<unknown> {
+        let release!: (profiles: Profile[]) => void;
+        vi.mocked(api.post).mockResolvedValue(joinedProfile);
+        vi.mocked(api.get).mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
+        const settled = write().then(() => null, (err: unknown) => err);
+        await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/profiles/fest-1'));
+        useFestivalDataStore.setState({ currentFestivalId: 'fest-B', currentProfile: loadedB });
+        release([joinedProfile]);
+        return settled;
+      }
+
+      it.each([['loaded', profileB], ['still loading', null]])(
+        'savePick writes to the joined profile and leaves the new festival alone (its profile %s)',
+        async (_label, loadedB) => {
+          const { savePick } = useFestivalDataStore.getState();
+          const err = await switchDuringJoin(() => savePick({ festivalId: 'fest-1', setId: 'set-2', priority: 'must' }), loadedB);
+          expect(err).toBeNull();
+          expect(vi.mocked(api.put).mock.calls.map(([path, body]) => [path, body])).toEqual([
+            ['/profiles/prof-new', { pickDeltas: { 'set-2': 'must' } }],
+          ]);
+          expect(useFestivalDataStore.getState()).toMatchObject({ currentProfile: loadedB, pickSync: {}, error: null });
+        },
+      );
+
+      it.each([
+        ['bulkSavePicks', () => useFestivalDataStore.getState().bulkSavePicks(['set-2'], 'maybe')],
+        ['saveReminder', () => useFestivalDataStore.getState().saveReminder({ festivalId: 'fest-1', setId: 'set-2', minutes: 15 })],
+        ['toggleInterest', () => useFestivalDataStore.getState().toggleInterest('entry-1')],
+      ])('%s fails without writing to the new festival', async (_name, write) => {
+        const err = await switchDuringJoin(write, profileB);
+        expect(err).toMatchObject({ message: expect.stringContaining('You switched festivals') });
+        expect(api.put).not.toHaveBeenCalled();
+        expect(useFestivalDataStore.getState().currentProfile).toEqual(profileB);
+      });
     });
 
     it('passes a join failure to the caller unchanged', async () => {

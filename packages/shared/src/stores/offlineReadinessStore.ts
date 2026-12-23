@@ -1,7 +1,7 @@
 import { create, StateCreator } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { getStorage } from '../platform/storage';
-import { useFestivalDataStore } from './festivalDataStore';
+import { hasLeftFestival, useFestivalDataStore } from './festivalDataStore';
 import { useWeatherStore } from './weatherStore';
 import { useCrewStore } from './crewStore';
 import { useAuthStore } from './authStore';
@@ -87,13 +87,27 @@ export interface DownloadDeps {
 }
 
 function defaultDeps(): DownloadDeps {
+  // Who was signed in, and how old the profiles were, when the schedule step began.
+  let scheduleStart: { userId: string | undefined; profilesCachedAt: number | null } | null = null;
   return {
-    selectFestival: (festivalId) => useFestivalDataStore.getState().selectFestival(festivalId),
+    selectFestival: (festivalId) => {
+      const { selectFestival, _profilesCachedAt } = useFestivalDataStore.getState();
+      scheduleStart = { userId: useAuthStore.getState().user?.id, profilesCachedAt: _profilesCachedAt };
+      return selectFestival(festivalId);
+    },
     // Profiles need a session (401 for guests), and a guest's picks already live on the device, so there is
     // nothing to fetch. Calling it anyway fails the load and replaces the Picks screen with an error.
     loadProfiles: async (festivalId) => {
-      if (!useAuthStore.getState().user) return;
-      await useFestivalDataStore.getState().loadProfiles(festivalId);
+      const userId = useAuthStore.getState().user?.id;
+      if (!userId) return;
+      const { loadProfiles, _cachedFestivalId, _profilesCachedAt } = useFestivalDataStore.getState();
+      // A new stamp means the schedule step already read this user's profiles. A failed read leaves the old
+      // stamp, and a guest's schedule step stamps without reading any.
+      const alreadyRead =
+        scheduleStart?.userId === userId &&
+        _cachedFestivalId === festivalId &&
+        _profilesCachedAt !== scheduleStart.profilesCachedAt;
+      if (!alreadyRead) await loadProfiles(festivalId);
     },
     selectCrew: (crewId) => useCrewStore.getState().selectCrew(crewId),
     loadMeetingPoints: (crewId) => useCrewStore.getState().loadMeetingPoints(crewId),
@@ -147,7 +161,9 @@ interface OfflineReadinessActions {
    * user has an active crew). Drives the existing loaders so each populates its
    * persisted store; fetches weather + prefetches art for the SW cache. Each
    * section runs independently — one failure marks only that section `error`.
-   * Resolves when every section has settled (it never throws).
+   * Resolves when every section has settled (it never throws). If the user opens
+   * another festival or crew meanwhile, the unfinished sections go back to their
+   * state from before the download.
    */
   downloadForOffline: (festivalId: string, crewId?: string, deps?: Partial<DownloadDeps>) => Promise<void>;
   /** Read a festival's readiness (returns an all-idle snapshot when absent). */
@@ -173,16 +189,25 @@ const store: StateCreator<OfflineReadinessStore> = (set, get) => {
   }
 
   // Run one section's loader inside its own try/catch so a single failure marks
-  // ONLY that section `error` and never rejects the overall download.
-  async function runSection(festivalId: string, section: ReadinessSection, fn: () => Promise<void>): Promise<void> {
+  // ONLY that section `error` and never rejects the overall download. Once
+  // `hasLeft` is true the loader's answer was dropped, so the section stays
+  // "syncing" and the end of the download restores it.
+  async function runSection(
+    festivalId: string,
+    section: ReadinessSection,
+    fn: () => Promise<void>,
+    hasLeft = () => hasLeftFestival(festivalId),
+  ): Promise<void> {
     // A section with a syncedAt was ready before this run (only success sets it).
     const prev = get().byFestival[festivalId]?.[section];
     const syncedBefore = prev?.syncedAt ?? null;
     patchSection(festivalId, section, { status: 'syncing', syncedAt: syncedBefore });
     try {
       await fn();
+      if (hasLeft()) return;
       patchSection(festivalId, section, { status: 'ready', syncedAt: Date.now() });
     } catch {
+      if (hasLeft()) return;
       // A failed refresh must not overwrite good persisted data: a section that
       // was synced before stays ready with its old timestamp.
       patchSection(festivalId, section, { status: syncedBefore === null ? 'error' : 'ready', syncedAt: syncedBefore });
@@ -195,15 +220,21 @@ const store: StateCreator<OfflineReadinessStore> = (set, get) => {
 
     downloadForOffline: async (festivalId, crewId, depsOverride) => {
       const d: DownloadDeps = { ...defaultDeps(), ...depsOverride };
+      const before = settleStored(get().byFestival[festivalId] ?? null);
+      // activeCrew is null while another crew opens, so compare it with the crew that was open at the start.
+      const crewAtStart = useCrewStore.getState().activeCrew?.id;
+      const hasLeftCrew = () => {
+        const openCrew = useCrewStore.getState().activeCrew?.id;
+        return hasLeftFestival(festivalId) || (openCrew !== crewAtStart && openCrew !== crewId);
+      };
       // Seed an all-syncing snapshot up front so the UI shows progress for every
       // section immediately.
       set((state) => {
-        const base = state.byFestival[festivalId] ?? emptyReadiness();
-        const seeded: FestivalReadiness = { ...base };
+        const seeded: FestivalReadiness = { ...before };
         for (const sec of SECTIONS) {
           // Crew stays idle when there's no crew to download.
           if (sec === 'crew' && !crewId) continue;
-          seeded[sec] = { status: 'syncing', syncedAt: base[sec].syncedAt };
+          seeded[sec] = { status: 'syncing', syncedAt: before[sec].syncedAt };
         }
         return { byFestival: { ...state.byFestival, [festivalId]: seeded }, downloadingFestivalId: festivalId };
       });
@@ -212,6 +243,7 @@ const store: StateCreator<OfflineReadinessStore> = (set, get) => {
         // 1) Schedule MUST run (and complete) first: it populates `sets`, which
         //    art prefetch reads. The rest run in parallel after.
         await runSection(festivalId, 'schedule', () => d.selectFestival(festivalId));
+        if (hasLeftFestival(festivalId)) return;
 
         await Promise.all([
           runSection(festivalId, 'picks', () => d.loadProfiles(festivalId)),
@@ -221,22 +253,36 @@ const store: StateCreator<OfflineReadinessStore> = (set, get) => {
             // Best-effort: a single failed image must not fail the section.
             await Promise.allSettled(urls.map((u) => d.prefetchImage(u)));
           }),
-          crewId
-            ? runSection(festivalId, 'crew', async () => {
-                await d.selectCrew(crewId);
-                // Sub-resources are best-effort: a crew with no polls/expenses
-                // still counts as "crew downloaded" once selectCrew succeeds.
-                await Promise.allSettled([
-                  d.loadMeetingPoints(crewId),
-                  d.loadPolls(crewId),
-                  d.loadExpenses(crewId),
-                  d.loadActivity(crewId),
-                ]);
-              })
+          crewId && !hasLeftCrew()
+            ? runSection(
+                festivalId,
+                'crew',
+                async () => {
+                  await d.selectCrew(crewId);
+                  if (hasLeftCrew()) return;
+                  // Sub-resources are best-effort: a crew with no polls/expenses
+                  // still counts as "crew downloaded" once selectCrew succeeds.
+                  await Promise.allSettled([
+                    d.loadMeetingPoints(crewId),
+                    d.loadPolls(crewId),
+                    d.loadExpenses(crewId),
+                    d.loadActivity(crewId),
+                  ]);
+                },
+                hasLeftCrew,
+              )
             : Promise.resolve(),
         ]);
       } finally {
-        set({ downloadingFestivalId: null });
+        set((state) => {
+          const current = state.byFestival[festivalId];
+          if (!current) return { downloadingFestivalId: null };
+          const settled = { ...current };
+          for (const sec of SECTIONS) {
+            if (settled[sec].status === 'syncing') settled[sec] = before[sec];
+          }
+          return { byFestival: { ...state.byFestival, [festivalId]: settled }, downloadingFestivalId: null };
+        });
       }
     },
 
