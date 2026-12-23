@@ -158,16 +158,19 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved, readOnly
     return (
       <>
         <AppPressable
-          style={[styles.card, styles.cardEmpty]}
+          style={styles.card}
           onPress={() => setEditing(true)}
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel="Add a shared photo album"
         >
-          <Ionicons name="images" size={t.iconSize.sm} color={t.colors.text.muted} />
-          <View style={styles.cardInfo}>
-            <Text style={styles.cardPlaceholder}>Add a shared photo album</Text>
+          <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Ionicons name="images-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
           </View>
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardLabel}>Add a shared photo album</Text>
+          </View>
+          <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         </AppPressable>
         {noticeText}
       </>
@@ -176,8 +179,10 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved, readOnly
 
   return (
     <>
-      <View style={[styles.card, styles.cardSet]}>
-        <Ionicons name="images" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+      <View style={styles.card}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="images-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
+        </View>
         <View style={styles.cardInfo}>
           <Text style={styles.cardLabel} numberOfLines={1}>
             Crew photos
@@ -185,7 +190,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved, readOnly
         </View>
         <AppPressable
           onPress={open}
-          style={styles.actionButton}
+          style={[styles.actionButton, styles.trailing]}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Open crew photo album"
@@ -196,7 +201,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved, readOnly
         {readOnly ? null : (
           <AppPressable
             onPress={() => setEditing(true)}
-            style={styles.iconButton}
+            style={[styles.iconButton, styles.trailing]}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Edit crew photo album link"
@@ -214,20 +219,18 @@ const useStyles = makeStyles((t) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: t.spacing[2],
+    gap: t.spacing[3],
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[3],
+    minHeight: 56,
     borderRadius: t.radii.default,
     borderWidth: 1,
+    borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
   },
-  cardSet: {
-    borderColor: t.colors.accent.aqua,
-  },
-  cardEmpty: {
-    borderColor: t.colors.border.default,
-    borderStyle: 'dashed',
-  },
+  rowIcon: { width: 28, alignItems: 'center' },
+  // The 44pt controls reach into the row padding, so a saved album is no taller than an empty row.
+  trailing: { marginVertical: -t.spacing[2] },
   cardInfo: {
     flex: 1,
   },
@@ -235,10 +238,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.text.primary,
     flexShrink: 1,
-  },
-  cardPlaceholder: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
   },
   actionButton: {
     flexDirection: 'row',

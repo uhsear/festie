@@ -160,22 +160,22 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
     );
   }
 
+  if (!hasHomeBase) {
+    return <Button variant="secondary" icon="add" label={COPY.homeBase.set} onPress={() => setEditing(true)} />;
+  }
+
   const body = (
     <>
-      <Ionicons name="location" size={t.iconSize.sm} color={hasHomeBase ? t.colors.accent.aqua : t.colors.text.muted} />
+      <Ionicons name="location" size={t.iconSize.sm} color={t.colors.accent.aqua} />
       <View style={styles.cardInfo}>
-        {hasHomeBase ? (
-          <View style={styles.cardRow}>
-            <Text style={styles.cardLocation} numberOfLines={3}>
-              {location}
-            </Text>
-            {timeDisplay ? <Text style={styles.cardTime}>{timeDisplay}</Text> : null}
-          </View>
-        ) : (
-          <Text style={styles.cardPlaceholder}>{COPY.homeBase.empty}</Text>
-        )}
-        {hasHomeBase && storedPlanB ? <Text style={styles.hint}>{planBLine(storedPlanB)}</Text> : null}
-        {hasHomeBase ? <Text style={styles.hint}>{COPY.homeBase.hint}</Text> : null}
+        <View style={styles.cardRow}>
+          <Text style={styles.cardLocation} numberOfLines={3}>
+            {location}
+          </Text>
+          {timeDisplay ? <Text style={styles.cardTime}>{timeDisplay}</Text> : null}
+        </View>
+        {storedPlanB ? <Text style={styles.hint}>{planBLine(storedPlanB)}</Text> : null}
+        <Text style={styles.hint}>{COPY.homeBase.hint}</Text>
       </View>
       {isOwner ? <Ionicons name="pencil" size={t.iconSize.compact} color={t.colors.text.secondary} /> : null}
     </>
@@ -196,11 +196,11 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
 
   return (
     <AppPressable
-      style={[styles.card, hasHomeBase ? styles.cardSet : styles.cardEmpty]}
+      style={[styles.card, styles.cardSet]}
       onPress={() => setEditing(true)}
       activeOpacity={0.8}
       accessibilityRole="button"
-      accessibilityLabel={hasHomeBase ? `Home Base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}` : 'Set crew Home Base'}
+      accessibilityLabel={`Home Base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}`}
     >
       {body}
     </AppPressable>
@@ -220,10 +220,6 @@ const useStyles = makeStyles((t) => ({
   },
   cardSet: {
     borderColor: t.colors.accent.aqua,
-  },
-  cardEmpty: {
-    borderColor: t.colors.border.default,
-    borderStyle: 'dashed',
   },
   cardInfo: {
     flex: 1,
@@ -249,10 +245,6 @@ const useStyles = makeStyles((t) => ({
   hint: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  cardPlaceholder: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
   },
   editBox: {
     gap: t.spacing[2],

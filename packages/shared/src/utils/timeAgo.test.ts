@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { timeAgo, formatUptime } from './timeAgo';
+import { timeAgo, activityTimeLabel, formatUptime } from './timeAgo';
 
 const NOW = new Date('2026-06-03T12:00:00Z').getTime();
 
@@ -40,6 +40,30 @@ describe('timeAgo', () => {
     expect(timeAgo(at(-5_000))).toBe('just now'); // future timestamp (clock skew)
     expect(timeAgo(NaN)).toBe('just now');
     expect(timeAgo(Infinity)).toBe('just now');
+  });
+});
+
+describe('activityTimeLabel', () => {
+  const DAY = 24 * 60 * 60_000;
+  // Local noon, so the calendar date is the same in every device time zone.
+  const now = new Date(2026, 10, 20, 12).getTime();
+
+  it('uses the timeAgo words up to and including 7 days', () => {
+    expect(activityTimeLabel(now - 5 * 60_000, now)).toBe('5m ago');
+    expect(activityTimeLabel(now - 6 * DAY, now)).toBe('6d ago');
+    expect(activityTimeLabel(now - 7 * DAY, now)).toBe('7d ago');
+  });
+
+  it('shows the date after 7 days', () => {
+    expect(activityTimeLabel(now - 8 * DAY, now)).toBe('Nov 12');
+  });
+
+  it('adds the year when it is not the current one', () => {
+    expect(activityTimeLabel(new Date(2025, 10, 6, 12).getTime(), now)).toBe('Nov 6, 2025');
+  });
+
+  it('collapses a missing timestamp to "just now"', () => {
+    expect(activityTimeLabel(NaN, now)).toBe('just now');
   });
 });
 

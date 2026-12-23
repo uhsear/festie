@@ -347,8 +347,7 @@ export const CHECKIN_COPY = {
 
 export const BEACON_COPY = {
   button: 'Beacon',
-  buttonHint:
-    'Turn your screen into a bright flashing signal so friends can spot you in a crowd. No GPS or signal needed.',
+  buttonHint: 'Flashes your screen so friends can spot you. Works without signal.',
   prompt: 'Hold your phone up high',
   footer: 'Turn your screen brightness all the way up.',
   done: 'Done',

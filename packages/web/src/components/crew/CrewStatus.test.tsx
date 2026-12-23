@@ -135,7 +135,9 @@ describe('CrewStatus', () => {
   it('shows the roster line when nobody has a status', async () => {
     h.members = [1, 2, 3].map((n) => ({ userId: `u${n}`, name: `User ${n}` }));
     renderStatus();
-    expect(await screen.findByText('No one has shared a status yet · 3 members')).toBeInTheDocument();
+    const line = await screen.findByText('No one has shared a status yet');
+    expect(line).toHaveAttribute('role', 'note');
+    expect(line.children).toHaveLength(0);
   });
 
   it('hides a 5-hour-old status and shows a 1-hour-old one', async () => {
