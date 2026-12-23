@@ -1,11 +1,13 @@
 version: 2
 updates:
   # Keep the SHA-pinned GitHub Actions current (and patched). Actions are pinned
-  # to full commit SHAs in .github/workflows/* for supply-chain safety; Dependabot
-  # bumps those SHAs (preserving the `# vX` tag comment) so pinning doesn't mean
-  # going stale on security fixes.
+  # to full commit SHAs in .github/workflows/* and .github/actions/* for supply-chain
+  # safety; Dependabot bumps those SHAs (preserving the `# vX` tag comment) so pinning
+  # doesn't mean going stale on security fixes. `/` covers the workflows only.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
     commit-message:
@@ -17,7 +19,7 @@ updates:
 
   # Application dependencies, both npm projects in ONE entry.
   # The root (npm, backend) and /packages (pnpm workspace: web, mobile, shared)
-  # share runtime libs (zod, socket.io-client, zustand) that `npx syncpack lint`
+  # share runtime libs (zod, socket.io-client, zustand, papaparse) that `npx syncpack lint`
   # requires to stay in lockstep. With one entry per project, Dependabot bumped
   # only one side per PR and every such PR failed the `quality` job on syncpack
   # drift. `group-by: dependency-name` makes Dependabot open a single PR per
@@ -27,7 +29,7 @@ updates:
   # `group-by`, so the `dev-tools` group comes first and takes every minor and
   # patch bump of a development dependency into one PR per directory. Dependabot
   # assigns a dependency to the first group that matches. `dev-tools` excludes
-  # zod, socket.io-client and zustand so those stay in `npm-deps`, where
+  # zod, socket.io-client, zustand and papaparse so those stay in `npm-deps`, where
   # `group-by` keeps both sides in lockstep for syncpack. Everything else gets
   # one PR per dependency; the limit below is raised to keep the first weekly
   # run from being truncated. Security bumps still arrive individually.
@@ -95,6 +97,8 @@ updates:
           - zod
           - socket.io-client
           - zustand
+          - papaparse
+          - '@types/papaparse'
       npm-deps:
         patterns:
           - "*"

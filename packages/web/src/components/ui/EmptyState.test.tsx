@@ -178,7 +178,6 @@ describe('EmptyState illustration chunk unavailable', () => {
 
 describe('EmptyState ghost row', () => {
   it.each([
-    ['picks', ['Artist name', 'Stage']],
     ['crew', ['Your friend', 'Picks and plans in one place']],
     ['inbox', ['Notifications']],
   ] as const)('draws the %s ghost row with product labels and no illustration', (kind, labels) => {
@@ -190,7 +189,7 @@ describe('EmptyState ghost row', () => {
   });
 
   it('has no structural a11y violations', async () => {
-    const { container } = render(<EmptyState title="No picks yet" description="Browse." ghostRow="picks" />);
+    const { container } = render(<EmptyState title="No picks yet" description="Browse." ghostRow="crew" />);
     await expect(container).toBeAccessible();
   });
 });

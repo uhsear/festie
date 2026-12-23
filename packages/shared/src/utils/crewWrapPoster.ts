@@ -55,6 +55,23 @@ export function crewWrapCaption(festivalName: string, wrap: CrewWrapData): strin
   return [festivalName, members, split].filter(Boolean).join(' \u00b7 ');
 }
 
+/** What the Crew Wrap tab shows, decided once for web and mobile. `awardRows` is the result of `crewAwardRows`. */
+export function crewWrapView(wrap: CrewWrapData, awardRows: readonly unknown[]) {
+  const hasMoney = wrap.totalSplit > 0 || wrap.biggestSpender !== null;
+  const hasLoved = wrap.setsSeenTogether.length > 0;
+  const hasData = wrap.memberCount > 0 && (wrap.topOverlap !== null || hasMoney || hasLoved || awardRows.length > 0);
+  const ranked = wrap.perMember.filter((m) => m.topSets.length > 0);
+  return {
+    hasData,
+    // The poster leads with the loved count, so there is nothing to share at zero.
+    canShare: hasData && hasLoved,
+    hasMoney,
+    /** Only members with a top set get a card; `others` is the line for the rest. */
+    ranked,
+    others: othersWithoutTopSetsLabel(wrap.perMember.length - ranked.length),
+  };
+}
+
 const namedRows = (rows: CrewWrapSeenTogether[]) => rows.map((r) => ({ ...r, artist: artistOf(r) }));
 
 export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney: boolean }): CrewPosterContent {

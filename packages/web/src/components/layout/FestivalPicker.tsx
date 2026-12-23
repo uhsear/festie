@@ -53,7 +53,8 @@ export default function FestivalPicker() {
           'festival-select inline-flex items-center gap-2',
           'min-h-[44px] py-2 pl-3.5 pr-3 bg-bg-card border border-border rounded-full',
           'text-text-primary text-sm font-semibold cursor-pointer',
-          'max-w-[min(220px,calc(100vw-160px))] sm:max-w-[min(340px,40vw)]',
+          // Below sm: the window less the two gutters, the widest status pill, two gaps and the empty status box.
+          'max-w-[min(220px,calc(100vw-170px))] sm:max-w-[min(340px,40vw)]',
           'backdrop-blur-[8px] transition-[scale] duration-(--duration-med) ease-(--ease-out) press-scale',
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
         )}

@@ -106,49 +106,53 @@ export default function CrewTabContent({
         />
       )}
       {tab === 'find' && (
-        <div className="space-y-4">
-          {findLead}
-          <MeetingPointsTab
-            crewId={crewId}
-            currentUserId={currentUserId}
-            focusSosUserId={focusSosUserId}
-            isOwner={isOwner}
-            readOnly={readOnly}
-          />
-          <section aria-labelledby="crew-activity-heading" className="space-y-3 pt-4">
-            <h3 id="crew-activity-heading" className={sectionHeading}>
-              Activity
-            </h3>
-            <ActivityTab crewId={crewId} />
-          </section>
-        </div>
+        <MeetingPointsTab
+          crewId={crewId}
+          currentUserId={currentUserId}
+          focusSosUserId={focusSosUserId}
+          isOwner={isOwner}
+          readOnly={readOnly}
+          lead={findLead}
+          tail={
+            <section aria-labelledby="crew-activity-heading" className="space-y-3 pt-4">
+              <h3 id="crew-activity-heading" className={sectionHeading}>
+                Activity
+              </h3>
+              <ActivityTab crewId={crewId} />
+            </section>
+          }
+        />
       )}
       {tab === 'plan' && (
-        <div className="space-y-4">
-          {readOnly ? <EndedPlanLead /> : PLAN_ROW}
-          <Link to="/compare" className={NAV_ROW}>
-            <Columns3 className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" />
-            <span className="text-sm font-semibold">Compare schedules</span>
-            <ChevronRight className="w-4 h-4 ml-auto flex-shrink-0 text-text-muted" aria-hidden="true" />
-          </Link>
-          <section aria-labelledby="crew-polls-heading" className="space-y-3">
-            <h3 id="crew-polls-heading" className={sectionHeading}>
-              Polls
-            </h3>
-            <PollsTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
-          </section>
-          <section aria-labelledby="crew-packing-heading" className="space-y-3">
-            <h3 id="crew-packing-heading" className={sectionHeading}>
-              Packing
-            </h3>
-            <PackingTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
-          </section>
-          <section aria-labelledby="crew-rides-heading" className="space-y-3">
-            <h3 id="crew-rides-heading" className={sectionHeading}>
-              Rides
-            </h3>
-            <RidesTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
-          </section>
+        <div className="page-panes space-y-4 lg:space-y-0">
+          <div className="space-y-4">
+            {readOnly ? <EndedPlanLead /> : PLAN_ROW}
+            <Link to="/compare" className={NAV_ROW}>
+              <Columns3 className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" />
+              <span className="text-sm font-semibold">Compare schedules</span>
+              <ChevronRight className="w-4 h-4 ml-auto flex-shrink-0 text-text-muted" aria-hidden="true" />
+            </Link>
+            <section aria-labelledby="crew-polls-heading" className="space-y-3">
+              <h3 id="crew-polls-heading" className={sectionHeading}>
+                Polls
+              </h3>
+              <PollsTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
+            </section>
+          </div>
+          <div className="space-y-4">
+            <section aria-labelledby="crew-packing-heading" className="space-y-3">
+              <h3 id="crew-packing-heading" className={sectionHeading}>
+                Packing
+              </h3>
+              <PackingTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
+            </section>
+            <section aria-labelledby="crew-rides-heading" className="space-y-3">
+              <h3 id="crew-rides-heading" className={sectionHeading}>
+                Rides
+              </h3>
+              <RidesTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
+            </section>
+          </div>
         </div>
       )}
       {tab === 'money' && <ExpensesTab crewId={crewId} members={members} currentUserId={currentUserId} readOnly={readOnly} />}

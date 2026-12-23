@@ -245,6 +245,33 @@ describe('MeetingPointsTab', () => {
     expect(container.firstElementChild).not.toHaveClass('px-4');
   });
 
+  it('keeps the lead and tail rows, and a form open in them, through every load state', () => {
+    const tab = () => (
+      <MeetingPointsTab crewId="c1" currentUserId="u1" lead={<input aria-label="lead form" />} tail={<div data-testid="tail" />} />
+    );
+    setQuery({ isLoading: true });
+    const { container, rerender } = render(tab());
+    const lead = screen.getByRole('textbox', { name: 'lead form' });
+    const states: Record<string, unknown>[] = [
+      { isLoading: true },
+      { isPending: true, fetchStatus: 'paused' },
+      { isError: true },
+      { data: [POINT] },
+    ];
+    for (const state of states) {
+      setQuery(state as Partial<typeof queryState>);
+      rerender(tab());
+      const panes = container.querySelector('.page-panes')!.children;
+      expect(panes).toHaveLength(2);
+      // The same node, not a new one: a remount would drop what the user typed.
+      expect(screen.getByRole('textbox', { name: 'lead form' })).toBe(lead);
+      expect(panes[0]).toContainElement(lead);
+      expect(panes[0]).toContainElement(screen.getByRole('button', { name: /^Beacon/ }));
+      expect(panes[1]).toContainElement(screen.getByTestId('tail'));
+    }
+    expect(screen.getByText('Main Entrance')).toBeInTheDocument();
+  });
+
   it('renders the error state with a Retry action', async () => {
     const user = userEvent.setup();
     setQuery({ isError: true });

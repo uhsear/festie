@@ -10,6 +10,7 @@ import { getStorage, getSecureStorage, hasSecureStorage } from '../platform/stor
 import { resetAccountStores, resetAllStores } from './resetStores';
 import { resetGuestSections } from './offlineReadinessStore';
 import { claimNotificationPrefs } from './notificationPrefsStore';
+import { claimInbox } from './inboxStore';
 import { useFestivalDataStore } from './festivalDataStore';
 import {
   User,
@@ -786,7 +787,9 @@ useAuthStore.subscribe((state, prev) => {
   if (prev.sessionChecked && !prev.user && state.user) resetGuestSections();
 });
 
-// The saved prefs carry their own owner, because their storage can answer after the sign-in.
+// The saved prefs and inbox carry their own owner, because their storage can answer after the sign-in.
 useAuthStore.subscribe((state) => {
-  if (state.user) claimNotificationPrefs(state.user.id);
+  if (!state.user) return;
+  claimNotificationPrefs(state.user.id);
+  claimInbox(state.user.id);
 });

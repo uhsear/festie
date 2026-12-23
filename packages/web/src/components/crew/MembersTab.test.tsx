@@ -286,6 +286,17 @@ describe('MembersTab safety menu', () => {
     expect(follows(screen.getByRole('heading', { name: 'Membership' }), screen.getByRole('heading', { name: 'Danger zone' }))).toBe(true);
   });
 
+  it.each([['a full crew', makeProps().members], ['an empty list', []]])(
+    'keeps the people and the setup rows in two panes for %s',
+    (_name, members) => {
+      const { container } = render(<MembersTab {...makeProps({ members, tail: <div data-testid="tail" /> })} />);
+      const panes = container.querySelector('.page-panes')!.children;
+      expect(panes).toHaveLength(2);
+      expect(panes[0]).toContainElement(screen.getByText(members.length ? 'Who is in' : 'No members yet'));
+      expect(panes[1]).toContainElement(screen.getByTestId('tail'));
+    },
+  );
+
   it('hides the manage actions on an archived festival', () => {
     render(<MembersTab {...makeProps({ isOwner: true, currentUserId: 'u1', readOnly: true })} />);
     expect(screen.queryByRole('button', { name: /^Manage/ })).not.toBeInTheDocument();

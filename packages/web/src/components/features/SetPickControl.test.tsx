@@ -30,6 +30,19 @@ describe('SetPickControl accessible names', () => {
     expect(screen.getByRole('button', { name: /^Want to See: Alpha \(saved on this device, will sync\)\. Change priority$/ })).toBeInTheDocument();
   });
 
+  it('a past festival shows a pick as a plain label, and nothing without a pick', () => {
+    for (const touchFirst of [false, true]) {
+      setPointer(touchFirst);
+      const { unmount } = render(<SetPickControl artistName="Alpha" myPick="must" readOnly onSelect={vi.fn()} />);
+      expect(screen.getByText('Must See: Alpha')).toBeInTheDocument();
+      expect(screen.queryByRole('button')).toBeNull();
+      unmount();
+      const none = render(<SetPickControl artistName="Alpha" myPick={null} readOnly onSelect={vi.fn()} />);
+      expect(none.container).toBeEmptyDOMElement();
+      none.unmount();
+    }
+  });
+
   it('an unpicked touch control says what a tap does, and the next tap exposes "Must See: <artist>"', async () => {
     setPointer(true);
     render(<SetPickControl artistName="Alpha" myPick={null} onSelect={vi.fn()} />);

@@ -56,6 +56,15 @@ describe('PlanNotesList', () => {
     expect(onOpenSet).toHaveBeenCalledWith(setA);
   });
 
+  it('puts two or more days in panes, and keeps one day at the reading width', () => {
+    const { container, rerender } = render(<PlanNotesList kind="notes" items={items} days={days} onOpenSet={vi.fn()} />);
+    expect(container.firstElementChild).toHaveClass('page-panes');
+    expect(container.firstElementChild!.children).toHaveLength(2);
+    rerender(<PlanNotesList kind="notes" items={items.slice(0, 1)} days={days} onOpenSet={vi.fn()} />);
+    expect(container.firstElementChild).not.toHaveClass('page-panes');
+    expect(container.firstElementChild).toHaveClass('max-w-[600px]');
+  });
+
   it('shows the right empty copy per kind', () => {
     const { rerender } = render(<PlanNotesList kind="reminders" items={[]} days={days} onOpenSet={vi.fn()} />);
     expect(screen.getByText('No reminders yet')).toBeInTheDocument();

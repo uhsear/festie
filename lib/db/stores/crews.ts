@@ -468,7 +468,8 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
      * member. A valid choice wins; otherwise the earliest-joined active member
      * takes over. A candidate whose transfer clashes on crews_reform_idem_uidx
      * (23505) is skipped. A crew with no usable candidate is left as it is: the
-     * 30-day purge deletes a sole-member crew.
+     * 30-day purge deletes a sole-member crew and hands a clashing one to its heir
+     * without the reform link.
      */
     async handOverOwnedCrews(userId: string, choices: Array<{ crewId: string; newOwnerId: string }> = []) {
       const handedOver: Array<{ crewId: string; newOwnerId: string }> = [];

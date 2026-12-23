@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
  * evenly; days that do not fit scroll, with a fade and chevron on the hidden side.
  */
 
-const WIDTHS = [320, 360, 390, 412, 768, 1280];
+const WIDTHS = [320, 360, 390, 412, 673, 768, 1024, 1280];
 
 async function withShape(page: Page, dayCount: number, stageCount: number, firstDay = '2026-06-05') {
   await page.route(/\/api\/v1\/festivals\/fest-1(\?.*)?$/, async (route) => {
@@ -81,8 +81,8 @@ for (const width of WIDTHS) {
     for (const w of widths) expect(Math.abs(w - widths[0]!)).toBeLessThanOrEqual(1);
     const days = page.locator('.scroll-row').filter({ has: page.getByRole('group', { name: 'Festival days' }) });
     const track = page.getByRole('group', { name: 'Festival days' });
-    // Ten days fit only on a desktop-wide rail.
-    const overflows = width < 1280;
+    // Ten days fit from lg, where the rail can take a line of its own.
+    const overflows = width < 1024;
     await expect.poll(() => track.evaluate((el) => el.scrollWidth > el.clientWidth + 2)).toBe(overflows);
     if (overflows) {
       await expect(days).toHaveClass(/fade-right/);

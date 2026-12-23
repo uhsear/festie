@@ -102,6 +102,17 @@ describe('ExpensesTab', () => {
     expect(await screen.findByRole('tablist', { name: 'Filter expenses' })).toHaveClass('grid', 'grid-cols-3');
   });
 
+  it('puts the filter directly above the list it filters, in the second of two panes', async () => {
+    mockApi([expense({})]);
+    const { container } = setup();
+    const filter = await screen.findByRole('tablist', { name: 'Filter expenses' });
+    expect(filter.nextElementSibling).toBe(document.getElementById('expenses-list-panel'));
+    const panes = container.querySelector('.page-panes')!.children;
+    expect(panes).toHaveLength(2);
+    expect(panes[0]).toContainElement(screen.getByRole('button', { name: 'Add expense' }));
+    expect(panes[1]).toContainElement(filter);
+  });
+
   it('shows an error state with Retry when the load fails and nothing is cached', async () => {
     vi.spyOn(api, 'get').mockRejectedValue(new Error('boom'));
     setup();

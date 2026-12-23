@@ -299,7 +299,6 @@ describe('GET /export/:festivalId/:profileId — crew scoping (Finding #6)', () 
             }
           : null,
       ),
-      getProfiles: mock.fn(async () => []),
       getUserFestivalProfile: mock.fn(async () => null),
       getUserById: mock.fn(async (id: any) => ({ id, username: 'exporter' })),
       serializeOwnProfile: (profile: any, user: any) => ({ ...profile, username: user?.username }),
@@ -333,7 +332,7 @@ describe('GET /export/:festivalId/:profileId — crew scoping (Finding #6)', () 
           ),
           // Festival-wide store: still contains a totally unrelated stranger (user-999)
           // who also joined f1 and picked set s1 — this is what the bug leaks.
-          getByFestival: mock.fn(async (fid: any) =>
+          listPicksByFestival: mock.fn(async (fid: any) =>
             fid === 'f1'
               ? [
                   { id: 'p1', userId: 'user-1', festivalId: 'f1', name: 'MyProfile', picks: { s1: 'must' }, notes: {} },

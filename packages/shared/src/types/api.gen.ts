@@ -106,7 +106,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Bulk archive festivals */
+        /** Soft-delete festivals in bulk; the path name is older than the archive feature */
         post: {
             parameters: {
                 query?: never;
@@ -1015,7 +1015,7 @@ export type paths = {
                     };
                     content?: never;
                 };
-                /** @description This festival is not in Archived. */
+                /** @description This festival is not in Deleted. */
                 404: {
                     headers: {
                         [name: string]: unknown;

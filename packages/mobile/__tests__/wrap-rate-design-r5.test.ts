@@ -40,11 +40,12 @@ describe('wrap and rate design sweep round 5 source guards', () => {
 
   it('crew wrap opens on the tab param, shares only with a loved set and cards only members with top sets', () => {
     expect(wrap).toContain("useState<'me' | 'crew'>(tabParam === 'crew' ? 'crew' : 'me')");
-    expect(wrap).toContain('canShare = hasData && wrap.setsSeenTogether.length > 0;');
+    // The canShare and ranked rules are tested in shared/src/utils/crewWrapPoster.test.ts.
+    expect(wrap).toContain('const { hasData, canShare, hasMoney, ranked, others } = crewWrapView(wrap, awardRows);');
     expect(wrap.match(/\{canShare \? \(/g)).toHaveLength(2);
     expect(wrap.match(/showMoney=\{posterMoney\}/g)).toHaveLength(2);
     expect(wrap).toContain('posterMoney = showMoney && hasMoney;');
-    expect(wrap).toContain('m.topSets.length > 0');
+    expect(wrap).toContain('{ranked.map((m) => (');
     expect(crewPoster).toContain('seenTogether.length > 0 ? (');
     expect(crewPoster).not.toContain('CREW_POSTER_NO_SEEN');
   });

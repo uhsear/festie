@@ -27,6 +27,7 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
     io,
     emitter,
     invalidateUserSessions,
+    removeFestivalSockets,
     requireRecentAuth,
     getUserById,
   } = deps;
@@ -163,6 +164,20 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
             status: r.status === 'archived' ? 'success' : 'failure',
           });
         }
+        // After the cache invalidations, because a client refetches on the event. After the audit rows and
+        // together, not in turn, because in a Redis outage every socket removal waits for its timeout.
+        await Promise.all(
+          results
+            .filter((r) => r.status === 'archived')
+            .map(async ({ festivalId }) => {
+              try {
+                await removeFestivalSockets(festivalId, io);
+              } catch (error: any) {
+                log.warn('bulk delete: festival socket removal failed', { festivalId, error: error?.message });
+              }
+              emitter.festivalDeleted({ id: festivalId });
+            }),
+        );
         return sendSuccess(res, { results });
       } catch (error: any) {
         log.error('bulk archive failed', { error: error.message });

@@ -3,6 +3,7 @@ import {
   bothLovedLabel,
   crewPosterContent,
   crewWrapCaption,
+  crewWrapView,
   lovedByLabel,
   lovedTogetherLabel,
   othersWithoutTopSetsLabel,
@@ -77,6 +78,34 @@ describe('crewPosterContent', () => {
     expect(othersWithoutTopSetsLabel(0)).toBeNull();
     expect(othersWithoutTopSetsLabel(1)).toBe('1 other has no set rated Good or Fire');
     expect(othersWithoutTopSetsLabel(9)).toBe('9 others have no set rated Good or Fire');
+  });
+});
+
+describe('crewWrapView', () => {
+  const none = { setsSeenTogether: [], totalSplit: 0, biggestSpender: null };
+  const flags = (over: Partial<CrewWrapData>, awardRows: unknown[] = []) => {
+    const { hasData, canShare, hasMoney } = crewWrapView(wrap({ ...none, ...over }), awardRows);
+    return { hasData, canShare, hasMoney };
+  };
+  const pair = { aUserId: 'a', aName: 'Ana', bUserId: 'b', bName: 'Ben', shared: 1, sharedSets: [] };
+
+  it.each([
+    ['nothing', {}, [], { hasData: false, canShare: false, hasMoney: false }],
+    ['a split only', { totalSplit: 12 }, [], { hasData: true, canShare: false, hasMoney: true }],
+    ['a biggest spender only', { biggestSpender: { userId: 'u', name: 'Sam', amount: 5 } }, [], { hasData: true, canShare: false, hasMoney: true }],
+    ['awards only', {}, [{}], { hasData: true, canShare: false, hasMoney: false }],
+    ['a taste pair only', { topOverlap: pair }, [], { hasData: true, canShare: false, hasMoney: false }],
+    ['one loved set', { setsSeenTogether: seen(1) }, [], { hasData: true, canShare: true, hasMoney: false }],
+    ['a loved set but no members', { setsSeenTogether: seen(1), memberCount: 0 }, [], { hasData: false, canShare: false, hasMoney: false }],
+  ])('with %s', (_name, over, awardRows, expected) => {
+    expect(flags(over, awardRows)).toEqual(expected);
+  });
+
+  it('gives a card only to members with a top set, and counts the rest', () => {
+    const amy = { userId: 'a', name: 'Amy', topSets: [{ setId: 's1', artist: 'HAYLA', rating: 5 }] };
+    const bo = { userId: 'b', name: 'Bo', topSets: [] };
+    expect(crewWrapView(wrap({ perMember: [bo, amy] }), [])).toMatchObject({ ranked: [amy], others: '1 other has no set rated Good or Fire' });
+    expect(crewWrapView(wrap({ perMember: [amy] }), []).others).toBeNull();
   });
 });
 

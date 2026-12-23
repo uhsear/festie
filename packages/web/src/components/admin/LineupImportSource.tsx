@@ -69,7 +69,7 @@ export default function LineupImportSource({
       <span className="text-sm text-text-muted">Up to 500 rows and 200 KB.</span>
     </div>
     <details className="bg-bg-card/60 border border-glass-border rounded-xl p-4 text-sm text-text-muted">
-    <summary className="cursor-pointer text-text-primary">How the import treats your file</summary>
+    <summary className="cursor-pointer text-text-primary -my-3 py-3">How the import treats your file</summary>
     <ul className="mt-2 space-y-1 list-disc list-inside">
       <li>Export, fill in stages and times in a sheet, then import. The preview shows every change before you save.</li>
       <li>The export also lists announced acts that have no set yet, with no stage or times. Fill those in, or delete rows you are not ready to place. A new set keeps the act&apos;s poster name.</li>
