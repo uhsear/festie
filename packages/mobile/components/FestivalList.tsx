@@ -17,9 +17,6 @@ import FollowButton from './FollowButton';
 import GuestLegalFooter from './GuestLegalFooter';
 import LiveText from './LiveText';
 
-/** Mirrors IOS_NATIVE_TAB_BAR_HEIGHT in (tabs)/index.tsx: the native iOS tab bar overlays content. */
-const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
-
 interface FestivalCardProps {
   festival: Festival;
   onPress: (id: string) => void;
@@ -244,6 +241,8 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: Fes
     <AppPressable
       testID={`festival-card-${festival.id}`}
       style={styles.cardBody}
+      // The card's padding is outside this button; its rim still opens the festival. No bottom slop: Follow and Share sit there.
+      hitSlop={{ top: t.spacing[3], left: t.spacing[3], right: t.spacing[3] }}
       onPress={() => onPress(festival.id)}
       activeOpacity={0.7}
       disabled={isSelecting}
@@ -671,7 +670,8 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
         }
       />
       {selectError ? (
-        <View style={[styles.selectErrorBar, Platform.OS === 'ios' && { bottom: t.spacing[4] + IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom }]}>
+        // Inside a tab, the iOS bottom inset already includes the native tab bar.
+        <View style={[styles.selectErrorBar, Platform.OS === 'ios' && { bottom: t.spacing[4] + insets.bottom }]}>
           <LiveText style={styles.selectError} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {"Couldn't load that festival. Check your signal and try again."}
           </LiveText>

@@ -35,7 +35,7 @@ describe('guest legal footer (source-level guards)', () => {
     const list = read('components/FestivalList.tsx');
     // The list, the failed load and the empty state all end in the past row.
     expect(list.match(/contentInsetAdjustmentBehavior="automatic"/g)).toHaveLength(3);
-    expect(list).toContain('IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom');
+    expect(list).toContain('bottom: t.spacing[4] + insets.bottom');
   });
 
   it('also shows on register and forgot-password, as on web', () => {
