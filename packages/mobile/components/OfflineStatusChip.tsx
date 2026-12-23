@@ -1,8 +1,7 @@
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { offlineActionLabel, offlineStatusLabel } from '@festie/shared/utils';
-import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { offlineChipState } from '@festie/shared/utils';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import { useOfflinePackReminder } from '../hooks/useOfflinePackReminder';
@@ -37,15 +36,9 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
   const { overall } = summary;
   // Coral and "incomplete" only when a step failed; unsaved steps are neutral.
   const failed = overall === 'partial' && summary.hasError;
-  // Downloading needs signal: offline, say so and disable instead of failing every step (web does the same).
-  const offlineBlocked = offlineMode && !isDownloading;
-  const label = offlineBlocked
-    ? offlineActionLabel(summary, true)
-    : failed
-      ? `Offline download incomplete · ${RETRY_LABEL}`
-      : offlineStatusLabel(summary, undefined, hasMap);
+  const { label, busy, blocked } = offlineChipState(summary, { offline: offlineMode, isDownloading, hasMap });
   const a11yLabel =
-    overall === 'partial' && summary.pending.length && !offlineBlocked ? `${label}. Not saved yet: ${summary.pending.join(', ')}` : label;
+    overall === 'partial' && summary.pending.length && !blocked ? `${label}. Not saved yet: ${summary.pending.join(', ')}` : label;
   const icon = overall === 'ready' ? 'checkmark-circle' : failed ? 'alert-circle' : 'download-outline';
   const iconColor = overall === 'ready' ? t.colors.accent.aqua : failed ? t.colors.accent.coral : t.colors.text.muted;
 
@@ -75,11 +68,11 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
       <AppPressable
         style={[styles.chip, styles.chipButton]}
         onPress={download}
-        disabled={isDownloading || offlineBlocked}
+        disabled={busy || blocked}
         hitSlop={CHIP_HIT_SLOP}
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
-        accessibilityState={{ busy: isDownloading, disabled: isDownloading || offlineBlocked }}
+        accessibilityState={{ busy, disabled: busy || blocked }}
       >
         {content}
       </AppPressable>

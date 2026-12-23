@@ -42,7 +42,7 @@ function StepRow({
   const isError = section.status === 'error';
 
   return (
-    <li className="flex flex-wrap items-center gap-x-3 py-2" aria-live="polite" aria-atomic="true">
+    <li className="flex flex-wrap items-center gap-x-3 py-2">
       {/* Step indicator: pending dot / active pulse / done check / error icon */}
       <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
         {isDone ? (
@@ -89,7 +89,7 @@ function StepRow({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1 text-text-danger hover:text-text-primary transition-colors focus-visible:outline-1 focus-visible:outline-accent-coral rounded"
+            className="-my-2 inline-flex min-h-11 items-center gap-1 px-2 text-text-danger hover:text-text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua rounded"
             aria-label={`${RETRY_LABEL} ${label}`}
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
@@ -104,6 +104,24 @@ function StepRow({
       </span>
       {detail && <p className="basis-full pl-8 pt-1 text-xs text-text-danger">{detail}</p>}
     </li>
+  );
+}
+
+// The map's saved state loads after the first render, so a result counts as news only once a download has run here.
+function DownloadAnnouncer({ summary }: { summary: ReturnType<typeof useOfflineDownload>['summary'] }) {
+  const isSyncing = summary.overall === 'syncing';
+  const [sawDownload, setSawDownload] = useState(isSyncing);
+  if (isSyncing && !sawDownload) setSawDownload(true);
+
+  let announcement = '';
+  if (isSyncing) announcement = 'Offline download started';
+  else if (sawDownload && summary.overall === 'ready') announcement = 'Offline download complete';
+  else if (sawDownload && summary.hasError) announcement = 'Offline download failed';
+
+  return (
+    <p role="status" className="sr-only">
+      {announcement}
+    </p>
   );
 }
 
@@ -203,6 +221,8 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
         </button>
       </div>
 
+      {/* The visible labels stay out of live regions: "synced N ago" ticks every minute and would be re-announced. */}
+      <DownloadAnnouncer key={festivalId} summary={summary} />
       {mapMessage && (
         <p role="alert" className="pb-2 text-xs text-text-danger">
           {mapMessage}
@@ -236,7 +256,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
             <button
               type="button"
               onClick={() => void removeMap()}
-              className="mt-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-1 focus-visible:outline-accent-aqua rounded"
+              className="mt-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua rounded"
             >
               Delete downloaded map
             </button>

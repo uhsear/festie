@@ -157,11 +157,65 @@ describe('OfflineReadinessCard', () => {
     expect(h.removeMap).toHaveBeenCalledTimes(1);
   });
 
+  it('announces the overall state once, from a region mounted before the download starts', () => {
+    const { rerender } = render(<OfflineReadinessCard festivalId="fest-1" />);
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    const say = (sections: Parameters<typeof setState>[0]) => {
+      setState(sections);
+      rerender(<OfflineReadinessCard festivalId="fest-1" className={JSON.stringify(sections)} />);
+      expect(screen.getByRole('status')).toBe(status);
+      return status.textContent;
+    };
+    expect(say({ schedule: { status: 'syncing', syncedAt: null } })).toBe('Offline download started');
+    expect(say({ schedule: ready, weather: { status: 'error', syncedAt: null } })).toBe('Offline download failed');
+    expect(say({ schedule: ready })).toBe('');
+    expect(say({ schedule: { status: 'syncing', syncedAt: null } })).toBe('Offline download started');
+    expect(say({ schedule: ready, picks: ready, crew: ready, weather: ready, art: ready })).toBe('Offline download complete');
+  });
+
+  it('announces a result only for a download it saw run, for that festival', () => {
+    const saved = { schedule: ready, picks: ready, crew: ready, weather: ready, art: ready };
+    const syncing: Sec = { status: 'syncing', syncedAt: null };
+    setState(saved, { map: idle });
+    const { rerender } = render(<OfflineReadinessCard festivalId="fest-1" />);
+    const say = (festivalId: string, map: Sec) => {
+      setState(saved, { map });
+      rerender(<OfflineReadinessCard festivalId={festivalId} />);
+      return screen.getByRole('status').textContent;
+    };
+    // The saved map is read from the cache after the first render, so this is not a finished download.
+    expect(say('fest-1', ready)).toBe('');
+    expect(say('fest-1', syncing)).toBe('Offline download started');
+    expect(say('fest-1', ready)).toBe('Offline download complete');
+    expect(say('fest-2', idle)).toBe('');
+    expect(say('fest-2', ready)).toBe('');
+  });
+
+  it('stays silent about a failure stored before it mounted', () => {
+    setState({ schedule: ready, weather: { status: 'error', syncedAt: null } });
+    render(<OfflineReadinessCard festivalId="fest-1" />);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
   describe('hidden tab', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => {
       vi.restoreAllMocks();
       vi.useRealTimers();
+    });
+
+    it('changes no live region text as the saved ages advance', () => {
+      const saved: Sec = { status: 'ready', syncedAt: Date.now() };
+      setState({ schedule: saved, picks: saved, crew: saved, weather: saved, art: saved });
+      const { container } = render(<OfflineReadinessCard festivalId="fest-1" />);
+      open();
+      const live = () => [...container.querySelectorAll('[aria-live], [role=status], [role=alert]')].map((el) => el.textContent);
+      const before = live();
+      expect(before.length).toBeGreaterThan(0);
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(screen.getAllByText('synced 1m ago')).toHaveLength(5);
+      expect(live()).toEqual(before);
     });
 
     it('skips the tick while hidden and shows the right age as soon as the tab is visible', () => {

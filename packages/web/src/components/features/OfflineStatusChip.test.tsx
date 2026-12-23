@@ -162,6 +162,21 @@ describe('OfflineStatusChip', () => {
     expect(screen.getByRole('button', { name: 'Connect to download' })).toBeDisabled();
   });
 
+  it('marks a failed download with the danger alert icon, online and offline, and no other state', () => {
+    const icon = () => screen.getByRole('button').querySelector('svg')!;
+    setHook('partial', { hasError: true });
+    const { rerender } = render(<OfflineStatusChip />);
+    expect(icon()).toHaveClass('text-text-danger');
+    h.offlineMode = true;
+    rerender(<OfflineStatusChip className="offline" />);
+    expect(screen.getByRole('button', { name: 'Connect to download' })).toBeInTheDocument();
+    expect(icon()).toHaveClass('text-text-danger');
+    h.offlineMode = false;
+    setHook('partial', { hasError: false, savedCount: 2, totalCount: 5 });
+    rerender(<OfflineStatusChip />);
+    expect(icon()).not.toHaveClass('text-text-danger');
+  });
+
   describe('hidden tab', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => {
