@@ -10,10 +10,10 @@ import {
   buildWrapCards,
   crewAwardRows,
   crewWrapCaption,
+  crewWrapView,
   CREW_SHARE_LOCKED,
   LOVED_SECTION_LABEL,
   lovedTogetherLabel,
-  othersWithoutTopSetsLabel,
   overlapText,
   festivalLoadState,
   formatAmount,
@@ -450,14 +450,7 @@ function CrewWrapTab({
   }
 
   const awardRows = crewAwardRows(wrap.awards, myUserId);
-  const hasData =
-    wrap.memberCount > 0 &&
-    (wrap.topOverlap !== null || wrap.biggestSpender !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0 || awardRows.length > 0);
-  // The poster leads with the loved count, so there is nothing to share at zero.
-  const canShare = hasData && wrap.setsSeenTogether.length > 0;
-  const hasMoney = wrap.totalSplit > 0 || wrap.biggestSpender !== null;
-  const ranked = wrap.perMember.filter((m) => m.topSets.length > 0);
-  const others = othersWithoutTopSetsLabel(wrap.perMember.length - ranked.length);
+  const { hasData, canShare, hasMoney, ranked, others } = crewWrapView(wrap, awardRows);
 
   return (
     <div className="max-w-lg mx-auto flex flex-col gap-4 pt-4 pb-6">

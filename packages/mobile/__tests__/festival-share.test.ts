@@ -38,9 +38,9 @@ describe('T50 mobile festival share', () => {
     expect(src).toContain('showActions={!showPast}');
   });
 
-  it('shows the venue only, but speaks the full location', () => {
+  it('shows and speaks the venue only', () => {
     expect(card).toContain('{festivalVenue(festival.location)}');
-    expect(card).toMatch(/const a11yLabel = \[.*, dateRange, festival\.location\]/);
+    expect(card).toMatch(/const a11yLabel = \[.*, dateRange, festival\.location && festivalVenue\(festival\.location\)\]/);
   });
 
   it('names Past festivals without a second line', () => {

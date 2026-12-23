@@ -204,9 +204,11 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
       ) : (
         <h2 className="sr-only">Artists</h2>
       )}
-      <p className="text-sm text-text-secondary">
-        {linked} of {artists.length} {artists.length === 1 ? 'artist has' : 'artists have'} a link.
-      </p>
+      {artists.length > 0 && (
+        <p className="text-sm text-text-secondary">
+          {linked} of {artists.length} {artists.length === 1 ? 'artist has' : 'artists have'} a link.
+        </p>
+      )}
 
       <div role="group" aria-label="Show" className="flex flex-wrap items-center gap-2">
         {([

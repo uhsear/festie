@@ -21,12 +21,13 @@
  */
 
 import type { Router } from 'express';
+import { resetPasswordForRecovery } from '../lib/auth/password-recovery';
 import { hashSessionToken, mintEmailToken } from '../lib/crypto-auth';
 import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rate-limiting';
 import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
 import { escapeHtml } from '../lib/helpers/sanitize';
 import { brandCss, brandLinkHtml } from '../lib/brand-html';
-import { designCss, headSnippet } from '../lib/design-css';
+import { ctaOutlineCss, designCss, headSnippet } from '../lib/design-css';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { RouteDeps } from '../lib/types';
@@ -36,7 +37,6 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     express,
     config,
     log,
-    hashPassword,
     checkPasswordPolicy,
     invalidateUserSessions,
     disconnectUserSockets,
@@ -404,21 +404,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
           return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
         }
 
-        await stores.users.update(targetUserId, { passwordHash: await hashPassword(newPassword) });
-        invalidateUserCache();
-        if (stores.loginFailures) await stores.loginFailures.reset(targetUserId);
-        await invalidateUserSessions(targetUserId);
-        // Revoke long-lived refresh tokens so a held token chain cannot
-        // mint new sessions after the password reset (H2).
-        if (stores.refreshTokens) await stores.refreshTokens.revokeAll(targetUserId);
-        // A recovery reset must also kill any pending email-change link: the
-        // user reaching for /forgot-password is exactly the user whose session
-        // may already have requested a change to an attacker's address.
-        await stores.emailTokens.invalidatePendingEmailChanges(targetUserId, user.email ?? null);
-        // Retire every other outstanding reset link too, e.g. a "This wasn't me"
-        // link alongside a forgot-password one: either could reset again.
-        await stores.emailTokens.invalidateResetTokens(targetUserId);
-        await disconnectUserSockets(targetUserId, io);
+        await resetPasswordForRecovery(user, newPassword, deps);
 
         const auditLog = createAuditLog('user_reset_password', 'user', {
           userId: targetUserId,
@@ -473,6 +459,7 @@ ${headSnippet}
 <script src="/page-theme.js"></script>
 <style>
 ${designCss}
+${ctaOutlineCss}
 ${brandCss}
   :root { --ok: ${colors.live.text}; }
   @media (prefers-color-scheme: light) { :root { --ok: ${colorsDaylight.live.text}; } }
@@ -484,7 +471,7 @@ ${brandCss}
   .ds-cta { margin-top: 24px; }
   button.ds-cta { border: 0; cursor: pointer; }
   .hint { margin-top: 16px; font-size: 13px; }
-  .keep { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border: 1px solid var(--ds-border); border-radius: 999px; color: var(--ds-text); font-weight: 600; text-decoration: none; }
+  .hint .ds-cta { margin-top: 0; }
 </style></head>
 <body>
 <main class="card">
@@ -494,7 +481,7 @@ ${brandCss}
   <p>${escapeHtml(message)}</p>
   ${
     form
-      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>${form.keepHref ? `<p class="hint"><a class="keep" href="${escapeHtml(form.keepHref)}">Keep them</a></p>` : ''}`
+      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>${form.keepHref ? `<p class="hint"><a class="ds-cta ds-cta-outline" href="${escapeHtml(form.keepHref)}">Keep them</a></p>` : ''}`
       : `<a class="ds-cta" href="${action.href}">${action.label}</a>`
   }
   ${retryHint}

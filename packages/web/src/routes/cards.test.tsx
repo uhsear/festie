@@ -57,6 +57,7 @@ vi.mock('../components/features/PhaseHomeActions', () => ({
     <div data-testid="band" data-actions={actions.map((a) => a.key).join(' ')}>{trailing}</div>
   ),
 }));
+vi.mock('../components/features/NowNextStrip', () => ({ default: () => <div data-testid="now-strip" /> }));
 vi.mock('../components/features/OtherDayMatches', () => ({ default: () => null }));
 vi.mock('../hooks/useOfflineDownload', () => ({ useOfflineDownload: () => ({ mapStatus: null }) }));
 vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <div data-testid="offline-chip" /> }));
@@ -128,6 +129,24 @@ describe('CardsView order and earlier row', () => {
     authState.user = null;
     expect(screen.queryByTestId('band')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('offline-chip')).toHaveLength(1);
+  });
+
+  it('puts the Now strip in one row with the shortcuts, above the lineup', () => {
+    authState.user = { id: 'u1' };
+    render(<CardsView />);
+    authState.user = null;
+    const row = screen.getByTestId('now-strip').parentElement!;
+    expect(row).toContainElement(screen.getByTestId('band'));
+    // A guest or a user with no picks and no shortcuts must get no gap.
+    expect(row.className).toContain('empty:hidden');
+    expect(row).not.toContainElement(screen.getByRole('region', { name: 'Card view' }));
+  });
+
+  it('keeps the checklist under the Now strip row, not inside it', () => {
+    ready.visible = true;
+    render(<CardsView />);
+    ready.visible = false;
+    expect(screen.getByTestId('now-strip').parentElement).not.toContainElement(screen.getByTestId('ready-card'));
   });
 
   it('folds ended sets into one collapsed row and keeps time order', () => {

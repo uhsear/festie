@@ -304,6 +304,12 @@ export async function createCrewViaApi(context: BrowserContext, app: AppRef, nam
   return { id: data.id, inviteCode: data.inviteCode };
 }
 
+// Join a festival as the user whose cookie `context` holds.
+export async function joinFestivalViaApi(context: BrowserContext, app: AppRef, festivalId: string) {
+  const res = await context.request.post(`${app.baseUrl}/api/v1/profiles`, { headers: API_HEADERS, data: { festivalId } });
+  expect(res.ok(), `festival join failed (${res.status()})`).toBe(true);
+}
+
 // A second browser context for a second user. It carries the same clock, pre-set
 // onboarding flag and service-worker block as the default `page` fixture.
 export async function openUserContext(browser: Browser) {

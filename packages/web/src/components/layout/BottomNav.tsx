@@ -99,7 +99,8 @@ export default function BottomNav() {
       className={cn(
         // Shown on mobile AND tablet (<lg). Desktop (lg+) uses the header tabs
         // instead. Clean single handoff at lg — see Header's nav comment.
-        'hidden max-lg:block flex-shrink-0',
+        // z-40: the SOS hold hint opens above the bar, over the grid's floating controls (z-30).
+        'hidden max-lg:flex items-center flex-shrink-0 z-40',
         'bg-[var(--color-bg-chrome)] backdrop-saturate-[180%] backdrop-blur-[var(--glass-blur-strong)]',
         'border-t border-border',
         '[padding:6px_0_max(8px,env(safe-area-inset-bottom))]',
@@ -110,7 +111,7 @@ export default function BottomNav() {
       )}
       data-bottom-nav
     >
-      <nav className="flex justify-around w-full max-md:gap-0.5" aria-label="Primary">
+      <nav className="flex justify-around flex-1 min-w-0 max-md:gap-0.5" aria-label="Primary">
         {APP_SECTIONS.map((section) => {
           const href = section.key === 'lineup' ? lineupHref : SECTION_HREF[section.key];
           const isGuestTab = section.key === 'more' && !user;
@@ -178,6 +179,8 @@ export default function BottomNav() {
           );
         })}
       </nav>
+      {/* SosDock puts the SOS button here below lg. The negative margin lets it use the bar's own padding, so the bar keeps its height. */}
+      <div id="sos-slot-bar" className="shrink-0 px-2 -my-1.5 empty:hidden" />
     </div>
   );
 }

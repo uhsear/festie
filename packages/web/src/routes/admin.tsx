@@ -143,11 +143,12 @@ function AdminPanelInner() {
         <button
           type="button"
           onClick={openAdminPalette}
-          aria-label="Find a festival, artist, organization, report, user, crew or invite code"
           className="inline-flex items-center gap-2 min-h-11 px-3 rounded-md border border-glass-border text-sm text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           <Search className="w-4 h-4" aria-hidden="true" />
-          <span>Find</span>
+          <span>
+            Find<span className="sr-only"> a festival, artist, organization, report, user, crew or invite code</span>
+          </span>
           <kbd className="hidden md:inline text-xs text-text-muted">{IS_MAC ? '⌘ K' : 'Ctrl K'}</kbd>
         </button>
       }

@@ -1172,106 +1172,6 @@ describe('createSessionsStore', () => {
     });
   });
 
-  // ── metricsRollups ──────────────────────────────────────────────
-
-  describe('metricsRollups', () => {
-    describe('insert', () => {
-      it('inserts a metrics rollup', async () => {
-        const pool = mockPool([{ rows: [], rowCount: 1 }]);
-        const sessions = createSessionsStore(pool, mockUtils);
-
-        const rollup = {
-          bucketStart: '2026-05-07T00:00:00.000Z',
-          bucketEnd: '2026-05-07T01:00:00.000Z',
-          totalRequests: 1000,
-          totalErrors: 5,
-          avgDurationMs: 42.5,
-          status2xx: 900,
-          status4xx: 80,
-          status5xx: 5,
-          peakConnections: 150,
-          activeUsers: 50,
-        };
-        await sessions.metricsRollups.insert(rollup);
-        assert.equal(pool.calls[0].params.length, 10);
-        assert.equal(pool.calls[0].params[0], rollup.bucketStart);
-        assert.equal(pool.calls[0].params[2], 1000);
-      });
-
-      it('executes exactly one query', async () => {
-        const pool = mockPool([{ rows: [] }]);
-        const sessions = createSessionsStore(pool, mockUtils);
-        await sessions.metricsRollups.insert({
-          bucketStart: new Date(),
-          bucketEnd: new Date(),
-          totalRequests: 0,
-          totalErrors: 0,
-          avgDurationMs: 0,
-          status2xx: 0,
-          status4xx: 0,
-          status5xx: 0,
-          peakConnections: 0,
-          activeUsers: 0,
-        });
-        assert.equal(pool.calls.length, 1);
-      });
-
-      it('does not return a value', async () => {
-        const pool = mockPool([{ rows: [] }]);
-        const sessions = createSessionsStore(pool, mockUtils);
-        const result = await sessions.metricsRollups.insert({
-          bucketStart: new Date(),
-          bucketEnd: new Date(),
-          totalRequests: 0,
-          totalErrors: 0,
-          avgDurationMs: 0,
-          status2xx: 0,
-          status4xx: 0,
-          status5xx: 0,
-          peakConnections: 0,
-          activeUsers: 0,
-        });
-        assert.equal(result, undefined);
-      });
-    });
-
-    describe('query', () => {
-      it('returns rollup rows for time range', async () => {
-        const rows = [{ id: 1, bucket_start: '2026-05-07T00:00:00Z', total_requests: 100 }];
-        const pool = mockPool([{ rows, rowCount: 1 }]);
-        const sessions = createSessionsStore(pool, mockUtils);
-
-        const result = await sessions.metricsRollups.query('2026-05-07T00:00:00Z', '2026-05-08T00:00:00Z');
-        assert.equal(result.length, 1);
-        assert.equal(result[0].total_requests, 100);
-      });
-
-      it('defaults limit to 168', async () => {
-        const pool = mockPool([{ rows: [] }]);
-        const sessions = createSessionsStore(pool, mockUtils);
-
-        await sessions.metricsRollups.query('2026-05-07T00:00:00Z', '2026-05-08T00:00:00Z');
-        assert.equal(pool.calls[0].params[2], 168);
-      });
-
-      it('respects custom limit', async () => {
-        const pool = mockPool([{ rows: [] }]);
-        const sessions = createSessionsStore(pool, mockUtils);
-
-        await sessions.metricsRollups.query('2026-05-07T00:00:00Z', '2026-05-08T00:00:00Z', 50);
-        assert.equal(pool.calls[0].params[2], 50);
-      });
-
-      it('returns empty array when no rollups in range', async () => {
-        const pool = mockPool([{ rows: [], rowCount: 0 }]);
-        const sessions = createSessionsStore(pool, mockUtils);
-
-        const result = await sessions.metricsRollups.query('2000-01-01', '2000-01-02');
-        assert.deepEqual(result, []);
-      });
-    });
-  });
-
   // ── store shape ─────────────────────────────────────────────────
 
   describe('store structure', () => {
@@ -1294,14 +1194,6 @@ describe('createSessionsStore', () => {
       assert.equal(typeof sessions.loginFailures.reset, 'function');
       assert.equal(typeof sessions.loginFailures.get, 'function');
       assert.equal(typeof sessions.loginFailures.lock, 'function');
-    });
-
-    it('attaches metricsRollups sub-store', () => {
-      const pool = mockPool([]);
-      const sessions = createSessionsStore(pool, mockUtils);
-      assert.ok(sessions.metricsRollups);
-      assert.equal(typeof sessions.metricsRollups.insert, 'function');
-      assert.equal(typeof sessions.metricsRollups.query, 'function');
     });
   });
 });

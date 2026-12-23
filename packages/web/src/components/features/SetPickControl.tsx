@@ -31,6 +31,8 @@ interface SetPickControlProps {
   /** The pick is not yet on the server: the active button shows a clock. */
   syncState?: 'saving' | 'queued' | null;
   disabled?: boolean;
+  /** A past festival: the pick is shown as a label, not offered. */
+  readOnly?: boolean;
   onSelect: (priority: Priority, currentlyActive: boolean) => void;
 }
 
@@ -39,7 +41,7 @@ interface SetPickControlProps {
  * Must, Want and Maybe appears on hover or focus (fine pointer) or after one tap (touch).
  * The trio stays in the DOM for a fine pointer, so a keyboard reaches each priority in one Tab step.
  */
-export default function SetPickControl({ artistName, myPick, syncState = null, disabled, onSelect }: SetPickControlProps) {
+export default function SetPickControl({ artistName, myPick, syncState = null, disabled, readOnly, onSelect }: SetPickControlProps) {
   const touchFirst = useMediaQuery(TOUCH_FIRST);
   const [open, setOpen] = useState(false);
   const groupRef = useRef<HTMLDivElement>(null);
@@ -61,9 +63,24 @@ export default function SetPickControl({ artistName, myPick, syncState = null, d
     }
   };
 
+  const chosen = myPick ? PRIORITY_SYMBOLS[myPick] : null;
+  const pendingNote = syncState === 'queued' ? ' (saved on this device, will sync)' : syncState === 'saving' ? ' (saving)' : '';
+
+  if (readOnly) {
+    if (!myPick || !chosen) return null;
+    return (
+      <span className={cn('h-11 px-3 gap-1.5 inline-flex items-center rounded-full border', ACTIVE_CLASS[PRI_KEY[myPick]])}>
+        <span className={myPick === 'must' ? ICON_TEXT.must : undefined}>
+          <PriorityIcon priority={myPick} filled />
+        </span>
+        <span className="text-xs font-semibold" aria-hidden="true">{chosen.short}</span>
+        <span className="sr-only">{`${chosen.label}: ${artistName}${pendingNote}`}</span>
+        {syncState && <Clock className="w-4 h-4 ml-0.5" aria-hidden="true" data-testid="pick-pending-clock" />}
+      </span>
+    );
+  }
+
   if (!expanded) {
-    const chosen = myPick ? PRIORITY_SYMBOLS[myPick] : null;
-    const pendingNote = syncState === 'queued' ? ' (saved on this device, will sync)' : syncState === 'saving' ? ' (saving)' : '';
     return (
       <button
         ref={toggleRef}

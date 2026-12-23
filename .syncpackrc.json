@@ -18,7 +18,7 @@
   "versionGroups": [
     {
       "label": "Runtime libs shared across backend, web, and mobile must not drift",
-      "dependencies": ["zod", "socket.io-client", "zustand"],
+      "dependencies": ["zod", "socket.io-client", "zustand", "papaparse", "@types/papaparse"],
       "packages": ["**"]
     },
     {

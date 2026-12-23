@@ -49,7 +49,7 @@ export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNote
   }
 
   return (
-    <div>
+    <div className={groups.length > 1 ? 'page-panes' : 'max-w-[600px]'}>
       {groups.map((group) => (
         <div key={group.id} className="mb-4">
           <h2 className="mb-3 pb-2.5 border-b border-border text-sm font-medium text-text-secondary">

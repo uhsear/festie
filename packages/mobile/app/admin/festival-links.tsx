@@ -249,9 +249,11 @@ export default function FestivalArtistsScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
         {festivalName ? <Text style={styles.stageName}>{festivalName}</Text> : null}
-        <Text style={styles.coverage}>
-          {`${linked} of ${artists.length} ${artists.length === 1 ? 'artist has' : 'artists have'} a link.`}
-        </Text>
+        {artists.length > 0 ? (
+          <Text style={styles.coverage}>
+            {`${linked} of ${artists.length} ${artists.length === 1 ? 'artist has' : 'artists have'} a link.`}
+          </Text>
+        ) : null}
 
         <LabeledTextInput label="Find an artist" value={nameFilter} onChangeText={setNameFilter} placeholder="Artist name" autoCapitalize="none" />
 

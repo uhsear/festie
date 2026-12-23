@@ -93,7 +93,6 @@ function makeMockDeps(overrides: any = {}) {
       updatedAt: '2026-01-01T00:00:00.000Z',
     })),
     getUsers: mock.fn(async () => []),
-    getProfiles: mock.fn(async () => []),
     disconnectUserSockets: mock.fn(),
     disconnectSessionTokens: mock.fn(),
     fetchRevocationSockets: mock.fn(async () => []),
@@ -137,14 +136,15 @@ function makeMockDeps(overrides: any = {}) {
         reactivate: mock.fn(async () => {}),
       },
       profiles: {
+        getByUserId: mock.fn(async () => []),
         update: mock.fn(async () => {}),
-        deleteByUserId: mock.fn(async () => {}),
+        deleteByUserId: mock.fn(async () => []),
         restoreByUserId: mock.fn(async () => 0),
         claimOrphanProfiles: mock.fn(async () => {}),
       },
       pool: { query: mock.fn(async () => ({ rows: [] })) },
       roles: { getUserRoles: mock.fn(async () => []) },
-      organizations: { listForUser: mock.fn(async () => []) },
+      organizations: { listForUser: mock.fn(async () => []), lastOwnerOrganizationNames: mock.fn(async () => []) },
       emailTokens: {
         getPendingEmailChange: mock.fn(async () => null),
         checkEmailExists: mock.fn(async () => false),
@@ -166,10 +166,10 @@ function makeMockDeps(overrides: any = {}) {
         hardDelete: mock.fn(async () => {}),
       },
       auditLog: null,
-      deviceTokens: null,
-      crews: null,
-      notificationPrefs: null,
-      topicSubscriptions: null,
+      deviceTokens: { listByUser: mock.fn(async () => []), deleteByUser: mock.fn(async () => {}) },
+      crews: { listByUser: mock.fn(async () => []), handOverOwnedCrews: mock.fn(async () => []) },
+      notificationPrefs: { get: mock.fn(async () => ({})) },
+      topicSubscriptions: { getForUser: mock.fn(async () => ({})) },
     },
     invalidateUserCache: mock.fn(),
     invalidateFestivalCache: mock.fn(),
@@ -637,12 +637,12 @@ describe('routes/auth.js — createAuthRoutes', () => {
   // ── GET /me ───────────────────────────────────────────────────────
   describe('GET /me', () => {
     test('returns current user info', async () => {
-      const deps = makeMockDeps({
-        getProfiles: mock.fn(async () => [
-          { userId: 'user-1', festivalId: 'f-1', id: 'p-1' },
-          { userId: 'user-2', festivalId: 'f-2', id: 'p-2' },
-        ]),
-      });
+      const profiles = [
+        { userId: 'user-1', festivalId: 'f-1', id: 'p-1' },
+        { userId: 'user-2', festivalId: 'f-2', id: 'p-2' },
+      ];
+      const deps = makeMockDeps();
+      deps.stores.profiles.getByUserId = mock.fn(async (userId: string) => profiles.filter((p) => p.userId === userId));
       deps.stores.roles = { getUserRoles: mock.fn(async () => ['user']) };
       const router = createAuthRoutes(deps);
       const app = createApp(router);
@@ -1261,7 +1261,7 @@ describe('routes/account.js — createAccountRoutes', () => {
   describe('DELETE / (soft-delete account)', () => {
     test('soft-deletes account with correct password', async () => {
       const updateUser = mock.fn(async () => {});
-      const deleteProfiles = mock.fn(async () => {});
+      const deleteProfiles = mock.fn(async () => []);
       const deps = makeMockDeps({
         getUserById: mock.fn(async () => ({
           id: 'user-1',
@@ -1280,6 +1280,10 @@ describe('routes/account.js — createAccountRoutes', () => {
           pool: { query: mock.fn(async () => ({ rows: [] })) },
           roles: { getUserRoles: mock.fn(async () => []) },
           sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
+          organizations: { lastOwnerOrganizationNames: mock.fn(async () => []) },
+          crews: { handOverOwnedCrews: mock.fn(async () => []) },
+          refreshTokens: { revokeAll: mock.fn(async () => {}) },
+          deviceTokens: { deleteByUser: mock.fn(async () => {}) },
         },
       });
       const router = createAccountRoutes(deps);
@@ -1372,20 +1376,20 @@ describe('routes/account.js — createAccountRoutes', () => {
           createdAt: '2026-01-01',
           updatedAt: '2026-01-01',
         })),
-        getProfiles: mock.fn(async () => [
-          {
-            userId: 'user-1',
-            festivalId: 'f-1',
-            id: 'p-1',
-            name: 'Me',
-            picks: {},
-            notes: {},
-            reminders: {},
-            createdAt: '2026-01-01',
-            updatedAt: '2026-01-01',
-          },
-        ]),
       });
+      deps.stores.profiles.getByUserId = mock.fn(async () => [
+        {
+          userId: 'user-1',
+          festivalId: 'f-1',
+          id: 'p-1',
+          name: 'Me',
+          picks: {},
+          notes: {},
+          reminders: {},
+          createdAt: '2026-01-01',
+          updatedAt: '2026-01-01',
+        },
+      ]);
       const router = createAccountRoutes(deps);
       const app = createApp(router);
 
@@ -1411,6 +1415,85 @@ describe('routes/account.js — createAccountRoutes', () => {
       assert.equal(res.body.error.code, 'NOT_FOUND');
     });
 
+    test('exports every section in order, with no field beyond the documented ones', async () => {
+      const at = '2026-01-01T00:00:00.000Z';
+      const profile = {
+        id: 'p-1', festivalId: 'f-1', name: 'Me', picks: { s1: 'must' }, notes: { s1: 'front' }, reminders: { s1: 15 },
+        interests: { l1: { state: 'open' } }, createdAt: at, updatedAt: at,
+      };
+      const device = { id: 'dt-1', platform: 'ios', deviceName: 'iPhone', createdAt: at, lastUsedAt: at };
+      const crew = { id: 'c-1', name: 'Crew One', festivalId: 'f-1', role: 'member', joinedAt: at };
+      const identity = { provider: 'google', subject: 'sub-1', email: 'g@example.com', createdAt: at, lastUsedAt: at };
+      const block = { userId: 'u-2', username: 'bob', name: null, createdAt: at };
+      const report = { id: 'rep-1', reportedUsername: 'bob', reason: 'spam', createdAt: at };
+      const deps = makeMockDeps({
+        getUserById: mock.fn(async () => ({
+          id: 'user-1', username: 'testuser', email: 'test@example.com', displayName: 'Tess', dateOfBirth: '1990-01-01',
+          venmoHandle: 'tess-v', cashappCashtag: null, paypalHandle: undefined, passwordHash: 'secret-hash', createdAt: at, updatedAt: at,
+        })),
+        stores: {
+          profiles: { getByUserId: mock.fn(async () => [{ ...profile, userId: 'user-1' }]) },
+          deviceTokens: { listByUser: mock.fn(async () => [{ ...device, token: 'secret-push' }]) },
+          crews: { listByUser: mock.fn(async () => [{ ...crew, inviteCode: 'secret-code' }]) },
+          sessions: { listUserSessions: mock.fn(async () => [{ token: 'secret-session', createdAt: 0, lastAccess: 1000, deviceLabel: 'Pixel 9' }]) },
+          notificationPrefs: { get: mock.fn(async () => ({ push: true })) },
+          topicSubscriptions: { getForUser: mock.fn(async () => ({ lineup: true })) },
+          identities: { listByUser: mock.fn(async () => [{ ...identity, appleRefreshTokenEnc: 'secret-apple' }]) },
+          moderation: { listBlocks: mock.fn(async () => [block]), listReportsSent: mock.fn(async () => [report]) },
+          crewStatus: {
+            listByUser: mock.fn(async () => [{
+              crew_id: 'c-1', status: 'here', target_meeting_point_id: 'm-1', eta_minutes: 5, note: 'soon',
+              latitude: 28.1, longitude: -81.6, location_captured_at: at, updated_at: at, user_id: 'user-1',
+            }]),
+          },
+          shareLinks: {
+            getStatus: mock.fn(async () => ({
+              publicSchedule: true, sharePicksDiscord: true, sharePicksDiscordAt: at, sharePicksDiscordCopyVersion: 'v1', linksResetAt: at,
+            })),
+          },
+        },
+      });
+
+      const res = await request(createApp(createAccountRoutes(deps))).get('/export');
+
+      assert.equal(res.status, 200);
+      const { exportDate, ...sections } = res.body.data;
+      assert.ok(!Number.isNaN(Date.parse(exportDate)));
+      const authored = [
+        'ratings', 'caught', 'followedFestivals', 'expenses', 'pollsCreated', 'pollVotes', 'packingItems', 'rides', 'rideSeats',
+        'meetingPoints', 'crewActivity', 'calendarFeeds', 'paymentRemindersSent', 'crewDays', 'meetingPointsComing',
+      ];
+      // Compared as text, so a changed key order fails too.
+      assert.equal(
+        JSON.stringify(sections, null, 1),
+        JSON.stringify({
+          exportVersion: '1.2',
+          user: {
+            id: 'user-1', username: 'testuser', email: 'test@example.com', displayName: 'Tess', dateOfBirth: '1990-01-01',
+            paymentHandles: { venmoHandle: 'tess-v', cashappCashtag: null, paypalHandle: null },
+            createdAt: at, updatedAt: at,
+            sharing: {
+              publicSchedule: true, sharePicksDiscord: true, sharePicksDiscordAt: at, sharePicksDiscordCopyVersion: 'v1', linksResetAt: at,
+            },
+          },
+          profiles: [profile],
+          deviceTokens: [device],
+          crews: [crew],
+          sessions: [{ createdAt: '1970-01-01T00:00:00.000Z', lastAccess: '1970-01-01T00:00:01.000Z', deviceLabel: 'Pixel 9' }],
+          notificationPreferences: { push: true },
+          topicSubscriptions: [{ festivalId: 'f-1', subscriptions: { lineup: true } }],
+          identities: [identity],
+          blocks: [block],
+          reportsSent: [report],
+          crewStatuses: [{
+            crewId: 'c-1', status: 'here', targetMeetingPointId: 'm-1', etaMinutes: 5, note: 'soon',
+            latitude: 28.1, longitude: -81.6, locationCapturedAt: at, updatedAt: at,
+          }],
+          ...Object.fromEntries(authored.map((name) => [name, []])),
+        }, null, 1),
+      );
+    });
+
     test('includes crew and session data when stores are available', async () => {
       const deps = makeMockDeps({
         getUserById: mock.fn(async () => ({
@@ -1419,10 +1502,9 @@ describe('routes/account.js — createAccountRoutes', () => {
           createdAt: '2026-01-01',
           updatedAt: '2026-01-01',
         })),
-        getProfiles: mock.fn(async () => []),
         stores: {
           users: { create: mock.fn(async (d) => d) },
-          profiles: { update: mock.fn(async () => {}) },
+          profiles: { getByUserId: mock.fn(async () => []) },
           pool: { query: mock.fn(async () => ({ rows: [] })) },
           roles: { getUserRoles: mock.fn(async () => []) },
           sessions: {
@@ -1442,7 +1524,6 @@ describe('routes/account.js — createAccountRoutes', () => {
           notificationPrefs: {
             get: mock.fn(async () => ({ push: true })),
           },
-          topicSubscriptions: null,
         },
       });
       const router = createAccountRoutes(deps);
@@ -1919,7 +2000,7 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
   });
 
   describe('POST /:id/restore', () => {
-    test('restores an archived draft without announcing it', async () => {
+    test('restores a deleted draft without announcing it', async () => {
       const deps = makeMockDeps({
         getFestivalById: mock.fn(async () => ({ id: 'f-d', name: 'Draft' })),
         stores: { festivals: { restore: mock.fn(async () => ({ id: 'f-d', publishedAt: null })) } },
@@ -1931,12 +2012,12 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       assert.equal(deps.emitter.festivalCreated.mock.calls.length, 0);
     });
 
-    test('a festival not in Archived is 404', async () => {
+    test('a festival not in Deleted is 404', async () => {
       const deps = makeMockDeps({ stores: { festivals: { restore: mock.fn(async () => null) } } });
       const res = await request(createAdminApp(createFestivalsRoutes(deps))).post('/f-1/restore');
 
       assert.equal(res.status, 404);
-      assert.equal(res.body.error.message, 'This festival is not in Archived.');
+      assert.equal(res.body.error.message, 'This festival is not in Deleted.');
     });
   });
 

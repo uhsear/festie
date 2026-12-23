@@ -1,7 +1,7 @@
 /**
- * FU-P4: the persistent SOS dock keeps clear of everything else that floats in the bottom-right
- * corner: toasts, the /grid Now button, and the map's place card and way bar. Each check opens the
- * screen with the dock showing and asserts the two boxes do not intersect.
+ * FU-P4: the persistent SOS control sits in the tab row and keeps clear of everything that floats near
+ * it: toasts, the /grid Now button, and the map's place card and way bar. Each check opens the
+ * screen with the control showing and asserts the two boxes do not intersect.
  */
 import type { Locator, Page } from '@playwright/test';
 
@@ -36,6 +36,8 @@ async function signedInWithCrew(page: Page, app: { baseUrl: string }, prefix: st
 
 for (const viewport of [
   { name: 'phone', width: 390, height: 844 },
+  { name: 'small phone', width: 320, height: 568 },
+  { name: 'sideways phone', width: 844, height: 390 },
   { name: 'desktop', width: 1440, height: 900 },
 ]) {
   test.describe(`SOS dock collisions at ${viewport.name}`, () => {
@@ -45,7 +47,7 @@ for (const viewport of [
       await signedInWithCrew(page, app, 'sostoast');
       await page.goto(`${app.baseUrl}/crew?tab=find`);
       await page.getByRole('switch', { name: 'Lock crew' }).click();
-      const toast = page.locator('.glass', { hasText: 'Crew locked' });
+      const toast = page.getByRole('region', { name: 'Notifications' });
       await expectClearOfDock(page, toast, 'the toast');
     });
 
@@ -60,7 +62,24 @@ for (const viewport of [
       await page.getByRole('link', { name: 'Lineup' }).first().click();
       await page.getByRole('navigation', { name: 'Schedule view' }).getByRole('link', { name: 'Grid' }).click();
       await expect(page.getByRole('region', { name: 'Schedule grid' })).toBeVisible();
-      await expectClearOfDock(page, page.getByRole('button', { name: /^Jump to now/ }), 'the Now button');
+      const nowButton = page.getByRole('button', { name: /^Jump to now/ });
+      await expectClearOfDock(page, nowButton, 'the Now button');
+      const now = await boxOf(nowButton);
+      const pill = await boxOf(page.getByRole('button', { name: 'Zoom in' }).locator('..'));
+      expect(intersects(now, pill), `the Now button ${JSON.stringify(now)} overlaps the zoom pill ${JSON.stringify(pill)}`).toBe(false);
+    });
+
+    test('the page area runs down to the tab bar or the window edge, with SOS on screen', async ({ app, page }) => {
+      await signedInWithCrew(page, app, 'sospage');
+      await page.goto(`${app.baseUrl}/crew`);
+      const dock = await boxOf(page.getByTestId('sos-control'));
+      expect(dock.width).toBeGreaterThanOrEqual(56);
+      expect(dock.height).toBeGreaterThanOrEqual(56);
+      expect(dock.x + dock.width).toBeLessThanOrEqual(viewport.width);
+      expect(dock.y + dock.height).toBeLessThanOrEqual(viewport.height);
+      const area = await boxOf(page.locator('.main-content'));
+      const bar = await page.locator('[data-bottom-nav]').boundingBox();
+      expect(Math.round(area.y + area.height)).toBe(Math.round(bar?.y ?? viewport.height));
     });
 
     test('the map place card and way bar keep out of the dock', async ({ app, page }) => {
@@ -75,5 +94,45 @@ for (const viewport of [
       await showWay.click();
       await expectClearOfDock(page, page.getByRole('button', { name: 'Stop showing the way' }).locator('xpath=ancestor::div[contains(@class,"absolute")][1]'), 'the way bar');
     });
+  });
+}
+
+test('an open SOS dialog and its message survive a resize across the desktop breakpoint', async ({ app, page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await signedInWithCrew(page, app, 'sosturn');
+  await page.goto(`${app.baseUrl}/crew`);
+  await expect(page.locator('[data-bottom-nav]').getByTestId('sos-control')).toBeVisible();
+  await page.getByTestId('sos-control').press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Send an SOS to your crew?' });
+  await dialog.getByRole('textbox').fill('By the main gate');
+
+  for (const [width, slot] of [[1180, 'header'], [820, '[data-bottom-nav]']] as const) {
+    await page.setViewportSize({ width, height: 820 });
+    await expect(page.locator(slot).getByTestId('sos-control')).toBeVisible();
+    await expect(dialog.getByRole('textbox')).toHaveValue('By the main gate');
+  }
+});
+
+for (const width of [1024, 1279, 1280, 1366]) {
+  test(`the header keeps SOS on screen at ${width}px with the install button and the live-updates cue`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height: 768 });
+    await signedInWithCrew(page, app, 'soshead');
+    // No live socket, so the cue shows after its short delay.
+    await page.routeWebSocket(/\/socket\.io\//, (ws) => ws.close());
+    await page.goto(`${app.baseUrl}/crew`);
+    await expect(page.getByTestId('sos-control')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')));
+    const header = page.locator('#app > header');
+    await expect(header.getByTestId('install-app-btn')).toBeVisible();
+    await expect(header.getByRole('status').first()).toContainText('Live updates paused', { timeout: 15_000 });
+
+    const nav = await boxOf(header.getByRole('navigation', { name: 'Main navigation' }));
+    const bell = await boxOf(header.getByRole('link', { name: /^Notifications/ }));
+    const dock = await boxOf(page.getByTestId('sos-control'));
+    expect(nav.x + nav.width, 'the tabs run under the bell').toBeLessThanOrEqual(bell.x);
+    expect(dock.x + dock.width).toBeLessThanOrEqual(width);
+    expect((await boxOf(header)).height).toBeLessThanOrEqual(80);
+    expect((await boxOf(header.getByTestId('install-app-btn'))).height, 'the install label wraps').toBeLessThanOrEqual(45);
+    expect(await header.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 }

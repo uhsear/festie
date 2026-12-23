@@ -1,14 +1,14 @@
 import { INBOX_COPY } from './inboxCopy';
 
 /** The empty states that show a product-shaped ghost row instead of an illustration. */
-export type GhostRowKind = 'picks' | 'crew' | 'inbox';
+export type GhostRowKind = 'crew' | 'inbox';
 
 /** A colour token path inside the shared palettes (`colors` and `colorsDaylight`). */
 type GhostTokenPath = 'border.light' | 'text.secondary' | 'text.muted' | 'accent.aqua';
 
 export interface GhostRow {
   /** Each app maps the glyph to its own icon set: Lucide on web, Ionicons on mobile. */
-  glyph: 'music' | 'person' | 'bell';
+  glyph: 'person' | 'bell';
   /** Real product labels, shown in the row's text. */
   title: string;
   detail: string;
@@ -20,13 +20,6 @@ const tokens = { border: 'border.light', text: 'text.secondary', glyph: 'text.mu
 
 /** The row model for each ghost-row empty state. Labels come from the same copy the live rows use. */
 export const GHOST_ROWS: Record<GhostRowKind, GhostRow> = {
-  // A set card. No pick choices: anything shaped like a button here would do nothing.
-  picks: {
-    glyph: 'music',
-    title: 'Artist name',
-    detail: 'Stage · 9:00 PM',
-    tokens,
-  },
   // A crew member row, as the Members tab lists one.
   crew: { glyph: 'person', title: 'Your friend', detail: 'Picks and plans in one place', tokens },
   // A quiet notification row, as the inbox lists one.

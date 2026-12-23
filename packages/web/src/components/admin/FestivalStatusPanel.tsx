@@ -191,9 +191,10 @@ export default function FestivalStatusPanel({
         {status.edited && <span className="text-xs text-text-muted">{status.edited}</span>}
       </div>
 
-      {orgView && (
+      {orgView && (orgView.state !== 'live' || publicLink) && (
         <div className="space-y-2">
-          <p className="text-sm text-text-secondary">{orgView.text}</p>
+          {/* The live text repeats the chip and the link below; mobile, which has no link, shows it. */}
+          {orgView.state !== 'live' && <p className="text-sm text-text-secondary">{orgView.text}</p>}
           {publicLink && (
             <div className="flex flex-wrap items-center gap-2">
               <a href={publicLink} className="text-sm text-accent-aqua underline break-all" target="_blank" rel="noreferrer">

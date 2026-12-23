@@ -8,7 +8,7 @@ import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { fetchLifetime, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import type { LifetimeResponse } from '@festie/shared/types';
-import { festivalPhase, formatDateSpan } from '@festie/shared/utils';
+import { festivalPhase, formatDateSpan, historyFacts } from '@festie/shared/utils';
 import { RATING_LABEL } from '@festie/shared/constants';
 import { RATING_IONICON } from '../lib/ratingIcon';
 import { Skeleton } from './Skeleton';
@@ -219,14 +219,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
           </View>
           {byFestival.map((f, i) => {
             const span = formatDateSpan(f.startDate, f.endDate);
-            const hours = (f.totalHours ?? 0).toFixed(1);
-            const facts = [
-              `${f.totalRated} rated`,
-              f.avgRating != null ? `avg ${f.avgRating.toFixed(1)} of 5` : null,
-              `${f.stagesVisited} ${f.stagesVisited === 1 ? 'stage' : 'stages'}`,
-              `${f.daysAttended} ${f.daysAttended === 1 ? 'day' : 'days'}`,
-              hours === '1.0' ? '1 hour' : `${hours} hours`,
-            ];
+            const facts = historyFacts(f);
             return (
               <AppPressable
                 key={f.festivalId}
@@ -234,7 +227,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
                 onPress={() => router.push({ pathname: '/wrap', params: { festival: f.festivalId } })}
                 activeOpacity={0.8}
                 accessibilityRole="link"
-                accessibilityLabel={`Open your ${f.festivalName || f.festivalId} wrap. ${facts.filter(Boolean).join(', ')}`}
+                accessibilityLabel={`Open your ${f.festivalName || f.festivalId} wrap. ${facts.join(', ')}`}
               >
                 <View style={styles.festBody}>
                   <View style={styles.festHead}>
@@ -243,7 +236,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
                     </Text>
                     {span ? <Text style={styles.festDate}>{span}</Text> : null}
                   </View>
-                  <Text style={styles.festFacts}>{facts.filter(Boolean).join(' · ')}</Text>
+                  <Text style={styles.festFacts}>{facts.join(' · ')}</Text>
                 </View>
                 <Ionicons
                   name="chevron-forward"
