@@ -27,6 +27,14 @@ export function signalStateFor(cachedAt: number, offline: boolean, now: number =
 export const signalGlows = (state: SignalState): boolean => state === 'live';
 
 /**
+ * Is this state worth a chip? Stale or offline data is, and so is a change that waits to be sent.
+ * `frozen`: the festival is archived, so its data cannot go out of date.
+ */
+export function signalIsNotable(state: SignalState, pendingSync: number, frozen = false): boolean {
+  return pendingSync > 0 || state === 'offline' || (state === 'stale' && !frozen);
+}
+
+/**
  * The data age as a bare numeral for the header: "<1m", "4m", "2h", "3d".
  * Clock skew or a non-finite age reads as "<1m", matching `timeAgo`.
  */
