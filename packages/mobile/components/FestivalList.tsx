@@ -2,13 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, FlatList, BackHandler, TextInput, ActivityIndicator, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { ARCHIVE_COPY, COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
-import { buildFestivalPageUrl, nativeSharePayload, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived } from '@festie/shared/utils';
+import { buildFestivalPageUrl, nativeSharePayload, formatFestivalDateRange, festivalVenue, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useSetFestivalPickerOpen } from '../contexts/TopBannerContext';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import LoadErrorState from './LoadErrorState';
@@ -23,6 +25,8 @@ interface FestivalCardProps {
   isSelecting: boolean;
   /** The festival on screen: marked in the list, as on web. */
   isCurrent?: boolean;
+  /** Follow and Share; the Past view shows neither. */
+  showActions: boolean;
 }
 
 // useStyles must be defined at module level (makeStyles caches the sheet).
@@ -155,8 +159,24 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label', 600),
     color: t.colors.text.primary,
   },
-  pastRowHint: {
-    ...typeStyle('label'),
+  currentRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: t.spacing[3],
+    minHeight: 52,
+    paddingVertical: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
+    backgroundColor: t.colors.bg.card,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+  },
+  currentName: {
+    ...typeStyle('label', 600),
+    color: t.colors.text.primary,
+  },
+  currentNote: {
+    ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
   pastNote: {
@@ -209,7 +229,7 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
-function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: FestivalCardProps) {
+function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, showActions }: FestivalCardProps) {
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
@@ -293,7 +313,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: Fes
               importantForAccessibility="no-hide-descendants"
             />
             <Text style={styles.metaText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {festival.location}
+              {festivalVenue(festival.location)}
             </Text>
           </View>
         ) : null}
@@ -310,7 +330,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: Fes
         />
       )}
     </AppPressable>
-    {followable || festival.slug ? (
+    {showActions && (followable || festival.slug) ? (
       <View style={styles.actionRow}>
         {followable ? <FollowButton festivalId={festival.id} festivalName={festival.name} style={styles.followButton} /> : null}
         {festival.slug ? (
@@ -341,14 +361,36 @@ function PastFestivalsRow({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel={`${ARCHIVE_COPY.pickerSection}. ${ARCHIVE_COPY.pickerSectionHint}`}
+      accessibilityLabel={ARCHIVE_COPY.pickerSection}
     >
       <Ionicons name="archive-outline" size={t.iconSize.md} color={t.colors.text.secondary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       <View style={styles.pastRowText}>
         <Text style={styles.pastRowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSection}</Text>
-        <Text style={styles.pastRowHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSectionHint}</Text>
       </View>
       <Ionicons name="chevron-forward" size={t.iconSize.md} color={t.colors.text.muted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+    </AppPressable>
+  );
+}
+
+// The open festival when the list below does not hold it (a past one), so the picker still says where you are.
+function CurrentFestivalRow({ name, onPress }: { name: string; onPress: () => void }) {
+  const styles = useStyles();
+  const t = useTokens();
+  return (
+    <AppPressable
+      testID="festival-current"
+      style={styles.currentRow}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, you're viewing this`}
+      accessibilityState={{ selected: true }}
+    >
+      <View style={styles.cardContent}>
+        <Text style={styles.currentName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>{name}</Text>
+        <Text style={styles.currentNote} maxFontSizeMultiplier={MAX_FONT_SCALE}>{"You're viewing this"}</Text>
+      </View>
+      <Ionicons name="checkmark-circle" size={t.iconSize.md} color={t.colors.accent.aqua} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
     </AppPressable>
   );
 }
@@ -365,6 +407,7 @@ type ListRow =
   | { kind: 'search'; key: string }
   | { kind: 'note'; key: string; label: string; retry?: boolean; searchPast?: boolean }
   | { kind: 'loading'; key: string }
+  | { kind: 'current'; key: string; name: string }
   | { kind: 'festival'; key: string; festival: Festival };
 
 interface FestivalListProps {
@@ -391,9 +434,19 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const loadArchivedFestivals = useFestivalDataStore((s) => s.loadArchivedFestivals);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestival?.id);
+  const currentFestivalName = useFestivalDataStore((s) => s.currentFestival?.name);
   const listRef = useRef<FlatList<ListRow>>(null);
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
+  const setPickerOpen = useSetFestivalPickerOpen();
+
+  // Tabs stay mounted, so focus, not mount, says whether the picker is on screen.
+  useFocusEffect(
+    useCallback(() => {
+      setPickerOpen(true);
+      return () => setPickerOpen(false);
+    }, [setPickerOpen]),
+  );
 
   // A carried-over query keeps the field visible so it can always be edited or cleared.
   const searchable = (showPast ? archivedFestivals : festivals).length > FESTIVAL_SEARCH_THRESHOLD || query.trim() !== '';
@@ -430,11 +483,15 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
     }
     // A failed refresh over a cached list stays visible as a note above it, as in the Past view.
     const staleError: ListRow[] = error && festivals.length > 0 ? [{ kind: 'note', key: 'active-error', label: error, retry: true }] : [];
-    return [...staleError, ...festivalPickerSections(matches).flatMap((section): ListRow[] => [
+    const currentRow: ListRow[] =
+      currentFestivalId && currentFestivalName && !query.trim() && !festivals.some((f) => f.id === currentFestivalId)
+        ? [{ kind: 'current', key: 'current', name: currentFestivalName }]
+        : [];
+    return [...currentRow, ...staleError, ...festivalPickerSections(matches).flatMap((section): ListRow[] => [
       { kind: 'heading', key: `heading-${section.key}`, label: section.heading },
       ...section.items.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival })),
     ])];
-  }, [festivals, error, showPast, archivedFestivals, archivedError, archivedLoaded, query, searchable]);
+  }, [festivals, error, showPast, archivedFestivals, archivedError, archivedLoaded, query, searchable, currentFestivalId, currentFestivalName]);
 
   // A search that matched nothing carries its query into the archive; the plain row starts clean.
   const openPast = useCallback((keepQuery = false) => {
@@ -547,6 +604,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
         );
       }
       if (item.kind === 'search') return searchBox;
+      if (item.kind === 'current') return <CurrentFestivalRow name={item.name} onPress={() => onSelected?.()} />;
       if (item.kind === 'back') {
         return (
           <Button
@@ -582,9 +640,9 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           </View>
         );
       }
-      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={selectingId === item.festival.id} isCurrent={item.festival.id === currentFestivalId} />;
+      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={selectingId === item.festival.id} isCurrent={item.festival.id === currentFestivalId} showActions={!showPast} />;
     },
-    [handleSelect, selectingId, styles, loadArchivedFestivals, archivedLoading, loadFestivals, isLoading, closePast, openPast, currentFestivalId, showPast, t, searchBox],
+    [handleSelect, onSelected, selectingId, styles, loadArchivedFestivals, archivedLoading, loadFestivals, isLoading, closePast, openPast, currentFestivalId, showPast, t, searchBox],
   );
 
   const keyExtractor = useCallback((item: ListRow) => item.key, []);
