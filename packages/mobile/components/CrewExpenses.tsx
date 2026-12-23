@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, type TextInputInstance, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
@@ -61,6 +61,8 @@ import {
 } from '@festie/shared/utils';
 import { remindedUserIdsToday } from '@festie/shared/utils/crewManage';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
+import { createFormTurn } from '@festie/shared/utils/formTurn';
+import { useKeptState } from '@festie/shared/hooks/useKeptState';
 import { EXPENSE_CATEGORIES, CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -117,27 +119,31 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     ...members.filter((m) => m.userId === currentUserId),
     ...members.filter((m) => m.userId !== currentUserId),
   ];
-  const [showForm, setShowForm] = useState(false);
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState<string>('other');
-  const [planned, setPlanned] = useState(false);
-  const [split, setSplit] = useState(() => splitDraft(memberIds));
+  // The Money tab unmounts on a tab change. The form is kept, so a failed add or a save that ends later finds it.
+  const form = `expense-form:${currentUserId}:${crewId}`;
+  const [showForm, setShowForm] = useKeptState(`${form}:open`, () => false);
+  const [formTurn] = useKeptState(`${form}:turn`, createFormTurn);
+  useEffect(() => formTurn.setOpen(showForm), [formTurn, showForm]);
+  const [description, setDescription] = useKeptState(`${form}:description`, () => '');
+  const [amount, setAmount] = useKeptState(`${form}:amount`, () => '');
+  const [category, setCategory] = useKeptState<string>(`${form}:category`, () => 'other');
+  const [planned, setPlanned] = useKeptState(`${form}:planned`, () => false);
+  const [split, setSplit] = useKeptState(`${form}:split`, () => splitDraft(memberIds));
   const { splitWith, uneven, shareText } = split;
-  const [editing, setEditing] = useState<CrewExpense | null>(null);
+  const [editing, setEditing] = useKeptState<CrewExpense | null>(`${form}:editing`, () => null);
   // Null = not chosen: only an edit may leave the payer out, a new expense needs a valid one.
-  const [paidBy, setPaidBy] = useState<string | null>(currentUserId);
+  const [paidBy, setPaidBy] = useKeptState<string | null>(`${form}:paidBy`, () => currentUserId);
   const formerPayer = editing ? formerPayerLabel(memberIds, editing) : null;
   // Editing someone else's row: only the payer, the adder or the owner may move who paid.
   const payerLocked =
     !!editing && editing.paid_by !== currentUserId && editing.created_by !== currentUserId && !isOwner;
   // The rows the user opened. A split that cannot be saved also shows without this (see splitOpen).
-  const [payerOpened, setPayerOpened] = useState(false);
-  const [splitOpened, setSplitOpened] = useState(false);
+  const [payerOpened, setPayerOpened] = useKeptState(`${form}:payerOpened`, () => false);
+  const [splitOpened, setSplitOpened] = useKeptState(`${form}:splitOpened`, () => false);
   const daysIndex = useCrewDaysIndex();
   const dayCount = useFestivalStore((s) => s.days.length);
   const [currencyOpen, setCurrencyOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useKeptState(`${form}:busy`, () => false);
   const amountRef = useRef<TextInputInstance>(null);
   // At large text the amount and buttons drop to their own line so the description keeps its width.
   const largeText = useLargeText();
@@ -182,6 +188,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   };
 
   const startEdit = (e: CrewExpense) => {
+    // A save that lands later resets the form, which must still be that edit.
+    if (busy) return;
     // An open form does not re-layout, so scroll now instead of arming the flag.
     if (showForm) onFormShown?.(formY.current);
     else scrollOnLayout.current = true;
@@ -242,16 +250,33 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   };
 
   // A new expense shows before the POST answers (the store inserts it), so its form closes at once and the
-  // answer settles in the background. A failed add (the store surfaces the error) hands the form back.
+  // answer settles in the background. A failed add (the store surfaces the error) hands the form back,
+  // once any other form open by then has closed.
   const addAtOnce = (request: CreateCrewExpenseRequest) => {
     const snapshot = { description, amount, category, planned, split, paidBy };
     reset();
     addExpense(crewId, request)
-      .then((outcome) => {
-        // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
-        if (outcome === 'queued') AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
-        else haptics.success();
-      })
+      .then(
+        (outcome) => {
+          // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
+          if (outcome === 'queued') AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
+          else haptics.success();
+        },
+        async (err) => {
+          const held = formTurn.isTaken();
+          if (held) {
+            useUIStore
+              .getState()
+              .showToast(`Couldn't add "${request.description}". It comes back in Money when the open expense form closes.`, {
+                kind: 'error',
+              });
+          }
+          await formTurn.wait();
+          // The form closed far down the list may reopen off screen.
+          if (held) scrollOnLayout.current = true;
+          throw err;
+        },
+      )
       .catch(() => {
         setDescription(snapshot.description);
         setAmount(snapshot.amount);
@@ -436,8 +461,11 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         >
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>{editing ? 'Edit expense' : 'New expense'}</Text>
+            {/* A save that lands later resets the form, which must still be that edit. */}
             <AppPressable
               onPress={reset}
+              disabled={busy}
+              accessibilityState={{ disabled: busy }}
               style={styles.iconButton}
               activeOpacity={0.7}
               accessibilityRole="button"
