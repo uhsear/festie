@@ -110,6 +110,8 @@ interface MapMarker {
   color: string;
   /** Emoji glyph for amenities; empty for stages (which show a label tag). */
   glyph?: string;
+  /** Amenity category: the document draws first aid larger. */
+  amenityType?: AmenityType;
 }
 
 /** A peer/SOS marker pushed into the WebView via window.__festieSetPeers. */
@@ -430,6 +432,7 @@ export default function OfflineMap({
         longitude: a.longitude,
         color,
         glyph,
+        amenityType: a.amenityType,
       });
     }
     return out;

@@ -318,8 +318,8 @@ describe('map document live markers', () => {
   });
 
   it('ranks markers by z-index, so an SOS stays above a peer added after it', () => {
-    const ranks = ['festie-stage', 'festie-marker', 'festie-peer', 'festie-self', 'festie-sos'].map(zIndex);
-    expect(ranks).toEqual([0, 1, 2, 3, 4]);
+    const ranks = ['festie-amenity', 'festie-stage', 'festie-marker', 'festie-peer', 'festie-self', 'festie-sos'].map(zIndex);
+    expect(ranks).toEqual([0, 1, 3, 4, 5, 6]);
   });
 });
 
@@ -685,6 +685,13 @@ describe('map document font scale', () => {
     expect(big).toContain('font: 700 15.4px');
     expect(big).toContain('font-size: 18.2px');
     expect(big).not.toContain('font: 700 11px');
+  });
+
+  it('widens stage and zone pills with the text, so larger text does not cut a name', () => {
+    const big = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, 1.4);
+    for (const cls of ['festie-stage-tag', 'festie-zone-label']) {
+      expect(big).toMatch(new RegExp(`\\.${cls} \\{[^}]*max-width: 196px`));
+    }
   });
 
   it('never shrinks below the base size and ignores a non-finite scale', () => {

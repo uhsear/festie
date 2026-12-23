@@ -241,8 +241,8 @@ export function buildMapHtml(
       width: 18px; height: 18px; border-radius: 50%;
       background: var(--festie-coral); border: 2px solid var(--festie-ink);
       box-shadow: 0 0 8px ${withAlpha(brand.coral, 0.6)};
-      /* Rank, not add order, decides overlap: places, meeting point 1, peer 2, self 3, SOS 4. */
-      z-index: 1;
+      /* Rank, not add order, decides overlap: amenity 0, stage 1, meeting point 3, peer 4, self 5, SOS 6. */
+      z-index: 3;
     }
     /* Live peer: aqua avatar disc with the member's initials + a pulsing ring,
        visually distinct from the coral meeting-point pins. */
@@ -253,7 +253,7 @@ export function buildMapHtml(
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 4px ${withAlpha(brand.aqua, 0.25)};
       animation: festiePulse 2s ease-out infinite;
-      z-index: 2;
+      z-index: 4;
     }
     /* Stale peer (Snap Map-style): desaturated, no pulse, "last seen N ago" chip
        so an out-of-date dot can't be mistaken for a live one. */
@@ -282,7 +282,7 @@ export function buildMapHtml(
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 6px ${withAlpha(brand.coral, 0.35)};
       animation: festiePulse 1.2s ease-out infinite;
-      z-index: 4;
+      z-index: 6;
     }
     @keyframes festiePulse {
       0% { box-shadow: 0 0 0 0 ${withAlpha(brand.aqua, 0.45)}; }
@@ -293,31 +293,32 @@ export function buildMapHtml(
     @media (prefers-reduced-motion: reduce) {
       .festie-peer, .festie-sos { animation: none; }
     }
-    /* Festival map data (Phase C). Stage = small brand-colored dot + always-on
-       label tag; amenity = larger disc carrying the category glyph. Both visually
-       distinct from the coral meeting dots + aqua peer discs. Color is set inline
-       per-marker from the shared amenityGlyph/stage-color source on the RN side. */
+    /* Festival map data (Phase C). Stage = a signpost: name pill on a stem whose foot
+       is the exact point; amenity = a small disc carrying the category glyph. Color is
+       set inline per-marker from the shared amenityGlyph/stage-color source on the RN side. */
     .festie-stage {
-      width: 14px; height: 14px; border-radius: 50%;
-      border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
+      display: flex; flex-direction: column; align-items: center;
+      z-index: 1;
     }
     .festie-stage-tag {
-      position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
-      white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; max-width: ${px(140)}; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.82)}; color: ${ui.text};
       font: 700 ${px(12)}/1.4 -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px;
     }
+    .festie-stage-stem { width: 2px; height: 14px; }
     .festie-amenity {
       display: flex; align-items: center; justify-content: center;
-      width: 24px; height: 24px; border-radius: 50%;
+      width: 20px; height: 20px; border-radius: 50%;
       border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
-      font-size: ${px(13)}; line-height: 1;
+      font-size: 12px; line-height: 1;
     }
-    /* A 44px invisible tap target around each small marker, as on web (the markers are 14-30px). */
+    /* First aid stays the largest disc, the only one with room for a glyph that grows with the text. */
+    .festie-medical { width: 24px; height: 24px; font-size: ${px(13)}; }
+    /* A 44px invisible tap target around each small marker, as on web. A stage's covers its whole signpost. */
     .festie-marker::after, .festie-peer::after, .festie-sos::after, .festie-stage::after, .festie-amenity::after {
       content: ''; position: absolute; top: 50%; left: 50%;
-      width: 44px; height: 44px; transform: translate(-50%, -50%);
+      width: 44px; height: 44px; min-width: 100%; min-height: 100%; transform: translate(-50%, -50%);
     }
     /* Zoom buttons: 44px touch targets (maplibre ships 29px). */
     .maplibregl-ctrl-group button { width: 44px; height: 44px; }
@@ -335,7 +336,7 @@ export function buildMapHtml(
        with the zone color. The polygon fill itself is a GL layer beneath every
        marker. Non-interactive. */
     .festie-zone-label {
-      white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; max-width: ${px(140)}; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.7)}; color: ${ui.text};
       font: 700 ${px(12)}/1.3 -apple-system, system-ui, sans-serif;
       letter-spacing: 0.02em; text-transform: uppercase;
@@ -357,7 +358,7 @@ export function buildMapHtml(
       background: var(--festie-self); border: 3px solid var(--festie-ink);
       box-shadow: 0 0 0 6px var(--festie-self-ring);
       pointer-events: none;
-      z-index: 3; /* above stage and amenity markers, which are re-added after it */
+      z-index: 5; /* above stage and amenity markers, which are re-added after it */
     }
   </style>
 </head>
@@ -611,14 +612,18 @@ export function buildMapHtml(
         var el = document.createElement('div');
         if (p.kind === 'stage') {
           el.className = 'festie-stage';
-          el.style.background = p.color || 'var(--festie-aqua)';
           var tag = document.createElement('span');
           tag.className = 'festie-stage-tag';
-          tag.style.border = '1px solid ' + (p.color || '${ui.chipBorder}');
+          // RN sends aqua for a stage without a colour, so these fallbacks are only a guard.
+          tag.style.border = '2px solid ' + (p.color || '${ui.chipBorder}');
           tag.textContent = p.label;
           el.appendChild(tag);
+          var stem = document.createElement('span');
+          stem.className = 'festie-stage-stem';
+          stem.style.background = p.color || 'var(--festie-aqua)';
+          el.appendChild(stem);
         } else {
-          el.className = 'festie-amenity';
+          el.className = 'festie-amenity' + (p.amenityType === 'medical' ? ' festie-medical' : '');
           el.style.background = shade(p.color) || 'var(--festie-fallback)';
           el.textContent = p.glyph || '';
         }
@@ -633,7 +638,7 @@ export function buildMapHtml(
             post({ type: 'place-select', id: pin.id, kind: pin.kind === 'stage' ? 'stage' : 'amenity' });
           });
         })(p);
-        var marker = new maplibregl.Marker({ element: el })
+        var marker = new maplibregl.Marker({ element: el, anchor: p.kind === 'stage' ? 'bottom' : 'center' })
           .setLngLat([p.longitude, p.latitude])
           .addTo(map);
         MAPDATA_MARKERS.push(marker);
