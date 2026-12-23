@@ -13,6 +13,7 @@ describe('T10 schedule large-text guards', () => {
   it('SegmentedControl caps the label scale instead of shrinking it', () => {
     const src = read('components/SegmentedControl.tsx');
     expect(src).toContain('SEGMENT_FONT_SCALE = 1.2');
+    expect(src).toContain('maxFontSizeMultiplier={width < NARROW_W ? SEGMENT_FONT_SCALE_NARROW : SEGMENT_FONT_SCALE}');
     expect(src).not.toContain('adjustsFontSizeToFit');
   });
 
@@ -27,6 +28,21 @@ describe('T10 schedule large-text guards', () => {
     expect(segment).toContain('minHeight: 44');
     expect(src).toContain("typeStyle('label')");
     expect(src).not.toMatch(/letterSpacing|fontWeight/);
+  });
+
+  it('the stage strip drops its heading before the stage name gets less than its share', () => {
+    const src = read('components/TimelineView.tsx');
+    expect(src).toMatch(/const headingFits =[^;]*DOTS_HEADING_W \* fontScale >= STAGE_NAME_W;/);
+    expect(src).toMatch(/\{headingFits \? \(\s*<Text style=\{styles\.dotsHeading\}/);
+    expect(src).toMatch(/ {2}stripStage: \{[^}]*minWidth: STAGE_NAME_W/);
+  });
+
+  it('the pick pills keep one line each, and the confirm-email buttons drop under a squeezed message', () => {
+    const sheet = read('app/set/[setId].tsx');
+    expect(sheet).toMatch(/maxFontSizeMultiplier=\{PICK_FONT_SCALE\}\s+numberOfLines=\{1\}/);
+    const banner = read('components/VerifyEmailBanner.tsx');
+    expect(banner).toMatch(/ {2}banner: \{[^}]*flexWrap: 'wrap'/);
+    expect(banner).toMatch(/ {2}message: \{[^}]*minWidth: 200/);
   });
 
   it('FestivalList caps the name and allows two location lines', () => {

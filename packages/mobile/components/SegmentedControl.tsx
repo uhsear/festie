@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { duration, easing } from '@festie/shared/tokens';
@@ -13,6 +13,9 @@ import PressableScale from './PressableScale';
 // "Timeline" clips at the 1.4 global cap; segments size to their label, and 1.2 keeps
 // three labels in a 360dp row.
 const SEGMENT_FONT_SCALE = 1.2;
+// Below 360dp the schedule row still has two buttons beside the track, and 1.2 cut "Cards" and "Timeline".
+const NARROW_W = 360;
+const SEGMENT_FONT_SCALE_NARROW = 1.05;
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -46,6 +49,7 @@ interface SegmentProps<T extends string> {
 function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>) {
   const s = useStyles();
   const t = useTokens();
+  const { width } = useWindowDimensions();
   // Aqua is dark on Daylight, so the selected ink must flip to white there.
   const activeInk = inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent);
   return (
@@ -61,7 +65,7 @@ function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>)
       <Text
         style={[s.label, active && { color: activeInk }]}
         // A capped scale, not shrink-to-fit: on iOS shrink-to-fit made "Timeline" about 8 pt at XL text.
-        maxFontSizeMultiplier={SEGMENT_FONT_SCALE}
+        maxFontSizeMultiplier={width < NARROW_W ? SEGMENT_FONT_SCALE_NARROW : SEGMENT_FONT_SCALE}
         textBreakStrategy="simple"
         numberOfLines={1}
       >
