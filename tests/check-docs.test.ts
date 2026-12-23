@@ -104,6 +104,36 @@ describe('check-docs', () => {
     assert.match(out, /routes\/crews\.ts:2 emits `crew:other`/);
   });
 
+  test('undocumented event passed to an emitter helper fails with the line of the call', () => {
+    const root = fixture({
+      'ARCHITECTURE.md': 'ok\n',
+      'docs/SOCKET_CONTRACT.md': CONTRACT,
+      'lib/emitter.ts': EMITTER,
+      'routes/crews.ts': [
+        '// emitter.toCrew(id, "commented:out")',
+        "emitter.toCrew(crewId, 'crew:one-line', {});",
+        'emitter.toCrew(',
+        '  crew.id,',
+        "  'crew:multi-line',",
+        '  payload,',
+        ');',
+        "emitter.toRoom([`crew:${a}`, 'crew:' + b], 'crew:array-room', {});",
+        "emitter.toRoom(roomFor('x', y), 'crew:call-room', {});",
+        "emitter.broadcast('server:broadcast', {});",
+        "emitter.toCrew(crewId, 'presence:update', { kind: 'not:an-event' });",
+        '',
+      ].join('\n'),
+    });
+    const { code, out } = run(root);
+    assert.equal(code, 1);
+    assert.match(out, /5 problem\(s\)/);
+    assert.match(out, /routes\/crews\.ts:2 emits `crew:one-line`/);
+    assert.match(out, /routes\/crews\.ts:3 emits `crew:multi-line`/);
+    assert.match(out, /routes\/crews\.ts:8 emits `crew:array-room`/);
+    assert.match(out, /routes\/crews\.ts:9 emits `crew:call-room`/);
+    assert.match(out, /routes\/crews\.ts:10 emits `server:broadcast`/);
+  });
+
   test('emits in tests and comments are ignored', () => {
     const root = fixture({
       'ARCHITECTURE.md': 'ok\n',
