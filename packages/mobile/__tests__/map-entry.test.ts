@@ -14,6 +14,9 @@ describe('T49 mobile map entry', () => {
     expect(src).toContain('const canAddPoint = crewLayers && !readOnly;');
     expect(src).toContain('onMapPress={canAddPoint ? handleMapPress : undefined}');
   });
+  it('opens the crew of the selected festival only while the tab is focused', () => {
+    expect(read('app/(tabs)/map.tsx')).toContain('useMapCrew(useIsFocused())');
+  });
   it('meeting-point-new reads the prefill params', () => {
     expect(read('app/meeting-point-new.tsx')).toContain('stageReference');
   });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { View, Text } from 'react-native';
 import AppPressable from '../../components/AppPressable';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION } from '@festie/shared/constants';
@@ -106,7 +106,7 @@ function MapScreen() {
   }, []);
 
   // A crew belongs to one festival, but the selected festival follows the Lineup tab.
-  const { crew: mapCrew, otherFestivalName } = useMapCrew();
+  const { crew: mapCrew, otherFestivalName } = useMapCrew(useIsFocused());
   const crewLayers = Boolean(user && mapCrew);
   const readOnly = useFestivalReadOnly();
   const canAddPoint = crewLayers && !readOnly;
