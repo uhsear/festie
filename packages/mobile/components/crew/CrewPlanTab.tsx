@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCrewStore } from '@festie/shared/stores';
+import { useCurrentFestivalCrew } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
 import type { Crew, User } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -19,6 +20,7 @@ import SectionLabel from '../SectionLabel';
 import CrewPolls from '../CrewPolls';
 import CrewPacking from '../CrewPacking';
 import CrewRides from '../CrewRides';
+import CrewTopPicksCard from './CrewTopPicksCard';
 import { useRef, type ReactElement, type ReactNode } from 'react';
 import { useStyles } from './styles';
 
@@ -84,6 +86,27 @@ export default function CrewPlanTab({
       animated: !reduceMotion,
     });
   const router = useRouter();
+  // The top picks card reads the crew of the selected festival and would open that crew over this one.
+  const crewFits = useCurrentFestivalCrew() !== null;
+  // Everyday primary: the offline-native "what's my crew's plan"
+  // digest. Emphasized (aqua-tinted fill + border) so the most-used
+  // action carries more weight than the rest of the tab. Coral is
+  // reserved for danger/SOS, so these nav actions are aqua.
+  const planRow = (
+    <AppPressable
+      testID="crew-action-plan"
+      style={[styles.overlapToggle, styles.overlapTogglePrimary]}
+      onPress={() => router.push('/crew-plan')}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel="Crew plan"
+      accessibilityHint="Opens your crew's plan"
+    >
+      <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+      <Text style={styles.overlapTogglePrimaryText}>Crew plan</Text>
+      <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+    </AppPressable>
+  );
   return (
     <ScrollView
       ref={planScrollRef}
@@ -117,23 +140,7 @@ export default function CrewPlanTab({
         </View>
       ) : null}
 
-      {/* Everyday primary: the offline-native "what's my crew's plan"
-          digest. Emphasized (aqua-tinted fill + border) so the most-used
-          action carries more weight than the rest of the tab. Coral is
-          reserved for danger/SOS, so these nav actions are aqua. */}
-      <AppPressable
-        testID="crew-action-plan"
-        style={[styles.overlapToggle, styles.overlapTogglePrimary]}
-        onPress={() => router.push('/crew-plan')}
-        activeOpacity={0.8}
-        accessibilityRole="button"
-        accessibilityLabel="Crew plan"
-        accessibilityHint="Opens your crew's plan"
-      >
-        <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        <Text style={styles.overlapTogglePrimaryText}>Crew plan</Text>
-        <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      </AppPressable>
+      {readOnly && crewFits ? <CrewTopPicksCard fallback={planRow} /> : planRow}
 
       {/* Full side-by-side compare matrix (members × sets). */}
       <AppPressable

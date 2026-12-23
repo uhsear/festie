@@ -4,7 +4,7 @@ import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewHub, useFestival, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
-import { artistDisplayName, crewPickAddedMessage, crewPickCountLabel, CREW_TOP_PICKS_TITLE, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, whereaboutLine } from '@festie/shared/utils';
+import { artistDisplayName, crewPickAddedMessage, crewPickCountLabel, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, whereaboutLine } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, GUEST_PROMPT_COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
@@ -22,6 +22,7 @@ import LoadingState from '../components/LoadingState';
 import AppPressable from '../components/AppPressable';
 import Button from '../components/Button';
 import CrewFacesRow from '../components/crew/CrewFacesRow';
+import CrewTopPicksCard, { CrewMixRow, DECORATIVE } from '../components/crew/CrewTopPicksCard';
 import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 
 // The plan renders from the persisted stores first (useCrewHub), then refreshes
@@ -33,9 +34,6 @@ const openCrewTab = (tab: 'find' | 'members' | 'plan') =>
 // Keeps "3:35 PM" on one line. The " – " still breaks, because at large text the whole range is wider than the row.
 const unbrokenTimes = (range: string) =>
   range.split(' – ').map((time) => time.replaceAll(' ', '\u00A0')).join(' – ');
-
-// Card header icons and row chevrons repeat the text beside them, so screen readers skip them.
-const DECORATIVE = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
 export default function CrewPlanScreen() {
   const t = useTokens();
@@ -149,24 +147,6 @@ export default function CrewPlanScreen() {
       toast(mapErrorToUserMessage(err, COPY.crewPickAdded.failed), { kind: 'error' });
     });
   };
-  const mixRow = (set: FestivalSet, text: string) => (
-    <AppPressable
-      key={set.id}
-      style={styles.mixRow}
-      onPress={() => openSet(set)}
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${artistDisplayName(set)}. ${text}`}
-      {...artistOpenActions(set)}
-    >
-      <View style={styles.mixText}>
-        <Text style={styles.pickMember}>
-          <ArtistNameRuns set={set} />
-        </Text>
-        <Text style={styles.secondaryLine}>{text}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.text.secondary} {...DECORATIVE} />
-    </AppPressable>
-  );
 
   // After the festival an empty card has nothing to show and nothing left to add.
   const showMeetUp = !hub.isPast || !!hub.meetingPoint;
@@ -243,20 +223,8 @@ export default function CrewPlanScreen() {
           </View>
         ) : null}
 
-        {/* A crew of one has nobody to compare with. */}
-        {hub.isPast && hub.memberCount < 2 ? null : hub.isPast ? (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Ionicons name="star-outline" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
-              <Text style={styles.cardTitle} accessibilityRole="header">{CREW_TOP_PICKS_TITLE}</Text>
-            </View>
-            {hub.howWeDid.length === 0 ? (
-              <Text style={styles.emptyLine}>Your crew had no picks in common at this festival.</Text>
-            ) : (
-              hub.howWeDid.map((e) => mixRow(e.set, crewPickCountLabel(e.count, 'picked')))
-            )}
-            <Button label={COPY.wrap.open} variant="secondary" size="sm" onPress={() => router.push('/wrap')} />
-          </View>
+        {hub.isPast ? (
+          <CrewTopPicksCard />
         ) : (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
@@ -332,7 +300,7 @@ export default function CrewPlanScreen() {
               <Ionicons name="people" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
               <Text style={styles.cardTitle} accessibilityRole="header">Crew mix</Text>
             </View>
-            {hub.mix.map((e) => mixRow(e.set, crewPickCountLabel(e.count, 'want')))}
+            {hub.mix.map((e) => <CrewMixRow key={e.set.id} set={e.set} text={crewPickCountLabel(e.count, 'want')} />)}
           </View>
         ) : null}
 
@@ -456,17 +424,6 @@ const useStyles = makeStyles((t) => ({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: t.spacing[2],
-  },
-  mixRow: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: t.spacing[1],
-    gap: t.spacing[2],
-  },
-  mixText: {
-    flex: 1,
-    gap: t.spacing[1],
   },
   priorityBadge: {
     paddingHorizontal: t.spacing[2],

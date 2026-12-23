@@ -8,6 +8,8 @@ import PackingTab from './PackingTab';
 import RidesTab from './RidesTab';
 import ExpensesTab from './ExpensesTab';
 import ActivityTab from './ActivityTab';
+import CrewTopPicksCard from './CrewTopPicksCard';
+import { useCurrentFestivalCrew } from '@festie/shared/hooks';
 import { CREW_TABS, type CrewTabKey } from '@festie/shared/utils/navigation';
 import type { CrewMember } from '@festie/shared/types';
 import { sectionHeading } from '../../lib/styles';
@@ -40,6 +42,20 @@ interface CrewTabContentProps {
 // Plan and Compare lead somewhere else; Create poll below is the one filled action on the tab.
 const NAV_ROW =
   'flex items-center gap-2 py-2 px-4 min-h-11 rounded-xl border border-border bg-bg-card text-text-primary hover:border-border-light transition-colors duration-(--duration-med) ease-(--ease-out) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+
+const PLAN_ROW = (
+  <Link to="/crew-plan" className={NAV_ROW}>
+    <CalendarClock className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" />
+    <span className="text-sm font-semibold">Crew plan</span>
+    <ChevronRight className="w-4 h-4 ml-auto flex-shrink-0 text-text-muted" aria-hidden="true" />
+  </Link>
+);
+
+// The top picks card reads the crew of the selected festival and would open that crew over this one,
+// so a crew of another festival keeps the row.
+function EndedPlanLead() {
+  return useCurrentFestivalCrew() ? <CrewTopPicksCard heading="h3" fallback={PLAN_ROW} /> : PLAN_ROW;
+}
 
 export default function CrewTabContent({
   tab,
@@ -109,11 +125,7 @@ export default function CrewTabContent({
       )}
       {tab === 'plan' && (
         <div className="space-y-4">
-          <Link to="/crew-plan" className={NAV_ROW}>
-            <CalendarClock className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" />
-            <span className="text-sm font-semibold">Crew plan</span>
-            <ChevronRight className="w-4 h-4 ml-auto flex-shrink-0 text-text-muted" aria-hidden="true" />
-          </Link>
+          {readOnly ? <EndedPlanLead /> : PLAN_ROW}
           <Link to="/compare" className={NAV_ROW}>
             <Columns3 className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" />
             <span className="text-sm font-semibold">Compare schedules</span>

@@ -18,8 +18,8 @@ describe('T60 consistency', () => {
     expect(src).not.toContain('"Log in"');
     expect(src).not.toContain('"Sign up"');
   });
-  it('crew-plan uses the shared Wrap label', () => {
-    expect(code('app/crew-plan.tsx')).toContain('COPY.wrap.open');
+  it('the crew top picks card uses the shared Wrap label', () => {
+    expect(code('components/crew/CrewTopPicksCard.tsx')).toContain('COPY.wrap.open');
   });
   it('Wrap pending states use the shared copy and the 64px hero icon on both platforms', () => {
     const mobile = code('app/wrap.tsx');
