@@ -120,6 +120,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   );
   const queryClient = useQueryClient();
   const organizerPlatformOn = useAuthStore((state) => state.user?.organizerPlatform !== false);
+  const userId = useAuthStore((state) => state.user?.id ?? '');
   const festivalsQuery = useAdminFestivals(!organizer);
   const manageQuery = useManageFestivals(organizer);
   const waitingIds = new Set((useReviewQueue(!organizer && organizerPlatformOn).data?.requests ?? []).map((r) => r.festivalId));
@@ -303,14 +304,14 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       getLineupInterest(festivalId).then((res) => setInterestCounts(res.counts), () => setInterestCounts(undefined));
     }
     setTheirVersion(null);
-    const kept = organizer ? loadEditBackup(window.localStorage, festivalId) : null;
+    const kept = organizer ? loadEditBackup(window.localStorage, userId, festivalId) : null;
     if (kept) {
       const at = new Date(kept.savedAt);
       const when = Number.isNaN(at.getTime()) ? '' : ` from ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
       setBanner({ kind: 'restore', text: `Your edits${when} were kept on this device when someone else saved first.` });
     }
     setSeededId(festivalId);
-  }, [festivalId, editing, seededId, detail.data, detail.isFetching, detail.isError, organizer]);
+  }, [festivalId, editing, seededId, detail.data, detail.isFetching, detail.isError, organizer, userId]);
 
   // Refreshes every admin read, then seeds the form again from the saved festival.
   const reloadEditor = async () => {
@@ -405,7 +406,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         if (done === null) return;
         setPendingRemoval(null);
         setVenueGuessedFor(done.res?.venueGuessed ? festivalId : null);
-        clearEditBackup(window.localStorage, festivalId);
+        clearEditBackup(window.localStorage, userId, festivalId);
         await afterEditSave(done.res?.scheduleNotice);
       } else {
         const created = organizer
@@ -427,7 +428,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       // The form keeps its values: only a banner appears, and Reload is the member's choice (plan-v3 5.6, 5.9).
       if (organizer && festivalId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
         // The edits go to local storage first, so a reload that reseeds the form cannot lose them (plan-v3 5.9).
-        saveEditBackup(window.localStorage, festivalId, formData);
+        saveEditBackup(window.localStorage, userId, festivalId, formData);
         setTheirVersion(null);
         setBanner({ kind: 'stale', text: describeStaleSave(err.details) });
         return;
@@ -603,17 +604,17 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   // Puts the kept edits back into the form, on top of the version that is saved now.
   const restoreEdits = () => {
     if (!festivalId) return;
-    const kept = loadEditBackup(window.localStorage, festivalId);
+    const kept = loadEditBackup(window.localStorage, userId, festivalId);
     if (kept) {
       setFormData((prev) => ({ ...(kept.form as Partial<FormFestival>), updatedAt: prev.updatedAt }));
       setFormMount((n) => n + 1);
     }
-    clearEditBackup(window.localStorage, festivalId);
+    clearEditBackup(window.localStorage, userId, festivalId);
     setBanner(null);
   };
 
   const dropKeptEdits = () => {
-    if (festivalId) clearEditBackup(window.localStorage, festivalId);
+    if (festivalId) clearEditBackup(window.localStorage, userId, festivalId);
     setBanner(null);
   };
 
@@ -754,7 +755,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           interestCounts={interestCounts}
           onSave={handleSave}
           onDiscard={() => {
-            if (festivalId) clearEditBackup(window.localStorage, festivalId);
+            if (festivalId) clearEditBackup(window.localStorage, userId, festivalId);
             setFormData(original ?? {});
             setIssues([]);
             setFormMount((n) => n + 1);
