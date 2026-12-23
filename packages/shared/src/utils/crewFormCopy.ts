@@ -13,6 +13,12 @@ export const crewFormCopy = {
     needsScheduleFields: 'Add a question and pick at least two sets.',
   },
   meetingPoint: {
+    name: 'Name',
+    place: 'Place',
+    nameSpoken: 'Meeting point name',
+    placeSpoken: 'Meeting point place',
+    pinned: 'Pinned on the map',
+    removePin: 'Remove pin',
     needsFields: 'Add a name and a place to save this meeting point.',
   },
   packing: {
