@@ -30,6 +30,26 @@ interface PicksHeaderProps {
   user: User | null;
 }
 
+// Mounted only while there are chips, so the edge fades start fresh for each festival.
+function SummaryChips({ summaryRow }: { summaryRow: ReactElement }) {
+  const styles = useStyles();
+  const { more, less, scrollProps } = useScrollMore();
+  return (
+    <View style={styles.chipScroll}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        {...scrollProps}
+      >
+        {summaryRow}
+      </ScrollView>
+      <EndFade side="left" visible={less} chevron />
+      <EndFade visible={more} chevron />
+    </View>
+  );
+}
+
 export default function PicksHeader({
   conflictGroups,
   controlsRow,
@@ -48,7 +68,6 @@ export default function PicksHeader({
 }: PicksHeaderProps) {
   const styles = useStyles();
   const t = useTokens();
-  const { more, less, scrollProps } = useScrollMore();
   const optionsTinted = optionsOpen || optionsActive;
   return (
 <View>
@@ -56,18 +75,7 @@ export default function PicksHeader({
   {!user ? <GuestPicksBanner pickCount={pickCount} /> : null}
   {summaryRow ? (
     <View style={styles.chipRow}>
-      <View style={styles.chipScroll}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          {...scrollProps}
-        >
-          {summaryRow}
-        </ScrollView>
-        <EndFade side="left" visible={less} chevron />
-        <EndFade visible={more} chevron />
-      </View>
+      <SummaryChips summaryRow={summaryRow} />
       {controlsRow ? (
         <AppPressable
           style={[styles.iconControl, optionsTinted && styles.iconControlActive]}

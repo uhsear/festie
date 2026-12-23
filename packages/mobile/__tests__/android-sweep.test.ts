@@ -27,6 +27,9 @@ describe('android sweep', () => {
     const scroll = header.slice(header.indexOf('<ScrollView'), header.indexOf('</ScrollView>'));
     expect(scroll).toMatch(/^<ScrollView\s+horizontal\s/);
     expect(scroll).toContain('{summaryRow}');
+    expect(scroll).toContain('{...scrollProps}');
+    expect(header).toContain('<EndFade side="left" visible={less} chevron />');
+    expect(header).toContain('<EndFade visible={more} chevron />');
     expect(scroll).not.toContain('options-outline');
     expect(header.indexOf('options-outline')).toBeGreaterThan(header.indexOf('</ScrollView>'));
     expect(read('components/picks/styles.ts')).not.toMatch(/summaryRow: \{[^}]*flexWrap/);
