@@ -61,6 +61,8 @@ describe('verify banner error state and toast role', () => {
     expect(src).toContain('accessibilityLabel={idle ? ACCOUNT_COPY.verifyBannerBody(user.email) : undefined}');
     expect(src).toMatch(/idle\s+\? ACCOUNT_COPY\.verifyBannerTitle/);
     expect(src).toMatch(/ {2}messageIdle: \{ flexBasis: 0, minWidth: 0 \}/);
+    // label sets no fontFamily, so it cannot sit on top of body: the two never merge.
+    expect(src).toContain('idle ? s.textIdle : s.text,');
   });
   it('gives the toast message a button role', () => {
     const toast = read('components/Toaster.tsx');
