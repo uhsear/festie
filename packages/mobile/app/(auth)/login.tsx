@@ -166,7 +166,7 @@ export default function LoginScreen() {
         ref={scrollRef}
         contentContainerStyle={[
           styles.inner,
-          { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[2] },
+          { paddingTop: insets.top + t.spacing[2], paddingBottom: insets.bottom + t.spacing[2] },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
