@@ -97,11 +97,11 @@ describe('NowNextStrip', () => {
     expect(screen.queryByTestId('now-next-more')).toBeNull();
   });
 
-  it('wraps the artist name on two lines and truncates only the stage', () => {
+  it('wraps the artist name and the stage on two lines', () => {
     nowMs = local(2030, 5, 15, 20, 48);
     render(<NowNextStrip />);
     expect(screen.getByText('Alpha').closest('.line-clamp-2')).not.toBeNull();
-    expect(screen.getByText('Main Stage')).toHaveClass('truncate');
+    expect(screen.getByText('Main Stage')).toHaveClass('line-clamp-2');
   });
 
   it('shows UP NEXT with minutes for a pick later the same day', () => {
