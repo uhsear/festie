@@ -5,7 +5,7 @@ export const PRIVACY_COPY = {
   publicPage: {
     label: 'Public schedule page',
     on: 'On. Anyone with the link can see your picks.',
-    off: 'Off. Only you and your crews see your picks.',
+    off: 'Off. Your crews still see your picks.',
     updateFailed: "Couldn't update your public schedule page. Try again.",
     showsFestival: (name: string) =>
       `Shows your picks for ${name}. To share another festival, use Share picks on that festival's Picks.`,
@@ -25,7 +25,7 @@ export const PRIVACY_COPY = {
   },
   picksLinks: {
     label: 'Links you sent from Share picks',
-    value: "Anyone with one can see that festival's picks. Reset them below.",
+    value: "Anyone with one can see that festival's picks. Stop them with Reset my share links.",
   },
   paymentHandles: {
     label: 'Payment handles',
@@ -56,9 +56,11 @@ export const PRIVACY_COPY = {
     value: 'Your crews see them. Your public page shows them when it is on.',
   },
   noFriendGraph: 'Festie has no friends list and never suggests people to you. Only your crews see your crew data.',
-  freeOffline: 'Festie is free, offline mode included.',
+  shortOff: 'Off',
+  shortOffDevice: 'Off on this device',
+  shortNone: 'None',
   stopButton: 'Stop all sharing',
-  stopHintNone: 'Nothing is shared right now.',
+  stopHintNone: 'There is nothing to stop right now.',
   checkFailed: "Couldn't check what you share. Try again.",
   checkRetry: 'Try again',
   confirmTitle: 'Stop all sharing?',
@@ -73,7 +75,7 @@ export const PRIVACY_COPY = {
 
 export const DATA_COPY = {
   title: 'Download my data',
-  hint: 'A JSON file with everything Festie holds about you: account, picks, crews, ratings, expenses, votes, packing, rides and meet-ups. You can download it once a day.',
+  hint: 'Everything Festie holds about you, in one file. Once a day.',
   button: 'Download my data',
   busy: 'Preparing your file…',
   done: 'Your data is downloaded.',

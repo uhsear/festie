@@ -138,7 +138,6 @@ export default function PrivacySection() {
       </dl>
 
       <p className="text-xs text-text-muted">{PRIVACY_COPY.noFriendGraph}</p>
-      <p className="text-xs text-text-muted">{PRIVACY_COPY.freeOffline}</p>
 
       {statusFailed && (
         <div className="flex items-center justify-between gap-3">

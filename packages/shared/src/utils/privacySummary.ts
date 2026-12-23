@@ -15,6 +15,8 @@ interface PrivacyRow {
   label: string;
   value: string;
   active: boolean;
+  /** Short form for an off or empty row, only where it drops no fact that `value` holds. */
+  short?: string;
 }
 
 export function buildPrivacySummary(input: {
@@ -96,9 +98,21 @@ export function buildPrivacySummary(input: {
       label: C.paymentHandles.label,
       value: handles.length ? C.paymentHandles.some(handles.join(' · ')) : C.paymentHandles.none,
       active: handles.length > 0,
+      short: handles.length ? undefined : C.shortNone,
     },
-    { key: 'liveLocation', label: C.liveLocation.label, value: liveValue, active: liveOn },
-    { key: 'statusLocation', label: C.statusLocation.label, value: statusValue, active: statusOn },
+    {
+      key: 'liveLocation',
+      label: C.liveLocation.label,
+      value: liveValue,
+      active: liveOn,
+      short: liveOn ? undefined : C.shortOffDevice,
+    },
+    {
+      key: 'statusLocation',
+      label: C.statusLocation.label,
+      value: statusValue,
+      active: statusOn,
+    },
     ...(input.discordSharing === undefined
       ? []
       : [
@@ -107,6 +121,7 @@ export function buildPrivacySummary(input: {
             label: DISCORD_COPY.shareRowLabel,
             value: discordOn ? C.discordPicks.on : C.discordPicks.off,
             active: discordOn,
+            short: discordOn ? undefined : C.shortOff,
           },
         ]),
     { key: 'profile', label: C.profile.label, value: C.profile.value, active: false },
