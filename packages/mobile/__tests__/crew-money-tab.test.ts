@@ -80,7 +80,9 @@ describe('failed expense add', () => {
   it('waits for the form to be free before it hands the draft back, and says so', () => {
     const addAtOnce = between('const addAtOnce =', 'const handleAdd =');
     expect(addAtOnce).toMatch(/await formTurn\.wait\(\);[\s\S]*?throw err;[\s\S]*?\.catch\(\(\) => \{\s*setDescription/);
-    expect(addAtOnce).toContain('comes back when you close this form');
+    expect(addAtOnce).toContain('comes back in Money when the open expense form closes');
+    // Another row cannot take the form while a save that will reset it runs.
+    expect(between('const startEdit =', '};\n')).toContain('if (busy) return;');
     expect(src).toContain('useEffect(() => formTurn.setOpen(showForm), [formTurn, showForm]);');
   });
 });

@@ -188,6 +188,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   };
 
   const startEdit = (e: CrewExpense) => {
+    // A save that lands later resets the form, which must still be that edit.
+    if (busy) return;
     // An open form does not re-layout, so scroll now instead of arming the flag.
     if (showForm) onFormShown?.(formY.current);
     else scrollOnLayout.current = true;
@@ -265,7 +267,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           if (held) {
             useUIStore
               .getState()
-              .showToast(`Couldn't add "${request.description}". It comes back when you close this form.`, {
+              .showToast(`Couldn't add "${request.description}". It comes back in Money when the open expense form closes.`, {
                 kind: 'error',
               });
           }
