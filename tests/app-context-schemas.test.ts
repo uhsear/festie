@@ -523,6 +523,19 @@ describe('schemas: profileUpdate refinement', () => {
     assert.ok(result.success);
     assert.deepEqual(result.data, { pickDeltas: { 'set-1': 'must', 'set-2': null } });
   });
+
+  it('accepts note and reminder deltas, and refuses an empty one or one beside its full map', () => {
+    const body = { noteDeltas: { 'set-1': '', 'set-2': null }, reminderDeltas: { 'set-1': 15, 'set-2': null } };
+    assert.deepEqual(schemas.profileUpdate.parse(body), body);
+    for (const bad of [
+      { noteDeltas: {} },
+      { reminderDeltas: {} },
+      { notes: { 'set-1': 'a' }, noteDeltas: { 'set-2': 'b' } },
+      { reminders: { 'set-1': 15 }, reminderDeltas: { 'set-2': 15 } },
+    ]) {
+      assert.ok(!schemas.profileUpdate.safeParse(bad).success, JSON.stringify(bad));
+    }
+  });
 });
 
 describe('schemas: topicSubscription', () => {

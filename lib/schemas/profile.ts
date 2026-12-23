@@ -11,13 +11,14 @@ import { identifier, shortText } from './primitives';
 
 const pickValue = z.enum(PICK_PRIORITY_VALUES);
 const picksMap = z.record(z.string().max(100), pickValue).optional();
-// A delta changes only the sets it names: a priority sets the pick, null removes it.
+// A delta changes only the sets it names: a value sets the entry, null removes it.
 // Sets the delta leaves out keep whatever the server holds, so a replayed offline
-// write cannot erase picks that arrived after the device last synced.
-const pickDeltasMap = z
-  .record(z.string().max(100), pickValue.nullable())
-  .refine((d) => Object.keys(d).length > 0, { message: 'pickDeltas needs at least one set' })
-  .optional();
+// write cannot erase entries that arrived after the device last synced.
+const deltasMap = <T extends z.ZodType>(field: string, value: T) =>
+  z
+    .record(z.string().max(100), value.nullable())
+    .refine((d) => Object.keys(d).length > 0, { message: `${field} needs at least one set` })
+    .optional();
 const notesMap = z.record(z.string().max(100), shortText).optional();
 export const allowedReminderMinutes = z.union(
   REMINDER_MINUTE_VALUES.map((m) => z.literal(m)) as [z.ZodLiteral<number>, ...z.ZodLiteral<number>[]],
@@ -27,9 +28,11 @@ const remindersMap = z.record(z.string().max(100), allowedReminderMinutes).optio
 export const profileUpdateSchema = z
   .object({
     picks: picksMap,
-    pickDeltas: pickDeltasMap,
+    pickDeltas: deltasMap('pickDeltas', pickValue),
     notes: notesMap,
+    noteDeltas: deltasMap('noteDeltas', shortText),
     reminders: remindersMap,
+    reminderDeltas: deltasMap('reminderDeltas', allowedReminderMinutes),
     // Set ids the user cleared in this full-map write. They end the server's 72-hour guard on converted picks.
     pickRemove: z.array(z.string().max(100)).max(200).optional(),
     // Interest marks travel as deltas, never as a whole map, so two devices cannot erase each other's marks.
@@ -49,6 +52,14 @@ export const profileUpdateSchema = z
   .refine((d) => d.picks === undefined || d.pickDeltas === undefined, {
     message: 'Send either picks or pickDeltas, not both',
     path: ['pickDeltas'],
+  })
+  .refine((d) => d.notes === undefined || d.noteDeltas === undefined, {
+    message: 'Send either notes or noteDeltas, not both',
+    path: ['noteDeltas'],
+  })
+  .refine((d) => d.reminders === undefined || d.reminderDeltas === undefined, {
+    message: 'Send either reminders or reminderDeltas, not both',
+    path: ['reminderDeltas'],
   });
 
 export const joinFestivalSchema = z.object({
