@@ -22,6 +22,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { RATING_IONICON } from '../lib/ratingIcon';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { TAB_ROLE } from '../lib/tabRole';
+import { decideOpenOnCrew, hasCrewWrap } from '../lib/wrapTab';
 import { useSharedValue, withTiming, Easing, useDerivedValue, runOnJS } from 'react-native-reanimated';
 import EmptyState from '../components/EmptyState';
 import Button from '../components/Button';
@@ -78,7 +79,7 @@ export default function WrapScreen() {
   const archived = useFestivalArchivedById(festivalId);
 
   const [tab, setTab] = useState<'me' | 'crew'>(tabParam === 'crew' ? 'crew' : 'me');
-  // A link or a tap names the tab; until then the loaded wrap decides.
+  // A link or a tap names the tab; until then the wrap's first load decides.
   const [tabChosen, setTabChosen] = useState(tabParam === 'crew');
   const selectTab = (next: 'me' | 'crew') => {
     setTab(next);
@@ -86,7 +87,7 @@ export default function WrapScreen() {
   };
   // Keyed by festival and crew, so another festival's wrap never shows while its own loads or fails.
   const wrapKey = `${festivalId}|${crewParam}`;
-  const [loaded, setLoaded] = useState<{ key: string; res: WrapResponse } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; res: WrapResponse; openOnCrew: boolean | null } | null>(null);
   const data = loaded?.key === wrapKey ? loaded.res : null;
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -117,7 +118,8 @@ export default function WrapScreen() {
       setError(null);
       fetchWrap(festivalId, crewParam)
         .then((res) => {
-          if (!cancelled) setLoaded({ key: wrapKey, res });
+          if (cancelled) return;
+          setLoaded((p) => ({ key: wrapKey, res, openOnCrew: decideOpenOnCrew(p?.key === wrapKey ? p.openOnCrew : null, res) }));
         })
         .catch((e: unknown) => {
           if (!cancelled) setError(loadErrorText(e, `Something went wrong loading your ${COPY.wrap.name}.`));
@@ -139,8 +141,7 @@ export default function WrapScreen() {
   const wrapUrl = useWrapUrl(festivalId);
   const byline = data ? wrapByline(data.festival, username, showHandle) : null;
   const current = cards[Math.min(cardIndex, Math.max(cards.length - 1, 0))];
-  const hasCrewWrap = (data?.crew?.memberCount ?? 0) >= 2;
-  const shownTab = !tabChosen && !!data && cards.length === 0 && hasCrewWrap ? 'crew' : tab;
+  const shownTab = !tabChosen && loaded?.key === wrapKey && loaded.openOnCrew ? 'crew' : tab;
 
   // The dots are the non-swipe way to move between cards (screen readers, switch control).
   const goToCard = useCallback(
@@ -272,7 +273,7 @@ export default function WrapScreen() {
         <WrapPending
           title={COPY.wrap.emptyEnded.title}
           message={COPY.wrap.emptyEnded.description}
-          action={hasCrewWrap ? { label: COPY.wrap.emptyEnded.cta, onPress: () => selectTab('crew') } : undefined}
+          action={hasCrewWrap(data) ? { label: COPY.wrap.emptyEnded.cta, onPress: () => selectTab('crew') } : undefined}
         />
       ) : (
         <WrapPending
