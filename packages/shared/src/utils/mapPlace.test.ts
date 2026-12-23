@@ -13,6 +13,7 @@ import {
   nearestStep,
   nearestTarget,
   placeTarget,
+  resolvePursueTarget,
   meetingPointPrefill,
   findMapPin,
   showingWayLabel,
@@ -28,6 +29,7 @@ import {
 } from './mapPlace';
 import { buildPursuit } from './geo';
 import type { MapPin } from './mapPins';
+import type { PeerLocation, SosEntry } from '../types/domain';
 
 describe('geoStateFromErrorCode', () => {
   it('maps 1 to denied and everything else to unavailable', () => {
@@ -161,6 +163,64 @@ describe('nearestStep and targets', () => {
     const place = placeFromPin({ id: 's1', kind: 'stage', label: 'Main', latitude: 1, longitude: 2 });
     expect(placeTarget(place).id).toBe('place:stage:s1');
     expect(placeTarget(place).label).toBe('Main');
+  });
+});
+
+describe('resolvePursueTarget', () => {
+  const captured = { latitude: 9, longitude: 9 };
+  const peerTarget = { id: 'peer:u1', label: 'Captured name', coord: captured };
+  const sosTarget = { id: 'sos:u1', label: '', coord: captured };
+  const peer: PeerLocation = {
+    crewId: 'c1',
+    userId: 'u1',
+    username: 'Dana',
+    lat: 1,
+    lng: 2,
+    capturedAt: '2026-01-01T00:00:00.000Z',
+    serverAt: '2026-01-01T00:00:00.000Z',
+  };
+  const sos: SosEntry = {
+    crewId: 'c1',
+    userId: 'u1',
+    username: 'Dana',
+    position: { lat: 3, lng: 4, capturedAt: '2026-01-01T00:00:00.000Z' },
+    raisedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  it('follows the live position of the pursued peer', () => {
+    const other = { ...peer, userId: 'u2', username: 'Sam', lat: 7, lng: 8 };
+    expect(resolvePursueTarget(peerTarget, [other, peer], [sos])).toEqual({
+      id: 'peer:u1',
+      label: 'Dana',
+      coord: { latitude: 1, longitude: 2 },
+    });
+  });
+
+  it('is null when the peer is gone or has no usable coordinate', () => {
+    expect(resolvePursueTarget(peerTarget, [], [sos])).toBeNull();
+    expect(resolvePursueTarget(peerTarget, [{ ...peer, lat: NaN }], [])).toBeNull();
+    expect(resolvePursueTarget(peerTarget, [{ ...peer, lng: Infinity }], [])).toBeNull();
+  });
+
+  it('keeps the captured label when the peer has no username', () => {
+    expect(resolvePursueTarget(peerTarget, [{ ...peer, username: '' }], [])?.label).toBe('Captured name');
+  });
+
+  it('follows an SOS, and is null when it cleared or has no position', () => {
+    const other = { ...sos, userId: 'u2', username: 'Sam', position: { ...sos.position!, lat: 7 } };
+    expect(resolvePursueTarget(sosTarget, [peer], [other, sos])).toEqual({
+      id: 'sos:u1',
+      label: 'Dana — SOS',
+      coord: { latitude: 3, longitude: 4 },
+    });
+    expect(resolvePursueTarget(sosTarget, [peer], [{ ...sos, position: undefined }])).toBeNull();
+    expect(resolvePursueTarget(sosTarget, [peer], [])).toBeNull();
+  });
+
+  it('returns a fixed place by the same reference, and null for no target', () => {
+    const place = { id: 'place:stage:s1', label: 'Main', coord: captured };
+    expect(resolvePursueTarget(place, [peer], [sos])).toBe(place);
+    expect(resolvePursueTarget(null, [peer], [sos])).toBeNull();
   });
 });
 

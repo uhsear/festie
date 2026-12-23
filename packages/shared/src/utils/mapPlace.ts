@@ -10,7 +10,7 @@ import { ARRIVED_LABEL, buildPursuit, etaMinutes, formatDistance, haversineMeter
 import type { Coord, Pursuit } from './geo';
 import { humanizeAmenityType } from './mapAuthoring';
 import type { FestivalCamera, MapPin } from './mapPins';
-import type { AmenityType, Stage } from '../types/domain';
+import type { AmenityType, PeerLocation, SosEntry, Stage } from '../types/domain';
 
 /** Location state shared by web and mobile maps. */
 export type GeoState = 'idle' | 'locating' | 'denied' | 'unavailable' | 'on';
@@ -221,8 +221,44 @@ export function nearestStep(type: AmenityType, amenityPins: readonly MapPin[], s
   return hit ? { kind: 'go', type, pin: hit.pin } : { kind: 'need-fix', type };
 }
 
+/** What the map shows the way to: a live peer (`peer:<userId>`), an SOS (`sos:<userId>`) or a fixed place. */
+export interface PursueTarget {
+  id: string;
+  label: string;
+  coord: Coord;
+}
+
+/**
+ * The pursue target at its live position: a peer or SOS follows its latest fix, a fixed place
+ * is returned as is. Null when the peer or SOS has no position any more.
+ */
+export function resolvePursueTarget(
+  pursue: PursueTarget | null,
+  peers: readonly PeerLocation[],
+  sosList: readonly SosEntry[],
+): PursueTarget | null {
+  if (!pursue) return null;
+  if (pursue.id.startsWith('peer:')) {
+    const uid = pursue.id.slice('peer:'.length);
+    const p = peers.find((x) => x.userId === uid);
+    if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
+    return { id: pursue.id, label: p.username || pursue.label, coord: { latitude: p.lat, longitude: p.lng } };
+  }
+  if (pursue.id.startsWith('sos:')) {
+    const uid = pursue.id.slice('sos:'.length);
+    const s = sosList.find((x) => x.userId === uid);
+    if (!s?.position) return null;
+    return {
+      id: pursue.id,
+      label: `${s.username} — SOS`,
+      coord: { latitude: s.position.lat, longitude: s.position.lng },
+    };
+  }
+  return pursue;
+}
+
 /** Pursue target for a Nearest result. */
-export function nearestTarget(step: Extract<NearestStep, { kind: 'go' }>): { id: string; label: string; coord: Coord } {
+export function nearestTarget(step: Extract<NearestStep, { kind: 'go' }>): PursueTarget {
   const { pin, type } = step;
   return {
     id: `amenity:${pin.id}`,
@@ -232,7 +268,7 @@ export function nearestTarget(step: Extract<NearestStep, { kind: 'go' }>): { id:
 }
 
 /** Pursue target for a place card's "Show the way". */
-export function placeTarget(place: MapPlace): { id: string; label: string; coord: Coord } {
+export function placeTarget(place: MapPlace): PursueTarget {
   return { id: placeTargetId(place), label: place.name, coord: place.coord };
 }
 

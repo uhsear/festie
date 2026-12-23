@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import type { MutableRefObject } from 'react';
-import { formatStaleness, type Coord } from '@festie/shared/utils';
+import { formatStaleness } from '@festie/shared/utils';
 
 // Shared types + injection-safe popup DOM helpers for the CrewMap per-concern
 // hooks (crew-map/). Extracted verbatim from CrewMap.tsx so every marker layer
@@ -24,13 +24,6 @@ export type GlMarker = import('maplibre-gl').Marker;
 export type MapRefObject = MutableRefObject<GlMap | null>;
 export type GlRefObject = MutableRefObject<MapLibre | null>;
 export type MapStatus = 'pending' | 'ready' | 'error';
-
-/** A live pursue target: a peer, the SOS, or a nearest-amenity pin. */
-export interface PursueTarget {
-  id: string;
-  label: string;
-  coord: Coord;
-}
 
 // Popups are built with DOM APIs (createElement + textContent) and handed to
 // MapLibre via `setDOMContent`, so user/server text is never parsed as HTML —
