@@ -121,11 +121,11 @@ describe('list row actions', () => {
     expect(between(src, '<RowActions', '/>')).toMatch(/disabled=\{isInFlight\(\w+\)\}/);
   });
 
-  it('keeps compass and directions on a meeting point row, stacked only at large text', () => {
+  it('keeps compass and directions on a meeting point row, stacked on a narrow screen or at large text', () => {
     const src = read('components/CrewMeetingPoints.tsx');
     expect(src).toContain('name="compass-outline"');
     expect(src).toContain('name="navigate-outline"');
-    expect(src).toContain('const stackActions = useLargeText();');
+    expect(src).toContain('const stackActions = useLargeText() || width < 400;');
   });
 
   it('removes a packing item from the rename row, before the blur can save and close it', () => {

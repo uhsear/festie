@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo } from 'react-native';
+import { View, Text, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
@@ -113,8 +113,9 @@ export default function CrewMeetingPoints({
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const status = useCrewStore((s) => s.sectionStatus.meetingPoints);
   const loadMeetingPoints = useCrewStore((s) => s.loadMeetingPoints);
-  // Three 44pt buttons leave the label too little width at large text.
-  const stackActions = useLargeText();
+  // Three 44pt buttons leave the label too little width on a narrow screen or at large text.
+  const { width } = useWindowDimensions();
+  const stackActions = useLargeText() || width < 400;
   const locationRef = useRef<TextInputInstance>(null);
   const createMeetingPoint = useCrewStore((s) => s.createMeetingPoint);
   const updateMeetingPoint = useCrewStore((s) => s.updateMeetingPoint);
