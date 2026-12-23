@@ -292,7 +292,7 @@ TEST_DATABASE_URL=postgresql://user:pass@localhost:5433/festie_test \
   tests/e2e/festival-planner.spec.ts tests/e2e/accessibility.spec.ts \
   tests/e2e/reduced-motion.spec.ts tests/e2e/responsive-design.spec.ts
 
-# Visual regression baselines (committed snapshots required)
+# Visual regression (no committed baselines; create local ones with :update first)
 npm run test:visual
 npm run test:visual:update   # regenerate baseline snapshots
 
@@ -310,7 +310,7 @@ coverage in Chromium, Firefox, and WebKit, then gates reviewed responsive screen
 in Chromium. A manual `update_snapshots` workflow run uploads Linux baseline candidates
 for review; scheduled runs always compare and fail on drift.
 
-Visual regression snapshots in `tests/__snapshots__/` cover 6 device profiles (iphone-se, iphone-14, pixel-7, ipad, laptop, desktop). Updating these requires intentional review — run `npm run test:visual:update` only when UI changes are intentional.
+The committed snapshots in `tests/__snapshots__/` belong to `responsive-design.spec.ts` and cover 5 device profiles (iphone-se, iphone-14, ipad, laptop, desktop). Updating them requires intentional review of the Linux candidates from the `update_snapshots` run. No baselines are committed for the visual-regression specs, so create local ones first with the `:update` scripts above.
 
 ### Lighthouse CI
 
