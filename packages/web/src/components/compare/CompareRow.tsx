@@ -50,30 +50,33 @@ export default memo(function CompareRow({
   const artist = artistDisplayName(set, b2bSeparator);
   return (
     <tr>
-      <th scope="row" className="sticky left-0 bg-bg-primary z-10 py-3 pr-3 align-top text-left pl-2.5 border-t border-border">
-        <div className="font-semibold text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2">
-          <ArtistName set={set} separator={b2bSeparator} />
-        </div>
-        <Link
-          to="/set/$setId"
-          params={{ setId: set.id }}
-          className="block min-h-11 text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary"
-        >
-          {timeRange}
-          <span className="sr-only">, open {artist} set</span>
-        </Link>
-        <div className="text-xs" style={{ color: stageTextColor(stageColor, theme) }}>
-          {stageName}
-        </div>
-        {/* Overlap (aqua) once 2+ crew picked the set; a lone pick stays neutral. */}
-        <div
-          className={`mt-1 inline-block type-caption px-1.5 py-0.5 rounded font-semibold ${
-            pickedCount >= 2 ? 'bg-accent-aqua/15 text-accent-aqua' : 'bg-[var(--color-overlay-2)] text-text-muted'
-          }`}
-          data-testid="compare-picked-count"
-        >
-          {pickedCount} of {columns.length} picked
-          {isConsensus ? ' · everyone' : ''}
+      <th scope="row" className="sticky left-0 bg-bg-primary z-10 py-3 lg:py-1 pr-3 align-top text-left pl-2.5 border-t border-border">
+        {/* From lg the set reads on one line, so more rows fit; a long name wraps the rest under it. */}
+        <div className="lg:flex lg:flex-wrap lg:items-center lg:gap-x-3">
+          <div className="min-w-0 font-semibold text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2">
+            <ArtistName set={set} separator={b2bSeparator} />
+          </div>
+          <Link
+            to="/set/$setId"
+            params={{ setId: set.id }}
+            className="block min-h-11 lg:inline-flex lg:items-center text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary"
+          >
+            {timeRange}
+            <span className="sr-only">, open {artist} set</span>
+          </Link>
+          <div className="text-xs" style={{ color: stageTextColor(stageColor, theme) }}>
+            {stageName}
+          </div>
+          {/* Overlap (aqua) once 2+ crew picked the set; a lone pick stays neutral. */}
+          <div
+            className={`mt-1 lg:mt-0 inline-block type-caption px-1.5 py-0.5 rounded font-semibold ${
+              pickedCount >= 2 ? 'bg-accent-aqua/15 text-accent-aqua' : 'bg-[var(--color-overlay-2)] text-text-muted'
+            }`}
+            data-testid="compare-picked-count"
+          >
+            {pickedCount} of {columns.length} picked
+            {isConsensus ? ' · everyone' : ''}
+          </div>
         </div>
       </th>
       {columns.map((c) => (
