@@ -40,6 +40,21 @@ describe('map place card layout', () => {
     expect(card).toContain('accessibilityLabel={row.line + row.when}');
   });
 
+  it('gives the set rows the full card width, keeping only the name lines beside the icons', () => {
+    expect(card).toMatch(/headButtons: \{\s*position: 'absolute',/);
+    expect(card).toMatch(/title: \{[^}]*paddingRight: HEAD_BUTTONS_WIDTH,/);
+    expect(card).toMatch(/kind: \{[^}]*paddingRight: HEAD_BUTTONS_WIDTH,/);
+    expect(card).not.toMatch(/(lines|setRow): \{[^}]*paddingRight/);
+    // A short head would let the first row or the location prompt slide under the icons.
+    expect(card).toContain('(setRows.length > 0 || !kind) && styles.titleClearsButtons');
+  });
+
+  it('puts the set time under the artist at large text', () => {
+    expect(card).toContain('const largeText = useLargeText();');
+    expect(card).toContain('style={largeText ? styles.setLabelStacked : styles.setLabel}');
+    expect(card).toContain('{largeText ? row.when.slice(2) : row.when}');
+  });
+
   it('leaves out a kind that repeats the name, on screen and when spoken', () => {
     expect(card).toContain('place.kindLabel.trim().toLowerCase() === place.name.trim().toLowerCase()');
     expect(card).toContain("[place.name, kind].filter(Boolean).join(', ')");
