@@ -95,6 +95,14 @@ describe('Android playback', () => {
     haptic('success');
     await vi.waitFor(() => expect(h.vibrate).toHaveBeenCalledWith([0, 30, 50, 30]));
   });
+
+  it('drops a late fallback once SOS has started', async () => {
+    h.perform.mockRejectedValueOnce(new Error('unsupported'));
+    haptic('success');
+    haptic('heavy');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.vibrate.mock.calls).toEqual([[[0, 200, 100, 200, 100, 200]]]);
+  });
 });
 
 describe('haptic vocabulary (mobile)', () => {
