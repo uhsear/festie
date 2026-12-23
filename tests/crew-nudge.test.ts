@@ -275,7 +275,7 @@ describe('crew notifier: toUsers type', () => {
     const { createCrewNotifier } = await import('../lib/notifications/crew-notify.js');
     const send = mock.fn(async () => ({ sent: 1 }));
     const notifier = createCrewNotifier({
-      stores: { crews: { getById: mock.fn(async () => ({ name: 'Crew' })) } },
+      stores: { crews: { getById: mock.fn(async () => ({ name: 'Crew' })), getMembers: mock.fn(async () => []) } },
       notificationService: { isConfigured: true, send },
       log: noopLog,
     });

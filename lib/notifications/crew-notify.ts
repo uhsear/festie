@@ -15,6 +15,8 @@
  */
 
 import { appLink } from './links.js';
+import type { createSendService } from './send.js';
+import type { Stores } from '../types/app-context.js';
 
 const MAX_BUFFERED = 20;
 const NOW_DEDUPE_MS = 2 * 60 * 1000;
@@ -33,7 +35,22 @@ const PREF_KEYS: Record<Kind, string[]> = {
   'meeting-point': ['crewMeetingPoints'],
 };
 
-export function createCrewNotifier({ stores, notificationService, log, config, windowMs = 180_000, minGapMs = 300_000 }: any) {
+// Only the methods used here, so renaming one in a store fails the type check instead of blocking nobody.
+interface CrewNotifierDeps {
+  stores: {
+    crews: Pick<Stores['crews'], 'getById' | 'getMembers'>;
+    notificationPrefs?: Partial<Pick<Stores['notificationPrefs'], 'get' | 'getMany'>>;
+    moderation?: Partial<Pick<Stores['moderation'], 'blockedIds' | 'blockedIdsByBlockers'>>;
+    pool?: { query(sql: string, params: unknown[]): Promise<{ rows: { time_zone?: string | null }[] }> };
+  };
+  notificationService?: { isConfigured?: boolean; send(message: Parameters<ReturnType<typeof createSendService>['send']>[0]): Promise<unknown> } | null;
+  log?: { warn?(message: string, meta?: Record<string, unknown>): void };
+  config?: { PUBLIC_ORIGIN?: string };
+  windowMs?: number;
+  minGapMs?: number;
+}
+
+export function createCrewNotifier({ stores, notificationService, log, config, windowMs = 180_000, minGapMs = 300_000 }: CrewNotifierDeps) {
   // shortcut: in-memory buffer, lost on a hard restart; move to a BullMQ delayed job if festie runs more than one instance.
   const pending = new Map<string, { items: QueueItem[]; timer: any }>();
   const lastFlushAt = new Map<string, number>();
@@ -51,7 +68,7 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
   async function prefsFor(userIds: string[]): Promise<Map<string, any>> {
     try {
       if (stores.notificationPrefs?.getMany) return await stores.notificationPrefs.getMany(userIds);
-      return new Map(await Promise.all(userIds.map(async (userId) => [userId, await stores.notificationPrefs?.get(userId)] as const)));
+      return new Map(await Promise.all(userIds.map(async (userId) => [userId, await stores.notificationPrefs?.get?.(userId)] as const)));
     } catch {
       return new Map();
     }
@@ -70,7 +87,8 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
   }
 
   async function sendAll(userIds: string[], build: (userId: string) => any) {
-    const results = await Promise.allSettled(userIds.map((userId) => notificationService.send(build(userId))));
+    // Every caller has passed enabled(), so the service is set.
+    const results = await Promise.allSettled(userIds.map((userId) => notificationService!.send(build(userId))));
     results.forEach((r, i) => {
       if (r.status === 'rejected') warn('crew push failed', r.reason, { userId: userIds[i] });
     });
@@ -139,7 +157,7 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
 
   async function meetingTime(crewId: string, meetAt: string) {
     try {
-      const { rows } = await stores.pool.query(
+      const { rows } = await stores.pool!.query(
         'SELECT f.time_zone FROM crews c JOIN festivals f ON f.id = c.festival_id WHERE c.id = $1',
         [crewId],
       );
