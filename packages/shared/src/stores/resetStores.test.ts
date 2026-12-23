@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { resetAllStores } from './resetStores';
 import { useCrewStore } from './crewStore';
 import { useUIStore } from './uiStore';
@@ -10,6 +10,12 @@ import { useInboxStore } from './inboxStore';
 import { useOfflineReadinessStore } from './offlineReadinessStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from './notificationPrefsStore';
 import { useModerationStore } from './moderationStore';
+import { useFollowStore } from './followStore';
+import { useAuthStore } from './authStore';
+import { api } from '../services/api';
+import { drainQueue, enqueueMutation, readQueueRaw, retryFailed } from '../services/offlineQueue';
+import { OFFLINE_FAILED_KEY } from '../services/offlineQueueKeys';
+import { getStorage } from '../platform/storage';
 import * as ratings from '../services/ratings';
 
 describe('resetAllStores', () => {
@@ -199,5 +205,110 @@ describe('resetAllStores', () => {
     resetAllStores();
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
+  });
+});
+
+describe('a session that ended without a sign-out', () => {
+  const account = (id: string) => ({ id, username: id }) as any;
+  const vote = { clientId: 'vote-p1', url: '/crews/c1/polls/p1/vote', method: 'PUT' as const, body: { optionId: 'o1' } };
+  const failed = { clientId: 'x', label: 'test', method: 'PUT', url: '/x', error: 'err', at: 1 };
+  const persistedFailed = async () => JSON.parse((await getStorage().getItem(OFFLINE_FAILED_KEY)) ?? '[]');
+  let put: ReturnType<typeof vi.spyOn>;
+
+  /** /auth/me answers with a 401: the user and token go, and resetAllStores does not run. */
+  async function expireSession() {
+    vi.spyOn(api, 'get').mockRejectedValueOnce(Object.assign(new Error('auth'), { status: 401 }));
+    await useAuthStore.getState().checkSession();
+    expect(useAuthStore.getState().user).toBeNull();
+  }
+
+  beforeEach(async () => {
+    resetAllStores();
+    await getStorage().removeItem(OFFLINE_FAILED_KEY);
+    useAuthStore.setState({ user: null, userToken: null, ownerId: null, sessionChecked: true });
+    vi.spyOn(useFestivalDataStore.getState(), 'mergeGuestPicks').mockResolvedValue(undefined);
+    put = vi.spyOn(api, 'put').mockResolvedValue({});
+
+    useAuthStore.getState().setUser(account('a'));
+    await enqueueMutation(vote);
+    await getStorage().setItem(OFFLINE_FAILED_KEY, JSON.stringify([failed]));
+    useUIStore.setState({ failedSync: [failed] as any });
+    useCrewStore.setState({ crews: [{ id: 'c1' } as any], activeCrew: { id: 'c1' } as any, expenses: [{ id: 'e1' } as any] });
+    useFestivalDataStore.setState({
+      currentFestivalId: 'f1',
+      currentFestival: { id: 'f1' } as any,
+      currentProfile: { id: 'p1' } as any,
+      allProfiles: [{ id: 'p1' } as any],
+      pickCounts: { s1: 2 },
+      guestPicks: { f1: { s1: 'must' } },
+      guestInterests: { f1: { e1: { state: 'open' } } },
+    });
+    useInboxStore.setState({ items: [{ id: 'n1' } as any], loaded: true });
+    useFollowStore.setState({ festivalIds: ['f1'], loaded: true });
+    useModerationStore.setState({ blockedUserIds: ['u9'], loaded: true });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useAuthStore.setState({ user: null, userToken: null, ownerId: null });
+  });
+
+  const signIns: [string, () => Promise<unknown>][] = [
+    ['login', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ user: account('b'), token: 'tb' }), useAuthStore.getState().login({} as any))],
+    ['register', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ user: account('b'), token: 'tb' }), useAuthStore.getState().register({} as any))],
+    ['a provider', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ status: 'signed-in', user: account('b') }), useAuthStore.getState().signInWithProvider('google', {} as any))],
+    ['a provider sign-up', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ user: account('b') }), useAuthStore.getState().completeProviderSignup({} as any))],
+    ['checkSession', () => (vi.spyOn(api, 'get').mockResolvedValueOnce({ user: account('b') }), useAuthStore.getState().checkSession())],
+    ['setUser', async () => useAuthStore.getState().setUser(account('b'))],
+  ];
+
+  it.each(signIns)('gives nothing of the old account to another one that comes in through %s', async (_name, signIn) => {
+    await expireSession();
+    await signIn();
+    await drainQueue();
+
+    expect(put).not.toHaveBeenCalled();
+    expect(await readQueueRaw()).toEqual([]);
+    await vi.waitFor(async () => expect(await persistedFailed()).toEqual([]));
+    expect(useUIStore.getState()).toMatchObject({ failedSync: [], pendingSync: 0 });
+    expect(useCrewStore.getState()).toMatchObject({ crews: [], activeCrew: null, expenses: [] });
+    expect(useFestivalDataStore.getState()).toMatchObject({ currentProfile: null, allProfiles: [], pickCounts: {} });
+    expect(useInboxStore.getState()).toMatchObject({ items: [], loaded: false });
+    expect(useFollowStore.getState().festivalIds).toEqual([]);
+    expect(useModerationStore.getState().blockedUserIds).toEqual([]);
+    expect(useNotificationPrefsStore.getState().ownerId).toBe('b');
+    expect(useAuthStore.getState().ownerId).toBe('b');
+  });
+
+  it('keeps the open festival and the guest marks, which mergeGuestPicks still has to move', async () => {
+    await expireSession();
+    useAuthStore.getState().setUser(account('b'));
+    expect(useFestivalDataStore.getState()).toMatchObject({
+      currentFestivalId: 'f1',
+      currentFestival: { id: 'f1' },
+      guestPicks: { f1: { s1: 'must' } },
+      guestInterests: { f1: { e1: { state: 'open' } } },
+    });
+  });
+
+  it('keeps the queue, the failed list and the crew for the same user, who can still send and retry them', async () => {
+    await expireSession();
+    useAuthStore.getState().setUser(account('a'));
+    expect(await persistedFailed()).toEqual([failed]);
+    expect(useUIStore.getState().failedSync).toEqual([failed]);
+    expect(useCrewStore.getState().activeCrew).toEqual({ id: 'c1' });
+    expect(useFestivalDataStore.getState().currentProfile).toEqual({ id: 'p1' });
+
+    await drainQueue();
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0]![0]).toBe(vote.url);
+    await retryFailed(failed as any);
+    expect(put.mock.calls.map((c: unknown[]) => c[0])).toContain('/x');
+  });
+
+  it('leaves a guest who never had an account alone', () => {
+    useAuthStore.setState({ user: null, ownerId: null });
+    useAuthStore.getState().setUser(account('b'));
+    expect(useFestivalDataStore.getState().allProfiles).toEqual([{ id: 'p1' }]);
+    expect(useAuthStore.getState().ownerId).toBe('b');
   });
 });

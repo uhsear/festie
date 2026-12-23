@@ -53,6 +53,23 @@ describe('authStore persisted state', () => {
       const out = await hydrate({ user, isAdmin: true, userToken: 'tok', adminToken: 'adm' });
       expect(out).toEqual({ ...EMPTY, user, isAdmin: true });
     });
+
+    it('remembers whose device data this is once the user is gone', async () => {
+      await hydrate({ user: null, isAdmin: false, ownerId: 'user-1' });
+      expect(useAuthStore.getState().ownerId).toBe('user-1');
+    });
+
+    it('takes the owner from the saved user on the first launch after the update, and saves it', async () => {
+      useAuthStore.setState({ ownerId: null });
+      await hydrate({ user, isAdmin: false });
+      expect(useAuthStore.getState().ownerId).toBe('user-1');
+      await vi.waitFor(() => expect(JSON.parse(regular.data.get('festie-auth')!).state.ownerId).toBe('user-1'));
+    });
+
+    it('drops an owner that is not a string', async () => {
+      await hydrate({ user: null, isAdmin: false, ownerId: 7 });
+      expect(useAuthStore.getState().ownerId).toBeNull();
+    });
   });
 
   describe('bearer mode (secure store configured)', () => {

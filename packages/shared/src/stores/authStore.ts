@@ -7,7 +7,7 @@ import { TRUSTED_MUTATION_HEADER } from '../constants/config';
 import { AVATAR_COPY } from '../constants/accountSettings';
 import { validateAvatarFile, type AvatarUploadFile } from '../utils/avatarFile';
 import { getStorage, getSecureStorage, hasSecureStorage } from '../platform/storage';
-import { resetAllStores } from './resetStores';
+import { resetAccountStores, resetAllStores } from './resetStores';
 import { resetGuestSections } from './offlineReadinessStore';
 import { claimNotificationPrefs } from './notificationPrefsStore';
 import { useFestivalDataStore } from './festivalDataStore';
@@ -39,6 +39,8 @@ interface AuthState {
   // True once /auth/me confirmed the user in this page load. Never persisted, unlike `user`, so it
   // tells a verified session from one rehydrated from storage; logout clears it.
   sessionVerified: boolean;
+  /** The last account signed in on this device. It outlives the session, so its data never passes to another account. */
+  ownerId: string | null;
 }
 
 interface AuthActions {
@@ -169,7 +171,7 @@ function mayPersistCredentials(): boolean {
  * normally; the next setItem strips it from the blob (and, on web, drops it
  * instead of persisting it).
  */
-type PersistedAuthState = Pick<AuthState, 'user' | 'userToken' | 'isAdmin' | 'adminToken'>;
+type PersistedAuthState = Pick<AuthState, 'user' | 'userToken' | 'isAdmin' | 'adminToken' | 'ownerId'>;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const orNull = (v: unknown) => (typeof v === 'string' ? v : null);
@@ -183,6 +185,7 @@ function sanitizePersisted(state: Record<string, unknown>): Partial<PersistedAut
     userToken: orNull(state.userToken),
     isAdmin: state.isAdmin === true,
     adminToken: orNull(state.adminToken),
+    ownerId: orNull(state.ownerId),
   };
 }
 
@@ -256,6 +259,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   error: null,
   sessionChecked: false,
   sessionVerified: false,
+  ownerId: null,
 
   login: async (request: LoginRequest) => {
     set({ isLoading: true, error: null });
@@ -697,16 +701,26 @@ export const useAuthStore = create<AuthStore>()(
       userToken: state.userToken,
       isAdmin: state.isAdmin,
       adminToken: state.adminToken,
+      ownerId: state.ownerId,
     }),
   }),
 );
+
+// A session can end without logout (a 401), which skips resetAllStores. Every sign-in path sets `user`, and this runs
+// inside that set(), so the old account's queue is gone before a drain or mergeGuestPicks can use the new token.
+// A blob from before `ownerId` gets it here too, when the saved user loads.
+useAuthStore.subscribe(({ user, ownerId }) => {
+  if (!user || user.id === ownerId) return;
+  if (ownerId) resetAccountStores();
+  useAuthStore.setState({ ownerId: user.id });
+});
 
 // `sessionChecked` keeps a cold-start rehydration (null -> persisted user) from counting as a guest signing in.
 useAuthStore.subscribe((state, prev) => {
   if (prev.sessionChecked && !prev.user && state.user) resetGuestSections();
 });
 
-// A session can end without logout (a 401), which skips resetAllStores, so the saved prefs check their owner here.
+// The saved prefs carry their own owner, because their storage can answer after the sign-in.
 useAuthStore.subscribe((state) => {
   if (state.user) claimNotificationPrefs(state.user.id);
 });
