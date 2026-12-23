@@ -11,7 +11,7 @@ import { fetchCrewWrap, fetchWrap, isApiClientError, mapErrorToUserMessage } fro
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { artistTargetFromName } from '@festie/shared/utils/artistSheet';
-import { artistOf, buildWrapCards, crewAwardRows, crewWrapCaption, CREW_SHARE_LOCKED, formatAmount, LOVED_SECTION_LABEL, lovedTogetherLabel, othersWithoutTopSetsLabel, overlapText, isWrapUnlocked, festivalLoadState, lovedByLabel, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, crewAwardRows, crewWrapCaption, crewWrapView, CREW_SHARE_LOCKED, formatAmount, LOVED_SECTION_LABEL, lovedTogetherLabel, overlapText, isWrapUnlocked, festivalLoadState, lovedByLabel, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
 import type { WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
@@ -677,18 +677,7 @@ function CrewWrapTab({
   );
 
   const myUserId = useAuthStore((s) => s.user?.id);
-  const awardRows = crewAwardRows(wrap?.awards, myUserId);
-  const hasData =
-    !!wrap &&
-    wrap.memberCount > 0 &&
-    (wrap.topOverlap !== null || wrap.biggestSpender !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0 || awardRows.length > 0);
-  // The poster leads with the loved count, so there is nothing to share at zero.
-  const canShare = hasData && wrap.setsSeenTogether.length > 0;
-  const hasMoney = !!wrap && (wrap.totalSplit > 0 || wrap.biggestSpender !== null);
-  const posterMoney = showMoney && hasMoney;
   const openArtist = useArtistSheetStore((s) => s.open);
-  const ranked = wrap?.perMember.filter((m) => m.topSets.length > 0) ?? [];
-  const others = othersWithoutTopSetsLabel((wrap?.perMember.length ?? 0) - ranked.length);
   const openAlbum = () => {
     if (!photoAlbumUrl) return;
     Linking.openURL(photoAlbumUrl).catch(() => useUIStore.getState().showToast("Couldn't open the photo album. Try again.", { kind: 'error' }));
@@ -754,6 +743,9 @@ function CrewWrapTab({
       />
     );
   }
+  const awardRows = crewAwardRows(wrap.awards, myUserId);
+  const { hasData, canShare, hasMoney, ranked, others } = crewWrapView(wrap, awardRows);
+  const posterMoney = showMoney && hasMoney;
   const overlap = wrap.topOverlap && overlapText(wrap.topOverlap);
 
   return (
