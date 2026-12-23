@@ -747,7 +747,7 @@ describe('reminder-scheduler: quiet hours', () => {
     return { scheduler, notifyFn };
   }
 
-  const alwaysQuiet = { setReminders: true, dndStart: '00:00', dndEnd: '23:59' };
+  const alwaysQuiet = { setReminders: true, dndStart: '00:00', dndEnd: '24:00' };
 
   it('hands a reminder due in quiet hours to notify() so send() writes the held inbox row', async () => {
     const { scheduler, notifyFn } = setup(alwaysQuiet, { sent: 0, reason: 'dnd_active' });

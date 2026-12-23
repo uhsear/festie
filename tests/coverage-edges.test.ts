@@ -330,8 +330,8 @@ describe('isInDndWindow', () => {
     assert.equal(isInDndWindow({ dndEnd: '08:00' }), false);
   });
 
-  test('same-day window 00:00-23:59 is active right now', () => {
-    assert.equal(isInDndWindow({ dndStart: '00:00', dndEnd: '23:59' }), true);
+  test('same-day window 00:00-23:59 is active at noon', () => {
+    assert.equal(isInDndWindow({ dndStart: '00:00', dndEnd: '23:59' }, new Date(2026, 8, 5, 12, 0)), true);
   });
 
   test('same-day window 00:00-00:00 is never active', () => {

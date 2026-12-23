@@ -163,7 +163,7 @@ describe('notifications/send: set_times_out', () => {
   });
 
   it('is held back inside the DND window', async () => {
-    assert.equal((await sendWith({ lineupDrops: 1, dndStart: '00:00', dndEnd: '23:59' })).reason, 'dnd_active');
+    assert.equal((await sendWith({ lineupDrops: 1, dndStart: '00:00', dndEnd: '24:00' })).reason, 'dnd_active');
   });
 });
 
@@ -1034,7 +1034,7 @@ describe('notifications/send: web push, channels and recipients', () => {
   });
 
   it('quiet hours and the budget hold a batch push by the same rule as a single send', async () => {
-    const quiet = { crewNudges: 1, scheduleChanges: 1, dndStart: '00:00', dndEnd: '23:59' };
+    const quiet = { crewNudges: 1, scheduleChanges: 1, dndStart: '00:00', dndEnd: '24:00' };
     for (const [type, status] of [
       ['crew_sos', 'inbox'],
       ['crew_nudge', 'inbox'],
@@ -1224,7 +1224,7 @@ describe('notifications/send: batched fan-out reads', () => {
     return devices;
   }
   const prefsOf = (i: number) =>
-    i % 10 === 9 ? { crewUpdates: 0 } : i % 17 === 0 ? { crewUpdates: 1, dndStart: '00:00', dndEnd: '23:59' } : null;
+    i % 10 === 9 ? { crewUpdates: 0 } : i % 17 === 0 ? { crewUpdates: 1, dndStart: '00:00', dndEnd: '24:00' } : null;
   const unreadOf = (i: number) => i % 5;
 
   function makeStores({ batched }: { batched: boolean }) {
@@ -1475,7 +1475,7 @@ describe('notifications/send: inbox rows with and without a push provider', () =
   });
 
   it('send() without a provider in quiet hours writes a held row, not an inbox row', async () => {
-    const { svc, rows } = build({ configured: false, prefs: { scheduleChanges: 1, dndStart: '00:00', dndEnd: '23:59' } });
+    const { svc, rows } = build({ configured: false, prefs: { scheduleChanges: 1, dndStart: '00:00', dndEnd: '24:00' } });
     const result = await svc.send(msg);
     assert.equal(result.reason, 'dnd_active');
     assert.deepEqual(rows().map((r: any) => r.status), ['held']);
