@@ -18,6 +18,7 @@ import {
   placePacking,
   removeRow,
   settleRow,
+  withoutFlag,
   withoutInFlight,
 } from '../utils/inFlightRows';
 import { crewCopy, utcDay } from '../utils/crewManage';
@@ -285,7 +286,6 @@ interface CrewActions {
   applyMeetingPointUpsert: (meetingPoint: CrewMeetingPoint) => void;
   applyMeetingPointRemoval: (mpId: string) => void;
   applyCrewDays: (payload: { crewId: string; userId: string; days: CrewMemberDay[] }) => void;
-  applyPollCreated: (poll: CrewPoll) => void;
   applyPollVote: (pollId: string, userId: string, optionIndexes: number[]) => void;
   applyPollClosed: (pollId: string) => void;
   // M5: upsert a crew member's last-synced status from a remote
@@ -342,6 +342,19 @@ function patchCrew(state: CrewState, crewId: string, patch: Partial<Crew>): Pick
   };
 }
 
+let _lastSelectCrewId: string | null = null;
+
+/** False when another crew is open or opening: a load or a late answer for this one must not touch that crew's data. */
+function isOpenCrew(crewId: string): boolean {
+  const open = useCrewStore.getState().activeCrew?.id ?? _lastSelectCrewId;
+  return open === null || open === crewId;
+}
+
+/** `set` for a load or a write of one crew: skipped once another crew is open. */
+function setForCrew(crewId: string, patch: Partial<CrewState> | ((state: CrewState) => Partial<CrewState>)): void {
+  if (isOpenCrew(crewId)) useCrewStore.setState(patch);
+}
+
 // A refresh never drops a section back to loading or error once it has loaded:
 // the data on screen is still the last good copy.
 function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatus): void {
@@ -357,9 +370,9 @@ function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatu
 // who-pays-whom plan (with payee handles), so one call populates both. Shared
 // by the expense mutations so each refetches an authoritative plan after
 // writing.
-async function loadBalances(set: CrewSet, crewId: string): Promise<void> {
+async function loadBalances(crewId: string): Promise<void> {
   const { balances, settlements, currency } = await fetchCrewSettlementPlan(crewId);
-  set({ expenseBalances: balances, settlements, expenseCurrency: currency ?? 'USD' });
+  setForCrew(crewId, {expenseBalances: balances, settlements, expenseCurrency: currency ?? 'USD' });
 }
 
 // ── Persisted read-cache size bounds ──────────────────────────────────────
@@ -382,8 +395,6 @@ const MAX_CACHED_CREW_DAYS = 600;
 function dropOptimistic<T extends { _optimistic?: boolean }>(list: T[]): T[] {
   return list.filter((item) => item._optimistic !== true);
 }
-
-let _lastSelectCrewId: string | null = null;
 
 /**
  * After sign-in nothing else picks the festival the crew is at, so Map would stay on
@@ -434,12 +445,14 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   },
 
   selectCrew: async (crewId: string) => {
+    const previousId = _lastSelectCrewId;
     _lastSelectCrewId = crewId;
     set((state) => {
       const sameActiveCrew = state.activeCrew?.id === crewId;
-      // A freshly-created crew can be active before its persistence metadata is
-      // stamped. Its in-memory data is still authoritative for revalidation.
-      const sameCrew = state._cachedCrewId === crewId || sameActiveCrew;
+      // `_cachedCrewId` names the last crew that finished opening. A crew picked since then may
+      // have put rows in the lists, so the cache counts only when no other crew was picked.
+      const sameCrew =
+        sameActiveCrew || (state._cachedCrewId === crewId && (previousId === null || previousId === crewId));
       return {
         crewLoading: true,
         error: null,
@@ -455,10 +468,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     });
     try {
       const crew = await api.get<Crew & { members: CrewMember[] }>(`/crews/${crewId}`);
-      if (_lastSelectCrewId !== crewId) {
-        set({ crewLoading: false });
-        return;
-      }
+      // The newer select owns crewLoading: clearing it here would let useActiveCrew's auto-select replace that pick.
+      if (_lastSelectCrewId !== crewId) return;
       set({
         activeCrew: crew,
         crewMembers: crew.members ?? [],
@@ -470,14 +481,16 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Fire and forget: a failed days read must not fail the crew load.
       void Promise.resolve(get().loadCrewDays(crewId)).catch(() => {});
     } catch (err) {
+      const replaced = _lastSelectCrewId !== crewId;
       // 404/403: the crew was deleted or I lost access while this device missed
       // the socket event. Forget the saved copy instead of retrying it forever.
       const status = (err as { status?: number } | null)?.status;
       if (status === 404 || status === 403) {
         get().forgetCrew(crewId);
-        set({ crewLoading: false });
+        if (!replaced) set({ crewLoading: false });
         return;
       }
+      if (replaced) return;
       const message = mapErrorToUserMessage(err, 'Failed to load crew');
       set({ error: message, loadError: message, crewLoading: false });
       throw err;
@@ -509,11 +522,17 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     set({ crewLoading: true, error: null });
     try {
       const crew = await api.post<Crew>('/crews', request);
+      _lastSelectCrewId = crew.id;
       set((state) => ({
+        ...emptyCrewData(),
+        crewOverlap: state.crewOverlap,
         crews: [...state.crews, crew],
         activeCrew: crew,
         crewMembers: crew.members ?? [],
         crewLoading: false,
+        // No fetch time: useActiveCrew then refetches the new crew, which loads its days and full roster.
+        _cachedAt: null,
+        _cachedCrewId: crew.id,
       }));
       return crew;
     } catch (err) {
@@ -658,9 +677,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         `/crews/${crewId}/invite`,
         {},
       );
-      set((state) => ({
-        activeCrew: state.activeCrew ? { ...state.activeCrew, inviteCode, inviteExpiresAt } : null,
-      }));
+      set((state) => patchCrew(state, crewId, { inviteCode, inviteExpiresAt }));
       return inviteCode;
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to regenerate invite');
@@ -677,7 +694,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     set({ crewLoading: true, error: null });
     try {
       const crew = await api.post<ReformCrewResponse>(`/crews/${sourceCrewId}/reform`, { targetFestivalId });
+      _lastSelectCrewId = crew.id;
       set((state) => ({
+        // The server can return the crew that is already open; its data stays.
+        ...(state.activeCrew?.id === crew.id ? {} : { ...emptyCrewData(), crewOverlap: state.crewOverlap }),
         // Replace if the reformed crew is already in the list (idempotent
         // re-run), otherwise append. Then make it the active crew.
         crews: state.crews.some((c) => c.id === crew.id)
@@ -731,7 +751,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       set((state) => ({
         activeCrew: state.activeCrew?.id === crewId ? updated : state.activeCrew,
         crews: state.crews.map((c) => (c.id === crewId ? updated : c)),
-        crewMembers: updated.members || state.crewMembers,
+        crewMembers: (state.activeCrew?.id === crewId && updated.members) || state.crewMembers,
       }));
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to add member');
@@ -758,15 +778,17 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // ── Polls ──────────────────────────────────────────────────────
   // GET /crews/:crewId/polls -> { polls } (api unwraps the data envelope).
   loadPolls: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'polls', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'polls', 'loading');
     try {
       const polls = await fetchCrewPolls(crewId);
+      if (!isOpenCrew(crewId)) return;
       // Authoritative server list — drop any lingering optimistic placeholders
       // so a refetch can't duplicate an offline-created poll (reload-dedup).
       set({ polls: mergeInFlight(inFlightListKey('polls', crewId), dropOptimistic(polls), placeFirst) });
       markSection(set, 'polls', 'loaded');
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load polls');
       markSection(set, 'polls', 'error');
       set({ error: message });
@@ -810,21 +832,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         {
           onOptimisticCreate: (result) => {
             const r = result as { id: string };
-            optimisticPoll = {
-              id: r.id,
-              crew_id: crewId,
-              created_by: '',
-              question: request.question,
-              options: request.options,
-              votes: [],
-              closes_at: request.closesAt ?? null,
-              closed: false,
-              multi_answer: request.multiAnswer ?? false,
-              created_at: new Date().toISOString(),
-              _optimistic: true,
-              ...(localSetRefs ? { set_refs: localSetRefs } : {}),
-            };
-            set((state) => ({ polls: settleRow(state.polls, placeholder.id, optimisticPoll as CrewPoll, placeFirst) }));
+            // No creator: mobile offers "End poll" to the creator, and a queued poll cannot be ended yet.
+            optimisticPoll = { ...withoutFlag(placeholder), id: r.id, created_by: '', _optimistic: true };
+            setForCrew(crewId, (state) => ({
+              polls: settleRow(state.polls, placeholder.id, optimisticPoll as CrewPoll, placeFirst),
+            }));
           },
         },
       );
@@ -832,7 +844,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       if (optimisticPoll) return optimisticPoll;
       const { poll } = res as { poll: CrewPoll };
       const normalized: CrewPoll = { ...poll, votes: poll.votes ?? [] };
-      set((state) => ({ polls: settleRow(state.polls, placeholder.id, normalized, placeFirst) }));
+      setForCrew(crewId, (state) => ({ polls: settleRow(state.polls, placeholder.id, normalized, placeFirst) }));
       return normalized;
     } catch (err) {
       set((state) => ({ polls: removeRow(state.polls, placeholder.id) }));
@@ -941,7 +953,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       set({ error: message });
       throw err;
     }
-    if (res?.meetingPoint) useCrewStore.getState().applyMeetingPointUpsert(res.meetingPoint);
+    if (res?.meetingPoint && isOpenCrew(crewId)) useCrewStore.getState().applyMeetingPointUpsert(res.meetingPoint);
     if (res?.winningSetId && opts?.seedReminder && opts.festivalId) {
       try {
         await opts.seedReminder(res.winningSetId, opts.festivalId);
@@ -954,10 +966,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // ── Meeting points ─────────────────────────────────────────────
   // GET /crews/:crewId/meeting-points -> { meetingPoints }.
   loadMeetingPoints: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'meetingPoints', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'meetingPoints', 'loading');
     try {
       const meetingPoints = await fetchMeetingPoints(crewId);
+      if (!isOpenCrew(crewId)) return;
       // Reload-dedup: discard lingering optimistic placeholders.
       set({
         meetingPoints: mergeInFlight(
@@ -968,6 +981,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       });
       markSection(set, 'meetingPoints', 'loaded');
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load meeting points');
       markSection(set, 'meetingPoints', 'error');
       set({ error: message });
@@ -1005,27 +1019,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       >(`/crews/${crewId}/meeting-points`, request, {
         onOptimisticCreate: (result) => {
           const r = result as { id: string };
-          optimisticMp = {
-            id: r.id,
-            crew_id: crewId,
-            created_by: '',
-            label: request.label,
-            location: request.location,
-            type: request.type ?? 'custom',
-            meet_at: request.meetAt ?? null,
-            stage_reference: request.stageReference ?? null,
-            // F4: render offline-captured coords immediately; survives reconcile
-            // since the queued POST replays the same lat/lng (no reconciler change).
-            latitude: request.latitude ?? null,
-            longitude: request.longitude ?? null,
-            // 055: render recurrence immediately; the queued POST replays the same
-            // recursDaily so the reconciled server row matches (server defaults false).
-            recurs_daily: request.recursDaily ?? false,
-            active: true,
-            created_at: new Date().toISOString(),
-            _optimistic: true,
-          };
-          set((state) => ({
+          optimisticMp = { ...withoutFlag(placeholder), id: r.id, created_by: '', _optimistic: true };
+          setForCrew(crewId, (state) => ({
             meetingPoints: settleRow(state.meetingPoints, placeholder.id, optimisticMp as CrewMeetingPoint, placeMeetingPoint),
           }));
         },
@@ -1033,7 +1028,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Offline: the placeholder became the queued row; return it (don't re-insert).
       if (optimisticMp) return optimisticMp;
       const { meetingPoint } = res as { meetingPoint: CrewMeetingPoint };
-      set((state) => ({ meetingPoints: settleRow(state.meetingPoints, placeholder.id, meetingPoint, placeMeetingPoint) }));
+      setForCrew(crewId, (state) => ({
+        meetingPoints: settleRow(state.meetingPoints, placeholder.id, meetingPoint, placeMeetingPoint),
+      }));
       return meetingPoint;
     } catch (err) {
       set((state) => ({ meetingPoints: removeRow(state.meetingPoints, placeholder.id) }));
@@ -1058,7 +1055,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const res = await api.put<
         { meetingPoint: CrewMeetingPoint } | (UpdateCrewMeetingPointRequest & { _optimistic: true })
-      >(`/crews/${crewId}/meeting-points/${mpId}`, request);
+      >(`/crews/${crewId}/meeting-points/${mpId}`, request, {
+        // The body is a partial patch: under a shared per-point id a second offline edit would replace the first.
+        clientId: `PUT:/crews/${crewId}/meeting-points/${mpId}:${randomId()}`,
+      });
 
       // Offline: synthetic optimistic result — merge the request fields onto the
       // current entity (only the keys actually present in the request).
@@ -1069,12 +1069,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // ones, and (b) blow away fields the request didn't touch. The cost of
       // being correct here is that the optimistic entity keeps the OLD values of
       // any SERVER-computed fields it can't know (e.g. `updated_at`) until the
-      // queued PUT replays. That is by design: `_optimistic: true` stays set, and
-      // when the PUT replays the queue's reload-dedup (loadMeetingPoints →
-      // dropOptimistic) replaces this whole row with the authoritative server
-      // entity. Consumers that show staleness should prefer the server row once
-      // `_optimistic` clears; do NOT trust server-derived fields on an
-      // `_optimistic` meeting point.
+      // next loadMeetingPoints brings the server row. Only the RETURNED copy is
+      // `_optimistic`, so the caller can say "queued": the stored row stays
+      // unflagged, because mobile hides Edit and Remove on a pending row.
       if (res && (res as { _optimistic?: boolean })._optimistic) {
         let merged: CrewMeetingPoint | null = null;
         set((state) => ({
@@ -1096,14 +1093,14 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         }));
         // Return the merged entity (or a best-effort synthetic if it wasn't in
         // the list) so callers always get a CrewMeetingPoint, never undefined.
-        return (
-          merged ?? {
+        return {
+          ...(merged ?? {
             id: mpId,
             crew_id: crewId,
             created_by: '',
             label: request.label ?? '',
             location: request.location ?? '',
-            type: request.type ?? 'custom',
+            type: request.type ?? 'during',
             meet_at: request.meetAt ?? null,
             stage_reference: request.stageReference ?? null,
             latitude: request.latitude ?? null,
@@ -1111,9 +1108,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
             recurs_daily: request.recursDaily ?? false,
             active: true,
             created_at: new Date().toISOString(),
-            _optimistic: true,
-          }
-        );
+          }),
+          _optimistic: true,
+        };
       }
 
       // Online: authoritative { meetingPoint } envelope.
@@ -1153,14 +1150,16 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/packing -> { items }. Drop any lingering optimistic
   // placeholders so a refetch can't duplicate an offline-created item.
   loadPacking: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'packing', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'packing', 'loading');
     try {
       const res = await api.get<{ items: CrewPackingItem[] } | CrewPackingItem[]>(`/crews/${crewId}/packing`);
+      if (!isOpenCrew(crewId)) return;
       const items = Array.isArray(res) ? res : (res?.items ?? []);
       set({ packingItems: mergeInFlight(inFlightListKey('packing', crewId), dropOptimistic(items), placePacking) });
       markSection(set, 'packing', 'loaded');
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load packing list');
       markSection(set, 'packing', 'error');
       set({ error: message });
@@ -1204,7 +1203,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
             created_at: new Date().toISOString(),
             _optimistic: true,
           };
-          set((state) => ({
+          setForCrew(crewId, (state) => ({
             packingItems: settleRow(state.packingItems, placeholder.id, optimisticItem as CrewPackingItem, placePacking),
           }));
         },
@@ -1212,7 +1211,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Offline: the placeholder became the queued row; return it (don't re-insert).
       if (optimisticItem) return optimisticItem;
       const { item } = res as { item: CrewPackingItem };
-      set((state) => ({ packingItems: settleRow(state.packingItems, placeholder.id, item, placePacking) }));
+      setForCrew(crewId, (state) => ({ packingItems: settleRow(state.packingItems, placeholder.id, item, placePacking) }));
       return item;
     } catch (err) {
       set((state) => ({ packingItems: removeRow(state.packingItems, placeholder.id) }));
@@ -1331,11 +1330,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
           created_at: now,
           _optimistic: true,
         }));
-        set((state) => ({ packingItems: [...placeholders, ...state.packingItems] }));
+        setForCrew(crewId, (state) => ({ packingItems: [...placeholders, ...state.packingItems] }));
         return 'queued';
       }
       const { items } = res as { items: CrewPackingItem[] };
-      set((state) => ({ packingItems: [...(items ?? []), ...state.packingItems] }));
+      setForCrew(crewId, (state) => ({ packingItems: [...(items ?? []), ...state.packingItems] }));
       return 'sent';
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to add packing items');
@@ -1348,14 +1347,16 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/rides -> { offers }. Drop any lingering optimistic
   // placeholders so a refetch can't duplicate an offline-created offer.
   loadRides: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'rides', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'rides', 'loading');
     try {
       const res = await api.get<{ offers: CrewRideOffer[] } | CrewRideOffer[]>(`/crews/${crewId}/rides`);
+      if (!isOpenCrew(crewId)) return;
       const offers = Array.isArray(res) ? res : (res?.offers ?? []);
       set({ rideOffers: dropOptimistic(offers) });
       markSection(set, 'rides', 'loaded');
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load ride board');
       markSection(set, 'rides', 'error');
       set({ error: message });
@@ -1390,13 +1391,13 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
             created_at: new Date().toISOString(),
             _optimistic: true,
           };
-          set((state) => ({ rideOffers: [optimisticOffer as CrewRideOffer, ...state.rideOffers] }));
+          setForCrew(crewId, (state) => ({ rideOffers: [optimisticOffer as CrewRideOffer, ...state.rideOffers] }));
         },
       });
       // Offline: placeholder already inserted; return it (don't re-insert).
       if (optimisticOffer) return optimisticOffer;
       const { offer } = res as { offer: CrewRideOffer };
-      set((state) => ({ rideOffers: [offer, ...state.rideOffers] }));
+      setForCrew(crewId, (state) => ({ rideOffers: [offer, ...state.rideOffers] }));
       return offer;
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to add ride offer');
@@ -1417,6 +1418,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const res = await api.put<{ offer: CrewRideOffer } | (UpdateCrewRideOfferRequest & { _optimistic: true })>(
         `/crews/${crewId}/rides/${offerId}`,
         request,
+        // A partial patch, like updateMeetingPoint: each offline edit must reach the server.
+        { clientId: `PUT:/crews/${crewId}/rides/${offerId}:${randomId()}` },
       );
 
       // Offline: synthetic optimistic result — merge the request fields onto the
@@ -1439,8 +1442,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
             return merged;
           }),
         }));
-        return (
-          merged ?? {
+        // Only the returned copy is flagged, as in updateMeetingPoint.
+        return {
+          ...(merged ?? {
             id: offerId,
             crew_id: crewId,
             created_by: '',
@@ -1452,9 +1456,9 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
             direction: request.direction ?? null,
             depart_time: request.departTime ?? null,
             created_at: new Date().toISOString(),
-            _optimistic: true,
-          }
-        );
+          }),
+          _optimistic: true,
+        };
       }
 
       // Online: authoritative { offer } envelope.
@@ -1545,14 +1549,16 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // list, NOT live GPS — consumers render each row's `updated_at` as honest
   // staleness ("as of N ago" via formatStaleness), never as real-time.
   loadStatuses: async (crewId: string) => {
-    set({ error: null });
+    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<{ statuses: CrewMemberStatus[] } | CrewMemberStatus[]>(`/crews/${crewId}/status`);
+      if (!isOpenCrew(crewId)) return;
       const statuses = Array.isArray(res) ? res : (res?.statuses ?? []);
       // Reload-dedup: drop any lingering optimistic placeholder so an offline
       // self-update isn't duplicated once the authoritative list arrives.
       set({ crewStatuses: dropOptimistic(statuses) });
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load crew status');
       set({ error: message });
       throw err;
@@ -1623,7 +1629,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Online: replace my optimistic row with the authoritative server row.
       const { status } = res as { status: CrewMemberStatus };
       if (status && typeof status.user_id === 'string') {
-        set((state) => {
+        setForCrew(crewId, (state) => {
           const others = state.crewStatuses.filter((s) => s.user_id !== status.user_id);
           return { crewStatuses: [{ ...status, _optimistic: false }, ...others] };
         });
@@ -1635,10 +1641,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // restore my prior one (if any), leaving other members' rows that a socket
       // update applied mid-flight intact. Only reached on an ONLINE reject (the
       // offline path returns above without throwing).
-      set((state) => {
+      setForCrew(crewId, (state) => {
         const others = state.crewStatuses.filter((s) => s.user_id !== myUserId);
-        return { crewStatuses: prevMine ? [prevMine, ...others] : others, error: message };
+        return { crewStatuses: prevMine ? [prevMine, ...others] : others };
       });
+      set({ error: message });
       throw err;
     }
   },
@@ -1650,11 +1657,11 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const res = await api.get<{ days: CrewMemberDay[] } | CrewMemberDay[]>(`/crews/${crewId}/days`);
       const days = Array.isArray(res) ? res : (res?.days ?? []);
-      if (get().activeCrew?.id !== crewId) return;
-      set({ crewDays: days });
+      setForCrew(crewId, { crewDays: days });
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       if ((err as { status?: number } | null)?.status === 404) {
-        if (get().activeCrew?.id === crewId) set({ crewDays: [] });
+        set({ crewDays: [] });
         return;
       }
       throw err;
@@ -1684,15 +1691,15 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       if (writeOutcomeOf(res) === 'queued') return 'queued';
       const mine = (res as { days?: CrewMemberDay[] } | undefined)?.days;
       if (Array.isArray(mine)) {
-        set((state) => ({ crewDays: [...state.crewDays.filter((d) => d.userId !== myUserId), ...mine] }));
+        setForCrew(crewId, (state) => ({ crewDays: [...state.crewDays.filter((d) => d.userId !== myUserId), ...mine] }));
       }
       return 'sent';
     } catch (err) {
       const message = mapErrorToUserMessage(err, "Couldn't save your days. Try again.");
-      set((state) => ({
+      setForCrew(crewId, (state) => ({
         crewDays: [...state.crewDays.filter((d) => d.userId !== myUserId), ...prevMine],
-        error: message,
       }));
+      set({ error: message });
       throw err;
     }
   },
@@ -1740,19 +1747,21 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // Fetches the expense list AND the balance ledger together so one call
   // populates the whole tab; the mutations below re-call this to refresh.
   loadExpenses: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'expenses', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'expenses', 'loading');
     const loadList = async () => {
       const res = await api.get<CrewExpense[] | { expenses: CrewExpense[] }>(`/crews/${crewId}/expenses`);
+      if (!isOpenCrew(crewId)) return;
       const expenses = Array.isArray(res) ? res : (res?.expenses ?? []);
       // Reload-dedup: discard lingering optimistic placeholders so an
       // offline-created expense isn't duplicated once the server list arrives.
       set({ expenses: mergeInFlight(inFlightListKey('expenses', crewId), dropOptimistic(expenses), placeFirst) });
     };
     try {
-      await Promise.all([loadList(), loadBalances(set, crewId)]);
-      markSection(set, 'expenses', 'loaded');
+      await Promise.all([loadList(), loadBalances(crewId)]);
+      if (isOpenCrew(crewId)) markSection(set, 'expenses', 'loaded');
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load expenses');
       markSection(set, 'expenses', 'error');
       set({ error: message });
@@ -1796,15 +1805,17 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         onOptimisticCreate: (result) => {
           wasOptimistic = true;
           const queued: CrewExpense = { ...expenseRow((result as { id: string }).id), _optimistic: true };
-          set((state) => ({ expenses: settleRow(state.expenses, placeholder.id, queued, placeFirst) }));
+          setForCrew(crewId, (state) => ({ expenses: settleRow(state.expenses, placeholder.id, queued, placeFirst) }));
         },
       });
       // Offline: placeholder became the queued row; balances reconcile on the next online sync.
       if (wasOptimistic) return 'queued';
-      set((state) => ({ expenses: settleRow(state.expenses, placeholder.id, expenseFromCreate(res, placeholder), placeFirst) }));
+      setForCrew(crewId, (state) => ({
+        expenses: settleRow(state.expenses, placeholder.id, expenseFromCreate(res, placeholder), placeFirst),
+      }));
       // The list already holds the new row; the balances are the server's math, so fetch them off the call.
       // Best-effort: the write succeeded and the next expense load refreshes the balances.
-      void loadBalances(set, crewId).catch((err) => console.warn('Crew balances reload failed', err));
+      void loadBalances(crewId).catch((err) => console.warn('Crew balances reload failed', err));
       return 'sent';
     } catch (err) {
       set((state) => ({ expenses: removeRow(state.expenses, placeholder.id) }));
@@ -1891,7 +1902,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       return writeOutcomeOf(res);
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to change currency');
-      set({ expenseCurrency: prev, error: message });
+      setForCrew(crewId, { expenseCurrency: prev });
+      set({ error: message });
       throw err;
     }
   },
@@ -1968,9 +1980,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/activity -> { items, nextCursor }. Merge the first page
   // into the list so a periodic refresh keeps older pages already loaded.
   loadActivity: async (crewId: string) => {
-    set({ error: null });
+    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<unknown>(`/crews/${crewId}/activity`);
+      if (!isOpenCrew(crewId)) return;
       const page = parseActivityPage(res);
       const nextCursor = parseActivityCursor(res);
       set((state) => ({
@@ -1979,6 +1992,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         activityNextCursor: state.activity.length > page.length ? state.activityNextCursor : nextCursor,
       }));
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load activity');
       set({ error: message });
       throw err;
@@ -1989,15 +2003,17 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   loadOlderActivity: async (crewId: string) => {
     const cursor = useCrewStore.getState().activityNextCursor;
     if (!cursor) return;
-    set({ error: null });
+    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<unknown>(`/crews/${crewId}/activity?cursor=${encodeURIComponent(cursor)}`);
+      if (!isOpenCrew(crewId)) return;
       const page = parseActivityPage(res);
       set((state) => ({
         activity: mergeActivity(state.activity, page),
         activityNextCursor: parseActivityCursor(res),
       }));
     } catch (err) {
+      if (!isOpenCrew(crewId)) return;
       const message = mapErrorToUserMessage(err, 'Failed to load activity');
       set({ error: message });
       throw err;
@@ -2075,16 +2091,6 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     }));
   },
 
-  // Prepend a poll created remotely (skip if already present from our own
-  // optimistic create). Normalize votes like loadPolls / createPoll.
-  applyPollCreated: (poll: CrewPoll) => {
-    set((state) => {
-      if (state.polls.some((p) => p.id === poll.id)) return {};
-      const normalized: CrewPoll = { ...poll, votes: poll.votes ?? [] };
-      return { polls: [normalized, ...state.polls] };
-    });
-  },
-
   // Apply a single remote vote: replace this user's prior votes on the poll with
   // one entry per chosen index (none when they took the vote back).
   applyPollVote: (pollId: string, userId: string, optionIndexes: number[]) => {
@@ -2122,8 +2128,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
 
   // T43: replace one member's day answers from a crew:days-updated event.
   applyCrewDays: ({ crewId, userId, days }) => {
-    if (get().activeCrew?.id !== crewId) return;
-    set((state) => ({ crewDays: [...state.crewDays.filter((d) => d.userId !== userId), ...days] }));
+    setForCrew(crewId, (state) => ({ crewDays: [...state.crewDays.filter((d) => d.userId !== userId), ...days] }));
   },
 
   setError: (error: string | null) => {
