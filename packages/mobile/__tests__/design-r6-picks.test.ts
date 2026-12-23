@@ -99,4 +99,8 @@ describe('design sweep r6: mobile picks (source-level guards)', () => {
   it('the stacked large-text group control is not a pill', () => {
     expect(read('components/picks/styles.ts')).toMatch(/segmentLarge: \{[^}]*borderRadius: t\.radii\.default/);
   });
+
+  it('closes an empty search with the options fold, and keeps one that has text', () => {
+    expect(read('app/(tabs)/picks.tsx')).toContain('if (optionsOpen && !search) setSearchOpen(false)');
+  });
 });
