@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { View, Text } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useHeaderTopInset } from '../contexts/TopBannerContext';
 import DisplayWords from './DisplayWords';
 import AppPressable from './AppPressable';
 import InboxBell from './InboxBell';
@@ -65,7 +65,7 @@ export default function ScreenHeader({
 }: ScreenHeaderProps) {
   const t = useTokens();
   const styles = useStyles();
-  const insets = useSafeAreaInsets();
+  const topInset = useHeaderTopInset();
   const titleText = (
     <Text
       style={styles.title}
@@ -82,7 +82,7 @@ export default function ScreenHeader({
     </Text>
   );
   return (
-    <View style={[styles.row, { paddingTop: insets.top + t.spacing[4] }]}>
+    <View style={[styles.row, { paddingTop: topInset + t.spacing[4] }]}>
       {onBack ? (
         <AppPressable
           onPress={onBack}
@@ -138,8 +138,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
-    // Top padding is supplied inline: `insets.top + spacing[4]`. While a root banner shows, the root
-    // sets the inset to 0 for the navigator, so the header owns the top safe-area inset exactly once. Only the bottom is
+    // Top padding is supplied inline: `useHeaderTopInset() + spacing[4]`, so the header owns the top
+    // safe-area inset exactly once, with or without a root banner above it. Only the bottom is
     // declared here so the symmetric value doesn't read as a double-applied top.
     paddingBottom: t.spacing[4],
   },

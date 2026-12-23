@@ -1,4 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Two contexts so the root, which only writes, does not re-render when the height changes.
 const HeightContext = createContext(0);
@@ -28,6 +30,18 @@ export function TopBannerProvider({ children }: { children: ReactNode }) {
 
 export function useTopBannerHeight(): number {
   return useContext(HeightContext);
+}
+
+/**
+ * The status-bar space a screen header still has to leave free: none while a root bar holds it.
+ * The root zeroes the inset for the navigator, but on iOS each native tab measures its own insets, so
+ * a tab that was first laid out off screen reports the full inset below the bar. On Android the root
+ * moves the navigator up by the inset instead, so the header keeps it.
+ */
+export function useHeaderTopInset(): number {
+  const { top } = useSafeAreaInsets();
+  const bannerShows = useTopBannerHeight() > 0;
+  return Platform.OS !== 'android' && bannerShows ? 0 : top;
 }
 
 export function useSetTopBannerHeight(): (height: number) => void {
