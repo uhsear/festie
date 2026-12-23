@@ -1415,6 +1415,23 @@ describe('crewStore', () => {
       });
     });
 
+    it.each([
+      'loadPolls',
+      'loadMeetingPoints',
+      'loadPacking',
+      'loadRides',
+      'loadExpenses',
+      'loadStatuses',
+      'loadActivity',
+      'loadOlderActivity',
+    ] as const)('%s for a crew that is not open leaves the failed sections and error of the open one', async (load) => {
+      const failed = { polls: 'error', meetingPoints: 'error', packing: 'error', rides: 'error', expenses: 'error' } as const;
+      useCrewStore.setState({ activeCrew: crewB, sectionStatus: failed, error: 'Failed to load' });
+      vi.mocked(api.get).mockResolvedValue(answer);
+      await store()[load]('crew-1');
+      expect(store()).toMatchObject({ sectionStatus: failed, error: 'Failed to load' });
+    });
+
     it.each<[string, () => Promise<unknown>]>([
       ['createPoll', () => store().createPoll('crew-1', { question: 'Q', options: ['a', 'b'] })],
       ['closePoll', () => store().closePoll('crew-1', 'p1')],

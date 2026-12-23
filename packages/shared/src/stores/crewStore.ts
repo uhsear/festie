@@ -344,13 +344,13 @@ function patchCrew(state: CrewState, crewId: string, patch: Partial<Crew>): Pick
 
 let _lastSelectCrewId: string | null = null;
 
-/** False when another crew is open or opening: a late answer for this one must not land in that crew's lists. */
+/** False when another crew is open or opening: a load or a late answer for this one must not touch that crew's data. */
 function isOpenCrew(crewId: string): boolean {
   const open = useCrewStore.getState().activeCrew?.id ?? _lastSelectCrewId;
   return open === null || open === crewId;
 }
 
-/** `set` for what a write brought back for one crew: skipped once another crew is open. */
+/** `set` for a load or a write of one crew: skipped once another crew is open. */
 function setForCrew(crewId: string, patch: Partial<CrewState> | ((state: CrewState) => Partial<CrewState>)): void {
   if (isOpenCrew(crewId)) useCrewStore.setState(patch);
 }
@@ -778,8 +778,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // ── Polls ──────────────────────────────────────────────────────
   // GET /crews/:crewId/polls -> { polls } (api unwraps the data envelope).
   loadPolls: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'polls', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'polls', 'loading');
     try {
       const polls = await fetchCrewPolls(crewId);
       if (!isOpenCrew(crewId)) return;
@@ -966,8 +966,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // ── Meeting points ─────────────────────────────────────────────
   // GET /crews/:crewId/meeting-points -> { meetingPoints }.
   loadMeetingPoints: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'meetingPoints', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'meetingPoints', 'loading');
     try {
       const meetingPoints = await fetchMeetingPoints(crewId);
       if (!isOpenCrew(crewId)) return;
@@ -1150,8 +1150,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/packing -> { items }. Drop any lingering optimistic
   // placeholders so a refetch can't duplicate an offline-created item.
   loadPacking: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'packing', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'packing', 'loading');
     try {
       const res = await api.get<{ items: CrewPackingItem[] } | CrewPackingItem[]>(`/crews/${crewId}/packing`);
       if (!isOpenCrew(crewId)) return;
@@ -1347,8 +1347,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/rides -> { offers }. Drop any lingering optimistic
   // placeholders so a refetch can't duplicate an offline-created offer.
   loadRides: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'rides', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'rides', 'loading');
     try {
       const res = await api.get<{ offers: CrewRideOffer[] } | CrewRideOffer[]>(`/crews/${crewId}/rides`);
       if (!isOpenCrew(crewId)) return;
@@ -1549,7 +1549,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // list, NOT live GPS — consumers render each row's `updated_at` as honest
   // staleness ("as of N ago" via formatStaleness), never as real-time.
   loadStatuses: async (crewId: string) => {
-    set({ error: null });
+    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<{ statuses: CrewMemberStatus[] } | CrewMemberStatus[]>(`/crews/${crewId}/status`);
       if (!isOpenCrew(crewId)) return;
@@ -1747,8 +1747,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // Fetches the expense list AND the balance ledger together so one call
   // populates the whole tab; the mutations below re-call this to refresh.
   loadExpenses: async (crewId: string) => {
-    set({ error: null });
-    markSection(set, 'expenses', 'loading');
+    setForCrew(crewId, { error: null });
+    if (isOpenCrew(crewId)) markSection(set, 'expenses', 'loading');
     const loadList = async () => {
       const res = await api.get<CrewExpense[] | { expenses: CrewExpense[] }>(`/crews/${crewId}/expenses`);
       if (!isOpenCrew(crewId)) return;
@@ -1980,7 +1980,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/activity -> { items, nextCursor }. Merge the first page
   // into the list so a periodic refresh keeps older pages already loaded.
   loadActivity: async (crewId: string) => {
-    set({ error: null });
+    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<unknown>(`/crews/${crewId}/activity`);
       if (!isOpenCrew(crewId)) return;
@@ -2003,7 +2003,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   loadOlderActivity: async (crewId: string) => {
     const cursor = useCrewStore.getState().activityNextCursor;
     if (!cursor) return;
-    set({ error: null });
+    setForCrew(crewId, { error: null });
     try {
       const res = await api.get<unknown>(`/crews/${crewId}/activity?cursor=${encodeURIComponent(cursor)}`);
       if (!isOpenCrew(crewId)) return;
