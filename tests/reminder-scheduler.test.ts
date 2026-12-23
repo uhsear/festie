@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
+import { classifyApnsResponse, createApnsProvider } from '../lib/notifications/apns.js';
+import { createSendService } from '../lib/notifications/send.js';
 import { createReminderScheduler } from '../lib/reminder-scheduler.js';
+import { ensureTestSchema, skip, TEST_DATABASE_URL, withPool } from './_test-schema';
 
 function makeDeps(overrides: any = {}) {
   return {
@@ -219,7 +222,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     const now = Date.now();
     const setStartMs = now + 15 * 60000 + 60000; // 16 min from now (fireAt ≈ now+60s, within 65s window even with HH:MM truncation)
 
-    const notifyFn = mock.fn(async () => ({ sent: 0, reason: 'no_tokens' }));
+    const notifyFn = mock.fn(async () => ({ sent: 0, reason: 'no_tokens', inboxed: true }));
 
     // computeSetStartMs parses `${date}T${HH:MM}:00` as LOCAL time.
     // Use local date and local hours/minutes consistently so the computed
@@ -430,6 +433,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
       const startTime = `${String(startClock.getHours()).padStart(2, '0')}:${String(startClock.getMinutes()).padStart(2, '0')}`;
       const queryFn = mock.fn(async (sql: string) => {
         if (sql.includes('notification_log')) return logQuery();
+        if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
         if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date: dateStr }] };
         if (sql.includes('festival_stages')) return { rows: [] };
         if (sql.includes('festival_sets')) {
@@ -438,7 +442,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
         if (sql.includes('festival_profiles')) {
           return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}' }] };
         }
-        if (sql.includes('festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
         return { rows: [] };
       });
       const notifyFn = mock.fn(async () => ({ sent: 1 }));
@@ -499,6 +502,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
       const dateStr = `${setDate.getFullYear()}-${String(setDate.getMonth() + 1).padStart(2, '0')}-${String(setDate.getDate()).padStart(2, '0')}`;
       const startTime = `${String(startClock.getHours()).padStart(2, '0')}:${String(startClock.getMinutes()).padStart(2, '0')}`;
       const queryFn = mock.fn(async (sql: string) => {
+        if (sql.includes('FROM festivals')) return { rows: [{ id: 'f1', name: 'F' }] };
         if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'D1', date: dateStr }] };
         if (sql.includes('festival_stages')) return { rows: [{ id: 's1', name: 'S' }] };
         if (sql.includes('festival_sets')) {
@@ -507,7 +511,6 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
         if (sql.includes('festival_profiles')) {
           return { rows: [{ id: 'fp-1', userId: 'u1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}', setReminders }] };
         }
-        if (sql.includes('festivals')) return { rows: [{ id: 'f1', name: 'F' }] };
         return { rows: [] };
       });
       const notifyFn = mock.fn(async () => notifyResult);
@@ -550,7 +553,35 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     };
     await createReminderScheduler(makeDeps({ pool: { query } })).tick();
     assert.ok(queries.some((q) => q.includes('festival_profiles')), 'the profiles query ran');
-    assert.deepEqual(queries.filter((q) => /festival_(days|stages|sets)/.test(q)), []);
+    // The festivals query itself reads festival_days for its date window.
+    const lineupQueries = queries.filter((q) => !q.includes('FROM festivals') && /festival_(days|stages|sets)/.test(q));
+    assert.deepEqual(lineupQueries, []);
+  });
+
+  it('reads only festivals with a day within 2 days of today', { skip }, async () => {
+    await ensureTestSchema(TEST_DATABASE_URL!);
+    const run = `rs${Date.now().toString(36)}`;
+    const offsets = [-3, -2, 0, 2, 3];
+    await withPool(async (pool) => {
+      try {
+        for (const offset of [...offsets, null]) {
+          const id = `${run}:${offset}`;
+          await pool.query(`INSERT INTO festivals (id, name, time_zone, created_at, updated_at) VALUES ($1, 'F', 'UTC', NOW(), NOW())`, [id]);
+          if (offset === null) continue; // a festival with no days
+          await pool.query(`INSERT INTO festival_days (festival_id, day_index, label, date) VALUES ($1, 0, 'Day 1', (CURRENT_DATE + $2::int)::text)`, [id, offset]);
+        }
+        const read: string[] = [];
+        const query = async (sql: string, params?: any[]) => {
+          if (sql.includes('festival_profiles') && params?.[0].startsWith(run)) read.push(params[0].split(':')[1]);
+          return pool.query(sql, params);
+        };
+        await createReminderScheduler(makeDeps({ pool: { query } })).tick();
+        assert.deepEqual(read.sort(), ['-2', '0', '2']);
+      } finally {
+        await pool.query('DELETE FROM festival_days WHERE festival_id LIKE $1', [`${run}:%`]);
+        await pool.query('DELETE FROM festivals WHERE id LIKE $1', [`${run}:%`]);
+      }
+    });
   });
 });
 
@@ -561,6 +592,7 @@ describe('reminder-scheduler: after-midnight sets', () => {
     const mockNow = mock.method(Date, 'now', () => startMs - 15 * 60_000);
     const notifyFn = mock.fn(async () => ({ sent: 1 }));
     const queryFn = mock.fn(async (sql: string) => {
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest', timeZone: 'America/New_York' }] };
       if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Fri', date: '2026-09-04' }] };
       if (sql.includes('festival_stages')) return { rows: stageRows };
       if (sql.includes('festival_sets')) {
@@ -570,7 +602,6 @@ describe('reminder-scheduler: after-midnight sets', () => {
         const reminders = Object.fromEntries(startTimes.map((_, i) => [`set-${i + 1}`, 15]));
         return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify(reminders), picksJson: '{}' }] };
       }
-      if (sql.includes('festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest', timeZone: 'America/New_York' }] };
       return { rows: [] };
     });
     try {
@@ -663,6 +694,7 @@ describe('reminder-scheduler: overlapping ticks', () => {
     const date = `${setDate.getFullYear()}-${String(setDate.getMonth() + 1).padStart(2, '0')}-${String(setDate.getDate()).padStart(2, '0')}`;
     const startTime = `${String(startClock.getHours()).padStart(2, '0')}:${String(startClock.getMinutes()).padStart(2, '0')}`;
     const queryFn = mock.fn(async (sql: string) => {
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date }] };
       if (sql.includes('festival_stages')) return { rows: [] };
       if (sql.includes('festival_sets')) {
@@ -671,7 +703,6 @@ describe('reminder-scheduler: overlapping ticks', () => {
       if (sql.includes('festival_profiles')) {
         return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 15 }, picksJson: '{}' }] };
       }
-      if (sql.includes('festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       return { rows: [] };
     });
     let release!: () => void;
@@ -713,11 +744,11 @@ describe('reminder-scheduler: bounded parallel sends', () => {
     const startTime = `${String(startClock.getHours()).padStart(2, '0')}:${String(startClock.getMinutes()).padStart(2, '0')}`;
     const profiles = Array.from({ length: 25 }, (_, i) => ({ id: `fp-${i}`, userId: `user-${i}`, remindersJson: { 'set-1': 15 }, picksJson: '{}' }));
     const queryFn = async (sql: string) => {
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date }] };
       if (sql.includes('festival_stages')) return { rows: [] };
       if (sql.includes('festival_sets')) return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime }] };
       if (sql.includes('festival_profiles')) return { rows: profiles };
-      if (sql.includes('festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       return { rows: [] };
     };
     let inFlight = 0;
@@ -744,6 +775,7 @@ describe('reminder-scheduler: quiet hours', () => {
     const dateStr = `${setDate.getFullYear()}-${String(setDate.getMonth() + 1).padStart(2, '0')}-${String(setDate.getDate()).padStart(2, '0')}`;
     const startTime = `${String(startClock.getHours()).padStart(2, '0')}:${String(startClock.getMinutes()).padStart(2, '0')}`;
     const queryFn = mock.fn(async (sql: string) => {
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date: dateStr }] };
       if (sql.includes('festival_stages')) return { rows: [] };
       if (sql.includes('festival_sets')) {
@@ -752,7 +784,6 @@ describe('reminder-scheduler: quiet hours', () => {
       if (sql.includes('festival_profiles')) {
         return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: JSON.stringify({ 'set-1': 15 }), picksJson: '{}', setReminders }] };
       }
-      if (sql.includes('festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       return { rows: [] };
     });
     const notifyFn = mock.fn(async () => notifyResult);
@@ -769,7 +800,7 @@ describe('reminder-scheduler: quiet hours', () => {
   });
 
   it('writes the quiet-hours inbox row once: a later tick does not notify again', async () => {
-    const { scheduler, notifyFn } = setup(1, { sent: 0, reason: 'dnd_active' });
+    const { scheduler, notifyFn } = setup(1, { sent: 0, reason: 'dnd_active', inboxed: true });
     await scheduler.tick();
     await scheduler.tick();
     assert.equal(notifyFn.mock.calls.length, 1);
@@ -794,6 +825,7 @@ describe('reminder-scheduler: catch-up after a failed tick', () => {
     let poolDown = false;
     const queryFn = mock.fn(async (sql: string) => {
       if (poolDown) throw new Error('timeout exceeded when trying to connect');
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date }] };
       if (sql.includes('festival_stages')) return { rows: [] };
       if (sql.includes('festival_sets')) {
@@ -802,7 +834,6 @@ describe('reminder-scheduler: catch-up after a failed tick', () => {
       if (sql.includes('festival_profiles')) {
         return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 15 }, picksJson: '{}' }] };
       }
-      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
       return { rows: [] };
     });
     const notifyFn = mock.fn(async () => ({ sent: 1 }));
@@ -896,6 +927,156 @@ describe('reminder-scheduler: tick failure log level', () => {
   });
 });
 
+describe('reminder-scheduler: one reminder through the real send service', () => {
+  const dueAt = Date.parse('2027-06-05T19:30:00Z');
+  const PUBLIC_ORIGIN = 'https://example.test';
+  const apnsConfig = { PUBLIC_ORIGIN, APNS_KEY_PATH: 'x', APNS_KEY_ID: 'x', APNS_TEAM_ID: 'x', APNS_BUNDLE_ID: 'x' };
+  const device = (platform: string, name = 'a') => ({ token: name.repeat(40), platform });
+  const fcmError = (code: string) => Object.assign(new Error(code), { code });
+
+  beforeEach(() => mock.timers.enable({ apis: ['Date'], now: dueAt }));
+  afterEach(() => mock.timers.reset());
+
+  /** Ticks every 15 s from 19 s before the due time, so three ticks see the reminder as due. */
+  async function run({ devices, stores = {}, ...transports }: any) {
+    const inbox: any[] = [];
+    const queued: any[] = [];
+    const { send } = createSendService({
+      stores: {
+        notificationPrefs: { get: async () => null },
+        deviceTokens: { listByUser: async () => devices, unregister: async () => {} },
+        notificationLog: { insert: async (row: any) => void (row.platform === 'inbox' && inbox.push(row)) },
+        ...stores,
+      },
+      config: { PUBLIC_ORIGIN },
+      log: { info() {}, warn() {}, debug() {} },
+      messaging: null,
+      retryQueue: { enqueue: (entry: any) => void queued.push(entry) },
+      ...transports,
+    });
+    const query = async (sql: string) => {
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest', timeZone: 'UTC' }] };
+      if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date: '2027-06-05' }] };
+      if (sql.includes('festival_sets')) return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', startTime: '20:00' }] };
+      if (sql.includes('festival_profiles')) return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 30 } }] };
+      return { rows: [] };
+    };
+    const deps = makeDeps({ pool: { query }, notificationService: { send } });
+    deps.config.REMINDER_FIRE_WINDOW_MS = 20_000;
+    const scheduler = createReminderScheduler(deps);
+    for (let at = dueAt - 19_000; at < dueAt + 60_000; at += 15_000) {
+      mock.timers.setTime(at);
+      await scheduler.tick();
+    }
+    return { inbox, queued };
+  }
+
+  for (const [name, build] of [
+    ['FCM', (push: any) => ({ devices: [device('android')], messaging: { send: push(() => { throw fcmError('app/network-error'); }, 'id') } })],
+    ['web push', (push: any) => ({
+      devices: [device('web')],
+      webPush: { publicKey: 'k', send: push(() => ({ sent: false, stale: false, error: 'HTTP 503', retryable: true }), { sent: true, stale: false }) },
+    })],
+    ['APNs', (push: any) => ({
+      devices: [device('ios')],
+      config: apnsConfig,
+      apnsProvider: { send: push(() => classifyApnsResponse(503, 'ServiceUnavailable'), { sent: true, stale: false }) },
+    })],
+  ] as const) {
+    it(`${name} down for a moment: one inbox row, and one queued push that arrives when it recovers`, async () => {
+      let down = true;
+      let delivered = 0;
+      const push = (fail: () => unknown, ok: unknown) => async () => {
+        if (down) return fail();
+        delivered++;
+        return ok;
+      };
+      const { inbox, queued } = await run(build(push));
+      assert.equal(inbox.length, 1);
+      assert.equal(queued.length, 1);
+      down = false;
+      await queued[0].sendFn();
+      assert.equal(delivered, 1);
+    });
+  }
+
+  it('a dead token, or an iOS token without APNs, leaves one inbox row and queues nothing', async () => {
+    const messaging = { send: async () => { throw fcmError('messaging/registration-token-not-registered'); } };
+    for (const platform of ['android', 'ios']) {
+      const { inbox, queued } = await run({ devices: [device(platform)], messaging });
+      assert.equal(inbox.length, 1, platform);
+      assert.equal(queued.length, 0, platform);
+    }
+  });
+
+  it('a failed token read queues the delivery instead of writing a second inbox row', async () => {
+    let down = true;
+    const send = mock.fn(async () => 'id');
+    const listByUser = async () => {
+      if (down) throw new Error('db down');
+      return [device('android')];
+    };
+    const { inbox, queued } = await run({ messaging: { send }, stores: { deviceTokens: { listByUser, unregister: async () => {} } } });
+    assert.equal(inbox.length, 1);
+    assert.equal(queued.length, 1);
+    down = false;
+    await queued[0].sendFn();
+    assert.equal(send.mock.calls.length, 1);
+  });
+
+  it('a failed token cleanup does not repeat a push that went out', async () => {
+    const sentTo: string[] = [];
+    const send = async ({ token }: any) => {
+      if (token === device('android', 'b').token) throw fcmError('messaging/registration-token-not-registered');
+      sentTo.push(token);
+    };
+    const deviceTokens = {
+      listByUser: async () => [device('android'), device('android', 'b')],
+      unregister: async () => { throw new Error('db down'); },
+    };
+    const { inbox } = await run({ messaging: { send }, stores: { deviceTokens } });
+    assert.equal(inbox.length, 1);
+    assert.equal(sentTo.length, 1);
+  });
+
+  it('a reminder that was never written goes out on a later tick', async () => {
+    const failOnce = <T>(ok: (arg: any) => T) => {
+      let failed = false;
+      return async (arg: any) => {
+        if (!failed) {
+          failed = true;
+          throw new Error('db down');
+        }
+        return ok(arg);
+      };
+    };
+    const messaging = { send: async () => 'id' };
+    const rows: any[] = [];
+    // No device, so only the inbox row can carry the reminder.
+    await run({ devices: [], messaging, stores: { notificationLog: { insert: failOnce((row) => rows.push(row)) } } });
+    assert.equal(rows.length, 1);
+
+    const { inbox } = await run({ devices: [], messaging, stores: { notificationPrefs: { get: failOnce(() => null) } } });
+    assert.equal(inbox.length, 1);
+  });
+
+  it('APNs marks only passing failures as retryable', async () => {
+    for (const [status, reason, retryable] of [
+      [429, 'TooManyRequests', true],
+      [500, 'InternalServerError', true],
+      [0, '', true], // the stream closed before Apple answered
+      [400, 'PayloadTooLarge', false],
+      [403, 'InvalidProviderToken', false],
+      [410, 'Unregistered', false],
+    ] as const) {
+      assert.equal(classifyApnsResponse(status, reason).retryable, retryable, `${status} ${reason}`);
+    }
+    const http2 = { connect: () => { throw new Error('connect ECONNREFUSED'); } } as any;
+    const result = await createApnsProvider(apnsConfig, console, { http2 }).send('a'.repeat(64), {});
+    assert.equal(result.retryable, true);
+  });
+});
+
 describe('reminder-scheduler: a set that moves after its reminder fired', () => {
   const at = (hhmm: string) => Date.parse(`2027-06-05T${hhmm}:00Z`);
 
@@ -904,12 +1085,12 @@ describe('reminder-scheduler: a set that moves after its reminder fired', () => 
     const lineup = { startTime: '20:00' };
     const queryFn = mock.fn(async (sql: string) => {
       if (sql.includes('notification_log')) return { rows: loggedReminders };
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest', timeZone: 'UTC' }] };
       if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date: '2027-06-05' }] };
       if (sql.includes('festival_sets')) {
         return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime: lineup.startTime }] };
       }
       if (sql.includes('festival_profiles')) return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 30 } }] };
-      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest', timeZone: 'UTC' }] };
       return { rows: [] };
     });
     const notifyFn = mock.fn(async () => ({ sent: 1 }));
