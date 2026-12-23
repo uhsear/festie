@@ -8,7 +8,7 @@ import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useInterest } from '@festie/shared/hooks/useInterest';
 import { useInterestClear } from '@festie/shared/hooks/usePickClear';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { artistLinkEntries, entryDayIndex, formatDayChip, spotifyAttributionFor } from '@festie/shared/utils';
+import { artistLinkEntries, coverLineup, formatDayChip, lineupDays, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
 import type { Artist, Priority } from '@festie/shared/types';
 import { ARCHIVE_COPY, COPY, genreChipLabel } from '@festie/shared/constants';
@@ -162,18 +162,24 @@ export default function ArtistSheetHost({ inSetSheet = false }: { inSetSheet?: b
   const sets = useFestivalDataStore((s) => s.sets);
   const days = useFestivalDataStore((s) => s.days);
   const lineup = useFestivalDataStore((s) => s.currentFestival?.lineup);
+  const separator = useFestivalDataStore((s) => s.currentFestival?.b2bSeparator);
   const onSetRoute = useSegments()[0] === 'set';
   const shown = useMemo(() => (target ? enrichArtistTarget(target, sets) : null), [target, sets]);
   // A billed name such as "X (Live)" differs from its one artist's name, so both show.
   const solo = shown && shown.artists.length === 1 && shown.artists[0]!.name === shown.title ? shown.artists[0]! : null;
   const entry = shown?.entryId ? lineup?.find((e) => e.id === shown.entryId) : undefined;
-  const day = entry ? days[entryDayIndex(entry, days)] : undefined;
+  // The Interested view also opens marked acts that already have a set, and their time is not TBA.
+  const cover = useMemo(
+    () => (entry ? coverLineup([entry], lineupDays(days, sets), separator || 'b2b')[entry.id] : undefined),
+    [entry, days, sets, separator],
+  );
+  const day = cover ? days[cover.dayIndex] : undefined;
   const title = shown ? (
     <View style={solo && styles.titleBesideAvatar}>
       <Text style={styles.title} testID="artist-sheet-title" accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {shown.title}
       </Text>
-      {entry ? (
+      {cover?.state === 'announced' ? (
         <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {day ? `${formatDayChip(day).label} · ${COPY.tba.time}` : COPY.tba.group}
         </Text>

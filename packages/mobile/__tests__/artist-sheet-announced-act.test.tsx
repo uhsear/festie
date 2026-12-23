@@ -69,8 +69,8 @@ const DAYS = [
   { label: 'Saturday', date: '2099-04-25' },
 ];
 
-const open = (dayDate: string | null) => {
-  mocks.festival = { sets: [], days: DAYS, currentFestival: { lineup: [{ id: 'lu-1', artists: target.artists, dayDate }] } };
+const open = (dayDate: string | null, sets: object[] = []) => {
+  mocks.festival = { sets, days: DAYS, currentFestival: { lineup: [{ id: 'lu-1', artists: target.artists, dayDate }] } };
   mocks.pills = [];
   return renderToStaticMarkup(<ArtistSheetHost />) as string;
 };
@@ -87,6 +87,17 @@ describe('artist sheet for an announced act', () => {
     expect(open(null)).toContain('Stage and time TBA');
     // A day the festival no longer has counts as no day.
     expect(open('2099-04-30')).toContain('Stage and time TBA');
+  });
+
+  it('does not say the time is TBA for a marked act that already has a set', () => {
+    const set = (artist: string) => ({ id: 's1', dayIndex: 0, startTime: '22:00', artists: [{ name: artist }] });
+    for (const dayDate of ['2099-04-24', null]) {
+      const html = open(dayDate, [set('Ada')]);
+      expect(html).toContain('Ada');
+      expect(html).not.toMatch(/time TBA/i);
+    }
+    // Another act's set does not count.
+    expect(open('2099-04-24', [set('Bo')])).toContain('Friday · Time TBA');
   });
 
   it('offers Must, Want and Maybe at once, between the name and the links', () => {
