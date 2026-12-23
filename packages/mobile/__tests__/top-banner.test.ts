@@ -33,10 +33,15 @@ describe('root banner stack (R5-279)', () => {
 });
 
 describe('Timeline segment while no set has a time (FU-P56)', () => {
-  it('disables the Timeline segment and the segment is inert', () => {
+  it('draws one search button in place of the segments, since there is no view to choose', () => {
     const switcher = read('components/schedule/ScheduleViewSwitcher.tsx');
-    expect(switcher).toContain("disabled: o.value === 'timeline'");
+    expect(switcher).toMatch(/\{timesNotOut \? null : \(\s*<View style=\{styles\.switcherFlex\}>\s*<SegmentedControl/);
+    expect(switcher.match(/<SegmentedControl/g)).toHaveLength(1);
+    expect(switcher.match(/accessibilityLabel=\{COPY\.schedule\.searchShow\}\s*>/g)).toHaveLength(1);
     expect(read('app/(tabs)/index.tsx')).toContain('timesNotOut={!festivalHasTimedSets}');
+  });
+
+  it('a disabled segment is inert', () => {
     const segmented = read('components/SegmentedControl.tsx');
     expect(segmented).toContain('disabled={option.disabled}');
     expect(segmented).toContain('disabled: !!option.disabled');

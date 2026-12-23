@@ -20,4 +20,33 @@ describe('ArchivedBanner collapse', () => {
     expect(src).toContain('ARCHIVE_COPY.bannerDetail');
     expect(src).toContain('const label = ARCHIVE_COPY.banner;');
   });
+
+  it('is one caption line without an icon or padding, and overlaps the status bar only when it is the top bar', () => {
+    expect(src).not.toContain('archive-outline');
+    expect(src.match(/<Ionicons/g)).toHaveLength(1);
+    expect(src).toMatch(/title: \{[^}]*typeStyle\('caption', 600\)/);
+    expect(src).toContain('{ paddingTop: padTop ? insets.top : 0 }');
+    const banner = src.match(/\n {2}banner: \{([^}]*)\}/)![1]!;
+    expect(banner).not.toMatch(/padding(Top|Bottom|Vertical)/);
+    expect(src.match(/marginTop/g)).toHaveLength(1);
+    expect(src).toContain('padTop && { marginTop: -Math.min(insets.top, t.spacing[3]) }');
+  });
+
+  it('hides on the More tab and while the festival picker is open, and says so to the chrome', () => {
+    expect(src).toContain("const onMoreTab = usePathname() === '/account';");
+    expect(src).toContain('const pickerOpen = useFestivalPickerOpen();');
+    expect(src).toContain('const visible = readOnly && !onMoreTab && !pickerOpen;');
+    expect(src).toContain('onActiveChange?.(visible);');
+    expect(src).toContain('if (!visible) return null;');
+  });
+
+  it('announces the switch to archived only, not each return from the picker', () => {
+    expect(src).toContain("if (readOnly && Platform.OS === 'ios')");
+    expect(src).toContain('[readOnly, label]');
+  });
+
+  it('the festival list marks the picker open while its screen has focus', () => {
+    const list = read('components/FestivalList.tsx');
+    expect(list).toMatch(/useFocusEffect\(\s*useCallback\(\(\) => \{\s*setPickerOpen\(true\);\s*return \(\) => setPickerOpen\(false\);/);
+  });
 });

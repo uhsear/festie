@@ -8,7 +8,7 @@ import {
   type GridNavCell,
   type GridNavKey,
   type GridCrewAvatars,
-  fmtAxisHour,
+  fmtHour,
 } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -26,15 +26,15 @@ const AXIS_LABEL_CENTER_PX = 12;
 const NOW_PILL_CLEARANCE_PX = 18;
 
 /**
- * The half-hour axis tick (in minutes) whose label the NOW pill would print over, or null.
+ * The hour axis tick (in minutes) whose label the NOW pill would print over, or null.
  * The pill is centred on the now line, so a label up to a pill below the line collides as well as one beside it.
  */
 export function axisTickUnderNowPill(nowMin: number, rowHeight: number): number | null {
   const pxPerMinute = rowHeight / SLOT_MINUTES;
-  const before = Math.floor(nowMin / 30) * 30;
+  const before = Math.floor(nowMin / 60) * 60;
   let hit: number | null = null;
   let nearest = NOW_PILL_CLEARANCE_PX;
-  for (const tick of [before, before + 30]) {
+  for (const tick of [before, before + 60]) {
     const gap = Math.abs((nowMin - tick) * pxPerMinute - AXIS_LABEL_CENTER_PX);
     if (gap < nearest) {
       nearest = gap;
@@ -97,7 +97,6 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
       {Array.from({ length: timeBounds.totalSlots }, (_, i) => {
         const mins = timeBounds.minMin + i * SLOT_MINUTES;
         const mm = mins % 60;
-        const show = mm === 0 || mm === 30;
         return (
           <div
             key={`time-${i}`}
@@ -105,7 +104,7 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
             aria-hidden="true"
             className={cn(
               'sticky left-0 z-5',
-              // 52px gutter on a phone: px-2.5 left 31px of text room and clipped "12:30a".
+              // 52px gutter on a phone: px-2.5 leaves only 31px of text room, too tight for "21:00".
               'px-1 py-1 sm:px-2.5',
               'text-[length:var(--font-size-12)] font-semibold text-[var(--color-text-muted)]',
               'bg-[var(--color-bg-primary)]',
@@ -121,7 +120,7 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
               borderBottom: mm === 0 ? '1px solid var(--color-border-light)' : '1px solid var(--color-border)',
             }}
           >
-            {show && mins !== hiddenTickMin ? fmtAxisHour(mins) : ''}
+            {mm === 0 && mins !== hiddenTickMin ? fmtHour(mins) : ''}
           </div>
         );
       })}
@@ -193,7 +192,7 @@ export default function TimelineGrid({
   // must match this exactly, or it starts inside the first column instead of
   // at its edge.
   // 52px matches TimelineSkeleton and leaves enough room for labels such as
-  // "10:30a" at the 320px viewport without clipping the leading digit.
+  // "12pm" or "21:00" at the 320px viewport without clipping the leading digit.
   const gutterW = vpW <= 430 ? 52 : 70;
   const compact = vpW < 640;
 

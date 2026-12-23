@@ -63,36 +63,43 @@ describe('TimelineGrid', () => {
     // 75% of a 240 minute axis from 10:00 is 13:00, an axis label.
     const on = renderGrid(1024, 75);
     const labels = (c: HTMLElement) => [...c.querySelectorAll('[class*="sticky left-0"]')].map((n) => n.textContent);
-    expect(labels(on.container)).not.toContain('1p');
-    expect(labels(on.container)).toContain('12p');
+    expect(labels(on.container)).not.toContain('1pm');
+    expect(labels(on.container)).toContain('12pm');
     on.unmount();
     const off = renderGrid(1024, null);
-    expect(labels(off.container)).toContain('1p');
+    expect(labels(off.container)).toContain('1pm');
     off.unmount();
-    // 10:20 is 20 minutes from the 10:30 label and 20 from 10:00: neither is blanked.
+    // 10:20 is 20 minutes past the 10:00 label, clear of it.
     const between = renderGrid(1024, (20 / 240) * 100 + 0);
-    expect(labels(between.container)).toContain('10a');
+    expect(labels(between.container)).toContain('10am');
   });
 
-  it('blanks the half-hour label that sits a pill below the now line, not only the one beside it', () => {
+  it('labels whole hours only; the half hours keep their line without text', () => {
+    const { container } = renderGrid(1024, null);
+    const labels = [...container.querySelectorAll('[class*="sticky left-0"]')].map((n) => n.textContent);
+    expect(labels.filter(Boolean)).toEqual(['10am', '11am', '12pm', '1pm']);
+  });
+
+  it('blanks the hour label that sits a pill below the now line, not only the one beside it', () => {
     const labels = (c: HTMLElement) => [...c.querySelectorAll('[class*="sticky left-0"]')].map((n) => n.textContent);
-    // 10:40 at 36px per slot: the 10:30 label is centred 12px under its line, 24px above the now line, so the two pills overlap.
-    const below = renderGrid(1024, (40 / 240) * 100);
-    expect(labels(below.container)).not.toContain('10:30a');
-    expect(labels(below.container)).toContain('11a');
+    // 11:10 at 36px per slot: the 11:00 label is centred 12px under its line, 24px above the now line, so the two pills overlap.
+    const below = renderGrid(1024, (70 / 240) * 100);
+    expect(labels(below.container)).not.toContain('11am');
+    expect(labels(below.container)).toContain('12pm');
   });
 
   it('finds the axis label under the pill by pixel distance at every zoom', () => {
-    // 29px per slot (the 390 grid): 12:42 is 12 minutes past 12:30, 23px under its line and 11px from the label's centre.
-    expect(axisTickUnderNowPill(12 * 60 + 42, 29)).toBe(12 * 60 + 30);
+    // 29px per slot (the 390 grid): 12:12 is 23px under 12:00's line and 11px from the label's centre.
+    expect(axisTickUnderNowPill(12 * 60 + 12, 29)).toBe(12 * 60);
     // On the label, and 2 minutes before it (the pill reaches up into the label).
-    expect(axisTickUnderNowPill(12 * 60 + 30, 29)).toBe(12 * 60 + 30);
-    expect(axisTickUnderNowPill(12 * 60 + 28, 29)).toBe(12 * 60 + 30);
-    // Clear of both neighbours: 12:20 is 39px under 12:00's line and 19px above 12:30's.
+    expect(axisTickUnderNowPill(12 * 60, 29)).toBe(12 * 60);
+    expect(axisTickUnderNowPill(11 * 60 + 58, 29)).toBe(12 * 60);
+    // Clear of both neighbours: 12:20 is 39px under 12:00's line, and 12:30 has no label to hide.
     expect(axisTickUnderNowPill(12 * 60 + 20, 29)).toBeNull();
     expect(axisTickUnderNowPill(12 * 60 + 15, 36)).toBeNull();
+    expect(axisTickUnderNowPill(12 * 60 + 30, 29)).toBeNull();
     // A tighter zoom (21px) leaves less room, so a later minute still collides.
-    expect(axisTickUnderNowPill(12 * 60 + 50, 21)).toBe(12 * 60 + 30);
+    expect(axisTickUnderNowPill(12 * 60 + 20, 21)).toBe(12 * 60);
   });
 
   it('places the now line inside a track spanning only the time rows', () => {

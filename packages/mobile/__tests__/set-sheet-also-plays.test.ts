@@ -16,9 +16,23 @@ describe('set sheet (source-level guards)', () => {
   });
 
   it('labels artist links and groups them per artist for B2B sets', () => {
-    expect(sheet).toContain('platformLabel(key)');
+    expect(sheet).toContain('artistLinkEntries(entry.links)');
+    expect(sheet).toContain('label={link.label}');
     expect(sheet).not.toContain('{key}</Text>');
+    expect(sheet).not.toContain('label={link.key}');
     expect(sheet).toContain('isB2B ?');
+  });
+
+  // A long name was repeated in the button, and the row broke it letter by letter.
+  it('leaves the row to the name: a short button text, and a name that wraps as a whole', () => {
+    expect(sheet).toMatch(/style=\{styles\.viewAsText\}[^>]*>\s*\{VIEW_AS_LABEL\}/);
+    expect(sheet).toContain('accessibilityLabel={viewAsButtonLabel(o.name)}');
+    expect(read('components/set-detail/styles.ts')).not.toMatch(/ {2}crewName: \{[^}]*flex: 1,/);
+  });
+
+  it('offers no empty crew note and no clash to settle on an archived festival', () => {
+    expect(sheet).toContain('set && !readOnly ? clashingSets(');
+    expect(sheet).toContain('{currentProfile && (!readOnly || crew.value) ? (');
   });
 
   it('keeps the View as button outside the accessible info group', () => {
@@ -32,6 +46,14 @@ describe('set sheet (source-level guards)', () => {
 });
 
 describe('AlsoPlaysSection (source-level guards)', () => {
+  // The arrows must line up: "In your picks" sat after the arrow and pushed it out of its column.
+  it('keeps the arrow last in the row link and says in words that a time is picked', () => {
+    const picked = also.indexOf('{COPY.alsoPlays.picked}\n');
+    expect(picked).toBeGreaterThan(0);
+    expect(also.indexOf('name="chevron-forward"')).toBeGreaterThan(picked);
+    expect(also).toContain("${slotPicked ? `, ${COPY.alsoPlays.picked}` : ''}. Open this set.");
+  });
+
   it('uses the shared hook, copy and typeStyle without one-line clipping', () => {
     expect(also).toContain('useAlsoPlays(');
     expect(also).toContain('COPY.alsoPlays');

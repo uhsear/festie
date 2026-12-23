@@ -1,17 +1,27 @@
-import { View, ScrollView, type ScrollViewInstance } from 'react-native';
+import { View, ScrollView, type FlatList, type ScrollViewInstance } from 'react-native';
 import type { Festival, FestivalSet, Priority, Stage } from '@festie/shared/types';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
-import TimelineView from '../TimelineView';
+import TimelineView, { TimelineNowButton, TimelineStageStrip, useTimelineScroll } from '../TimelineView';
 import AnnouncedLineup from '../AnnouncedLineup';
-import type { Dispatch, ReactElement, RefObject, SetStateAction } from 'react';
+import {
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type Dispatch,
+  type ReactElement,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
+import type ScheduleControls from './ScheduleControls';
 import ScheduleSkeleton from './ScheduleSkeleton';
 import { useStyles } from './styles';
-import type { AnnouncedLineupModel } from '@festie/shared/utils';
+import { resolveFestivalTimeZone, type AnnouncedLineupModel } from '@festie/shared/utils';
 
 interface ScheduleTimelineViewProps {
   allSets: FestivalSet[];
   announced: AnnouncedLineupModel;
-  controls: ReactElement;
+  controls: ReactElement<ComponentProps<typeof ScheduleControls>>;
   currentFestival: Festival;
   days: { index: number; date: string; label?: string; }[];
   emptyScheduleState: ReactElement;
@@ -74,39 +84,65 @@ export default function ScheduleTimelineView({
   visibleStages,
 }: ScheduleTimelineViewProps) {
   const styles = useStyles();
+  const [activePage, setActivePage] = useState(0);
+  const carouselRef = useRef<FlatList<Stage>>(null);
+  const { searchOpen, filtersOpen, mineActive, stageFilterActive, genreFilterActive } = controls.props;
+  const { nowIndicator, scrollToNow, setStripH, setRowsH, onScroll, onScrollBeginDrag } = useTimelineScroll({
+    timeBounds,
+    dayDate: days[selectedDay]?.date,
+    timeZone: resolveFestivalTimeZone(currentFestival),
+    scrollRef: timelineScrollRef,
+    controlsH: timelineControlsH,
+    viewportH: timelineViewportH || height,
+    // Opening search or the filters scrolls the controls into view; a jump to now would take them away again.
+    autoScroll: hasTimeline && !searchOpen,
+    // An active filter forces the panel open, also one saved from an earlier launch.
+    filtersOpenedByHand: filtersOpen && !mineActive && !stageFilterActive && !genreFilterActive,
+  });
+  // The lineup can hold hundreds of acts; a swipe to the next stage must not render them again.
+  const lineup = useMemo(() => <AnnouncedLineup model={announced} hPad={hPad} />, [announced, hPad]);
+
   return (
-    <ScrollView
-      ref={timelineScrollRef}
-      style={[styles.scrollBody, { marginBottom: scheduleViewportBottomInset }]}
-      onLayout={(e) => setTimelineViewportH(Math.round(e.nativeEvent.layout.height))}
-      // Rest either on the controls or on the full-size timeline, never half way
-      // (only when the controls fit the viewport; a taller stack scrolls freely).
-      snapToOffsets={
-        hasTimeline && timelineControlsH > 0 && timelineControlsH <= timelineViewportH
-          ? [0, timelineControlsH]
-          : undefined
-      }
-      snapToEnd={false}
-      decelerationRate={hasTimeline ? 'fast' : undefined}
-      showsVerticalScrollIndicator={!hasTimeline}
-      refreshControl={refreshControl}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      contentContainerStyle={hasTimeline ? undefined : [styles.fallbackScroll, { paddingBottom: listBottomPad }]}
-      contentInsetAdjustmentBehavior={hasTimeline ? undefined : 'automatic'}
-    >
-      {/* One ScrollView for both states so the search TextInput inside
-          `controls` is never remounted (which would drop the keyboard). */}
-      <View onLayout={(e) => setTimelineControlsH(Math.round(e.nativeEvent.layout.height))}>{controls}</View>
-      {hasTimeline ? (
-        <>
-          <View style={[styles.timelineBody, { height: timelineViewportH || Math.round(height * 0.6) }]}>
+    <>
+      <ScrollView
+        ref={timelineScrollRef}
+        style={[styles.scrollBody, { marginBottom: scheduleViewportBottomInset }]}
+        onLayout={(e) => setTimelineViewportH(Math.round(e.nativeEvent.layout.height))}
+        onScroll={onScroll}
+        onScrollBeginDrag={onScrollBeginDrag}
+        // The stage strip sticks. The empty view after the timeline pushes it away again, so it
+        // never names one stage above the TBA list or the lineup.
+        stickyHeaderIndices={hasTimeline ? [1, 3] : undefined}
+        showsVerticalScrollIndicator={!hasTimeline}
+        refreshControl={refreshControl}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={[styles.fallbackScroll, { paddingBottom: listBottomPad }]}
+        contentInsetAdjustmentBehavior={hasTimeline ? undefined : 'automatic'}
+      >
+        {/* One ScrollView for both states so the search TextInput inside
+            `controls` is never remounted (which would drop the keyboard). */}
+        <View onLayout={(e) => setTimelineControlsH(Math.round(e.nativeEvent.layout.height))}>{controls}</View>
+        {hasTimeline ? (
+          <TimelineStageStrip
+            visibleStages={visibleStages}
+            timedSets={timedSets}
+            timeBounds={timeBounds}
+            nowIndicator={nowIndicator}
+            activePage={activePage}
+            setActivePage={setActivePage}
+            carouselRef={carouselRef}
+            getStageColor={resolveStageColor}
+            onHeight={setStripH}
+          />
+        ) : null}
+        {hasTimeline ? (
+          <View style={styles.timelineBody}>
             <TimelineView
               key={selectedDay}
               visibleStages={visibleStages}
               timedSets={timedSets}
               timeBounds={timeBounds}
-              selectedDay={selectedDay}
               b2bSeparator={currentFestival.b2bSeparator}
               getMyPick={getMyPick}
               getStageColor={resolveStageColor}
@@ -114,26 +150,29 @@ export default function ScheduleTimelineView({
               days={days}
               allSets={allSets}
               picks={myPicks}
+              nowIndicator={nowIndicator}
+              activePage={activePage}
+              setActivePage={setActivePage}
+              carouselRef={carouselRef}
+              onRowsHeight={setRowsH}
             />
           </View>
-          {/* The TBA list sits below the full-size timeline as part of the
-              page scroll, so it never shrinks the timeline's viewport. */}
-          {tbaSection}
-        </>
-      ) : (
-        <>
-          {scheduleColdLoading ? (
-            <ScheduleSkeleton hPad={hPad} timeline />
-          ) : scheduleLoadError ? (
-            errorScheduleState
-          ) : lineupStandsIn ? null : (
-            emptyScheduleState
-          )}
-          {tbaSection}
-        </>
-      )}
-      {/* The lineup follows the day's own content; a search lists the matching acts here too. */}
-      <AnnouncedLineup model={announced} hPad={hPad} />
-    </ScrollView>
+        ) : null}
+        {hasTimeline ? <View /> : null}
+        {hasTimeline ? null : scheduleColdLoading ? (
+          <ScheduleSkeleton hPad={hPad} timeline />
+        ) : scheduleLoadError ? (
+          errorScheduleState
+        ) : lineupStandsIn ? null : (
+          emptyScheduleState
+        )}
+        {tbaSection}
+        {/* The lineup follows the day's own content; a search lists the matching acts here too. */}
+        {lineup}
+      </ScrollView>
+      {hasTimeline && nowIndicator !== null ? (
+        <TimelineNowButton onPress={scrollToNow} bottomInset={scheduleViewportBottomInset} />
+      ) : null}
+    </>
   );
 }

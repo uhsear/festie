@@ -20,7 +20,7 @@ describe('wrap and rate design sweep round 3 source guards', () => {
   });
 
   it('share buttons report busy and main titles are headings', () => {
-    expect(wrap.match(/accessibilityState=\{\{ busy: sharing, disabled: sharing \}\}/g)).toHaveLength(2);
+    expect(wrap.match(/loading=\{sharing\}/g)).toHaveLength(2);
     expect(wrap).toMatch(/styles\.pendingTitle\} accessibilityRole="header"/);
     expect(wrap).toMatch(/styles\.festivalName\} accessibilityRole="header"/);
     expect(wrap).not.toContain('accessibilityRole="list"');

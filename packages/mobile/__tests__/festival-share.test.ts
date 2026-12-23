@@ -32,4 +32,36 @@ describe('T50 mobile festival share', () => {
     expect(card.indexOf('</AppPressable>')).toBeLessThan(card.indexOf('<FollowButton'));
     expect(card.indexOf('</AppPressable>')).toBeLessThan(card.indexOf('<Button'));
   });
+
+  it('draws no action row on the cards of the Past view', () => {
+    expect(card).toContain('{showActions && (followable || festival.slug) ? (');
+    expect(src).toContain('showActions={!showPast}');
+  });
+
+  it('shows the venue only, but speaks the full location', () => {
+    expect(card).toContain('{festivalVenue(festival.location)}');
+    expect(card).toMatch(/const a11yLabel = \[.*, dateRange, festival\.location\]/);
+  });
+
+  it('names Past festivals without a second line', () => {
+    const pastRow = src.slice(src.indexOf('function PastFestivalsRow'), src.indexOf('function CurrentFestivalRow'));
+    expect(pastRow).toContain('accessibilityLabel={ARCHIVE_COPY.pickerSection}');
+    expect(pastRow.match(/<Text/g)).toHaveLength(1);
+    expect(src).not.toContain('pastRowHint');
+  });
+
+  it('starts the list with the open festival when the list does not hold it, and only closes on a tap', () => {
+    expect(src).toMatch(
+      /currentFestivalId && currentFestivalName && !query\.trim\(\) && !festivals\.some\(\(f\) => f\.id === currentFestivalId\)/,
+    );
+    // Built after the Past view has returned, and placed before every other row.
+    expect(src.indexOf('const currentRow: ListRow[]')).toBeGreaterThan(src.indexOf("{ kind: 'back', key: 'past-back' }"));
+    expect(src).toContain('return [...currentRow, ...staleError,');
+    expect(src).toContain('<CurrentFestivalRow name={item.name} onPress={() => onSelected?.()} />');
+    const row = src.slice(src.indexOf('function CurrentFestivalRow'), src.indexOf('function ListSeparator'));
+    expect(row).toContain("accessibilityLabel={`${name}, you're viewing this`}");
+    expect(row).toContain('accessibilityState={{ selected: true }}');
+    expect(row).toContain('checkmark-circle');
+    expect(src).not.toContain('Open now');
+  });
 });

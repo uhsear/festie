@@ -4,10 +4,10 @@ import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useInterest } from '@festie/shared/hooks/useInterest';
 import { useInterestClear } from '@festie/shared/hooks/usePickClear';
-import type { Priority } from '@festie/shared/types';
+import type { Artist, Priority } from '@festie/shared/types';
 import { artistLinkEntries, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
-import { genreChipLabel } from '@festie/shared/constants';
+import { COPY, genreChipLabel } from '@festie/shared/constants';
 import Avatar from '../ui/Avatar';
 import Sheet from '../ui/Sheet';
 import SpotifyAttribution from './SpotifyAttribution';
@@ -60,6 +60,40 @@ function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
   return <SetPickControl artistName={name} myPick={priority} onSelect={select} disabled={readOnly} />;
 }
 
+/** One artist's genres, Spotify logo row and links, or one line that says there are none. */
+function ArtistDetails({ artist }: { artist: Artist }) {
+  const attribution = spotifyAttributionFor([artist]);
+  // The logo row already opens the artist's Spotify page.
+  const links = artistLinkEntries(artist.links).filter((link) => link.url !== attribution?.href);
+  if (!artist.photo && !artist.genres?.length && !attribution && links.length === 0) {
+    return <span className="text-sm text-text-secondary">{COPY.artistSheet.empty}</span>;
+  }
+  return (
+    <>
+      {artist.genres && artist.genres.length > 0 && (
+        <span className="text-sm text-text-secondary">{artist.genres.map(genreChipLabel).join(' · ')}</span>
+      )}
+      {attribution ? <SpotifyAttribution href={attribution.href} /> : null}
+      {links.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {links.map((link) => (
+            <a
+              key={link.key}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${artist.name} on ${link.label}`}
+              className={cn(sheetButtonClass, 'inline-flex items-center border border-border text-text-primary')}
+            >
+              {link.label + ' ↗'}
+            </a>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * The one artist sheet: each artist's photo, genres and links, plus the pick row for an announced
  * act. Mounted once in AppShell. Every artist name in the app opens it through useArtistSheetStore.
@@ -78,25 +112,11 @@ export default function ArtistSheetHost() {
             <div key={artist.id ?? `${artist.name}-${i}`} className="flex items-start gap-3">
               <Avatar name={artist.name} image={artist.photo} size="lg" />
               <div className="flex flex-col gap-1 min-w-0">
-                <span className="text-base font-semibold text-text-primary">{artist.name}</span>
-                {artist.genres && artist.genres.length > 0 && (
-                  <span className="text-sm text-text-secondary">{artist.genres.map(genreChipLabel).join(' · ')}</span>
+                {/* The dialog title already names a lone artist. A billed name such as "X (Live)" differs, so both show. */}
+                {!(shown.artists.length === 1 && artist.name === shown.title) && (
+                  <span className="text-base font-semibold text-text-primary">{artist.name}</span>
                 )}
-                {spotifyAttributionFor([artist]) ? <SpotifyAttribution href={spotifyAttributionFor([artist])!.href} /> : null}
-                <div className="flex flex-wrap gap-2">
-                  {artistLinkEntries(artist.links).map((link) => (
-                    <a
-                      key={link.key}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${artist.name} on ${link.label}`}
-                      className={cn(sheetButtonClass, 'inline-flex items-center border border-border text-text-primary')}
-                    >
-                      {link.label + ' ↗'}
-                    </a>
-                  ))}
-                </div>
+                <ArtistDetails artist={artist} />
               </div>
             </div>
           ))}

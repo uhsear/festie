@@ -23,6 +23,15 @@ describe('setDetailCopy', () => {
     expect(whoGoingTitle({ going: 0, total: 4 })).toBe('4 going');
     expect(whoGoingTitle({ going: 0, total: 0 })).toBe('Nobody else going yet');
   });
+
+  it('speaks of the past once the festival is archived', () => {
+    expect(whoGoingTitle({ crewName: 'Pals', going: 2, total: 5, over: true })).toBe('Pals (2 picked it)');
+    expect(whoGoingTitle({ crewName: 'Pals', going: 0, total: 5, over: true })).toBe('No one in Pals picked it');
+    expect(whoGoingTitle({ going: 3, total: 3, over: true })).toBe('Who picked it (3)');
+    expect(whoGoingTitle({ going: 0, total: 4, over: true })).toBe('4 picked it');
+    expect(whoGoingTitle({ going: 0, total: 0, over: true })).toBe('Nobody else picked it');
+    expect(whoGoingEmptyLine({ going: 0, notes: 0, total: 0, over: true })).toBeNull();
+  });
 });
 
 describe('whoGoingEmptyLine', () => {

@@ -16,15 +16,17 @@ describe('wrap and rate design sweep round 2 source guards', () => {
     expect(wrap).toContain('${COPY.wrap.crewName} is still empty');
   });
 
-  it('personal hero comes from the shared util and the handle row needs a username', () => {
-    expect(wrap).toContain('personalWrapHero(data)');
+  it('the personal view has no hero that repeats the cards, and the handle row needs a username', () => {
+    expect(wrap).not.toContain('personalWrapHero');
     expect(wrap).toContain('{username ? (');
     expect(wrap).not.toContain("username ?? 'you'");
   });
 
   it('tabs are 44pt, sit in a tablist and use the shared labels', () => {
-    expect(wrap).toContain('accessibilityRole="tablist"');
-    expect(wrap).toMatch(/  tab: \{[^}]*minHeight: 44,/);
+    const control = read('components/SegmentedControl.tsx');
+    expect(wrap).toMatch(/<SegmentedControl\s+options=\{\[[\s\S]*?value=\{shownTab\}\s+onChange=\{selectTab\}/);
+    expect(control).toContain('accessibilityRole="tablist"');
+    expect(control).toMatch(/  segment: \{[^}]*minHeight: 44,/);
     expect(wrap).toContain('WRAP_TAB_LABELS.me');
     expect(wrap).toContain('WRAP_TAB_LABELS.crew');
   });
@@ -32,6 +34,14 @@ describe('wrap and rate design sweep round 2 source guards', () => {
   it('poster preview is capped and wrap data is keyed by festival and crew', () => {
     expect(wrap).toContain('Math.min(width, MAX_PREVIEW_W)');
     expect(wrap).toContain('loaded?.key === wrapKey');
+  });
+
+  it('the card pager leaves the next card in view and one step drives snap, layout and swipe end', () => {
+    expect(wrap).toContain('Math.min((cardH * POSTER_W) / POSTER_H, view.width - 64, MAX_PREVIEW_W)');
+    expect(wrap).not.toContain('pagingEnabled');
+    expect(wrap).toContain('snapToInterval={cardStep}');
+    expect(wrap).toContain('{ length: cardStep, offset: cardStep * i, index: i }');
+    expect(wrap).toContain('Math.round(e.nativeEvent.contentOffset.x / cardStep)');
   });
 
   it('share failure says so before the text fallback and skips it on dismissal', () => {
@@ -55,6 +65,6 @@ describe('wrap and rate design sweep round 2 source guards', () => {
     expect(rate).toContain('AccessibilityInfo.setAccessibilityFocus(node)');
     expect(rate).toContain('<Button label="Skip"');
     expect(rate).not.toContain('label="Next"');
-    expect(rate).toContain('No ended picks at ${data.festival.name} yet');
+    expect(rate).toContain('Nothing to rate at ${data.festival.name} yet');
   });
 });

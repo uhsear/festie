@@ -82,6 +82,14 @@ describe('useOfflineDownload', () => {
     await waitFor(() => expect(result.current.steps.find((s) => s.key === 'map')?.section.status).toBe('ready'));
   });
 
+  it('offers no download once the festival is archived', () => {
+    const offered = renderHook(() => useOfflineDownload('f1'));
+    expect(offered.result.current.summary.hidden).toBe(false);
+    h.festival = { currentFestival: { ...withMap, archivedAt: '2026-01-01T00:00:00Z' }, days: [] };
+    const archived = renderHook(() => useOfflineDownload('f1'));
+    expect(archived.result.current.summary.hidden).toBe(true);
+  });
+
   it('download runs the store download and the map, then reports ready', async () => {
     h.readiness.byFestival = { f1: allReady };
     const { result } = renderHook(() => useOfflineDownload('f1'));

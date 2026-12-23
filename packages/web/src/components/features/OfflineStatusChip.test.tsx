@@ -150,7 +150,7 @@ describe('OfflineStatusChip', () => {
   it('shows a non-interactive pill when ready, outside any live region', () => {
     setHook('ready');
     render(<OfflineStatusChip />);
-    expect(screen.getByText(/Available offline · synced/)).toBeInTheDocument();
+    expect(screen.getByText(/Available offline · saved/)).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
@@ -189,11 +189,11 @@ describe('OfflineStatusChip', () => {
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
       render(<OfflineStatusChip />);
       act(() => void vi.advanceTimersByTime(10 * 60_000));
-      expect(screen.getByText(/Available offline · synced just now/)).toBeInTheDocument();
+      expect(screen.getByText(/Available offline · saved just now/)).toBeInTheDocument();
 
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
       act(() => void document.dispatchEvent(new Event('visibilitychange')));
-      expect(screen.getByText(/Available offline · synced 10m ago/)).toBeInTheDocument();
+      expect(screen.getByText(/Available offline · saved 10m ago/)).toBeInTheDocument();
     });
   });
 });

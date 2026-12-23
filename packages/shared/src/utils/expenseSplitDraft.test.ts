@@ -4,6 +4,9 @@ import {
   canSplitByDays,
   checkSplit,
   formerPayerLabel,
+  isDefaultSplit,
+  isSoloExpense,
+  isSplitOpen,
   splitByDays,
   splitDraft,
   splitEvenly,
@@ -53,6 +56,57 @@ describe('the payer of a stored expense', () => {
     expect(storedPayer(ids, { paid_by: 'gone' })).toBeNull();
     expect(formerPayerLabel(ids, { paid_by: 'gone', paid_by_name: 'Bob' })).toBe('Bob (left the crew)');
     expect(formerPayerLabel(ids, { paid_by: 'gone', paid_by_name: '' })).toBe('A former member (left the crew)');
+  });
+});
+
+describe('isDefaultSplit', () => {
+  it('is everyone, evenly, in any order', () => {
+    expect(isDefaultSplit(ids, splitDraft(ids))).toBe(true);
+    expect(isDefaultSplit(ids, { splitWith: ['c', 'a', 'b'], uneven: false })).toBe(true);
+  });
+
+  it('is not an uneven split, part of the crew, or a split with a former member', () => {
+    expect(isDefaultSplit(ids, startUneven(splitDraft(ids), 900))).toBe(false);
+    expect(isDefaultSplit(ids, { splitWith: ['a', 'b'], uneven: false })).toBe(false);
+    expect(isDefaultSplit(ids, { splitWith: ['a', 'b', 'gone'], uneven: false })).toBe(false);
+    expect(isDefaultSplit(ids, { splitWith: [...ids, 'gone'], uneven: false })).toBe(false);
+  });
+});
+
+describe('isSoloExpense', () => {
+  it('is a new expense in a crew of one', () => {
+    expect(isSoloExpense(['a'], 'a')).toBe(true);
+    expect(isSoloExpense(['a'], 'a', null)).toBe(true);
+  });
+
+  it('is an edit that names only me', () => {
+    expect(isSoloExpense(['a'], 'a', { paid_by: 'a', split_with: ['a'] })).toBe(true);
+  });
+
+  it('is not an edit whose payer has left', () => {
+    expect(isSoloExpense(['a'], 'a', { paid_by: 'gone', split_with: ['a'] })).toBe(false);
+  });
+
+  it('is not an edit whose split holds a former member', () => {
+    expect(isSoloExpense(['a'], 'a', { paid_by: 'a', split_with: ['a', 'gone'] })).toBe(false);
+    expect(isSoloExpense(['a'], 'a', { paid_by: 'a', split_with: ['gone'] })).toBe(false);
+  });
+
+  it('is never true with two members, or before the members load', () => {
+    expect(isSoloExpense(['a', 'b'], 'a')).toBe(false);
+    expect(isSoloExpense([], 'a')).toBe(false);
+  });
+});
+
+describe('isSplitOpen', () => {
+  it('follows the user while the split can be saved', () => {
+    expect(isSplitOpen(false, ids, null)).toBe(false);
+    expect(isSplitOpen(true, ids, null)).toBe(true);
+  });
+
+  it('stays open while nobody is picked or the shares do not add up', () => {
+    expect(isSplitOpen(false, [], null)).toBe(true);
+    expect(isSplitOpen(false, ids, 'The amounts do not add up.')).toBe(true);
   });
 });
 

@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import {
   View,
   Text,
-  ScrollView,
   FlatList,
   useWindowDimensions,
   type ListRenderItem,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +24,7 @@ import type { FestivalSet, Priority, Stage } from '@festie/shared/types';
 import {
   setMinuteRange,
   fmtShort,
-  fmtAxisHour,
+  fmtHour,
   formatTime,
   artistDisplayName,
   type ClashMark,
@@ -23,7 +34,7 @@ import {
   pickMenuItems,
 } from '@festie/shared/utils';
 import { useFestivalDataStore } from '@festie/shared/stores';
-import { useDayClashes, usePicks } from '@festie/shared/hooks';
+import { useDayClashes, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { cellTitleLines } from '../lib/gridCellText';
 import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
@@ -51,19 +62,20 @@ const ROW_HEIGHT = 22;
 // reaches the 44pt WCAG touch-target floor; the px/min scale is preserved for
 // any set ≥19 min (everything shorter snaps up to this floor).
 const MIN_BLOCK_H = 28;
-const GUTTER_W = 44;
-// Fits "12:30P" in the micro role at the 1.4 cap plus the 4px left padding.
+const GUTTER_W = 48;
+// Fits "12pm" and "21:00" in the caption role at the 1.4 cap plus the 4px left padding.
 const GUTTER_W_LARGE = 56;
 // Minimum: a long stage name wraps to two lines and grows the header.
 const STAGE_HEADER_H = 40;
-// Height of the 44pt stage-dot targets under the carousel. The Now button sits above them.
+// The 44pt stage-dot targets, and so the least height of the strip that holds them.
 const DOT_TARGET_H = 44;
+// From this window width two or three stage columns show at once.
+const MULTI_COLUMN_W = 600;
 
 export interface TimelineViewProps {
   visibleStages: Stage[];
   timedSets: FestivalSet[];
   timeBounds: TimeBounds | null;
-  selectedDay: number;
   b2bSeparator?: string;
   getMyPick: (setId: string) => Priority | null | undefined;
   getStageColor: (stageId: string) => string;
@@ -79,6 +91,72 @@ export interface TimelineViewProps {
   days?: { date: string }[];
   allSets?: FestivalSet[];
   picks?: Record<string, Priority> | null;
+  nowIndicator: number | null;
+  /** The centered stage. The page owns it, because the sticky strip shows it too. */
+  activePage: number;
+  setActivePage: Dispatch<SetStateAction<number>>;
+  carouselRef: RefObject<FlatList<Stage> | null>;
+  /** Reports the height of the rows above the carousel, for the jump to now. */
+  onRowsHeight: (height: number) => void;
+}
+
+interface TimelineScrollOptions {
+  timeBounds: TimeBounds | null;
+  dayDate?: string;
+  timeZone?: string;
+  scrollRef: RefObject<ScrollViewInstance | null>;
+  controlsH: number;
+  viewportH: number;
+  /** False while there is no timeline, or while search is open. */
+  autoScroll: boolean;
+  /** True once the person opens the filter panel. A panel that a saved filter holds open does not count. */
+  filtersOpenedByHand: boolean;
+}
+
+/** Where NOW sits on the page, the jump to it, and the automatic jump on each clock tick. */
+export function useTimelineScroll({
+  timeBounds,
+  dayDate,
+  timeZone,
+  scrollRef,
+  controlsH,
+  viewportH,
+  autoScroll,
+  filtersOpenedByHand,
+}: TimelineScrollOptions) {
+  const [stripH, setStripH] = useState(DOT_TARGET_H);
+  const [rowsH, setRowsH] = useState<number | null>(null);
+  // The page offset with the top of the carousel right under the strip. The strip's own height
+  // cancels out: it pushes the carousel down by as much as it covers once it sticks.
+  const gridOffset = controlsH > 0 && rowsH !== null ? controlsH + rowsH : null;
+  const { nowIndicator, scrollToNow } = useNowIndicator(timeBounds, ROW_HEIGHT, scrollRef, gridOffset, dayDate, timeZone);
+
+  const pageYRef = useRef(0);
+  // Never pull a reading user back: once they drag or open the filters, auto-scroll stays
+  // off for the life of the page, and it only fires when the NOW line is off-screen.
+  const userScrolledRef = useRef(false);
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    pageYRef.current = e.nativeEvent.contentOffset.y;
+  }, []);
+  const onScrollBeginDrag = useCallback(() => {
+    userScrolledRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (filtersOpenedByHand) userScrolledRef.current = true;
+    if (!autoScroll || nowIndicator === null || gridOffset === null || userScrolledRef.current) return;
+    const id = requestAnimationFrame(() => {
+      if (userScrolledRef.current || !timeBounds) return;
+      const nowY = (nowIndicator / 100) * timeBounds.totalSlots * ROW_HEIGHT;
+      const y = pageYRef.current - gridOffset;
+      const h = viewportH - stripH;
+      if (nowY >= y && nowY <= y + h) return;
+      scrollToNow();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [autoScroll, filtersOpenedByHand, nowIndicator, gridOffset, timeBounds, viewportH, stripH, scrollToNow]);
+
+  return { nowIndicator, scrollToNow, setStripH, setRowsH, onScroll, onScrollBeginDrag };
 }
 
 /** Block top in px. Shared by the block and the clash chip so they cannot drift. */
@@ -101,25 +179,32 @@ interface StageColumnProps {
   getMyPick: (setId: string) => Priority | null | undefined;
   onSetPress: (set: FestivalSet) => void;
   columnWidth: number;
-  /**
-   * Callback ref: every column registers its vertical ScrollView so the parent
-   * can keep the shared now-scroll target pointed at whichever stage page is
-   * currently centered (not a fixed column 0, which goes off-screen after the
-   * first swipe — leaving the Now FAB + auto-scroll dead).
-   */
-  registerScrollRef?: (node: ScrollViewInstance | null) => void;
-  onUserScroll?: () => void;
-  onViewport?: (y: number, h: number) => void;
-  /** Vertical offset this column had when FlatList windowing last unmounted it. */
-  initialScrollY: number;
-  onScrollSettled: (y: number) => void;
+}
+
+/** The stage's colour dot and name, in the sticky strip and in the tablet column headers. */
+function StageName({ stage, stageColor }: { stage: Stage; stageColor: string }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <>
+      <View style={[styles.stageDot, { backgroundColor: stageColor }]} />
+      <Text
+        style={[styles.stageHeaderText, { color: ensureStageTextContrast(stageColor, t.colors.bg.sticky) }]}
+        numberOfLines={2}
+        accessibilityRole="header"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+      >
+        {stage.name}
+      </Text>
+    </>
+  );
 }
 
 /**
- * One swipeable stage viewport: a sticky stage header, a left time gutter, and
- * the stage's set blocks positioned absolutely by start/duration. Only the
- * first (currently-centered) column receives the shared scrollRef so the NOW
- * button + day-change auto-scroll have a target.
+ * One swipeable stage column at the full height of the day: a left time gutter and
+ * the stage's set blocks positioned absolutely by start/duration. The page scrolls
+ * it, so every column shows the same hours. Where several columns show at once each
+ * one names its stage, because the sticky strip can only name the first.
  */
 function StageColumn({
   stage,
@@ -135,16 +220,12 @@ function StageColumn({
   getMyPick,
   onSetPress,
   columnWidth,
-  registerScrollRef,
-  onUserScroll,
-  onViewport,
-  initialScrollY,
-  onScrollSettled,
 }: StageColumnProps) {
   const t = useTokens();
   const styles = useStyles();
+  const readOnly = useFestivalReadOnly();
   const gutterW = useLargeText() ? GUTTER_W_LARGE : GUTTER_W;
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   // DC11: a 28px floor keeps short sets tappable; the block clips at the next set on this stage so it never runs into it.
   const heightOf = (s: FestivalSet) => {
     const { start, end } = setMinuteRange(s)!;
@@ -159,11 +240,10 @@ function StageColumn({
     );
   };
   const totalHeight = timeBounds.totalSlots * ROW_HEIGHT;
-  // Read once at mount: a later prop change must not move a column already on screen.
-  const [startY] = useState(initialScrollY);
 
+  // A line every half hour; only whole hours carry a label.
   const timeLabels = useMemo(() => {
-    const out: { key: string; top: number; label: string; hour: boolean }[] = [];
+    const out: { key: string; top: number; label: string | null }[] = [];
     for (let i = 0; i < timeBounds.totalSlots; i++) {
       const mins = timeBounds.minMin + i * SLOT_MINUTES;
       const mm = mins % 60;
@@ -171,8 +251,7 @@ function StageColumn({
         out.push({
           key: `tl-${i}`,
           top: i * ROW_HEIGHT,
-          label: fmtAxisHour(mins),
-          hour: mm === 0,
+          label: mm === 0 ? fmtHour(mins) : null,
         });
       }
     }
@@ -181,32 +260,13 @@ function StageColumn({
 
   return (
     <View style={[styles.stageColumn, { width: columnWidth }]}>
-      <View style={[styles.stageHeader, { borderBottomColor: stageColor }]} accessibilityRole="header">
-        <View style={[styles.stageDot, { backgroundColor: stageColor }]} />
-        <Text
-          style={[styles.stageHeaderText, { color: ensureStageTextContrast(stageColor, t.colors.bg.sticky) }]}
-          numberOfLines={2}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-        >
-          {stage.name}
-        </Text>
-      </View>
+      {width >= MULTI_COLUMN_W ? (
+        <View style={[styles.stageHeader, { borderBottomColor: stageColor }]}>
+          <StageName stage={stage} stageColor={stageColor} />
+        </View>
+      ) : null}
 
-      <ScrollView
-        ref={registerScrollRef}
-        style={styles.columnScroll}
-        contentContainerStyle={{ height: totalHeight }}
-        // The schedule page scrolls vertically too; Android needs this to hand the drag to the column.
-        nestedScrollEnabled
-        showsVerticalScrollIndicator={false}
-        onScrollBeginDrag={onUserScroll}
-        scrollEventThrottle={100}
-        onScroll={(e) => onViewport?.(e.nativeEvent.contentOffset.y, e.nativeEvent.layoutMeasurement.height)}
-        onLayout={(e) => onViewport?.(startY, e.nativeEvent.layout.height)}
-        contentOffset={startY ? { x: 0, y: startY } : undefined}
-        onScrollEndDrag={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
-        onMomentumScrollEnd={(e) => onScrollSettled(e.nativeEvent.contentOffset.y)}
-      >
+      <View style={{ height: totalHeight }}>
         {/* Time gutter + slot gridlines */}
         {timeLabels.map((tl) => (
           <View
@@ -218,11 +278,13 @@ function StageColumn({
               styles.gridLine,
               {
                 top: tl.top,
-                borderTopColor: tl.hour ? t.colors.border.light : t.colors.border.default,
+                borderTopColor: tl.label ? t.colors.border.light : t.colors.border.default,
               },
             ]}
           >
-            <Text style={[styles.timeLabel, { width: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{tl.label}</Text>
+            {tl.label ? (
+              <Text style={[styles.timeLabel, { width: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{tl.label}</Text>
+            ) : null}
           </View>
         ))}
 
@@ -283,15 +345,15 @@ function StageColumn({
                 },
               ]}
               onPress={() => onSetPress(s)}
-              {...holdToPick(s.id, myPick)}
+              {...(readOnly ? null : holdToPick(s.id, myPick))}
               activeOpacity={0.7}
               // Short slots render at the MIN_BLOCK_H floor (28px); the vertical hitSlop lifts the
               // target toward 44pt (WCAG 2.5.5) only where no neighbouring block is in the way.
               hitSlop={{ top: slopFor(gapAbove), bottom: slopFor(gapBelow), left: 4, right: 4 }}
               accessibilityRole="button"
               accessibilityLabel={label}
-              accessibilityActions={pickMenuItems(myPick ?? null).map((item) => ({ name: item.key, label: item.label }))}
-              onAccessibilityAction={(e) => {
+              accessibilityActions={readOnly ? undefined : pickMenuItems(myPick ?? null).map((item) => ({ name: item.key, label: item.label }))}
+              onAccessibilityAction={readOnly ? undefined : (e) => {
                 setPick(s.id, nextPickFromMenu(myPick ?? null, e.nativeEvent.actionName as Priority | 'remove'));
               }}
             >
@@ -366,24 +428,152 @@ function StageColumn({
             />
           </View>
         ) : null}
-      </ScrollView>
+      </View>
     </View>
   );
 }
 
-// A reader who scrolled away is left alone this long before the clock pulls back to now.
+interface TimelineStageStripProps {
+  visibleStages: Stage[];
+  timedSets: FestivalSet[];
+  timeBounds: TimeBounds | null;
+  nowIndicator: number | null;
+  activePage: number;
+  setActivePage: Dispatch<SetStateAction<number>>;
+  carouselRef: RefObject<FlatList<Stage> | null>;
+  getStageColor: (stageId: string) => string;
+  onHeight: (height: number) => void;
+}
+
+/** The sticky strip over the carousel: the centered stage's name, and the dots that jump to the others. */
+export function TimelineStageStrip({
+  visibleStages,
+  timedSets,
+  timeBounds,
+  nowIndicator,
+  activePage,
+  setActivePage,
+  carouselRef,
+  getStageColor,
+  onHeight,
+}: TimelineStageStripProps) {
+  const t = useTokens();
+  const styles = useStyles();
+  const { width } = useWindowDimensions();
+  const reduceMotion = useReduceMotion();
+
+  const jumpToStage = (index: number) => {
+    // viewOffset takes the carousel's side padding back out, so the jump lands on a snap point.
+    carouselRef.current?.scrollToIndex({ index, viewOffset: t.spacing[3], animated: !reduceMotion });
+    setActivePage(index);
+  };
+
+  // Stage ids with a set on stage RIGHT NOW (for the live dot in the indicator).
+  // Derived from the existing now-line position (nowIndicator %) mapped back to
+  // an absolute minute, so it agrees exactly with the coral NOW line per column.
+  const liveStageIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (nowIndicator === null || !timeBounds) return ids;
+    const nowMin = timeBounds.minMin + (nowIndicator / 100) * (timeBounds.maxMin - timeBounds.minMin);
+    for (const s of timedSets) {
+      const { start, end } = setMinuteRange(s)!;
+      if (start <= nowMin && nowMin < end) ids.add(s.stageId);
+    }
+    return ids;
+  }, [nowIndicator, timeBounds, timedSets]);
+
+  // A stage filter can leave the page past the end for one render, before TimelineView clamps it.
+  const stage = visibleStages[activePage] ?? visibleStages[0];
+  if (!stage) return null;
+  const stageColor = safeStageColor(getStageColor(stage.id), t.colors.text.muted);
+
+  return (
+    <View
+      style={[styles.strip, { borderBottomColor: stageColor }]}
+      onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
+    >
+      <View style={styles.stripStage}>
+        <StageName stage={stage} stageColor={stageColor} />
+      </View>
+      {/* Stage position indicator. With ≤8 stages each gets a tappable dot
+          (filled aqua = current page, coral = a set is live on that stage,
+          tap to jump); beyond that a compact "i / N" label avoids a dot row
+          that would itself need to scroll. */}
+      {visibleStages.length > 1 ? (
+        visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[3] * 2 ? (
+          <>
+            <Text style={styles.dotsHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {COPY.grid.stagesLabel}
+            </Text>
+            <View style={styles.dotsRow} accessibilityRole="tablist">
+              {visibleStages.map((st, i) => {
+                const active = i === activePage;
+                const live = liveStageIds.has(st.id);
+                return (
+                  <AppPressable
+                    key={st.id}
+                    onPress={() => jumpToStage(i)}
+                    style={styles.dotTarget}
+                    accessibilityRole={TAB_ROLE}
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`${st.name}${live ? `, ${COPY.schedule.liveNow}` : ''}`}
+                  >
+                    <View
+                      style={[
+                        styles.dot,
+                        active && styles.dotActive,
+                        live && { backgroundColor: t.colors.live.fill },
+                      ]}
+                    />
+                  </AppPressable>
+                );
+              })}
+            </View>
+          </>
+        ) : (
+          <View style={styles.dotsRow} accessible accessibilityRole="text" accessibilityLabel={COPY.scheduleLabels.stagePosition(activePage + 1, visibleStages.length)}>
+            <Text style={styles.pageLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {activePage + 1} / {visibleStages.length}
+            </Text>
+          </View>
+        )
+      ) : null}
+    </View>
+  );
+}
+
+/** Floats over the page, above the tab bar. */
+export function TimelineNowButton({ onPress, bottomInset }: { onPress: () => void; bottomInset: number }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <AppPressable
+      // DC19 — aqua per the accent rule (coral is reserved for danger/SOS);
+      // jumping to now is a primary navigation action. Dark ink on the aqua
+      // fill keeps AA contrast (text.onLightAccent).
+      style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + bottomInset }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={COPY.jumpToNow.a11y}
+    >
+      <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
+      <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
+    </AppPressable>
+  );
+}
 
 /**
  * Touch-adapted timeline: a horizontally-paged carousel of stage columns, each
- * a vertical 15-min slotted timeline (mirroring the web grid's information per
- * stage). A coral NOW line tracks the current minute; the floating NOW button
- * scrolls the centered stage's timeline to it.
+ * a 15-min slotted timeline (mirroring the web grid's information per stage) at
+ * its natural height, scrolled by the page around it. A coral NOW line tracks
+ * the current minute. TimelineStageStrip sits above it and TimelineNowButton
+ * floats over it; useTimelineScroll ties the three to the page.
  */
 export default function TimelineView({
   visibleStages,
   timedSets,
   timeBounds,
-  selectedDay,
   b2bSeparator,
   getMyPick,
   getStageColor,
@@ -391,19 +581,17 @@ export default function TimelineView({
   days,
   allSets,
   picks,
+  nowIndicator,
+  activePage,
+  setActivePage,
+  carouselRef,
+  onRowsHeight,
 }: TimelineViewProps) {
   const t = useTokens();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const festivalTimeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
-  const { nowIndicator, scrollRef, scrollToNow } = useNowIndicator(
-    timeBounds,
-    selectedDay,
-    ROW_HEIGHT,
-    days?.[selectedDay]?.date,
-    festivalTimeZone,
-  );
-  const reduceMotion = useReduceMotion();
+  const readOnly = useFestivalReadOnly();
   const { count, marks, picked } = useDayClashes();
   const { getOtherPicks } = usePicks();
   const { holdToPick, setPick } = useQuickPick();
@@ -414,7 +602,7 @@ export default function TimelineView({
   }, [timedSets, getOtherPicks]);
 
   // --- Live mode ----------------------------------------------------------
-  // The shared clock drives the "up next" countdown + the auto-scroll, on the same tick as the NOW line.
+  // The shared clock drives the "up next" countdown, on the same tick as the NOW line.
   // Offline-native: only cached sets + the local clock, never the network.
   const nowMs = useNow();
 
@@ -437,111 +625,35 @@ export default function TimelineView({
     return { eta, name: artistDisplayName(nextPick.set, b2bSeparator) };
   }, [nextPick, nowMs, b2bSeparator]);
 
-  // Never pull a reading user back: once they drag, auto-scroll stays off for the
-  // life of this component, and it only fires when the NOW line is off-screen.
-  const userScrolledRef = useRef(false);
-  const handleUserScroll = useCallback(() => {
-    userScrolledRef.current = true;
-  }, []);
-  // Per column: mounted neighbours report too, so read the centered page's entry.
-  const viewportByPage = useRef(new Map<number, { y: number; h: number }>());
-  const handleViewport = useCallback((index: number, y: number, h: number) => {
-    viewportByPage.current.set(index, { y, h });
-  }, []);
-
-  // Auto-scroll to now on each tick, unless the user has scrolled or NOW is visible.
-  useEffect(() => {
-    if (nowIndicator === null || userScrolledRef.current) return;
-    const id = requestAnimationFrame(() => {
-      if (userScrolledRef.current || !timeBounds) return;
-      const nowY = (nowIndicator / 100) * timeBounds.totalSlots * ROW_HEIGHT;
-      const { y, h } = viewportByPage.current.get(activePageRef.current) ?? { y: 0, h: 0 };
-      if (h > 0 && nowY >= y && nowY <= y + h) return;
-      scrollToNow();
-    });
-    return () => cancelAnimationFrame(id);
-  }, [nowMs, nowIndicator, scrollToNow, timeBounds]);
-
   // Single column per page on phones, with a touch of peek so swipe is discoverable.
   // A tablet shows two or three stage columns, like the Full grid screen does.
   const columnWidth = useMemo(() => {
-    if (width < 600) return Math.min(width - 24, 360);
+    if (width < MULTI_COLUMN_W) return Math.min(width - 24, 360);
     const perPage = width >= 900 ? 3 : 2;
     return Math.floor((width - 2 * t.spacing[3] - 8 * (perPage - 1)) / perPage);
   }, [width, t.spacing]);
   const pageStride = columnWidth + 8;
 
-  // Which stage page is centered, for the position indicator + dot jumps. The
-  // carousel reports scroll; we round to the nearest snapped page.
-  const carouselRef = useRef<FlatList<Stage>>(null);
-  const [activePage, setActivePage] = useState(0);
+  // A carousel that mounts (a new day, or a search that found sets again) starts at its first stage.
+  // Before paint, so the strip never shows the stage of the last day.
+  useLayoutEffect(() => {
+    setActivePage(0);
+  }, [setActivePage]);
+  // Which stage page is centered, for the strip. The carousel reports scroll; we
+  // round to the nearest snapped page.
   const handleCarouselScroll = useCallback(
     (e: { nativeEvent: { contentOffset: { x: number } } }) => {
       const page = Math.round(e.nativeEvent.contentOffset.x / pageStride);
       setActivePage((prev) => (prev === page ? prev : page));
     },
-    [pageStride],
+    [pageStride, setActivePage],
   );
-  const jumpToStage = useCallback(
-    (index: number) => {
-      carouselRef.current?.scrollToOffset({ offset: index * pageStride, animated: !reduceMotion });
-      setActivePage(index);
-    },
-    [pageStride, reduceMotion],
-  );
-
-  // --- Active-page scroll target ------------------------------------------
-  // The Now FAB + the auto-scroll tick drive ONE shared scrollRef (from
-  // useNowIndicator). Keep it pointed at whichever stage column is currently
-  // centered — NOT a fixed column 0. After the first swipe column 0 is
-  // off-screen, so the old fixed binding left both the FAB and the tick dead
-  // while the coral NOW line still rendered on the visible column. Each column
-  // registers its vertical ScrollView here; we re-aim scrollRef on page change
-  // and again whenever the active column (re)mounts under FlatList windowing.
-  const columnRefs = useRef<Map<number, ScrollViewInstance | null>>(new Map());
-  const activePageRef = useRef(activePage);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/immutability -- ref mirrors the page for scroll callbacks
-    activePageRef.current = activePage;
-    scrollRef.current = columnRefs.current.get(activePage) ?? null;
-  }, [activePage, scrollRef]);
   // A stage filter can shrink the carousel below the active page; the FlatList
-  // clamps its offset without a guaranteed onScroll, so clamp the page here and
-  // the effect above re-aims scrollRef at the column that is now registered.
+  // clamps its offset without a guaranteed onScroll, so clamp the page here.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clamps the page when a stage filter shrinks the carousel
     if (activePage >= visibleStages.length) setActivePage(Math.max(0, visibleStages.length - 1));
-  }, [visibleStages.length, activePage]);
-  const registerColumnRef = useCallback(
-    (index: number, node: ScrollViewInstance | null) => {
-      if (node) columnRefs.current.set(index, node);
-      else columnRefs.current.delete(index);
-      if (index === activePageRef.current) scrollRef.current = node;
-    },
-    [scrollRef],
-  );
+  }, [visibleStages.length, activePage, setActivePage]);
 
-  // Stage ids with a set on stage RIGHT NOW (for the live dot in the indicator).
-  // Derived from the existing now-line position (nowIndicator %) mapped back to
-  // an absolute minute, so it agrees exactly with the coral NOW line per column.
-  const liveStageIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (nowIndicator === null || !timeBounds) return ids;
-    const nowMin = timeBounds.minMin + (nowIndicator / 100) * (timeBounds.maxMin - timeBounds.minMin);
-    for (const s of timedSets) {
-      const { start, end } = setMinuteRange(s)!;
-      if (start <= nowMin && nowMin < end) ids.add(s.stageId);
-    }
-    return ids;
-  }, [nowIndicator, timeBounds, timedSets]);
-
-  // The carousel windows its columns (only the centered one and its neighbours
-  // mount). Remember each column's vertical offset so a re-mounted column
-  // reopens where the user left it, as it did when every column stayed mounted.
-  const scrollYByStage = useRef(new Map<string, number>());
-  const rememberScrollY = useCallback((stageId: string, y: number) => {
-    scrollYByStage.current.set(stageId, y);
-  }, []);
   const getItemLayout = useCallback(
     (_: ArrayLike<Stage> | null | undefined, index: number) => ({
       length: columnWidth,
@@ -562,7 +674,7 @@ export default function TimelineView({
   }, [timedSets]);
 
   const renderStage = useCallback<ListRenderItem<Stage>>(
-    ({ item, index }) => (
+    ({ item }) => (
       <StageColumn
         stage={item}
         sets={setsByStage.get(item.id) || []}
@@ -577,15 +689,6 @@ export default function TimelineView({
         getMyPick={getMyPick}
         onSetPress={onSetPress}
         columnWidth={columnWidth}
-        // Every column registers its ScrollView; the shared now-scroll target is
-        // kept pointed at the centered page (see registerColumnRef) so the Now
-        // FAB + 60s auto-scroll always drive the visible stage. Any column's drag
-        // arms the "user is scrolling" guard so the tick won't fight it.
-        registerScrollRef={(node) => registerColumnRef(index, node)}
-        onUserScroll={handleUserScroll}
-        onViewport={(y, h) => handleViewport(index, y, h)}
-        initialScrollY={scrollYByStage.current.get(item.id) ?? 0}
-        onScrollSettled={(y) => rememberScrollY(item.id, y)}
       />
     ),
     [
@@ -601,10 +704,6 @@ export default function TimelineView({
       getMyPick,
       onSetPress,
       columnWidth,
-      registerColumnRef,
-      handleUserScroll,
-      handleViewport,
-      rememberScrollY,
       t.colors.text.muted,
     ],
   );
@@ -614,18 +713,7 @@ export default function TimelineView({
   if (!timeBounds) return null;
 
   return (
-    <View style={styles.root}>
-      {/* The how-to line teaches a first-timer; once a set is picked on this day it is chrome
-          that only pushes the timeline down. */}
-      {picked === 0 ? (
-        <View style={styles.hintRow}>
-          <Ionicons name="swap-horizontal" size={t.iconSize.xs} color={t.colors.text.muted} />
-          <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {visibleStages.length > 1 ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
-          </Text>
-        </View>
-      ) : null}
-
+    <>
       {/* The clash chip and the up-next line share one row; the up-next text wraps beside the chip. */}
       <View style={styles.statusRow}>
         <ClashChip count={count} picked={picked} />
@@ -645,6 +733,21 @@ export default function TimelineView({
         ) : null}
       </View>
 
+      {/* The how-to line teaches a first-timer; once a set is picked on this day it is chrome
+          that only pushes the timeline down. An archived festival takes no picks. */}
+      {readOnly ? null : (
+        <>
+          {picked === 0 ? (
+            <View style={styles.hintRow}>
+              <Ionicons name="swap-horizontal" size={t.iconSize.xs} color={t.colors.text.muted} />
+              <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {visibleStages.length > 1 ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
+              </Text>
+            </View>
+          ) : null}
+        </>
+      )}
+
       <FlatList
         ref={carouselRef}
         data={visibleStages}
@@ -662,81 +765,15 @@ export default function TimelineView({
         decelerationRate="fast"
         onScroll={handleCarouselScroll}
         scrollEventThrottle={32}
-        // flex:1 binds the carousel (and thus each stage column's flex:1 height)
-        // to the parent's available height. Without it the list sizes to its
-        // tall content and overflows the frame, which both breaks the per-column
-        // vertical scroll and lets content paint over the tab bar.
-        style={styles.carouselList}
+        // No height and no flex: the page scrolls, so the carousel is as tall as its columns.
         contentContainerStyle={styles.carousel}
+        onLayout={(e) => onRowsHeight(e.nativeEvent.layout.y)}
       />
-
-      {/* Stage position indicator. With ≤8 stages each gets a tappable dot
-          (filled aqua = current page, coral = a set is live on that stage,
-          tap to jump); beyond that a compact "i / N" label avoids a dot row
-          that would itself need to scroll. */}
-      {visibleStages.length > 1 ? (
-        visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[4] * 2 ? (
-          <>
-          <Text style={styles.dotsHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {COPY.grid.stagesLabel}
-          </Text>
-          <View style={styles.dotsRow} accessibilityRole="tablist">
-            {visibleStages.map((st, i) => {
-              const active = i === activePage;
-              const live = liveStageIds.has(st.id);
-              return (
-                <AppPressable
-                  key={st.id}
-                  onPress={() => jumpToStage(i)}
-                  style={styles.dotTarget}
-                  accessibilityRole={TAB_ROLE}
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`${st.name}${live ? `, ${COPY.schedule.liveNow}` : ''}`}
-                >
-                  <View
-                    style={[
-                      styles.dot,
-                      active && styles.dotActive,
-                      live && { backgroundColor: t.colors.live.fill },
-                    ]}
-                  />
-                </AppPressable>
-              );
-            })}
-          </View>
-          </>
-        ) : (
-          <View style={styles.dotsRow} accessible accessibilityRole="text" accessibilityLabel={COPY.scheduleLabels.stagePosition(activePage + 1, visibleStages.length)}>
-            <Text style={styles.pageLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {activePage + 1} / {visibleStages.length}
-            </Text>
-          </View>
-        )
-      ) : null}
-
-      {nowIndicator !== null ? (
-        <AppPressable
-          // DC19 — aqua per the accent rule (coral is reserved for danger/SOS);
-          // jumping to now is a primary navigation action. Dark ink on the aqua
-          // fill keeps AA contrast (text.onLightAccent).
-          style={[styles.fab, { backgroundColor: t.colors.accent.aqua }, visibleStages.length > 1 && { bottom: DOT_TARGET_H + t.spacing[1] * 2 + t.spacing[2] }]}
-          onPress={scrollToNow}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel={COPY.jumpToNow.a11y}
-        >
-          <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
-          <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
-        </AppPressable>
-      ) : null}
-    </View>
+    </>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  root: {
-    flex: 1,
-  },
   hintRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -769,20 +806,34 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.text.primary,
   },
-  carouselList: {
-    flex: 1,
+  // Wraps the dots to a second line when they leave no room for the stage name.
+  strip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    columnGap: t.spacing[2],
+    minHeight: DOT_TARGET_H,
+    paddingHorizontal: t.spacing[3],
+    borderBottomWidth: 3,
+    backgroundColor: t.colors.bg.sticky,
+  },
+  stripStage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 96,
+    minHeight: t.spacing[8],
   },
   dotsHeading: {
     ...typeStyle('caption', 600),
     color: t.colors.text.secondary,
-    textAlign: 'center',
-    paddingTop: t.spacing[1],
   },
   dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: t.spacing[1],
   },
   // 44pt tap target (WCAG 2.5.8) around the small visual dot.
   dotTarget: {
@@ -814,7 +865,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   stageColumn: {
-    flex: 1,
     borderWidth: 1,
     borderColor: t.colors.border.default,
     borderRadius: t.radii.default,
@@ -847,9 +897,6 @@ const useStyles = makeStyles((t) => ({
   stageHeaderText: {
     ...typeStyle('label'),
     flexShrink: 1,
-  },
-  columnScroll: {
-    flex: 1,
   },
   gridLine: {
     position: 'absolute',
@@ -936,7 +983,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[3],
-    paddingBottom: t.spacing[2],
+    paddingVertical: t.spacing[2],
   },
   nowLine: {
     position: 'absolute',
@@ -957,7 +1004,6 @@ const useStyles = makeStyles((t) => ({
   fab: {
     position: 'absolute',
     right: t.spacing[4],
-    bottom: t.spacing[5],
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],

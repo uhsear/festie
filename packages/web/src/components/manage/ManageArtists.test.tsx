@@ -168,6 +168,15 @@ describe('ManageArtists', () => {
     await waitFor(() => expect(screen.queryByLabelText('Add a link')).not.toBeInTheDocument());
   });
 
+  it('sends nothing when Cancel is pressed on a changed edit', async () => {
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('Discard changes?')).toBeInTheDocument();
+    expect(mockPatch).not.toHaveBeenCalled();
+  });
+
   it('keeps the draft on the fresh row after a stale-update conflict that carries the current artist', async () => {
     mockPatch.mockRejectedValue(new ApiClientError('conflict', 409, 'ARTIST_CHANGED', null, false, { artist: { ...artist, updatedAt: '2026-12-05T00:00:00.000Z' } }));
     render(org());

@@ -188,6 +188,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `useSetStatus (mobile hook)` | `packages/mobile/hooks/useSetStatus.ts:14` | Feeds getSetStatus with the store days, festival zone and shared clock. Returns live, soon, upcoming or past for a set. | `packages/mobile/components/SetCardMobile.tsx:299` |
 | `useSetStatus / getStageName` | `packages/web/src/hooks/useSetStatus.ts, packages/shared/src/hooks/useFestival.ts:67` | Live/upcoming/past set state; stage name lookup (returns undefined when unknown). | `packages/web/src/components/features/SetCard.tsx:8` |
 | `festivalStatus / isFestivalOver / festivalPhase / hasSetStarted` | `packages/shared/src/utils/festivalTime.ts:92` | Festival-level upcoming/ongoing/past state and whether a given set has started. | `packages/web/src/components/layout/SubHeader.tsx:154` |
+| `archivedMark / archivedCountLine` | `packages/shared/src/utils/caught.ts` | Read-only mark text for a caught row and the count line on an archived festival. A missed mark wins over a rating; a rated set without a mark counts as seen. | `packages/mobile/app/caught.tsx` |
 | `useNow` | `packages/mobile/hooks/useNow.ts` | One shared interval clock that snaps to real time on app foreground. Use it instead of per-component setInterval. | `packages/mobile/hooks/useSetStatus.ts:15` |
 | `selectNowNext` | `packages/shared/src/utils/dayOf.ts:133` | Current and upcoming picked sets plus the festival phase. Pass `picks ?? {}` for a signed-in viewer, because no picks means the whole lineup. | `packages/mobile/components/NowNextStrip.tsx:51` |
 | `useWrapUpBalance / refreshDayOf` | `packages/shared/src/hooks/useDayOf.ts:148` | The crew wrap-up balance with its load state, and the pull-to-refresh of the Now & Next page. | `packages/web/src/routes/festival-mode.tsx:82` |
@@ -223,6 +224,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `formatCents / formatAmount / formatBalance` | `packages/shared/src/utils/money.ts:59` | Currency strings for cents, plain amounts and signed balances with a 0.01 settled threshold. | `packages/web/src/components/crew/ExpensesTab.tsx:15` |
 | `evenShares / sharesByDays / sharesError` | `packages/shared/src/utils/expenseSplit.ts:14` | Even split with leftover cents to first ids; split by days attended; validation of typed shares. | `packages/shared/src/utils/expenseSplitDraft.ts:52` |
 | `splitDraft / startUneven / splitByDays / checkSplit` | `packages/shared/src/utils/expenseSplitDraft.ts` | State of the "Split between" form block: new or stored split, uneven, by days, even again, and the share error. | `packages/web/src/components/crew/ExpenseForm.tsx` |
+| `useKeptState` | `packages/shared/src/hooks/useKeptState.ts` | useState kept per key after an unmount, for a form that a late failure or save must still reach. | `packages/mobile/components/CrewExpenses.tsx` |
 | `owedShares (backend ledger)` | `lib/db/stores/expenses.ts:130` | What each current member owes for one expense; pools shares of members who left. | `lib/db/stores/expenses.ts:349` |
 | `expenseShareCents` | `packages/shared/src/utils/expenseSplit.ts:73` | Client copy of owedShares for one user; null if not in the split or planned. | `packages/shared/src/utils/expenseSplit.ts:114` |
 | `simplifyDebts` | `lib/db/stores/expenses.ts:41` | Turns per-member cent balances into the minimum settle-up transfers. | `routes/expenses.ts:348` |
@@ -332,11 +334,12 @@ Import the shared file by relative path when its own imports are type-only or re
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `ScreenHeader` | `packages/mobile/components/ScreenHeader.tsx` | Standard title, subtitle and icon header. It always adds the full top safe-area inset. | `packages/mobile/app/(tabs)/account.tsx:405` |
+| `ScreenHeader` | `packages/mobile/components/ScreenHeader.tsx` | Standard title and subtitle header. It always adds the full top safe-area inset. | `packages/mobile/app/(tabs)/account.tsx:405` |
 | `EmptyState` | `packages/mobile/components/EmptyState.tsx` | Centred icon, shared illustration or `ghostRow`, title, message and up to two Button actions. Set the insets prop when the screen has no native header. | `packages/mobile/app/(tabs)/crew.tsx:662` |
 | `Skeleton / LoadingState` | `packages/mobile/components/Skeleton.tsx` | Placeholder blocks and a standard loading view for first load. | `packages/mobile/app/(tabs)/crew.tsx:698` |
 | `ErrorBoundary` | `packages/mobile/components/ErrorBoundary.tsx` | Render-error fallback wrapper for screens and routes. Copy comes from `describeError` in `@festie/shared/utils` (also used by the web `RouteErrorBoundary`); do not write a second error-copy table. | `packages/mobile/app/_layout.tsx:614` |
 | `useListBottomInset` | `packages/mobile/hooks/useListBottomInset.ts` | Bottom padding that clears the tab bar and safe area, for list contentContainerStyle. | `packages/mobile/app/set/[setId].tsx:154` |
+| `useTabBarInset` | `packages/mobile/hooks/useListBottomInset.ts` | Space the tab bar takes at the bottom of a tab screen (iOS inset, 0 on Android) | `packages/mobile/app/(tabs)/index.tsx` |
 | `SectionLabel` | `packages/mobile/components/SectionLabel.tsx` | The one uppercase, caps-tracked group title. The tone prop is secondary or muted. | `packages/mobile/app/(tabs)/account.tsx:433` |
 | `SetCardMobile / LiveBadge` | `packages/mobile/components/SetCardMobile.tsx` | Set row card with priority, status badge and quick-pick gesture. | `packages/mobile/app/(tabs)/picks.tsx:489` |
 | `returnTo / pendingInvite / pushRoutes` | `packages/mobile/lib/returnTo.ts` | In-memory return path through sign-in, built on the shared safeReturnPath. Push tap routing is in pushRoutes.ts, pending invite state in pendingInvite.ts. | `packages/mobile/app/(auth)/complete-signup.tsx:177` |

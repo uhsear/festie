@@ -6,7 +6,6 @@ import {
   RefreshControl,
   BackHandler,
   AppState,
-  Platform,
   useWindowDimensions,
   type ListRenderItem,
   type ScrollViewInstance,
@@ -15,7 +14,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useFestivalDataStore,
   useFestivalStore,
@@ -27,7 +25,17 @@ import {
 } from '@festie/shared/stores';
 import AppPressable from '../../components/AppPressable';
 import { useOfflineMapStatus } from '../../hooks/useOfflineDownload';
-import { usePicks, useCanPick, useFestival, usePickClear, useInterestClear, useFestivalReady, useViewAs } from '@festie/shared/hooks';
+import {
+  usePicks,
+  useCanPick,
+  useFestival,
+  usePickClear,
+  useInterestClear,
+  useFestivalReady,
+  useViewAs,
+  useCurrentFestivalCrew,
+  useFestivalReadOnly,
+} from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY } from '@festie/shared/constants';
 import {
   artistDisplayName,
@@ -38,6 +46,7 @@ import {
   splitCardsByNow,
   getHomeActions,
   festivalTimeLabel,
+  formatDayChip,
   resolveFestivalTimeZone,
   searchOtherDays,
   searchEmptyCopy,
@@ -47,6 +56,7 @@ import {
   groupScheduleSets,
   defaultScheduleView,
   hasAnyPickOrMark,
+  hasSetOnStage,
   pickOrMarkCount,
   isStageFilterActive,
   festivalGenres,
@@ -60,7 +70,8 @@ import {
 } from '@festie/shared/utils';
 import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import { useListBottomInset } from '../../hooks/useListBottomInset';
+import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
+import { useScrollTopReveal } from '../../hooks/useScrollTopReveal';
 import { safeStageColor } from '../../lib/stageColor';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -90,7 +101,6 @@ import ScheduleTimelineView from '../../components/schedule/ScheduleTimelineView
 import { EntryRow, SetRow } from '../../components/schedule/CardRows';
 
 const SLOT_MINUTES = 15;
-const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
 
 export default function TimelineScreen() {
   const t = useTokens();
@@ -103,7 +113,6 @@ export default function TimelineScreen() {
   const requestedViewMode: 'cards' | 'timeline' | null =
     requestedView === 'cards' || requestedView === 'timeline' ? requestedView : null;
   const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   // Timeline view: the page scrolls as one, like Cards. These sizes let the
   // timeline fill the whole viewport once the controls scroll away.
   const [timelineViewportH, setTimelineViewportH] = useState(0);
@@ -115,12 +124,12 @@ export default function TimelineScreen() {
   // sidebars, so we widen the gutter and cap the content column — when the
   // window is wider than maxContentWidth the extra space is split evenly,
   // centering the content instead of stretching it edge-to-edge.
-  // NativeTabs floats above screen content on iOS, so shrink the scroll viewport
-  // by its chrome + home-indicator height. Keep the normal 24pt list-end cushion
+  // NativeTabs floats above screen content on iOS, so end the scroll viewport at
+  // the top of the bar. Keep the normal 24pt list-end cushion
   // inside that viewport; padding alone still lets rows paint under the tab bar.
   // Android's Material tab bar already lays the body out above itself.
   const listBottomPad = useListBottomInset({ includeSafeArea: false });
-  const scheduleViewportBottomInset = Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0;
+  const scheduleViewportBottomInset = useTabBarInset();
   const isTablet = width >= 700;
   const maxContentWidth = 760;
   const hPad = useMemo(() => {
@@ -174,7 +183,7 @@ export default function TimelineScreen() {
   const clearInterest = useInterestClear(undoNotifier);
   const lineupNowMs = useNow(60_000);
   const announced = useAnnouncedLineup(lineupNowMs);
-  // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
+  // Acts with no set yet render as the same set card, without stage or time, in a last group.
   const entryCards = useUnscheduledCards(announced);
   const myMarks = useMyInterests();
   const setInterestPriority = useFestivalStore((s) => s.setInterestPriority);
@@ -186,11 +195,10 @@ export default function TimelineScreen() {
   // my-picks filter) so a user can't lose track of a filter that's hiding rows.
   const [showSearch, setShowSearch] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  // Cards view: a scroll-to-top affordance for long lineups. We track whether
-  // the list is scrolled past a threshold and expose a ref to snap it back.
   const listRef = useRef<FlatList<ListRow>>(null);
   const timelineScrollRef = useRef<ScrollViewInstance>(null);
-  const [showScrollTop, setShowScrollTop] = useState(false);
+  // Cards view: a scroll-to-top affordance for long lineups.
+  const { shown: showScrollTop, onScroll: handleCardsScroll, hide: hideScrollTop } = useScrollTopReveal();
   // Sets that ended earlier today fold into one row; collapsed by default.
   const [earlierOpen, setEarlierOpen] = useState(false);
   // useNow ticks, so the "today" dot follows the festival's own day (06:00
@@ -316,7 +324,14 @@ export default function TimelineScreen() {
   const phase = useMemo(() => festivalPhase(currentFestival, days, new Date(nowMs)), [currentFestival, days, nowMs]);
   const pickCount = pickOrMarkCount(myPicks, myMarks);
   const hasCrew = crews.some((c) => !c.festivalId || c.festivalId === currentFestival?.id);
-  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew });
+  // The tabs layout loads the balances of the open crew. A crew of another festival, or an archived
+  // festival, where nothing can be settled, gives null.
+  const festivalCrew = useCurrentFestivalCrew();
+  const readOnly = useFestivalReadOnly();
+  const expenseBalances = useCrewStore((s) => s.expenseBalances);
+  const myBalance =
+    festivalCrew && !readOnly ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? null) : null;
+  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew, myBalance });
 
   // Device notification permission for the Festival ready checklist. Re-read on
   // focus so it updates after the user comes back from system settings.
@@ -343,8 +358,10 @@ export default function TimelineScreen() {
   const picks = myPicks ?? undefined;
   const canFilterMine = hasAnyPickOrMark(picks, myMarks);
   const mineActive = onlyMine && canFilterMine;
-  const stageFilterActive = isStageFilterActive(activeStages, stages.length);
-  const genreFilterActive = activeGenres.length > 0;
+  // Before any set exists a stage or genre filter can match nothing: no chips, and a stored filter counts as off.
+  const canFilterStages = useMemo(() => stages.length > 1 && hasSetOnStage(allSets, stages), [allSets, stages]);
+  const stageFilterActive = canFilterStages && isStageFilterActive(activeStages, stages.length);
+  const genreFilterActive = allSets.length > 0 && activeGenres.length > 0;
   const genreChips = useMemo(() => festivalGenres(allSets), [allSets]);
   // The genre chips come from Spotify, so the filter carries the attribution (Spotify Developer Policy II.4).
   const genreAttribution = useMemo(() => spotifyAttributionFor(allSets.flatMap((set) => set.artists ?? [])), [allSets]);
@@ -370,6 +387,16 @@ export default function TimelineScreen() {
   const restSets = useStableValue(split.rest, reuseItems);
   const filteredSets = useMemo(() => [...earlierSets, ...restSets], [earlierSets, restSets]);
 
+  // The rows of the filter panel in ScheduleControls. With none of them the filter icon would open nothing.
+  const hasFilterPanel =
+    (!!currentProfile && canFilterMine) ||
+    canFilterStages ||
+    (days.length > 1 && phase !== 'post') ||
+    genreChips.length > 0 ||
+    (viewMode === 'cards' && filteredSets.length > 0);
+  // An open panel hides the ready card and the status line, so close one that lost its last row: its icon is gone too.
+  if (showFilters && !hasFilterPanel) setShowFilters(false);
+
   // Search spans every day: matches on days other than the selected one, plus the
   // first other day that has any sets (the empty states' "Show another day").
   const otherDayGroups = useMemo(
@@ -382,6 +409,8 @@ export default function TimelineScreen() {
   );
   const selectedDayInfo = days.find((d) => d.index === selectedDay);
   const selectedDayLabel = selectedDayInfo?.label ?? selectedDayInfo?.date;
+  // The day tabs scroll away, so each Cards group header names the day: 'Fri · 5–6 PM'.
+  const dayPrefix = days.length > 1 && selectedDayInfo ? `${formatDayChip(selectedDayInfo).short} · ` : '';
   const otherDayMatches = (
     <OtherDayMatches
       groups={otherDayGroups}
@@ -427,18 +456,17 @@ export default function TimelineScreen() {
         {
           kind: 'groupHeader' as const,
           key: `group-${g.key}`,
-          label: g.label,
+          label: dayPrefix + g.label,
           stageColor:
             groupBy === 'stage' && g.key ? safeStageColor(getStageColor(g.key), t.colors.text.muted) : undefined,
         },
         ...g.sets.map((set) => ({ kind: 'set' as const, key: set.id, set })),
       ]),
-      ...(entryCards.length > 0
-        ? [
-            { kind: 'groupHeader' as const, key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group },
-            ...entryCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
-          ]
+      // On a names-only list the set-times card above already says this. That card goes once any set has a time.
+      ...(entryCards.length > 0 && (festivalHasTimedSets || filteredSets.length > 0)
+        ? [{ kind: 'groupHeader' as const, key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group }]
         : []),
+      ...entryCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
     ],
     [
       earlierSets.length,
@@ -452,6 +480,8 @@ export default function TimelineScreen() {
       getStageColor,
       t.colors.text.muted,
       entryCards,
+      festivalHasTimedSets,
+      dayPrefix,
     ],
   );
   const rows = useStableValue(nextRows, reuseRows);
@@ -514,25 +544,16 @@ export default function TimelineScreen() {
     clearScheduleFilters();
   }, [haptics, clearScheduleFilters]);
 
-  // Cards scroll tracking: reveal the scroll-to-top FAB once the user is well
-  // past the fold. Guarded so the setState only fires on an actual transition.
-  const handleCardsScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
-    const y = e.nativeEvent.contentOffset.y;
-    setShowScrollTop((prev) => {
-      const next = y > 640;
-      return prev === next ? prev : next;
-    });
-  }, []);
-
   const scrollCardsToTop = useCallback(() => {
     haptics.select();
+    hideScrollTop();
     listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
-    setShowScrollTop(false);
-  }, [haptics, reduceMotion]);
+  }, [haptics, hideScrollTop, reduceMotion]);
 
-  // The search field and filter rows live in the scrolling controls, so bring
-  // them into view when a toggle opens them.
+  // The filter rows and the search results start at the top of the scrolling
+  // page, so bring it into view when a toggle opens them.
   const revealControls = () => {
+    hideScrollTop();
     listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     timelineScrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
   };
@@ -594,7 +615,6 @@ export default function TimelineScreen() {
             set={set}
             name={lineupEntryName(entry, currentFestival?.b2bSeparator)}
             b2bSeparator={currentFestival?.b2bSeparator}
-            stageName={stages.length === 0 ? '' : COPY.tba.stage}
             stageColor={t.colors.text.muted}
             onEntryPick={handleEntryPick}
             onOpenEntry={openEntry}
@@ -866,19 +886,18 @@ export default function TimelineScreen() {
   // Clear-all chip.
   const anyFilterActive = emptyReason !== 'day';
 
-  // Schedule controls (Now & Next, phase actions, search, day + stage filters).
+  // Schedule controls (Now & Next, phase actions, day + stage filters).
   // In Cards view these ride in the FlatList's ListHeaderComponent so the WHOLE
   // page scrolls as one — the cards get full height instead of a small window
   // pinned under a tall fixed chrome stack. In Timeline view they stay fixed
   // above the bounded 2D timeline (which manages its own internal scroll).
-  // Passed as an element (not an inline component) so the search TextInput keeps
-  // focus across keystroke re-renders.
   const controls = (
     <ScheduleControls
       activeGenres={activeGenres}
       activeStages={activeStages}
       anyFilterActive={anyFilterActive}
       canFilterMine={canFilterMine}
+      canFilterStages={canFilterStages}
       clearAllFilters={clearAllFilters}
       currentProfile={currentProfile}
       days={days}
@@ -898,18 +917,16 @@ export default function TimelineScreen() {
       isLoading={isLoading}
       mineActive={mineActive}
       onlyMine={onlyMine}
+      panelOpen={showFilters}
       phase={phase}
       ready={ready}
       resolveStageColor={resolveStageColor}
       searchOpen={searchOpen}
-      searchQuery={searchQuery}
       setActiveGenres={setActiveGenres}
       setActiveStages={setActiveStages}
       setHiddenDays={setHiddenDays}
       setOnlyMine={setOnlyMine}
       setScheduleGroupBy={setScheduleGroupBy}
-      setSearchQuery={setSearchQuery}
-      showSearch={showSearch}
       stageFilterActive={stageFilterActive}
       stages={stages}
       timelessSets={timelessSets}
@@ -921,8 +938,9 @@ export default function TimelineScreen() {
     />
   );
 
-  // The Switch + Now & Next actions live in the header's trailing slot.
-  const headerActions = <ScheduleHeaderActions />;
+  // The Now button lives in the header's trailing slot. Before the festival it opens "Coming up", which
+  // is empty until a set has a time.
+  const headerActions = phase === 'pre' && !festivalHasTimedSets ? null : <ScheduleHeaderActions phase={phase} />;
 
   return (
     // ScreenHeader owns the top safe-area inset (insets.top + spacing[4]) — the
@@ -931,27 +949,30 @@ export default function TimelineScreen() {
     <View style={styles.container} testID="schedule-screen">
       <ScreenHeader
         title={currentFestival.name}
-        icon="calendar-outline"
+        titleLines={2}
         right={headerActions}
         onTitlePress={() => setPickingFestival(true)}
         titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}
       />
       <StaleRow show={refreshFailed} onRetry={handleRefresh} />
-      {/* DC1 — one consolidated control row: LiveDot now-indicator, the
-          view switcher, and the search/filter toggles. The search bar and the
-          stage/phase filters fold inline below (in `controls`) only when their
-          toggle is on or they carry active state, reclaiming vertical space. */}
+      {/* DC1 — one consolidated control row: the view switcher and the
+          search/filter toggles, or the search row while search is open. The
+          filters fold inline below (in `controls`) only when their toggle is on
+          or they carry active state, reclaiming vertical space. */}
       <ScheduleViewSwitcher
         timesNotOut={!festivalHasTimedSets}
         filtersActive={filtersActive}
         filtersOpen={filtersOpen}
+        hasFilterPanel={hasFilterPanel}
         hPad={hPad}
         revealControls={revealControls}
         searchOpen={searchOpen}
+        searchQuery={searchQuery}
         setScheduleView={setScheduleView}
         setSearchQuery={setSearchQuery}
         setShowFilters={setShowFilters}
         setShowSearch={setShowSearch}
+        showSearch={showSearch}
         viewMode={viewMode}
       />
 
@@ -967,6 +988,7 @@ export default function TimelineScreen() {
           genreFilterActive={genreFilterActive}
           hPad={hPad}
           handleCardsScroll={handleCardsScroll}
+          hideScrollTop={hideScrollTop}
           keyExtractor={keyExtractor}
           listBottomPad={listBottomPad}
           listRef={listRef}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { useCrewStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { formatFreshnessLabel, signalGlows, signalIsNotable, signalStateFor } from '@festie/shared/utils';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 
@@ -13,8 +14,6 @@ interface FreshnessChipProps {
    *  - `schedule` → festivalDataStore._festivalCachedAt (schedule surfaces)
    */
   surface: Surface;
-  /** Render nothing while the data is fresh, the phone is online and nothing is queued. */
-  hideWhenFresh?: boolean;
   /** Render nothing unless the data is stale, the phone is offline or a change is queued. */
   onlyWhenNotable?: boolean;
   /** With `onlyWhenNotable`: the festival is archived, so old data is not worth a chip. */
@@ -30,9 +29,11 @@ interface FreshnessChipProps {
  * of truth across web + mobile). The "N ago" value advances from the device
  * clock — even on a cold offline launch — via a 30s tick.
  *
- * Renders nothing until the surface has been cached at least once.
+ * Renders nothing until the surface has been cached at least once. The schedule surface shows the
+ * age only when `signalIsNotable` says so (a read-only festival's lineup cannot go out of date), and
+ * the badge alone when a queued change is the only news.
  */
-export default function FreshnessChip({ surface, hideWhenFresh = false, onlyWhenNotable = false, frozen = false }: FreshnessChipProps) {
+export default function FreshnessChip({ surface, onlyWhenNotable = false, frozen = false }: FreshnessChipProps) {
   const t = useTokens();
   const styles = useStyles();
 
@@ -41,6 +42,7 @@ export default function FreshnessChip({ surface, hideWhenFresh = false, onlyWhen
   const crewCachedAt = useCrewStore((s) => s._cachedAt);
   const festivalCachedAt = useFestivalDataStore((s) => s._festivalCachedAt);
   const cachedAt = surface === 'crew' ? crewCachedAt : festivalCachedAt;
+  const readOnly = useFestivalReadOnly();
 
   // Re-render on a 30s tick so "updated N ago" keeps advancing from the device
   // clock without any network.
@@ -55,42 +57,45 @@ export default function FreshnessChip({ surface, hideWhenFresh = false, onlyWhen
   if (!label || cachedAt == null) return null;
 
   // Colour is never alone (tokens/colors.ts): the age numeral is in the label, and the dot is a
-  // shape: filled with a glow (live), dimmed hollow ring (aging), dashed ring (stale), dotted ring
+  // shape: filled with a glow (live), hollow ring (aging), dashed ring (stale), dotted ring
   // (offline). Stale and offline lose the glow.
   const signal = signalStateFor(cachedAt, offlineMode);
-  // 'live' already means online: offline mode reads as 'offline'.
-  if (hideWhenFresh && signal === 'live' && pendingSync === 0) return null;
   if (onlyWhenNotable && !signalIsNotable(signal, pendingSync, frozen)) return null;
-  const confidenceColor = t.colors.confidence[signal === 'offline' ? 'stale' : signal];
+  // The age of a crew location always matters; the age of a lineup only once it is worth a chip.
+  const showAge = surface === 'crew' || signalIsNotable(signal, 0, readOnly);
+  if (!showAge && pendingSync === 0) return null;
+  // Aging is not a warning, so it never takes the amber of `confidence.aging`: amber means pending or offline.
+  const confidenceColor = signal === 'aging' ? t.colors.text.muted : t.colors.confidence[signal === 'offline' ? 'stale' : signal];
   const dotShape = signalGlows(signal)
     ? { backgroundColor: confidenceColor }
     : {
         borderWidth: 1.5,
         borderColor: confidenceColor,
         borderStyle: signal === 'offline' ? ('dotted' as const) : signal === 'stale' ? ('dashed' as const) : ('solid' as const),
-        opacity: signal === 'aging' ? 0.7 : 1,
       };
 
-  const a11yBase = signal === 'stale' ? `${label}, may be out of date` : label;
-  const a11yLabel =
-    pendingSync > 0 ? `${a11yBase}, ${pendingSync} change${pendingSync === 1 ? '' : 's'} queued` : a11yBase;
+  const a11yAge = signal === 'stale' ? `${label}, may be out of date` : label;
+  const a11yQueued = `${pendingSync} change${pendingSync === 1 ? '' : 's'} queued`;
+  const a11yLabel = [showAge && a11yAge, pendingSync > 0 && a11yQueued].filter(Boolean).join(', ');
 
   return (
     <View style={styles.row} accessible accessibilityRole="text" accessibilityLabel={a11yLabel}>
-      <View style={styles.chip}>
-        <View style={styles.chipBg} pointerEvents="none" />
-        <View style={styles.dotSlot} accessible={false}>
-          {/* The glow: a soft halo behind the dot, live only. A shadow would need elevation on Android. */}
-          {signalGlows(signal) ? <View style={[styles.halo, { backgroundColor: confidenceColor }]} /> : null}
-          <View style={[styles.dot, dotShape]} />
+      {showAge ? (
+        <View style={styles.chip}>
+          <View style={styles.chipBg} pointerEvents="none" />
+          <View style={styles.dotSlot} accessible={false}>
+            {/* The glow: a soft halo behind the dot, live only. A shadow would need elevation on Android. */}
+            {signalGlows(signal) ? <View style={[styles.halo, { backgroundColor: confidenceColor }]} /> : null}
+            <View style={[styles.dot, dotShape]} />
+          </View>
+          <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {/* Trailing NBSP absorbs Fabric's single-line self-under-measure (the
+                bg-sibling already prevents the rounded-pill clip) so "…just now"
+                doesn't drop its last glyph. */}
+            {label + '\u00A0'}
+          </Text>
         </View>
-        <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {/* Trailing NBSP absorbs Fabric's single-line self-under-measure (the
-              bg-sibling already prevents the rounded-pill clip) so "…just now"
-              doesn't drop its last glyph. */}
-          {label + '\u00A0'}
-        </Text>
-      </View>
+      ) : null}
 
       {pendingSync > 0 ? (
         <View style={styles.queuedBadge} accessible={false}>

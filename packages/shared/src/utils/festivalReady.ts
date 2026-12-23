@@ -28,7 +28,7 @@ export function getFestivalReadyChecklist(input: {
   pickCount: number;
   /** Open marks on acts that are in the festival's lineup. They count like picks. */
   interestCount?: number;
-  /** The festival has an announced lineup, so the picks item says "Mark acts or pick sets". */
+  /** The festival has an announced lineup, so the picks item says "Pick your first acts". */
   hasLineup?: boolean;
   hasCrew: boolean;
   remindersOn: boolean;
