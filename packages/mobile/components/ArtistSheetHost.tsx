@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { useSegments } from 'expo-router';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { useFestivalDataStore } from '@festie/shared/stores';
@@ -7,17 +8,22 @@ import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useInterest } from '@festie/shared/hooks/useInterest';
 import { useInterestClear } from '@festie/shared/hooks/usePickClear';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { artistLinkEntries, spotifyAttributionFor } from '@festie/shared/utils';
+import { artistLinkEntries, entryDayIndex, formatDayChip, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
-import type { Artist } from '@festie/shared/types';
+import type { Artist, Priority } from '@festie/shared/types';
 import { ARCHIVE_COPY, COPY, genreChipLabel } from '@festie/shared/constants';
-import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useHaptics } from '../hooks/useHaptics';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { priorityColor } from '../lib/priorityColor';
+import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
 import AppPressable from './AppPressable';
 import ArtistLinkPill from './ArtistLinkPill';
 import Avatar from './Avatar';
+import PressableScale from './PressableScale';
 import SheetShell from './SheetShell';
 import SpotifyAttribution from './SpotifyAttribution';
 import { PickControl } from './SetCardMobile';
+import { PICK_FONT_SCALE, useStyles as useSetSheetStyles } from './set-detail/styles';
 import { undoNotifier } from '../lib/undoNotifier';
 
 /** The filled or empty "Interested" toggle on one act. A guest's mark stays on the device. */
@@ -44,23 +50,61 @@ export function InterestToggle({ entryId, name }: { entryId: string; name: strin
 }
 
 /**
- * Must, Want or Maybe on an act with no set yet: the same control and the same mark as its card, so the
- * sheet never turns a Must into Want or drops it. Clearing offers Undo, as on the card.
+ * Must, Want or Maybe on an act with no set yet: the same mark as its card, so the sheet never turns a
+ * Must into Want or drops it. All three show at once, as under "Your pick" on the set sheet. Clearing
+ * offers Undo, as on the card.
  */
 function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
+  const t = useTokens();
+  const styles = useStyles();
+  const pickStyles = useSetSheetStyles();
+  const haptics = useHaptics();
+  const readOnly = useFestivalReadOnly();
   const { priority, setPriority } = useInterest(entryId);
   const clearInterest = useInterestClear(undoNotifier);
+  const pick = (next: Priority | null) => {
+    haptics.select();
+    if (next === null) clearInterest(entryId, name);
+    // setInterestPriority rolls the mark back and sets the store error when the write fails.
+    else setPriority(next).catch(() => {});
+  };
+  if (readOnly) {
+    return priority ? (
+      <View style={styles.lockedPick}>
+        <PickControl artistName={name} myPick={priority} pending={null} onPick={pick} />
+      </View>
+    ) : null;
+  }
   return (
-    <PickControl
-      artistName={name}
-      myPick={priority}
-      pending={null}
-      onPick={(next) => {
-        if (next === null) clearInterest(entryId, name);
-        // setInterestPriority rolls the mark back and sets the store error when the write fails.
-        else setPriority(next).catch(() => {});
-      }}
-    />
+    <View style={pickStyles.priorityRow}>
+      {PRIORITY_BUTTONS.map((option) => {
+        const active = priority === option.value;
+        const accent = priorityColor(t, option.value);
+        // Filled coral is reserved for SOS, so an active must is an outline.
+        const outline = option.value === 'must';
+        const activeInk = outline ? t.colors.text.primary : t.colors.text.onLightAccent;
+        return (
+          <PressableScale
+            key={option.value}
+            style={[pickStyles.priorityButton, active && { borderColor: accent }, active && !outline && { backgroundColor: accent }]}
+            onPress={() => pick(active ? null : option.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={`${option.label}, ${name}`}
+          >
+            <Ionicons name={option.icon} size={t.iconSize.sm} color={active ? (outline ? accent : activeInk) : t.colors.text.muted} />
+            <Text
+              style={[pickStyles.priorityText, active && { color: activeInk }]}
+              maxFontSizeMultiplier={PICK_FONT_SCALE}
+              numberOfLines={1}
+              textBreakStrategy="simple"
+            >
+              {option.short + '\u00A0'}
+            </Text>
+          </PressableScale>
+        );
+      })}
+    </View>
   );
 }
 
@@ -104,8 +148,8 @@ function ArtistDetails({ artist }: { artist: Artist }) {
 }
 
 /**
- * The one artist sheet: each artist's photo, genres and links, plus the pick row for an announced
- * act. A lone artist billed under their own name shows it once, in the title row. Every artist name in the
+ * The one artist sheet: each artist's photo, genres and links, plus the day and the pick row for an
+ * announced act. A lone artist billed under their own name shows it once, in the title row. Every artist name in the
  * app opens it through useArtistSheetStore. The root layout mounts it for ordinary screens. The set screen
  * is a native form sheet, and iOS cannot present a second modal from the root while that sheet is up, so
  * the set screen mounts its own copy with `inSetSheet`. Only the copy that matches the focused route shows.
@@ -116,14 +160,25 @@ export default function ArtistSheetHost({ inSetSheet = false }: { inSetSheet?: b
   const isOpen = useArtistSheetStore((s) => s.isOpen);
   const close = useArtistSheetStore((s) => s.close);
   const sets = useFestivalDataStore((s) => s.sets);
+  const days = useFestivalDataStore((s) => s.days);
+  const lineup = useFestivalDataStore((s) => s.currentFestival?.lineup);
   const onSetRoute = useSegments()[0] === 'set';
   const shown = useMemo(() => (target ? enrichArtistTarget(target, sets) : null), [target, sets]);
   // A billed name such as "X (Live)" differs from its one artist's name, so both show.
   const solo = shown && shown.artists.length === 1 && shown.artists[0]!.name === shown.title ? shown.artists[0]! : null;
+  const entry = shown?.entryId ? lineup?.find((e) => e.id === shown.entryId) : undefined;
+  const day = entry ? days[entryDayIndex(entry, days)] : undefined;
   const title = shown ? (
-    <Text style={[styles.title, solo && styles.titleBesideAvatar]} testID="artist-sheet-title" accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-      {shown.title}
-    </Text>
+    <View style={solo && styles.titleBesideAvatar}>
+      <Text style={styles.title} testID="artist-sheet-title" accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {shown.title}
+      </Text>
+      {entry ? (
+        <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {day ? `${formatDayChip(day).label} · ${COPY.tba.time}` : COPY.tba.group}
+        </Text>
+      ) : null}
+    </View>
   ) : null;
   return (
     <SheetShell visible={isOpen && shown !== null && onSetRoute === inSetSheet} onClose={close} backdropLabel="Close" maxHeight="85%">
@@ -137,6 +192,7 @@ export default function ArtistSheetHost({ inSetSheet = false }: { inSetSheet?: b
           ) : (
             title
           )}
+          {shown.entryId ? <InterestPickRow entryId={shown.entryId} name={shown.title} /> : null}
           <ScrollView style={styles.sheetList} contentContainerStyle={styles.sheetListContent}>
             {shown.artists.map((artist, i) => {
               const key = artist.id ?? `${artist.name}-${i}`;
@@ -160,11 +216,6 @@ export default function ArtistSheetHost({ inSetSheet = false }: { inSetSheet?: b
               );
             })}
           </ScrollView>
-          {shown.entryId ? (
-            <View style={styles.sheetFooter}>
-              <InterestPickRow entryId={shown.entryId} name={shown.title} />
-            </View>
-          ) : null}
         </>
       ) : null}
     </SheetShell>
@@ -190,7 +241,7 @@ const useStyles = makeStyles((t) => ({
   interestTextOn: { color: t.colors.text.onLightAccent },
   sheetList: { flexGrow: 0 },
   sheetListContent: { gap: t.spacing[4] },
-  sheetFooter: { alignItems: 'flex-start' },
+  lockedPick: { alignItems: 'flex-start' },
   artist: { flexDirection: 'row', gap: t.spacing[3], alignItems: 'flex-start' },
   artistBody: { flex: 1, gap: t.spacing[1] },
   artistName: { ...typeStyle('body', 600), color: t.colors.text.primary },

@@ -27,7 +27,9 @@ describe('set sheet design sweep round 2', () => {
     expect(src.indexOf('{ended ? ratingBlock : null}')).toBeLessThan(src.indexOf('Priority picker'));
     expect(src.indexOf('<ClashPrompt')).toBeGreaterThan(src.indexOf('Priority picker'));
     // The time leads the actions (R4-28), so the clash card never names a time before the sheet does.
-    expect(src.indexOf('<Text style={styles.time}>')).toBeLessThan(src.indexOf('Priority picker'));
+    const time = src.indexOf('<Text style={[styles.time, nameScrolledOff && styles.timeCovered]}');
+    expect(time).toBeGreaterThan(-1);
+    expect(time).toBeLessThan(src.indexOf('Priority picker'));
   });
 
   it('renders the live badge beside the stage pill', () => {
