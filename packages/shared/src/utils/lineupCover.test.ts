@@ -62,6 +62,16 @@ describe('coverLineup fast path and key reuse', () => {
     expect(cover.e1!.state).toBe('announced');
     expect(cover.e2!.setIds).toEqual(['s1']);
   });
+
+  it('keys one entry object once, and keys a replaced entry again', () => {
+    const days = [{ sets: [{ id: 's1', artist: 'Kai' }] }];
+    let reads = 0;
+    const before = Object.defineProperty(entry('e1'), 'artists', { get: () => (reads++, [{ name: 'Kai' }]) });
+    expect(coverLineup([before], days, 'b2b').e1!.setIds).toEqual(['s1']);
+    expect(coverLineup([before], [], 'b2b').e1!.setIds).toEqual([]);
+    expect(reads).toBe(1);
+    expect(coverLineup([entry('e1', 'Mira')], days, 'b2b').e1!.state).toBe('announced');
+  });
 });
 
 describe('entryDayIndex', () => {

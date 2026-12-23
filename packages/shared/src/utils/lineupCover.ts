@@ -91,6 +91,16 @@ function setKey(set: CoverSet, separator: string): string {
   return key;
 }
 
+// The same holds for the entries coverLineup gets. The cache is not in lineupEntryKey, because the server
+// also calls that on request bodies before cleaning them.
+const entryKeyCache = new WeakMap<LineupEntry, string>();
+
+function entryKey(entry: LineupEntry): string {
+  let key = entryKeyCache.get(entry);
+  if (key === undefined) entryKeyCache.set(entry, (key = lineupEntryKey(entry)));
+  return key;
+}
+
 /**
  * Which sets cover each entry, keyed by entry id. A set covers an entry when both name-key sets are
  * equal (not a subset), or when its id is in the entry's linkedSetIds. A cancelled entry is never
@@ -114,7 +124,7 @@ export function coverLineup(
   }
   const cover: Record<string, LineupCover> = {};
   for (const entry of lineup) {
-    const ids = new Set<string>(setsByKey.get(lineupEntryKey(entry)) ?? []);
+    const ids = new Set<string>(setsByKey.get(entryKey(entry)) ?? []);
     for (const id of entry.linkedSetIds ?? []) if (existingIds.has(id)) ids.add(id);
     const setIds = [...ids];
     const state: LineupState =
