@@ -156,14 +156,17 @@ describe('the saved map after the festival', () => {
     const src = read('components/OfflineReadinessCard.tsx');
     expect(src).toContain('if (summary.hidden) return signedOut ? deleteMapButton : null;');
     expect(src).toContain('hasMap && mapReady ? (');
-    expect(src).toMatch(/label="Delete downloaded map"[^/]*onPress=\{removeMap\}/);
+    expect(src).toMatch(/label="Delete downloaded map"[^/]*icon="trash-outline"[^/]*onPress=\{removeMap\}/);
   });
 
   it('gives a signed-in person the delete row in More, only while a map is saved', () => {
     const src = read('components/AccountDataSection.tsx');
     expect(src).toContain('useOfflineDownload(festivalId)');
     expect(src).toContain('if (!hasMap || !mapReady) return null;');
-    expect(src).toContain('onPress={removeMap}');
+    // One stray tap must not delete a map that cannot be downloaded again without a signal.
+    expect(src).toContain('onPress={confirmDelete}');
+    expect(src).toMatch(/style: 'destructive', onPress: removeMap/);
+    expect(src).not.toContain('onPress={removeMap}');
     expect(src).toContain('Delete downloaded map');
   });
 });

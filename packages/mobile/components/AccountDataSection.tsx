@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { View, Text, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
 import { exportErrorMessage } from '@festie/shared/services';
@@ -87,8 +87,14 @@ function DeleteMapRow({ festivalId, festivalName }: { festivalId: string; festiv
   const styles = useStyles();
   const { hasMap, mapReady, removeMap } = useOfflineDownload(festivalId);
   if (!hasMap || !mapReady) return null;
+  // At a venue with no signal the map cannot be downloaded again, so one stray tap must not delete it.
+  const confirmDelete = () =>
+    Alert.alert('Delete downloaded map?', 'The map will not work offline until you download it again.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: removeMap },
+    ], { cancelable: true });
   return (
-    <AppPressable style={[styles.row, styles.rowDivider]} onPress={removeMap} activeOpacity={0.7} accessibilityRole="button">
+    <AppPressable style={[styles.row, styles.rowDivider]} onPress={confirmDelete} activeOpacity={0.7} accessibilityRole="button">
       <View style={styles.rowIcon}>
         <Ionicons
           name="trash-outline"

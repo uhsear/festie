@@ -293,7 +293,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
               <ArtistNameRow
                 key={a.artist}
                 name={a.artist}
-                detail={facts.join(', ')}
+                detail={[`number ${i + 1}`, ...facts].join(', ')}
                 style={[styles.artistRow, i === topArtists.length - 1 && styles.lastRow]}
               >
                 <View style={[styles.rank, i < 3 && { borderColor: medal[i] }]}>
