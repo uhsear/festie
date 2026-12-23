@@ -7,6 +7,7 @@ export interface PendingEntry {
   /** When the edit was made, if the write was queued later than that (Try again, or a request that timed out). */
   madeAt?: number;
   url?: string;
+  method?: string;
   body?: unknown;
 }
 

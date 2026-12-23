@@ -4,7 +4,7 @@ import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
 import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
 import { legacyPickBody, withoutNewerPicks } from './pickDeltas';
-import { enqueueMutation, drainQueue, discardQueued, rewriteQueued, replacesQueued, forgetReplacedFailure, madeAtOf } from './offlineQueue';
+import { enqueueMutation, drainQueue, rewriteQueued, leftAfterSent, forgetReplacedFailure, madeAtOf } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { describeMutation } from '../utils/mutationLabel';
 
@@ -183,7 +183,7 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   }
   if (stored) {
     await forgetReplacedFailure({ clientId, url: path, method, body, wholeValue: options.clientId !== undefined });
-    await dropOlderPicks(path, body, madeAt, false);
+    await dropOlderPicks(path, body, madeAt);
   }
 
   if (method === 'POST') {
@@ -208,17 +208,12 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
 
 /**
  * Take the sets a pick write names out of the queued pick writes made before it, or a held one puts their old pick
- * back. An entry with no other set is dropped only once this write is `sent`: here for a direct write, in the
- * drain (leftAfterSent) for a queued one. Never throws.
+ * back. An entry with no other set stays until this write is sent (leftAfterSent). Never throws.
  */
-async function dropOlderPicks(url: string, body: unknown, madeAt: number, sent: boolean): Promise<void> {
+async function dropOlderPicks(url: string, body: unknown, madeAt: number): Promise<void> {
   if (!(body as { pickDeltas?: unknown } | undefined)?.pickDeltas) return;
   try {
-    await rewriteQueued((queued) => {
-      if (madeAtOf(queued) >= madeAt) return queued;
-      const left = withoutNewerPicks(queued, { url, body });
-      return left === null && !sent ? queued : left;
-    });
+    await rewriteQueued((queued) => (madeAtOf(queued) >= madeAt ? queued : withoutNewerPicks(queued, { url, body }) ?? queued));
   } catch (err) {
     console.warn('offline queue: dropping replaced picks failed', err);
   }
@@ -304,8 +299,7 @@ async function dropReplacedWrites(url: string, method: string, options: ApiOptio
   try {
     const { pendingSync, failedSync } = useUIStore.getState();
     if (wholeValue && pendingSync > 0) {
-      await discardQueued((queued) => madeAtOf(queued) < startedAt && replacesQueued({ clientId, url }, queued));
-      await dropOlderPicks(url, body, startedAt, true);
+      await rewriteQueued((queued) => leftAfterSent({ clientId, url, method, body, createdAt: startedAt }, queued));
     }
     // A failed create stays: its queued children need its own replay to learn the real id.
     if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, url, method, body, wholeValue });

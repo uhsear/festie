@@ -11,7 +11,7 @@ vi.mock('../offlineQueue', () => ({ enqueueMutation, drainQueue, forgetReplacedF
 
 import { api, isOfflineEligible, ApiClientError } from '../api';
 import { useUIStore } from '../../stores/uiStore';
-import { registerOfflineQueue } from '../offlineQueueRegistry';
+import { registerOfflineQueue, type RewriteEntry } from '../offlineQueueRegistry';
 
 const okResponse = (data: unknown) =>
   ({
@@ -587,6 +587,7 @@ describe('an online write while an older one is still queued', () => {
     ['the same thing', '/crews/c1/status', 'status-c1-me', { status: 'old' }, 'status-c1-me', { status: 'new' }, []],
     ['another note of the same profile', '/profiles/p1', 'note-p1-a', { notes: { a: 'x' } }, 'note-p1-b', { notes: { a: 'x', b: 'y' } }, []],
     ['one set of a bulk pick', '/profiles/p1', 'bulk-p1-1', { pickDeltas: { s1: 'must', s2: 'must' } }, 'pick-p1-s1', { pickDeltas: { s1: null } }, [{ pickDeltas: { s2: 'must' } }]],
+    ['a rating, except for its note,', '/ratings/s1', 'rate-s1', { rating: 4, note: 'x' }, 'rate-s1', { rating: 5 }, [{ rating: 5, note: 'x' }]],
   ])('does not send an older write of %s that timed out while the newer one was on the wire', async (_n, path, olderId, older, newerId, newer, left) => {
     const { api: realApi, queue, ui } = await setup();
     const sent: unknown[] = [];
@@ -596,10 +597,11 @@ describe('an online write while an older one is still queued', () => {
       if (sent.length > 2) return Promise.resolve(okResponse({ data: {}, error: null }));
       return new Promise<Response>((answer, fail) => wire.push({ answer, fail }));
     });
-    const first = realApi.put(path, older, { clientId: olderId });
+    const write = path.startsWith('/ratings/') ? realApi.post : realApi.put;
+    const first = write(path, older, { clientId: olderId });
     await vi.waitFor(() => expect(wire).toHaveLength(1));
     await tick();
-    const second = realApi.put(path, newer, { clientId: newerId });
+    const second = write(path, newer, { clientId: newerId });
     await vi.waitFor(() => expect(wire).toHaveLength(2));
     await tick();
     wire[0]!.fail(new TypeError('Network request failed'));
@@ -636,6 +638,32 @@ describe('an online write while an older one is still queued', () => {
     expect(await queuedIds()).toEqual([]);
   });
 
+  it('keeps the note of a held rating when only the stars change online', async () => {
+    const { api: realApi, queue, net, hold } = await setup();
+    await hold(() => realApi.post('/ratings/s1', { rating: 4, note: 'x' }, { clientId: 'rate-s1' }));
+    const [held] = await queue.readQueueRaw();
+    await realApi.post('/ratings/s1', { rating: 5 }, { clientId: 'rate-s1' });
+    const [left] = await queue.readQueueRaw();
+    // The server may have answered for the old stars under the old key.
+    expect(left!.idempotencyKey).toBeTruthy();
+    expect(left!.idempotencyKey).not.toBe(held!.idempotencyKey);
+    expect(left!.maybeSent).toBe(false);
+    await queue.drainQueue();
+    expect(net.sent.map((r) => r.body)).toEqual([{ rating: 5 }, { rating: 5, note: 'x' }]);
+    expect(await queue.readQueueRaw()).toEqual([]);
+  });
+
+  it.each([
+    ['DELETE', undefined],
+    ['POST', { rating: 5, note: 'y' }],
+    ['POST', { rating: 5, note: '' }],
+  ] as const)('drops a held rating with a note after an online %s of %j', async (method, body) => {
+    const { api: realApi, hold, queuedIds } = await setup();
+    await hold(() => realApi.post('/ratings/s1', { rating: 4, note: 'x' }, { clientId: 'rate-s1' }));
+    await (method === 'POST' ? realApi.post('/ratings/s1', body, { clientId: 'rate-s1' }) : realApi.delete('/ratings/s1', { clientId: 'rate-s1' }));
+    expect(await queuedIds()).toEqual([]);
+  });
+
   it('drops queued notes of the same profile, because each note write carries the whole map', async () => {
     const { api: realApi, hold, queuedIds } = await setup();
     await hold(async () => {
@@ -664,15 +692,17 @@ describe('an online write while an older one is still queued', () => {
   it('drops through the web bridge when one is registered', async () => {
     const { api: realApi, ui } = await setup();
     const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');
-    const discard = vi.fn(async (_matches: (e: { clientId: string; createdAt: number }) => boolean) => [] as string[]);
-    const unregister = register({ queueMutation: vi.fn(async () => {}), processQueue: vi.fn(async () => {}), discard, rewrite: vi.fn(async () => []) });
+    const rewrite = vi.fn(async (_update: RewriteEntry) => [] as string[]);
+    const unregister = register({ queueMutation: vi.fn(async () => {}), processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite });
     try {
       ui.setState({ pendingSync: 1 });
       await realApi.put('/crews/c1/status', { status: 'new' }, { clientId: 'status-c1-me' });
-      const matches = discard.mock.calls[0]![0];
-      expect(matches({ clientId: 'status-c1-me', createdAt: Date.now() - 1000 })).toBe(true);
-      expect(matches({ clientId: 'status-c1-me', createdAt: Date.now() + 1000 })).toBe(false);
-      expect(matches({ clientId: 'status-c2-me', createdAt: Date.now() - 1000 })).toBe(false);
+      const update = rewrite.mock.calls[0]![0];
+      expect(update({ clientId: 'status-c1-me', createdAt: Date.now() - 1000 })).toBeNull();
+      const newer = { clientId: 'status-c1-me', createdAt: Date.now() + 1000 };
+      expect(update(newer)).toBe(newer);
+      const other = { clientId: 'status-c2-me', createdAt: Date.now() - 1000 };
+      expect(update(other)).toBe(other);
     } finally {
       unregister();
     }

@@ -472,7 +472,7 @@ export function madeAtOf(entry: Pick<PendingEntry, 'createdAt' | 'madeAt'>): num
 }
 
 /** True when a newer write leaves nothing of the queued or failed one to send: the same value, or the same profile's map. */
-export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
+function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
   // A create ("POST:") is never replaced: its queued children need its own replay to learn the real id.
   if (write.clientId.startsWith('POST:') || MERGED_PICKS.test(write.clientId)) return false;
   if (queued.clientId === write.clientId) return true;
@@ -482,11 +482,15 @@ export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean
 
 /**
  * What a later drain must still send of a pending entry once `sent` went out, or null when nothing. An older
- * entry held by a 5xx or 429 would otherwise put its value back. Both queues use it.
+ * entry held by a 5xx or 429 would otherwise put its value back. A rating note that the newer stars do not
+ * carry never reached the server, so that entry stays and takes the new stars. Direct writes and both queues use it.
  */
 export function leftAfterSent<T extends PendingEntry>(sent: PendingEntry, queued: T): T | null {
   if (madeAtOf(queued) >= madeAtOf(sent)) return queued;
-  return replacesQueued(sent, queued) ? null : withoutNewerPicks(queued, sent);
+  if (!replacesQueued(sent, queued)) return withoutNewerPicks(queued, sent);
+  const merged = keepQueuedNote(sent, queued);
+  // A fresh key, because the old one can replay the answer to the old stars.
+  return merged === sent ? null : { ...queued, body: merged.body, idempotencyKey: freshIdempotencyKey(), maybeSent: false };
 }
 
 /** True when the newer body sets every top-level field that the older one does. */
