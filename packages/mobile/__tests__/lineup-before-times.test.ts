@@ -81,3 +81,29 @@ describe('Lineup screen before set times are out', () => {
     expect(switcher.match(/name="search"/g)).toHaveLength(3);
   });
 });
+
+describe('an act with no set yet', () => {
+  const card = read('components/SetCardMobile.tsx');
+
+  it('has one body button with the test id and the full spoken name, and Pick beside it', () => {
+    expect(card).toContain('(unscheduled && !stageName ? COPY.tba.group : COPY.tba.time)');
+    expect(card).toContain('`${a11yWhere}, ${timeLabel}`');
+    const body = card.slice(card.indexOf('style={[styles.body, unscheduled'), card.indexOf('styles.footerUnscheduled]'));
+    expect(body).toMatch(/onPress=\{onPress\}[^>]*accessibilityLabel=\{a11yBody\}\s*testID=\{`set-card-\$\{set\.id\}`\}/);
+    expect(body).toContain('</AppPressable>');
+    expect(body).not.toContain('<PickControl');
+  });
+
+  it('shows no time line, and a stage line only for a known stage', () => {
+    expect(card).toMatch(/\{unscheduled && !stageName \? null : \(\s*<View style=\{styles\.timeRow\}>\s*\{unscheduled \? null : \(\s*<Text style=\{\[styles\.time,/);
+    // Only the rows for acts with no set ask for it, so every other card keeps its time.
+    const rows = read('components/schedule/CardRows.tsx');
+    expect(rows.match(/^\s*unscheduled$/gm)).toHaveLength(1);
+    expect(rows.indexOf('      unscheduled')).toBeGreaterThan(rows.indexOf('export const EntryRow'));
+  });
+
+  it('wraps the open priority pills below the name instead of squeezing it', () => {
+    expect(card).toMatch(/cardUnscheduled: \{[^}]*flexWrap: 'wrap',/);
+    expect(card).toMatch(/bodyUnscheduled: \{[^}]*flexBasis: '50%',\s*minHeight: 44,/);
+  });
+});

@@ -316,8 +316,8 @@ const LINEUP_CARD_ID_PREFIX = 'lineup:';
 
 /**
  * A set-shaped placeholder for an act that has no set yet, so it renders in the same set card as a
- * timed set: no stage and no time, which the card shows as "Stage TBA" and "Time TBA". It is never sent
- * to the server: the card picks it through the act's interest mark, which becomes a real pick when a
+ * timed set: no stage and no time, which web shows as "Stage TBA" and "Time TBA" and mobile leaves out,
+ * since its set-times card says so once. It is never sent to the server: the card picks it through the act's interest mark, which becomes a real pick when a
  * set covers the act.
  */
 export function lineupEntryCardSet(entry: LineupEntry, cover: LineupCover | undefined, festivalId: string): FestivalSet {

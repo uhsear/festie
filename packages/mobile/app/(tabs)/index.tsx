@@ -452,12 +452,11 @@ export default function TimelineScreen() {
         },
         ...g.sets.map((set) => ({ kind: 'set' as const, key: set.id, set })),
       ]),
-      ...(entryCards.length > 0
-        ? [
-            { kind: 'groupHeader' as const, key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group },
-            ...entryCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
-          ]
+      // On a names-only list the set-times card above already says this. That card goes once any set has a time.
+      ...(entryCards.length > 0 && (festivalHasTimedSets || filteredSets.length > 0)
+        ? [{ kind: 'groupHeader' as const, key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group }]
         : []),
+      ...entryCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
     ],
     [
       earlierSets.length,
@@ -471,6 +470,7 @@ export default function TimelineScreen() {
       getStageColor,
       t.colors.text.muted,
       entryCards,
+      festivalHasTimedSets,
       dayPrefix,
     ],
   );
@@ -605,7 +605,6 @@ export default function TimelineScreen() {
             set={set}
             name={lineupEntryName(entry, currentFestival?.b2bSeparator)}
             b2bSeparator={currentFestival?.b2bSeparator}
-            stageName={stages.length === 0 ? '' : COPY.tba.stage}
             stageColor={t.colors.text.muted}
             onEntryPick={handleEntryPick}
             onOpenEntry={openEntry}
