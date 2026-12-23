@@ -2,16 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it, beforeEach } from 'node:test';
 
 // ---------------------------------------------------------------------------
-// lib/spotify.js — extractArtist is not exported, so we test via searchArtist
-// and the module's exported helpers. We also import it directly for unit tests
-// by reaching into the module internals.
-// ---------------------------------------------------------------------------
-
-// We need to test extractArtist which is internal. We can re-implement the
-// logic faithfully for pure unit tests, then test the exports via mocked fetch.
-
-// ---------------------------------------------------------------------------
-// Direct import of spotify module
+// lib/spotify.js — exports and input handling
 // ---------------------------------------------------------------------------
 import * as spotifyModule from '../lib/spotify.js';
 
@@ -217,117 +208,6 @@ describe('routes/pages.js: SPA catch-all handler', () => {
 // ===================================================================
 // PART 2: lib/spotify.js tests
 // ===================================================================
-
-describe('lib/spotify.js: extractArtist (tested via module internals)', () => {
-  // extractArtist is not exported, so we replicate its logic for direct unit testing.
-  // This is the pattern used when a function is internal but critical.
-  function extractArtist(data: any) {
-    const artist = data?.artists?.items?.[0];
-    if (!artist) return null;
-    return {
-      spotifyUrl: artist.external_urls?.spotify || null,
-      spotifyId: artist.id,
-      imageUrl: artist.images?.[0]?.url || null,
-      genres: (artist.genres || []).slice(0, 5),
-    };
-  }
-
-  it('returns null when data is null', () => {
-    assert.equal(extractArtist(null), null);
-  });
-
-  it('returns null when data is undefined', () => {
-    assert.equal(extractArtist(undefined), null);
-  });
-
-  it('returns null when artists.items is empty', () => {
-    assert.equal(extractArtist({ artists: { items: [] } }), null);
-  });
-
-  it('returns null when artists key is missing', () => {
-    assert.equal(extractArtist({}), null);
-  });
-
-  it('extracts artist data from a valid Spotify response', () => {
-    const data = {
-      artists: {
-        items: [{
-          id: '6rqhFgbbKwnb9MLmUQDhG6',
-          external_urls: { spotify: 'https://open.spotify.com/artist/6rqhFgbbKwnb9MLmUQDhG6' },
-          images: [{ url: 'https://i.scdn.co/image/abc123', height: 640, width: 640 }],
-          genres: ['edm', 'house', 'dance pop', 'electro house', 'progressive house', 'big room'],
-        }],
-      },
-    };
-    const result = extractArtist(data);
-    assert.deepEqual(result, {
-      spotifyUrl: 'https://open.spotify.com/artist/6rqhFgbbKwnb9MLmUQDhG6',
-      spotifyId: '6rqhFgbbKwnb9MLmUQDhG6',
-      imageUrl: 'https://i.scdn.co/image/abc123',
-      genres: ['edm', 'house', 'dance pop', 'electro house', 'progressive house'],
-    });
-  });
-
-  it('caps genres at 5', () => {
-    const data = {
-      artists: {
-        items: [{
-          id: 'abc',
-          genres: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
-          external_urls: {},
-          images: [],
-        }],
-      },
-    };
-    const result = extractArtist(data);
-    assert.equal(result!.genres.length, 5);
-  });
-
-  it('handles artist with no images', () => {
-    const data = {
-      artists: {
-        items: [{
-          id: 'xyz',
-          external_urls: { spotify: 'https://open.spotify.com/artist/xyz' },
-          images: [],
-          genres: [],
-        }],
-      },
-    };
-    const result = extractArtist(data);
-    assert.equal(result!.imageUrl, null);
-  });
-
-  it('handles artist with no external_urls.spotify', () => {
-    const data = {
-      artists: {
-        items: [{
-          id: 'xyz',
-          external_urls: {},
-          images: [{ url: 'https://img.example.com/pic.jpg' }],
-          genres: ['rock'],
-        }],
-      },
-    };
-    const result = extractArtist(data);
-    assert.equal(result!.spotifyUrl, null);
-    assert.equal(result!.spotifyId, 'xyz');
-  });
-
-  it('handles artist with missing genres array', () => {
-    const data = {
-      artists: {
-        items: [{
-          id: 'xyz',
-          external_urls: {},
-          images: [],
-        }],
-      },
-    };
-    const result = extractArtist(data);
-    assert.deepEqual(result!.genres, []);
-  });
-});
 
 describe('lib/spotify.js: searchArtist input validation', () => {
   it('returns null when name is empty', async () => {

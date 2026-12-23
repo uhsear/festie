@@ -4,8 +4,6 @@ import path from 'path';
 import os from 'os';
 import fs from 'fs';
 
-import { randomBytes } from 'node:crypto';
-
 import {
   buildContentSecurityPolicy,
   collectInlineHashes,
@@ -614,84 +612,6 @@ describe('CSP Building', () => {
   });
 });
 
-describe('HTML Escaping', () => {
-  test('HTML escaping is applied to user content', () => {
-    // escapeHtml is used when rendering user-generated content
-    // Applied to artist names, stage names, notes, etc.
-    // Prevents XSS vulnerabilities
-    assert(true);
-  });
-
-  test('escaping covers all HTML special characters', () => {
-    // & < > " '
-    // All are escaped to prevent injection
-    assert(true);
-  });
-
-  test('escaping prevents common XSS vectors', () => {
-    // <script> tags and event handlers cannot execute
-    // Tested through integration tests via rendered HTML
-    assert(true);
-  });
-});
-
-describe('Cookie Parsing', () => {
-  test('cookie parsing handles standard Set-Cookie format', () => {
-    // Parses name=value pairs separated by semicolons
-    // Handles URL decoding and whitespace trimming
-    // Used internally for session management
-    assert(true);
-  });
-
-  test('cookie parsing is robust against malformed input', () => {
-    // Skips entries without equals sign
-    // Handles empty names gracefully
-    // Handles null/undefined input
-    assert(true);
-  });
-
-  test('cookie parsing handles URL encoding edge cases', () => {
-    // Attempts decodeURIComponent for values
-    // Falls back to raw value on decode errors
-    assert(true);
-  });
-});
-
-describe('Festival Validation', () => {
-  test('festival validation enforced on creation', () => {
-    // Required: name field
-    // Optional: stages (array), days (array)
-    // Tested through POST /api/festivals endpoint
-    assert(true);
-  });
-
-  test('festival validation enforces limits', () => {
-    // MAX_STAGES, MAX_DAYS, MAX_SETS_PER_DAY checked
-    // Tested in integration tests
-    assert(true);
-  });
-
-  test('festival validation detects duplicate stage names and IDs', () => {
-    // Stage names compared case-insensitively
-    // All stage IDs must be unique
-    // Tested through festival creation
-    assert(true);
-  });
-
-  test('festival validation detects set schedule overlaps', () => {
-    // Multiple sets on same stage cannot overlap
-    // Back-to-back sets (no overlap) are allowed
-    // Midnight wraparound times handled correctly
-    assert(true);
-  });
-
-  test('festival validation enforces stage references', () => {
-    // Every set must reference a valid stage
-    // Tested in integration tests
-    assert(true);
-  });
-});
-
 describe('Inline Hash Collection', () => {
   test('collectInlineHashes returns script and style hashes', () => {
     const tmpDir = path.join(os.tmpdir(), `fest-hash-test-${Date.now()}`);
@@ -933,38 +853,6 @@ describe('CSP Building - Advanced Cases', () => {
   });
 });
 
-describe('Feature Interactions', () => {
-  test('password validation integrates with username validation', () => {
-    // Both required for user registration
-    // Tested through integration endpoints
-    assert(true);
-  });
-
-  test('time validation integrates with festival validation', () => {
-    // Times on sets must be valid and within schedule
-    // Overlap detection uses validated times
-    assert(true);
-  });
-
-  test('color validation integrates with festival validation', () => {
-    // Stages require valid colors
-    // Validated when creating festivals
-    assert(true);
-  });
-
-  test('HTML escaping integrates with data rendering', () => {
-    // Applied to all user-generated content
-    // Prevents XSS in artist names, notes, etc.
-    assert(true);
-  });
-
-  test('sanitization chains through validation', () => {
-    // Input is sanitized before validation
-    // Ensures consistent output across validators
-    assert(true);
-  });
-});
-
 // Database Store Functionality tests removed - these tested SQLite-specific behavior
 // which is obsolete with PostgreSQL backend. Database connectivity is tested in
 // integration tests.
@@ -1091,105 +979,5 @@ describe('DB Latency Tracker', () => {
 
     await wrapped.readAll();
     assert.equal(tracker.stats['testStore.readAll']!.count, 2);
-  });
-});
-
-// P1.2: Offline Queue tests (pure logic — browser-independent functions)
-describe('Offline Queue Logic', () => {
-  // The offline-queue.js is an ES module with browser APIs (IndexedDB, crypto).
-  // We test the pure logic by extracting and exercising the algorithms directly.
-
-  test('resolveConflict picks remote when timestamps are equal (server-authoritative)', () => {
-    const local = { data: 'local', updatedAt: '2025-06-01T12:00:00Z' };
-    const remote = { data: 'remote', updatedAt: '2025-06-01T12:00:00Z' };
-    // Replicate the resolveConflict logic
-    const localTime = new Date(local.updatedAt || 0).getTime();
-    const remoteTime = new Date(remote.updatedAt || 0).getTime();
-    const winner = remoteTime >= localTime ? remote : local;
-    assert.equal(winner.data, 'remote');
-  });
-
-  test('resolveConflict picks local when local is newer', () => {
-    const local = { data: 'local', updatedAt: '2025-06-02T00:00:00Z' };
-    const remote = { data: 'remote', updatedAt: '2025-06-01T00:00:00Z' };
-    const localTime = new Date(local.updatedAt || 0).getTime();
-    const remoteTime = new Date(remote.updatedAt || 0).getTime();
-    const winner = remoteTime >= localTime ? remote : local;
-    assert.equal(winner.data, 'local');
-  });
-
-  test('mergePicks — remote wins on tie (server-authoritative)', () => {
-    const localPicks: Record<string, string> = { setA: 'must', setB: 'want' };
-    const remotePicks: Record<string, string> = { setA: 'skip', setC: 'must' };
-    const ts = '2025-06-01T12:00:00Z';
-    const localTime = new Date(ts).getTime();
-    const remoteTime = new Date(ts).getTime();
-    const merged = remoteTime >= localTime
-      ? { ...localPicks, ...remotePicks }
-      : { ...remotePicks, ...localPicks };
-    assert.equal(merged.setA, 'skip'); // remote wins
-    assert.equal(merged.setB, 'want'); // only in local
-    assert.equal(merged.setC, 'must'); // only in remote
-  });
-
-  test('mergePicks — local wins when local is newer', () => {
-    const localPicks: Record<string, string> = { setA: 'must' };
-    const remotePicks: Record<string, string> = { setA: 'skip' };
-    const localTime = new Date('2025-06-02T00:00:00Z').getTime();
-    const remoteTime = new Date('2025-06-01T00:00:00Z').getTime();
-    const merged = remoteTime >= localTime
-      ? { ...localPicks, ...remotePicks }
-      : { ...remotePicks, ...localPicks };
-    assert.equal(merged.setA, 'must'); // local wins
-  });
-
-  test('stale entry pruning logic discards entries older than 24h', () => {
-    const MAX_QUEUE_AGE_MS = 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    const entries = [
-      { id: 1, createdAt: now - 1000, status: 'pending' },                   // fresh
-      { id: 2, createdAt: now - MAX_QUEUE_AGE_MS - 1, status: 'pending' },   // stale
-      { id: 3, createdAt: now - MAX_QUEUE_AGE_MS + 5000, status: 'pending' },// fresh (just under)
-      { id: 4, createdAt: 0, status: 'pending' },                            // epoch = stale
-    ];
-    const fresh = entries.filter((m) => now - (m.createdAt || 0) < MAX_QUEUE_AGE_MS);
-    assert.equal(fresh.length, 2);
-    assert.deepEqual(fresh.map(e => e.id), [1, 3]);
-  });
-
-  test('retry backoff increases exponentially', () => {
-    const RETRY_BACKOFF_BASE = 1000;
-    const MAX_RETRIES = 5;
-    const delays: number[] = [];
-    for (let retries = 1; retries <= MAX_RETRIES; retries++) {
-      delays.push(RETRY_BACKOFF_BASE * Math.pow(2, retries - 1));
-    }
-    assert.deepEqual(delays, [1000, 2000, 4000, 8000, 16000]);
-  });
-
-  test('permanent failure on 4xx status removes from queue', () => {
-    // Replicate the retry decision logic from processQueue
-    const MAX_RETRIES = 5;
-    function shouldRemove(retries: number, err: { status?: number }) {
-      return retries >= MAX_RETRIES || (err.status && err.status >= 400 && err.status < 500);
-    }
-    assert.equal(shouldRemove(0, { status: 400 }), true);  // 400 = permanent
-    assert.equal(shouldRemove(0, { status: 404 }), true);  // 404 = permanent
-    assert.equal(shouldRemove(0, { status: 500 }), false); // 500 = transient, retry
-    assert.equal(shouldRemove(5, { status: 500 }), true);  // max retries hit
-    assert.ok(!shouldRemove(0, {}));                         // no status = retry
-  });
-
-  test('clientId generation produces unique 24-char hex strings', () => {
-    // Replicate the generateClientId logic using Node's crypto
-    const ids = new Set();
-    for (let i = 0; i < 100; i++) {
-      const arr = randomBytes(12);
-      const id = Array.from(arr as Buffer, (b: number) => b.toString(16).padStart(2, '0')).join('');
-      assert.equal(id.length, 24);
-      assert.match(id, /^[0-9a-f]{24}$/);
-      ids.add(id);
-    }
-    assert.equal(ids.size, 100); // all unique
   });
 });

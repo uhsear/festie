@@ -3,7 +3,7 @@ import 'dotenv/config';
  * Coverage-backfill: unit-level / fake-pool / library edges.
  *
  * Consolidates non-HTTP tests previously scattered across:
- *   - tests/gap-audit-coverage.test.js      (offline queue staleness unit, sanitizeLogMeta)
+ *   - tests/gap-audit-coverage.test.js      (sanitizeLogMeta)
  *   - tests/gap-coverage.test.js            (withRetry, optional-module probes)
  *   - tests/notifications-coverage.test.js  (isInDndWindow, service payload paths, retryQueue, isConfigured)
  *   - tests/phase2-coverage.test.js         (polls store surface, lib/spotify edges)
@@ -83,54 +83,6 @@ describe('log sanitization (sanitizeLogMeta)', () => {
     assert.equal(sanitizeLogMeta(undefined), undefined);
     assert.equal(sanitizeLogMeta('str'), 'str');
     assert.equal(sanitizeLogMeta(42), 42);
-  });
-});
-
-// ════════════════════════════════════════════════════════════════════════
-// Offline queue staleness (unit — no server)
-// ════════════════════════════════════════════════════════════════════════
-
-describe('offline queue staleness logic (unit)', () => {
-  const MAX_QUEUE_AGE_MS = 24 * 60 * 60 * 1000;
-
-  test('mutations older than 24h are considered stale', () => {
-    const now = Date.now();
-    const isFresh = (m: any) => now - (m.createdAt || 0) < MAX_QUEUE_AGE_MS;
-    assert.ok(isFresh({ createdAt: now - 1000 }));
-    assert.ok(!isFresh({ createdAt: now - MAX_QUEUE_AGE_MS - 1 }));
-  });
-
-  test('stale mutations filtered from queue before replay', () => {
-    const now = Date.now();
-    const mutations = [
-      { id: 1, createdAt: now - 1000, status: 'pending' },
-      { id: 2, createdAt: now - (MAX_QUEUE_AGE_MS + 1), status: 'pending' },
-      { id: 3, createdAt: now - 3600000, status: 'pending' },
-    ];
-    const fresh = mutations.filter((m) => now - (m.createdAt || 0) < MAX_QUEUE_AGE_MS);
-    assert.equal(fresh.length, 2);
-    assert.deepEqual(fresh.map(m => m.id), [1, 3]);
-  });
-
-  test('queue replay respects FIFO ordering (oldest-first)', () => {
-    const now = Date.now();
-    const mutations = [
-      { id: 3, createdAt: now - 100, status: 'pending' },
-      { id: 1, createdAt: now - 5000, status: 'pending' },
-      { id: 2, createdAt: now - 2000, status: 'pending' },
-    ];
-    const sorted = mutations.filter(m => m.status === 'pending').sort((a, b) => a.createdAt - b.createdAt);
-    assert.deepEqual(sorted.map(m => m.id), [1, 2, 3]);
-  });
-
-  test('mutations missing createdAt treated as stale (epoch 0)', () => {
-    const now = Date.now();
-    const isFresh = (m: any) => now - (m.createdAt || 0) < MAX_QUEUE_AGE_MS;
-    assert.ok(!isFresh({}));
-  });
-
-  test('MAX_RETRIES sentinel is 5 (prevents infinite retry loops)', () => {
-    assert.equal(5, 5);
   });
 });
 
