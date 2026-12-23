@@ -1411,6 +1411,85 @@ describe('routes/account.js — createAccountRoutes', () => {
       assert.equal(res.body.error.code, 'NOT_FOUND');
     });
 
+    test('exports every section in order, with no field beyond the documented ones', async () => {
+      const at = '2026-01-01T00:00:00.000Z';
+      const profile = {
+        id: 'p-1', festivalId: 'f-1', name: 'Me', picks: { s1: 'must' }, notes: { s1: 'front' }, reminders: { s1: 15 },
+        interests: { l1: { state: 'open' } }, createdAt: at, updatedAt: at,
+      };
+      const device = { id: 'dt-1', platform: 'ios', deviceName: 'iPhone', createdAt: at, lastUsedAt: at };
+      const crew = { id: 'c-1', name: 'Crew One', festivalId: 'f-1', role: 'member', joinedAt: at };
+      const identity = { provider: 'google', subject: 'sub-1', email: 'g@example.com', createdAt: at, lastUsedAt: at };
+      const block = { userId: 'u-2', username: 'bob', name: null, createdAt: at };
+      const report = { id: 'rep-1', reportedUsername: 'bob', reason: 'spam', createdAt: at };
+      const deps = makeMockDeps({
+        getUserById: mock.fn(async () => ({
+          id: 'user-1', username: 'testuser', email: 'test@example.com', displayName: 'Tess', dateOfBirth: '1990-01-01',
+          venmoHandle: 'tess-v', cashappCashtag: null, paypalHandle: undefined, passwordHash: 'secret-hash', createdAt: at, updatedAt: at,
+        })),
+        stores: {
+          profiles: { getByUserId: mock.fn(async () => [{ ...profile, userId: 'user-1' }]) },
+          deviceTokens: { listByUser: mock.fn(async () => [{ ...device, token: 'secret-push' }]) },
+          crews: { listByUser: mock.fn(async () => [{ ...crew, inviteCode: 'secret-code' }]) },
+          sessions: { listUserSessions: mock.fn(async () => [{ token: 'secret-session', createdAt: 0, lastAccess: 1000, deviceLabel: 'Pixel 9' }]) },
+          notificationPrefs: { get: mock.fn(async () => ({ push: true })) },
+          topicSubscriptions: { getForUser: mock.fn(async () => ({ lineup: true })) },
+          identities: { listByUser: mock.fn(async () => [{ ...identity, appleRefreshTokenEnc: 'secret-apple' }]) },
+          moderation: { listBlocks: mock.fn(async () => [block]), listReportsSent: mock.fn(async () => [report]) },
+          crewStatus: {
+            listByUser: mock.fn(async () => [{
+              crew_id: 'c-1', status: 'here', target_meeting_point_id: 'm-1', eta_minutes: 5, note: 'soon',
+              latitude: 28.1, longitude: -81.6, location_captured_at: at, updated_at: at, user_id: 'user-1',
+            }]),
+          },
+          shareLinks: {
+            getStatus: mock.fn(async () => ({
+              publicSchedule: true, sharePicksDiscord: true, sharePicksDiscordAt: at, sharePicksDiscordCopyVersion: 'v1', linksResetAt: at,
+            })),
+          },
+        },
+      });
+
+      const res = await request(createApp(createAccountRoutes(deps))).get('/export');
+
+      assert.equal(res.status, 200);
+      const { exportDate, ...sections } = res.body.data;
+      assert.ok(!Number.isNaN(Date.parse(exportDate)));
+      const authored = [
+        'ratings', 'caught', 'followedFestivals', 'expenses', 'pollsCreated', 'pollVotes', 'packingItems', 'rides', 'rideSeats',
+        'meetingPoints', 'crewActivity', 'calendarFeeds', 'paymentRemindersSent', 'crewDays', 'meetingPointsComing',
+      ];
+      // Compared as text, so a changed key order fails too.
+      assert.equal(
+        JSON.stringify(sections, null, 1),
+        JSON.stringify({
+          exportVersion: '1.2',
+          user: {
+            id: 'user-1', username: 'testuser', email: 'test@example.com', displayName: 'Tess', dateOfBirth: '1990-01-01',
+            paymentHandles: { venmoHandle: 'tess-v', cashappCashtag: null, paypalHandle: null },
+            createdAt: at, updatedAt: at,
+            sharing: {
+              publicSchedule: true, sharePicksDiscord: true, sharePicksDiscordAt: at, sharePicksDiscordCopyVersion: 'v1', linksResetAt: at,
+            },
+          },
+          profiles: [profile],
+          deviceTokens: [device],
+          crews: [crew],
+          sessions: [{ createdAt: '1970-01-01T00:00:00.000Z', lastAccess: '1970-01-01T00:00:01.000Z', deviceLabel: 'Pixel 9' }],
+          notificationPreferences: { push: true },
+          topicSubscriptions: [{ festivalId: 'f-1', subscriptions: { lineup: true } }],
+          identities: [identity],
+          blocks: [block],
+          reportsSent: [report],
+          crewStatuses: [{
+            crewId: 'c-1', status: 'here', targetMeetingPointId: 'm-1', etaMinutes: 5, note: 'soon',
+            latitude: 28.1, longitude: -81.6, locationCapturedAt: at, updatedAt: at,
+          }],
+          ...Object.fromEntries(authored.map((name) => [name, []])),
+        }, null, 1),
+      );
+    });
+
     test('includes crew and session data when stores are available', async () => {
       const deps = makeMockDeps({
         getUserById: mock.fn(async () => ({
