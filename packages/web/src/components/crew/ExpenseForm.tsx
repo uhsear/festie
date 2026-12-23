@@ -7,6 +7,7 @@ import {
   splitDraft,
   storedPayer,
   formerPayerLabel,
+  formerSplitMembers,
   toggleSplitMember,
   startUneven,
   splitEvenly,
@@ -71,8 +72,13 @@ export default function ExpenseForm({
   const [category, setCategory] = useState<string>(seed?.category ?? 'other');
   const [planned, setPlanned] = useState(seed?.planned === true);
   const memberIds = members.map((m) => m.userId);
-  const [split, setSplit] = useState(() => splitDraft(memberIds, seed));
+  const [split, setSplit] = useState(() => {
+    const stored = splitDraft(memberIds, seed);
+    // The server accepts a former member only in an edit of a split that already holds them.
+    return initial ? stored : { ...stored, splitWith: stored.splitWith.filter((id) => memberIds.includes(id)) };
+  });
   const { splitWith, uneven, shareText } = split;
+  const splitPeople: FormMember[] = initial ? [...members, ...formerSplitMembers(memberIds, initial)] : members;
   // Null = not chosen: only an edit may leave the payer out, a new expense needs a valid one.
   const [paidBy, setPaidBy] = useState(() => {
     const stored = seed ? storedPayer(memberIds, seed) : null;
@@ -88,7 +94,7 @@ export default function ExpenseForm({
   const nameOf = (m?: FormMember) => m?.name || m?.username || 'Crewmate';
   const totalCents = toCents(amount);
   const { shares, assigned, error } = checkSplit(split, totalCents, currency);
-  const removedNames = split.removed.map((id) => nameOf(members.find((m) => m.userId === id)));
+  const removedNames = split.removed.map((id) => nameOf(splitPeople.find((m) => m.userId === id)));
 
   const amountError = expenseAmountError(amount, currency);
 
@@ -217,7 +223,7 @@ export default function ExpenseForm({
           role="group"
           aria-labelledby="expense-split-label"
         >
-          {members.map((m) => {
+          {splitPeople.map((m) => {
             const active = splitWith.includes(m.userId);
             return (
               <button
@@ -245,7 +251,7 @@ export default function ExpenseForm({
         {!uneven && evenHint && <div className="text-xs text-text-muted mt-1 tabular-nums">{evenHint}</div>}
         {uneven ? (
           <div role="group" aria-label="Uneven split" className="mt-2 space-y-2">
-            {members
+            {splitPeople
               .filter((m) => splitWith.includes(m.userId))
               .map((m) => (
                 <Input

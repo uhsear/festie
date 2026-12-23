@@ -157,7 +157,7 @@ describe('ExpenseForm', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
   });
 
-  it('drops a former member from an edit so it can be saved', async () => {
+  describe('when a split member left the crew', () => {
     const initial: CrewExpense = {
       id: 'e2',
       crew_id: 'c1',
@@ -169,11 +169,30 @@ describe('ExpenseForm', () => {
       category: 'food',
       created_at: '2026-07-01T00:00:00.000Z',
     };
-    const { user, onSubmit } = setup({ initial });
-    expect(screen.getByLabelText('Paid by')).toHaveValue('');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ splitWith: ['me', 'sam'] }));
-    expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty('paidBy');
+
+    it('keeps them in an edit and shows that they left', async () => {
+      const { user, onSubmit } = setup({ initial });
+      expect(screen.getByLabelText('Paid by')).toHaveValue('');
+      expect(screen.getByRole('button', { name: 'Gone (left the crew)' })).toHaveAttribute('aria-pressed', 'true');
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ splitWith: ['me', 'sam', 'gone'] }));
+      expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty('paidBy');
+    });
+
+    it('prefills their uneven share, and lets the user take them out', async () => {
+      const { user } = setup({ initial: { ...initial, split_amounts: { me: 1000, sam: 1500, gone: 500 } } });
+      expect(screen.getByLabelText('Amount for Gone (left the crew)')).toHaveValue(5);
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Gone (left the crew)' }));
+      expect(screen.queryByLabelText('Amount for Gone (left the crew)')).not.toBeInTheDocument();
+    });
+
+    it('leaves them out of a new expense, which the server would refuse', async () => {
+      const { user, onSubmit } = setup({ draft: initial });
+      expect(screen.queryByRole('button', { name: 'Gone (left the crew)' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Add expense' }));
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ splitWith: ['me', 'sam'] }));
+    });
   });
 
   describe('when the payer left the crew', () => {
