@@ -81,6 +81,10 @@ export const useStyles = makeStyles((t) => ({
   pickGroup: {
     gap: t.spacing[3],
   },
+  // One moving block, so it repeats the gap of `content`.
+  belowPick: {
+    gap: t.spacing[6],
+  },
   artistRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -118,10 +122,7 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('body', undefined, { tabular: true }),
     color: t.colors.text.primary,
   },
-  timeCovered: {
-    opacity: 0,
-  },
-  // Artist and time on one line over the hidden date line: a long name shortens, the time never does.
+  // Artist and time on one line over the date line: a long name shortens, the time never does.
   scrolledLine: {
     position: 'absolute',
     top: 0,
