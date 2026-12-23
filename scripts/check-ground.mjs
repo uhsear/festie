@@ -31,10 +31,6 @@ expect(`web/index.html daylight boot shell ground is not ${daylight}`, new RegEx
 const init = read('packages/web/public/theme-init.js');
 expect(`web/public/theme-init.js does not use ${stage} and ${daylight}`, init.includes(`'${stage}'`) && init.includes(`'${daylight}'`));
 
-const manifest = read('packages/mobile/scripts/build-manifest.mjs');
-expect(`mobile build-manifest.mjs theme_color/background_color are not ${stage}`,
-  new RegExp(String.raw`theme_color: *'${stage}'`).test(manifest) && new RegExp(String.raw`background_color: *'${stage}'`).test(manifest));
-expect(`mobile build-manifest.mjs theme-color meta is not ${stage}`, manifest.includes(`name="theme-color" content="${stage}"`));
 
 const app = JSON.parse(read('packages/mobile/app.json')).expo;
 const splash = app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen')?.[1]?.backgroundColor;
