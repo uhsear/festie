@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import type { FestivalSet } from '@festie/shared/types';
+import type { MyDay } from '@festie/shared/utils';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 
 // Mock dependencies
@@ -68,7 +69,11 @@ vi.mock('../components/features/PicksPlanRow', () => ({
   default: ({ set }: { set: { artist: string } }) => <div data-testid="plan-row">{set.artist}</div>,
 }));
 vi.mock('../components/features/MyDayList', () => ({
-  default: () => <div data-testid="my-day-list" />,
+  default: ({ myDay }: { myDay: MyDay }) => (
+    <div data-testid="my-day-list">
+      {myDay.sections.flatMap((s) => s.items).map((i) => i.kind === 'set' && <p key={i.key}>{`${i.set.artist}: ${i.clashLabel}`}</p>)}
+    </div>
+  ),
 }));
 vi.mock('../components/features/PlanNotesList', () => ({
   default: ({ kind, items }: { kind: string; items: unknown[] }) => (
@@ -604,6 +609,25 @@ describe('PicksView', () => {
       expect(screen.getByText('Nothing matches “zzz”.')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
       expect(screen.getAllByTestId('my-day-list')).toHaveLength(2);
+    });
+
+    it('keeps the clash label when a filter or a search hides the other set', () => {
+      setStoreState({
+        sets: [
+          makeSet('s1', 'Alpha', { startTime: '20:00', endTime: '21:00' }),
+          makeSet('s2', 'Bravo', { startTime: '20:30', endTime: '21:30' }),
+        ],
+        profile: picksOf({ s1: 'must', s2: 'maybe' }),
+      });
+      render(<PicksView />);
+      fireEvent.click(screen.getByRole('tab', { name: 'My day' }));
+      openFilters();
+      const list = () => screen.getByTestId('my-day-list').textContent;
+      fireEvent.click(screen.getByRole('button', { name: /^Must/ }));
+      expect(list()).toBe('Alpha: Clashes with Bravo (30 min)');
+      fireEvent.click(screen.getByRole('button', { name: /^Must/ }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Filter my picks' }), { target: { value: 'bravo' } });
+      expect(list()).toBe('Bravo: Clashes with Alpha (30 min)');
     });
 
     it('keeps the filters when the person switches to All picks and back', () => {

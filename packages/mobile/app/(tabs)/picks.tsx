@@ -22,7 +22,7 @@ import {
   useUIStore,
   selectMyPicks,
 } from '@festie/shared/stores';
-import { usePicks, useFestival, usePicksPlan, usePickClear, useBulkAddPicks, useFestivalReadOnly } from '@festie/shared/hooks';
+import { usePickActions, useFestival, usePicksPlan, usePickClear, useBulkAddPicks, useFestivalReadOnly } from '@festie/shared/hooks';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import {
   artistDisplayName,
@@ -35,11 +35,12 @@ import {
   type PlanListKind,
   buildListenList,
   listenListText,
-  buildMyDay,
+  buildMyDayByDay,
   buildPlanList,
   filterPickMap,
   filterPlanListItems,
   isSetScheduled,
+  resolveFestivalTimeZone,
   clashBadgeBySetId,
   fmtZonedClock,
   spotifyAttributionFor,
@@ -178,7 +179,8 @@ function PicksScreen() {
     router.setParams({ show: undefined });
   }, [show, clashY, reduceMotion, conflictGroups.length, router]);
 
-  const { getMyPick, savePick, getMyNote, getMyReminder } = usePicks();
+  // usePicks() also follows the crew roster, which would re-render this screen on every crew mate's pick.
+  const { canPick, savePick } = usePickActions();
   const { getDays, getStageColor, getStageName } = useFestival();
   const clearPick = usePickClear(undoNotifier);
   const { busyKey: bulkBusyKey, add: bulkAdd } = useBulkAddPicks(undoNotifier);
@@ -186,7 +188,7 @@ function PicksScreen() {
   const days = useMemo(() => getDays(), [getDays]);
   const conflictIds = plan.clashIds;
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
-  const festivalTimeZone = currentFestival?.timeZone;
+  const festivalTimeZone = resolveFestivalTimeZone(currentFestival);
   const separator = currentFestival?.b2bSeparator;
   // My day replaces the day/priority grouping; a plan list replaces the whole plan.
   const [myDayMode, setMyDayMode] = useState(false);
@@ -199,6 +201,12 @@ function PicksScreen() {
 
   const myNotes = currentProfile?.notes;
   const myReminders = currentProfile?.reminders;
+  const getMyPick = useCallback(
+    (setId: string) => (canPick ? (myPicks?.[setId] ?? null) : undefined),
+    [canPick, myPicks],
+  );
+  const getMyNote = useCallback((setId: string) => myNotes?.[setId], [myNotes]);
+  const getMyReminder = useCallback((setId: string) => myReminders?.[setId], [myReminders]);
   const planListInput = useMemo(
     () => ({ sets, days: storeDays, timeZone: festivalTimeZone, notes: myNotes, reminders: myReminders, myPicks: myPicks ?? undefined }),
     [sets, storeDays, festivalTimeZone, myNotes, myReminders, myPicks],
@@ -272,32 +280,25 @@ function PicksScreen() {
       clashIds: conflictIds,
     });
     const out: Row[] = [];
-    days.forEach((day) => {
-      const myDay = buildMyDay({
-        sets,
-        myPicks: visiblePicks,
-        dayIndex: day.index,
-        days: storeDays,
-        timeZone: festivalTimeZone,
-        stages,
-        meetingPoints,
-        conflictGroups,
-        b2bSeparator: separator,
-      });
-      // buildMyDay lists picks with no known day as unscheduled on every day; keep this day's own.
-      const dayUnscheduled = myDay.unscheduled.filter((s) => s.dayIndex === day.index);
-      if (myDay.sections.length === 0 && dayUnscheduled.length === 0) return;
-      const setCount =
-        myDay.sections.reduce((n, sec) => n + sec.items.filter((i) => i.kind === 'set').length, 0) +
-        dayUnscheduled.length;
-      const groupId = `myday-${day.index}`;
+    const myDays = buildMyDayByDay({
+      sets,
+      myPicks: visiblePicks,
+      days: storeDays,
+      timeZone: festivalTimeZone,
+      stages,
+      meetingPoints,
+      conflictGroups,
+      b2bSeparator: separator,
+    });
+    myDays.forEach(({ dayIndex, label, myDay }) => {
+      const groupId = `myday-${dayIndex}`;
       const collapsed = plan.collapsed.has(groupId);
-      out.push({ kind: 'group', key: `g-${groupId}`, groupId, label: day.label || day.date, count: setCount, collapsed });
+      out.push({ kind: 'group', key: `g-${groupId}`, groupId, label, count: myDay.pickCount, collapsed });
       if (collapsed) return;
       for (const section of myDay.sections) {
         out.push({
           kind: 'subgroup',
-          key: `sg-${day.index}-${section.part}`,
+          key: `sg-${dayIndex}-${section.part}`,
           label: section.title,
           count: section.items.filter((i) => i.kind === 'set').length,
         });
@@ -322,14 +323,14 @@ function PicksScreen() {
           }
         }
       }
-      if (dayUnscheduled.length > 0) {
+      if (myDay.unscheduled.length > 0) {
         out.push({
           kind: 'subgroup',
-          key: `sg-${day.index}-unscheduled`,
+          key: `sg-${dayIndex}-unscheduled`,
           label: COPY.myDay.unscheduled,
-          count: dayUnscheduled.length,
+          count: myDay.unscheduled.length,
         });
-        dayUnscheduled.forEach((set) =>
+        myDay.unscheduled.forEach((set) =>
           out.push({ kind: 'set', key: `set-${set.id}`, set, priority: visiblePicks[set.id]! }),
         );
       }

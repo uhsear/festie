@@ -71,9 +71,19 @@ export function comparePicksByTime(
   order: PicksOrder = 'openers',
 ): (a: FestivalSet, b: FestivalSet) => number {
   const dir = order === 'headliners' ? -1 : 1;
+  // A sort compares each set many times, and null is a valid result, so only undefined means "not resolved yet".
+  const cache = new WeakMap<FestivalSet, ReturnType<typeof getSetTimeBounds>>();
+  const boundsOf = (set: FestivalSet) => {
+    let bounds = cache.get(set);
+    if (bounds === undefined) {
+      bounds = getSetTimeBounds(set, days, timeZone);
+      cache.set(set, bounds);
+    }
+    return bounds;
+  };
   return (a, b) => {
-    const boundsA = getSetTimeBounds(a, days, timeZone);
-    const boundsB = getSetTimeBounds(b, days, timeZone);
+    const boundsA = boundsOf(a);
+    const boundsB = boundsOf(b);
     if (boundsA && boundsB) {
       if (boundsA.startMs !== boundsB.startMs) return dir * (boundsA.startMs - boundsB.startMs);
     } else if (boundsA && !boundsB) return -1;

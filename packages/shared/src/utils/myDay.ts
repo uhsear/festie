@@ -209,6 +209,22 @@ export function buildMyDay(input: BuildMyDayInput): MyDay {
   };
 }
 
+/**
+ * One MyDay for each festival day that has something to show, holding that day's own picks only.
+ * Picks on no known day are in none of them: the caller lists those once. Pass `conflictGroups`
+ * built from every pick, so a clash label stays when a filter hides the other set.
+ */
+export function buildMyDayByDay(
+  input: Omit<BuildMyDayInput, 'dayIndex'>,
+): Array<{ dayIndex: number; label: string; myDay: MyDay }> {
+  return input.days.flatMap((day, dayIndex) => {
+    const sets = input.sets.filter((s) => s.dayIndex === dayIndex);
+    const myDay = buildMyDay({ ...input, sets, dayIndex });
+    if (myDay.sections.length === 0 && myDay.unscheduled.length === 0) return [];
+    return [{ dayIndex, label: day.label || day.date, myDay }];
+  });
+}
+
 export type PlanListKind = 'reminders' | 'notes';
 
 export interface PlanListItem {
