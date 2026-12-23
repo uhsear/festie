@@ -129,6 +129,20 @@ describe('closing the way bar', () => {
   });
 });
 
+describe('locate button and one tap to go', () => {
+  it('looks different with and without a fix, and is busy only while finding one', () => {
+    const fab = between('testID="map-recenter-fab"', '</AppPressable>');
+    expect(fab).toContain("accessibilityState={{ busy: pendingRecenter && geoState === 'locating' }}");
+    expect(fab).toMatch(/\) : selfCoord \? \([\s\S]*name="locate" [^>]*accent\.aqua[\s\S]*styles\.locateDot[\s\S]*\) : \(\s*<Ionicons name="locate-outline" [^>]*text\.secondary/);
+  });
+
+  it('Show the way asks for the missing fix itself, and the way bar opens Settings when only that helps', () => {
+    expect(between('onShowWay={() => {', '}}')).toContain('if (!selfCoord) locate();');
+    expect(src).toContain('onPress={settingsOnly || servicesOff ? openLocationSettings : locate}');
+    expect(src).toContain("numberOfLines={geoState === 'denied' ? 4 : 2}");
+  });
+});
+
 describe('the offline list of an archived festival', () => {
   it('makes stages, amenities and meeting points plain rows, and keeps SOS and live people tappable', () => {
     const inert = /if \(readOnly\) return <View style=\{styles\.row\} accessible accessibilityLabel=\{name\}>\{body\}<\/View>;/;

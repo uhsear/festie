@@ -1930,17 +1930,18 @@ export default function OfflineMap({
               accessibilityState={{ selected: placing }}
             >
               <Ionicons
-                name={placing ? 'close' : 'add-circle-outline'}
-                size={t.iconSize.sm}
+                name={placing ? 'close' : 'location-outline'}
+                size={placing ? t.iconSize.sm : t.iconSize.md}
                 color={placing ? t.colors.text.onLightAccent : t.colors.accent.aqua}
               />
-              <Text
-                style={[styles.dropPinText, placing ? styles.dropPinTextActive : null]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-              >
-                {placing ? 'Cancel' : 'Add meeting point'}
-              </Text>
+              {placing ? (
+                <Text style={[styles.dropPinText, styles.dropPinTextActive]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  Cancel
+                </Text>
+              ) : (
+                // A bare pin beside the crosshair would read as a second "find me".
+                <Ionicons name="add" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.dropPinBadge} />
+              )}
             </AppPressable>
           ) : null}
           {authoringMode === 'off' ? (
@@ -1951,11 +1952,18 @@ export default function OfflineMap({
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel={MAP_COPY.showMyLocation}
+              accessibilityState={{ busy: pendingRecenter && geoState === 'locating' }}
             >
               {pendingRecenter && geoState === 'locating' ? (
                 <ActivityIndicator size="small" color={t.colors.accent.aqua} />
+              ) : selfCoord ? (
+                // The filled centre is the "you have a fix" shape: the two glyphs alone look the same.
+                <>
+                  <Ionicons name="locate" size={t.iconSize.md} color={t.colors.accent.aqua} />
+                  <View style={styles.locateDot} pointerEvents="none" />
+                </>
               ) : (
-                <Ionicons name="locate" size={t.iconSize.md} color={t.colors.accent.aqua} />
+                <Ionicons name="locate-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
               )}
             </AppPressable>
           ) : null}
@@ -2010,12 +2018,12 @@ export default function OfflineMap({
                     </>
                   ) : (
                     <AppPressable
-                      onPress={locate}
+                      onPress={settingsOnly || servicesOff ? openLocationSettings : locate}
                       style={styles.pursueTap}
                       accessibilityRole="button"
                       accessibilityLabel={locationPromptCopy(geoState, liveTarget.label)}
                     >
-                      <Text style={styles.pursueEnable} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      <Text style={styles.pursueEnable} numberOfLines={geoState === 'denied' ? 4 : 2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {locationPromptCopy(geoState, liveTarget.label)}
                       </Text>
                     </AppPressable>
@@ -2078,6 +2086,7 @@ export default function OfflineMap({
                 onShowWay={() => {
                   setPursue(placeTarget(place));
                   setPlace(null);
+                  if (!selfCoord) locate();
                 }}
                 onSetMeetingPoint={onSetMeetingPoint}
                 onLocate={locate}
@@ -2203,10 +2212,11 @@ const useStyles = makeStyles((t) => ({
   // Round "find me" control, pinned bottom-right above the SOS FAB's row so the
   // two don't collide (SOS sits lower-right via the map screen's own wrapper).
   // SOS adds the home-indicator inset, so these must too (applied inline).
+  // The column shares SOS's centre line (64 wide against 48), with 12 pt between controls so a miss never lands on SOS.
   recenterFab: {
     position: 'absolute',
-    right: t.spacing[4],
-    bottom: t.spacing[5] + 64,
+    right: t.spacing[4] + 8,
+    bottom: t.spacing[5] + 64 + t.spacing[3],
     width: 48,
     height: 48,
     borderRadius: t.radii.pill,
@@ -2216,6 +2226,14 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
     ...elevation.low,
+  },
+  // No insets: the button's own centring places an absolute child in its exact centre.
+  locateDot: {
+    position: 'absolute',
+    width: 8,
+    height: 8,
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.accent.aqua,
   },
   // ── Top slot: pursue bar, place card, Nearest notice or hint ──
   topSlot: {
@@ -2350,16 +2368,17 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.onAccent,
   },
   // "Add meeting point" placement toggle, pinned bottom-right just above the "find me"
-  // FAB. Pill shows the idle (aqua icon + label) vs armed (aqua fill; coral is danger/SOS-only) state.
+  // FAB: a round button when idle, a pill with "Cancel" when armed (aqua fill; coral is danger/SOS-only).
   dropPinButton: {
     position: 'absolute',
-    right: t.spacing[4],
-    bottom: t.spacing[5] + 64 + 56,
+    right: t.spacing[4] + 8,
+    bottom: t.spacing[5] + 64 + t.spacing[3] + 48 + t.spacing[3],
+    minWidth: 48,
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: t.spacing[1],
-    minHeight: 44,
-    paddingHorizontal: t.spacing[3],
     borderRadius: t.radii.pill,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -2367,12 +2386,18 @@ const useStyles = makeStyles((t) => ({
     ...elevation.low,
   },
   dropPinButtonActive: {
+    right: t.spacing[4],
+    paddingHorizontal: t.spacing[3],
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.accent.aqua,
   },
   dropPinText: {
     ...typeStyle('caption', 600),
-    color: t.colors.accent.aqua,
+  },
+  dropPinBadge: {
+    position: 'absolute',
+    top: t.spacing[2],
+    right: t.spacing[2],
   },
   dropPinTextActive: {
     // Ink for a filled aqua surface: onAccent (white) is under 3:1 on the Stage theme's aqua.
