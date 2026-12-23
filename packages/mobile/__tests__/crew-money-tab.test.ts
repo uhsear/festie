@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+// Source-level guards for the Money tab. Mobile vitest runs in plain node with no RN renderer, so
+// these read the files directly. The rules and sentences are unit tested in shared
+// expenseSplitDraft.test.ts and expenseView.test.ts.
+import { read } from './read-source';
+
+const src = read('components/CrewExpenses.tsx');
+const between = (from: string, to: string) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+
+describe('expense form: closed Paid by and Split between rows', () => {
+  it('shows the payer and split chips only inside their opened row', () => {
+    expect(src).toMatch(/\{payerOpen \? \(\s*<View style=\{styles\.chipGrid\}>/);
+    expect(src).toMatch(/\{splitOpen \? \(\s*<>\s*<View style=\{styles\.chipGrid\}>/);
+    expect(src).toContain('accessibilityState={{ expanded: splitOpen }}');
+    expect(src).toContain('accessibilityState={payerLocked ? { disabled: true } : { expanded: payerOpen }}');
+  });
+
+  it('keeps the split row open while it holds the reason the form cannot be saved', () => {
+    expect(src).toContain('const splitOpen = isSplitOpen(splitOpened, splitWith, shareProblem);');
+    // Every edit inside the row opens it for good, so solving the problem does not close it mid-typing.
+    expect(between('const changeSplit =', '};')).toContain('setSplitOpened(true);');
+    expect(between('{splitOpen ? (', '{!uneven && splitWith.length > 0')).not.toContain('setSplit(');
+  });
+
+  it('opens the rows that differ from the defaults, on an edit and after a failed add', () => {
+    expect(between('const openChangedRows =', '};')).toMatch(
+      /setPayerOpened\(payer !== currentUserId\);\s*setSplitOpened\(!isDefaultSplit\(memberIds, from\)\);/,
+    );
+    expect(between('const startEdit =', '};\n')).toContain('openChangedRows(e.paid_by,');
+    expect(between('.catch(() => {\n        setDescription', '});')).toContain(
+      'openChangedRows(snapshot.paidBy, snapshot.split);',
+    );
+    expect(between('const reset =', '};')).toMatch(/setPayerOpened\(false\);\s*setSplitOpened\(false\);/);
+  });
+
+  it('leaves the rows out for a crew of one only while they hold the defaults', () => {
+    expect(src).toMatch(
+      /const solo =\s*isSoloExpense\(memberIds, currentUserId, editing\) && paidBy === currentUserId && isDefaultSplit\(memberIds, split\);/,
+    );
+    expect(src).toContain('{solo ? null : (');
+  });
+
+  it('shows the amount each person pays while the split row is closed', () => {
+    expect(src).toMatch(/<\/>\s*\) : null\}\s*\{!uneven && splitWith\.length > 0 && amt > 0 \? \(/);
+  });
+});
+
+describe('expense list', () => {
+  it('offers the filter only when something is planned, and falls back to the spent list', () => {
+    expect(src).toContain("const shownView = hasPlanned ? view : 'actual';");
+    expect(src).toMatch(/\{hasPlanned \? \(\s*<View style=\{styles\.filterRow\}>/);
+    expect(src).toContain('selectVisibleExpenses(expenses, shownView)');
+    expect(src).toContain("shownView !== 'planned' && payments.length > 0");
+    expect(src).toContain('Nothing spent yet.');
+  });
+
+  it('gives a row one menu instead of a pencil next to a bin', () => {
+    expect(src).not.toContain('trash-outline');
+    expect(src).toMatch(/\{canRemove \? \(\s*<RowActions\s+name=\{e\.description\}/);
+    expect(src).toMatch(/\) : canEdit \? \(\s*<AppPressable\s+onPress=\{\(\) => startEdit\(e\)\}/);
+    expect(src).toContain("onSelect={(key) => (key === 'edit' ? startEdit(e) : handleRemove(e))}");
+    expect(src).toContain('onLongPress: () => handleRemove(e)');
+  });
+
+  it('lets the payer line wrap once', () => {
+    expect(src).toContain('<Text style={styles.expenseMeta} numberOfLines={2}>');
+  });
+});
+
+describe('RowActions', () => {
+  it('names the row and uses the system action sheet on iOS, SheetShell on Android', () => {
+    const actions = read('components/RowActions.tsx');
+    expect(actions).toContain('accessibilityLabel={`More actions for ${name}`}');
+    expect(actions).toContain('ActionSheetIOS.showActionSheetWithOptions');
+    expect(actions).toMatch(/Platform\.OS !== 'ios' \? \(\s*<SheetShell/);
+  });
+});
