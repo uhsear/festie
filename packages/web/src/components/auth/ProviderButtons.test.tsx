@@ -324,6 +324,19 @@ describe('ProviderButtons', () => {
     mockLoadScript.mockImplementation(() => Promise.resolve());
   });
 
+  it('retries the provider list without submitting the sign-in form around it', async () => {
+    mockGetProviders.mockRejectedValue(new Error('offline'));
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+    renderWithQueryClient(
+      <form onSubmit={onSubmit}>
+        <ProviderButtons mode="signin" />
+      </form>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mockGetProviders).toHaveBeenCalledTimes(2));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('shows nothing when the Apple popup is closed', async () => {
     mockGetProviders.mockResolvedValue({ google: null, apple });
     appleSignIn.mockRejectedValue({ error: 'popup_closed_by_user' });
