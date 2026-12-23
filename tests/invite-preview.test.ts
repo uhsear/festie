@@ -168,6 +168,10 @@ describe('inviteCountdown', () => {
     // 03:00 UTC on Nov 6 is 22:00 on Nov 5 in New York: the festival has not started.
     assert.equal(inviteCountdown('2026-11-06', '2026-11-08', new Date('2026-11-06T03:00:00Z'), NY), 'Fri tomorrow');
     assert.equal(inviteCountdown('2026-11-06', '2026-11-08', new Date('2026-11-06T06:00:00Z'), NY), 'Happening now');
+    // One instant, two zones on different days.
+    const night = new Date('2026-11-05T03:00:00Z');
+    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', night, NY), 'Fri in 2 days');
+    assert.equal(inviteCountdown('2026-11-06', '2026-11-08', night, 'UTC'), 'Fri tomorrow');
   });
   it('returns null without usable dates', () => {
     assert.equal(inviteCountdown(null, '2026-11-08'), null);
