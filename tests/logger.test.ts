@@ -124,6 +124,17 @@ describe('logger: createLogger', () => {
     const log = createLogger();
     assert.doesNotThrow(() => log.info('info', 42));
   });
+
+  it('does not copy the meta of a level that is off', () => {
+    const log: any = createLogger('level-check');
+    log._pino.level = 'info';
+    let reads = 0;
+    const meta = { get crewId() { reads += 1; return 'c1'; } };
+    log.debug('hidden', meta);
+    assert.equal(reads, 0);
+    log.info('shown', meta);
+    assert.ok(reads > 0);
+  });
 });
 
 // ─── getPinoRoot ─────────────────────────────────────────────────────────────

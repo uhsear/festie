@@ -34,6 +34,8 @@ interface ScheduleTimelineViewProps {
   lineupStandsIn: boolean;
   listBottomPad: number;
   myPicks: Record<string, Priority> | null;
+  /** Drawn under the timeline. Without a timeline, `emptyScheduleState` already holds it. */
+  otherDayMatches: ReactElement;
   refreshControl: ReactElement;
   resolveStageColor: (stageId: string) => string;
   scheduleColdLoading: boolean;
@@ -67,6 +69,7 @@ export default function ScheduleTimelineView({
   lineupStandsIn,
   listBottomPad,
   myPicks,
+  otherDayMatches,
   refreshControl,
   resolveStageColor,
   scheduleColdLoading,
@@ -167,6 +170,7 @@ export default function ScheduleTimelineView({
           emptyScheduleState
         )}
         {tbaSection}
+        {hasTimeline ? <View style={{ paddingHorizontal: hPad }}>{otherDayMatches}</View> : null}
         {/* The lineup follows the day's own content; a search lists the matching acts here too. */}
         {lineup}
       </ScrollView>

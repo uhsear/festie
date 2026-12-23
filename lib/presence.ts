@@ -70,6 +70,12 @@ export function resetCrewMembershipCache(data: SocketData) {
 /** Per-socket room for crew sockets that joined with `profileDelta: true`: they get pick deltas, not full maps. */
 export const crewDeltaRoom = (crewId: string) => `crew-delta:${crewId}`;
 
+/** Takes a socket out of every per-crew room. A new per-crew room must be left here too. */
+export function leaveCrewRooms(socket: { leave(room: string): unknown }, crewId: string) {
+  socket.leave(`crew:${crewId}`);
+  socket.leave(crewDeltaRoom(crewId));
+}
+
 const CREW_EVICTION_TIMEOUT_MS = 3_000;
 
 /**
@@ -80,10 +86,9 @@ const CREW_EVICTION_TIMEOUT_MS = 3_000;
  * Bounded because fetchSockets() can hang for a Redis outage. Throws on failure.
  */
 export async function evictCrewRoomSockets(io: CrewEvictionIo, crewId: string, userId?: string) {
-  const room = `crew:${crewId}`;
   let timer: NodeJS.Timeout | undefined;
   const sockets = await Promise.race([
-    io.in(room).fetchSockets(),
+    io.in(`crew:${crewId}`).fetchSockets(),
     new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => reject(new Error('fetchSockets timed out')), CREW_EVICTION_TIMEOUT_MS);
     }),
@@ -93,8 +98,7 @@ export async function evictCrewRoomSockets(io: CrewEvictionIo, crewId: string, u
     if (userId) s.emit('crew:access-revoked', { crewId });
     if (userId || s.data?.sharingCrewId === crewId) delete s.data.sharingCrewId;
     resetCrewMembershipCache(s.data);
-    s.leave(room);
-    s.leave(crewDeltaRoom(crewId));
+    leaveCrewRooms(s, crewId);
   }
 }
 

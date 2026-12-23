@@ -6,6 +6,7 @@ import {
   lovedByLabel,
   lovedTogetherLabel,
   othersWithoutTopSetsLabel,
+  overlapText,
 } from './crewWrapPoster';
 import type { CrewWrapData } from '../types/crewWrap';
 
@@ -76,5 +77,20 @@ describe('crewPosterContent', () => {
     expect(othersWithoutTopSetsLabel(0)).toBeNull();
     expect(othersWithoutTopSetsLabel(1)).toBe('1 other has no set rated Good or Fire');
     expect(othersWithoutTopSetsLabel(9)).toBe('9 others have no set rated Good or Fire');
+  });
+});
+
+describe('overlapText', () => {
+  const pair = (shared: number, sharedSets: string[]) =>
+    overlapText({ aUserId: 'a', aName: 'Ana', bUserId: 'b', bName: 'Ben', shared, sharedSets });
+
+  it('names the pair and words one or several shared sets', () => {
+    expect(pair(1, ['Aphex'])).toEqual({ value: 'Ana + Ben', sub: '1 set you both loved · Aphex' });
+    expect(pair(2, ['Aphex', 'Bonobo']).sub).toBe('2 sets you both loved · Aphex, Bonobo');
+  });
+
+  it('ends at the count when no set is named, and names three at most', () => {
+    expect(pair(2, []).sub).toBe('2 sets you both loved');
+    expect(pair(7, ['A', 'B', 'C', 'D', 'E']).sub).toBe('7 sets you both loved · A, B, C');
   });
 });

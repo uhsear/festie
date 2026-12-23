@@ -5,6 +5,8 @@ import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 
+// Radix defers onCloseAutoFocus with setTimeout(0), so on a set switch it runs after the next panel has opened.
+const radixClose = vi.hoisted(() => ({ deferred: false }));
 // Mock vaul Drawer
 vi.mock('vaul', () => ({
   Drawer: {
@@ -38,7 +40,11 @@ vi.mock('vaul', () => ({
       close.current = onCloseAutoFocus;
       React.useLayoutEffect(() => {
         open.current?.(new Event('focusScope.autoFocusOnMount', { cancelable: true }));
-        return () => close.current?.(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+        return () => {
+          const runClose = () => close.current?.(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+          if (radixClose.deferred) setTimeout(runClose);
+          else runClose();
+        };
       }, []);
       return (
         <div data-testid="drawer-content" aria-label={props['aria-label']} tabIndex={-1} data-focus-sink={props['data-focus-sink']}>
@@ -201,6 +207,7 @@ import DetailPanel from './DetailPanel';
 import { hasSetStarted, formatSetWhen } from '@festie/shared/utils';
 import { useDetailPanelData } from './useDetailPanelData';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { useNotificationPrefsStore, useAuthStore } from '@festie/shared/stores';
 
@@ -308,6 +315,63 @@ describe('DetailPanel', () => {
       opener.remove();
       unmount();
       expect(cellButton).toHaveFocus();
+    });
+
+    it('falls back to the main region when neither the opener nor a grid cell is on the page', () => {
+      const main = document.createElement('main');
+      main.id = 'main-content';
+      document.body.appendChild(main);
+      const { unmount } = render(<DetailPanel {...defaultProps} />);
+      unmount();
+      expect(main).toHaveFocus();
+    });
+
+    describe('after a switch to another set', () => {
+      // AppShell keys the panel by set id, so a switch remounts it.
+      function KeyedPanel() {
+        const openerRef = React.useRef<HTMLElement | null>(null);
+        const detailSet = useUIStore((s) => s.detailSet);
+        return detailSet && <DetailPanel key={detailSet.id} set={detailSet} onClose={vi.fn()} openerRef={openerRef} />;
+      }
+      const show = async (set: FestivalSet | null) => {
+        await act(async () => {
+          useUIStore.setState({ detailSet: set });
+          await new Promise((done) => setTimeout(done, 5));
+        });
+      };
+      const addButton = () => document.body.appendChild(document.createElement('button'));
+
+      beforeEach(() => {
+        radixClose.deferred = true;
+      });
+      afterEach(() => {
+        radixClose.deferred = false;
+        useUIStore.setState({ detailSet: null });
+      });
+
+      it('keeps focus in the new panel, then returns it to the first opener on close', async () => {
+        const opener = addButton();
+        opener.focus();
+        render(<KeyedPanel />);
+        await show(makeSet({ id: 'set-1' }));
+        await show(makeSet({ id: 'set-2' }));
+        expect(screen.getByTestId('drawer-content')).toContainElement(document.activeElement as HTMLElement);
+        await show(null);
+        expect(opener).toHaveFocus();
+      });
+
+      it('forgets the opener on close, so the next open returns to its own', async () => {
+        const first = addButton();
+        const second = addButton();
+        first.focus();
+        render(<KeyedPanel />);
+        await show(makeSet({ id: 'set-1' }));
+        await show(null);
+        second.focus();
+        await show(makeSet({ id: 'set-2' }));
+        await show(null);
+        expect(second).toHaveFocus();
+      });
     });
   });
 

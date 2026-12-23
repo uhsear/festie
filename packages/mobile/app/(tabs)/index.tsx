@@ -41,7 +41,6 @@ import {
   artistDisplayName,
   detectConflicts,
   clashBadgeBySetId,
-  setMinuteRange,
   festivalPhase,
   splitCardsByNow,
   getHomeActions,
@@ -51,6 +50,7 @@ import {
   searchOtherDays,
   searchEmptyCopy,
   searchHiddenByFilters,
+  dayHasTimedSets,
   dayTimesNotOut,
   gridTimesOff,
   groupScheduleSets,
@@ -67,6 +67,8 @@ import {
   lineupReplacesEmptyState,
   lineupEntryName,
   splitDaySets,
+  timelineBounds,
+  type ScheduleFilterReason,
 } from '@festie/shared/utils';
 import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -167,6 +169,7 @@ export default function TimelineScreen() {
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
   const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
+  const undoScheduleFilter = useFestivalStore((s) => s.undoScheduleFilter);
   const scheduleView = useFestivalStore((s) => s.scheduleView);
   const setScheduleView = useFestivalStore((s) => s.setScheduleView);
   const hiddenDays = useFestivalStore((s) => s.hiddenDays);
@@ -177,12 +180,14 @@ export default function TimelineScreen() {
   const groupBy = useFestivalStore((s) => s.scheduleGroupBy) ?? 'time';
   const setScheduleGroupBy = useFestivalStore((s) => s.setScheduleGroupBy);
 
-  const { getDays, getFilteredSets, getStageColor, getStageName } = useFestival();
+  const { getDays, getCurrentDaySets, getFilteredSets, getStageColor, getStageName } = useFestival();
   const { getMyPick, getOtherPicks, savePick } = usePicks();
   const clearPick = usePickClear(undoNotifier);
   const clearInterest = useInterestClear(undoNotifier);
-  const lineupNowMs = useNow(60_000);
-  const announced = useAnnouncedLineup(lineupNowMs);
+  // useNow ticks, so the "today" dot follows the festival's own day (06:00
+  // cutoff, festival zone) rather than the device calendar.
+  const nowMs = useNow(60_000);
+  const announced = useAnnouncedLineup(nowMs);
   // Acts with no set yet render as the same set card, without stage or time, in a last group.
   const entryCards = useUnscheduledCards(announced);
   const myMarks = useMyInterests();
@@ -201,9 +206,6 @@ export default function TimelineScreen() {
   const { shown: showScrollTop, onScroll: handleCardsScroll, hide: hideScrollTop } = useScrollTopReveal();
   // Sets that ended earlier today fold into one row; collapsed by default.
   const [earlierOpen, setEarlierOpen] = useState(false);
-  // useNow ticks, so the "today" dot follows the festival's own day (06:00
-  // cutoff, festival zone) rather than the device calendar.
-  const nowMs = useNow();
 
   // The swap button opens the festival picker over the loaded lineup instead of
   // clearing it, so a failed or cancelled switch (or no signal) loses nothing.
@@ -278,7 +280,7 @@ export default function TimelineScreen() {
   // Does this festival have any timed sets at all? A festival whose lineup is
   // published without set times (everything TBA) renders nothing in the
   // Timeline/Grid views — Cards is the only useful view for it.
-  const festivalHasTimedSets = useMemo(() => allSets.some((s) => s.startTime && s.endTime), [allSets]);
+  const festivalHasTimedSets = useMemo(() => dayHasTimedSets(allSets), [allSets]);
 
   // Shared /cards and /timeline links carry an explicit mobile view request. It
   // is stored once the UI store has restored this festival's remembered choices
@@ -381,7 +383,7 @@ export default function TimelineScreen() {
     // getFilteredSets is recreated when day/stage/My picks/search/sets change.
     [getFilteredSets, currentFestival?.b2bSeparator, festivalDays, nowMs, festivalTimeZone],
   );
-  // The 30 s tick rebuilds both lists but they usually hold the same sets: keep the old arrays then, so
+  // The 60 s tick rebuilds both lists but they usually hold the same sets: keep the old arrays then, so
   // everything below (rows, clashes, the list itself) sees no change.
   const earlierSets = useStableValue(split.earlier, reuseItems);
   const restSets = useStableValue(split.rest, reuseItems);
@@ -425,8 +427,8 @@ export default function TimelineScreen() {
       ? { label: COPY.grid.showAnotherDay, onPress: () => setSelectedDay(otherDayWithSets) }
       : undefined;
 
-  // Each clashing set names its worst overlap; the ids feed TimelineView unchanged.
-  const conflicts = useMemo(() => detectConflicts(filteredSets, getMyPick), [filteredSets, getMyPick]);
+  // Each clashing set names its worst overlap. Reads the whole day: a filter must not hide a clash.
+  const conflicts = useMemo(() => detectConflicts(getCurrentDaySets(), getMyPick), [getCurrentDaySets, getMyPick]);
   const nextClashBadges = useMemo(
     () => clashBadgeBySetId(conflicts, currentFestival?.b2bSeparator),
     [conflicts, currentFestival?.b2bSeparator],
@@ -492,22 +494,13 @@ export default function TimelineScreen() {
   // useTimelineFilters logic, adapted to mobile's stores.
   // Timed sets on a stage with no column join the TBA list instead of vanishing.
   const { timedSets, timelessSets } = useMemo(
-    () => splitDaySets(filteredSets, stages, currentFestival?.b2bSeparator),
-    [filteredSets, stages, currentFestival?.b2bSeparator],
+    () => splitDaySets(filteredSets, stages),
+    [filteredSets, stages],
   );
 
   const timeBounds = useMemo<TimeBounds | null>(() => {
-    if (timedSets.length === 0) return null;
-    let minMin = 24 * 60;
-    let maxMin = 0;
-    for (const s of timedSets) {
-      const { start, end } = setMinuteRange(s)!;
-      if (start < minMin) minMin = start;
-      if (end > maxMin) maxMin = end;
-    }
-    minMin = Math.floor(minMin / SLOT_MINUTES) * SLOT_MINUTES;
-    maxMin = Math.ceil(maxMin / SLOT_MINUTES) * SLOT_MINUTES;
-    return { minMin, maxMin, totalSlots: (maxMin - minMin) / SLOT_MINUTES };
+    const range = timelineBounds(timedSets, SLOT_MINUTES);
+    return range && { ...range, totalSlots: (range.maxMin - range.minMin) / SLOT_MINUTES };
   }, [timedSets]);
 
   // Active stages (all when none/empty), preserving the festival's stage order.
@@ -763,22 +756,14 @@ export default function TimelineScreen() {
     genreFilterActive,
     viewAsName: viewAs.target?.name,
   });
-  const filterEmptyState = (reason: 'viewAs' | 'picks' | 'stages' | 'genres') => {
+  const filterEmptyState = (reason: ScheduleFilterReason) => {
     const copy = scheduleEmptyCopy(reason, selectedDayLabel ?? COPY.schedule.thisDay, viewAs.target?.name);
-    const undo =
-      reason === 'viewAs'
-        ? viewAs.clear
-        : reason === 'picks'
-        ? () => setOnlyMine(false)
-        : reason === 'genres'
-          ? () => setActiveGenres([])
-          : () => setActiveStages([]);
     return (
       <EmptyState
         icon={reason === 'picks' || reason === 'viewAs' ? 'star-outline' : 'filter-outline'}
         title={copy.title}
         message={copy.message}
-        action={copy.actionLabel ? { label: copy.actionLabel, onPress: undo } : undefined}
+        action={copy.actionLabel ? { label: copy.actionLabel, onPress: () => undoScheduleFilter(reason) } : undefined}
       />
     );
   };
@@ -803,11 +788,7 @@ export default function TimelineScreen() {
   const emptyScheduleState =
     emptyReason === 'search' ? (
       searchEmptyState
-    ) : (emptyReason === 'viewAs' ||
-      emptyReason === 'picks' ||
-      emptyReason === 'stages' ||
-      emptyReason === 'genres') &&
-    !dayTimesPending ? (
+    ) : emptyReason !== 'day' && !dayTimesPending ? (
       filterEmptyState(emptyReason)
     ) : days.length === 0 ? (
       noDaysState
@@ -843,18 +824,15 @@ export default function TimelineScreen() {
     errorScheduleState
   ) : emptyReason === 'search' ? (
     searchEmptyState
-  ) : emptyReason === 'viewAs' ||
-    emptyReason === 'picks' ||
-    emptyReason === 'stages' ||
-    emptyReason === 'genres' ? (
+  ) : emptyReason !== 'day' ? (
     filterEmptyState(emptyReason)
   ) : days.length === 0 ? (
     noDaysState
   ) : (
     <EmptyState
       icon="musical-notes"
-      title={COPY.grid.noSetsTitle}
-      message={COPY.grid.noSetsBody}
+      title={allSets.length === 0 ? COPY.grid.lineupNotOutTitle : COPY.grid.noSetsTitle}
+      message={allSets.length === 0 ? COPY.grid.lineupNotOutBody : COPY.grid.noSetsBody}
       action={showAnotherDayAction}
     />
   );
@@ -1020,6 +998,7 @@ export default function TimelineScreen() {
           lineupStandsIn={lineupStandsIn}
           listBottomPad={listBottomPad}
           myPicks={myPicks}
+          otherDayMatches={otherDayMatches}
           refreshControl={refreshControl}
           resolveStageColor={resolveStageColor}
           scheduleColdLoading={scheduleColdLoading}

@@ -18,8 +18,17 @@ import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore, useUIStore } from '@festie/shared/stores';
-import { usePicks, useCanPick, useFestival, useDayClashes, useViewAs, useCrew, useFestivalReadOnly } from '@festie/shared/hooks';
+import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
+import {
+  usePicks,
+  useCanPick,
+  useFestival,
+  useDayClashes,
+  useViewAs,
+  useCrew,
+  useCurrentFestivalCrew,
+  useFestivalReadOnly,
+} from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import {
   festivalLoadState,
@@ -51,6 +60,7 @@ import {
   dayTimesNotOut,
   gridTimesOff,
   splitDaySets,
+  timelineBounds,
   searchLineupEntries,
   searchOtherDays,
   type GridBounds,
@@ -169,10 +179,9 @@ export default function GridScreen() {
   const searchQuery = useFestivalStore((s) => s.searchQuery);
   const setActiveStages = useFestivalStore((s) => s.setActiveStages);
   const activeGenres = useFestivalStore((s) => s.activeGenres);
-  const setActiveGenres = useFestivalStore((s) => s.setActiveGenres);
-  const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
   const setSearchQuery = useFestivalStore((s) => s.setSearchQuery);
   const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
+  const undoScheduleFilter = useFestivalStore((s) => s.undoScheduleFilter);
   const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
   const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
   const interestMarks = useFestivalDataStore(selectMyInterests);
@@ -186,7 +195,7 @@ export default function GridScreen() {
   // With an active crew: crew-scoped avatars (same accessor as the set sheet). Without
   // one: the plain count, as before. Built from the persisted profiles, so they render offline.
   const { getCrewScopedOtherPicks } = useCrew();
-  const hasActiveCrew = useCrewStore((s) => !!s.activeCrew);
+  const hasActiveCrew = !!useCurrentFestivalCrew();
   const allProfiles = useFestivalDataStore((s) => s.allProfiles);
 
   // Stage color resolver that substitutes a real token for web's `var(...)`
@@ -209,8 +218,8 @@ export default function GridScreen() {
   // My picks, search) as the Schedule tab. Timed sets on a stage with no column
   // join the untimed (TBA) list instead of vanishing.
   const { timedSets, timelessSets: untimedSets } = useMemo(
-    () => splitDaySets(getFilteredSets(), stages, currentFestival?.b2bSeparator),
-    [getFilteredSets, stages, currentFestival?.b2bSeparator],
+    () => splitDaySets(getFilteredSets(), stages),
+    [getFilteredSets, stages],
   );
 
   // Pre-compute stageId -> sets once per render instead of filtering inside each
@@ -236,17 +245,8 @@ export default function GridScreen() {
   );
 
   const bounds = useMemo<GridBounds | null>(() => {
-    if (!timedSets.length) return null;
-    let lo = Infinity;
-    let hi = 0;
-    for (const s of timedSets) {
-      const { start, end } = setMinuteRange(s)!;
-      lo = Math.min(lo, start);
-      hi = Math.max(hi, end);
-    }
-    lo = Math.floor(lo / 60) * 60;
-    hi = Math.ceil(hi / 60) * 60;
-    return { lo, hi, span: hi - lo };
+    const range = timelineBounds(timedSets, 60);
+    return range && { lo: range.minMin, hi: range.maxMin, span: range.maxMin - range.minMin };
   }, [timedSets]);
 
   const hours = useMemo<HourMark[]>(() => {
@@ -463,6 +463,7 @@ export default function GridScreen() {
               defaultExpanded
               allTba={dayTimesNotOut(currentFestival, festivalDays, getCurrentDaySets())}
             />
+            <View style={{ paddingHorizontal: t.spacing[4] }}>{otherDayMatches}</View>
             <AnnouncedLineup model={announced} hPad={t.spacing[4]} />
           </ScrollView>
         </View>
@@ -491,20 +492,16 @@ export default function GridScreen() {
     }
     let empty: { title: string; message: string; actionLabel?: string; onAction?: () => void };
     if (reason === 'search') {
-      const daySets = getCurrentDaySets().filter((s) => s.startTime && s.endTime);
-      const hidden = searchHiddenByFilters(daySets, searchQuery, stages);
+      const hidden = searchHiddenByFilters(getCurrentDaySets(), searchQuery, stages);
       empty = {
         ...searchEmptyCopy(searchQuery, dayLabel, otherDayGroups.length > 0, hidden),
         onAction: hidden ? () => clearScheduleFilters({ keepSearch: true }) : () => setSearchQuery(''),
       };
-    } else if (reason === 'viewAs') {
-      empty = { ...scheduleEmptyCopy('viewAs', dayLabel, viewAs.target?.name), onAction: viewAs.clear };
-    } else if (reason === 'picks') {
-      empty = { ...scheduleEmptyCopy('picks', dayLabel), onAction: () => setOnlyMine(false) };
-    } else if (reason === 'stages') {
-      empty = { ...scheduleEmptyCopy('stages', dayLabel), onAction: () => setActiveStages([]) };
-    } else if (reason === 'genres') {
-      empty = { ...scheduleEmptyCopy('genres', dayLabel), onAction: () => setActiveGenres([]) };
+    } else if (reason !== 'day') {
+      empty = {
+        ...scheduleEmptyCopy(reason, dayLabel, viewAs.target?.name),
+        onAction: () => undoScheduleFilter(reason),
+      };
     } else if (getDays().length === 0) {
       empty = { title: DISCOVER_COPY.banner.title, message: COPY.grid.noDaysBody };
     } else if (allSets.length === 0) {

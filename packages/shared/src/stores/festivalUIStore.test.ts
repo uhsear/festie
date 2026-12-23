@@ -305,6 +305,20 @@ describe('festivalUIStore', () => {
       });
       expect(ui().byFestival.A).toMatchObject({ searchQuery: 'ada', onlyMine: false, activeStages: [] });
     });
+
+    it.each([
+      ['viewAs', { viewAsProfileId: null }],
+      ['picks', { onlyMine: false }],
+      ['stages', { activeStages: [] }],
+      ['genres', { activeGenres: [] }],
+    ] as const)('undoScheduleFilter(%s) clears that filter, live and remembered, and no other', (reason, cleared) => {
+      const { byFestival, ...before } = ui();
+      ui().undoScheduleFilter(reason);
+      const { byFestival: remembered, ...after } = ui();
+      expect(after).toEqual({ ...before, ...cleared });
+      const { onlyMine, activeStages } = after;
+      expect(remembered.A).toEqual({ ...byFestival.A, onlyMine, activeStages });
+    });
   });
 
   describe('viewAsProfileId', () => {

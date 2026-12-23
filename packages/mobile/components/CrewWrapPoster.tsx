@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { POSTER } from '@festie/shared/tokens';
-import { LOVED_SECTION_LABEL, bothLovedLabel, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
+import { LOVED_SECTION_LABEL, crewPosterContent, lovedByLabel, overlapText } from '@festie/shared/utils';
 import { posterFont } from '../hooks/useTokens';
 import type {
   CrewWrapOverlapPair,
@@ -32,22 +32,21 @@ interface Props {
  * typeStyle() rule). Degrades gracefully on empty crews.
  */
 export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney, byline }: Props) {
-  const topOverlap = wrap.topOverlap;
+  const overlap = wrap.topOverlap && overlapText(wrap.topOverlap);
   const { dominant, spotlight, stats, seenTogether } = crewPosterContent(wrap, { showMoney });
   const statCells = stats.map((cell) => ({ label: cell.label.toUpperCase(), value: cell.value }));
 
   return (
     <PosterFrame festivalName={festivalName} kicker="CREW WRAP" byline={byline}>
       <PosterDominant value={dominant.value} label={dominant.label} sub={`${crewName} \u00b7 ${wrap.memberCount} in the crew`} />
-      {topOverlap ? (
+      {overlap ? (
         <View style={s.superlative}>
           <Text allowFontScaling={false} style={s.superLabel}>MOST-OVERLAPPING TASTE</Text>
           <Text allowFontScaling={false} style={s.superValue} numberOfLines={1}>
-            {`${topOverlap.aName} + ${topOverlap.bName}`}
+            {overlap.value}
           </Text>
           <Text allowFontScaling={false} style={s.superSub} numberOfLines={1}>
-            {bothLovedLabel(topOverlap.shared) +
-              (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
+            {overlap.sub}
           </Text>
         </View>
       ) : null}

@@ -363,6 +363,10 @@ export const SOS_CONTROL = {
   name: 'Send SOS',
   hint: 'Opens a confirmation first. Press and hold for one second, or activate it with a screen reader or keyboard.',
   tapHint: 'Hold to send SOS',
+  confirmTitle: 'Send an SOS to your crew?',
+  confirmBody:
+    'Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff.',
+  locationAddedToast: 'Location added to your SOS',
 } as const;
 
 /** T52 find-your-friends copy: the compass "Point to" row, "Looking for you", near-stage and the battery line. */

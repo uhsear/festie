@@ -1144,6 +1144,14 @@ describe('notifications/send: web push, channels and recipients', () => {
     assert.equal(batch[0].android.notification.channelId, 'crew');
   });
 
+  it('a crew_sos batch uses the sos channel', async () => {
+    const stores = makeStores({ tokens: { u1: [{ token: androidToken, platform: 'android' }] } });
+    const { svc, messaging } = build(stores);
+    await svc.sendToOfflineUsers({ festivalId: 'f1', userIds: ['u1'], type: 'crew_sos', title: 't', body: 'b' });
+    const batch = messaging.sendEach.mock.calls[0]!.arguments[0];
+    assert.equal(batch[0].android.notification.channelId, 'sos');
+  });
+
   it('a crew_poll to a user with crewPolls off is not sent', async () => {
     const stores = makeStores({
       prefs: { u1: { crewPolls: 0, crewUpdates: 1 } },

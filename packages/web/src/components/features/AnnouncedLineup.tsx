@@ -238,7 +238,7 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
   if (query) {
     if (matches.length === 0) return null;
     return (
-      <section aria-label="Announced acts" className={cn('w-full mx-auto max-w-[1440px] mt-4', className)}>
+      <section aria-label="Announced acts" className={cn('md:w-full mx-auto max-w-[1440px] mt-4', className)}>
         <h2 className="text-sm font-semibold text-text-secondary mb-2">Announced acts</h2>
         <Rows entries={matches} textClass="text-base font-medium" ctx={ctx} />
       </section>
@@ -256,7 +256,7 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
     <section
       aria-labelledby="announced-lineup-heading"
       className={cn(
-        'w-full mx-auto max-w-[1440px] mb-[var(--space-4)] rounded-lg border border-border bg-bg-card px-4 py-3',
+        'md:w-full mx-auto max-w-[1440px] mb-[var(--space-4)] rounded-lg border border-border bg-bg-card px-4 py-3',
         className,
       )}
     >

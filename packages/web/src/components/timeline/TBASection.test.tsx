@@ -13,7 +13,6 @@ function renderTba(sets: FestivalSet[], allTba?: boolean) {
       stages={stages}
       getMyPick={() => null}
       getOtherPicks={() => []}
-      conflictIds={new Set()}
       canPick={false}
       currentFestival={null}
       getStageColor={() => '#ff3366'}
@@ -76,7 +75,6 @@ describe('TBASection', () => {
         stages={stages}
         getMyPick={() => null}
         getOtherPicks={() => []}
-        conflictIds={new Set()}
         canPick
         currentFestival={null}
         getStageColor={() => '#ff3366'}
@@ -99,7 +97,6 @@ describe('TBASection', () => {
         stages={stages}
         getMyPick={() => 'must'}
         getOtherPicks={() => []}
-        conflictIds={new Set()}
         canPick
         currentFestival={null}
         getStageColor={() => '#ff3366'}
@@ -121,7 +118,6 @@ describe('TBASection', () => {
         stages={stages}
         getMyPick={() => 'want-to-see'}
         getOtherPicks={() => []}
-        conflictIds={new Set()}
         canPick={false}
         currentFestival={null}
         getStageColor={() => '#ff3366'}

@@ -86,7 +86,7 @@ describe('PrivacySection', () => {
     expect(useModerationStore.getState().unblock).toHaveBeenCalledWith('u2');
   });
 
-  it('renders the six labels and both guarantee lines', async () => {
+  it('renders the six labels and the guarantee line, without the price line', async () => {
     renderWithQueryClient(<PrivacySection />);
     await waitFor(() => expect(mockFetchStatus).toHaveBeenCalled());
     for (const label of [
@@ -100,7 +100,7 @@ describe('PrivacySection', () => {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByText(PRIVACY_COPY.noFriendGraph)).toBeInTheDocument();
-    expect(screen.getByText(PRIVACY_COPY.freeOffline)).toBeInTheDocument();
+    expect(screen.queryByText(/offline mode included/)).not.toBeInTheDocument();
   });
 
   it('disables Stop all sharing with nothing shared and shows the hint', async () => {

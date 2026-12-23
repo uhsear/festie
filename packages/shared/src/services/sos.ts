@@ -5,7 +5,7 @@ import type { SosEntry } from '../types';
 
 export type SosPosition = NonNullable<SosEntry['position']>;
 
-/** Maps a browser geolocation fix to the SOS wire position. */
+/** Maps a browser or expo-location fix to the SOS wire position. */
 export function toSosPosition(pos: {
   coords: { latitude: number; longitude: number; accuracy?: number | null };
   timestamp: number;

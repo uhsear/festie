@@ -111,4 +111,39 @@ describe('buildPrivacySummary', () => {
     expect(row(r, 'statusLocation').value).toBe(C.statusLocation.checking);
     expect(buildPrivacySummary(input()).statusKnown).toBe(true);
   });
+
+  const shorts = (r: ReturnType<typeof buildPrivacySummary>) =>
+    Object.fromEntries(r.rows.map((x) => [x.key, x.short]));
+
+  it('gives a short word only to rows that lose no fact by it', () => {
+    expect(shorts(buildPrivacySummary(input({ discordSharing: false })))).toEqual({
+      publicPage: undefined,
+      picksLinks: undefined,
+      paymentHandles: 'None',
+      liveLocation: 'Off on this device',
+      statusLocation: undefined,
+      discordPicks: 'Off',
+      profile: undefined,
+    });
+  });
+
+  it('keeps the full sentence on every row when everything is shared', () => {
+    const r = buildPrivacySummary(
+      input({
+        user: { publicSchedule: true, venmoHandle: 'v' },
+        shareIntent: { crewId: 'c1', expiresAt: 'X', paused: true },
+        statusLocations: [loc('A', 'Y')],
+        discordSharing: true,
+      }),
+    );
+    expect(r.rows.filter((x) => x.short !== undefined)).toEqual([]);
+  });
+
+  it('says on the row itself who sees picks and what an offline status can carry', () => {
+    const r = buildPrivacySummary(input());
+    expect(row(r, 'publicPage').value).toBe(C.publicPage.off);
+    expect(row(r, 'publicPage').short).toBeUndefined();
+    expect(row(r, 'statusLocation').value).toBe(C.statusLocation.off);
+    expect(row(r, 'statusLocation').short).toBeUndefined();
+  });
 });

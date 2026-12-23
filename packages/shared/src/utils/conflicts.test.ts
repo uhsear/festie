@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
-import { clashBadgeBySetId, clashingSets, detectConflicts, getConflictingSetIds, hasConflict } from './conflicts';
+import { clashBadgeBySetId, clashingSets, detectConflicts } from './conflicts';
 import type { FestivalSet, Priority } from '../types/domain';
 
 function makeSet(overrides: Partial<FestivalSet> & { id: string }): FestivalSet {
@@ -121,31 +121,6 @@ describe('hard conflicts (two must picks)', () => {
   });
 });
 
-describe('getConflictingSetIds', () => {
-  it('returns empty set when no conflicts', () => {
-    const sets = [
-      makeSet({ id: 's1', startTime: '14:00', endTime: '15:00' }),
-      makeSet({ id: 's2', startTime: '16:00', endTime: '17:00' }),
-    ];
-    const picks: Record<string, Priority> = { s1: 'must', s2: 'must' };
-    const getMyPick = (id: string) => picks[id];
-    const ids = getConflictingSetIds(sets, getMyPick);
-    expect(ids.size).toBe(0);
-  });
-
-  it('returns both set IDs from a conflict', () => {
-    const sets = [
-      makeSet({ id: 's1', startTime: '14:00', endTime: '15:30' }),
-      makeSet({ id: 's2', startTime: '15:00', endTime: '16:00' }),
-    ];
-    const picks: Record<string, Priority> = { s1: 'must', s2: 'must' };
-    const getMyPick = (id: string) => picks[id];
-    const ids = getConflictingSetIds(sets, getMyPick);
-    expect(ids.has('s1')).toBe(true);
-    expect(ids.has('s2')).toBe(true);
-  });
-});
-
 describe('clashingSets', () => {
   const sets = [
     makeSet({ id: 's1', startTime: '14:00', endTime: '15:00' }),
@@ -165,28 +140,6 @@ describe('clashingSets', () => {
   });
 });
 
-describe('hasConflict', () => {
-  it('returns false for a set with no conflicts', () => {
-    const sets = [
-      makeSet({ id: 's1', startTime: '14:00', endTime: '15:00' }),
-      makeSet({ id: 's2', startTime: '16:00', endTime: '17:00' }),
-    ];
-    const picks: Record<string, Priority> = { s1: 'must', s2: 'must' };
-    const getMyPick = (id: string) => picks[id];
-    expect(hasConflict('s1', sets, getMyPick)).toBe(false);
-  });
-
-  it('returns true for a set with a conflict', () => {
-    const sets = [
-      makeSet({ id: 's1', startTime: '14:00', endTime: '15:30' }),
-      makeSet({ id: 's2', startTime: '15:00', endTime: '16:00' }),
-    ];
-    const picks: Record<string, Priority> = { s1: 'must', s2: 'must' };
-    const getMyPick = (id: string) => picks[id];
-    expect(hasConflict('s1', sets, getMyPick)).toBe(true);
-  });
-});
-
 describe('multi-day conflict handling (S-3)', () => {
   const picks: Record<string, Priority> = { s1: 'must', s2: 'must' };
   const getMyPick = (id: string) => picks[id];
@@ -197,7 +150,6 @@ describe('multi-day conflict handling (S-3)', () => {
       makeSet({ id: 's2', startTime: '14:00', endTime: '15:00', dayIndex: 1 }),
     ];
     expect(detectConflicts(sets, getMyPick)).toEqual([]);
-    expect(getConflictingSetIds(sets, getMyPick).size).toBe(0);
   });
 
   it('still flags overlapping sets on the SAME day', () => {
@@ -226,7 +178,6 @@ describe('all-TBA festival (S-8) — no set has start/end times', () => {
     ];
     const getMyPick = () => 'must' as Priority;
     expect(detectConflicts(sets, getMyPick)).toEqual([]);
-    expect(getConflictingSetIds(sets, getMyPick).size).toBe(0);
   });
 
   it('reports only the timed overlaps in a mixed timed + TBA lineup', () => {

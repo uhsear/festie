@@ -1,4 +1,4 @@
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Loader } from 'lucide-react';
 import { useAuthStore, useFestivalModeStore } from '@festie/shared';
@@ -167,6 +167,8 @@ export default function AppShell() {
     return isGuest ? undefined : prefetchMainRoutes();
   }, [isGuest]);
 
+  // Lives here because the set sheet remounts per set. The sheet records and clears it.
+  const detailOpenerRef = useRef<HTMLElement | null>(null);
   const closeDetailPanel = () => {
     setDetailSet(null);
     setDetailAutoSpotify(false);
@@ -312,6 +314,7 @@ export default function AppShell() {
             set={detailSet}
             autoOpenSpotify={detailAutoSpotify}
             onClose={closeDetailPanel}
+            openerRef={detailOpenerRef}
           />
         )}
       </div>

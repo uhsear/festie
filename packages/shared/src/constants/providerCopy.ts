@@ -13,7 +13,6 @@ export const PROVIDER_COPY = {
   emailInUse: 'An account already uses this email. Sign in with your password, then link this provider in More.',
   methodsTitle: 'Sign-in methods',
   password: 'Password',
-  passwordNotSet: 'Not set',
   setPassword: 'Set a password',
   passwordIsSet: 'Set',
   notLinked: 'Not linked',

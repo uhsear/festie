@@ -534,8 +534,9 @@ function configureMiddleware(app: Application, ctx: AppContext) {
       state.metrics.statusCodes[bucket] = (state.metrics.statusCodes[bucket] || 0) + 1;
       recordRecentRequest(state.metrics, res.statusCode);
 
-      const routePath = req.route?.path || req.path?.replace(/\/[a-zA-Z0-9_-]{10,}(?=\/|$)/g, '/:id') || 'unknown';
-      const endpointKey = `${req.method} ${routePath}`;
+      // Matched routes only: a caller picks the raw path, so keying by it would grow the map without bound.
+      if (!req.route?.path) return;
+      const endpointKey = `${req.method} ${req.route.path}`;
       if (!state.metrics.endpointLatency) state.metrics.endpointLatency = {};
       const ep =
         state.metrics.endpointLatency[endpointKey] ||

@@ -52,6 +52,13 @@ function AnnouncedLineup() {
   );
 }
 
+/** `w-full` with the grid's `max-md:mx-6` made the page scroll sideways on a phone; a block fills the width without it. */
+const expectNoFixedPhoneWidth = (name: string) => {
+  const classes = screen.getByRole('region', { name }).className.split(' ');
+  expect(classes).toContain('md:w-full');
+  expect(classes).not.toContain('w-full');
+};
+
 const entry = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
   id,
   artists: [{ name }],
@@ -140,6 +147,15 @@ describe('AnnouncedLineup', () => {
     expect(screen.getByText('Gone Act')).toHaveClass('line-through');
     expect(screen.getByRole('heading', { name: 'Cancelled' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Full lineup' })).not.toBeInTheDocument();
+  });
+
+  it('sets no fixed width below md, as a list or as search results', () => {
+    setFestival([entry('1', 'Top Act')]);
+    const { rerender } = render(<AnnouncedLineup />);
+    expectNoFixedPhoneWidth('Announced lineup');
+    state.searchQuery = 'top';
+    rerender(<AnnouncedLineup />);
+    expectNoFixedPhoneWidth('Announced acts');
   });
 
   it('switches to A-Z with letter headings and remembers the choice on the device', async () => {

@@ -1091,6 +1091,14 @@ describe('expenses store — settled members who left', () => {
     assert.deepStrictEqual(await balances(rows, ['a', 'b']), { a: 3000, b: -3000 });
   });
 
+  it('charges only the new cost when a plan becomes real without the settled leaver it named', async () => {
+    const kept = [...cabin, spent('a', 3000, ['a', 'b', 'c'])];
+    const dropped = [...cabin, spent('a', 3000, ['a', 'b'])];
+    assert.deepStrictEqual(await balances(dropped, ['a', 'b']), { a: 1500, b: -1500 });
+    // Why the edit form and the PUT route drop c: a new share makes c unsettled, so b also owes for the cabin again.
+    assert.deepStrictEqual(await balances(kept, ['a', 'b']), { a: 3000, b: -3000 });
+  });
+
   it('counts an expense that the settled leaver paid', async () => {
     const rows = [spent('c', 9000, ['a', 'b', 'c']), paid('a', 'c', 3000), paid('b', 'c', 3000)];
     assert.deepStrictEqual(await balances(rows, ['a', 'b']), { a: 0, b: 0 });

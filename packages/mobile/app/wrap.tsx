@@ -11,7 +11,7 @@ import { fetchCrewWrap, fetchWrap, isApiClientError, mapErrorToUserMessage } fro
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { artistTargetFromName } from '@festie/shared/utils/artistSheet';
-import { artistOf, bothLovedLabel, buildWrapCards, crewAwardRows, crewWrapCaption, CREW_SHARE_LOCKED, formatAmount, LOVED_SECTION_LABEL, lovedTogetherLabel, othersWithoutTopSetsLabel, isWrapUnlocked, festivalLoadState, lovedByLabel, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, crewAwardRows, crewWrapCaption, CREW_SHARE_LOCKED, formatAmount, LOVED_SECTION_LABEL, lovedTogetherLabel, othersWithoutTopSetsLabel, overlapText, isWrapUnlocked, festivalLoadState, lovedByLabel, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
 import type { WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
@@ -758,6 +758,7 @@ function CrewWrapTab({
       />
     );
   }
+  const overlap = wrap.topOverlap && overlapText(wrap.topOverlap);
 
   return (
     <View style={{ flex: 1 }}>
@@ -805,14 +806,11 @@ function CrewWrapTab({
             ) : null}
 
             {/* Only a result gets a card; a missing one is left out, not shown as a call to action. */}
-            {wrap.topOverlap ? (
+            {overlap ? (
               <View style={styles.superlative}>
                 <Text style={styles.superLabel}>Most-overlapping taste</Text>
-                <Text style={styles.superValue}>{`${wrap.topOverlap.aName} + ${wrap.topOverlap.bName}`}</Text>
-                <Text style={styles.superSub}>
-                  {bothLovedLabel(wrap.topOverlap.shared) +
-                    (wrap.topOverlap.sharedSets.length ? ` · ${wrap.topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
-                </Text>
+                <Text style={styles.superValue}>{overlap.value}</Text>
+                <Text style={styles.superSub}>{overlap.sub}</Text>
               </View>
             ) : null}
 

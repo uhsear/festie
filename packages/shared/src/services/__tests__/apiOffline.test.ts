@@ -236,6 +236,21 @@ describe('api offline interception', () => {
       expect(vi.mocked(enqueueMutation).mock.calls[0]![0]!.idempotencyKey).toBe(sentKey);
     });
 
+    it.each([
+      ['PUT', () => api.put('/profiles/p1', { pickDeltas: { s1: 'must' } }), 'PUT:/profiles/p1'],
+      ['PATCH', () => api.patch('/crews/c1/packing/i1', { packed: true }), 'PATCH:/crews/c1/packing/i1'],
+      ['DELETE', () => api.delete('/crews/c1/packing/i1'), 'DELETE:/crews/c1/packing/i1'],
+    ])('sends the first %s with its own Idempotency-Key and re-queues under that same key', async (_method, send, clientId) => {
+      // A replay under another key would run the write again, over a newer change from another device.
+      await send();
+      fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await send();
+      const [earlierKey, sentKey] = fetchSpy.mock.calls.map((c) => (c[1] as { headers: Record<string, string> }).headers['Idempotency-Key']);
+      expect(sentKey).toBeTruthy();
+      expect(sentKey).not.toBe(earlierKey);
+      expect(enqueueMutation.mock.calls[0]![0]).toMatchObject({ idempotencyKey: sentKey, clientId });
+    });
+
     it('still throws the network error for an INELIGIBLE mutation (not lost-silently elsewhere)', async () => {
       useUIStore.setState({ offlineMode: false });
       fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));

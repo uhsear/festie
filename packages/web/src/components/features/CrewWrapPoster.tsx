@@ -5,7 +5,7 @@ import type {
   CrewWrapData,
 } from '@festie/shared/types';
 import { POSTER } from '@festie/shared/tokens';
-import { LOVED_SECTION_LABEL, bothLovedLabel, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
+import { LOVED_SECTION_LABEL, crewPosterContent, lovedByLabel, overlapText } from '@festie/shared/utils';
 import PosterDominant from '../wrap/PosterDominant';
 import PosterFrame from '../wrap/PosterFrame';
 
@@ -32,7 +32,6 @@ const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellip
  * shows fallbacks rather than blanks or NaN.
  */
 export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney, byline }: Props) {
-  const topOverlap = wrap.topOverlap;
   const { dominant, spotlight, stats, seenTogether } = crewPosterContent(wrap, { showMoney });
 
   return (
@@ -40,16 +39,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
       <PosterDominant value={dominant.value} label={dominant.label} sub={`${crewName} \u00b7 ${wrap.memberCount} in the crew`} />
 
       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 24 }}>
-        {topOverlap && (
-          <Superlative
-            label="Most-overlapping taste"
-            value={`${topOverlap.aName} + ${topOverlap.bName}`}
-            sub={
-              bothLovedLabel(topOverlap.shared) +
-              (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
-            }
-          />
-        )}
+        {wrap.topOverlap && <Superlative label="Most-overlapping taste" {...overlapText(wrap.topOverlap)} />}
         {spotlight && <Superlative label={spotlight.label} value={spotlight.value} sub={spotlight.sub} />}
 
         {seenTogether.length > 0 && (
