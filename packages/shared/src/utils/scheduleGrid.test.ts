@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
 import {
   GRID_ZOOM_LEVELS, buildClashMarks, defaultZoomIndex, gridNeighbour, groupUntimedByStage,
-  gridTimesOff, gridTileHeightPx, nextPickInCycle, twoUpColumnWidth,
+  gridTimesOff, gridTileHeightPx, nextPickInCycle, timelineBounds, twoUpColumnWidth,
 } from './scheduleGrid';
 import type { ConflictGroup, ConflictPick } from './pickConflicts';
 import type { FestivalSet, Stage } from '../types/domain';
@@ -74,6 +74,24 @@ describe('buildClashMarks', () => {
   it('merges segments from two partners covering the same slice', () => {
     const marks = buildClashMarks([group(pick('a', 0, 60), pick('b', 30, 60), pick('c', 30, 90))], label);
     expect(marks.get('a')!.segments).toEqual([{ from: 0.5, to: 1 }]);
+  });
+});
+
+describe('timelineBounds', () => {
+  const at = (id: string, startTime: string, endTime: string) => makeSet(id, { startTime, endTime });
+
+  it('spans the earliest start to the latest end, rounded outward to the step', () => {
+    const sets = [at('a', '14:07', '15:00'), at('b', '23:30', '00:20')];
+    expect(timelineBounds(sets, 15)).toEqual({ minMin: 840, maxMin: 1470 });
+    expect(timelineBounds(sets, 60)).toEqual({ minMin: 840, maxMin: 1500 });
+  });
+  it('starts at the first set when every set is after midnight, not at midnight', () => {
+    expect(timelineBounds([at('a', '02:00', '03:00')], 15)).toEqual({ minMin: 1560, maxMin: 1620 });
+  });
+  it('skips a set without both times, and is null when none has them', () => {
+    expect(timelineBounds([at('tba', '', ''), at('a', '20:00', '21:00')], 15)).toEqual({ minMin: 1200, maxMin: 1260 });
+    expect(timelineBounds([at('tba', '20:00', '')], 15)).toBeNull();
+    expect(timelineBounds([], 15)).toBeNull();
   });
 });
 

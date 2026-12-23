@@ -41,7 +41,6 @@ import {
   artistDisplayName,
   detectConflicts,
   clashBadgeBySetId,
-  setMinuteRange,
   festivalPhase,
   splitCardsByNow,
   getHomeActions,
@@ -67,6 +66,7 @@ import {
   lineupReplacesEmptyState,
   lineupEntryName,
   splitDaySets,
+  timelineBounds,
   type ScheduleFilterReason,
 } from '@festie/shared/utils';
 import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
@@ -499,17 +499,8 @@ export default function TimelineScreen() {
   );
 
   const timeBounds = useMemo<TimeBounds | null>(() => {
-    if (timedSets.length === 0) return null;
-    let minMin = 24 * 60;
-    let maxMin = 0;
-    for (const s of timedSets) {
-      const { start, end } = setMinuteRange(s)!;
-      if (start < minMin) minMin = start;
-      if (end > maxMin) maxMin = end;
-    }
-    minMin = Math.floor(minMin / SLOT_MINUTES) * SLOT_MINUTES;
-    maxMin = Math.ceil(maxMin / SLOT_MINUTES) * SLOT_MINUTES;
-    return { minMin, maxMin, totalSlots: (maxMin - minMin) / SLOT_MINUTES };
+    const range = timelineBounds(timedSets, SLOT_MINUTES);
+    return range && { ...range, totalSlots: (range.maxMin - range.minMin) / SLOT_MINUTES };
   }, [timedSets]);
 
   // Active stages (all when none/empty), preserving the festival's stage order.

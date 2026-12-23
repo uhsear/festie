@@ -60,6 +60,7 @@ import {
   dayTimesNotOut,
   gridTimesOff,
   splitDaySets,
+  timelineBounds,
   searchLineupEntries,
   searchOtherDays,
   type GridBounds,
@@ -244,17 +245,8 @@ export default function GridScreen() {
   );
 
   const bounds = useMemo<GridBounds | null>(() => {
-    if (!timedSets.length) return null;
-    let lo = Infinity;
-    let hi = 0;
-    for (const s of timedSets) {
-      const { start, end } = setMinuteRange(s)!;
-      lo = Math.min(lo, start);
-      hi = Math.max(hi, end);
-    }
-    lo = Math.floor(lo / 60) * 60;
-    hi = Math.ceil(hi / 60) * 60;
-    return { lo, hi, span: hi - lo };
+    const range = timelineBounds(timedSets, 60);
+    return range && { lo: range.minMin, hi: range.maxMin, span: range.maxMin - range.minMin };
   }, [timedSets]);
 
   const hours = useMemo<HourMark[]>(() => {

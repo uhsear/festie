@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { usePicks, useFestival } from '@festie/shared/hooks';
-import { FestivalSet, Stage } from '@festie/shared/types';
-import { setMinuteRange, splitDaySets, getConflictingSetIds } from '@festie/shared/utils';
+import { Stage } from '@festie/shared/types';
+import { splitDaySets, timelineBounds, getConflictingSetIds } from '@festie/shared/utils';
 
 const SLOT_MINUTES = 15;
 
@@ -46,23 +46,8 @@ export function useTimelineFilters() {
 
   // Calculate time bounds
   const timeBounds = useMemo((): TimeBounds | null => {
-    if (timedSets.length === 0) return null;
-
-    let minMin = Infinity;
-    let maxMin = 0;
-
-    timedSets.forEach((s: FestivalSet) => {
-      const range = setMinuteRange(s);
-      if (!range) return;
-      if (range.start < minMin) minMin = range.start;
-      if (range.end > maxMin) maxMin = range.end;
-    });
-
-    minMin = Math.floor(minMin / SLOT_MINUTES) * SLOT_MINUTES;
-    maxMin = Math.ceil(maxMin / SLOT_MINUTES) * SLOT_MINUTES;
-    const totalSlots = (maxMin - minMin) / SLOT_MINUTES;
-
-    return { minMin, maxMin, totalSlots };
+    const range = timelineBounds(timedSets, SLOT_MINUTES);
+    return range && { ...range, totalSlots: (range.maxMin - range.minMin) / SLOT_MINUTES };
   }, [timedSets]);
 
   return {
