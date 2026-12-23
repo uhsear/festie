@@ -10,6 +10,7 @@ import {
   uploadAvatar,
   connectSocket,
   waitForEvent,
+  Pool,
   markTrustedMutation,
   setCookies,
 } from './_integration-helpers';
@@ -703,6 +704,49 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     assert.equal(rejoinAck.ok, true);
 
     socket.close();
+  });
+
+  test('a socket that drops while its festival join waits on the profile lookup never goes online', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const alice = await registerUser(server, 'alice');
+    await joinFestivalProfile(server, alice.token);
+    const socket = connectSocket(server.baseUrl);
+    await waitForEvent(socket, 'connect');
+
+    const until = async (what: string, done: () => boolean | Promise<boolean>) => {
+      for (let i = 0; i < 150; i += 1) {
+        if (await done()) return;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.fail(`timed out waiting until ${what}`);
+    };
+
+    // A table lock holds the lookup in Postgres until the disconnect handler has run.
+    const pool = new Pool({ connectionString: server.databaseUrl });
+    const waitingLookups = async () => {
+      const { rows } = await pool.query(
+        "SELECT 1 FROM pg_locks WHERE relation = 'festival_profiles'::regclass AND NOT granted",
+      );
+      return rows.length;
+    };
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('LOCK TABLE festival_profiles IN ACCESS EXCLUSIVE MODE');
+      socket.emit('join:festival', 'fest-1', { userToken: alice.token });
+      await until('the join waits on the profile lookup', async () => (await waitingLookups()) > 0);
+      socket.close();
+      await until('the server sees the disconnect', () => server.planner.io.of('/').sockets.size === 0);
+      await holder.query('COMMIT');
+      await until('the profile lookup finishes', async () => (await waitingLookups()) === 0);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    } finally {
+      holder.release();
+      await pool.end();
+    }
+
+    assert.equal(server.planner.state.onlineUsers.size, 0);
   });
 
   test('reconnect:restore — restores festival room subscription on reconnect', async () => {
