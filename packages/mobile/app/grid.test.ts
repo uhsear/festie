@@ -64,6 +64,8 @@ describe('mobile Grid screen', () => {
     expect(src).toContain('{...(readOnly ? NO_HOLD : null)}');
     expect(src).toContain('accessibilityActions={readOnly ? undefined :');
     expect(src).toContain('onPress={() => router.push(`/set/${set.id}`)}');
+    // Both TBA lists, under the grid and on a day with no times.
+    expect(src.match(/canPick=\{canPick && !readOnly\}/g)).toHaveLength(2);
   });
   it('gives every state of the screen the id the smoke flows wait for', () => {
     expect(src.match(/<View style=\{styles\.screen\} testID="grid-screen">/g)).toHaveLength(src.match(/styles\.screen\}/g)!.length);

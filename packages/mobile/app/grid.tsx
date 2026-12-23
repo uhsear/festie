@@ -453,7 +453,7 @@ export default function GridScreen() {
             <TBASection
               sets={untimedSets}
               stages={stages}
-              canPick={canPick}
+              canPick={canPick && !readOnly}
               currentFestival={currentFestival}
               getMyPick={getMyPick}
               getOtherPicks={getOtherPicks}
@@ -917,7 +917,7 @@ export default function GridScreen() {
           <TBASection
             sets={untimedSets}
             stages={stages}
-            canPick={canPick}
+            canPick={canPick && !readOnly}
             currentFestival={currentFestival}
             getMyPick={getMyPick}
             getOtherPicks={getOtherPicks}
