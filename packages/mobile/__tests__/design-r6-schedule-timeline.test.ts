@@ -45,7 +45,7 @@ describe('design r6 schedule and grid (source-level guards)', () => {
 
   it('R6-8: TBA headings and the crew row are announced', () => {
     const src = read('components/TBASection.tsx');
-    expect(src).toContain('COPY.tba.crewAlsoPicked(others.length)');
+    expect(src).toContain('COPY.tba.crewPicked(others.length)');
     expect(src.match(/accessibilityRole="header"/g)).toHaveLength(2);
   });
 

@@ -1,5 +1,5 @@
 import { Priority } from '@festie/shared/types';
-import { buildOverlapBreakdown } from '@festie/shared/utils';
+import { buildOverlapBreakdown, clusterLabel } from '@festie/shared/utils';
 import Avatar from '../ui/Avatar';
 import { cn } from '@/lib/utils';
 
@@ -23,11 +23,11 @@ interface Props {
 }
 
 /**
- * Crew-overlap avatar cluster — the "who from your crew is going" pill shared by
+ * Crew-overlap avatar cluster — the "who from your crew picked it" pill shared by
  * the SetCard footer and the CrewSuggestionStrip so both render identically.
  *
  * Renders compact stacked avatars (must-first) with a +N overflow when crew
- * identity data is present, falling back to a bare "N going" count pill when it
+ * identity data is present, falling back to a bare "N picked" count pill when it
  * isn't. The must > want > maybe breakdown is surfaced to screen readers via the
  * aria-label (shared buildOverlapBreakdown phrasing).
  */
@@ -36,10 +36,8 @@ export default function CrewOverlapAvatars({ friends, artistName, className, onC
 
   const hasAvatarData = friends.some((f) => f.name || f.initials || f.avatarUrl);
   const count = friends.length;
-  const countLabel = count === 1 ? '1 going' : `${count} going`;
-  const breakdown = buildOverlapBreakdown(friends);
-  const ariaLabel =
-    `${count} crew ${count === 1 ? 'member' : 'members'} going to ${artistName}` + (breakdown ? ` — ${breakdown}` : '');
+  const countLabel = `${count} picked`;
+  const ariaLabel = clusterLabel(artistName, count, buildOverlapBreakdown(friends));
   const visible = friends.slice(0, 3);
   const overflow = count - visible.length;
 

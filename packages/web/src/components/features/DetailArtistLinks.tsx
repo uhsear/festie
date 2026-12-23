@@ -1,7 +1,6 @@
 import React from 'react';
 import { artistLinkEntries } from '@festie/shared/utils';
 import { genreChipLabel } from '@festie/shared/constants';
-import { ArtistNameButton } from './ArtistName';
 
 interface Props {
   artistLinks: Array<{ name: string; links: Record<string, string> }>;
@@ -34,9 +33,7 @@ export default function DetailArtistLinks({ artistLinks, isB2B, genres, hideLink
           {artistLinks.map((a, i) => (
             <React.Fragment key={a.name + i}>
               {isB2B && (
-                <div className="mt-1.5 text-xs font-semibold text-text-secondary">
-                  <ArtistNameButton name={a.name} />
-                </div>
+                <div className="mt-1.5 text-xs font-semibold text-text-secondary">{a.name}</div>
               )}
               <div className="py-1 pb-2 text-[length:var(--font-size-14)] flex flex-wrap gap-2.5">
                 {artistLinkEntries(a.links)

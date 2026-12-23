@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import type { Artist, FestivalSet } from '@festie/shared/types';
-import ArtistName from './ArtistName';
+import type { Artist } from '@festie/shared/types';
 import { spotifySmallImage } from '../../lib/spotifyImage';
 
 interface Props {
@@ -10,15 +9,12 @@ interface Props {
   stageColor: string;
   /** Original set.artist for alt text fallback */
   setArtist: string | undefined;
-  /** When given, the name renders as buttons that open the artist sheet, one per artist of a B2B set. */
-  set?: FestivalSet;
-  separator?: string;
 }
 
 /** The photo's rendered size (w-14), which picks the Spotify variant. */
 const PHOTO_CSS_PX = 56;
 
-export default function DetailArtistHeader({ artistName, subtitle, primaryArtist, stageColor, set, separator }: Props) {
+export default function DetailArtistHeader({ artistName, subtitle, primaryArtist, stageColor }: Props) {
   const [photoFailed, setPhotoFailed] = useState(false);
   // Renders at 56 px, so ask for Spotify's 320 px variant; on error retry the original once before hiding.
   const [fullPhoto, setFullPhoto] = useState(false);
@@ -47,9 +43,7 @@ export default function DetailArtistHeader({ artistName, subtitle, primaryArtist
         </div>
       )}
       <div className="min-w-0">
-        <div className="type-heading text-text-primary">
-          {set ? <ArtistName set={set} separator={separator} /> : artistName}
-        </div>
+        <div className="type-heading text-text-primary">{artistName}</div>
         {subtitle && (
           <div className="text-[length:var(--font-size-14)] font-medium leading-[1.35] text-text-muted mt-1 overflow-hidden text-ellipsis [-webkit-line-clamp:4] [-webkit-box-orient:vertical] [display:-webkit-box] break-words">
             {subtitle}

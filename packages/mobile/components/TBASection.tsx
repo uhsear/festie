@@ -129,7 +129,7 @@ function TBACard({
         <View
           style={styles.crewRow}
           accessible
-          accessibilityLabel={COPY.tba.crewAlsoPicked(others.length)}
+          accessibilityLabel={COPY.tba.crewPicked(others.length)}
         >
           {others.slice(0, 3).map((o) => (
             <Avatar key={o.profileId} name={o.name} size="xs" borderColor={t.colors.bg.secondary} />

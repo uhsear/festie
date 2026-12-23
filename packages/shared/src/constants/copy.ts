@@ -125,7 +125,7 @@ export const COPY = {
     regionLabel: 'Schedule grid',
     legendLabel: 'Timeline legend', legendSummary: 'Legend',
     legendMust: 'Must See (your pick)', legendWant: 'Want to See (your pick)', legendMaybe: 'Maybe (your pick)',
-    legendCrew: 'Crew pick: a friend in your crew also picked this set',
+    legendCrew: 'Crew pick: a friend in your crew picked this set',
     legendClashMinutes: 'Minutes your picks overlap, beside the title',
     legendNow: 'Current time',
     gridLabel: 'Festival schedule grid: stages as columns, time as rows',
@@ -206,7 +206,7 @@ export const COPY = {
   /** A set card with no stage or time yet, a checklist day with no date, and the group that holds the cards for acts with no set. */
   tba: { stage: 'Stage TBA', time: 'Time TBA', day: 'Day TBA', group: 'Stage and time TBA',
     /** Screen-reader label for the crew avatars on a set card. */
-    crewAlsoPicked: (n: number) => `${n} crew member${n === 1 ? '' : 's'} also picked this`,
+    crewPicked: (n: number) => `${n} crew member${n === 1 ? '' : 's'} picked this`,
   },
 } as const;
 

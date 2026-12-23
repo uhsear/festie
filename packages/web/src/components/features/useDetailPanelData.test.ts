@@ -43,7 +43,7 @@ describe('useDetailPanelData whoTitle', () => {
       crewMembers: [{ userId: 'u-m' }] as never,
     });
     const { result } = renderHook(() => useDetailPanelData(set));
-    expect(result.current.whoTitle).toBe('Orchard Crew (1 going)');
+    expect(result.current.whoTitle).toBe('Your crew');
   });
 
   it('ignores a crew of another festival', () => {

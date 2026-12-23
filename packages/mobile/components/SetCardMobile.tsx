@@ -17,6 +17,7 @@ import {
   artistSubtitle,
   PRIORITY_RANK,
   buildOverlapBreakdown,
+  clusterLabel,
   isAfterMidnight,
   primarySpotifyArtist,
   reminderLeadLabel,
@@ -597,7 +598,7 @@ interface CrewClusterProps {
  * Overlapping avatar cluster for the crew who picked this set, mirroring the
  * web SetCard footer: up to 3 ringed avatars stacked with negative margin,
  * then a "+N" overflow badge. When no crew identity data is available, falls
- * back to a bare "N going" count pill.
+ * back to a bare "N picked" count pill.
  */
 function CrewCluster({ friendProfiles }: CrewClusterProps) {
   const t = useTokens();
@@ -632,9 +633,9 @@ function CrewCluster({ friendProfiles }: CrewClusterProps) {
   const overflow = grouped.length - visible.length;
   const hasAvatarData = grouped.some((f) => f.name || f.initials || f.avatarUrl);
   const count = grouped.length;
-  const countLabel = count === 1 ? '1 going' : `${count} going`;
+  const countLabel = `${count} picked`;
   const breakdown = buildOverlapBreakdown(grouped);
-  const a11yLabel = `${count} crew ${count === 1 ? 'member' : 'members'} going` + (breakdown ? ` — ${breakdown}` : '');
+  const a11yLabel = clusterLabel('this', count, breakdown);
 
   if (!hasAvatarData) {
     return (

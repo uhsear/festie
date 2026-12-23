@@ -103,15 +103,9 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     textTransform: 'uppercase',
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
-  },
   artist: {
     ...typeStyle('display-lg'),
     color: t.colors.text.primary,
-    flexShrink: 1,
   },
   subtitle: {
     ...typeStyle('body'),

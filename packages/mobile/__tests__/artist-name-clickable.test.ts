@@ -58,7 +58,6 @@ describe('artist names open the shared artist sheet', () => {
     'app/rate.tsx',
     'app/wrap.tsx',
     'app/inbox.tsx',
-    'app/set/[setId].tsx',
     'components/ClashCards.tsx',
     'components/ClashPrompt.tsx',
     'components/MarkedNoSet.tsx',

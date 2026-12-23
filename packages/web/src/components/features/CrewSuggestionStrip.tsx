@@ -108,7 +108,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
           const dn = artistDisplayName(set, b2bSeparator);
           const stageColor = getStageColor(set.stageId);
           const stageName = getStageName(set.stageId) || set.stageName || '';
-          // Going-count phrasing, e.g. "3 going — 2 must, 1 want".
+          // Pick-count phrasing, e.g. "3 picked — 2 must, 1 want".
           const breakdown = buildOverlapBreakdown(nudge.backers);
           // Feed the avatar cluster the same priority-grouped shape SetCard uses.
           const friends: OverlapFriend[] = nudge.backers.map((b) => ({

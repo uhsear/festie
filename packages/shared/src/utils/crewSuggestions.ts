@@ -4,19 +4,19 @@
  * these only phrase what it returns.
  */
 
-/** Count caption: "3 going — 2 must, 1 want". */
+/** Count caption: "3 picked — 2 must, 1 want". */
 export function goingLabel(count: number, breakdown: string): string {
-  return `${count} going${breakdown ? ` — ${breakdown}` : ''}`;
+  return `${count} picked${breakdown ? ` — ${breakdown}` : ''}`;
 }
 
-/** Add a11y label: "Add Foo to my picks — 3 crew going: 2 must, 1 want". */
+/** Add a11y label: "Add Foo to my picks — 3 crew picked it: 2 must, 1 want". */
 export function addLabel(name: string, count: number, breakdown: string): string {
-  return `Add ${name} to my picks${breakdown ? ` — ${count} crew going: ${breakdown}` : ''}`;
+  return `Add ${name} to my picks${breakdown ? ` — ${count} crew picked it: ${breakdown}` : ''}`;
 }
 
-/** Avatar-cluster a11y label (CrewOverlapAvatars): "3 crew members going to Foo — 2 must, 1 want". */
+/** Avatar-cluster a11y label: "3 crew members picked Foo: 2 must, 1 want". A maybe is a pick, not "going". */
 export function clusterLabel(name: string, count: number, breakdown: string): string {
-  return `${count} crew ${count === 1 ? 'member' : 'members'} going to ${name}${breakdown ? ` — ${breakdown}` : ''}`;
+  return `${count} crew ${count === 1 ? 'member' : 'members'} picked ${name}${breakdown ? `: ${breakdown}` : ''}`;
 }
 
 /** Conflict-card crew line: "3 crew going — 2 must, 1 want". */
