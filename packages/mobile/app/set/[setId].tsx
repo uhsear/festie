@@ -537,9 +537,10 @@ export default function SetDetailScreen() {
     );
   }
 
+  // The server refuses ratings once the festival is archived.
   // An ended set leads with its rating; a live one rates after its pick and clash (web DetailPanel order).
   const ratingBlock =
-    currentProfile && currentFestival && hasSetStarted(set, currentFestival, days) ? (
+    currentProfile && currentFestival && !readOnly && hasSetStarted(set, currentFestival, days) ? (
       <View style={styles.section}>
         <Text style={styles.sectionLabel} accessibilityRole="header">
           Rate this set
