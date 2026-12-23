@@ -18,7 +18,9 @@ describe('top banner tap targets (FU-P56)', () => {
 describe('native stack headers', () => {
   it('ScreenHeader takes the inset once and no longer pads by the banner height', () => {
     const header = read('components/ScreenHeader.tsx');
-    expect(header).toContain('paddingTop: insets.top + t.spacing[4]');
+    expect(header).toContain('const topInset = useHeaderTopInset();');
+    expect(header).toContain('paddingTop: topInset + t.spacing[4]');
+    expect(header).not.toContain('useSafeAreaInsets');
     expect(header).not.toContain('useTopBannerHeight');
     expect(header).not.toContain('useAddPaddedHeader');
   });
