@@ -203,6 +203,12 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.text.onLightAccent,
   },
+  zoneBtnPrimaryDisabled: {
+    backgroundColor: t.colors.bg.disabled,
+  },
+  zoneBtnPrimaryTextDisabled: {
+    color: t.colors.text.disabled,
+  },
   zoneBtnDanger: {
     minHeight: 44,
     paddingHorizontal: t.spacing[3],
