@@ -33,7 +33,7 @@ export default function SchedulePickerView({
   <View style={styles.container}>
     <ScreenHeader
       title="Choose a festival"
-      icon="musical-notes"
+      hideBell
       right={
         pickingFestival && currentFestival ? (
           <AppPressable
