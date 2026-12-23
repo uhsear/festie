@@ -69,6 +69,8 @@ interface CrewMeetingPointsProps {
   onDone?: () => void;
   /** Called with the form's y offset when it opens, so the parent can scroll to it. */
   onFormShown?: (y: number) => void;
+  /** Called when the section starts or stops rendering nothing (archived festival with no points). */
+  onEmptyChange?: (empty: boolean) => void;
 }
 
 /** A meeting point is navigable by the compass only if it carries finite coords. */
@@ -96,6 +98,7 @@ export default function CrewMeetingPoints({
   formOnly = false,
   onDone,
   onFormShown,
+  onEmptyChange,
 }: CrewMeetingPointsProps) {
   const t = useTokens();
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
@@ -160,6 +163,9 @@ export default function CrewMeetingPoints({
   // A one-shot point moves to Past 30 minutes after its time; the server lists the last 12 hours.
   const [pastPoints, setPastPoints] = useState<CrewMeetingPoint[]>([]);
   const [pastFailed, setPastFailed] = useState(false);
+  // The crew whose past points loaded, so a crew switch counts as not loaded yet.
+  const [pastLoadedFor, setPastLoadedFor] = useState<string | null>(null);
+  const pastLoaded = pastLoadedFor === crewId;
   const [pastAttempt, setPastAttempt] = useState(0);
   useEffect(() => {
     if (formOnly || !crewId) return;
@@ -169,6 +175,7 @@ export default function CrewMeetingPoints({
         if (cancelled) return;
         setPastPoints(rows);
         setPastFailed(false);
+        setPastLoadedFor(crewId);
       })
       .catch(() => {
         if (!cancelled) setPastFailed(true);
@@ -423,6 +430,13 @@ export default function CrewMeetingPoints({
 
   const visiblePoints = meetingPoints.filter((p) => !hiddenIds.has(p.id));
   const { current, past } = splitMeetingPoints(visiblePoints, pastPoints, nowMs);
+  const noPoints = current.length === 0 && past.length === 0;
+  const nothingToShow = readOnly && !formOnly && status === 'loaded' && pastLoaded && !pastFailed && noPoints;
+  useEffect(() => {
+    onEmptyChange?.(nothingToShow);
+  }, [nothingToShow, onEmptyChange]);
+  // An archived festival offers no "add" empty state, so its placeholder stays until the past points settle.
+  const pastPending = readOnly && !pastLoaded && !pastFailed;
   const renderRow = (point: CrewMeetingPoint, isPast: boolean) => {
     // A queued create has no server id yet, so it cannot be edited or removed.
     const canRemove = !readOnly && !isPast && !isPending(point) && (point.created_by === currentUserId || isOwner);
@@ -554,6 +568,8 @@ export default function CrewMeetingPoints({
       </View>
     );
   };
+
+  if (nothingToShow) return null;
 
   return (
     <View style={styles.container}>
@@ -817,13 +833,13 @@ export default function CrewMeetingPoints({
       {!formOnly && current.length === 0 && past.length > 0 ? (
         <Text style={styles.toggleHint}>No meeting points right now.</Text>
       ) : null}
-      {formOnly ? null : current.length === 0 && past.length === 0 && status !== 'loaded' ? (
+      {formOnly ? null : noPoints && (status !== 'loaded' || pastPending) ? (
         <CrewSectionPlaceholder
           status={status}
           noun="meeting points"
           onRetry={() => void loadMeetingPoints(crewId).catch(() => {})}
         />
-      ) : current.length === 0 && past.length === 0 ? (
+      ) : noPoints ? (
         <EmptyState
           illustration="emptyList"
           title="No meeting points yet"

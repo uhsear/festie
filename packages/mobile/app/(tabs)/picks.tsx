@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   View,
@@ -65,7 +65,9 @@ import AppPressable from '../../components/AppPressable';
 import SetCardMobile from '../../components/SetCardMobile';
 import { WalkRow, GapRow, MeetRow, PlanListRow } from '../../components/PlanRows';
 import { usePicksCalendar } from '../../hooks/usePicksCalendar';
-import PicksCalendarButton from '../../components/picks/PicksCalendarButton';
+import PicksShareMenu from '../../components/picks/PicksShareMenu';
+import CrewSuggestionStrip from '../../components/CrewSuggestionStrip';
+import MarkedNoSet from '../../components/MarkedNoSet';
 import PicksListenSection from '../../components/picks/PicksListenSection';
 import PicksSummaryRow from '../../components/picks/PicksSummaryRow';
 import PicksControlsRow from '../../components/picks/PicksControlsRow';
@@ -165,20 +167,42 @@ function PicksScreen() {
     clearFilters: clearPlanFilters,
   } = plan;
   const [searchOpen, setSearchOpen] = useState(false);
+  // The fold under the chips: group, order and search.
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  // My day replaces the day/priority grouping; a plan list replaces the whole plan.
+  const [myDayMode, setMyDayMode] = useState(false);
+  const [planList, setPlanList] = useState<PlanListKind | null>(null);
+  // Archived festivals are read-only: the controls below are disabled, and this stops any other route in.
+  const readOnly = useFestivalReadOnly();
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [listenOpen, setListenOpen] = useState(false);
   const listRef = useRef<FlatList<Row>>(null);
   // The clash chip on the schedule opens this tab with show=clashes.
   const { show } = useLocalSearchParams<{ show?: string }>();
   const [clashY, setClashY] = useState<number | null>(null);
+  const selectClashFilter = useEffectEvent(() => {
+    setPlanList(null);
+    // A kept search would hide clashing sets, behind a field the closed fold does not show.
+    setSearch('');
+    setSearchOpen(false);
+    if (effectiveFilter !== 'clashes') toggleFilter('clashes');
+  });
   useEffect(() => {
     if (show !== 'clashes' || clashY === null) return;
-    listRef.current?.scrollToOffset({ offset: clashY, animated: !reduceMotion });
+    // Nothing can be decided on a read-only festival, so filter to the clashing sets instead.
+    if (readOnly) {
+      // A frame later: a state change does not belong in the effect body.
+      requestAnimationFrame(() => selectClashFilter());
+      // The tab stays mounted, and an old offset would land past the shorter list.
+      listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
+    } else {
+      listRef.current?.scrollToOffset({ offset: clashY, animated: !reduceMotion });
+    }
     AccessibilityInfo.announceForAccessibility(
       conflictGroups.length ? clashCount(conflictGroups.length) : COPY.clash.none,
     );
     router.setParams({ show: undefined });
-  }, [show, clashY, reduceMotion, conflictGroups.length, router]);
+  }, [show, clashY, reduceMotion, conflictGroups.length, router, readOnly]);
 
   // usePicks() also follows the crew roster, which would re-render this screen on every crew mate's pick.
   const { canPick, savePick } = usePickActions();
@@ -189,11 +213,9 @@ function PicksScreen() {
   const days = useMemo(() => getDays(), [getDays]);
   const conflictIds = plan.clashIds;
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
+  const crewFestivalId = useCrewStore((s) => s.activeCrew?.festivalId);
   const festivalTimeZone = resolveFestivalTimeZone(currentFestival);
   const separator = currentFestival?.b2bSeparator;
-  // My day replaces the day/priority grouping; a plan list replaces the whole plan.
-  const [myDayMode, setMyDayMode] = useState(false);
-  const [planList, setPlanList] = useState<PlanListKind | null>(null);
 
   const clashBadges = useMemo(
     () => clashBadgeBySetId(conflictGroups.flatMap((g) => g.pairs), separator),
@@ -367,10 +389,6 @@ function PicksScreen() {
     conflictGroups,
   ]);
 
-
-  // Archived festivals are read-only: the controls below are disabled, and this stops any other route in.
-  const readOnly = useFestivalReadOnly();
-
   const handlePickChange = useCallback(
     (set: FestivalSet, priority: Priority | null) => {
       if (!currentFestival || readOnly) return;
@@ -400,6 +418,8 @@ function PicksScreen() {
       haptics.select();
       // Tap an active chip to clear it (back to the whole plan).
       setPlanList(null);
+      // All also leaves My day, which draws it as not selected.
+      if (next === 'all') setMyDayMode(false);
       toggleFilter(next);
     },
     [haptics, toggleFilter],
@@ -580,17 +600,11 @@ function PicksScreen() {
   }, [haptics, reduceMotion]);
 
 
-  // Nothing to export / share with zero picks — disable so the action can't
+  // Nothing to export / share with zero picks — hide the menu so it can't
   // produce an empty .ics or share an empty plan.
   const noPicks = stats.total === 0;
 
-  const calendarButton = <PicksCalendarButton
-      exportBusy={exportBusy}
-      handleAddToCalendar={handleAddToCalendar}
-      noPicks={noPicks}
-    />;
-
-  // One share hub (link, QR, scan, text). Open even with no picks so Scan QR is reachable.
+  // One share hub (link, QR, scan, text). The title bar hides it with no picks; the empty state offers the scanner.
   // The share link is a server page, so a guest is asked to sign in first.
   const handleSharePicks = useCallback(() => {
     haptics.tap();
@@ -639,10 +653,13 @@ function PicksScreen() {
       <PicksSummaryRow
         activePlanList={activePlanList}
         effectiveFilter={effectiveFilter}
+        myDayMode={myDayMode}
         noteItems={noteItems}
         reminderItems={reminderItems}
         setFocusFilter={setFocusFilter}
         stats={stats}
+        // A second tap returns to the last grouping.
+        toggleMyDay={() => setGroupModeHaptic(myDayMode && !activePlanList ? groupMode : 'myday')}
         togglePlanList={togglePlanList}
       />
     ) : null;
@@ -735,26 +752,35 @@ function PicksScreen() {
     }
   }, [refreshErrorText]);
 
+  // Closing the fold keeps the choices. An empty search closes with it, so Back never closes a hidden field.
+  const toggleOptions = () => {
+    haptics.tap();
+    if (optionsOpen && !search) setSearchOpen(false);
+    setOptionsOpen(!optionsOpen);
+  };
+
   const picksHeader = <PicksHeader
-    calendarButton={calendarButton}
     conflictGroups={conflictGroups}
     controlsRow={controlsRow}
-    currentFestival={currentFestival}
     days={days}
-    handleSharePicks={handleSharePicks}
     noPicks={noPicks}
+    optionsActive={search.length > 0 || groupMode !== 'day' || order !== 'openers'}
+    optionsOpen={optionsOpen}
     orderRow={orderRow}
     pickCount={stats.total}
     refreshErrorBanner={refreshErrorBanner}
     searchField={searchField}
     setClashY={setClashY}
     summaryRow={summaryRow}
+    toggleOptions={toggleOptions}
     user={user}
   />;
 
   // Below the rows, as on web: the first pick stays on screen.
   const picksFooter = (
-    <View>
+    <View style={styles.footer}>
+      <CrewSuggestionStrip />
+      {noPicks ? null : <MarkedNoSet />}
       {currentFestival && (
         <View style={styles.offlineCard}>
           <OfflineReadinessCard festivalId={currentFestival.id} />
@@ -775,6 +801,10 @@ function PicksScreen() {
     />
   );
 
+  // The wrap is offered only for a crew at this festival.
+  const wrapFestivalId = currentFestival && crewFestivalId === currentFestival.id ? currentFestival.id : null;
+  const browseAction = { label: 'Browse the lineup', onPress: () => router.navigate('/(tabs)') };
+
   // Distinguish "you have no picks at all" from "your filter/search hid them" so
   // the empty state is honest and offers the right next action.
   const emptyComponent =
@@ -785,12 +815,30 @@ function PicksScreen() {
         message={`Nothing matches “${search.trim()}”.`}
         action={{ label: 'Clear filters', onPress: clearFilters }}
       />
+    ) : stats.total === 0 && readOnly ? (
+      <EmptyState
+        illustration="noPicks"
+        title="You had no picks here"
+        action={
+          wrapFestivalId
+            ? {
+                label: `See the ${COPY.wrap.crewName}`,
+                onPress: () => router.push({ pathname: '/wrap', params: { festival: wrapFestivalId, tab: 'crew' } }),
+              }
+            : browseAction
+        }
+      />
     ) : stats.total === 0 ? (
       <EmptyState
         ghostRow="picks"
         title="No picks yet"
-        message="Browse the lineup and tap the sets you want to see."
-        action={{ label: 'Browse the lineup', onPress: () => router.navigate('/(tabs)') }}
+        message="Tap the sets you want to see and they show up here."
+        action={browseAction}
+        secondaryAction={{
+          label: "Scan a friend's QR",
+          variant: 'ghost',
+          onPress: () => router.push({ pathname: '/plan-share', params: { tab: 'scan' } }),
+        }}
       />
     ) : (
       <EmptyState
@@ -848,7 +896,20 @@ function PicksScreen() {
 
   return (
     <View style={styles.container} testID="picks-screen">
-      <ScreenHeader title={COPY.picks.title} icon={CONCEPT_IONICON.picks} />
+      <ScreenHeader
+        title={COPY.picks.title}
+        icon={CONCEPT_IONICON.picks}
+        right={
+          currentFestival && !noPicks ? (
+            <PicksShareMenu
+              exportBusy={exportBusy}
+              handleAddToCalendar={handleAddToCalendar}
+              handleSharePicks={handleSharePicks}
+              signedIn={!!user}
+            />
+          ) : undefined
+        }
+      />
       <StaleRow show={refreshFailed} onRetry={handleRefresh} />
       <View style={styles.body}>{body}</View>
       {showScrollTop ? (

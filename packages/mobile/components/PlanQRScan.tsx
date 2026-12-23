@@ -253,7 +253,7 @@ export default function PlanQRScan() {
       <EmptyState
         icon="camera-outline"
         title="Camera access needed"
-        message="To scan a friend's picks, Festie needs your camera. Nothing is uploaded — scanning happens on-device."
+        message="To scan a friend's picks, Festie needs your camera. Scanning happens on your phone and nothing is uploaded."
         action={{ label: 'Allow camera', onPress: () => void requestPermission() }}
       />
     );

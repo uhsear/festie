@@ -3,8 +3,8 @@ import { View, Text, ScrollView } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
-import { useFestivalCrew, useCrewHub, useFestival, usePicks } from '@festie/shared/hooks';
-import { artistDisplayName, crewPickAddedMessage, crewPlanTitle, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, whereaboutLine } from '@festie/shared/utils';
+import { useFestivalCrew, useCrewHub, useFestival, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
+import { artistDisplayName, crewPickAddedMessage, crewPickCountLabel, CREW_TOP_PICKS_TITLE, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, whereaboutLine } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, GUEST_PROMPT_COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
@@ -34,6 +34,9 @@ const openCrewTab = (tab: 'find' | 'members' | 'plan') =>
 const unbrokenTimes = (range: string) =>
   range.split(' – ').map((time) => time.replaceAll(' ', '\u00A0')).join(' – ');
 
+// Card header icons and row chevrons repeat the text beside them, so screen readers skip them.
+const DECORATIVE = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+
 export default function CrewPlanScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -51,6 +54,7 @@ export default function CrewPlanScreen() {
   const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
   const crewError = useCrewStore((s) => s.error);
   const hub = useCrewHub(nowMs);
+  const readOnly = useFestivalReadOnly();
 
   const gate = (children: ReactNode) => (
     <View style={styles.screen}>
@@ -154,103 +158,109 @@ export default function CrewPlanScreen() {
       accessibilityLabel={`Open ${artistDisplayName(set)}. ${text}`}
       {...artistOpenActions(set)}
     >
-      <Text style={styles.pickMember}>
-        <ArtistNameRuns set={set} />
-      </Text>
-      <Text style={styles.secondaryLine}>{text}</Text>
+      <View style={styles.mixText}>
+        <Text style={styles.pickMember}>
+          <ArtistNameRuns set={set} />
+        </Text>
+        <Text style={styles.secondaryLine}>{text}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.text.secondary} {...DECORATIVE} />
     </AppPressable>
   );
+
+  // After the festival an empty card has nothing to show and nothing left to add.
+  const showMeetUp = !hub.isPast || !!hub.meetingPoint;
+  const showHomeBase = !hub.isPast || !!(crew.homeBaseLocation || crew.homeBaseTime);
 
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: 'Crew plan', headerShown: true }} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
-        <Text style={styles.screenTitle} accessibilityRole="header">{crewPlanTitle(crew.name)}</Text>
-        <Text style={styles.secondaryLine}>{[hub.festivalName ?? festivalName, memberCountLabel(hub.memberCount)].filter(Boolean).join(' · ')}</Text>
-        <FreshnessChip surface="crew" />
+        <Text style={styles.secondaryLine} accessibilityRole="header">
+          {[crew.name, hub.festivalName ?? festivalName, memberCountLabel(hub.memberCount)].filter(Boolean).join(' · ')}
+        </Text>
+        <FreshnessChip surface="crew" onlyWhenNotable frozen={readOnly} />
         <CrewFacesRow />
 
         {/* Active meeting point */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            {/* Aqua, not coral: "Meet up" is a neutral location/navigation
-                feature. Coral is reserved for danger/SOS only (one-accent rule);
-                the live map's equivalent meeting-point pin is neutral, so a coral
-                icon here was an inconsistent accent misuse. */}
-            <Ionicons name="location" size={iconSize.action} color={t.colors.accent.aqua} />
-            <Text style={styles.cardTitle} accessibilityRole="header">Meet up</Text>
-          </View>
-          {hub.meetingPoint ? (
-            <View style={styles.cardBody}>
-              <Text style={styles.primaryLine}>{hub.meetingPoint.label}</Text>
-              <Text style={styles.secondaryLine}>{hub.meetingPoint.location}</Text>
-              {hub.meetingPoint.meet_at ? (
-                <Text style={styles.accentLine}>
-                  {
-                    meetingTimeDisplay(
-                      hub.meetingPoint.meet_at,
-                      hub.meetingPoint.recurs_daily,
-                      days,
-                      new Date(nowMs),
-                      resolveFestivalTimeZone(currentFestival),
-                    ).label
-                  }
-                </Text>
-              ) : null}
+        {showMeetUp ? (
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              {/* Aqua, not coral: "Meet up" is a neutral location/navigation
+                  feature. Coral is reserved for danger/SOS only (one-accent rule);
+                  the live map's equivalent meeting-point pin is neutral, so a coral
+                  icon here was an inconsistent accent misuse. */}
+              <Ionicons name="location" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
+              <Text style={styles.cardTitle} accessibilityRole="header">Meet up</Text>
             </View>
-          ) : (
-            hub.isPast ? (
-              <Text style={styles.emptyLine}>None set</Text>
+            {hub.meetingPoint ? (
+              <View style={styles.cardBody}>
+                <Text style={styles.primaryLine}>{hub.meetingPoint.label}</Text>
+                <Text style={styles.secondaryLine}>{hub.meetingPoint.location}</Text>
+                {hub.meetingPoint.meet_at ? (
+                  <Text style={styles.accentLine}>
+                    {
+                      meetingTimeDisplay(
+                        hub.meetingPoint.meet_at,
+                        hub.meetingPoint.recurs_daily,
+                        days,
+                        new Date(nowMs),
+                        resolveFestivalTimeZone(currentFestival),
+                      ).label
+                    }
+                  </Text>
+                ) : null}
+              </View>
             ) : (
               <>
                 <Text style={styles.emptyLine}>No meeting point yet.</Text>
                 <Button label="Add meeting point" variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
               </>
-            )
-          )}
-        </View>
+            )}
+          </View>
+        ) : null}
 
         {/* Crew home base */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="home" size={iconSize.action} color={t.colors.accent.aqua} />
-            <Text style={styles.cardTitle} accessibilityRole="header">{COPY.homeBase.name}</Text>
-          </View>
-          {crew.homeBaseLocation || crew.homeBaseTime ? (
-            <View style={styles.cardBody}>
-              {crew.homeBaseLocation ? <Text style={styles.primaryLine}>{crew.homeBaseLocation}</Text> : null}
-              {crew.homeBaseTime ? <Text style={styles.secondaryLine}>{formatTimeOrRaw(crew.homeBaseTime)}</Text> : null}
+        {showHomeBase ? (
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="home" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
+              <Text style={styles.cardTitle} accessibilityRole="header">{COPY.homeBase.name}</Text>
             </View>
-          ) : hub.isPast ? (
-            <Text style={styles.emptyLine}>None set</Text>
-          ) : hub.isOwner ? (
-            <>
-              <Text style={styles.emptyLine}>No Home Base yet.</Text>
-              <Button label={COPY.homeBase.set} variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
-            </>
-          ) : (
-            <Text style={styles.emptyLine}>{`No Home Base yet. Ask ${hub.ownerName ?? 'the crew owner'} to set one.`}</Text>
-          )}
-        </View>
+            {crew.homeBaseLocation || crew.homeBaseTime ? (
+              <View style={styles.cardBody}>
+                {crew.homeBaseLocation ? <Text style={styles.primaryLine}>{crew.homeBaseLocation}</Text> : null}
+                {crew.homeBaseTime ? <Text style={styles.secondaryLine}>{formatTimeOrRaw(crew.homeBaseTime)}</Text> : null}
+              </View>
+            ) : hub.isOwner ? (
+              <>
+                <Text style={styles.emptyLine}>No Home Base yet.</Text>
+                <Button label={COPY.homeBase.set} variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
+              </>
+            ) : (
+              <Text style={styles.emptyLine}>{`No Home Base yet. Ask ${hub.ownerName ?? 'the crew owner'} to set one.`}</Text>
+            )}
+          </View>
+        ) : null}
 
         {/* A crew of one has nobody to compare with. */}
         {hub.isPast && hub.memberCount < 2 ? null : hub.isPast ? (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Ionicons name="trophy" size={iconSize.action} color={t.colors.accent.aqua} />
-              <Text style={styles.cardTitle} accessibilityRole="header">How the crew did</Text>
+              <Ionicons name="star-outline" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
+              <Text style={styles.cardTitle} accessibilityRole="header">{CREW_TOP_PICKS_TITLE}</Text>
             </View>
             {hub.howWeDid.length === 0 ? (
               <Text style={styles.emptyLine}>Your crew had no picks in common at this festival.</Text>
             ) : (
-              hub.howWeDid.map((e) => mixRow(e.set, `${e.count} of ${e.total} picked it`))
+              hub.howWeDid.map((e) => mixRow(e.set, crewPickCountLabel(e.count, 'picked')))
             )}
             <Button label={COPY.wrap.open} variant="secondary" size="sm" onPress={() => router.push('/wrap')} />
           </View>
         ) : (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Ionicons name="time" size={iconSize.action} color={t.colors.accent.aqua} />
+              <Ionicons name="time" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
               <Text style={styles.cardTitle} accessibilityRole="header">Up next</Text>
             </View>
             {hub.upNext.length === 0 ? (
@@ -319,17 +329,17 @@ export default function CrewPlanScreen() {
         {!hub.isPast && hub.mix.length > 0 ? (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Ionicons name="people" size={iconSize.action} color={t.colors.accent.aqua} />
+              <Ionicons name="people" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
               <Text style={styles.cardTitle} accessibilityRole="header">Crew mix</Text>
             </View>
-            {hub.mix.map((e) => mixRow(e.set, `${e.count} of ${e.total} want this`))}
+            {hub.mix.map((e) => mixRow(e.set, crewPickCountLabel(e.count, 'want')))}
           </View>
         ) : null}
 
         {hub.whereabouts.length > 0 ? (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Ionicons name="navigate" size={iconSize.action} color={t.colors.accent.aqua} />
+              <Ionicons name="navigate" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
               <Text style={styles.cardTitle} accessibilityRole="header">Where everyone is</Text>
             </View>
             {hub.whereabouts.map((w) => (
@@ -348,7 +358,7 @@ export default function CrewPlanScreen() {
         {hub.openPolls.length > 0 ? (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Ionicons name="bar-chart" size={iconSize.action} color={t.colors.accent.aqua} />
+              <Ionicons name="bar-chart" size={iconSize.action} color={t.colors.accent.aqua} {...DECORATIVE} />
               <Text style={styles.cardTitle} accessibilityRole="header">Open polls</Text>
             </View>
             {hub.openPolls.slice(0, 2).map((p) => (
@@ -379,10 +389,6 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
     padding: t.spacing[4],
     gap: t.spacing[2],
-  },
-  screenTitle: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -453,8 +459,13 @@ const useStyles = makeStyles((t) => ({
   },
   mixRow: {
     minHeight: 44,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: t.spacing[1],
+    gap: t.spacing[2],
+  },
+  mixText: {
+    flex: 1,
     gap: t.spacing[1],
   },
   priorityBadge: {

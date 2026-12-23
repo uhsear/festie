@@ -28,8 +28,8 @@ export interface EmptyStateProps {
   message?: string;
   /** Optional call-to-action button. */
   action?: { label: string; onPress: () => void };
-  /** Optional second action, rendered under the primary one as a secondary button. */
-  secondaryAction?: { label: string; onPress: () => void };
+  /** Optional second action, rendered under the primary one; `ghost` draws it as plain text. */
+  secondaryAction?: { label: string; onPress: () => void; variant?: 'secondary' | 'ghost' };
   /** Shared illustration drawn instead of the icon. */
   illustration?: IllustrationName;
   /** A product-derived ghost row drawn instead of the illustration. */
@@ -95,7 +95,7 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
       {/* R21: CTA button aqua pill per R3 spec (canonical Button primitive). */}
       {action ? <Button label={action.label} onPress={action.onPress} style={styles.action} /> : null}
       {secondaryAction ? (
-        <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant="secondary" style={styles.action} />
+        <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant={secondaryAction.variant ?? 'secondary'} style={styles.action} />
       ) : null}
     </Content>
   );
