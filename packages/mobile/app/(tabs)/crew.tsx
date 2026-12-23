@@ -49,7 +49,7 @@ import Button from '../../components/Button';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import CrewSwitcherSheet from '../../components/CrewSwitcherSheet';
-import SosControl, { SOS_CONTROL_CLEARANCE } from '../../components/SosControl';
+import SosControl from '../../components/SosControl';
 import FestivalChoiceSheet from '../../components/FestivalChoiceSheet';
 import HandOverSheet from '../../components/HandOverSheet';
 import CrewTabBar, { type CrewTabKey } from '../../components/CrewTabBar';
@@ -92,18 +92,16 @@ function CrewScreen() {
   // home-indicator cushion). Crew is a TAB screen — the tab bar in (tabs)/_layout
   // already absorbs the safe-area inset, so we pass includeSafeArea:false to add
   // only the visible cushion and avoid double-padding the last row.
-  // NativeTabs floats above screen content on iOS, so shrink each scroll body by
-  // the tab bar + home indicator (as the Schedule tab does). Without it the last
-  // Manage control, Delete crew, sat under the tab bar and could not be reached.
+  // NativeTabs floats above screen content on iOS, so shrink the body by the tab
+  // bar + home indicator (as the Schedule tab does). Without it the last Manage
+  // control, Delete crew, sat under the tab bar and could not be reached. With a
+  // crew, the body holds the active tab and the SOS row, so neither adds it again.
   const tabBarInset = useTabBarInset();
   const tabBodyStyle = useMemo(() => [styles.flex1, { marginBottom: tabBarInset }], [styles.flex1, tabBarInset]);
   const listBottomPad = useListBottomInset({ includeSafeArea: false });
-  // The SOS control floats over every crew tab, so the lists end clear of it.
-  const memberBottomPad = useListBottomInset({ base: SOS_CONTROL_CLEARANCE, includeSafeArea: false });
-  const tabBottomPad = memberBottomPad;
   const memberListStyle = useMemo(
-    () => [styles.memberList, tabletInset, { paddingBottom: memberBottomPad }],
-    [styles.memberList, tabletInset, memberBottomPad],
+    () => [styles.memberList, tabletInset, { paddingBottom: listBottomPad }],
+    [styles.memberList, tabletInset, listBottomPad],
   );
   const formScrollStyle = useMemo(
     () => [styles.formScroll, tabletInset, { paddingBottom: listBottomPad }],
@@ -111,8 +109,8 @@ function CrewScreen() {
   );
   // Per-tab scroll padding for the non-Members tabs (Plan / Logistics / Money).
   const tabScrollStyle = useMemo(
-    () => [styles.tabScroll, tabletInset, { paddingBottom: tabBottomPad }],
-    [styles.tabScroll, tabletInset, tabBottomPad],
+    () => [styles.tabScroll, tabletInset, { paddingBottom: listBottomPad }],
+    [styles.tabScroll, tabletInset, listBottomPad],
   );
 
   const user = useAuthStore((s) => s.user);
@@ -859,97 +857,99 @@ function CrewScreen() {
         badges={{ plan: openPolls, money: unsettled }}
       />
 
-      {crewTab === 'members' ? (
-        <CrewMembersTab
-          crew={crew}
-          crewFestival={crewFestival}
-          crewRefreshControl={crewRefreshControl}
-          staleNote={staleNote}
-          editTotemEmoji={editTotemEmoji}
-          editTotemName={editTotemName}
-          festivalDays={festivalDays}
-          forceAddBusy={forceAddBusy}
-          forceAddName={forceAddName}
-          forceAddOpen={forceAddOpen}
-          handleDelete={handleDelete}
-          handleForceAdd={handleForceAdd}
-          handleKick={handleKick}
-          handleLeave={handleLeave}
-          handleOwnerLeave={handleOwnerLeave}
-          handleReform={handleReform}
-          handleRegenerate={handleRegenerate}
-          handleSaveRename={handleSaveRename}
-          handleSaveTotem={handleSaveTotem}
-          handleShareInvite={handleShareInvite}
-          handleTransfer={handleTransfer}
-          inviteExpiry={inviteExpiry}
-          inviteExpired={inviteExpired}
-          isOwner={isOwner}
-          readOnly={readOnly}
-          memberListStyle={memberListStyle}
-          members={members}
-          openTotemEditor={openTotemEditor}
-          reformBusy={reformBusy}
-          regenBusy={regenBusy}
-          renameBusy={renameBusy}
-          renameOpen={renameOpen}
-          renameText={renameText}
-          setEditTotemEmoji={setEditTotemEmoji}
-          setEditTotemName={setEditTotemName}
-          setForceAddName={setForceAddName}
-          setForceAddOpen={setForceAddOpen}
-          setInviteQrOpen={setInviteQrOpen}
-          setRenameOpen={setRenameOpen}
-          setRenameText={setRenameText}
-          setTotemEditOpen={setTotemEditOpen}
-          tabBodyStyle={tabBodyStyle}
-          totemBusy={totemBusy}
-          totemEditOpen={totemEditOpen}
-          user={user}
-        />
-      ) : crewTab === 'plan' ? (
-        <CrewPlanTab
-          crew={crew}
-          crewRefreshControl={crewRefreshControl}
-          staleNote={staleNote}
-          isOwner={isOwner}
-          readOnly={readOnly}
-          openPollCount={openPolls}
-          packingDone={packingDone}
-          packingLeft={packingLeft}
-          rideCount={rideCount}
-          tabBodyStyle={tabBodyStyle}
-          tabScrollStyle={tabScrollStyle}
-          user={user}
-        />
-      ) : crewTab === 'find' ? (
-        <CrewFindTab
-          crew={crew}
-          crewFestival={crewFestival}
-          crewRefreshControl={crewRefreshControl}
-          staleNote={staleNote}
-          festivalDays={festivalDays}
-          inviteCard={inviteCard}
-          isOwner={isOwner}
-          readOnly={readOnly}
-          lowPowerMode={lowPowerMode}
-          tabBodyStyle={tabBodyStyle}
-          tabScrollStyle={tabScrollStyle}
-          user={user}
-        />
-      ) : (
-        <CrewMoneyTab
-          crew={crew}
-          crewRefreshControl={crewRefreshControl}
-          staleNote={staleNote}
-          hasUnsettledBalance={unsettled}
-          members={members}
-          tabBodyStyle={tabBodyStyle}
-          tabScrollStyle={tabScrollStyle}
-          user={user}
-        />
-      )}
-      <SosControl crewId={crew.id} bottomInset={tabBarInset} />
+      <View style={tabBodyStyle}>
+        {crewTab === 'members' ? (
+          <CrewMembersTab
+            crew={crew}
+            crewFestival={crewFestival}
+            crewRefreshControl={crewRefreshControl}
+            staleNote={staleNote}
+            editTotemEmoji={editTotemEmoji}
+            editTotemName={editTotemName}
+            festivalDays={festivalDays}
+            forceAddBusy={forceAddBusy}
+            forceAddName={forceAddName}
+            forceAddOpen={forceAddOpen}
+            handleDelete={handleDelete}
+            handleForceAdd={handleForceAdd}
+            handleKick={handleKick}
+            handleLeave={handleLeave}
+            handleOwnerLeave={handleOwnerLeave}
+            handleReform={handleReform}
+            handleRegenerate={handleRegenerate}
+            handleSaveRename={handleSaveRename}
+            handleSaveTotem={handleSaveTotem}
+            handleShareInvite={handleShareInvite}
+            handleTransfer={handleTransfer}
+            inviteExpiry={inviteExpiry}
+            inviteExpired={inviteExpired}
+            isOwner={isOwner}
+            readOnly={readOnly}
+            memberListStyle={memberListStyle}
+            members={members}
+            openTotemEditor={openTotemEditor}
+            reformBusy={reformBusy}
+            regenBusy={regenBusy}
+            renameBusy={renameBusy}
+            renameOpen={renameOpen}
+            renameText={renameText}
+            setEditTotemEmoji={setEditTotemEmoji}
+            setEditTotemName={setEditTotemName}
+            setForceAddName={setForceAddName}
+            setForceAddOpen={setForceAddOpen}
+            setInviteQrOpen={setInviteQrOpen}
+            setRenameOpen={setRenameOpen}
+            setRenameText={setRenameText}
+            setTotemEditOpen={setTotemEditOpen}
+            tabBodyStyle={styles.flex1}
+            totemBusy={totemBusy}
+            totemEditOpen={totemEditOpen}
+            user={user}
+          />
+        ) : crewTab === 'plan' ? (
+          <CrewPlanTab
+            crew={crew}
+            crewRefreshControl={crewRefreshControl}
+            staleNote={staleNote}
+            isOwner={isOwner}
+            readOnly={readOnly}
+            openPollCount={openPolls}
+            packingDone={packingDone}
+            packingLeft={packingLeft}
+            rideCount={rideCount}
+            tabBodyStyle={styles.flex1}
+            tabScrollStyle={tabScrollStyle}
+            user={user}
+          />
+        ) : crewTab === 'find' ? (
+          <CrewFindTab
+            crew={crew}
+            crewFestival={crewFestival}
+            crewRefreshControl={crewRefreshControl}
+            staleNote={staleNote}
+            festivalDays={festivalDays}
+            inviteCard={inviteCard}
+            isOwner={isOwner}
+            readOnly={readOnly}
+            lowPowerMode={lowPowerMode}
+            tabBodyStyle={styles.flex1}
+            tabScrollStyle={tabScrollStyle}
+            user={user}
+          />
+        ) : (
+          <CrewMoneyTab
+            crew={crew}
+            crewRefreshControl={crewRefreshControl}
+            staleNote={staleNote}
+            hasUnsettledBalance={unsettled}
+            members={members}
+            tabBodyStyle={styles.flex1}
+            tabScrollStyle={tabScrollStyle}
+            user={user}
+          />
+        )}
+        <SosControl docked crewId={crew.id} />
+      </View>
     </View>
   );
 }

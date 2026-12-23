@@ -28,9 +28,13 @@ describe('crew invite card scrolls with the tab body', () => {
     expect(card).toBeLessThan(findTab.indexOf('<CrewCheckIn'));
   });
 
-  it('keeps the iOS tab bar inset', () => {
+  it('keeps the iOS tab bar inset, once: on the container of the tab body and the SOS row', () => {
     expect(src).toContain('const tabBarInset = useTabBarInset();');
     expect(src).toContain('[styles.flex1, { marginBottom: tabBarInset }]');
-    expect(src).toContain('bottomInset={tabBarInset}');
+    expect(src).toMatch(/<View style=\{tabBodyStyle\}>\s*\{crewTab === 'members' \? \(/);
+    const tabs = src.slice(src.indexOf("{crewTab === 'members' ? ("), src.indexOf('<SosControl'));
+    expect(tabs.match(/tabBodyStyle=\{styles\.flex1\}/g)).toHaveLength(4);
+    expect(tabs).not.toContain('tabBodyStyle={tabBodyStyle}');
+    expect(src).not.toContain('bottomInset={tabBarInset}');
   });
 });
