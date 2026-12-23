@@ -24,6 +24,7 @@ import LoadingState from '../../components/LoadingState';
 import { ConfirmDialog, FilterChip, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import FestivalLinkQRSheet from '../../components/manage/FestivalLinkQRSheet';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { TAB_ROLE } from '../../lib/tabRole';
 
 /**
  * Organizer home on mobile: the screen behind Account > Manage your festivals. It mirrors the web /manage
@@ -265,7 +266,7 @@ export default function ManageScreen() {
               key={org.id}
               label={org.name}
               active={org.id === current?.id}
-              accessibilityRole="tab"
+              accessibilityRole={TAB_ROLE}
               accessibilityState={{ selected: org.id === current?.id }}
               onPress={() => setOrgId(org.id)}
             />

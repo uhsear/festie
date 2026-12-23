@@ -89,7 +89,7 @@ describe('organizer home R8: delete draft', () => {
 
 describe('organizer home: organization switcher', () => {
   it('marks the selected organization with the FilterChip look and the tab state', () => {
-    expect(home).toMatch(/<FilterChip[^/]*active=\{org\.id === current\?\.id\}[^/]*accessibilityRole="tab"[^/]*accessibilityState=\{\{ selected: org\.id === current\?\.id \}\}/);
+    expect(home).toMatch(/<FilterChip[^/]*active=\{org\.id === current\?\.id\}[^/]*accessibilityRole=\{TAB_ROLE\}[^/]*accessibilityState=\{\{ selected: org\.id === current\?\.id \}\}/);
     expect(home).not.toContain('buttonActive');
   });
 });

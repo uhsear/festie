@@ -18,6 +18,7 @@ import AppPressable from '../components/AppPressable';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { RATING_IONICON } from '../lib/ratingIcon';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
+import { TAB_ROLE } from '../lib/tabRole';
 import { useSharedValue, withTiming, Easing, useDerivedValue, runOnJS } from 'react-native-reanimated';
 import EmptyState from '../components/EmptyState';
 import Button from '../components/Button';
@@ -179,7 +180,7 @@ export default function WrapScreen() {
       <AppPressable
         style={[styles.tab, tab === 'me' && styles.tabActive]}
         onPress={() => setTab('me')}
-        accessibilityRole="tab"
+        accessibilityRole={TAB_ROLE}
         accessibilityState={{ selected: tab === 'me' }}
       >
         <Text style={[styles.tabText, tab === 'me' && styles.tabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -189,7 +190,7 @@ export default function WrapScreen() {
       <AppPressable
         style={[styles.tab, tab === 'crew' && styles.tabActive]}
         onPress={() => setTab('crew')}
-        accessibilityRole="tab"
+        accessibilityRole={TAB_ROLE}
         accessibilityState={{ selected: tab === 'crew' }}
       >
         <Text
