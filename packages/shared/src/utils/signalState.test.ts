@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshnessFor, signalStateFor, signalGlows, signalAgeNumeral, LIVE_MAX_AGE_MS, AGING_MAX_AGE_MS } from './signalState';
+import { freshnessFor, signalStateFor, signalGlows, signalIsNotable, signalAgeNumeral, LIVE_MAX_AGE_MS, AGING_MAX_AGE_MS } from './signalState';
 import type { SignalState } from './signalState';
 
 describe('freshnessFor', () => {
@@ -32,6 +32,20 @@ describe('signalStateFor', () => {
   });
   it('keeps the glow for live only', () => {
     expect(['live', 'aging', 'stale', 'offline'].filter((s) => signalGlows(s as SignalState))).toEqual(['live']);
+  });
+});
+
+describe('signalIsNotable', () => {
+  const states: SignalState[] = ['live', 'aging', 'stale', 'offline'];
+  it('is stale or offline data, never live or aging', () => {
+    expect(states.filter((s) => signalIsNotable(s, 0))).toEqual(['stale', 'offline']);
+  });
+  it('is offline only for a frozen festival, whose data no longer changes', () => {
+    expect(states.filter((s) => signalIsNotable(s, 0, true))).toEqual(['offline']);
+  });
+  it('is every state while a change waits to be sent', () => {
+    expect(states.filter((s) => signalIsNotable(s, 1))).toEqual(states);
+    expect(states.filter((s) => signalIsNotable(s, 1, true))).toEqual(states);
   });
 });
 
