@@ -714,6 +714,50 @@ describe('a newer write of something in the failed list', () => {
     expect(ui.getState().failedSync.map((f) => f.clientId)).toEqual([`${kind}-p2-a`, `${other}-p1-a`]);
   });
 
+  describe('that rates a set whose failed rating has a note', () => {
+    const NOTED = { clientId: 'rate-s1', label: 'x', method: 'POST', url: '/ratings/s1', body: { rating: 4, note: 'great closer' }, error: 'x', at: 1, idempotencyKey: 'old-key', maybeSent: true };
+
+    it.each([
+      ['new stars', true, 'POST', { rating: 5 }, { rating: 5, note: 'great closer' }],
+      ['new stars', false, 'POST', { rating: 5 }, { rating: 5, note: 'great closer' }],
+      ['a new note', false, 'POST', { rating: 5, note: 'meh' }, null],
+      ['a cleared note', false, 'POST', { rating: 5, note: '' }, null],
+      ['no rating', true, 'DELETE', undefined, null],
+      ['no rating', false, 'DELETE', undefined, null],
+    ] as const)('with %s (queued: %s) keeps only a note that never reached the server', async (_n, offline, method, body, left) => {
+      const { api: realApi, queue, ui } = await loadRealQueue();
+      const net = recordingFetch();
+      await queue.clearPersistedFailed();
+      queue.surfaceFailedSync(NOTED);
+      ui.setState({ offlineMode: offline });
+      await (method === 'POST' ? realApi.post('/ratings/s1', body, { clientId: 'rate-s1' }) : realApi.delete('/ratings/s1', { clientId: 'rate-s1' }));
+      expect(ui.getState().failedSync.map((f) => f.body)).toEqual(left ? [left] : []);
+      if (!left) return;
+
+      // The stored copy changed too, and Try again must not reuse a key the server may have answered for the old stars.
+      ui.setState({ offlineMode: false, failedSync: [] });
+      await queue.drainQueue();
+      await queue.hydrateFailedSync();
+      const [row] = ui.getState().failedSync as (typeof NOTED)[];
+      expect(row!.body).toEqual(left);
+      expect(queue.retryIdempotencyKey(row!)).not.toBe('old-key');
+      await queue.retryFailed(row!);
+      expect(net.sent.at(-1)!.body).toEqual(left);
+      expect(ui.getState().failedSync).toEqual([]);
+    });
+
+    it('keeps the note when the queued new stars fail too', async () => {
+      const { api: realApi, queue, ui } = await loadRealQueue();
+      queue.surfaceFailedSync(NOTED);
+      ui.setState({ offlineMode: true });
+      await realApi.post('/ratings/s1', { rating: 5 }, { clientId: 'rate-s1' });
+      ui.setState({ offlineMode: false });
+      vi.stubGlobal('fetch', async () => ({ ok: false, status: 403, statusText: 'Forbidden', headers: { get: () => null }, json: async () => ({}) }));
+      await queue.drainQueue();
+      expect(ui.getState().failedSync.map((f) => f.body)).toEqual([{ rating: 5, note: 'great closer' }]);
+    });
+  });
+
   it('keeps the failed row when the web queue could not store the newer write', async () => {
     const { api: realApi, queue, ui } = await loadRealQueue();
     const { registerOfflineQueue: register } = await import('../offlineQueueRegistry');

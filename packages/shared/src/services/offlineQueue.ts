@@ -187,14 +187,20 @@ function recordFailed(m: QueuedMutation, error: string): void {
   surfaceFailedSync(item);
 }
 
-/** Show a failed item in uiStore.failedSync and persist it so it survives a restart or reload. */
+/**
+ * Show a failed item in uiStore.failedSync and persist it so it survives a restart or reload. New stars that fail
+ * keep the note of the failed rating they replace in the list.
+ */
 export function surfaceFailedSync(item: FailedSyncRecord): void {
+  let row = item;
   try {
-    useUIStore.getState().addFailedSync(item);
+    const { failedSync, addFailedSync } = useUIStore.getState();
+    row = keepQueuedNote(item, failedSync.find((f) => f.clientId === item.clientId));
+    addFailedSync(row);
   } catch {
     /* store not ready */
   }
-  void persistFailedSync(item);
+  void persistFailedSync(row);
 }
 
 /** Remove a failed item from the store AND storage, so hydrate does not bring it back. Keeps any optimistic row. Never throws. */
@@ -476,16 +482,22 @@ export function hasNewerWrite(queue: readonly PendingEntry[], write: WriteTarget
 /**
  * A newer write was queued or sent: forget the failed ones it replaces, or Try again would put the old
  * value back. A body under the default `METHOD:path` key can be partial (one home base field), so there
- * the newer body must set every field the failed one did (`wholeValue` false).
+ * the newer body must set every field the failed one did (`wholeValue` false). A failed rating note that the
+ * newer stars do not carry never reached the server, so that row stays and takes the new stars.
  */
-export async function forgetReplacedFailure(write: WriteTarget & { wholeValue: boolean }): Promise<void> {
+export async function forgetReplacedFailure(write: WriteTarget & { method: string; wholeValue: boolean }): Promise<void> {
   if (MERGED_PICKS.test(write.clientId)) return;
   const replaced = useUIStore.getState().failedSync.filter((f) =>
     f.clientId === write.clientId
       ? write.wholeValue || setsSameFields(write, f)
       : replacesQueued(write, f) || replacesPatch(write, f),
   );
-  for (const f of replaced) await forgetFailed(f.clientId);
+  for (const f of replaced) {
+    const merged = keepQueuedNote(write, f);
+    // maybeSent off: Try again needs a fresh key, because the old one can replay the answer to the old stars.
+    if (merged !== write) surfaceFailedSync({ ...f, body: merged.body, maybeSent: false });
+    else await forgetFailed(f.clientId);
+  }
 }
 
 const DEFAULT_RATE_LIMIT_WAIT_MS = 30_000;

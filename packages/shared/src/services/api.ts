@@ -180,7 +180,7 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
       maybeSent,
     }, startedAt)) !== false;
   }
-  if (stored) await forgetReplacedFailure({ clientId, url: path, body, wholeValue: options.clientId !== undefined });
+  if (stored) await forgetReplacedFailure({ clientId, url: path, method, body,wholeValue: options.clientId !== undefined });
 
   if (method === 'POST') {
     const optimistic = { ...(body as object), id: clientId, _optimistic: true } as T;
@@ -285,7 +285,7 @@ async function dropReplacedWrites(url: string, method: string, options: ApiOptio
       await discardQueued((queued) => queued.createdAt < startedAt && replacesQueued({ clientId, url }, queued));
     }
     // A failed create stays: its queued children need its own replay to learn the real id.
-    if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, url, body, wholeValue });
+    if (!clientId.startsWith('POST:') && failedSync.length > 0) await forgetReplacedFailure({ clientId, url, method, body, wholeValue });
   } catch (err) {
     console.warn('offline queue: dropping a replaced write failed', err);
   }
