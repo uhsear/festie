@@ -733,7 +733,7 @@ export default function CrewMap({
   const onSelectPlace = interactive ? selectPlace : undefined;
   useMeetingPointMarkers(mapRef, glRef, status, pins, pinsKey, mpMarkersRef, onSelectPlace);
   useStageMarkers(mapRef, glRef, status, stagePins, stagesKey, stageMarkersRef, onSelectPlace);
-  useAmenityMarkers(mapRef, glRef, status, drawnAmenityPins, amenitiesKey, amenityMarkersRef, onSelectPlace);
+  useAmenityMarkers(mapRef, glRef, status, drawnAmenityPins, amenitiesKey, amenityMarkersRef, onSelectPlace, keepAmenityId);
   usePeerMarkers(mapRef, glRef, status, peers, peersKey, stagePins, stagesKey, peerMarkersRef, selectPursue);
   useSosMarkers(mapRef, glRef, status, sosList, sosIdsKey, sosCoordsKey, sosMarkersRef, sosFramedRef, selectPursue);
   useSelfMarker(mapRef, glRef, status, selfCoord, accuracyM, interactive);

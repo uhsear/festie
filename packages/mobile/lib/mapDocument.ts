@@ -38,7 +38,7 @@
 
 import { colors, colorsDaylight, durationSpatial, spacing } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { AMENITY_DISC_PX, DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { inkOnFill } from './inkOnFill';
 import { safeJsonForScript } from './webviewBridge';
 import {
@@ -320,6 +320,8 @@ export function buildMapHtml(
       content: ''; position: absolute; top: 50%; left: 50%;
       width: 44px; height: 44px; min-width: 100%; min-height: 100%; transform: translate(-50%, -50%);
     }
+    /* Behind the tag, which is the stage's button: a screen reader finds what is under the finger by hit test. */
+    .festie-stage::after { z-index: -1; }
     /* Zoom buttons: 44px touch targets (maplibre ships 29px). */
     .maplibregl-ctrl-group button { width: 44px; height: 44px; }
     .maplibregl-ctrl-group { display: none; }
@@ -473,6 +475,7 @@ export function buildMapHtml(
       PIN_MARKERS.concat(MAPDATA_MARKERS).forEach(function (m) {
         m.getElement().classList.toggle('festie-selected', m.festiePlace === SELECTED);
       });
+      thinAmenities();
     }
     window.__festieSetSelected = function (kind, id) {
       SELECTED = kind ? kind + ':' + id : null;
@@ -651,14 +654,34 @@ export function buildMapHtml(
       function ch(v) { var h = Math.round(v * ${DAYLIGHT_SHADE}).toString(16); return h.length < 2 ? '0' + h : h; }
       return '#' + ch((n >> 16) & 255) + ch((n >> 8) & 255) + ch(n & 255);
     }
-    function renderMapData(map, markers) {
+    // A copy of shared amenityDiscsToKeep, which this page cannot import; change both. It runs after every
+    // render, selection and zoom. The organizer editor keeps every disc, because each pin must stay reachable.
+    var DISC_MAP = null;
+    var KEEP_ALL_DISCS = false;
+    function thinAmenities() {
+      if (KEEP_ALL_DISCS) return;
+      var keep = [];
+      MAPDATA_MARKERS.filter(function (m) { return m.festiePlace.indexOf('amenity:') === 0; }).forEach(function (disc, i, discs) {
+        keep[i] = disc.festiePlace === SELECTED || disc.festieType === 'medical' || !discs.some(function (other, j) {
+          return (other.festiePlace === SELECTED || (j < i && keep[j])) && other.festieType === disc.festieType &&
+            DISC_MAP.project(other.getLngLat()).dist(DISC_MAP.project(disc.getLngLat())) < ${AMENITY_DISC_PX};
+        });
+        disc.getElement().style.display = keep[i] ? '' : 'none';
+      });
+    }
+    function renderMapData(map, markers, keepAll) {
+      DISC_MAP = map;
+      KEEP_ALL_DISCS = !!keepAll;
       MAPDATA_MARKERS.forEach(function (m) { try { m.remove(); } catch (e) {} });
       MAPDATA_MARKERS = [];
       (markers || []).forEach(function (p) {
         var el = document.createElement('div');
+        var button = el;
         if (p.kind === 'stage') {
           el.className = 'festie-stage';
           var tag = document.createElement('span');
+          // The tag is the button, because VoiceOver gave the whole signpost a frame far larger than it. A press bubbles to el.
+          button = tag;
           tag.className = 'festie-stage-tag';
           // RN sends aqua for a stage without a colour, so these fallbacks are only a guard.
           tag.style.border = '2px solid ' + (shade(p.color) || '${ui.chipBorder}');
@@ -674,9 +697,9 @@ export function buildMapHtml(
           el.textContent = p.glyph || '';
         }
         var aLabel = (p.kind === 'stage' ? 'Stage: ' : 'Amenity: ') + p.label;
-        el.setAttribute('role', 'button');
-        el.setAttribute('aria-label', aLabel);
-        el.setAttribute('title', aLabel);
+        button.setAttribute('role', 'button');
+        button.setAttribute('aria-label', aLabel);
+        button.setAttribute('title', aLabel);
         (function (pin) {
           el.addEventListener('click', function (e) {
             if (!PLACE_TAPS) return;
@@ -688,6 +711,7 @@ export function buildMapHtml(
           .setLngLat([p.longitude, p.latitude])
           .addTo(map);
         marker.festiePlace = (p.kind === 'stage' ? 'stage:' : 'amenity:') + p.id;
+        marker.festieType = p.amenityType;
         MAPDATA_MARKERS.push(marker);
       });
       markSelected();
@@ -820,6 +844,7 @@ export function buildMapHtml(
         try { map.touchZoomRotate && map.touchZoomRotate.disableRotation(); } catch (e) {}
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
         map.on('moveend', function () { checkAway(map); });
+        map.on('zoomend', thinAmenities);
         map.on('load', function () {
           // MapLibre opens the compact credit until the first drag, wrapping over the map. The OSMF
           // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
@@ -956,9 +981,9 @@ export function buildMapHtml(
 
         // Push static festival map data (stage + amenity markers). Independent of
         // the meeting/peer/SOS layers above — does not touch them.
-        window.__festieSetMapData = function (markers) {
+        window.__festieSetMapData = function (markers, keepAll) {
           try {
-            renderMapData(map, markers || []);
+            renderMapData(map, markers || [], keepAll);
           } catch (err) { post({ type: 'error', reason: 'mapdata-update' }); }
         };
 

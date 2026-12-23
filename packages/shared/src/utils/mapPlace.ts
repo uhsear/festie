@@ -79,6 +79,34 @@ export function amenitiesToDraw(
   );
 }
 
+/** An amenity disc's width in px on both maps: closer centres than this overlap. */
+export const AMENITY_DISC_PX = 24;
+
+/**
+ * Which drawn discs to show at this zoom: of those that would sit on each other, one per type stays, and
+ * the selected place takes its spot. First aid always shows. The mobile map document holds a copy, because
+ * it cannot import this; change both.
+ */
+export function amenityDiscsToKeep<T extends Pick<MapPin, 'id' | 'amenityType'>>(
+  discs: readonly T[],
+  selectedId: string | null,
+  distancePx: (a: T, b: T) => number,
+): boolean[] {
+  const keep: boolean[] = [];
+  discs.forEach((disc, i) => {
+    keep[i] =
+      disc.id === selectedId ||
+      disc.amenityType === 'medical' ||
+      !discs.some(
+        (other, j) =>
+          (other.id === selectedId || (j < i && keep[j])) &&
+          other.amenityType === disc.amenityType &&
+          distancePx(other, disc) < AMENITY_DISC_PX,
+      );
+  });
+  return keep;
+}
+
 /**
  * The chosen type after a chip tap. A second tap clears it unless `keep`: pass true while a route or a
  * location request runs, and for a chip that starts a Nearest route, so one tap always starts it.
