@@ -256,6 +256,7 @@ describe('a session that ended without a sign-out', () => {
     ['login', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ user: account('b'), token: 'tb' }), useAuthStore.getState().login({} as any))],
     ['register', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ user: account('b'), token: 'tb' }), useAuthStore.getState().register({} as any))],
     ['a provider', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ status: 'signed-in', user: account('b') }), useAuthStore.getState().signInWithProvider('google', {} as any))],
+    ['a Discord redeem', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ status: 'signed-in', user: account('b') }), useAuthStore.getState().redeemDiscord({} as any))],
     ['a provider sign-up', () => (vi.spyOn(api, 'post').mockResolvedValueOnce({ user: account('b') }), useAuthStore.getState().completeProviderSignup({} as any))],
     ['checkSession', () => (vi.spyOn(api, 'get').mockResolvedValueOnce({ user: account('b') }), useAuthStore.getState().checkSession())],
     ['setUser', async () => useAuthStore.getState().setUser(account('b'))],
@@ -271,7 +272,7 @@ describe('a session that ended without a sign-out', () => {
     await vi.waitFor(async () => expect(await persistedFailed()).toEqual([]));
     expect(useUIStore.getState()).toMatchObject({ failedSync: [], pendingSync: 0 });
     expect(useCrewStore.getState()).toMatchObject({ crews: [], activeCrew: null, expenses: [] });
-    expect(useFestivalDataStore.getState()).toMatchObject({ currentProfile: null, allProfiles: [], pickCounts: {} });
+    expect(useFestivalDataStore.getState()).toMatchObject({ currentProfile: null, allProfiles: [], pickCounts: {}, lastSavedAt: null });
     expect(useInboxStore.getState()).toMatchObject({ items: [], loaded: false });
     expect(useFollowStore.getState().festivalIds).toEqual([]);
     expect(useModerationStore.getState().blockedUserIds).toEqual([]);

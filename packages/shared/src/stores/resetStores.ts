@@ -30,6 +30,8 @@ export function resetAccountStores(): void {
     _cachedCrewId: null,
   });
   useUIStore.setState({ pendingSync: 0, failedSync: [] });
+  // The line above looks like a finished sync, which would show the new account "Saved".
+  useFestivalDataStore.setState({ lastSavedAt: null });
   useInboxStore.setState({ items: [], seenAt: null, loaded: false, loading: false, error: null });
   useNotificationPrefsStore.setState({
     prefs: DEFAULT_NOTIFICATION_PREFS,
