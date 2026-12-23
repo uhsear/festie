@@ -4,7 +4,6 @@ import {
   Text,
   Keyboard,
   Alert,
-  RefreshControl,
   AppState,
   Share,
   AccessibilityInfo,
@@ -46,6 +45,7 @@ import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
 import Button from '../../components/Button';
+import PullRefreshControl from '../../components/PullRefreshControl';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import CrewSwitcherSheet from '../../components/CrewSwitcherSheet';
@@ -334,11 +334,12 @@ function CrewScreen() {
   // Pull-to-refresh: re-fetch the crew list and the active crew (members,
   // polls, meeting points, expenses all reload off selectCrew + the effect).
   const handleRefresh = useCallback(() => {
-    loadCrews().catch((err) => Sentry.captureException(err));
+    const loads = [loadCrews().catch((err) => Sentry.captureException(err))];
     if (activeCrew) {
-      selectCrew(activeCrew.id).catch((err) => Sentry.captureException(err));
+      loads.push(selectCrew(activeCrew.id).catch((err) => Sentry.captureException(err)));
       reloadCrewSections();
     }
+    return Promise.all(loads);
   }, [loadCrews, activeCrew, selectCrew, reloadCrewSections]);
 
   // Error states clear only on a new load, so a rate limit or a dropped connection
@@ -728,15 +729,7 @@ function CrewScreen() {
     );
 
   // Shared pull-to-refresh control (only one tab renders at a time).
-  const crewRefreshControl = (
-    <RefreshControl
-      refreshing={crewLoading}
-      onRefresh={handleRefresh}
-      tintColor={t.colors.accent.aqua}
-      colors={[t.colors.accent.aqua]}
-      progressBackgroundColor={t.colors.bg.secondary}
-    />
-  );
+  const crewRefreshControl = <PullRefreshControl onRefresh={handleRefresh} />;
 
   // Solo-crew setup shows on Find only; Members keeps its own invite bar.
   const inviteCard =

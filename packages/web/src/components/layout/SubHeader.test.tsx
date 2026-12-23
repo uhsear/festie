@@ -590,11 +590,14 @@ describe('SubHeader genre chips', () => {
     storeState.sets = richSets;
     storeState.activeGenres = ['house'];
     storeState.hiddenDays = [1];
+    const twoDays = storeState.days;
+    storeState.days = [...twoDays, { id: 'd3', label: 'Sun', date: '2026-05-31' }];
     // The days row is hidden once the festival is over, so render during the fixture's first day.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-05-29T18:00:00'));
     onTestFinished(() => {
       vi.useRealTimers();
+      storeState.days = twoDays;
     });
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     const classes = (name: string) => screen.getByRole('button', { name }).className.split(' ').sort();
@@ -610,13 +613,17 @@ describe('SubHeader genre chips', () => {
   });
 
   it.each([
-    ['during the festival', '2026-05-29T18:00:00', 1],
-    ['after it has ended', '2026-06-10T18:00:00', 0],
-  ])('offers the days row %s: %i row(s)', (_when, now, rows) => {
+    ['during a three-day festival', '2026-05-29T18:00:00', 3, 1],
+    ['after it has ended', '2026-06-10T18:00:00', 3, 0],
+    ['during a two-day festival, where it only repeats the day tabs', '2026-05-29T18:00:00', 2, 0],
+  ])('offers the days row %s', (_when, now, dayCount, rows) => {
+    const twoDays = storeState.days;
+    storeState.days = [...twoDays, { id: 'd3', label: 'Sun', date: '2026-05-31' }].slice(0, dayCount);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(now));
     onTestFinished(() => {
       vi.useRealTimers();
+      storeState.days = twoDays;
     });
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     expect(screen.queryAllByRole('group', { name: "Only show the days I'm going" })).toHaveLength(rows);

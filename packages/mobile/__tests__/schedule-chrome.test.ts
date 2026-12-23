@@ -108,8 +108,9 @@ describe('Lineup controls', () => {
     expect(row).toContain("{user && phase !== 'post' ? <OfflineStatusChip remind hidden={cardOffersDownload} /> : null}");
     expect(controls).toContain('{statusItems}');
     // Hidden, never unmounted, and only while the ready card on screen can start the download: a done row cannot.
-    expect(controls).toContain(
-      "const cardOffersDownload = showReadyCard && ready.items.some((item) => item.key === 'offline' && !item.done);",
+    // While that card is closed the chip still reports a download that runs or failed.
+    expect(controls.replace(/\s+/g, ' ')).toContain(
+      "const cardOffersDownload = showReadyCard && ready.items.some((item) => item.key === 'offline' && !item.done) && (readyOpen || 'idle');",
     );
     expect(read('components/FestivalReadyCard.tsx')).toContain("if (item.key === 'offline' && !item.done && user && festivalId) {");
   });
@@ -152,9 +153,9 @@ describe('Lineup controls', () => {
     expect(chips).toContain('accessibilityState={{ selected: on }}');
   });
 
-  it('offers My picks only with picks, and the days row last and not after the festival', () => {
+  it('offers My picks only with picks, and the days row last, from three days up and not after the festival', () => {
     expect(controls).toContain('const showMyPicks = !!currentProfile && canFilterMine;');
-    expect(controls).toContain("const showDaysGoing = days.length > 1 && phase !== 'post';");
+    expect(controls).toContain("const showDaysGoing = days.length > 2 && phase !== 'post';");
     expect(controls.indexOf('{showDaysGoing ? (')).toBeGreaterThan(controls.indexOf('{showGroupBy ? ('));
   });
 

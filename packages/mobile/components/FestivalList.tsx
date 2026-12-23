@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, BackHandler, TextInput, ActivityIndicator, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
+import { View, Text, FlatList, BackHandler, TextInput, ActivityIndicator, ScrollView, Share, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { useFocusEffect } from 'expo-router';
@@ -14,6 +14,7 @@ import { useSetFestivalPickerOpen } from '../contexts/TopBannerContext';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import LoadErrorState from './LoadErrorState';
+import PullRefreshControl from './PullRefreshControl';
 import { Skeleton } from './Skeleton';
 import FollowButton from './FollowButton';
 import GuestLegalFooter from './GuestLegalFooter';
@@ -539,10 +540,10 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [showPast]);
 
-  const handleRefresh = useCallback(() => {
-    if (showPast) loadArchivedFestivals().catch(() => {});
-    else loadFestivals().catch(() => {});
-  }, [showPast, loadFestivals, loadArchivedFestivals]);
+  const handleRefresh = useCallback(
+    () => (showPast ? loadArchivedFestivals() : loadFestivals()).catch(() => {}),
+    [showPast, loadFestivals, loadArchivedFestivals],
+  );
 
   // Only the tapped card is disabled; a refresh or another festival's load must not lock the rest.
   const [selectingId, setSelectingId] = useState<string | null>(null);
@@ -647,15 +648,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
 
   const keyExtractor = useCallback((item: ListRow) => item.key, []);
 
-  const refreshControl = (
-    <RefreshControl
-      refreshing={showPast ? archivedLoading : isLoading}
-      onRefresh={handleRefresh}
-      tintColor={t.colors.accent.aqua}
-      colors={[t.colors.accent.aqua]}
-      progressBackgroundColor={t.colors.bg.secondary}
-    />
-  );
+  const refreshControl = <PullRefreshControl onRefresh={handleRefresh} />;
 
   // Initial loading state (no data yet) — skeleton cards matching the real list
   // geometry instead of a bare spinner.

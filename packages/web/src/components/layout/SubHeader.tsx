@@ -162,7 +162,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   // Group by only changes the Cards view, so only that view lists it.
   const showGroupBy = pathname === '/' || pathname === '/cards';
   // From md up the stage chips stay in view; only genres and Days I'm going fold behind Filters, so the schedule keeps the screen.
-  const showDaysGoing = onSchedulePath && days.length > 1 && festivalPhase(currentFestival, days, new Date(nowMs)) !== 'post';
+  // On two days it could only hide one of the two day tabs, and it reads as a second day switcher.
+  const showDaysGoing = onSchedulePath && days.length > 2 &&festivalPhase(currentFestival, days, new Date(nowMs)) !== 'post';
   const hasWideFold = showGenreFilter || showDaysGoing;
   const filterCount = Number(activeStages.length > 0) + Number(activeGenres.length > 0) + Number(onlyMine && canFilterMine) +Number(searchQuery !== '');
   const currentStatus = currentFestival ? festivalStatus(currentFestival, days) : null;

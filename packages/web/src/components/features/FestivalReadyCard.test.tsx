@@ -32,8 +32,9 @@ describe('FestivalReadyCard', () => {
 
   it('shows progress for two done items', () => {
     const { container } = render(<FestivalReadyCard ready={makeReady({ pickCount: 3, remindersOn: true })} />);
-    expect(screen.getAllByText('2 of 4 done').length).toBeGreaterThan(0);
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+    // Once: a progress bar with the same label made a screen reader say it twice.
+    expect(screen.getAllByText('2 of 4 done')).toHaveLength(1);
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     // Two done rows carry a check icon, two open rows carry a circle.
     expect(container.querySelectorAll('svg.lucide-check')).toHaveLength(2);
     expect(container.querySelectorAll('svg.lucide-circle')).toHaveLength(2);

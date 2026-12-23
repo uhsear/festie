@@ -13,9 +13,10 @@ import AppPressable from './AppPressable';
  * My Picks card. Renders nothing for a guest, with no festival, or when the
  * festival is over or archived. With `remind`, it also schedules the
  * day-before offline reminder; pass it on one surface only. `hidden` draws
- * nothing and keeps that reminder, so do not unmount the chip instead.
+ * nothing and keeps that reminder, so do not unmount the chip instead; 'idle'
+ * still shows a download that runs or failed.
  */
-export default function OfflineStatusChip({ remind = false, hidden = false }: { remind?: boolean; hidden?: boolean }) {
+export default function OfflineStatusChip({ remind = false, hidden = false }: { remind?: boolean; hidden?: boolean | 'idle' }) {
   const user = useAuthStore((s) => s.user);
   const festivalId = useFestivalDataStore((s) => s.currentFestival?.id ?? null);
   if (!user || !festivalId) return null;
@@ -24,7 +25,7 @@ export default function OfflineStatusChip({ remind = false, hidden = false }: { 
 
 const CHIP_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
 
-function Chip({ festivalId, remind, hidden }: { festivalId: string; remind: boolean; hidden: boolean }) {
+function Chip({ festivalId, remind, hidden }: { festivalId: string; remind: boolean; hidden: boolean | 'idle' }) {
   const t = useTokens();
   const styles = useStyles();
   const { summary, download, isDownloading, hasMap } = useOfflineDownload(festivalId);
@@ -32,12 +33,12 @@ function Chip({ festivalId, remind, hidden }: { festivalId: string; remind: bool
   // Only one surface (the festival home) owns the day-before reminder.
   useOfflinePackReminder(festivalId, summary.overall === 'ready', remind, hasMap);
 
-  if (hidden || summary.hidden) return null;
-
   const { overall } = summary;
   // Coral and "incomplete" only when a step failed; unsaved steps are neutral.
   const failed = overall === 'partial' && summary.hasError;
   const { label, busy, blocked } = offlineChipState(summary, { offline: offlineMode, isDownloading, hasMap });
+  if (summary.hidden || (hidden === 'idle' ? !busy && !failed : hidden)) return null;
+
   const a11yLabel =
     overall === 'partial' && summary.pending.length && !blocked ? `${label}. Not saved yet: ${summary.pending.join(', ')}` : label;
   const icon = overall === 'ready' ? 'checkmark-circle' : failed ? 'alert-circle' : 'download-outline';

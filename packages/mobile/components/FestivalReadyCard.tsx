@@ -20,9 +20,20 @@ const DESTINATION: Partial<Record<FestivalReadyKey, Route>> = {
 
 interface Props {
   ready: ReturnType<typeof useFestivalReady>;
+  open: boolean;
+  onToggle: () => void;
 }
 
-function RowBody({ item, caption, chevron = false }: { item: FestivalReadyItem; caption: string; chevron?: boolean }) {
+interface RowBodyProps {
+  item: FestivalReadyItem;
+  caption: string;
+  /** The row opens another screen. */
+  chevron?: boolean;
+  /** The row starts something in place. */
+  actionIcon?: keyof typeof Ionicons.glyphMap;
+}
+
+function RowBody({ item, caption, chevron = false, actionIcon }: RowBodyProps) {
   const t = useTokens();
   const styles = useStyles();
   return (
@@ -46,6 +57,7 @@ function RowBody({ item, caption, chevron = false }: { item: FestivalReadyItem; 
         )}
       </View>
       {chevron ? <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} /> : null}
+      {actionIcon ? <Ionicons name={actionIcon} size={t.iconSize.sm} color={t.colors.text.muted} /> : null}
     </>
   );
 }
@@ -66,16 +78,18 @@ function OfflineRow({ item, festivalId }: { item: FestivalReadyItem; festivalId:
       accessibilityLabel={status ? `${item.a11y}, ${status}` : item.a11y}
       accessibilityState={{ busy, disabled: busy || blocked }}
     >
-      <RowBody item={item} caption={status ?? item.hint} />
+      <RowBody item={item} caption={status ?? item.hint} actionIcon={busy || blocked ? undefined : 'download-outline'} />
     </AppPressable>
   );
 }
 
 /**
- * First-run checklist shown on home before the festival starts. The rules live
- * in shared (`useFestivalReady`); this only renders them. The caller owns the hook.
+ * First-run checklist shown on home before the festival starts: one row with the
+ * progress, which opens the steps. The rules live in shared (`useFestivalReady`);
+ * this only renders them. The caller owns the hook and the open state.
  */
-export default function FestivalReadyCard({ ready }: Props) {
+export default function FestivalReadyCard({ ready, open, onToggle }: Props) {
+  const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -83,19 +97,51 @@ export default function FestivalReadyCard({ ready }: Props) {
 
   if (!ready.visible) return null;
 
-  const { items, doneCount, total, progressLabel } = ready;
+  const { items, progressLabel } = ready;
 
   return (
     <View style={styles.card}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {FESTIVAL_READY_COPY.title}
-          </Text>
-          <Text style={styles.progressText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {progressLabel}
-          </Text>
+      <AppPressable
+        style={styles.header}
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${FESTIVAL_READY_COPY.title}, ${progressLabel}`}
+      >
+        <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {FESTIVAL_READY_COPY.title}
+          <Text style={styles.progressText}>{` · ${progressLabel}`}</Text>
+        </Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.secondary} />
+      </AppPressable>
+
+      {open ? (
+        <View>
+          {items.map((item) => {
+            if (item.key === 'offline' && !item.done && user && festivalId) {
+              return <OfflineRow key={item.key} item={item} festivalId={festivalId} />;
+            }
+            const destination = item.done ? undefined : DESTINATION[item.key];
+            const body = <RowBody item={item} caption={item.hint} chevron={!!destination} />;
+            return destination ? (
+              <AppPressable
+                key={item.key}
+                style={styles.row}
+                onPress={() => router.push(destination)}
+                accessibilityRole="button"
+                accessibilityLabel={item.a11y}
+              >
+                {body}
+              </AppPressable>
+            ) : (
+              <View key={item.key} style={styles.row} accessible accessibilityLabel={item.a11y}>
+                {body}
+              </View>
+            );
+          })}
         </View>
+      ) : null}
+      {open ? (
         <AppPressable
           style={styles.hideButton}
           onPress={ready.hide}
@@ -106,42 +152,7 @@ export default function FestivalReadyCard({ ready }: Props) {
             {FESTIVAL_READY_COPY.hide}
           </Text>
         </AppPressable>
-      </View>
-
-      <View
-        style={styles.barTrack}
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={progressLabel}
-        accessibilityValue={{ min: 0, max: total, now: doneCount }}
-      >
-        <View style={[styles.barFill, { width: `${(doneCount / total) * 100}%` }]} />
-      </View>
-
-      <View style={styles.rows}>
-        {items.map((item) => {
-          if (item.key === 'offline' && !item.done && user && festivalId) {
-            return <OfflineRow key={item.key} item={item} festivalId={festivalId} />;
-          }
-          const destination = item.done ? undefined : DESTINATION[item.key];
-          const body = <RowBody item={item} caption={item.hint} chevron={!!destination} />;
-          return destination ? (
-            <AppPressable
-              key={item.key}
-              style={styles.row}
-              onPress={() => router.push(destination)}
-              accessibilityRole="button"
-              accessibilityLabel={item.a11y}
-            >
-              {body}
-            </AppPressable>
-          ) : (
-            <View key={item.key} style={styles.row} accessible accessibilityLabel={item.a11y}>
-              {body}
-            </View>
-          );
-        })}
-      </View>
+      ) : null}
     </View>
   );
 }
@@ -152,27 +163,27 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
-    padding: t.spacing[4],
+    paddingHorizontal: t.spacing[4],
     marginBottom: t.spacing[3],
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: t.spacing[3],
-  },
-  headerText: {
-    flex: 1,
-    gap: t.spacing[1],
+    minHeight: 48,
+    paddingVertical: t.spacing[2],
   },
   title: {
-    ...typeStyle('title'),
+    flex: 1,
+    ...typeStyle('label', 600),
     color: t.colors.text.primary,
   },
   progressText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
   },
   hideButton: {
+    alignSelf: 'flex-end',
     minWidth: 44,
     minHeight: 44,
     alignItems: 'center',
@@ -181,21 +192,6 @@ const useStyles = makeStyles((t) => ({
   hideText: {
     ...typeStyle('label', 600),
     color: t.colors.text.secondary,
-  },
-  barTrack: {
-    height: 4,
-    borderRadius: 9999,
-    backgroundColor: t.colors.border.default,
-    overflow: 'hidden',
-    marginTop: t.spacing[2],
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: 9999,
-    backgroundColor: t.colors.accent.aqua,
-  },
-  rows: {
-    marginTop: t.spacing[2],
   },
   row: {
     flexDirection: 'row',

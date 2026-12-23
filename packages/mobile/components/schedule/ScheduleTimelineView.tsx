@@ -1,6 +1,7 @@
 import { View, ScrollView, type FlatList, type ScrollViewInstance } from 'react-native';
 import type { Festival, FestivalSet, Priority, Stage } from '@festie/shared/types';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
+import { useScrollEdge } from '../../hooks/useScrollEdge';
 import TimelineView, { TimelineNowButton, TimelineStageStrip, useTimelineScroll } from '../TimelineView';
 import AnnouncedLineup from '../AnnouncedLineup';
 import {
@@ -104,14 +105,21 @@ export default function ScheduleTimelineView({
   });
   // The lineup can hold hundreds of acts; a swipe to the next stage must not render them again.
   const lineup = useMemo(() => <AnnouncedLineup model={announced} hPad={hPad} />, [announced, hPad]);
+  const { scrolled, onScroll: onEdgeScroll, onContentSizeChange } = useScrollEdge();
 
   return (
     <>
+      <View style={[styles.scrollEdge, scrolled && styles.scrollEdgeShown]} />
       <ScrollView
         ref={timelineScrollRef}
         style={[styles.scrollBody, { marginBottom: scheduleViewportBottomInset }]}
         onLayout={(e) => setTimelineViewportH(Math.round(e.nativeEvent.layout.height))}
-        onScroll={onScroll}
+        onScroll={(e) => {
+          onEdgeScroll(e);
+          onScroll(e);
+        }}
+        onMomentumScrollEnd={onEdgeScroll}
+        onContentSizeChange={onContentSizeChange}
         onScrollBeginDrag={onScrollBeginDrag}
         // The stage strip sticks. The empty view after the timeline pushes it away again, so it
         // never names one stage above the TBA list or the lineup.
