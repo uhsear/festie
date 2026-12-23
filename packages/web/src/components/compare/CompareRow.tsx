@@ -53,7 +53,8 @@ export default memo(function CompareRow({
       <th scope="row" className="sticky left-0 bg-bg-primary z-10 py-3 lg:py-1 pr-3 align-top text-left pl-2.5 border-t border-border">
         {/* From lg the set reads on one line, so more rows fit; a long name wraps the rest under it. */}
         <div className="lg:flex lg:flex-wrap lg:items-center lg:gap-x-3">
-          <div className="min-w-0 font-semibold text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2">
+          {/* The clamp clips overflow, and this block hugs the name: lift it so the keyboard focus ring shows. */}
+          <div className="min-w-0 font-semibold text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2 lg:has-focus-visible:line-clamp-none">
             <ArtistName set={set} separator={b2bSeparator} />
           </div>
           <Link

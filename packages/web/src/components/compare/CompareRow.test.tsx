@@ -118,6 +118,14 @@ describe('CompareRow', () => {
     expect(screen.getByRole('button', { name: 'Open B' })).toBeInTheDocument();
   });
 
+  // jsdom has no layout, so this pins the class that keeps the line clamp from cutting off the focus ring.
+  it('lifts the line clamp while an artist name has keyboard focus', () => {
+    renderInTable(<CompareRow {...defaultProps} />);
+    expect(screen.getByRole('button', { name: 'Open Daft Punk' }).parentElement).toHaveClass(
+      'lg:has-focus-visible:line-clamp-none',
+    );
+  });
+
   it('offers Add in my cell when I have no pick, and calls onAdd with the top priority', () => {
     const onAdd = vi.fn();
     renderInTable(
