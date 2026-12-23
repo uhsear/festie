@@ -27,6 +27,16 @@ describe('design sweep r6: mobile picks (source-level guards)', () => {
     expect(header).not.toContain('listenSection');
   });
 
+  it('puts crew suggestions in the footer, and marked acts up top only with no picks', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    const footer = src.slice(src.indexOf('const picksFooter'), src.indexOf('const refreshControl'));
+    expect(footer).toContain('<CrewSuggestionStrip />');
+    expect(footer).toContain('{noPicks ? null : <MarkedNoSet />}');
+    const header = read('components/picks/PicksHeader.tsx');
+    expect(header).not.toContain('CrewSuggestionStrip');
+    expect(header).toContain('{noPicks ? <MarkedNoSet /> : null}');
+  });
+
   it('meet-up location and walk text can wrap (R6-34)', () => {
     const src = read('components/PlanRows.tsx');
     const walk = src.slice(src.indexOf('export function WalkRow'), src.indexOf('export function GapRow'));
@@ -48,8 +58,8 @@ describe('design sweep r6: mobile picks (source-level guards)', () => {
 
   it('chips say they filter and Share has a name and guest hint (R6-42)', () => {
     expect(read('components/picks/StatChip.tsx')).toContain('`Filter: ${label}, ${count} ${unit}`');
-    const header = read('components/picks/PicksHeader.tsx');
-    expect(header).toContain('accessibilityLabel={COPY.picks.share}');
-    expect(header).toContain("'Sign in required'");
+    const menu = read('components/picks/PicksShareMenu.tsx');
+    expect(menu).toContain('accessibilityLabel={COPY.picks.share}');
+    expect(menu).toContain("'Sign in to share a link or QR'");
   });
 });

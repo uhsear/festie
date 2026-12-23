@@ -2,7 +2,6 @@ import { View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { type PicksGroupMode } from '@festie/shared/utils';
-import { COPY } from '@festie/shared/constants';
 import { useTokens, useLargeText, typeStyle, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import type { Dispatch, SetStateAction } from 'react';
@@ -14,7 +13,7 @@ interface PicksControlsRowProps {
   myDayMode: boolean;
   search: string;
   searchOpen: boolean;
-  setGroupModeHaptic: (mode: PicksGroupMode | "myday") => void;
+  setGroupModeHaptic: (mode: PicksGroupMode) => void;
   setSearch: (q: string) => void;
   setSearchOpen: Dispatch<SetStateAction<boolean>>;
 }
@@ -33,21 +32,19 @@ export default function PicksControlsRow({
   const t = useTokens();
   const haptics = useHaptics();
   const largeText = useLargeText();
-  const renderMode = (mode: 'day' | 'priority' | 'myday') => {
-    const activeMode = activePlanList ? false : mode === 'myday' ? myDayMode : !myDayMode && groupMode === mode;
+  const renderMode = (mode: PicksGroupMode) => {
+    const activeMode = activePlanList ? false : !myDayMode && groupMode === mode;
     return (
         <AppPressable
           key={mode}
           style={[styles.segmentBtn, largeText && styles.segmentBtnLarge, activeMode && styles.segmentBtnActive]}
           onPress={() => setGroupModeHaptic(mode)}
-          accessibilityRole={mode === 'myday' ? 'button' : 'radio'}
+          accessibilityRole="radio"
           accessibilityState={{ selected: activeMode }}
-          accessibilityLabel={
-            mode === 'day' ? 'Group by day' : mode === 'priority' ? 'Group by priority' : 'Show my day'
-          }
+          accessibilityLabel={mode === 'day' ? 'Group by day' : 'Group by priority'}
         >
           <Ionicons
-            name={mode === 'day' ? 'calendar-clear-outline' : mode === 'priority' ? 'flag-outline' : 'time-outline'}
+            name={mode === 'day' ? 'calendar-clear-outline' : 'flag-outline'}
             size={t.iconSize.xs}
             color={activeMode ? t.colors.accent.aqua : t.colors.text.muted}
           />
@@ -55,7 +52,7 @@ export default function PicksControlsRow({
             style={[styles.segmentText, activeMode && styles.segmentTextActive]}
             maxFontSizeMultiplier={MAX_FONT_SCALE}
           >
-            {mode === 'day' ? 'By day' : mode === 'priority' ? 'By priority' : COPY.myDay.name}
+            {mode === 'day' ? 'By day' : 'By priority'}
           </Text>
         </AppPressable>
     );
@@ -66,15 +63,8 @@ export default function PicksControlsRow({
   Group picks by
 </Text>
 <View style={styles.controlsRow}>
-  <View style={[styles.segment, largeText && styles.segmentLarge]}>
-    {/* My day is a view, not a grouping, so only By day and By priority form the radio group. */}
-    <View
-      style={[styles.segmentGroup, largeText && styles.segmentGroupLarge]}
-      accessibilityRole="radiogroup"
-    >
-      {(['day', 'priority'] as const).map(renderMode)}
-    </View>
-    {renderMode('myday')}
+  <View style={[styles.segment, largeText && styles.segmentLarge]} accessibilityRole="radiogroup">
+    {(['day', 'priority'] as const).map(renderMode)}
   </View>
   <AppPressable
     style={[styles.iconControl, (searchOpen || search.length > 0) && styles.iconControlActive]}
