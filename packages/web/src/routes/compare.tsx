@@ -7,7 +7,6 @@ import {
   formatDayChip,
   memberSummary,
   noFestivalCrewCopy,
-  resolveStageColor,
 } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
@@ -19,6 +18,7 @@ import CompareRow from '../components/compare/CompareRow';
 import CompareSummary from '../components/compare/CompareSummary';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { Users } from 'lucide-react';
+import { useStageColor } from '../hooks/useStageColor';
 import { cn } from '../lib/utils';
 import { useToast } from '../lib/toastContext';
 
@@ -101,8 +101,7 @@ function CompareViewInner() {
   }, [grid]);
   const { toast, toastError } = useToast();
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
-  // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
-  const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
+  const getStageColor = useStageColor(getStageColorRaw);
 
   const festivalId = currentFestival?.id;
   const handleAdd = useCallback(

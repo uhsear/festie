@@ -18,13 +18,13 @@ import {
   formatDayChip,
   logicalDayIndexAt,
   resolveFestivalTimeZone,
-  resolveStageColor,
   SCHEDULE_GROUP_BYS,
   setTimesPending,
 } from '@festie/shared/utils';
 import { getStageBadgeStyle } from '../ui/StageBadge';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useNow } from '../../hooks/useSetStatus';
+import { useStageColor } from '../../hooks/useStageColor';
 import { Filter, X } from 'lucide-react';
 import { COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, genreChipLabel } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
@@ -89,11 +89,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const groupBy = useFestivalStore((s) => s.scheduleGroupBy) ?? 'time';
   const setGroupBy = useFestivalStore((s) => s.setScheduleGroupBy);
   const { getStageColor: getStageColorRaw } = useFestival();
-  // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
-  const getStageColor = useCallback(
-    (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)'),
-    [getStageColorRaw],
-  );
+  const getStageColor = useStageColor(getStageColorRaw);
   const { select: selectHaptic } = useHaptics();
   // Below md the search box and every filter fold behind one Filters button; md+ folds only genres and Days I'm going.
   const [filtersOpen, setFiltersOpen] = useState(false);

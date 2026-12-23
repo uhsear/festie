@@ -6,11 +6,12 @@ import { useFestival, useFestivalReadOnly, useClashResolver } from '@festie/shar
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { Priority } from '@festie/shared/types';
 import ClashHatch from '../ui/ClashHatch';
-import { artistDisplayName, formatTime, fmtDurationMinutes, resolveStageColor } from '@festie/shared/utils';
+import { artistDisplayName, formatTime, fmtDurationMinutes } from '@festie/shared/utils';
 import type { ConflictGroup, ConflictPick } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
 import PriorityIcon from '../ui/PriorityIcon';
 import Button from '../ui/Button';
+import { useStageColor } from '../../hooks/useStageColor';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '@/lib/utils';
 import ArtistName from './ArtistName';
@@ -44,8 +45,7 @@ export default function PickConflicts({ groups }: { groups: ConflictGroup[] }) {
   const readOnly = useFestivalReadOnly();
   const locked = busy || readOnly;
   const { getStageName, getStageColor: getStageColorRaw } = useFestival();
-  // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
-  const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
+  const getStageColor = useStageColor(getStageColorRaw);
 
   const b2bSeparator = currentFestival?.b2bSeparator;
 

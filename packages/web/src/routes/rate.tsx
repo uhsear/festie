@@ -7,7 +7,7 @@ import { useFestival } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
-import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, resolveStageColor, selectSetsToRate } from '@festie/shared/utils';
+import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
 import { CheckCircle2, Music } from 'lucide-react';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -19,6 +19,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { loadErrorMessage } from '../components/crew/loadErrorMessage';
 import { useToast } from '../lib/toastContext';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
+import { useStageColor } from '../hooks/useStageColor';
 import { ArtistNameButton } from '../components/features/ArtistName';
 
 const ADVANCE_DELAY_MS = 300;
@@ -84,7 +85,8 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   const focusRating = useRef(false);
   const userId = useAuthStore((s) => s.user?.id);
   const { toastError } = useToast();
-  const { getStageColor } = useFestival();
+  const { getStageColor: getStageColorRaw } = useFestival();
+  const getStageColor = useStageColor(getStageColorRaw);
 
   const { data, error, isLoading, isError, refetch } = useQuery<WrapResponse>({
     queryKey: ['wrap', festivalId],
@@ -260,7 +262,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
           className="h-full rounded-full"
           style={{
             width: `${((index + 1) / queue.length) * 100}%`,
-            backgroundColor: resolveStageColor(set.stageId ? getStageColor(set.stageId) : null, 'var(--color-text-muted)'),
+            backgroundColor: set.stageId ? getStageColor(set.stageId) : 'var(--color-text-muted)',
           }}
         />
       </div>

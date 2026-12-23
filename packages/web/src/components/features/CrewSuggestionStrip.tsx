@@ -4,11 +4,12 @@ import { usePicks, useCrewNudges, useFestival } from '@festie/shared/hooks';
 import { selectMyPicks, useFestivalStore } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
-import { addLabel, artistDisplayName, buildOverlapBreakdown, crewPickAddedMessage, goingLabel, resolveFestivalTimeZone, resolveStageColor } from '@festie/shared/utils';
+import { addLabel, artistDisplayName, buildOverlapBreakdown, crewPickAddedMessage, goingLabel, resolveFestivalTimeZone } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
 import CrewOverlapAvatars, { OverlapFriend } from './CrewOverlapAvatars';
 import { cn } from '@/lib/utils';
 import ArtistName from './ArtistName';
+import { useStageColor } from '../../hooks/useStageColor';
 import { useToast } from '../../lib/toastContext';
 
 /**
@@ -43,8 +44,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
   const stages = useFestivalStore((state) => state.stages);
   const myPicks = useFestivalStore(selectMyPicks);
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
-  // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
-  const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
+  const getStageColor = useStageColor(getStageColorRaw);
   const currentFestival = useFestivalStore((state) => state.currentFestival);
   const b2bSeparator = currentFestival?.b2bSeparator;
 
