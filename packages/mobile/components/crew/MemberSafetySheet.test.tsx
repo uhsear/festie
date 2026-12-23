@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { read } from '../../__tests__/read-source';
-import { confirmBlock, submitReport, submitUnblock } from './MemberSafetySheet';
+import MemberSafetySheet, { confirmBlock, submitReport, submitUnblock } from './MemberSafetySheet';
 
 const mocks = vi.hoisted(() => ({
   alert: vi.fn(),
@@ -18,6 +18,7 @@ vi.mock('react-native', () => ({
   ScrollView: 'ScrollView',
   Text: 'Text',
   TextInput: 'TextInput',
+  View: 'View',
 }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('../../hooks/useTokens', () => ({
@@ -105,5 +106,30 @@ describe('CrewMembersTab row control', () => {
     expect(src).toContain('{!isSelf ? (');
     expect(src).toContain('crew-member-safety-');
     expect(src).toContain('<MemberSafetySheet');
+  });
+});
+
+describe('MemberSafetySheet menu', () => {
+  const menu = (props: { onMakeOwner?: () => void; onRemove?: () => void }) =>
+    JSON.stringify(
+      MemberSafetySheet({ visible: true, crewId: 'c1', member: { userId: 'u2', name: 'Sam' }, onClose: () => {}, ...props }),
+    );
+
+  it('adds the owner actions, apart from Report and Block, under Member options', () => {
+    const owner = menu({ onMakeOwner: () => {}, onRemove: () => {} });
+    const order = ['Member options', 'Make owner Sam', 'Remove from crew Sam', 'Report Sam', 'Block Sam'];
+    const at = order.map((text) => owner.indexOf(text));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it('keeps Report or block for everyone else', () => {
+    const plain = menu({});
+    expect(plain).toContain('Report or block');
+    expect(plain).toContain('Report Sam');
+    expect(plain).toContain('Block Sam');
+    expect(plain).not.toContain('Member options');
+    expect(plain).not.toContain('Make owner');
+    expect(plain).not.toContain('Remove from crew');
   });
 });

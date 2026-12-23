@@ -7,6 +7,7 @@ import {
   indexCrewDays,
   isAttending,
   memberDayChips,
+  memberDaysLine,
   myDaysPayload,
 } from './crewDays';
 
@@ -87,5 +88,31 @@ describe('myDaysPayload', () => {
     expect(myDaysPayload(index, 'b', 1, 'maybe').days).toEqual([{ dayIndex: 1, answer: 'maybe' }]);
     expect(myDaysPayload(index, 'b', 1, null).days).toEqual([]);
     expect(myDaysPayload(index, 'nobody', 0, 'no').days).toEqual([{ dayIndex: 0, answer: 'no' }]);
+  });
+});
+
+describe('memberDaysLine', () => {
+  const line = (...answers: Array<'going' | 'maybe' | 'no' | null>) =>
+    memberDaysLine(
+      indexCrewDays(answers.flatMap((answer, dayIndex) => (answer ? [{ userId: 'u', dayIndex, answer }] : []))),
+      'u',
+      days,
+    );
+
+  it('lists going days first, then maybe, and leaves out no', () => {
+    expect(line('going', 'going', 'going')).toBe('Fri, Sat, Sun');
+    expect(line('going', 'maybe', 'going')).toBe('Fri, Sun, maybe Sat');
+    expect(line('no', 'maybe', null)).toBe('Maybe Sat');
+  });
+
+  it('says Not going only when every festival day is no', () => {
+    expect(line('no', 'no', 'no')).toBe('Not going');
+    expect(line('no', null, null)).toBe('Not Fri');
+    expect(line('no', 'no', null)).toBe('Not Fri, Sat');
+  });
+
+  it('is empty with no answers or no festival days', () => {
+    expect(line(null, null, null)).toBeNull();
+    expect(memberDaysLine(index, 'a', [])).toBeNull();
   });
 });

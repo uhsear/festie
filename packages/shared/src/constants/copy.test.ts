@@ -140,12 +140,28 @@ describe('COPY.setContext.openA11y', () => {
   });
 });
 
+describe('short labels', () => {
+  it('pins the words the lineup, artist and Wrap screens share', () => {
+    expect(COPY.nowNext.short).toBe('Now');
+    expect(COPY.wrap.openCrew).toBe('See your Crew Wrap');
+    expect(COPY.artistSheet.empty).toBe('No links or genres for this artist yet.');
+    expect(COPY.schedule.searchHide).toBe('Cancel search');
+  });
+});
+
 describe('COPY.wrap pending states', () => {
   it('name the festival Wrap and give both states a title and a description', () => {
     expect(COPY.wrap.pending.title).toBe(`Your ${COPY.wrap.name} unlocks after the festival`);
-    for (const s of [COPY.wrap.pending, COPY.wrap.empty]) {
+    for (const s of [COPY.wrap.pending, COPY.wrap.empty, COPY.wrap.emptyEnded]) {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.description.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('COPY.crewLock hints', () => {
+  it('differ by state, and the open one does not claim the crew is locked', () => {
+    expect(COPY.crewLock.hintOff).not.toBe(COPY.crewLock.hintOn);
+    expect(COPY.crewLock.hintOff).not.toMatch(/can't join|can join|no one/i);
   });
 });

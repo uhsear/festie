@@ -100,9 +100,15 @@ describe('design sweep r6: Now & Next', () => {
     expect(surface).toContain('accessibilityLiveRegion={live}');
   });
 
-  it('uses COPY names and an honest manage label', () => {
+  it('uses COPY names', () => {
     expect(surface).toContain('{COPY.wrap.crewName} with {crewName}');
-    expect(surface).toContain('label="Manage crew"');
     expect(screen).toContain('COPY.nowNext.name');
+  });
+
+  it('opens the Crew Wrap tab from its card, with no other crew buttons', () => {
+    expect(surface).toContain('<Button label={COPY.wrap.openCrew} variant="secondary" onPress={onCrewWrap} />');
+    expect(screen).toContain("onCrewWrap={() => router.push({ pathname: '/wrap', params: { festival: currentFestival.id, tab: 'crew' } })}");
+    expect(surface).not.toContain('Manage crew');
+    expect(surface).not.toContain('See expenses');
   });
 });

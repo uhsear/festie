@@ -4,6 +4,7 @@ export * from './useInterest';
 export * from './useAnnouncedLineup';
 export * from './useFestival';
 export * from './useFestivalReadOnly';
+export * from './useFestivalArchivedById';
 export * from './useAuth';
 export * from './useCrew';
 export * from './useCrewPickLine';

@@ -123,13 +123,20 @@ export function BeaconRow() {
         accessibilityLabel={BEACON_COPY.button}
         accessibilityHint={BEACON_COPY.buttonHint}
       >
-        <View style={styles.rowIcon}>
-          <Ionicons name="flashlight-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="flashlight-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{BEACON_COPY.button}</Text>
           <Text style={styles.rowSub}>{BEACON_COPY.buttonHint}</Text>
         </View>
+        <Ionicons
+          name="chevron-forward"
+          size={t.iconSize.sm}
+          color={t.colors.accent.aqua}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
       </AppPressable>
       <Modal
         visible={open}

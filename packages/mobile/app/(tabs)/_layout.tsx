@@ -1,6 +1,6 @@
 import { NativeTabs, type MaterialIcon, type SFSymbolIcon } from 'expo-router/native-tabs';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useSegments } from 'expo-router';
 import { useUIStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
 import { APP_SECTIONS, crewTabBadge, type AppSectionKey } from '@festie/shared/utils';
@@ -8,6 +8,7 @@ import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { useInboxRefresh } from '../../hooks/useInboxRefresh';
 import { useTokens } from '../../hooks/useTokens';
+import { inkOnFill } from '../../lib/inkOnFill';
 
 /**
  * Native bottom tabs (expo-router/native-tabs, SDK 55+). Replaces the
@@ -60,6 +61,14 @@ export default function TabLayout() {
         labelStyle: { default: { color: colors.text.muted }, selected: { color: colors.accent.aqua } },
       }
     : null;
+  // Android's own badge is a pale pink; the in-app count badges are aqua. iOS keeps its system red.
+  const androidBadge =
+    Platform.OS === 'android'
+      ? {
+          badgeBackgroundColor: colors.accent.aqua,
+          badgeTextColor: inkOnFill(colors.accent.aqua, colors.text.onAccent, colors.text.onLightAccent),
+        }
+      : null;
   // Connect Socket.IO when the user is on the main tabs (authenticated). Events
   // flow into the shared Zustand stores automatically. Must stay mounted here.
   useRealtimeSync();
@@ -104,6 +113,7 @@ export default function TabLayout() {
         indicatorColor={colors.aquaAlpha[15]}
         minimizeBehavior="onScrollDown"
         labelVisibilityMode="labeled"
+        {...androidBadge}
         {...daylightBar}
       >
         {APP_SECTIONS.map(({ key, label }) => {
@@ -117,7 +127,8 @@ export default function TabLayout() {
               </NativeTabs.Trigger.Label>
               {key === 'crew' && (
                 <NativeTabs.Trigger.Badge hidden={badge.label === null}>
-                  {badge.label || undefined}
+                  {/* With no text iOS shows a dot, but Android a blank blob over the icon: one thing is new, so say 1. */}
+                  {badge.label || (Platform.OS === 'android' ? '1' : undefined)}
                 </NativeTabs.Trigger.Badge>
               )}
             </NativeTabs.Trigger>

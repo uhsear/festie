@@ -15,4 +15,9 @@ describe('t26 mobile status and Home Base source guards', () => {
     expect(src).toContain('Remove Home Base');
     expect(src).toContain('location: null, time: null');
   });
+  it('CrewHomeBase offers a real button, not a dashed card, when nothing is set', () => {
+    const src = read('components/CrewHomeBase.tsx');
+    expect(src).toContain('<Button variant="secondary" icon="add" label={COPY.homeBase.set}');
+    expect(src).not.toContain('dashed');
+  });
 });

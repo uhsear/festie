@@ -231,7 +231,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
       <p className="text-xs text-text-muted">{COPY.reviewNote}</p>
       <div className="flex gap-2">
         <Button size="sm" type="submit" isLoading={busy === 'save'} disabled={otherRuns('save') || !canWrite}>{COPY.save}</Button>
-        <Button size="sm" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>{COPY.cancel}</Button>
+        <Button size="sm" type="button" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>{COPY.cancel}</Button>
       </div>
     </form>
   );

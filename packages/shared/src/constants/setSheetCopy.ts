@@ -4,6 +4,8 @@ import { RETRY_LABEL } from './retryCopy';
 export const SET_SHEET_COPY = {
   /** One muted line at the top of the actions block when the festival is archived. */
   readOnlyNote: 'This festival has ended. Picks and notes are read-only.',
+  /** Where an empty share view would otherwise ask for picks that can no longer be made. */
+  picksClosed: 'This festival has ended, so picks are closed.',
   /** Loading label while a deep-linked set resolves; the set name is not known yet. */
   opening: 'Opening set…',
   /** One-tap join for a signed-in user who is not in this festival yet. */

@@ -20,9 +20,10 @@ describe('iOS round 2 — schedule and set sheet (source-level guards)', () => {
   it('set sheet: the top inset clears the status bar only for a full-screen card, and link buttons keep the minimum target', () => {
     const src = read('app/set/[setId].tsx');
     expect(src).toContain('const topInset = openedAsCard ? Math.max(t.spacing[3], insets.top) : t.spacing[3];');
-    const linkButton = read('components/set-detail/styles.ts').match(/\blinkButton:\s*\{([^}]*)\}/s);
-    expect(linkButton).not.toBeNull();
-    expect(linkButton![1]).toContain('minHeight: MIN_TARGET');
+    expect(src).toContain('<ArtistLinkPill');
+    const pill = read('components/ArtistLinkPill.tsx').match(/\bpill:\s*\{([^}]*)\}/s);
+    expect(pill).not.toBeNull();
+    expect(pill![1]).toContain('minHeight: t.minTarget');
   });
 
   it('DisplayWords applies the display word spacing and ScreenHeader uses it', () => {

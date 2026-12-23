@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, AccessibilityInfo, Platform } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ClashSwatch } from './ClashHatch';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useFestivalDataStore } from '@festie/shared/stores';
@@ -10,12 +10,15 @@ import { useClashResolver, useFestival, useFestivalReadOnly, type ClashResolutio
 import { artistDisplayName, fmtDurationMinutes, formatTime } from '@festie/shared/utils';
 import type { ConflictGroup } from '@festie/shared/utils';
 import { duration as motionDuration } from '@festie/shared/tokens';
-import { ARCHIVE_COPY, COPY, PRIORITY_SYMBOLS, clashCount } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS, clashChip, clashCount } from '@festie/shared/constants';
 import { ArtistNameRuns, artistOpenActions } from './ArtistName';
 import AppPressable from './AppPressable';
+import Button from './Button';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
+import { useNow } from '../hooks/useNow';
+import { inkOnFill } from '../lib/inkOnFill';
 import { priorityColor } from '../lib/priorityColor';
 import { priorityIconName } from '../lib/prioritySymbol';
 
@@ -41,6 +44,7 @@ function clashMeta(group: ConflictGroup): string {
  * Clashes on the picks tab, across every festival day. Each card can change
  * picks: Keep one act, Split the time between two, or clear a saved split plan.
  * Every action returns an Undo, shown in a bar at the top for 6 seconds (15 with a screen reader on).
+ * One card shows until the list is opened. A read-only festival shows none.
  */
 export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; days: Day[] }) {
   const t = useTokens();
@@ -49,10 +53,15 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
   const resolver = useClashResolver();
   const [bar, setBar] = useState<{ message: string; undo: (() => Promise<void>) | null } | null>(null);
   const [busy, setBusy] = useState(false);
-  // Archived festivals are read-only: the resolution buttons stay visible but disabled.
+  // Nothing can be decided on an archived festival, so it gets no cards.
   const readOnly = useFestivalReadOnly();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenReaderOn = useRef(false);
+  const now = useNow();
+  const [open, setOpen] = useState(false);
+  // The clash chip asks for all of them. Picks clears the parameter, so the state keeps the answer.
+  const { show } = useLocalSearchParams<{ show?: string }>();
+  if (show === 'clashes' && !open) setOpen(true);
 
   const clearTimer = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -122,7 +131,10 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
     }
   }, [bar, clearTimer, haptics, hideBarLater]);
 
-  if (groups.length === 0 && !bar) return null;
+  if (readOnly || (groups.length === 0 && !bar)) return null;
+  // Folded, the card is the first clash that can still be acted on.
+  const next = groups.find((g) => g.picks.some((p) => p.endMs > now)) ?? groups[0];
+  const shown = open ? groups : next ? [next] : [];
   return (
     <View style={styles.clashWrap}>
       {bar ? (
@@ -158,17 +170,25 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
           </Text>
         </View>
       ) : null}
-      {groups.map((group) => (
+      {shown.map((group) => (
         <ClashCard
           key={group.picks.map((p) => p.set.id).join('|')}
           group={group}
           days={days}
           busy={busy}
-          readOnly={readOnly}
           run={run}
           resolver={resolver}
         />
       ))}
+      {groups.length > 1 ? (
+        <Button
+          label={open ? 'Show fewer' : `Show all ${clashChip(groups.length)}`}
+          variant="ghost"
+          size="sm"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -177,14 +197,12 @@ function ClashCard({
   group,
   days,
   busy,
-  readOnly,
   run,
   resolver,
 }: {
   group: ConflictGroup;
   days: Day[];
   busy: boolean;
-  readOnly: boolean;
   run: (action: () => Promise<ClashResolution>) => Promise<void>;
   resolver: ReturnType<typeof useClashResolver>;
 }) {
@@ -234,43 +252,45 @@ function ClashCard({
           const start = pick.set.startTime ? formatTime(pick.set.startTime) : 'TBA';
           const timeRange = pick.set.endTime ? `${start} – ${formatTime(pick.set.endTime)}` : start;
           const stage = getStageName(pick.set.stageId) || pick.set.stageName || '';
-          const when = [timeRange, stage].filter(Boolean).join(' · ');
+          const caption = [recommended ? COPY.clash.suggested : '', timeRange, stage].filter(Boolean).join(' · ');
           return (
-            <AppPressable
-              key={pick.set.id}
-              style={styles.clashActRow}
-              activeOpacity={0.8}
-              onPress={() => router.push(`/set/${pick.set.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`Open details for ${name}, ${PRIORITY_SYMBOLS[pick.priority].short}, ${when}`}
-              {...artistOpenActions(pick.set, separator)}
-            >
-              <Ionicons
-                name={priorityIconName(pick.priority)}
-                size={t.iconSize.xs}
-                color={priorityColor(t, pick.priority)}
-                aria-hidden
-              />
-              <View style={styles.clashActMain}>
-                <Text
-                  style={[styles.clashActName, recommended && styles.clashActNameKeep]}
-                  numberOfLines={2}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                >
-                  <ArtistNameRuns set={pick.set} separator={separator} />
-                </Text>
-                <Text style={styles.clashActWhen} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {when}
-                </Text>
-              </View>
-              {recommended ? (
-                <View style={styles.tag}>
-                  <Text style={styles.tagText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {COPY.clash.suggested}
+            // Keep sits beside the details pressable: nested inside it, VoiceOver could not reach Keep.
+            <View key={pick.set.id} style={styles.clashActRow}>
+              <AppPressable
+                style={styles.clashActDetails}
+                activeOpacity={0.8}
+                onPress={() => router.push(`/set/${pick.set.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={`Open details for ${name}, ${PRIORITY_SYMBOLS[pick.priority].short}, ${caption}`}
+                {...artistOpenActions(pick.set, separator)}
+              >
+                <Ionicons
+                  name={priorityIconName(pick.priority)}
+                  size={t.iconSize.xs}
+                  color={priorityColor(t, pick.priority)}
+                  aria-hidden
+                />
+                <View style={styles.clashActMain}>
+                  <Text
+                    style={[styles.clashActName, recommended && styles.clashActNameKeep]}
+                    numberOfLines={2}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  >
+                    <ArtistNameRuns set={pick.set} separator={separator} />
+                  </Text>
+                  <Text style={styles.clashActWhen} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {caption}
                   </Text>
                 </View>
-              ) : null}
-            </AppPressable>
+              </AppPressable>
+              <ActionButton
+                label="Keep"
+                a11y={`Keep ${name} and remove the other ${otherCount === 1 ? 'pick' : `${otherCount} picks`}`}
+                filled={recommended}
+                disabled={busy}
+                onPress={() => run(() => resolver.keep(group, pick.set.id))}
+              />
+            </View>
           );
         })}
       </View>
@@ -279,47 +299,33 @@ function ClashCard({
           {planned ?? plan?.sentence}
         </Text>
       ) : null}
-      <View style={styles.buttonRow}>
-        {catchOption ? (
-          <ActionButton
-            label={COPY.alsoPlays.catchInstead(catchOption.artist, catchOption.to.day)}
-            a11y={COPY.alsoPlays.catchInsteadA11y(catchOption.artist, catchOption.to.when)}
-            disabled={busy || readOnly}
-            hint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
-            onPress={() => run(() => resolver.catchInstead(group))}
-          />
-        ) : null}
-        {group.picks.map((pick) => {
-          const name = artistDisplayName(pick.set, separator);
-          return (
+      {catchOption || planned || plan ? (
+        <View style={styles.buttonRow}>
+          {catchOption ? (
             <ActionButton
-              key={pick.set.id}
-              label={`Keep ${name}`}
-              a11y={`Keep ${name} and remove the other ${otherCount === 1 ? 'pick' : `${otherCount} picks`}`}
-              disabled={busy || readOnly}
-            hint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
-              onPress={() => run(() => resolver.keep(group, pick.set.id))}
+              label={COPY.alsoPlays.catchInstead(catchOption.artist, catchOption.to.day)}
+              a11y={COPY.alsoPlays.catchInsteadA11y(catchOption.artist, catchOption.to.when)}
+              disabled={busy}
+              onPress={() => run(() => resolver.catchInstead(group))}
             />
-          );
-        })}
-        {planned ? (
-          <ActionButton
-            label={COPY.clash.clearPlan}
-            a11y={`${COPY.clash.clearPlan}: ${planned}`}
-            disabled={busy || readOnly}
-            hint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
-            onPress={() => run(() => resolver.clearSplit(group))}
-          />
-        ) : plan ? (
-          <ActionButton
-            label={COPY.clash.split}
-            a11y={`Split: ${plan.sentence}`}
-            disabled={busy || readOnly}
-            hint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
-            onPress={() => run(() => resolver.split(group))}
-          />
-        ) : null}
-      </View>
+          ) : null}
+          {planned ? (
+            <ActionButton
+              label={COPY.clash.clearPlan}
+              a11y={`${COPY.clash.clearPlan}: ${planned}`}
+              disabled={busy}
+              onPress={() => run(() => resolver.clearSplit(group))}
+            />
+          ) : plan ? (
+            <ActionButton
+              label={COPY.clash.split}
+              a11y={`Split: ${plan.sentence}`}
+              disabled={busy}
+              onPress={() => run(() => resolver.split(group))}
+            />
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 
@@ -330,29 +336,28 @@ function ClashCard({
 function ActionButton({
   label,
   a11y,
+  filled = false,
   disabled,
-  hint,
   onPress,
 }: {
   label: string;
   a11y: string;
+  filled?: boolean;
   disabled: boolean;
-  hint?: string;
   onPress: () => void;
 }) {
   const styles = useStyles();
   return (
     <AppPressable
-      style={[styles.actionButton, disabled && styles.actionButtonDisabled]}
+      style={[styles.actionButton, filled && styles.actionButtonFilled, disabled && styles.actionButtonDisabled]}
       activeOpacity={0.8}
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      accessibilityHint={hint}
       accessibilityState={{ disabled }}
     >
-      <Text style={styles.actionButtonText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={[styles.actionButtonText, filled && styles.actionButtonTextFilled]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {label}
       </Text>
     </AppPressable>
@@ -430,6 +435,13 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     minHeight: 44,
   },
+  clashActDetails: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+    minHeight: 44,
+  },
   clashActMain: {
     flex: 1,
     flexShrink: 1,
@@ -480,11 +492,17 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.bg.secondary,
   },
+  actionButtonFilled: {
+    backgroundColor: t.colors.accent.aqua,
+  },
   actionButtonDisabled: {
     opacity: 0.5,
   },
   actionButtonText: {
     ...typeStyle('label'),
     color: t.colors.accent.aqua,
+  },
+  actionButtonTextFilled: {
+    color: inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent),
   },
 }));

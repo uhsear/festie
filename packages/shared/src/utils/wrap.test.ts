@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
-import { artistOf, buildWrapCards, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, personalWrapHero, wrapByline } from './wrap';
+import { artistOf, buildWrapCards, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline } from './wrap';
 
 const festival: WrapFestival = {
   id: 'f1',
@@ -349,11 +349,11 @@ describe('isWrapUpcoming', () => {
 
 describe('wrapByline', () => {
   it('joins handle and dates', () => {
-    expect(wrapByline(festival, 'asir', true)).toBe('@asir · Apr 24 – Apr 26, 2026');
+    expect(wrapByline(festival, 'asir', true)).toBe('@asir · Apr 24–26, 2026');
   });
   it('drops the handle when hidden or missing', () => {
-    expect(wrapByline(festival, 'asir', false)).toBe('Apr 24 – Apr 26, 2026');
-    expect(wrapByline(festival, null, true)).toBe('Apr 24 – Apr 26, 2026');
+    expect(wrapByline(festival, 'asir', false)).toBe('Apr 24–26, 2026');
+    expect(wrapByline(festival, null, true)).toBe('Apr 24–26, 2026');
   });
   it('shows only the handle when there are no days', () => {
     expect(wrapByline({ ...festival, days: [] }, 'asir', true)).toBe('@asir');
@@ -419,20 +419,5 @@ describe('sortRatingsForWrap and artistOf', () => {
   it('falls back to Unknown artist, never a set id', () => {
     expect(artistOf({ artist: null })).toBe('Unknown artist');
     expect(artistOf({ artist: 'Aurora' })).toBe('Aurora');
-  });
-});
-
-describe('personalWrapHero', () => {
-  it('singularises one set, one stage, one day and one whole hour', () => {
-    expect(personalWrapHero(wrap({ planned: [planned({ setId: 'a' })] }))).toEqual({
-      value: 1,
-      label: 'set planned',
-      detail: '1 stage · 1 day · 1 hour of music',
-    });
-  });
-
-  it('counts caught extras like the web and falls back to stats without a plan', () => {
-    const base = wrap({ stats: { totalRated: 3, avgRating: 4, stagesVisited: 2, daysAttended: 2, totalHours: 4.5 } });
-    expect(personalWrapHero(base)).toEqual({ value: 3, label: 'sets rated', detail: '2 stages · 2 days · 4.5 hours of music' });
   });
 });

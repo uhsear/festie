@@ -12,7 +12,6 @@ import {
   Platform,
   type TextInputInstance,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Sentry from '@sentry/react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalStore, useFestivalModeStore, useUIStore } from '@festie/shared/stores';
@@ -45,12 +44,12 @@ import {
 import type { Crew, CrewMember } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
-import { useListBottomInset } from '../../hooks/useListBottomInset';
+import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
 import Button from '../../components/Button';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import CrewSwitcherSheet from '../../components/CrewSwitcherSheet';
-import SosControl, { SOS_CONTROL_CLEARANCE } from '../../components/SosControl';
+import SosControl from '../../components/SosControl';
 import FestivalChoiceSheet from '../../components/FestivalChoiceSheet';
 import HandOverSheet from '../../components/HandOverSheet';
 import CrewTabBar, { type CrewTabKey } from '../../components/CrewTabBar';
@@ -71,9 +70,6 @@ import CrewPlanTab from '../../components/crew/CrewPlanTab';
 import CrewFindTab from '../../components/crew/CrewFindTab';
 import CrewMoneyTab from '../../components/crew/CrewMoneyTab';
 import DeferUntilFocused from '../../components/DeferUntilFocused';
-
-/** Mirrors IOS_NATIVE_TAB_BAR_HEIGHT in (tabs)/index.tsx: the native iOS tab bar overlays content. */
-const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
 
 // How often to retry a failed crew load while the error is showing.
 const CREW_ERROR_RETRY_MS = 30_000;
@@ -96,21 +92,16 @@ function CrewScreen() {
   // home-indicator cushion). Crew is a TAB screen — the tab bar in (tabs)/_layout
   // already absorbs the safe-area inset, so we pass includeSafeArea:false to add
   // only the visible cushion and avoid double-padding the last row.
-  // NativeTabs floats above screen content on iOS, so shrink each scroll body by
-  // the tab bar + home indicator (as the Schedule tab does). Without it the last
-  // Manage control, Delete crew, sat under the tab bar and could not be reached.
-  const insets = useSafeAreaInsets();
-  const tabBodyStyle = useMemo(
-    () => [styles.flex1, { marginBottom: Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0 }],
-    [styles.flex1, insets.bottom],
-  );
+  // NativeTabs floats above screen content on iOS, so shrink the body by the tab
+  // bar + home indicator (as the Schedule tab does). Without it the last Manage
+  // control, Delete crew, sat under the tab bar and could not be reached. With a
+  // crew, the body holds the active tab and the SOS row, so neither adds it again.
+  const tabBarInset = useTabBarInset();
+  const tabBodyStyle = useMemo(() => [styles.flex1, { marginBottom: tabBarInset }], [styles.flex1, tabBarInset]);
   const listBottomPad = useListBottomInset({ includeSafeArea: false });
-  // The SOS control floats over every crew tab, so the lists end clear of it.
-  const memberBottomPad = useListBottomInset({ base: SOS_CONTROL_CLEARANCE, includeSafeArea: false });
-  const tabBottomPad = memberBottomPad;
   const memberListStyle = useMemo(
-    () => [styles.memberList, tabletInset, { paddingBottom: memberBottomPad }],
-    [styles.memberList, tabletInset, memberBottomPad],
+    () => [styles.memberList, tabletInset, { paddingBottom: listBottomPad }],
+    [styles.memberList, tabletInset, listBottomPad],
   );
   const formScrollStyle = useMemo(
     () => [styles.formScroll, tabletInset, { paddingBottom: listBottomPad }],
@@ -118,8 +109,8 @@ function CrewScreen() {
   );
   // Per-tab scroll padding for the non-Members tabs (Plan / Logistics / Money).
   const tabScrollStyle = useMemo(
-    () => [styles.tabScroll, tabletInset, { paddingBottom: tabBottomPad }],
-    [styles.tabScroll, tabletInset, tabBottomPad],
+    () => [styles.tabScroll, tabletInset, { paddingBottom: listBottomPad }],
+    [styles.tabScroll, tabletInset, listBottomPad],
   );
 
   const user = useAuthStore((s) => s.user);
@@ -176,7 +167,6 @@ function CrewScreen() {
   const [forceAddBusy, setForceAddBusy] = useState(false);
   const [reformBusy, setReformBusy] = useState(false);
   const [reformChoice, setReformChoice] = useState<{ sourceCrewId: string; options: { id: string; label: string }[] } | null>(null);
-  const [managingMemberId, setManagingMemberId] = useState<string | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherMode, setSwitcherMode] = useState<'list' | 'join'>('list');
   const [renameOpen, setRenameOpen] = useState(false);
@@ -511,7 +501,7 @@ function CrewScreen() {
       : '';
   const withNotice = (message: string, notice: string) => (notice ? `${message} ${notice}` : message);
 
-  const handleKick = (crewId: string, member: CrewMember) => {
+  const handleKick = (crewId: string, member: CrewMember, onDone?: () => void) => {
     const crewName = crews.find((c) => c.id === crewId)?.name ?? 'this crew';
     const notice = exitNotice(crewId, member.userId, memberName(member, 'This member'), 'remove');
     Alert.alert('Remove member', withNotice(removeMemberConfirmMessage(memberName(member, 'this member'), crewName), notice), [
@@ -523,6 +513,7 @@ function CrewScreen() {
           try {
             await kickMember(crewId, member.userId);
             showNotice(crewCopy.removed(memberName(member, 'member')));
+            onDone?.();
           } catch (err) {
             reportFailure("Couldn't remove member", err);
           }
@@ -531,7 +522,7 @@ function CrewScreen() {
     ], { cancelable: true });
   };
 
-  const handleTransfer = (crewId: string, member: CrewMember) => {
+  const handleTransfer = (crewId: string, member: CrewMember, onDone?: () => void) => {
     Alert.alert(
       'Transfer ownership',
       `Make ${memberName(member, 'this member')} the crew owner? You will become a regular member.`,
@@ -544,6 +535,7 @@ function CrewScreen() {
             try {
               await transferOwnership(crewId, member.userId);
               showNotice(crewCopy.transferred(memberName(member, 'Member')));
+              onDone?.();
             } catch (err) {
               reportFailure("Couldn't transfer ownership", err);
             }
@@ -691,9 +683,9 @@ function CrewScreen() {
   const isOwner = isCrewOwner(crew, members, user.id);
   const crewFestival = festivalForCrew(crew, currentFestival);
   const inviteExpiry = formatInviteExpiry(crew.inviteExpiresAt);
-  // NBSP glues the number to its noun so the 2-line subtitle wraps before "5", never between "5" and "members".
-  const countText = memberCountLabel(members.length, crew.maxMembers).replace(/(\d+) (members?)/, '$1\u00A0$2');
-  const headerSubtitle = crewFestival ? `${festivalLabel(crewFestival, festivals)} · ${countText}` : countText;
+  const inviteExpired = inviteExpiry === 'Expired';
+  // The count sits above the member list, so the festival name has this line to itself.
+  const headerSubtitle = crewFestival ? festivalLabel(crewFestival, festivals) : memberCountLabel(members.length, crew.maxMembers);
 
   // Badge counts derived from already-loaded crew data (no extra fetch):
   // open polls = polls not yet closed; unsettled = current user has a
@@ -745,7 +737,8 @@ function CrewScreen() {
   // Solo-crew setup shows on Find only; Members keeps its own invite bar.
   const inviteCard =
     !readOnly && members.length <= 1 && crew.inviteCode ? (
-      <CrewInviteCard crew={crew} handleShareInvite={handleShareInvite} setInviteQrOpen={setInviteQrOpen} />
+      // An expired code is a dead link: nothing to share.
+      inviteExpired ? null : <CrewInviteCard crew={crew} handleShareInvite={handleShareInvite} setInviteQrOpen={setInviteQrOpen} />
     ) : null;
 
   return (
@@ -758,7 +751,6 @@ function CrewScreen() {
       <ScreenHeader
         title={crew.name}
         subtitle={headerSubtitle}
-        icon="people"
         onTitlePress={() => {
           setSwitcherMode('list');
           setSwitcherOpen(true);
@@ -865,101 +857,99 @@ function CrewScreen() {
         badges={{ plan: openPolls, money: unsettled }}
       />
 
-      {crewTab === 'members' ? (
-        <CrewMembersTab
-          crew={crew}
-          crewFestival={crewFestival}
-          crewRefreshControl={crewRefreshControl}
-          staleNote={staleNote}
-          editTotemEmoji={editTotemEmoji}
-          editTotemName={editTotemName}
-          festivalDays={festivalDays}
-          forceAddBusy={forceAddBusy}
-          forceAddName={forceAddName}
-          forceAddOpen={forceAddOpen}
-          handleDelete={handleDelete}
-          handleForceAdd={handleForceAdd}
-          handleKick={handleKick}
-          handleLeave={handleLeave}
-          handleOwnerLeave={handleOwnerLeave}
-          handleReform={handleReform}
-          handleRegenerate={handleRegenerate}
-          handleSaveRename={handleSaveRename}
-          handleSaveTotem={handleSaveTotem}
-          handleShareInvite={handleShareInvite}
-          handleTransfer={handleTransfer}
-          inviteExpiry={inviteExpiry}
-          isOwner={isOwner}
-          readOnly={readOnly}
-          managingMemberId={managingMemberId}
-          memberListStyle={memberListStyle}
-          members={members}
-          openTotemEditor={openTotemEditor}
-          reformBusy={reformBusy}
-          regenBusy={regenBusy}
-          renameBusy={renameBusy}
-          renameOpen={renameOpen}
-          renameText={renameText}
-          setEditTotemEmoji={setEditTotemEmoji}
-          setEditTotemName={setEditTotemName}
-          setForceAddName={setForceAddName}
-          setForceAddOpen={setForceAddOpen}
-          setInviteQrOpen={setInviteQrOpen}
-          setManagingMemberId={setManagingMemberId}
-          setRenameOpen={setRenameOpen}
-          setRenameText={setRenameText}
-          setTotemEditOpen={setTotemEditOpen}
-          tabBodyStyle={tabBodyStyle}
-          totemBusy={totemBusy}
-          totemEditOpen={totemEditOpen}
-          user={user}
-        />
-      ) : crewTab === 'plan' ? (
-        <CrewPlanTab
-          crew={crew}
-          crewRefreshControl={crewRefreshControl}
-          staleNote={staleNote}
-          isOwner={isOwner}
-          readOnly={readOnly}
-          openPollCount={openPolls}
-          packingDone={packingDone}
-          packingLeft={packingLeft}
-          rideCount={rideCount}
-          tabBodyStyle={tabBodyStyle}
-          tabScrollStyle={tabScrollStyle}
-          user={user}
-        />
-      ) : crewTab === 'find' ? (
-        <CrewFindTab
-          crew={crew}
-          crewFestival={crewFestival}
-          crewRefreshControl={crewRefreshControl}
-          staleNote={staleNote}
-          festivalDays={festivalDays}
-          inviteCard={inviteCard}
-          isOwner={isOwner}
-          readOnly={readOnly}
-          lowPowerMode={lowPowerMode}
-          tabBodyStyle={tabBodyStyle}
-          tabScrollStyle={tabScrollStyle}
-          user={user}
-        />
-      ) : (
-        <CrewMoneyTab
-          crew={crew}
-          crewRefreshControl={crewRefreshControl}
-          staleNote={staleNote}
-          hasUnsettledBalance={unsettled}
-          members={members}
-          tabBodyStyle={tabBodyStyle}
-          tabScrollStyle={tabScrollStyle}
-          user={user}
-        />
-      )}
-      <SosControl
-        crewId={crew.id}
-        bottomInset={Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0}
-      />
+      <View style={tabBodyStyle}>
+        {crewTab === 'members' ? (
+          <CrewMembersTab
+            crew={crew}
+            crewFestival={crewFestival}
+            crewRefreshControl={crewRefreshControl}
+            staleNote={staleNote}
+            editTotemEmoji={editTotemEmoji}
+            editTotemName={editTotemName}
+            festivalDays={festivalDays}
+            forceAddBusy={forceAddBusy}
+            forceAddName={forceAddName}
+            forceAddOpen={forceAddOpen}
+            handleDelete={handleDelete}
+            handleForceAdd={handleForceAdd}
+            handleKick={handleKick}
+            handleLeave={handleLeave}
+            handleOwnerLeave={handleOwnerLeave}
+            handleReform={handleReform}
+            handleRegenerate={handleRegenerate}
+            handleSaveRename={handleSaveRename}
+            handleSaveTotem={handleSaveTotem}
+            handleShareInvite={handleShareInvite}
+            handleTransfer={handleTransfer}
+            inviteExpiry={inviteExpiry}
+            inviteExpired={inviteExpired}
+            isOwner={isOwner}
+            readOnly={readOnly}
+            memberListStyle={memberListStyle}
+            members={members}
+            openTotemEditor={openTotemEditor}
+            reformBusy={reformBusy}
+            regenBusy={regenBusy}
+            renameBusy={renameBusy}
+            renameOpen={renameOpen}
+            renameText={renameText}
+            setEditTotemEmoji={setEditTotemEmoji}
+            setEditTotemName={setEditTotemName}
+            setForceAddName={setForceAddName}
+            setForceAddOpen={setForceAddOpen}
+            setInviteQrOpen={setInviteQrOpen}
+            setRenameOpen={setRenameOpen}
+            setRenameText={setRenameText}
+            setTotemEditOpen={setTotemEditOpen}
+            tabBodyStyle={styles.flex1}
+            totemBusy={totemBusy}
+            totemEditOpen={totemEditOpen}
+            user={user}
+          />
+        ) : crewTab === 'plan' ? (
+          <CrewPlanTab
+            crew={crew}
+            crewRefreshControl={crewRefreshControl}
+            staleNote={staleNote}
+            isOwner={isOwner}
+            readOnly={readOnly}
+            openPollCount={openPolls}
+            packingDone={packingDone}
+            packingLeft={packingLeft}
+            rideCount={rideCount}
+            tabBodyStyle={styles.flex1}
+            tabScrollStyle={tabScrollStyle}
+            user={user}
+          />
+        ) : crewTab === 'find' ? (
+          <CrewFindTab
+            crew={crew}
+            crewFestival={crewFestival}
+            crewRefreshControl={crewRefreshControl}
+            staleNote={staleNote}
+            festivalDays={festivalDays}
+            inviteCard={inviteCard}
+            isOwner={isOwner}
+            readOnly={readOnly}
+            lowPowerMode={lowPowerMode}
+            tabBodyStyle={styles.flex1}
+            tabScrollStyle={tabScrollStyle}
+            user={user}
+          />
+        ) : (
+          <CrewMoneyTab
+            crew={crew}
+            crewRefreshControl={crewRefreshControl}
+            staleNote={staleNote}
+            hasUnsettledBalance={unsettled}
+            members={members}
+            tabBodyStyle={styles.flex1}
+            tabScrollStyle={tabScrollStyle}
+            user={user}
+          />
+        )}
+        <SosControl docked crewId={crew.id} />
+      </View>
     </View>
   );
 }

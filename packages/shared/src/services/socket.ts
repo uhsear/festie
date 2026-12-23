@@ -1,5 +1,9 @@
-import { io, Socket } from 'socket.io-client';
+import { io, type Socket as IoSocket } from 'socket.io-client';
 import { SOCKET_RECONNECTION_CONFIG } from '../constants/config';
+import type { ServerToClientEvents } from '../types/socket-events';
+
+// Listener names and payloads are checked against the event map; emits stay open.
+type Socket = IoSocket<ServerToClientEvents, Record<string, (...args: unknown[]) => void>>;
 
 interface SocketOptions {
   auth?: {
@@ -31,19 +35,7 @@ export function createSocket(
     opts.auth = { token: bearerToken };
   }
 
-  let url = baseUrl;
-  if (!url && typeof window !== 'undefined') {
-    try {
-      const apiBase = window.__FP_API_BASE;
-      if (apiBase) {
-        url = new URL(apiBase).origin;
-      }
-    } catch {
-      url = undefined;
-    }
-  }
-
-  const socket = io(url || undefined, opts);
+  const socket: Socket = io(baseUrl || undefined, opts);
 
   // Guard so a burst of auth errors triggers at most one refresh attempt; reset
   // once a (re)connection succeeds so a later token expiry can re-trigger.
@@ -119,4 +111,4 @@ export function createAuthErrorHandler(
   };
 }
 
-export { Socket };
+export type { Socket };

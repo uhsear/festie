@@ -16,7 +16,7 @@ import {
   arrivedMessage,
   crewStatusLabel,
   isStatusFresh,
-  noStatusLine,
+  NO_STATUS_LINE,
   presetStageName,
   resolveFestivalTimeZone,
   selectNowNext,
@@ -28,7 +28,6 @@ import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { useCrewToolLoad } from './useCrewToolLoad';
-import Avatar from '../ui/Avatar';
 import {
   Navigation,
   LocateFixed,
@@ -416,14 +415,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
       ) : (
         freshStatuses.length === 0 ? (
           crewMembers.length > 0 && (
-            <div role="note" className="flex items-center gap-2 text-xs text-text-secondary">
-              <div className="flex -space-x-1.5">
-                {crewMembers.slice(0, 6).map((m) => (
-                  <Avatar key={m.userId} size="xs" name={m.name || m.username} />
-                ))}
-              </div>
-              <span>{noStatusLine(crewMembers.length)}</span>
-            </div>
+            <p role="note" className="text-xs text-text-secondary">{NO_STATUS_LINE}</p>
           )
         ) : (
         <ul className="space-y-2">

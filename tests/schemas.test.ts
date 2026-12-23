@@ -288,6 +288,32 @@ describe('schemas: crewStatus', () => {
   });
 });
 
+describe('schemas: live location heading and speed', () => {
+  const fix = { lat: 41.8781, lng: -87.6298, capturedAt: '2026-06-06T18:00:00.000Z' };
+  const expiresAt = '2026-06-06T19:00:00.000Z';
+  const parsers = {
+    locationShare: (extra: object) => schemas.locationShare.parse({ crewId: 'c1', position: { ...fix, ...extra } }).position!,
+    locationUpdate: (extra: object) => schemas.locationUpdate.parse({ crewId: 'c1', ...fix, ...extra }),
+    liveLocationFix: (extra: object) => schemas.liveLocationFix.parse({ ...fix, expiresAt, ...extra }),
+  };
+  const fieldsOf = { locationShare: ['heading'], locationUpdate: ['heading', 'speed'], liveLocationFix: ['heading', 'speed'] };
+
+  // iOS sends -1 for unknown, and NaN arrives as null over JSON.
+  for (const [name, parse] of Object.entries(parsers)) {
+    it(`${name} drops an invalid value and keeps the fix`, () => {
+      for (const field of fieldsOf[name as keyof typeof fieldsOf]) {
+        for (const bad of [-1, null]) {
+          const out = parse({ [field]: bad }) as Record<string, unknown>;
+          assert.equal(out[field], undefined, `${field}=${bad}`);
+          assert.equal(out.lat, fix.lat);
+        }
+        assert.equal((parse({ [field]: 90 }) as Record<string, unknown>)[field], 90);
+      }
+      assert.throws(() => parse({ lat: 200 }));
+    });
+  }
+});
+
 describe('schemas: crewCreate', () => {
   it('accepts valid crew', () => {
     const result = schemas.crewCreate.safeParse({

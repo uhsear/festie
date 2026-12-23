@@ -105,7 +105,7 @@ export function summarizePlan(
 }
 
 /** Tab labels for the personal and crew wrap views, one pair for web and mobile. */
-export const WRAP_TAB_LABELS = { me: 'My wrap', crew: 'Crew Wrap' } as const;
+export const WRAP_TAB_LABELS = { me: 'Mine', crew: 'Crew' } as const;
 
 /** One decimal, dropped for a whole number, so the headline and the poster number agree. */
 function hoursValue(hours: number): string {
@@ -115,26 +115,6 @@ function hoursValue(hours: number): string {
 /** "1 hour of music", "4.5 hours of music": whole numbers drop the decimal and 1 is singular. */
 function hoursLabel(hours: number): string {
   return `${hoursValue(hours)} ${hours === 1 ? 'hour' : 'hours'} of music`;
-}
-
-/** Hero number, label and detail line of the personal wrap, so web and mobile show the same figures. */
-export function personalWrapHero(data: WrapResponse): { value: number; label: string; detail: string } {
-  const plan = summarizePlan(data.planned, data.caughtExtra ?? []);
-  const hasPlan = plan.planned > 0;
-  const { stats } = data;
-  const stages = hasPlan ? plan.stages : stats.stagesVisited;
-  const days = hasPlan ? plan.days : stats.daysAttended;
-  const hours = hasPlan ? plan.hours : stats.totalHours;
-  const value = hasPlan ? plan.planned : stats.totalRated;
-  return {
-    value,
-    label: `${value === 1 ? 'set' : 'sets'} ${hasPlan ? 'planned' : 'rated'}`,
-    detail: [
-      pluralize(stages, 'stage'),
-      pluralize(days, 'day'),
-      hoursLabel(hours),
-    ].join(' · '),
-  };
 }
 
 export function wrapByline(festival: WrapFestival, username: string | null, showHandle: boolean): string | null {

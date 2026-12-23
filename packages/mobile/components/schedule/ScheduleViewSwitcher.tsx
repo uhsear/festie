@@ -1,10 +1,10 @@
-import { View } from 'react-native';
+import { View, Text, TextInput } from 'react-native';
 import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SCHEDULE_VIEWS, type ScheduleView } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
-import { useTokens } from '../../hooks/useTokens';
+import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import SegmentedControl from '../SegmentedControl';
 import type { Dispatch, SetStateAction } from 'react';
 import { useStyles } from './styles';
@@ -16,25 +16,23 @@ const VIEW_OPTIONS: readonly { value: ScheduleView; label: string }[] = SCHEDULE
   label: v.label,
 }));
 
-// With no set times there is no grid to open and nothing for the timeline to lay out,
-// so Grid is left out, Timeline is inert and Cards shows.
-const UNTIMED_OPTIONS = VIEW_OPTIONS.filter((o) => o.value !== 'grid').map((o) => ({
-  ...o,
-  disabled: o.value === 'timeline',
-}));
-
 interface ScheduleViewSwitcherProps {
-  /** No set has a time: only Cards can show the lineup, so Timeline is disabled. */
+  /** No set has a time: only Cards can show the lineup, so a search button replaces the segments. */
   timesNotOut: boolean;
   filtersActive: boolean;
   filtersOpen: boolean;
+  /** The filter panel has a row to show; without one there is no filter icon. */
+  hasFilterPanel: boolean;
   hPad: number;
   revealControls: () => void;
+  /** The search row stands in for the heading, segments and icons. */
   searchOpen: boolean;
+  searchQuery: string;
   setScheduleView: (view: ScheduleView | null) => void;
   setSearchQuery: (query: string) => void;
   setShowFilters: Dispatch<SetStateAction<boolean>>;
   setShowSearch: Dispatch<SetStateAction<boolean>>;
+  showSearch: boolean;
   viewMode: "timeline" | "cards";
 }
 
@@ -42,62 +40,120 @@ export default function ScheduleViewSwitcher({
   timesNotOut,
   filtersActive,
   filtersOpen,
+  hasFilterPanel,
   hPad,
   revealControls,
   searchOpen,
+  searchQuery,
   setScheduleView,
   setSearchQuery,
   setShowFilters,
   setShowSearch,
+  showSearch,
   viewMode,
 }: ScheduleViewSwitcherProps) {
   const styles = useStyles();
   const t = useTokens();
   const router = useRouter();
+  const toggleSearch = () => {
+    if (searchOpen) {
+      // searchOpen stays true while a query is present, so closing must also clear the query.
+      setSearchQuery('');
+      setShowSearch(false);
+    } else {
+      revealControls();
+      setShowSearch(true);
+    }
+  };
+  // A query restored from the store opens the field with showSearch off: set it on the first edit, or
+  // emptying the text would close the row and drop the keyboard.
+  const editQuery = (query: string) => {
+    setShowSearch(true);
+    setSearchQuery(query);
+  };
+  if (searchOpen) {
+    return (
+      <View style={[styles.searchBar, { paddingHorizontal: hPad }]}>
+        <View style={styles.searchRow}>
+          <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} />
+          {/* Raw TextInput on purpose: the searchRow owns the border, icon and clear button, so TextField's own row would double them. */}
+          <TextInput
+            style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={editQuery}
+            placeholder={COPY.schedule.searchPlaceholder}
+            placeholderTextColor={t.colors.text.placeholder}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus={showSearch && searchQuery.length === 0}
+            accessibilityLabel={COPY.schedule.searchShow}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 ? (
+            <AppPressable
+              onPress={() => editQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={13}
+            >
+              <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.muted} />
+            </AppPressable>
+          ) : null}
+        </View>
+        <AppPressable
+          style={styles.searchCancel}
+          onPress={toggleSearch}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={COPY.schedule.searchHide}
+        >
+          <Text style={styles.searchCancelText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            Cancel
+          </Text>
+        </AppPressable>
+      </View>
+    );
+  }
   return (
-  <View style={[styles.viewSwitcher, { paddingHorizontal: hPad }]}>
+  <View style={[styles.viewSwitcher, timesNotOut && styles.viewSwitcherUntimed, { paddingHorizontal: hPad }]}>
     {/* No now-indicator here: it crowded the row and truncated the
         Timeline/Cards labels on narrow phones. The real now/next surface is
         NowNextStrip above (shown only when a pick is actually live). */}
+    {timesNotOut ? null : (
     <View style={styles.switcherFlex}>
       <SegmentedControl
-        options={timesNotOut ? UNTIMED_OPTIONS : VIEW_OPTIONS}
+        options={VIEW_OPTIONS}
         value={viewMode}
         onChange={(view) => (view === 'grid' ? router.push('/grid') : setScheduleView(view))}
         accessibilityLabel={COPY.grid.scheduleView}
       />
     </View>
+    )}
     <AppPressable
-      style={[styles.toggleButton, searchOpen && styles.toggleButtonActive]}
-      // searchOpen stays true while a query is present (searchOpen = showSearch
-      // || search.length > 0), so merely toggling showSearch can't close an
-      // active search — the panel re-opens itself. Closing must also CLEAR the
-      // query so the X reliably collapses the bar.
-      onPress={() => {
-        if (searchOpen) {
-          setSearchQuery('');
-          setShowSearch(false);
-        } else {
-          revealControls();
-          setShowSearch(true);
-        }
-      }}
+      style={timesNotOut ? styles.searchRow : styles.toggleButton}
+      onPress={toggleSearch}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityState={{ expanded: searchOpen }}
-      accessibilityLabel={searchOpen ? COPY.schedule.searchHide : COPY.schedule.searchShow}
+      accessibilityLabel={COPY.schedule.searchShow}
     >
-      {/* When the search bar is open a search icon inside the field already
-          serves as the affordance — switch the header trigger to a close icon
-          so the two search icons don't appear simultaneously on screen. */}
-      <Ionicons
-        name={searchOpen ? 'close' : 'search'}
-        size={t.iconSize.action}
-        color={searchOpen ? t.colors.accent.aqua : t.colors.text.secondary}
-      />
+      {timesNotOut ? (
+        <>
+          <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} />
+          <Text
+            style={[styles.searchInput, { color: t.colors.text.placeholder }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
+            {COPY.schedule.searchPlaceholder}
+          </Text>
+        </>
+      ) : (
+        <Ionicons name="search" size={t.iconSize.action} color={t.colors.text.secondary} />
+      )}
     </AppPressable>
+    {hasFilterPanel ? (
     <AppPressable
-      style={[styles.toggleButton, filtersOpen && styles.toggleButtonActive]}
+      style={[styles.toggleButton, timesNotOut && styles.toggleButtonLevel, filtersOpen && styles.toggleButtonActive]}
       onPress={() => {
         if (!filtersOpen) revealControls();
         setShowFilters((v) => !v);
@@ -114,6 +170,7 @@ export default function ScheduleViewSwitcher({
       />
       {filtersActive ? <View style={styles.toggleDot} /> : null}
     </AppPressable>
+    ) : null}
   </View>
   );
 }

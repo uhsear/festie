@@ -142,7 +142,7 @@ function createReloaders() {
  *   - profile:identity -> festivalDataStore profile reload and crewStore reload
  *   - crew:updated / crew:member-* -> crewStore reload; crew:status-updated patches it
  *   - festival:created -> festival picker list reload
- *   - festival:updated (current festival only) / festival:set-* -> full festival reload
+ *   - festival:updated (current festival only) -> full festival reload
  *   - presence:update / presence:delta -> uiStore (no refetch)
  * Crew sub-feature, live-location and revocation events live in their own hooks.
  */
@@ -230,8 +230,6 @@ export function useRealtimeStoreSync({
     };
     // A new festival changes the picker list only; no festival is open on its account.
     const handleFestivalCreated = (_data: FestivalCreatedPayload) => reloadFestivals();
-    const handleSetAdded = (_data: FestivalIdPayload) => reloadFestival();
-    const handleSetUpdated = (_data: FestivalIdPayload) => reloadFestival();
 
     const toOnlineUser = (u: PresenceDeltaPayload['online'][number]) => ({ id: u.userId, name: u.username, avatar: u.avatarUrl, status: 'online' as const });
 
@@ -327,8 +325,6 @@ export function useRealtimeStoreSync({
     socket.on('crew:status-updated', handleCrewStatusUpdated);
     socket.on('festival:created', handleFestivalCreated);
     socket.on('festival:updated', handleFestivalUpdated);
-    socket.on('festival:set-added', handleSetAdded);
-    socket.on('festival:set-updated', handleSetUpdated);
     socket.on('presence:update', handlePresenceUpdate);
     socket.on('presence:delta', handlePresenceDelta);
     socket.on('connect', handleConnect);
@@ -347,8 +343,6 @@ export function useRealtimeStoreSync({
       socket.off('crew:status-updated', handleCrewStatusUpdated);
       socket.off('festival:created', handleFestivalCreated);
       socket.off('festival:updated', handleFestivalUpdated);
-      socket.off('festival:set-added', handleSetAdded);
-      socket.off('festival:set-updated', handleSetUpdated);
       socket.off('presence:update', handlePresenceUpdate);
       socket.off('presence:delta', handlePresenceDelta);
       socket.off('connect', handleConnect);

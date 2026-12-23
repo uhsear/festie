@@ -7,7 +7,7 @@ export type ConceptIconKey =
 
 /** One name per concept, shared by web and mobile. See docs/design/copy-voice.md. */
 export const COPY = {
-  nowNext: { name: 'Now & Next', open: 'Open Now & Next', comingUp: 'Coming up', icon: 'nowNext' },
+  nowNext: { name: 'Now & Next', short: 'Now', open: 'Open Now & Next', comingUp: 'Coming up', icon: 'nowNext' },
   jumpToNow: { label: 'Jump to now', a11y: 'Jump to now, scroll to the current time', icon: 'jumpToNow' },
   picks: {
     tab: 'Picks', title: 'My picks', filterA11y: 'Show only my picks',
@@ -21,6 +21,7 @@ export const COPY = {
   },
   wrap: {
     tab: 'Wrap', name: 'Festival Wrap', crewName: 'Crew Wrap', open: 'See your Festival Wrap',
+    openCrew: 'See your Crew Wrap',
     hint: 'Your stats & top sets after the festival',
     ready: 'Festival Wrap ready', readyHint: 'Your Festival Wrap is ready to view', icon: 'wrap',
     pending: {
@@ -28,9 +29,16 @@ export const COPY = {
       description: "We'll put together your highlights the day after the festival ends.",
     },
     empty: {
-      title: 'Nothing to wrap yet',
-      description: 'Wraps are built from the sets you pick and rate. Rate any set you saw from its detail page.',
+      title: 'No sets in your Wrap',
+      description: 'Mark the sets you saw and your Wrap fills in.',
+      cta: 'Add sets I caught',
     },
+    emptyEnded: {
+      title: 'No Wrap for you here',
+      description: "You didn't pick or mark any sets at this festival.",
+      cta: 'See the Crew Wrap',
+    },
+    moneyHint: 'Adds what the crew spent and who paid the most.',
   },
   find: { name: 'Find', action: 'Find your crew', icon: 'find' },
   homeBase: {
@@ -40,11 +48,18 @@ export const COPY = {
   },
   crewLock: {
     label: 'Lock crew',
-    hint: "New people can't join with the invite. Unlock to let them in with the same code.",
+    hintOff: 'Stops new people joining with the invite.',
+    hintOn: 'No one new can join. Turn off to let them in.',
     lockedLine: 'Locked. Not taking new members.',
     locked: 'Crew locked',
     unlocked: 'Crew unlocked',
     failed: "Couldn't change the lock. Try again.",
+  },
+  crewReform: {
+    action: 'Take this crew to another festival',
+    busy: 'Starting…',
+    sheetTitle: 'Choose a festival',
+    submit: 'Start crew',
   },
   meetingPoint: {
     one: 'Meeting point', many: 'Meeting points', add: 'New meeting point', edit: 'Edit meeting point',
@@ -124,9 +139,10 @@ export const COPY = {
     lineupNotOutTitle: "The lineup isn't out yet", lineupNotOutBody: 'Check back once the festival publishes it.',
     imageFailedFallback: "Couldn't make the image. Sharing text instead.",
   },
+  artistSheet: { empty: 'No links or genres for this artist yet.' },
   /** Controls on the schedule screens (Cards, Timeline, Grid), shared by web and mobile. */
   schedule: {
-    searchShow: 'Search the lineup', searchHide: 'Hide search',
+    searchShow: 'Search the lineup', searchHide: 'Cancel search',
     filtersShow: 'Show filters', filtersHide: 'Hide filters',
     searchPlaceholder: 'Search artists or stages',
     myPicks: 'My picks',
@@ -177,7 +193,7 @@ export const COPY = {
     noneBody: "Pick a festival to see what's on now, where your crew is, and where you meet.",
   },
   /** The wrap-up card before the balance is known; "all settled up" is only true once it loaded. */
-  wrapUp: { checking: 'Checking your balance', failed: "Couldn't load your balance. Open expenses to check." },
+  wrapUp: { checking: 'Checking your balance', failed: "Couldn't load your balance. Check Money on the Crew tab." },
   status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },
   /** The unknown-route screen on web (page and route boundary) and mobile. */
@@ -217,20 +233,23 @@ export const meetingPointEditedNoName = (was: string): string => `Edited, was ${
  * Crew award wording. The server sends the kind and the count, never the words, so web and
  * mobile cannot drift. Positive phrasing only: no rank, no "least".
  */
-const CREW_AWARD_COPY: Record<string, { title: string; one: string; many: string }> = {
-  most_must_sees: { title: 'Most must-sees', one: 'must-see', many: 'must-sees' },
-  most_picks: { title: 'Planned the most sets', one: 'set', many: 'sets' },
-  most_loved: { title: 'Loved the most sets', one: 'set', many: 'sets' },
-  meeting_points: { title: 'Set the meeting points', one: 'meeting point', many: 'meeting points' },
-  polls: { title: 'Ran the polls', one: 'poll', many: 'polls' },
-  packing: { title: 'Packed for the crew', one: 'item', many: 'items' },
-  rides: { title: 'Offered rides', one: 'ride', many: 'rides' },
+const CREW_AWARD_COPY: Record<string, { one: string; many: string }> = {
+  most_must_sees: { one: 'must-see', many: 'must-sees' },
+  most_picks: { one: 'set planned', many: 'sets planned' },
+  most_loved: { one: 'set loved', many: 'sets loved' },
+  meeting_points: { one: 'meeting point set', many: 'meeting points set' },
+  polls: { one: 'poll started', many: 'polls started' },
+  packing: { one: 'item packed', many: 'items packed' },
+  rides: { one: 'ride offered', many: 'rides offered' },
 };
 
-/** "Planned the most sets, 31 sets". Null for a kind this app does not know, so a newer server cannot crash an older app. */
+/**
+ * Count-first, "31 sets planned": true even when the member does not have the crew's highest count.
+ * Null for a kind this app does not know, so a newer server cannot crash an older app.
+ */
 export function crewAwardLabel(kind: string, count: number): string | null {
   const copy = Object.hasOwn(CREW_AWARD_COPY, kind) ? CREW_AWARD_COPY[kind] : undefined;
-  return copy ? `${copy.title}, ${count} ${count === 1 ? copy.one : copy.many}` : null;
+  return copy ? `${count} ${count === 1 ? copy.one : copy.many}` : null;
 }
 export const clashesWith = (names: string[]): string => `Clashes with ${names.join(', ')}`;
 
@@ -286,10 +305,9 @@ export const FESTIVAL_SHARE_COPY = {
 /** Archived festivals: past festivals kept for good, read-only. The server sends the same `readOnly` sentence on a 409. */
 export const ARCHIVE_COPY = {
   readOnly: 'This festival is archived and read-only.',
-  banner: 'Archived \u00b7 read-only',
+  banner: 'This festival has ended',
   bannerDetail: 'You can look back at the lineup, picks and Wrap. Nothing here can be changed.',
   pickerSection: 'Past festivals',
-  pickerSectionHint: 'Older festivals, kept for good',
   pickerBack: 'Back to festivals',
   searchPast: 'Search past festivals',
   pickerEmpty: 'No past festivals yet.',

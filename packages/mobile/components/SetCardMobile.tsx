@@ -90,6 +90,8 @@ interface SetCardMobileProps {
   b2bSeparator?: string;
   /** Opens the set with the player open. Shown only for sets with a Spotify artist link. */
   onListen?: () => void;
+  /** An act with no set yet: the name and the pick share one row, with no "Time TBA" line. */
+  unscheduled?: boolean;
 }
 
 
@@ -307,6 +309,7 @@ function SetCardMobileImpl({
   friendProfiles,
   b2bSeparator,
   onListen,
+  unscheduled = false,
 }: SetCardMobileProps) {
   const t = useTokens();
   const styles = useStyles();
@@ -345,7 +348,7 @@ function SetCardMobileImpl({
     AccessibilityInfo.announceForAccessibility(`Pick not saved for ${artistName}.`);
   }, [failed, artistName]);
   const subtitle = artistSubtitle(set, b2bSeparator);
-  const timeLabel = formatSetTimeRange(set) || COPY.tba.time;
+  const timeLabel = formatSetTimeRange(set) || (unscheduled && !stageName ? COPY.tba.group : COPY.tba.time);
   const lateNight = isAfterMidnight(set, days);
 
   // R19: live state drives the green border AND the green "now" progress bar.
@@ -385,20 +388,23 @@ function SetCardMobileImpl({
   // buttons stay independently tappable and don't bubble to onPress.
   // R19: Apply live state styling when set status is 'live'.
   return (
-    <View style={[styles.card, isLive && styles.cardLive]}>
+    <View style={[styles.card, isLive && styles.cardLive, unscheduled && styles.cardUnscheduled]}>
       {/* The stage colour is a decorative rail; the stage name below stays in primary text. */}
       <View style={[styles.rail, { backgroundColor: dimmed ? t.colors.overlay[3] : stageColor }]} pointerEvents="none" />
 
       <AppPressable
-        style={styles.body}
+        style={[styles.body, unscheduled && styles.bodyUnscheduled]}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={a11yBody}
         testID={`set-card-${set.id}`}
         {...artistOpenActions(set, b2bSeparator)}
       >
+        {unscheduled && !stageName ? null : (
         <View style={styles.timeRow}>
-          <Text style={[styles.time, dimmed && styles.dimmedText]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{timeLabel + '\u00A0'}</Text>
+          {unscheduled ? null : (
+            <Text style={[styles.time, dimmed && styles.dimmedText]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{timeLabel + '\u00A0'}</Text>
+          )}
           {stageName ? (
             <Text style={[styles.stageText, dimmed && styles.dimmedText]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {stageName}
@@ -410,6 +416,7 @@ function SetCardMobileImpl({
             </Text>
           ) : null}
         </View>
+        )}
         <Text
           style={[styles.artist, dimmed && styles.dimmedText]}
           numberOfLines={(set.artists?.length ?? 0) > 1 ? undefined : 2}
@@ -464,7 +471,7 @@ function SetCardMobileImpl({
       </AppPressable>
 
       {showPick || canListen || hasFriends ? (
-        <View style={styles.footer}>
+        <View style={[styles.footer, unscheduled && styles.footerUnscheduled]}>
           <PickControl artistName={artistName} myPick={myPick} pending={pickPending} onPick={handlePick} />
 
           {canListen ? (
@@ -564,6 +571,7 @@ function areEqual(prev: SetCardMobileProps, next: SetCardMobileProps): boolean {
     prev.hasNote !== next.hasNote ||
     prev.b2bSeparator !== next.b2bSeparator ||
     !!prev.onListen !== !!next.onListen ||
+    prev.unscheduled !== next.unscheduled ||
     prev.reminderMinutes !== next.reminderMinutes
   ) {
     return false;
@@ -708,6 +716,27 @@ const useStyles = makeStyles((t) => ({
   body: {
     alignSelf: 'stretch',
     gap: t.spacing[1],
+  },
+  // An act with no set yet. The name starts from half the row: one pill fits beside it, and the
+  // open Must, Want and Maybe pills wrap to their own line instead of squeezing it.
+  cardUnscheduled: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    paddingVertical: t.spacing[3],
+  },
+  bodyUnscheduled: {
+    alignSelf: 'auto',
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '50%',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  footerUnscheduled: {
+    marginTop: 0,
+    flexShrink: 1,
   },
   stageText: {
     ...typeStyle('caption', 600),

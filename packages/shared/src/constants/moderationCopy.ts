@@ -23,6 +23,8 @@ export const MODERATION_COPY = {
   setDetailsPlaceholder: 'Tell us what the correct time or stage is',
   openSet: 'Open set',
   menuLabel: 'Report or block',
+  /** The same menu when it also holds the owner actions. */
+  memberOptionsLabel: 'Member options',
   reportAction: 'Report',
   blockAction: 'Block',
   unblockAction: 'Unblock',

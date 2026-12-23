@@ -12,8 +12,9 @@ describe('design r6 schedule and grid (source-level guards)', () => {
   it('R6-2: schedule controls take their strings from COPY', () => {
     const controls = read('components/schedule/ScheduleControls.tsx');
     expect(controls).toContain('COPY.grid.refreshSchedule');
-    expect(controls).toContain('COPY.schedule.searchPlaceholder');
-    expect(controls).not.toContain('"Search artists or stages"');
+    const switcher = read('components/schedule/ScheduleViewSwitcher.tsx');
+    expect(switcher).toContain('COPY.schedule.searchPlaceholder');
+    expect(controls + switcher).not.toContain('"Search artists or stages"');
     expect(read('components/schedule/ScheduleViewSwitcher.tsx')).toContain('COPY.schedule.searchHide');
     expect(read('components/ScheduleResultsRow.tsx')).toContain('COPY.schedule.clearAll');
     expect(read('app/(tabs)/index.tsx')).not.toContain("'this day'");

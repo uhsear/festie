@@ -263,8 +263,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
               };
           // R20 swipe-to-delete fallback: react-native-gesture-handler is a mobile dep
           // but this row does not use it, so the whole row is long-pressable (= delete
-          // affordance) rather than a Gesture.Pan swipe. The trash button remains
-          // the always-visible primary affordance, and the checkbox keeps its own
+          // affordance) rather than a Gesture.Pan swipe. The trash button in the rename
+          // row is the visible way to remove, and the checkbox keeps its own
           // tap target — a long-press on the row body cannot collide with either.
           // Pressed coral dim is the feedback (no transform/spring; reduce-motion
           // is honoured via the gated layout motionProps above).
@@ -312,6 +312,25 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                     >
                       <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
                     </AppPressable>
+                    {canRemove ? (
+                      <AppPressable
+                        // As with cancel: without this the blur saves the rename and closes the row first.
+                        onPressIn={() => {
+                          cancelEditRef.current = true;
+                        }}
+                        onPress={() => {
+                          setEditingId(null);
+                          handleDelete(item);
+                        }}
+                        disabled={busyId === item.id || isInFlight(item)}
+                        style={styles.iconButton}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${item.label}`}
+                      >
+                        <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
+                      </AppPressable>
+                    ) : null}
                   </View>
                 ) : readOnly ? (
                   <Text style={styles.itemLabel}>
@@ -406,18 +425,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                 </View>
                 <CrewSyncMarker item={item} />
               </View>
-              {canRemove ? (
-                <AppPressable
-                  onPress={() => handleDelete(item)}
-                  disabled={busyId === item.id || isInFlight(item)}
-                  style={styles.iconButton}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${item.label}`}
-                >
-                  <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
-                </AppPressable>
-              ) : null}
             </RowContainer>
           );
         })
@@ -521,6 +528,7 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   editInput: {
+    flex: 1,
     paddingVertical: t.spacing[2],
   },
   claimRow: {
