@@ -249,11 +249,13 @@ describe('NowHero lead object', () => {
     expect(screen.getByTestId('fm-lead-countdown')).toHaveTextContent('3 days');
   });
 
-  it('shows a Wrap thumbnail after the festival and never prints the festival name', () => {
+  it('shows an icon card after the festival, headed by its own title and not by Now', () => {
     const sel = { phase: 'after', current: [], upcoming: [], todayCount: 0, startsAt: null } as unknown as NowNextSelection;
-    render(<NowHero {...props} selection={sel} festivalName="Bonnaroo 2026" />);
-    expect(screen.getByTestId('fm-wrap-thumb')).toBeInTheDocument();
-    expect(screen.queryByText(/Bonnaroo/)).not.toBeInTheDocument();
+    render(<NowHero {...props} selection={sel} />);
+    expect(screen.getByTestId('fm-now-empty').querySelector('svg.lucide-gift')).toBeInTheDocument();
+    expect(screen.queryByTestId('fm-wrap-thumb')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('heading')).toEqual([screen.getByRole('heading', { level: 2, name: "That's a wrap" })]);
+    expect(screen.getByRole('region', { name: "That's a wrap" })).toBeInTheDocument();
   });
 });
 
