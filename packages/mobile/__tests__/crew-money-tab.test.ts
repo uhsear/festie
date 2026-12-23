@@ -75,3 +75,12 @@ describe('RowActions', () => {
     expect(actions).toMatch(/Platform\.OS !== 'ios' \? \(\s*<SheetShell/);
   });
 });
+
+describe('failed expense add', () => {
+  it('waits for the form to be free before it hands the draft back, and says so', () => {
+    const addAtOnce = between('const addAtOnce =', 'const handleAdd =');
+    expect(addAtOnce).toMatch(/await formTurn\.wait\(\);[\s\S]*?throw err;[\s\S]*?\.catch\(\(\) => \{\s*setDescription/);
+    expect(addAtOnce).toContain('comes back when you close this form');
+    expect(src).toContain('useEffect(() => formTurn.setOpen(showForm), [formTurn, showForm]);');
+  });
+});

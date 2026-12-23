@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, type TextInputInstance, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
@@ -61,6 +61,7 @@ import {
 } from '@festie/shared/utils';
 import { remindedUserIdsToday } from '@festie/shared/utils/crewManage';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
+import { createFormTurn } from '@festie/shared/utils/formTurn';
 import { EXPENSE_CATEGORIES, CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -118,6 +119,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     ...members.filter((m) => m.userId !== currentUserId),
   ];
   const [showForm, setShowForm] = useState(false);
+  const [formTurn] = useState(createFormTurn);
+  useEffect(() => formTurn.setOpen(showForm), [formTurn, showForm]);
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<string>('other');
@@ -242,16 +245,33 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   };
 
   // A new expense shows before the POST answers (the store inserts it), so its form closes at once and the
-  // answer settles in the background. A failed add (the store surfaces the error) hands the form back.
+  // answer settles in the background. A failed add (the store surfaces the error) hands the form back,
+  // once any other form open by then has closed.
   const addAtOnce = (request: CreateCrewExpenseRequest) => {
     const snapshot = { description, amount, category, planned, split, paidBy };
     reset();
     addExpense(crewId, request)
-      .then((outcome) => {
-        // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
-        if (outcome === 'queued') AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
-        else haptics.success();
-      })
+      .then(
+        (outcome) => {
+          // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
+          if (outcome === 'queued') AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
+          else haptics.success();
+        },
+        async (err) => {
+          const held = formTurn.isTaken();
+          if (held) {
+            useUIStore
+              .getState()
+              .showToast(`Couldn't add "${request.description}". It comes back when you close this form.`, {
+                kind: 'error',
+              });
+          }
+          await formTurn.wait();
+          // The form closed far down the list may reopen off screen.
+          if (held) scrollOnLayout.current = true;
+          throw err;
+        },
+      )
       .catch(() => {
         setDescription(snapshot.description);
         setAmount(snapshot.amount);
