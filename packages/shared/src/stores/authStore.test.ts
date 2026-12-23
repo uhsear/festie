@@ -572,6 +572,47 @@ describe('authStore', () => {
       await store().logout();
       expect(localStorage.getItem(PENDING_KEY)).toBeNull();
     });
+
+    it('is sent by one tab only, so a slow second tab cannot end a newer session', async () => {
+      // Fake Web Locks: requests run one after another, across module instances.
+      let tail: Promise<unknown> = Promise.resolve();
+      Object.defineProperty(navigator, 'locks', {
+        configurable: true,
+        value: {
+          request: (_name: string, run: () => Promise<unknown>) => {
+            const turn = tail.then(run);
+            tail = turn.catch(() => {});
+            return turn;
+          },
+        },
+      });
+      const listen = vi.spyOn(window, 'addEventListener');
+      try {
+        failLogoutWith(offline);
+        await store().logout();
+        // A fresh module is a second tab: its own store and its own queue over the same localStorage.
+        vi.resetModules();
+        await import('./authStore');
+        const answers: (() => void)[] = [];
+        onLogout = () => new Promise<void>((resolve) => answers.push(resolve));
+        sent = [];
+
+        window.dispatchEvent(new Event('online'));
+        await vi.waitFor(() => expect(answers).not.toHaveLength(0));
+        const signIn = store().login({ username: 'bob', password: 'p' });
+        answers[0]!();
+        await signIn;
+        answers[1]?.();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(cookie).toEqual(bob);
+        expect(sent).toEqual(['/auth/logout', '/auth/login']);
+      } finally {
+        for (const [type, listener] of listen.mock.calls) window.removeEventListener(type, listener);
+        listen.mockRestore();
+        Reflect.deleteProperty(navigator, 'locks');
+      }
+    });
   });
 
   describe('refreshToken', () => {

@@ -218,6 +218,11 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
           delete parsed.state[field];
           await safeSecure(() => getSecureStorage().removeItem(SECURE_PREFIX + field), undefined);
         }
+        // Another open tab can save the old user again. Without a saved user, the route guards wait for checkSession.
+        if (await getStorage().getItem(LOGOUT_PENDING_KEY)) {
+          parsed.state.user = null;
+          parsed.state.isAdmin = false;
+        }
       }
     }
     if (!parsed || !isRecord(parsed.state)) return null;
@@ -257,11 +262,14 @@ let _sessionEpoch = 0;
 const LOGOUT_PENDING_KEY = 'festie-logout-pending';
 
 // The server clears the cookie in its reply to a sign-out, so a late reply would end a session opened meanwhile.
-// The pending sign-out and every sign-in therefore run one at a time.
-// shortcut: orders the requests of one tab only; use Web Locks if two tabs ever overlap in practice.
+// The pending sign-out and every sign-in therefore run one at a time, across tabs too: they share the cookie and the
+// flag. Without Web Locks the order holds in one tab only.
 let _cookieTurn: Promise<unknown> = Promise.resolve();
 function takeCookieTurn<T>(request: () => Promise<T>): Promise<T> {
-  const turn = _cookieTurn.then(request);
+  const turn = _cookieTurn.then((): Promise<T> => {
+    if (typeof navigator === 'undefined' || !navigator.locks) return request();
+    return navigator.locks.request('festie-session-cookie', request) as Promise<T>;
+  });
   _cookieTurn = turn.catch(() => {});
   return turn;
 }
