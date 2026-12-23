@@ -43,7 +43,7 @@ export default function VerifyEmailBanner() {
       role="region"
       aria-label={COPY.verifyBannerTitle}
       data-testid="verify-email-banner"
-      className="flex items-center gap-x-2 border-b border-border bg-bg-card px-4 py-2 text-sm"
+      className="flex flex-wrap items-center gap-x-2 border-b border-border bg-bg-card px-4 py-2 text-sm"
     >
       {error ? (
         <AlertCircle className="h-5 w-5 shrink-0 text-text-danger" aria-hidden="true" />
@@ -51,15 +51,17 @@ export default function VerifyEmailBanner() {
         <MailWarning className="h-5 w-5 shrink-0 text-accent-amber" aria-hidden="true" />
       )}
       <p
-        className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${error ? 'text-text-danger' : 'text-text-secondary'}`}
+        className={`min-w-[8rem] flex-1 [overflow-wrap:anywhere] ${error ? 'text-text-danger' : 'text-text-secondary'}`}
         role={error ? 'alert' : 'status'}
       >
         {error || (sent ? COPY.verifyBannerSent(user.email) : COPY.verifyBannerBody(user.email))}
       </p>
-      <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel="Sending…" onClick={resend}>
-        {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
-      </Button>
-      <IconButton label={COPY.verifyBannerDismiss} icon={<X className="h-5 w-5" aria-hidden="true" />} onClick={dismiss} />
+      <div className="ml-auto flex items-center gap-x-2">
+        <Button type="button" variant="ghost" size="sm" isLoading={busy} loadingLabel="Sending…" onClick={resend}>
+          {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
+        </Button>
+        <IconButton label={COPY.verifyBannerDismiss} icon={<X className="h-5 w-5" aria-hidden="true" />} onClick={dismiss} />
+      </div>
     </div>
   );
 }
