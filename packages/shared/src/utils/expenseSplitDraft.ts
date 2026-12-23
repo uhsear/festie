@@ -54,6 +54,37 @@ export function formerPayerLabel(
   return `${expense.paid_by_name || 'A former member'} (left the crew)`;
 }
 
+/** True while the split is what a new expense starts with: everyone in the crew, evenly. */
+export function isDefaultSplit(memberIds: string[], split: Pick<SplitDraft, 'splitWith' | 'uneven'>): boolean {
+  return (
+    !split.uneven &&
+    split.splitWith.length === memberIds.length &&
+    memberIds.every((id) => split.splitWith.includes(id))
+  );
+}
+
+/**
+ * Whether "Paid by" and "Split between" have one possible answer, so the form can leave them out. Pass the
+ * stored expense when editing: one that names somebody who left keeps both, so nothing about them changes
+ * unseen. An empty member list means not loaded yet.
+ */
+export function isSoloExpense(
+  memberIds: string[],
+  currentUserId: string,
+  expense?: Pick<CrewExpense, 'paid_by' | 'split_with'> | null,
+): boolean {
+  if (memberIds.length !== 1) return false;
+  if (!expense) return true;
+  return (
+    expense.paid_by === currentUserId && expense.split_with.length === 1 && expense.split_with[0] === currentUserId
+  );
+}
+
+/** Whether the split details show: opened by the user, or holding the reason why the form cannot be saved. */
+export function isSplitOpen(opened: boolean, splitWith: string[], shareProblem: string | null): boolean {
+  return opened || splitWith.length === 0 || shareProblem !== null;
+}
+
 export function toggleSplitMember(draft: SplitDraft, userId: string): SplitDraft {
   const { splitWith } = draft;
   return {
