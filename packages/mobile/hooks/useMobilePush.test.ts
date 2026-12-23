@@ -5,6 +5,7 @@ import {
   reportLocalRemindersFestival,
   reregisterRotatedToken,
   resetRemindersOnForcedSignOut,
+  unregisterPushOnSignOut,
   useMobilePush,
   usePushTokenRotation,
 } from './useMobilePush';
@@ -12,6 +13,7 @@ import {
 const h = vi.hoisted(() => ({
   store: new Map<string, string>(),
   post: vi.fn(),
+  del: vi.fn(),
   deviceToken: vi.fn(),
   permission: 'granted',
   capture: vi.fn(),
@@ -69,7 +71,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 vi.mock('@festie/shared/services', () => ({
-  api: { post: h.post },
+  api: { post: h.post, delete: h.del },
   isApiClientError: (e: unknown) => typeof (e as { status?: number })?.status === 'number',
   mapErrorToUserMessage: () => '',
 }));
@@ -96,6 +98,7 @@ const flush = () => vi.advanceTimersByTimeAsync(0);
 beforeEach(() => {
   h.store.clear();
   h.post.mockReset().mockResolvedValue(undefined);
+  h.del.mockReset().mockResolvedValue(undefined);
   h.deviceToken.mockReset().mockResolvedValue({ data: 'token-1' });
   h.capture.mockReset();
   h.permission = 'granted';
@@ -184,6 +187,32 @@ describe('a session that ran out', () => {
     h.auth.userToken = 'session-2';
     expect(await relinkPushToken()).toBe(true);
     expect(h.post).toHaveBeenCalledWith('/notifications/token', expect.objectContaining({ token: 'token-1', linkSession: true }));
+  });
+});
+
+describe('unregisterPushOnSignOut', () => {
+  it('forgets the token on a sign-out, also offline or after the account is deleted', async () => {
+    h.store.set(SAVED, 'token-1');
+    h.del.mockRejectedValueOnce(Object.assign(new Error('offline'), { isNetworkError: true }));
+    await unregisterPushOnSignOut();
+    expect(h.store.has(SAVED)).toBe(false);
+
+    h.store.set(SAVED, 'token-1');
+    h.auth.userToken = null;
+    await unregisterPushOnSignOut();
+    expect(h.store.has(SAVED)).toBe(false);
+  });
+
+  it('keeps the token when the session had already run out, so the next sign-in takes the phone over', async () => {
+    h.store.set(SAVED, 'token-1');
+    h.store.set(FESTIVAL, 'fest-1');
+    h.del.mockImplementationOnce(async () => {
+      h.auth.userToken = null;
+      throw failure({ status: 401 });
+    });
+    await unregisterPushOnSignOut();
+    expect(h.store.has(SAVED)).toBe(true);
+    expect(h.store.has(FESTIVAL)).toBe(false);
   });
 });
 

@@ -135,8 +135,11 @@ async function postPushToken(newToken: string): Promise<void> {
  */
 export async function unregisterPushOnSignOut(): Promise<void> {
   try {
+    const signedIn = !!useAuthStore.getState().userToken;
     const token = await AsyncStorage.getItem(TOKEN_KEY);
     if (token) await api.delete('/notifications/token', { body: { token } }).catch(() => {});
+    // The session had already run out, so the server refused the delete and still holds the token: keep it for the next sign-in.
+    if (signedIn && !useAuthStore.getState().userToken) return await resetRemindersOnForcedSignOut();
     localRemindersGuard.reset();
     await AsyncStorage.removeMany([TOKEN_KEY, LOCAL_FESTIVAL_KEY, LOCAL_COVERS_KEY]);
     await Notifications.cancelAllScheduledNotificationsAsync();
