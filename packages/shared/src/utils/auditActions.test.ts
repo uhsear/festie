@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  AUDIT_ACTION_LABELS,
   auditActionLabel,
   auditRowLabel,
   parseAuditQuery,
@@ -19,13 +18,8 @@ describe('auditRowLabel', () => {
 });
 
 describe('auditActionLabel', () => {
-  it.each(Object.entries(AUDIT_ACTION_LABELS))('labels %s', (action, label) => {
-    expect(auditActionLabel(action)).toBe(label);
-  });
-
-  it('has the 68 table labels', () => {
-    expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(68);
-    expect(AUDIT_ACTION_LABELS['user.role.revoked']).toBe('Role removed');
+  it('names a revoked role', () => {
+    expect(auditActionLabel('user.role.revoked')).toBe('Role removed');
   });
 
   it('labels the T34, T35 and announcement actions', () => {

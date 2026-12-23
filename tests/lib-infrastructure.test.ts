@@ -625,11 +625,16 @@ describe('lib/shutdown.js', () => {
       const t1 = setInterval(() => {}, 999999);
       const t2 = setInterval(() => {}, 999999);
       deps.state.timers = [t1, t2];
-      const close = createCloseHandler(deps);
-      await close();
-      // If clearInterval worked, the timers are dead. Verify by checking
-      // that the handler completed without hanging.
-      assert.ok(true);
+      const clear = mock.method(globalThis, 'clearInterval');
+      try {
+        const close = createCloseHandler(deps);
+        await close();
+        assert.deepEqual(clear.mock.calls.map((call) => call.arguments[0]), [t1, t2]);
+      } finally {
+        clear.mock.restore();
+        clearInterval(t1);
+        clearInterval(t2);
+      }
     });
 
     it('stops listening server', async () => {

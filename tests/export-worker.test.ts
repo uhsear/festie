@@ -26,22 +26,12 @@ describe('export-worker: message handling', () => {
     assert.equal(html, '');
   });
 
-  it('handles non-string template gracefully', () => {
-    try {
-      const html = buildExportHtml(42 as any, {}, {}, [], undefined);
-      assert.equal(typeof html, 'string');
-    } catch {
-      assert.ok(true, 'threw on non-string template');
-    }
+  it('throws on a non-string template', () => {
+    assert.throws(() => buildExportHtml(42 as any, {}, {}, [], undefined), TypeError);
   });
 
-  it('handles null template gracefully', () => {
-    try {
-      const html = buildExportHtml(null as any, {}, {}, [], undefined);
-      assert.equal(typeof html, 'string');
-    } catch {
-      assert.ok(true, 'threw on null template');
-    }
+  it('throws on a null template', () => {
+    assert.throws(() => buildExportHtml(null as any, {}, {}, [], undefined), TypeError);
   });
 
   it('produces a string result', () => {
