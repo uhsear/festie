@@ -139,10 +139,10 @@ describe('NowHero before the festival', () => {
     expect(screen.queryByText(/First set/)).not.toBeInTheDocument();
   });
 
-  it('shows the start clock and the countdown once set times exist', () => {
+  it('shows the start clock and the countdown, once each, when set times exist', () => {
     before(true);
     expect(screen.getByText(/^Starts Fri.*\d/)).toBeInTheDocument();
-    expect(screen.getByText(/^First set/)).toBeInTheDocument();
+    expect(screen.getAllByText(/\bin \d+[hm]/)).toHaveLength(1);
   });
 });
 

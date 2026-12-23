@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet } from '@festie/shared/types';
 import {
   artistDisplayName,
+  fmtMeetingWhen,
   fmtStartsIn,
   fmtTimeLeft,
   fmtZonedClock,
@@ -426,7 +427,7 @@ export function MeetNow({
   const s = useStyles();
   let when: string | null = null;
   if (meet?.atMs) {
-    when = `${fmtZonedClock(meet.atMs, timeZone)} · ${meet.atMs > nowMs ? fmtStartsIn(meet.atMs, nowMs, timeZone) : 'now'}`;
+    when = fmtMeetingWhen(meet.atMs, nowMs, timeZone);
   } else if (meet?.timeText) {
     when = meet.timeText;
   }
