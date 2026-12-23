@@ -239,12 +239,12 @@ export default function FestivalAnnouncementsScreen() {
         <AppPressable
           onPress={onSubmit}
           disabled={!canSubmit}
-          style={[styles.primaryBtn, !canSubmit ? styles.btnDisabled : null]}
+          style={[styles.primaryBtn, !canSubmit ? styles.primaryBtnDisabled : null]}
           accessibilityRole="button"
           accessibilityLabel={submitLabel}
           accessibilityState={{ disabled: !canSubmit, busy }}
         >
-          <Text style={styles.primaryBtnText}>{busy ? 'Working…' : submitLabel}</Text>
+          <Text style={[styles.primaryBtnText, !canSubmit ? styles.primaryBtnTextDisabled : null]}>{busy ? 'Working…' : submitLabel}</Text>
         </AppPressable>
         {blockReason ? <Text style={styles.hint}>{blockReason}</Text> : null}
       </View>
@@ -363,6 +363,8 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   primaryBtnText: { ...typeStyle('body', 600), color: t.colors.text.onLightAccent },
+  primaryBtnDisabled: { backgroundColor: t.colors.bg.disabled },
+  primaryBtnTextDisabled: { color: t.colors.text.disabled },
   secondaryBtn: {
     minHeight: 44,
     paddingHorizontal: t.spacing[3],
