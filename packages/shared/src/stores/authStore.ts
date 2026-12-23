@@ -362,6 +362,8 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
       isAdmin: false,
       adminToken: null,
       isLoading: false,
+      // A check this logout overtakes returns early and leaves the flag to us.
+      sessionChecked: true,
       sessionVerified: false,
     });
     resetAllStores();
