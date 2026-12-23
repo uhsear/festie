@@ -15,21 +15,6 @@ export function redactInviteCodePath(path: string): string {
 
 const DANGEROUS_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-export function safeDataFilename(file: any) {
-  if (!/^[a-zA-Z0-9._-]+$/.test(file)) {
-    throw new Error(`Unsafe data filename: ${file}`);
-  }
-  return file;
-}
-
-/**
- * Remove UTF-8 BOM from text if present
- */
-export function stripBom(text: any) {
-  // eslint-disable-next-line no-irregular-whitespace
-  return typeof text === 'string' ? text.replace(/^﻿/, '') : text;
-}
-
 /**
  * Encode filename for Content-Disposition header (RFC 5987)
  */

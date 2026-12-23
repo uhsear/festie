@@ -19,7 +19,7 @@ export default function GuestPicksBanner({ pickCount }: { pickCount: number }) {
         <Button variant="primary" type="button" onClick={() => navigate({ to: '/register', search: { next: '/picks' } })}>
           {COPY.cta}
         </Button>
-        <Button variant="ghost" type="button" onClick={() => navigate({ to: '/login', search: { next: '/picks' } })}>
+        <Button variant="secondary" type="button" onClick={() => navigate({ to: '/login', search: { next: '/picks' } })}>
           {COPY.signIn}
         </Button>
       </div>

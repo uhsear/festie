@@ -16,7 +16,7 @@ describe('design r5 account cluster', () => {
 
   it('delete password field name equals its visible label (R5-185)', () => {
     const src = read('components/AccountDangerSection.tsx');
-    expect(src).toContain('accessibilityLabel={ACCOUNT_COPY.deletePasswordLabel}');
+    expect(src).toMatch(/\slabel=\{ACCOUNT_COPY\.deletePasswordLabel\}/);
     expect(src).not.toContain('Account password to confirm deletion');
   });
 
@@ -29,9 +29,9 @@ describe('design r5 account cluster', () => {
   });
 
   it('account forms show a visible label above every field (R5-190)', () => {
-    expect(read('components/AccountPasswordSection.tsx').match(/styles\.inputLabel\}>/g)).toHaveLength(5);
-    expect(read('components/AccountEmailSection.tsx').match(/styles\.inputLabel\}>/g)).toHaveLength(2);
-    expect(read('components/AccountDisplayNameSection.tsx')).toContain('styles.inputLabel');
+    expect(read('components/AccountPasswordSection.tsx').match(/\slabel=\{ACCOUNT_COPY\.\w+PasswordLabel\}/g)).toHaveLength(5);
+    expect(read('components/AccountEmailSection.tsx').match(/\slabel=\{ACCOUNT_COPY\.email\w+Label\}/g)).toHaveLength(2);
+    expect(read('components/AccountDisplayNameSection.tsx')).toMatch(/\slabel=\{DISPLAY_NAME_LABEL\}/);
   });
 
   it('privacy contents rows name the visible text and each section links back (R5-191)', () => {
@@ -47,9 +47,11 @@ describe('design r5 account cluster', () => {
     expect(src).toContain('minWidth: 44');
   });
 
-  it('display name stays open after save (R5-198)', () => {
+  it('display name, password and payment forms stay open after save (R5-198)', () => {
     const src = read('components/AccountDisplayNameSection.tsx');
     expect(src).not.toContain('setTimeout');
     expect(src).not.toContain('setOpen(false);\n      }, 1800)');
+    expect(read('components/AccountPasswordSection.tsx')).not.toContain('setTimeout');
+    expect(read('components/AccountPaymentHandlesSection.tsx')).not.toContain('setTimeout');
   });
 });

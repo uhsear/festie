@@ -16,6 +16,11 @@ describe('t3 toast host source guards', () => {
     expect(src).toContain('dismissToast');
   });
 
+  // The store caps the list. A second cap here would hide an Undo whose delete is still pending.
+  it('Toaster renders every toast the store keeps', () => {
+    expect(read('components/Toaster.tsx')).not.toContain('.slice(');
+  });
+
   it('Undo button names its message and plain toasts get screen-reader time', () => {
     const src = read('components/Toaster.tsx');
     expect(src).toContain('accessibilityLabel={`Undo: ${toast.message}`}');

@@ -41,7 +41,11 @@ function InboxArtist({ setId }: { setId?: string }) {
 
 export default function InboxView() {
   const navigate = useNavigate();
-  const { items, loaded, loading, error, load } = useInboxStore();
+  const items = useInboxStore((s) => s.items);
+  const loaded = useInboxStore((s) => s.loaded);
+  const loading = useInboxStore((s) => s.loading);
+  const error = useInboxStore((s) => s.error);
+  const load = useInboxStore((s) => s.load);
   // Rows unread before this visit keep their dot during it.
   const seenAtOnOpen = useRef(useInboxStore.getState().seenAt);
 
@@ -121,7 +125,7 @@ export default function InboxView() {
                     type="button"
                     onClick={() => open(item)}
                     aria-label={inboxRowLabel(item, ago, unread)}
-                    className={`flex w-full min-h-11 items-start gap-3 rounded-lg py-3 text-left hover:bg-bg-card-hover ${FOCUS_RING}`}
+                    className={`-mx-2 flex w-[calc(100%+1rem)] min-h-11 items-start gap-3 rounded-lg px-2 py-3 text-left hover:bg-bg-card-hover ${FOCUS_RING}`}
                   >
                     {rowBody}
                   </button>

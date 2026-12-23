@@ -96,7 +96,10 @@ vi.mock('../components/ui/EmptyState', () => ({
 }));
 
 vi.mock('../components/layout/RefreshableView', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div data-testid="refreshable-view">{children}</div>,
+  // The gesture has its own test; here a touchend stands for a full pull.
+  default: ({ children, onRefresh }: { children: React.ReactNode; onRefresh?: () => void }) => (
+    <div data-testid="refreshable-view" onTouchEnd={() => onRefresh?.()}>{children}</div>
+  ),
 }));
 
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
@@ -571,6 +574,19 @@ describe('GridView', () => {
     setFilters(timedDay);
     render(<GridView />);
     expect(screen.getByTestId('refreshable-view')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the timed grid', timedDay],
+    ['the days-only list', { timelessSets: [{ id: 's1', artist: 'TBA Artist', stageId: 'st1', dayIndex: 0 }] }],
+    ['an empty day', {}],
+    ['a day with every stage filtered out', { ...timedDay, visibleStages: [] }],
+    ['a day with no stages', { ...timedDay, visibleStages: [], stages: [] }],
+  ])('reloads the festival from the store on a pull over %s', (_name, filters) => {
+    setFilters(filters);
+    render(<GridView />);
+    fireEvent.touchEnd(screen.getByTestId('refreshable-view'));
+    expect(storeState.selectFestival).toHaveBeenCalledExactlyOnceWith('f1');
   });
 
   it('zooms out from 36px to 29px rows at a 1024px viewport', () => {

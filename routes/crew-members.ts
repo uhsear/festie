@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import { parseJsonObject } from '../lib/db/connection';
 import { logCrewActivity } from '../lib/db/stores/activity';
-import { dropLivePosition } from '../lib/live-location-cache.js';
-import { evictCrewRoomSockets } from '../lib/presence.js';
+import { revokeCrewMember } from '../lib/presence.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import type { RouteDeps } from '../lib/types';
@@ -26,7 +25,6 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
     validateParams,
     io,
     emitter,
-    redis,
     crewNotify,
     getRequestIp,
   } = deps;
@@ -35,54 +33,6 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
   const { resolveCrewOwnership, serializeCrewWithMembers } = deps._crewHelpers;
 
   const router = Router({ mergeParams: true });
-
-  /**
-   * H1: evict a removed user's live socket(s) from the crew room server-side.
-   *
-   * Socket.IO only drops a socket from a room on disconnect — never on an
-   * application-level authz change. So when a member leaves or is kicked, their
-   * still-connected socket keeps receiving every location:peer-update and
-   * sos:raised broadcast (a cross-tenant privacy leak), and keeps a stamped
-   * sharingCrewId it could inject from. Force the socket out of the room, clear
-   * its crew/sharing stamps, tell peers to drop its live marker (it may have
-   * been sharing over a socket or over HTTP), and tell the evicted client to
-   * tear down its crew + SOS UI.
-   *
-   * Best-effort: a failure here must never fail the HTTP removal (the DB row is
-   * already gone). io may be absent in some test/CLI contexts.
-   * @param crewId - the crew the user was removed from
-   * @param removedUserId - the user whose sockets must leave the room
-   * @param reason - 'left' for a voluntary leave, 'kicked' for removal by an owner/admin
-   */
-  async function evictUserFromCrewRoom(crewId: string, removedUserId: string, reason: 'left' | 'kicked') {
-    // A background (HTTP) sharer has no sharing socket, so evict the cached fix
-    // and tell peers to drop the marker once, whatever sockets the user holds.
-    void dropLivePosition(redis, crewId, removedUserId);
-    if (!io || typeof io.in !== 'function') return;
-    const room = `crew:${crewId}`;
-    try {
-      emitter.toRoom(room, 'location:peer-stopped', {
-        _v: 1,
-        crewId,
-        userId: removedUserId,
-        reason,
-      });
-      await evictCrewRoomSockets(io, crewId, removedUserId);
-    } catch (error: any) {
-      // ERROR, not warn: this is the enforcement half of a revocation. The DB
-      // membership row is already gone, but a socket that was not evicted keeps
-      // its crew room, so it continues receiving crew broadcasts — including
-      // other members' live GPS — until it disconnects. Silence here reads
-      // exactly like success, which is the worst property a security control can
-      // have. Surfaced loudly so it reaches Sentry and the error-rate alert.
-      log.error('crew room eviction FAILED — removed user may still receive crew broadcasts', {
-        error: error?.message,
-        crewId,
-        removedUserId,
-        consequence: 'socket not evicted from crew room',
-      });
-    }
-  }
 
   // ── GET /search-users — Admin: search users for crew add ──────
   router.get(
@@ -147,7 +97,7 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
         await logCrewActivity(deps, { crewId, userId: req.user.userId, type: 'member-left' });
         // H1: force the leaver's still-connected socket(s) out of the crew room
         // so they stop receiving live location/SOS and can't keep injecting.
-        await evictUserFromCrewRoom(crewId, req.user.userId, 'left');
+        await revokeCrewMember(deps, crewId, req.user.userId, 'left');
 
         log.info('crew:left', { crewId, userId: req.user.userId });
         return sendSuccess(res, { success: true });
@@ -201,7 +151,7 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
         });
         // H1: force the kicked member's still-connected socket(s) out of the
         // crew room so they stop receiving live location/SOS and can't inject.
-        await evictUserFromCrewRoom(crewId, targetUserId, 'kicked');
+        await revokeCrewMember(deps, crewId, targetUserId, 'kicked');
 
         log.info('crew:member-kicked', { crewId, targetUserId, byUserId: req.user.userId });
         return sendSuccess(res, { success: true });

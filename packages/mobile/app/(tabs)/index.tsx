@@ -917,20 +917,12 @@ export default function TimelineScreen() {
       viewAs={viewAs}
       viewMode={viewMode}
       visibleDays={visibleDays}
-      width={width}
       zoneLabel={zoneLabel}
     />
   );
 
   // The Switch + Now & Next actions live in the header's trailing slot.
-  const headerActions = (
-    <ScheduleHeaderActions
-      handleRefresh={handleRefresh}
-      isLoading={isLoading}
-      viewMode={viewMode}
-      width={width}
-    />
-  );
+  const headerActions = <ScheduleHeaderActions />;
 
   return (
     // ScreenHeader owns the top safe-area inset (insets.top + spacing[4]) — the

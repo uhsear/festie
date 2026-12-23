@@ -12,7 +12,6 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { haptic } from '../hooks/useHaptics';
 
-const MAX_VISIBLE = 3;
 const TOAST_ICON = {
   info: 'information-circle',
   success: 'checkmark-circle',
@@ -144,7 +143,7 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
 }
 
 function ToastHost({ modal }: { modal: boolean }) {
-  const toasts = useUIStore((s) => s.toasts);
+  const visible = useUIStore((s) => s.toasts);
   const modalHosts = useSyncExternalStore(subscribeModalHosts, getOpenModalHosts);
   const onTabs = useSegments()[0] === '(tabs)';
   const bottom = useListBottomInset(onTabs ? { base: TAB_BAR_CLEARANCE } : {});
@@ -152,7 +151,6 @@ function ToastHost({ modal }: { modal: boolean }) {
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
-  const visible = toasts.slice(-MAX_VISIBLE);
   const host = (
     <View
       pointerEvents="box-none"
@@ -173,7 +171,7 @@ function ToastHost({ modal }: { modal: boolean }) {
   return Platform.OS === 'ios' && visible.length > 0 ? <FullWindowOverlay>{host}</FullWindowOverlay> : host;
 }
 
-/** App-wide toast host: renders the last 3 entries of the shared uiStore toast list. */
+/** App-wide toast host: renders the shared uiStore toast list, which the store already caps. */
 export default function Toaster() {
   return <ToastHost modal={false} />;
 }

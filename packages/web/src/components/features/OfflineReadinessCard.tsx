@@ -7,6 +7,7 @@ import { offlineActionLabel, offlineStatusLabel, timeAgo } from '@festie/shared/
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
 import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import { cn } from '../../lib/utils';
+import Button from '../ui/Button';
 import Skeleton from '../ui/Skeleton';
 
 interface Props {
@@ -179,21 +180,18 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
           {offlineStatusLabel(summary)}
           {sizeNote}
         </span>
-        <button
+        <Button
           type="button"
+          size="sm"
+          variant="secondary"
           onClick={handleDownload}
           disabled={isDownloading || offlineMode}
-          aria-busy={isDownloading || undefined}
-          className={cn(
-            'inline-flex flex-shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold min-h-11',
-            'transition-[background-color,scale] duration-(--duration-med) ease-(--ease-out)',
-            'bg-accent-aqua text-[var(--text-on-light-accent)] hover:bg-[var(--color-accent-aqua-hover)] press-scale',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
-            'disabled:opacity-50 disabled:cursor-not-allowed',
-          )}
+          isLoading={isDownloading}
+          loadingLabel={offlineActionLabel(summary, offlineMode)}
+          className="shrink-0"
         >
           {offlineActionLabel(summary, offlineMode)}
-        </button>
+        </Button>
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}

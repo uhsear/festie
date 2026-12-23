@@ -32,11 +32,13 @@ const GROUP = buildPickConflicts({ sets: SETS, myPicks: PICKS, selectedDay: 0, d
 let savePick: ReturnType<typeof vi.fn>;
 let removePick: ReturnType<typeof vi.fn>;
 let saveNote: ReturnType<typeof vi.fn>;
+let saveReminder: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   savePick = vi.fn().mockResolvedValue(undefined);
   removePick = vi.fn().mockResolvedValue(undefined);
   saveNote = vi.fn().mockResolvedValue(undefined);
+  saveReminder = vi.fn().mockResolvedValue(undefined);
   useFestivalStore.setState({
     currentFestivalId: 'f1',
     currentFestival: {
@@ -63,6 +65,7 @@ beforeEach(() => {
     savePick,
     removePick,
     saveNote,
+    saveReminder,
   } as never);
 });
 
@@ -78,6 +81,40 @@ describe('useClashResolver', () => {
 
     await act(() => resolution.undo());
     expect(savePick).toHaveBeenCalledWith({ festivalId: 'f1', setId: 'a', priority: 'want-to-see' });
+    expect(saveReminder).not.toHaveBeenCalled();
+  });
+
+  describe('a removed pick that had a reminder', () => {
+    beforeEach(() => {
+      const setReminders = (reminders: Record<string, number>) =>
+        useFestivalStore.setState({ currentProfile: { ...useFestivalStore.getState().currentProfile!, reminders } });
+      setReminders({ a: 30, b: 15 });
+      // The real store clears the reminder with the pick.
+      removePick.mockImplementation(async () => setReminders({ b: 15 }));
+    });
+
+    const keepB = async () => {
+      const { result } = renderHook(() => useClashResolver());
+      let resolution!: Awaited<ReturnType<typeof result.current.keep>>;
+      await act(async () => {
+        resolution = await result.current.keep(GROUP, 'b');
+      });
+      return resolution;
+    };
+
+    it('undo restores the pick, then its reminder', async () => {
+      const resolution = await keepB();
+      await act(() => resolution.undo());
+      expect(saveReminder.mock.calls).toEqual([[{ festivalId: 'f1', setId: 'a', minutes: 30 }]]);
+      expect(savePick.mock.invocationCallOrder[0]).toBeLessThan(saveReminder.mock.invocationCallOrder[0]!);
+    });
+
+    it('undo leaves reminders alone after a switch to another festival', async () => {
+      const resolution = await keepB();
+      act(() => useFestivalStore.setState({ currentFestivalId: 'f2' }));
+      await act(() => resolution.undo());
+      expect(saveReminder).not.toHaveBeenCalled();
+    });
   });
 
   it('split writes the plan line, and undo restores the old note', async () => {

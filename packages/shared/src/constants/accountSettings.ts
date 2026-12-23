@@ -31,7 +31,6 @@ export const ACCOUNT_COPY = {
   displayNamePlaceholder: 'How your name appears to your crew',
   emailLabel: 'Email',
   emailNotSet: 'Not set',
-  emailResend: 'Resend verification',
   verifySent: 'Verification email sent',
   emailChange: 'Change',
   emailAdd: 'Add email',

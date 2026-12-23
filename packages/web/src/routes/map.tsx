@@ -175,16 +175,17 @@ function MapViewInner() {
       {!hasCrew && !crewPending && (
         <p className="text-center text-sm text-text-muted">
           {mapCrewHintCopy(!!user, otherFestivalName)}{' '}
+          {/* -my-3 keeps the 44px target from opening a 44px line box. */}
           {!user ? (
-            <Link to="/login" search={{ next: '/map' }} className="inline-flex min-h-11 items-center underline">
+            <Link to="/login" search={{ next: '/map' }} className="-my-3 inline-flex min-h-11 items-center underline">
               Sign in
             </Link>
           ) : otherFestivalName ? (
-            <Link to="/cards" className="inline-flex min-h-11 items-center underline">
+            <Link to="/cards" className="-my-3 inline-flex min-h-11 items-center underline">
               Open Lineup
             </Link>
           ) : (
-            <Link to="/crew" className="inline-flex min-h-11 items-center underline">
+            <Link to="/crew" className="-my-3 inline-flex min-h-11 items-center underline">
               Open Crew
             </Link>
           )}

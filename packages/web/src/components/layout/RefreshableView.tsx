@@ -10,15 +10,9 @@ interface RefreshableViewProps {
   children: ReactNode;
 
   /**
-   * Query keys to invalidate on refresh
-   * @example [['sets'], ['festival']]
+   * Reloads the screen's data, such as a zustand store load
    */
-  queryKeys?: readonly unknown[][];
-
-  /**
-   * Refresh for state outside react-query, such as a zustand store load
-   */
-  onRefresh?: () => void | Promise<unknown>;
+  onRefresh: () => void | Promise<unknown>;
 
   /**
    * Optional CSS class name
@@ -32,19 +26,17 @@ interface RefreshableViewProps {
  * Prevents native mobile pull-to-refresh interference with overscroll-behavior
  *
  * @example
- * <RefreshableView queryKeys={[['sets'], ['festival']]}>
+ * <RefreshableView onRefresh={() => selectFestival(festivalId)}>
  *   <div>Your content here</div>
  * </RefreshableView>
  */
 export default function RefreshableView({
   children,
-  queryKeys = [],
   onRefresh,
   className,
 }: RefreshableViewProps) {
   const { pullProgress, isRefreshing, bind } = usePullToRefresh({
     threshold: 80,
-    queryKeys,
     onRefresh,
   });
 

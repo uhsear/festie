@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Text, type TextInputInstance } from 'react-native';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '@festie/shared/hooks';
 import { mapErrorToUserMessage, setPassword, withReauth } from '@festie/shared/services';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { PASSWORD_CHANGED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
@@ -18,7 +17,7 @@ import { useHaptics } from '../hooks/useHaptics';
 /**
  * Password-change form for the Account screen.
  *
- * Wired to the shared useAuth().changePassword → authStore.changePassword,
+ * Wired to the shared authStore.changePassword,
  * which POSTs /auth/change-password with { currentPassword, newPassword, confirmPassword }.
  * The shared method is fully platform-neutral, so this is just the UI: three
  * secure fields, the shared password policy (PASSWORD_RULES) checked before
@@ -142,41 +141,43 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
       </AppPressable>
       {open ? (
         <View style={styles.form}>
-          <Text style={styles.inputLabel}>{ACCOUNT_COPY.newPasswordLabel}</Text>
-          <TextField
-            style={styles.field}
-            value={next}
-            onChangeText={setNext}
-            placeholder={ACCOUNT_COPY.newPasswordLabel}
-            secure={!reveal}
-            autoCapitalize="none"
-            autoComplete="password-new"
-            textContentType="newPassword"
-            editable={!submitting}
-            accessibilityLabel={ACCOUNT_COPY.newPasswordLabel}
-            returnKeyType="next"
-            onSubmitEditing={() => confirmRef.current?.focus()}
-            blurOnSubmit={false}
-          />
+          <View>
+            <TextField
+              label={ACCOUNT_COPY.newPasswordLabel}
+              style={styles.field}
+              value={next}
+              onChangeText={setNext}
+              placeholder={ACCOUNT_COPY.newPasswordLabel}
+              secure={!reveal}
+              autoCapitalize="none"
+              autoComplete="password-new"
+              textContentType="newPassword"
+              editable={!submitting}
+              returnKeyType="next"
+              onSubmitEditing={() => confirmRef.current?.focus()}
+              blurOnSubmit={false}
+            />
+          </View>
           <Text style={styles.rowHint}>{PASSWORD_RULES}</Text>
           <PasswordStrengthMeter password={next} username={user?.username} email={user?.email} />
-          <Text style={styles.inputLabel}>{ACCOUNT_COPY.confirmPasswordLabel}</Text>
-          <TextField
-            inputRef={confirmRef}
-            style={[styles.field, matchState === 'match' && styles.inputOk]}
-            invalid={matchState === 'mismatch'}
-            value={confirm}
-            onChangeText={setConfirm}
-            placeholder={ACCOUNT_COPY.confirmPasswordLabel}
-            secure={!reveal}
-            autoCapitalize="none"
-            autoComplete="password-new"
-            textContentType="newPassword"
-            editable={!submitting}
-            accessibilityLabel={ACCOUNT_COPY.confirmPasswordLabel}
-            returnKeyType="go"
-            onSubmitEditing={() => void submit()}
-          />
+          <View>
+            <TextField
+              label={ACCOUNT_COPY.confirmPasswordLabel}
+              inputRef={confirmRef}
+              style={[styles.field, matchState === 'match' && styles.inputOk]}
+              invalid={matchState === 'mismatch'}
+              value={confirm}
+              onChangeText={setConfirm}
+              placeholder={ACCOUNT_COPY.confirmPasswordLabel}
+              secure={!reveal}
+              autoCapitalize="none"
+              autoComplete="password-new"
+              textContentType="newPassword"
+              editable={!submitting}
+              returnKeyType="go"
+              onSubmitEditing={() => void submit()}
+            />
+          </View>
           <MatchRevealRow matchState={matchState} reveal={reveal} onToggle={() => setReveal((r) => !r)} />
           {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
           <Button
@@ -198,7 +199,7 @@ function ChangePasswordForm() {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
-  const { changePassword } = useAuth();
+  const changePassword = useAuthStore((s) => s.changePassword);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const user = useAuthStore((s) => s.user);
 
@@ -212,7 +213,6 @@ function ChangePasswordForm() {
   // non-destructive success the user can already see worked (matches the avatar
   // section pattern; Alerts are now reserved for destructive confirmations).
   const [saved, setSaved] = useState(false);
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // One toggle reveals every field — fewer taps than a per-field eye and the
   // user is changing all three at once anyway.
   const [reveal, setReveal] = useState(false);
@@ -221,11 +221,10 @@ function ChangePasswordForm() {
   const nextRef = useRef<TextInputInstance>(null);
   const confirmRef = useRef<TextInputInstance>(null);
 
-  useEffect(() => {
-    return () => {
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-    };
-  }, []);
+  const edit = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    setSaved(false);
+  };
 
   const reset = () => {
     setCurrent('');
@@ -256,6 +255,7 @@ function ChangePasswordForm() {
   };
 
   const submit = async () => {
+    setSaved(false);
     const validationError = validate();
     if (validationError) {
       setError(validationError);
@@ -268,14 +268,7 @@ function ChangePasswordForm() {
       await changePassword({ currentPassword: current, newPassword: next, confirmPassword: confirm });
       haptics.success();
       reset();
-      // Keep the card open just long enough to show the inline confirmation,
-      // then collapse it so the field state is cleared for next time.
       setSaved(true);
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-      savedTimer.current = setTimeout(() => {
-        setSaved(false);
-        setOpen(false);
-      }, 3000);
     } catch (err) {
       haptics.warning();
       setError(mapErrorToUserMessage(err, ACCOUNT_COPY.changePasswordFailed));
@@ -307,63 +300,66 @@ function ChangePasswordForm() {
 
       {open ? (
         <View style={styles.form}>
-          <Text style={styles.inputLabel}>{ACCOUNT_COPY.currentPasswordLabel}</Text>
-          <TextField
-            style={styles.field}
-            value={current}
-            onChangeText={setCurrent}
-            placeholder={ACCOUNT_COPY.currentPasswordLabel}
-            secure={!reveal}
-            autoCapitalize="none"
-            autoComplete="current-password"
-            textContentType="password"
-            editable={!submitting}
-            accessibilityLabel={ACCOUNT_COPY.currentPasswordLabel}
-            returnKeyType="next"
-            onSubmitEditing={() => nextRef.current?.focus()}
-            blurOnSubmit={false}
-          />
+          <View>
+            <TextField
+              label={ACCOUNT_COPY.currentPasswordLabel}
+              style={styles.field}
+              value={current}
+              onChangeText={edit(setCurrent)}
+              placeholder={ACCOUNT_COPY.currentPasswordLabel}
+              secure={!reveal}
+              autoCapitalize="none"
+              autoComplete="current-password"
+              textContentType="password"
+              editable={!submitting}
+              returnKeyType="next"
+              onSubmitEditing={() => nextRef.current?.focus()}
+              blurOnSubmit={false}
+            />
+          </View>
 
-          <Text style={styles.inputLabel}>{ACCOUNT_COPY.newPasswordLabel}</Text>
-          <TextField
-            inputRef={nextRef}
-            style={styles.field}
-            value={next}
-            onChangeText={setNext}
-            placeholder={ACCOUNT_COPY.newPasswordLabel}
-            secure={!reveal}
-            autoCapitalize="none"
-            autoComplete="password-new"
-            textContentType="newPassword"
-            editable={!submitting}
-            accessibilityLabel={ACCOUNT_COPY.newPasswordLabel}
-            returnKeyType="next"
-            onSubmitEditing={() => confirmRef.current?.focus()}
-            blurOnSubmit={false}
-          />
+          <View>
+            <TextField
+              label={ACCOUNT_COPY.newPasswordLabel}
+              inputRef={nextRef}
+              style={styles.field}
+              value={next}
+              onChangeText={edit(setNext)}
+              placeholder={ACCOUNT_COPY.newPasswordLabel}
+              secure={!reveal}
+              autoCapitalize="none"
+              autoComplete="password-new"
+              textContentType="newPassword"
+              editable={!submitting}
+              returnKeyType="next"
+              onSubmitEditing={() => confirmRef.current?.focus()}
+              blurOnSubmit={false}
+            />
+          </View>
 
           <Text style={styles.rowHint}>{PASSWORD_RULES}</Text>
           {policyError && policyError !== error ? <LiveText style={styles.error}>{policyError}</LiveText> : null}
 
           <PasswordStrengthMeter password={next} username={user?.username} email={user?.email} />
 
-          <Text style={styles.inputLabel}>{ACCOUNT_COPY.confirmPasswordLabel}</Text>
-          <TextField
-            inputRef={confirmRef}
-            style={[styles.field, matchState === 'match' && styles.inputOk]}
-            invalid={matchState === 'mismatch'}
-            value={confirm}
-            onChangeText={setConfirm}
-            placeholder={ACCOUNT_COPY.confirmPasswordLabel}
-            secure={!reveal}
-            autoCapitalize="none"
-            autoComplete="password-new"
-            textContentType="newPassword"
-            editable={!submitting}
-            accessibilityLabel={ACCOUNT_COPY.confirmPasswordLabel}
-            returnKeyType="go"
-            onSubmitEditing={() => void submit()}
-          />
+          <View>
+            <TextField
+              label={ACCOUNT_COPY.confirmPasswordLabel}
+              inputRef={confirmRef}
+              style={[styles.field, matchState === 'match' && styles.inputOk]}
+              invalid={matchState === 'mismatch'}
+              value={confirm}
+              onChangeText={edit(setConfirm)}
+              placeholder={ACCOUNT_COPY.confirmPasswordLabel}
+              secure={!reveal}
+              autoCapitalize="none"
+              autoComplete="password-new"
+              textContentType="newPassword"
+              editable={!submitting}
+              returnKeyType="go"
+              onSubmitEditing={() => void submit()}
+            />
+          </View>
 
           <MatchRevealRow matchState={matchState} reveal={reveal} onToggle={() => setReveal((r) => !r)} />
 
@@ -429,10 +425,6 @@ const useStyles = makeStyles((t) => ({
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
     paddingTop: t.spacing[3],
-  },
-  inputLabel: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
   },
   // The form's own gap spaces the fields, so drop TextField's bottom margin.
   field: {

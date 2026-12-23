@@ -6,7 +6,12 @@ import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useModerationStore } from '../stores/moderationStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from '../stores/notificationPrefsStore';
+import { useLiveLocationStore } from '../stores/liveLocationStore';
+import { createStoreSink } from '../realtime/crewRealtimeSink';
 import type { Socket } from '../services/socket';
+import { useCrewRealtime } from './useCrewRealtime';
+import { useLiveLocationCrewSync } from './useDayOf';
+import { useLiveShareSession } from './useLiveShareSession';
 import { useRealtimeStoreSync } from './useRealtimeSync';
 import { api } from '../services/api';
 
@@ -43,7 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   for (const fn of [loadFestivals, loadProfiles, selectFestival, loadCrews, selectCrew]) fn.mockResolvedValue(undefined);
   applyProfilePatch.mockReturnValue(true);
-  useFestivalDataStore.setState({ currentFestivalId: 'f1', loadFestivals, loadProfiles, selectFestival, applyProfilePatch } as never);
+  useFestivalDataStore.setState({ currentFestivalId: 'f1', allProfiles: [{ id: 'p1' }], loadFestivals, loadProfiles, selectFestival, applyProfilePatch } as never);
   useCrewStore.setState({ activeCrew: { id: 'c1' }, loadCrews, selectCrew, applyStatusUpdate } as never);
   useUIStore.setState({ setConnected, setOnlineUsers } as never);
   socket = new FakeSocket();
@@ -244,7 +249,7 @@ describe('useRealtimeStoreSync: hidden tab reconnect', () => {
 describe('useRealtimeStoreSync: event handlers', () => {
   it('patches picks in place and does not reload when the profile is loaded', () => {
     mount();
-    socket.fire('pick:updated', { profileId: 'p1', picks: { s1: 'must' }, interestsChanged: false });
+    socket.fire('profile:updated', { profileId: 'p1', picks: { s1: 'must' }, interestsChanged: false });
     expect(applyProfilePatch).toHaveBeenCalledWith({ profileId: 'p1', picks: { s1: 'must' }, interestsChanged: false });
     flush();
     expect(loadProfiles).not.toHaveBeenCalled();
@@ -271,17 +276,45 @@ describe('useRealtimeStoreSync: event handlers', () => {
     applyProfilePatch.mockReturnValue(false);
     mount();
     socket.fire('profile:updated', { profileId: 'new' });
-    socket.fire('picks:updated', { profileId: 'new' });
+    socket.fire('profile:updated', { profileId: 'newer' });
     flush();
     expect(loadProfiles).toHaveBeenCalledTimes(1);
     expect(loadProfiles).toHaveBeenCalledWith('f1');
   });
 
   it('coalesces a burst of events into one reload', () => {
+    applyProfilePatch.mockReturnValue(false);
     mount();
-    for (const e of ['pick:removed', 'note:saved', 'profile:joined', 'profile:left']) socket.fire(e, {});
+    for (const e of ['profile:updated', 'profile:identity', 'profile:deleted']) socket.fire(e, { festivalId: 'f1', profileId: 'p1' });
     flush();
     expect(loadProfiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads profiles and the open crew when a crewmate changes name or avatar', () => {
+    mount();
+    socket.fire('profile:identity', { festivalId: 'f1', profileId: 'p1', username: 'ann', name: 'Ann' });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledWith('f1');
+    expect(loadCrews).toHaveBeenCalledTimes(1);
+    expect(selectCrew).toHaveBeenCalledWith('c1');
+  });
+
+  it('re-reads profiles when a loaded profile is deleted, and not for one it never loaded', () => {
+    mount();
+    socket.fire('profile:deleted', { festivalId: 'f1', profileId: 'stranger' });
+    flush();
+    expect(loadProfiles).not.toHaveBeenCalled();
+    socket.fire('profile:deleted', { festivalId: 'f1', profileId: 'p1' });
+    flush();
+    expect(loadProfiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores profile:identity and profile:deleted for another festival', () => {
+    mount();
+    for (const e of ['profile:identity', 'profile:deleted']) socket.fire(e, { festivalId: 'other', profileId: 'p1' });
+    flush();
+    expect(loadProfiles).not.toHaveBeenCalled();
+    expect(loadCrews).not.toHaveBeenCalled();
   });
 
   it('reloads the festival only when festival:updated names the current festival', () => {
@@ -438,11 +471,143 @@ describe('useRealtimeStoreSync: backfill and teardown', () => {
 
   it('removes every listener and cancels pending reloads on unmount', () => {
     const { unmount } = mount();
-    socket.fire('pick:removed', {});
+    socket.fire('profile:deleted', { festivalId: 'f1', profileId: 'p1' });
     unmount();
     expect(socket.off).toHaveBeenCalledTimes(socket.on.mock.calls.length);
     act(() => void vi.advanceTimersByTime(1000));
     expect(loadProfiles).not.toHaveBeenCalled();
+  });
+});
+
+// The app-wide hooks a mobile crew switch relies on, now that it no longer replaces the socket.
+describe('crew switch on a kept socket', () => {
+  it('stops sharing to the old crew, swaps the crew room and rescopes the live-location store', () => {
+    useLiveLocationStore.getState().reset();
+    useLiveLocationStore.setState({ loadActiveSos: vi.fn().mockResolvedValue(undefined) });
+    socket.connected = true;
+    const s = socket as unknown as Socket;
+    const getActiveCrewId = () => useCrewStore.getState().activeCrew?.id ?? null;
+    const sink = createStoreSink(useCrewStore, useLiveLocationStore);
+    const stopWatching = vi.fn();
+    const watchPosition = () => stopWatching;
+    renderHook(() => {
+      useLiveShareSession({ socket: s, watchPosition });
+      useLiveLocationCrewSync();
+      useCrewRealtime({ socket: s, getActiveCrewId, sink, joinRoom: true });
+    });
+    act(() => useLiveLocationStore.getState().beginShare('c1', new Date(Date.now() + 600_000).toISOString(), false));
+    expect(useLiveLocationStore.getState().sharingCrewId).toBe('c1');
+    socket.emit.mockClear();
+
+    act(() => useCrewStore.setState({ activeCrew: { id: 'c2' } } as never));
+
+    expect(socket.emit).toHaveBeenCalledWith('location:stop', { _v: 1, crewId: 'c1' });
+    expect(socket.emit).toHaveBeenCalledWith('leave:crew', { _v: 1, crewId: 'c1' });
+    expect(socket.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c2', profileDelta: true }, expect.any(Function));
+    expect(socket.emit).not.toHaveBeenCalledWith('location:share', expect.anything(), expect.anything());
+    expect(stopWatching).toHaveBeenCalledTimes(1);
+    expect(useLiveLocationStore.getState()).toMatchObject({ crewId: 'c2', sharingCrewId: null, shareIntent: null });
+  });
+});
+
+// Creating or joining a crew is what gives a new user the festival profile that join:festival needs.
+describe('a crew opens after the festival join failed', () => {
+  /** Keeps every listener per event, because the store sync and the crew hook share this socket. */
+  class SharedSocket extends FakeSocket {
+    connected = true;
+    active = true;
+    listeners: [string, Handler][] = [];
+    on = vi.fn((event: string, fn: Handler) => void this.listeners.push([event, fn]));
+    off = vi.fn((event: string, fn: Handler) => {
+      this.listeners = this.listeners.filter(([e, f]) => e !== event || f !== fn);
+    });
+    connect = vi.fn(() => void (this.active = true));
+    fire(event: string, ...args: unknown[]) {
+      if (event === 'connect' || event === 'disconnect') this.connected = event === 'connect';
+      act(() => this.listeners.filter(([e]) => e === event).forEach(([, fn]) => (fn as (...a: unknown[]) => void)(...args)));
+    }
+    serverDrop() {
+      this.active = false;
+      this.fire('disconnect', 'io server disconnect');
+    }
+    joins = () => this.emit.mock.calls.filter(([event]) => event === 'join:festival');
+    ackJoin(ok: boolean) {
+      act(() => this.joins().at(-1)![3](ok ? { ok } : { ok, code: 'NOT_A_MEMBER' }));
+    }
+  }
+
+  const openCrew = (id: string | null) => act(() => useCrewStore.setState({ activeCrew: id && { id } } as never));
+  const mountShared = (joinFestival = true) => {
+    const shared = new SharedSocket();
+    const s = shared as unknown as Socket;
+    const getActiveCrewId = () => useCrewStore.getState().activeCrew?.id ?? null;
+    const sink = createStoreSink(useCrewStore, useLiveLocationStore);
+    renderHook(() => {
+      useCrewRealtime({ socket: s, getActiveCrewId, sink, joinRoom: true });
+      useRealtimeStoreSync({ socket: s, joinFestival });
+    });
+    return shared;
+  };
+
+  beforeEach(() => {
+    useLiveLocationStore.setState({ loadActiveSos: vi.fn().mockResolvedValue(undefined) });
+    useCrewStore.setState({ activeCrew: null });
+  });
+
+  it('reconnects a socket the server dropped, then joins the festival and crew rooms', () => {
+    const shared = mountShared();
+    shared.ackJoin(false);
+    shared.serverDrop();
+    openCrew('c1');
+    expect(shared.connect).toHaveBeenCalledTimes(1);
+
+    shared.emit.mockClear();
+    shared.fire('connect');
+    expect(shared.joins()).toHaveLength(1);
+    expect(shared.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c1', profileDelta: true }, expect.any(Function));
+  });
+
+  it('joins again on the live socket before the server drops it', () => {
+    const shared = mountShared();
+    shared.ackJoin(false);
+    openCrew('c1');
+    expect(shared.joins()).toHaveLength(2);
+    expect(shared.connect).not.toHaveBeenCalled();
+  });
+
+  it('joins again once when the refusal arrives after the crew opened', () => {
+    const shared = mountShared();
+    openCrew('c1');
+    expect(shared.joins()).toHaveLength(1);
+    shared.ackJoin(false);
+    shared.ackJoin(false);
+    expect(shared.joins()).toHaveLength(2);
+  });
+
+  it('reconnects after the server ended a joined socket, as when the profile was deleted', () => {
+    const shared = mountShared();
+    shared.ackJoin(true);
+    shared.serverDrop();
+    openCrew('c1');
+    expect(shared.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not join again on a normal crew switch, or while socket.io already retries', () => {
+    const shared = mountShared();
+    shared.ackJoin(true);
+    openCrew('c1');
+    openCrew('c2');
+    shared.fire('disconnect', 'transport close');
+    openCrew('c3');
+    expect(shared.joins()).toHaveLength(1);
+    expect(shared.connect).not.toHaveBeenCalled();
+  });
+
+  it('leaves the socket alone when another hook owns the festival room', () => {
+    const shared = mountShared(false);
+    shared.serverDrop();
+    openCrew('c1');
+    expect(shared.connect).not.toHaveBeenCalled();
   });
 });
 

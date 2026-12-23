@@ -286,6 +286,8 @@ function useQueueDrain(enabled: boolean) {
 // expo-notifications throws on web; picked once per platform so the hook order never changes.
 const useLastNotificationResponse = Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;
 
+const IS_ANDROID = Platform.OS === 'android';
+
 function AuthGate() {
   const { colors } = useTokens();
   const theme = useUIStore((s) => s.theme);
@@ -364,9 +366,10 @@ function AuthGate() {
   const topBannerHeight = useTopBannerHeight();
   const insets = useSafeAreaInsets();
   // While a banner shows, it already holds the status-bar inset, so the navigator below it sees
-  // a zero top inset. Native stack headers and ScreenHeader read this context, so neither pads twice.
+  // a zero top inset. Android native headers ignore this context and pad by the window inset, so there
+  // the inset stays and the navigator moves up by it: every header's top padding sits behind the banner.
   const navigatorInsets = useMemo(
-    () => (topBannerHeight > 0 ? { ...insets, top: 0 } : insets),
+    () => (!IS_ANDROID && topBannerHeight > 0 ? { ...insets, top: 0 } : insets),
     [insets, topBannerHeight],
   );
 
@@ -603,7 +606,7 @@ function AuthGate() {
       )}
       <SafeAreaInsetsContext.Provider value={navigatorInsets}>
         <View
-          style={styles.appShell}
+          style={[styles.navigator, IS_ANDROID && topBannerHeight > 0 && { marginTop: -insets.top }]}
           // Keep TalkBack inside the overlay (splash or intro) that visually covers the app.
           importantForAccessibility={loading || introShowing ? 'no-hide-descendants' : 'auto'}
           accessibilityElementsHidden={loading || introShowing}
@@ -713,6 +716,12 @@ function AuthGate() {
 const styles = StyleSheet.create({
   appShell: {
     flex: 1,
+  },
+  // On Android it paints under its siblings, so the banners cover the header padding that moves up.
+  // Constant, because a zIndex that changes with the banner would re-order the native stack view.
+  navigator: {
+    flex: 1,
+    ...(IS_ANDROID && { zIndex: -1 }),
   },
   // In flow above the navigator, so the banners push it down instead of covering its headers.
   // flexGrow 0 overrides ScrollView's default grow, so it is only as tall as the bars.

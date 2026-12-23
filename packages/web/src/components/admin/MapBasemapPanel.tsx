@@ -1,13 +1,11 @@
 import { isPmtilesInput } from '@festie/shared/utils';
+import { COMPACT_INPUT_CLASS } from './adminStyles';
 
 interface MapBasemapPanelProps {
   url: string;
   attribution: string;
   onChange: (url: string, attribution: string) => void;
 }
-
-const inputClass =
-  'w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
 
 export default function MapBasemapPanel({ url, attribution, onChange }: MapBasemapPanelProps) {
   const invalid = url.trim() !== '' && !isPmtilesInput(url.trim());
@@ -28,7 +26,7 @@ export default function MapBasemapPanel({ url, attribution, onChange }: MapBasem
         value={url}
         onChange={(e) => onChange(e.target.value, attribution)}
         maxLength={2048}
-        className={inputClass}
+        className={`w-full ${COMPACT_INPUT_CLASS}`}
       />
       {invalid && (
         <p id="basemap-error" className="text-xs text-[var(--color-text-danger)]" role="alert">
@@ -42,7 +40,7 @@ export default function MapBasemapPanel({ url, attribution, onChange }: MapBasem
         value={attribution}
         onChange={(e) => onChange(url, e.target.value)}
         maxLength={500}
-        className={inputClass}
+        className={`w-full ${COMPACT_INPUT_CLASS}`}
       />
     </div>
   );

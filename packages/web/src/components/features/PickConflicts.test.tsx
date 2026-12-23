@@ -7,7 +7,6 @@ import type { ConflictGroup } from '@festie/shared/utils';
 
 // Track store state that selectors read from.
 const festivalState: Record<string, unknown> = {};
-const crewState: Record<string, unknown> = {};
 const uiState: Record<string, unknown> = {};
 
 const resolver = {
@@ -28,10 +27,6 @@ vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(festivalState)),
 }));
 
-vi.mock('@festie/shared/stores/crewStore', () => ({
-  useCrewStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(crewState)),
-}));
-
 vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(uiState)),
 }));
@@ -40,19 +35,13 @@ const readOnly = vi.hoisted(() => ({ value: false }));
 vi.mock('@festie/shared/hooks', () => ({
   useFestivalReadOnly: () => readOnly.value,
   useClashResolver: () => resolver,
-  useUnblockedProfiles: () => [],
   useFestival: vi.fn(() => ({
     getStageName: vi.fn((id: string) => (id === 'st1' ? 'Main Stage' : 'Sahara')),
     getStageColor: vi.fn(() => '#00e8d0'),
   })),
 }));
 
-// buildPickConflicts is the pure shared util; mock it at the boundary so each
-// test drives the rendered output deterministically. Pass through the other
-// utils the component imports.
-const buildPickConflicts = vi.fn<() => ConflictGroup[]>(() => []);
 vi.mock('@festie/shared/utils', () => ({
-  buildPickConflicts: (...args: unknown[]) => buildPickConflicts(...(args as [])),
   artistDisplayName: vi.fn((set: { artist?: string }) => set.artist || 'Unknown'),
   formatTime: vi.fn((t: string) => t),
   fmtDurationMinutes: (m: number) => `${m} min`,
@@ -87,14 +76,8 @@ function setState() {
   Object.assign(festivalState, {
     sets: [makeSet('s1'), makeSet('s2', { artist: 'Odesza', startTime: '14:30', endTime: '15:30' })],
     days: [{ date: '2026-06-10', label: 'Day 1' }],
-    stages: [],
-    selectedDay: 0,
-    currentProfile: { userId: 'u1', picks: { s1: 'must', s2: 'want-to-see' } },
     currentFestival: { id: 'f1', name: 'Bonnaroo', b2bSeparator: undefined, timeZone: 'UTC' },
-    allProfiles: [],
   });
-  Object.keys(crewState).forEach((k) => delete crewState[k]);
-  Object.assign(crewState, { activeCrew: null, crewMembers: [] });
   Object.keys(uiState).forEach((k) => delete uiState[k]);
   Object.assign(uiState, { setDetailSet: vi.fn() });
 }
@@ -123,7 +106,6 @@ describe('PickConflicts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     readOnly.value = false;
-    buildPickConflicts.mockReturnValue([]);
     resolver.splitPlan.mockReturnValue(null);
     resolver.plannedSplit.mockReturnValue(null);
     resolver.catchOption.mockReturnValue(null);
@@ -133,22 +115,20 @@ describe('PickConflicts', () => {
   });
 
   it('renders nothing when there are no conflict groups', () => {
-    const { container } = render(<PickConflicts />);
+    const { container } = render(<PickConflicts groups={[]} />);
     expect(container.firstChild).toBeNull();
   });
 
   it('disables the Keep buttons for an archived festival', () => {
     readOnly.value = true;
-    buildPickConflicts.mockReturnValue([twoPickGroup()]);
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[twoPickGroup()]} />);
     const keeps = screen.getAllByRole('button', { name: /^Keep / });
     expect(keeps.length).toBeGreaterThan(0);
     for (const b of keeps) expect(b).toBeDisabled();
   });
 
   it('renders a clash card when two picks overlap', () => {
-    buildPickConflicts.mockReturnValue([twoPickGroup()]);
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[twoPickGroup()]} />);
     expect(screen.getByText('Schedule clash')).toBeInTheDocument();
     expect(screen.getByText(/30 min overlap/)).toBeInTheDocument();
     expect(screen.getByText('Artist s1')).toBeInTheDocument();
@@ -161,9 +141,8 @@ describe('PickConflicts', () => {
     const user = userEvent.setup();
     const setDetailSet = vi.fn();
     uiState.setDetailSet = setDetailSet;
-    buildPickConflicts.mockReturnValue([twoPickGroup()]);
 
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[twoPickGroup()]} />);
     await user.click(screen.getByLabelText('Open details for Artist s1'));
     expect(setDetailSet).toHaveBeenCalledTimes(1);
   });
@@ -244,10 +223,9 @@ describe('PickConflicts', () => {
     expect(meta.className).toContain('whitespace-nowrap');
   });
 
-  it('renders the groups prop without calling buildPickConflicts', () => {
+  it('renders the groups prop', () => {
     render(<PickConflicts groups={[twoActs()]} />);
     expect(screen.getByText('Artist s1')).toBeInTheDocument();
-    expect(buildPickConflicts).not.toHaveBeenCalled();
   });
 
   it('adds the day label to the title when the festival has 2 days', () => {
@@ -266,8 +244,7 @@ describe('PickConflicts', () => {
 
   it('Keep calls the resolver with the pick id and shows an undo toast', async () => {
     const user = userEvent.setup();
-    buildPickConflicts.mockReturnValue([twoPickGroup()]);
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[twoPickGroup()]} />);
     await user.click(screen.getByRole('button', { name: 'Keep Odesza and remove the other pick' }));
     expect(resolver.keep).toHaveBeenCalledWith(expect.anything(), 's2');
     expect(toastUndo).toHaveBeenCalledWith('Kept A.', expect.any(Function));
@@ -275,8 +252,7 @@ describe('PickConflicts', () => {
 
   it('works out the split plan, planned line and catch option once per group, not again when busy flips', async () => {
     const user = userEvent.setup();
-    buildPickConflicts.mockReturnValue([twoPickGroup(), twoPickGroup({ recommendedKeepId: 's2' })]);
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[twoPickGroup(), twoPickGroup({ recommendedKeepId: 's2' })]} />);
     const calls = () => [resolver.splitPlan, resolver.plannedSplit, resolver.catchOption].map((fn) => fn.mock.calls.length);
     expect(calls()).toEqual([2, 2, 2]);
     await user.click(screen.getAllByRole('button', { name: 'Keep Odesza and remove the other pick' })[0]!);
@@ -288,19 +264,17 @@ describe('PickConflicts', () => {
     const user = userEvent.setup();
     const failure = new Error('');
     resolver.keep.mockRejectedValue(failure);
-    buildPickConflicts.mockReturnValue([twoPickGroup()]);
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[twoPickGroup()]} />);
     await user.click(screen.getByRole('button', { name: /^Keep Odesza/ }));
     expect(toastError).toHaveBeenCalledWith(failure, "Couldn't update your picks. Try again.");
   });
 
   it('shows Split only when a split plan exists', () => {
-    buildPickConflicts.mockReturnValue([twoPickGroup()]);
-    const { unmount } = render(<PickConflicts />);
+    const { unmount } = render(<PickConflicts groups={[twoPickGroup()]} />);
     expect(screen.queryByRole('button', { name: /^Split/ })).toBeNull();
     unmount();
     resolver.splitPlan.mockReturnValue({ sentence: 'See the first 24 min of A.' });
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[twoPickGroup()]} />);
     expect(screen.getByRole('button', { name: 'Split: See the first 24 min of A.' })).toBeInTheDocument();
   });
 
@@ -309,27 +283,23 @@ describe('PickConflicts', () => {
     resolver.splitPlan.mockImplementation(((g: ConflictGroup) =>
       buildSplitPlan(g, { timeZone: 'UTC', stageName: () => 'Main Stage' })) as never);
 
-    buildPickConflicts.mockReturnValue([twoPickGroup()]);
-    const { unmount } = render(<PickConflicts />);
+    const { unmount } = render(<PickConflicts groups={[twoPickGroup()]} />);
     expect(screen.getByRole('button', { name: /^Split: / })).toBeInTheDocument();
     unmount();
 
     const contained = twoPickGroup();
     contained.picks[1] = { ...contained.picks[1]!, startMs: 900_000, endMs: 2_700_000, durationMin: 30 };
-    buildPickConflicts.mockReturnValue([contained]);
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[contained]} />);
     expect(screen.queryByRole('button', { name: /^Split/ })).toBeNull();
   });
 
   it('renders a tight change with gap and walk meta', () => {
-    buildPickConflicts.mockReturnValue([
-      twoPickGroup({
-        tight: true,
-        overlapMin: 0,
-        pairs: [{ gapMinutes: 5, walkMinutes: 14, overlapMinutes: 0, tight: true } as never],
-      }),
-    ]);
-    render(<PickConflicts />);
+    const tight = twoPickGroup({
+      tight: true,
+      overlapMin: 0,
+      pairs: [{ gapMinutes: 5, walkMinutes: 14, overlapMinutes: 0, tight: true } as never],
+    });
+    render(<PickConflicts groups={[tight]} />);
     expect(screen.getByText('Tight change')).toBeInTheDocument();
     expect(screen.getByText('5 min gap · 14 min walk')).toBeInTheDocument();
   });
@@ -338,8 +308,7 @@ describe('PickConflicts', () => {
     const user = userEvent.setup();
     resolver.plannedSplit.mockReturnValue('See all of A.');
     resolver.clearSplit.mockResolvedValue({ message: 'Split plan removed.', undo: vi.fn() });
-    buildPickConflicts.mockReturnValue([twoPickGroup()]);
-    render(<PickConflicts />);
+    render(<PickConflicts groups={[twoPickGroup()]} />);
     expect(screen.getByText('Split planned')).toBeInTheDocument();
     expect(screen.getByText('See all of A.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear plan' }));

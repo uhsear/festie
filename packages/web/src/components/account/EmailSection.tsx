@@ -66,8 +66,8 @@ export default function EmailSection() {
       {user.pendingEmail ? <p className="text-xs text-text-muted">{ACCOUNT_COPY.emailPending(user.pendingEmail)}</p> : null}
       <div className="flex flex-wrap gap-2">
         {user.email && !user.emailVerified ? (
-          <Button variant="secondary" size="sm" isLoading={resending} disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={handleResend} className="min-h-[44px]">
-            {ACCOUNT_COPY.emailResend}
+          <Button variant="secondary" size="sm" isLoading={resending} disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={handleResend} className="min-h-[44px]" aria-label={ACCOUNT_COPY.verifySendA11y}>
+            {ACCOUNT_COPY.verifySendLink}
           </Button>
         ) : null}
         <Button variant="secondary" size="sm" disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={() => setShowChange(true)} className="min-h-[44px]">

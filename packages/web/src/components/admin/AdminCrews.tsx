@@ -16,6 +16,7 @@ import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import UserPickerDialog from './UserPickerDialog';
 import { useAdminSearch } from './useAdminSearch';
+import { SEARCH_INPUT_CLASS } from './adminStyles';
 import { SearchX } from 'lucide-react';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -256,7 +257,7 @@ export default function AdminCrews() {
           setSearchQuery(e.target.value);
           setShown(CREW_PAGE_SIZE);
         }}
-        className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className={`w-full ${SEARCH_INPUT_CLASS}`}
       />
 
       {filteredCrews.length === 0 ? (

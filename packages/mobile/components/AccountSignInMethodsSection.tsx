@@ -13,14 +13,13 @@ import {
   withReauth,
 } from '@festie/shared/services';
 import type { IdentitySummary, ProviderCredentialBody, ProviderName, ProvidersConfig } from '@festie/shared/types';
-import AppPressable from './AppPressable';
 import Button from './Button';
 import LiveText from './LiveText';
 import DiscordSharingRow from './DiscordSharingRow';
 import ProviderButtons from './ProviderButtons';
 import { useReauthPrompt } from './admin';
 import { discordLink } from '../lib/discordAuth';
-import { requestDiscordConsent } from '../lib/discordConsent';
+import { notifyDiscordSharingChanged, requestDiscordConsent } from '../lib/discordConsent';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
@@ -127,6 +126,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
     try {
       const done = await withReauth(() => unlinkIdentity(provider), ask);
       if (done === null) return;
+      if (provider === 'discord') notifyDiscordSharingChanged();
       haptics.success();
       setMessage(PROVIDER_COPY.unlinked(PROVIDER_COPY.providerLabel[provider]));
       await onChanged();
@@ -175,18 +175,15 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
                 </Text>
                 {onlyMethod ? <Text style={styles.rowHint}>{PROVIDER_COPY.lastMethod}</Text> : null}
               </View>
-              <AppPressable
-                style={[styles.action, unlinkBlocked && styles.actionDisabled]}
+              <Button
+                label={PROVIDER_COPY.unlink}
+                variant="secondary"
+                size="sm"
                 onPress={() => confirmUnlink(p)}
                 disabled={unlinkBlocked}
-                activeOpacity={0.7}
-                accessibilityRole="button"
                 accessibilityLabel={`${PROVIDER_COPY.unlink} ${label}`}
                 accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
-                accessibilityState={{ disabled: unlinkBlocked }}
-              >
-                <Text style={styles.actionText}>{PROVIDER_COPY.unlink}</Text>
-              </AppPressable>
+              />
             </View>
           );
         }
@@ -260,16 +257,6 @@ const useStyles = makeStyles((t) => ({
   rowBody: { flex: 1, gap: t.spacing[1] },
   rowTitle: { ...typeStyle('body'), color: t.colors.text.primary },
   rowHint: { ...typeStyle('caption'), color: t.colors.text.secondary },
-  action: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-  },
-  actionDisabled: { opacity: 0.4 },
-  actionText: { ...typeStyle('label'), color: t.colors.text.primary },
   ok: { ...typeStyle('caption'), color: t.colors.status.verified, paddingHorizontal: t.spacing[4] },
   error: { ...typeStyle('caption'), color: t.colors.text.danger, paddingHorizontal: t.spacing[4] },
 }));

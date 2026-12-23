@@ -87,7 +87,6 @@ interface ScheduleControlsProps {
   viewAs: UseViewAsReturn;
   viewMode: "timeline" | "cards";
   visibleDays: number[];
-  width: number;
   zoneLabel: string | null;
 }
 
@@ -134,7 +133,6 @@ export default function ScheduleControls({
   viewAs,
   viewMode,
   visibleDays,
-  width,
   zoneLabel,
 }: ScheduleControlsProps) {
   const styles = useStyles();
@@ -149,9 +147,9 @@ export default function ScheduleControls({
     <>
       <ScheduleStatusLine showSave={!!currentProfile} />
       {/* Cards and fallback views support pull-to-refresh. Timeline owns both
-          scroll axes, so narrow phones need this compact manual action after
-          the header sheds secondary icons to preserve the festival title. */}
-      {width < 400 && timeline ? (
+          scroll axes, so it needs this compact manual action. It sits here, not
+          in the header, so the festival title keeps its room. */}
+      {timeline ? (
         <AppPressable
           style={styles.compactRefreshButton}
           onPress={handleRefresh}

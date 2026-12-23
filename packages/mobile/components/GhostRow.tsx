@@ -28,14 +28,16 @@ export default function GhostRow({ kind }: { kind: GhostRowKind }) {
       <View style={styles.text}>
         <Text style={[styles.title, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{row.title}</Text>
         <Text style={[styles.detail, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{row.detail}</Text>
+        {!largeText && row.pills.length > 0 ? (
+          <View style={styles.pills}>
+            {row.pills.map((label) => (
+              <Text key={label} style={[styles.pill, { color: ink, borderColor: border }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {label}
+              </Text>
+            ))}
+          </View>
+        ) : null}
       </View>
-      {largeText
-        ? null
-        : row.pills.map((label) => (
-            <Text key={label} style={[styles.pill, { color: ink, borderColor: border }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {label}
-            </Text>
-          ))}
     </View>
   );
 }
@@ -56,6 +58,7 @@ const useStyles = makeStyles((t) => ({
   text: { flex: 1, minWidth: 0 },
   title: typeStyle('label'),
   detail: typeStyle('caption'),
+  pills: { flexDirection: 'row', gap: t.spacing[2], marginTop: t.spacing[2] },
   pill: {
     ...typeStyle('caption'),
     borderWidth: 1,

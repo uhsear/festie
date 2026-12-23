@@ -2,6 +2,7 @@ import { useRef, type ChangeEvent } from 'react';
 import { SITEPLAN_CORNER_COUNT, isHttpsUrl } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import MapCoordinateField from './MapCoordinateField';
+import { COMPACT_INPUT_CLASS } from './adminStyles';
 import type { Vertex } from './festivalMapEditorTypes';
 
 interface MapSiteplanPanelProps {
@@ -76,7 +77,7 @@ export default function MapSiteplanPanel({
       value={siteplanUrl}
       onChange={(e) => onUrlChange(e.target.value)}
       maxLength={2048}
-      className="w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+      className={`w-full ${COMPACT_INPUT_CLASS}`}
     />
     {urlInvalid && (
       <p id="siteplan-url-error" role="alert" className="text-xs text-[var(--color-text-danger)]">

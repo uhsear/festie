@@ -476,6 +476,34 @@ describe('pages: static routes', () => {
   });
 });
 
+describe('pages: /festival/:id', () => {
+  function run(id: string) {
+    const res = mockRes();
+    getHandler(createPageRoutes(buildDeps()), '/festival/:id')(mockReq({ params: { id } }), res);
+    return res;
+  }
+
+  it('redirects the texted festival link to the SPA festival selector', () => {
+    const res = run('fest_1-a');
+    assert.equal(res._status, 302);
+    assert.equal(res._redirectUrl, '/?festival=fest_1-a');
+  });
+
+  it('sends anything but a plain id to / and never into the target', () => {
+    for (const id of ['', 'a'.repeat(65), 'a&b=1', '//evil.example', 'a b', 'a.png']) {
+      const res = run(id);
+      assert.equal(res._status, 302);
+      assert.equal(res._redirectUrl, '/', id);
+    }
+  });
+
+  it('is registered before the SPA catch-all', () => {
+    const paths = createPageRoutes(buildDeps())._routes.map((r: any) => r.path);
+    assert.ok(paths.indexOf('/festival/:id') > -1);
+    assert.ok(paths.indexOf('/festival/:id') < paths.indexOf('/{*splat}'));
+  });
+});
+
 describe('pages: /discord/signin', () => {
   const discordOn = { PUBLIC_DIR: 'C:\\fake\\public', OAUTH_DISCORD_ENABLED: true, USER_SESSION_COOKIE: 'festie_session' };
 

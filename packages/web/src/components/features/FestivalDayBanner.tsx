@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { X } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
 import { useUrgentBannerShowing } from '@festie/shared/hooks';
 import { useHaptics } from '../../hooks/useHaptics';
 import { buttonClasses } from '../ui/Button';
+import IconButton from '../ui/IconButton';
 import { useNowNextFocus } from './NowNextStrip';
 
 /**
@@ -64,15 +66,13 @@ export default function FestivalDayBanner() {
           >
             {COPY.nowNext.open}
           </Link>
-          <button
-            type="button"
-            className="shrink-0 bg-transparent border-none text-text-secondary cursor-pointer text-xl p-0 px-1 leading-none min-h-11 min-w-11 hover:text-text-primary press-scale transition-[scale,background-color,border-color,color,opacity] duration-(--duration-fast) ease-(--ease-out)"
+          <IconButton
+            label="Dismiss festival day reminder"
+            icon={<X className="h-5 w-5" aria-hidden="true" />}
             onClick={dismiss}
-            aria-label="Dismiss festival day reminder"
+            className="shrink-0"
             data-testid="festival-day-banner-close"
-          >
-            ×
-          </button>
+          />
         </div>
       )}
     </div>

@@ -4,7 +4,9 @@ import { useFestivalStore } from '@festie/shared/stores';
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { Festival, FestivalSet, LineupEntry, Stage } from '@festie/shared/types';
 import {
+  INTEREST_COPY,
   LINEUP_VIEW_KEY,
+  interestStatusText,
   groupLineupAlphabetically,
   groupLineupByTier,
   lineupCoveringSets,
@@ -24,7 +26,6 @@ import { cn } from '../../lib/utils';
 
 
 const COPY_SEEN_KEY = 'festie.interestCopySeen';
-const INTEREST_COPY = 'Marked acts become want-to-see picks when sets are out. Your crew sees your picks.';
 const VIEWS: { key: LineupView; label: string }[] = [
   { key: 'poster', label: 'Poster' },
   { key: 'az', label: 'A-Z' },
@@ -135,13 +136,7 @@ function InterestedRowView({ row, ctx }: { row: InterestRow; ctx: RowContext }) 
   const bulkSavePicks = useFestivalStore((s) => s.bulkSavePicks);
   const name = lineupEntryName(row.entry, ctx.festival?.b2bSeparator);
   const badges = lineupEntryBadge(row.entry, row.cover, ctx.days, ctx.festival?.publishedAt, ctx.nowMs);
-  const status: Record<InterestRow['status'], string | null> = {
-    waiting: null,
-    'has-set': 'Has a set now',
-    'in-picks': `In your picks · ${row.pickedWhen}`,
-    'not-in-picks': 'Not in your picks',
-    cancelled: null,
-  };
+  const status = interestStatusText(row);
   const addToPicks = () => {
     // bulkSavePicks rolls its optimistic picks back and sets the store error when the write fails.
     void bulkSavePicks(row.addSetIds, 'want-to-see').catch(() => {});
@@ -159,7 +154,7 @@ function InterestedRowView({ row, ctx }: { row: InterestRow; ctx: RowContext }) 
           {badge.text}
         </span>
       ))}
-      {status[row.status] && <span className="text-sm text-text-secondary">{status[row.status]}</span>}
+      {status && <span className="text-sm text-text-secondary">{status}</span>}
       {row.addSetIds.length > 0 && (
         <button type="button" onClick={addToPicks} className={cn(buttonClass, 'border border-border text-text-primary')}>
           Add to picks

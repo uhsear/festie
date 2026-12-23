@@ -18,6 +18,7 @@ import {
   showingWayLabel,
   MAP_COPY,
   distanceFromFestivalM,
+  farNoticeDistanceM,
   farFromFestivalCopy,
   placeWalkLine,
   meetingPointPrefillSearch,
@@ -275,6 +276,26 @@ describe('distanceFromFestivalM', () => {
   });
   it('uses the centre alone when there are no bounds', () => {
     expect(distanceFromFestivalM({ latitude: 28.538, longitude: -81.402 }, { center: camera.center, bounds: null })).toBe(0);
+  });
+});
+
+describe('farNoticeDistanceM', () => {
+  const camera = { center: { latitude: 28.538, longitude: -81.402 }, bounds: null };
+  const northBy = (m: number) => ({ latitude: 28.538 + m / 111_320, longitude: -81.402 });
+  it('gives the distance beyond 3 km and nothing nearer', () => {
+    expect(farNoticeDistanceM(northBy(4000), camera, 20)).toBeGreaterThan(3900);
+    expect(farNoticeDistanceM(northBy(2500), camera, 20)).toBeNull();
+  });
+  it('gives no notice when the error radius exceeds the distance', () => {
+    expect(farNoticeDistanceM(northBy(4000), camera, 5000)).toBeNull();
+    expect(farNoticeDistanceM(northBy(6000), camera, 5000)).toBeGreaterThan(5900);
+  });
+  it('treats an unknown accuracy as no gate', () => {
+    expect(farNoticeDistanceM(northBy(4000), camera, null)).toBeGreaterThan(3900);
+    expect(farNoticeDistanceM(northBy(4000), camera, undefined)).toBeGreaterThan(3900);
+  });
+  it('is null without a camera centre', () => {
+    expect(farNoticeDistanceM(northBy(4000), { center: null, bounds: null }, 20)).toBeNull();
   });
 });
 

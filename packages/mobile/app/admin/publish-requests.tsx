@@ -14,7 +14,7 @@ import {
   type ReviewRequest,
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
-import { auditActionLabel, describeHeldChange } from '@festie/shared/utils';
+import { auditActionLabel, describeHeldChange, pluralize } from '@festie/shared/utils';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -45,7 +45,6 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const TITLE = 'Publish requests';
 const HELD_LINES_SHOWN = 5;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 
 type Confirm =
@@ -74,7 +73,7 @@ function confirmTitle(c: Confirm | null): string {
 
 function confirmMessage(c: Confirm | null): string {
   if (c?.kind === 'approve') return 'It goes live for everyone and you cannot turn it back into a draft. Its owners get an email with the public link.';
-  if (c?.kind === 'release') return `${people(c.held.people)} get one alert about ${plural(c.held.changes, 'change')}. Pressing it twice sends nothing more.`;
+  if (c?.kind === 'release') return `${people(c.held.people)} get one alert about ${pluralize(c.held.changes, 'change')}. Pressing it twice sends nothing more.`;
   if (c?.kind === 'discard') return 'Nobody is told about these changes. You cannot undo this.';
   return 'The owners get your note by email and see it on the festival.';
 }
@@ -138,7 +137,7 @@ export default function AdminPublishRequestsScreen() {
     try {
       if (confirm.kind === 'release') {
         const sent = await releaseHeldAlerts(confirm.held.festivalId);
-        setBanner({ text: `Sent ${plural(sent.released, 'alert')} to ${people(sent.people)}.`, error: false });
+        setBanner({ text: `Sent ${pluralize(sent.released, 'alert')} to ${people(sent.people)}.`, error: false });
       } else if (confirm.kind === 'discard') {
         await discardHeldAlerts(confirm.held.festivalId);
         setBanner({ text: 'Discarded. Nobody was told.', error: false });
@@ -226,7 +225,7 @@ export default function AdminPublishRequestsScreen() {
               <View key={h.festivalId} style={styles.card}>
                 <Text style={styles.name}>{h.name}</Text>
                 <Text style={styles.sub}>
-                  {h.organizationName ?? 'No organization'}. {plural(h.changes, 'held change')}, {people(h.people)} would be told.
+                  {h.organizationName ?? 'No organization'}. {pluralize(h.changes, 'held change')}, {people(h.people)} would be told.
                 </Text>
                 {h.items.slice(0, HELD_LINES_SHOWN).map((item, i) => (
                   <Text key={i} style={styles.heldLine}>

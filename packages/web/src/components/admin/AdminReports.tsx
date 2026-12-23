@@ -12,7 +12,7 @@ import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
-import { INPUT_CLASS } from './adminStyles';
+import { INPUT_CLASS, smallButton } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -23,9 +23,6 @@ const FILTERS: { id: ReportStatus; label: string }[] = [
   { id: 'actioned', label: 'Actioned' },
   { id: 'dismissed', label: 'Dismissed' },
 ];
-
-const smallButton =
-  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
 interface RowProps {
   report: UserReport;

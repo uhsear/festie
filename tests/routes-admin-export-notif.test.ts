@@ -1589,6 +1589,22 @@ describe('routes/admin-bulk.js', () => {
     });
   });
 
+  test('DELETE /crews/:id/members/:userId still tells peers once when the eviction fails', async () => {
+    const emitFn = mock.fn((..._args: any[]) => {});
+    const io: any = {
+      to: mock.fn((..._args: any[]) => ({ emit: emitFn })),
+      in: mock.fn((..._args: any[]) => ({ fetchSockets: async () => { throw new Error('redis down'); } })),
+    };
+    const emitter = { toCrew: (id: string, ...a: any[]) => io.to('crew:' + id).emit(...a), toRoom: (room: string, ...a: any[]) => io.to(room).emit(...a) };
+    const { app } = await buildBulkRouter({ io, emitter });
+
+    await request(app).delete('/crews/crew-1/members/user-2').expect(200);
+
+    const stops = emitFn.mock.calls.filter((c: any) => c.arguments[0] === 'location:peer-stopped');
+    assert.equal(stops.length, 1);
+    assert.equal(stops[0]!.arguments[1].reason, 'kicked');
+  });
+
   test('DELETE /crews/:id/members/:userId records crew name and username', async () => {
     const { app, deps } = await buildBulkRouter();
     await request(app).delete('/crews/crew-1/members/user-2').expect(200);

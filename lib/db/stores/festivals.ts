@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withTransaction, withTransactionRetry } from '../connection';
 import { planMoveMarks } from '../../set-moves';
 import { cleanLineupLinks } from '../../lineup';
+import { FESTIVAL_SELECT } from '../utils';
 import type createUtils from '../utils';
 
 type FestivalUtils = Pick<ReturnType<typeof createUtils>, 'buildFestivalRecords'>;
@@ -601,70 +602,8 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
 
     async getById(festivalId: string, db: { query: Pool['query'] } = pool) {
       const result = await db.query(
-        `
-        SELECT
-          f.id,
-          f.name,
-          COALESCE(f.location, '') AS location,
-          COALESCE(f.b2b_separator, 'b2b') AS "b2bSeparator",
-          f.time_zone AS "timeZone",
-          f.latitude,
-          f.longitude,
-          f.map_config AS "mapConfig",
-          f.series_id AS "seriesId",
-          f.created_at AS "createdAt",
-          f.updated_at AS "updatedAt",
-          f.published_at AS "publishedAt",
-          f.archived_at AS "archivedAt",
-          f.slug,
-          f.lineup,
-          COALESCE(
-            (SELECT json_agg(
-              json_build_object(
-                'id', s.id, 'name', s.name, 'color', s.color,
-                'latitude', s.latitude, 'longitude', s.longitude
-              )
-              ORDER BY s.sort_order ASC
-            )
-            FROM festival_stages s WHERE s.festival_id = f.id),
-            '[]'::json
-          ) AS stages,
-          COALESCE(
-            (SELECT json_agg(day_with_sets ORDER BY day_with_sets."dayIndex" ASC)
-             FROM (
-               SELECT
-                 d.day_index AS "dayIndex",
-                 COALESCE(d.label, '') AS label,
-                 COALESCE(d.date, '') AS date,
-                 COALESCE(
-                   (SELECT json_agg(
-                     (json_build_object(
-                       'id', fs.id,
-                       'artist', fs.artist,
-                       'artists', COALESCE(fs.artists, '[]'::jsonb),
-                       'stageId', fs.stage_id,
-                       'startTime', fs.start_time,
-                       'endTime', fs.end_time,
-                       'linkUrl', fs.link_url
-                     )::jsonb
-                       || CASE WHEN fs.moved_at IS NULL THEN '{}'::jsonb
-                               ELSE jsonb_build_object('movedAt', fs.moved_at, 'movedFrom', fs.moved_from) END
-                     || CASE WHEN fs.display_name IS NULL THEN '{}'::jsonb
-                             ELSE jsonb_build_object('displayName', fs.display_name) END)
-                     ORDER BY fs.sort_order ASC
-                   )
-                   FROM festival_sets fs
-                   WHERE fs.festival_id = f.id AND fs.day_index = d.day_index),
-                   '[]'::json
-                 ) AS sets
-               FROM festival_days d
-               WHERE d.festival_id = f.id
-             ) day_with_sets
-            ),
-            '[]'::json
-          ) AS days
-        FROM festivals f
-        WHERE f.id = $1 AND f.deleted_at IS NULL
+        `${FESTIVAL_SELECT}
+      WHERE f.id = $1 AND f.deleted_at IS NULL
       `,
         [festivalId],
       );

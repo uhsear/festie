@@ -138,6 +138,16 @@ export default function createUsersStore(pool: Pool, utils: any) {
       return map;
     },
 
+    // For callers that only build avatar URLs: no password hash, email or birth date leaves the database.
+    async getAvatarsByIds(userIds: string[]): Promise<Map<string, { id: string; avatarKey: string | null; avatarVersion: string | null }>> {
+      if (userIds.length === 0) return new Map();
+      const result = await pool.query(
+        'SELECT id, avatar_key AS "avatarKey", avatar_version AS "avatarVersion" FROM users WHERE id = ANY($1) AND deleted_at IS NULL',
+        [userIds],
+      );
+      return new Map(result.rows.map((row: any) => [row.id, row]));
+    },
+
     async getByUsername(username: string) {
       const result = await pool.query(
         `SELECT ${USER_COLUMNS} FROM users WHERE username = $1 AND id <> $2 AND deleted_at IS NULL LIMIT 1`,

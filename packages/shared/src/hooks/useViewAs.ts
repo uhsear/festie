@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useCrewStore } from '../stores/crewStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useFestivalUIStore } from '../stores/festivalUIStore';
-import type { Priority } from '../types/domain';
+import type { Priority, Profile } from '../types/domain';
 import { viewAsTarget } from '../utils/scheduleFilters';
 
 export interface UseViewAsReturn {
@@ -47,4 +47,25 @@ export function useViewAs(): UseViewAsReturn {
   const clear = useCallback(() => setViewAs(null), [setViewAs]);
 
   return { target, canView, start, clear };
+}
+
+const NO_PROFILES: Profile[] = [];
+
+/**
+ * Only the `target` of `useViewAs`. It reads the roster only while View as is on,
+ * so a crew mate's pick update does not re-render a caller while it is off.
+ */
+export function useViewAsTarget(): UseViewAsReturn['target'] {
+  const viewAsProfileId = useFestivalUIStore((s) => s.viewAsProfileId);
+  const allProfiles = useFestivalDataStore((s) => (viewAsProfileId ? s.allProfiles : NO_PROFILES));
+  const myProfileId = useFestivalDataStore((s) => s.currentProfile?.id);
+  const crewMembers = useCrewStore((s) => s.crewMembers);
+
+  return useMemo(
+    () =>
+      viewAsProfileId === myProfileId
+        ? null
+        : viewAsTarget(allProfiles, viewAsProfileId, new Set(crewMembers.map((m) => m.userId))),
+    [allProfiles, viewAsProfileId, myProfileId, crewMembers],
+  );
 }

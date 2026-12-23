@@ -15,7 +15,7 @@ const markAllSeen = vi.fn(async () => {
 let state: Record<string, unknown> = {};
 vi.mock('@festie/shared/stores/inboxStore', async (orig) => {
   const actual = await orig<typeof import('@festie/shared/stores/inboxStore')>();
-  const useInboxStore = Object.assign(() => state, { getState: () => state });
+  const useInboxStore = Object.assign((sel?: (s: typeof state) => unknown) => (sel ? sel(state) : state), { getState: () => state });
   return { ...actual, useInboxStore };
 });
 vi.mock('@festie/shared/stores', () => ({

@@ -25,6 +25,7 @@ const h = vi.hoisted(() => {
     ui,
     live,
     effects: [] as (() => void | (() => void))[],
+    deps: [] as unknown[][],
     appStateHandlers: [] as ((s: string) => void)[],
     appStateRemove: vi.fn(),
     createSocket: vi.fn(),
@@ -48,7 +49,10 @@ vi.mock('react', () => ({
   useCallback: (fn: unknown) => fn,
   useMemo: (fn: () => unknown) => fn(),
   useRef: (v: unknown) => ({ current: v }),
-  useEffect: (fn: () => void | (() => void)) => void h.effects.push(fn),
+  useEffect: (fn: () => void | (() => void), deps: unknown[]) => {
+    h.effects.push(fn);
+    h.deps.push(deps);
+  },
 }));
 vi.mock('react-native', () => ({
   Alert: { alert: vi.fn() },
@@ -252,6 +256,46 @@ describe('useRealtimeSync: AppState lifecycle', () => {
     vi.advanceTimersByTime(300);
     expect(socket.connect).not.toHaveBeenCalled();
     expect(h.backfill).not.toHaveBeenCalled();
+  });
+});
+
+describe('useRealtimeSync: one socket per festival', () => {
+  /** Re-renders the hook and, as React does, re-runs the socket effect only when its dependencies changed. */
+  function mountTracked(): () => void {
+    const hook: () => unknown = useRealtimeSync;
+    let deps: unknown[] | undefined;
+    let cleanup: void | (() => void);
+    const render = () => {
+      h.effects.length = 0;
+      h.deps.length = 0;
+      hook();
+      const next = h.deps[0]!;
+      if (deps && next.every((d, i) => Object.is(d, deps![i]))) return;
+      cleanup?.();
+      deps = next;
+      cleanup = h.effects[0]!();
+    };
+    render();
+    return render;
+  }
+
+  it('keeps the socket when the crew loads, clears and switches', () => {
+    h.crew.activeCrew = null;
+    const rerender = mountTracked();
+    for (const crew of [{ id: 'c1' }, null, { id: 'c2' }]) {
+      h.crew.activeCrew = crew;
+      rerender();
+    }
+    expect(h.createSocket).toHaveBeenCalledTimes(1);
+    expect(socket.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('replaces the socket when the festival changes', () => {
+    const rerender = mountTracked();
+    h.festival.currentFestivalId = 'f2';
+    rerender();
+    expect(h.createSocket).toHaveBeenCalledTimes(2);
+    expect(socket.disconnect).toHaveBeenCalledTimes(1);
   });
 });
 

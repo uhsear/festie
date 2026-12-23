@@ -21,7 +21,7 @@ import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
-import { INPUT_CLASS } from './adminStyles';
+import { INPUT_CLASS, smallButton } from './adminStyles';
 import Button from '../ui/Button';
 import { adminKeys, useArtistReview } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
@@ -30,8 +30,6 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 const PAGE_SIZE = 25;
 const MAX_BATCH_BYTES = 200_000;
 
-const smallButton =
-  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 const linkClass = 'underline break-all text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
 const BADGE: Record<ArtistReviewCandidate['confidence'], string> = {

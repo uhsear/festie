@@ -3,7 +3,7 @@ import { useFestivalStore, selectMyPicks } from '../stores/festivalStore';
 import { COPY } from '../constants/copy';
 import { catchInsteadOption, planCatchInstead, type CatchInstead } from '../utils/alsoPlays';
 import type { Priority } from '../types/domain';
-import { usePicks } from './usePicks';
+import { usePickActions } from './usePicks';
 import { resolveFestivalTimeZone } from '../utils/festivalTime';
 import type { ConflictGroup } from '../utils/pickConflicts';
 import {
@@ -28,7 +28,7 @@ export interface ClashResolution {
 
 /**
  * Keep, Split and Clear plan for the clash cards, with Undo. Writes go through
- * `usePicks`, so every one is offline-queued. A store failure rejects, so the
+ * `usePickActions`, so every one is offline-queued. A store failure rejects, so the
  * card can show `COPY.clash.failed`.
  */
 export function useClashResolver(): {
@@ -49,7 +49,7 @@ export function useClashResolver(): {
   const days = useFestivalStore((s) => s.days);
   const myPicks = useFestivalStore(selectMyPicks) ?? EMPTY_PICKS;
   const notes = useFestivalStore((s) => s.currentProfile?.notes);
-  const { savePick, removePick, saveNote } = usePicks();
+  const { savePick, removePick, saveNote, saveReminder } = usePickActions();
 
   const festivalId = festival?.id;
   const separator = festival?.b2bSeparator;
@@ -74,10 +74,24 @@ export function useClashResolver(): {
         }
         for (const n of c.notes) await saveNote(festivalId, n.setId, n.to ?? '');
       };
+      // Removing a pick also clears its reminder, so read the reminders before the change.
+      const before = useFestivalStore.getState().currentProfile?.reminders;
+      const lostReminders = change.picks.flatMap(({ setId, to }) => {
+        const minutes = before?.[setId];
+        return to === null && minutes != null ? [{ setId, minutes }] : [];
+      });
       await run(change);
-      return { message: change.message, undo: () => run(invertChange(change)) };
+      const undo = async () => {
+        await run(invertChange(change));
+        for (const { setId, minutes } of lostReminders) {
+          // saveReminder writes to the current profile, whatever festival it is given.
+          if (useFestivalStore.getState().currentFestivalId !== festivalId) return;
+          await saveReminder(festivalId, setId, minutes);
+        }
+      };
+      return { message: change.message, undo };
     },
-    [festivalId, savePick, removePick, saveNote],
+    [festivalId, savePick, removePick, saveNote, saveReminder],
   );
 
   const splitPlan = useCallback((group: ConflictGroup) => buildSplitPlan(group, ctx), [ctx]);

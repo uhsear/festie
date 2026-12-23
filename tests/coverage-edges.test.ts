@@ -5,7 +5,7 @@ import 'dotenv/config';
  * Consolidates non-HTTP tests previously scattered across:
  *   - tests/gap-audit-coverage.test.js      (offline queue staleness unit, sanitizeLogMeta)
  *   - tests/gap-coverage.test.js            (withRetry, optional-module probes)
- *   - tests/notifications-coverage.test.js  (isInDndWindow, service payload paths, markRead, retryQueue, isConfigured)
+ *   - tests/notifications-coverage.test.js  (isInDndWindow, service payload paths, retryQueue, isConfigured)
  *   - tests/phase2-coverage.test.js         (polls store surface, lib/spotify edges)
  *   - tests/phase3-coverage.test.js         (migration idempotency static checks)
  *   - tests/phase3-routes-coverage.test.js  (expenses/activity/calendar-tokens stores)
@@ -330,8 +330,8 @@ describe('isInDndWindow', () => {
     assert.equal(isInDndWindow({ dndEnd: '08:00' }), false);
   });
 
-  test('same-day window 00:00-23:59 is active right now', () => {
-    assert.equal(isInDndWindow({ dndStart: '00:00', dndEnd: '23:59' }), true);
+  test('same-day window 00:00-23:59 is active at noon', () => {
+    assert.equal(isInDndWindow({ dndStart: '00:00', dndEnd: '23:59' }, new Date(2026, 8, 5, 12, 0)), true);
   });
 
   test('same-day window 00:00-00:00 is never active', () => {
@@ -440,7 +440,7 @@ describe('Notification Service — payload validation paths', () => {
   });
 });
 
-describe('Notification Service — markRead / retryQueue / isConfigured', () => {
+describe('Notification Service — retryQueue / isConfigured', () => {
   function silentLog() { return { info: () => {}, warn: () => {}, debug: () => {}, error: () => {} }; }
   function makeStores(overrides: any = {}) {
     return {
@@ -466,30 +466,6 @@ describe('Notification Service — markRead / retryQueue / isConfigured', () => 
       _io: null,
     });
   }
-
-  test('markRead passes userId and festivalId through to reset', async () => {
-    let captured: any = null;
-    const svc = makeService({
-      notificationCounts: {
-        getByUser: async () => [],
-        increment: async () => {},
-        reset: async (userId: any, festivalId: any) => { captured = { userId, festivalId }; },
-      },
-    });
-    await svc.markRead('user-7', 'fest-9');
-    assert.deepEqual(captured, { userId: 'user-7', festivalId: 'fest-9' });
-  });
-
-  test('markRead swallows db errors silently', async () => {
-    const svc = makeService({
-      notificationCounts: {
-        getByUser: async () => [],
-        increment: async () => {},
-        reset: async () => { throw new Error('boom'); },
-      },
-    });
-    await assert.doesNotReject(svc.markRead('u', 'f'));
-  });
 
   test('retryQueue starts empty', () => {
     const svc = makeService();

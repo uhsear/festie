@@ -26,9 +26,9 @@ describe('admin core r6', () => {
     expect(src).toMatch(/onRetry = useCallback\(\(\) => \{\s*setLoading\(true\);/);
     expect(src).toContain("onPress: onRetry");
   });
-  it('reports filter buttons can shrink and a filter change shows loading in the same batch', () => {
+  it('reports filter chips wrap and a filter change shows loading in the same batch', () => {
     const src = read('app/admin/reports.tsx');
-    expect(src).toMatch(/filterBtn: \{\s*flex: 1,\s*minWidth: 0,/);
+    expect(src).toMatch(/filters: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap',/);
     expect(src).toMatch(/setBanner\(null\);\s*\/\/[^\n]*\n\s*setLoading\(true\);/);
   });
   it('users shows results as a NoticeBanner and no false empty state while searching', () => {

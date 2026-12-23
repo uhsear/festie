@@ -76,7 +76,6 @@ describe('Notification Service — factory', () => {
     assert.equal(typeof svc.send, 'function');
     assert.equal(typeof svc.sendToOfflineUsers, 'function');
     assert.equal(typeof svc.sendSilentSync, 'function');
-    assert.equal(typeof svc.markRead, 'function');
     assert.equal(typeof svc.retryQueue, 'object');
     assert.equal(typeof svc.isConfigured, 'boolean');
   });
@@ -154,48 +153,6 @@ describe('Notification Service — sendSilentSync()', () => {
       festivalId: 'f1', syncType: 'picks', excludeUserIds: ['u1', 'u2'],
     });
     assert.equal(result.sent, 0);
-  });
-});
-
-describe('Notification Service — markRead()', () => {
-  test('calls notificationCounts.reset', async () => {
-    let resetCalled = false;
-    const svc = createService({
-      notificationCounts: {
-        getByUser: async () => [],
-        increment: async () => {},
-        reset: async (userId: any, festivalId: any) => {
-          resetCalled = true;
-          assert.equal(userId, 'u1');
-          assert.equal(festivalId, 'f1');
-        },
-      },
-    });
-    await svc.markRead('u1', 'f1');
-    assert.ok(resetCalled, 'notificationCounts.reset should be called');
-  });
-
-  test('handles missing notificationCounts store gracefully', async () => {
-    const svc = createNotificationService({
-      stores: { ...makeMockStores(), notificationCounts: null },
-      config: makeMockConfig(),
-      log: silentLog,
-      _io: null,
-    });
-    // Should not throw
-    await svc.markRead('u1', 'f1');
-  });
-
-  test('handles reset error gracefully', async () => {
-    const svc = createService({
-      notificationCounts: {
-        getByUser: async () => [],
-        increment: async () => {},
-        reset: async () => { throw new Error('db error'); },
-      },
-    });
-    // Should not throw
-    await svc.markRead('u1', 'f1');
   });
 });
 

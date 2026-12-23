@@ -190,6 +190,17 @@ describe('uiStore', () => {
       expect(useUIStore.getState().toasts.map((t) => t.message)).toEqual(['B', 'C', 'D']);
     });
 
+    it('never evicts an undo toast, because its delayed delete is still pending', () => {
+      for (const m of ['Tent', 'Cooler', 'Chairs', 'Lantern']) useUIStore.getState().showToast(m, { onUndo: vi.fn() });
+      expect(useUIStore.getState().toasts.map((t) => t.message)).toEqual(['Tent', 'Cooler', 'Chairs', 'Lantern']);
+    });
+
+    it('evicts plain toasts around an undo toast', () => {
+      useUIStore.getState().showToast('Removed Tent', { onUndo: vi.fn() });
+      for (const m of ['A', 'B', 'C']) useUIStore.getState().showToast(m);
+      expect(useUIStore.getState().toasts.map((t) => t.message)).toEqual(['Removed Tent', 'B', 'C']);
+    });
+
     it('lengthens the default duration for a long message, capped at 10 s', () => {
       useUIStore.getState().showToast('x'.repeat(100), { kind: 'success' });
       useUIStore.getState().showToast('x'.repeat(500), { kind: 'error' });

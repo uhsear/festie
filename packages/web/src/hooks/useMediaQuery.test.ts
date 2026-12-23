@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useMediaQuery } from './useMediaQuery';
 
@@ -31,6 +31,22 @@ describe('useMediaQuery', () => {
     expect(result.current).toBe(false);
     act(() => set(true));
     expect(result.current).toBe(true);
+  });
+
+  it('keeps its listener across re-renders and resubscribes when the query changes', () => {
+    const addEventListener = vi.fn();
+    window.matchMedia = (() => ({
+      matches: false,
+      addEventListener,
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    const { rerender } = renderHook(({ query }) => useMediaQuery(query), {
+      initialProps: { query: '(min-width: 1024px)' },
+    });
+    rerender({ query: '(min-width: 1024px)' });
+    expect(addEventListener).toHaveBeenCalledTimes(1);
+    rerender({ query: '(min-width: 640px)' });
+    expect(addEventListener).toHaveBeenCalledTimes(2);
   });
 
   it('is false when matchMedia is unavailable', () => {

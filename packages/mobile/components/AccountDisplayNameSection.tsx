@@ -116,38 +116,38 @@ export default function AccountDisplayNameSection() {
 
       {open ? (
         <View style={styles.form}>
-          <Text style={styles.inputLabel}>{DISPLAY_NAME_LABEL}</Text>
-          <TextField
-            rowStyle={styles.fieldRow}
-            value={value}
-            onChangeText={(v) => {
-              setValue(v);
-              setError(null);
-              setSaved(false);
-            }}
-            placeholder={ACCOUNT_COPY.displayNamePlaceholder}
-            autoCapitalize="words"
-            autoCorrect={false}
-            maxLength={MAX_LEN}
-            editable={!submitting}
-            returnKeyType="done"
-            onSubmitEditing={() => !offlineMode && void submit()}
-            accessibilityLabel={DISPLAY_NAME_LABEL}
-            trailing={
-              value.length > 0 && !submitting ? (
-                <AppPressable
-                  onPress={() => setValue('')}
-                  borderless
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear display name"
-                  style={styles.clear}
-                >
-                  <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.placeholder} />
-                </AppPressable>
-              ) : null
-            }
-          />
+          <View>
+            <TextField
+              label={DISPLAY_NAME_LABEL}
+              rowStyle={styles.fieldRow}
+              value={value}
+              onChangeText={(v) => {
+                setValue(v);
+                setError(null);
+                setSaved(false);
+              }}
+              placeholder={ACCOUNT_COPY.displayNamePlaceholder}
+              autoCapitalize="words"
+              autoCorrect={false}
+              maxLength={MAX_LEN}
+              editable={!submitting}
+              returnKeyType="done"
+              onSubmitEditing={() => !offlineMode && void submit()}
+              trailing={
+                value.length > 0 && !submitting ? (
+                  <AppPressable
+                    onPress={() => setValue('')}
+                    borderless
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear display name"
+                    style={styles.clear}
+                  >
+                    <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.placeholder} />
+                  </AppPressable>
+                ) : null
+              }
+            />
+          </View>
 
           <View style={styles.metaRow}>
             {username ? (
@@ -228,17 +228,16 @@ const useStyles = makeStyles((t) => ({
     borderTopColor: t.colors.border.default,
     paddingTop: t.spacing[3],
   },
-  inputLabel: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
-  },
   // The form's own gap spaces the field, so drop TextField's bottom margin.
   fieldRow: {
     marginBottom: 0,
     minHeight: 48,
   },
   clear: {
-    padding: t.spacing[1],
+    minWidth: t.minTarget,
+    minHeight: t.minTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   metaRow: {
     flexDirection: 'row',

@@ -6,6 +6,7 @@ import {
   extractZones,
   zonesGeoJSON,
   zoneLabels,
+  zoneCentroidPins,
   isHexColor,
   ZONE_DEFAULT_COLOR,
 } from './mapZones';
@@ -34,6 +35,22 @@ describe('isHexColor', () => {
     expect(isHexColor('rgb(0,0,0)')).toBe(false);
     expect(isHexColor(null)).toBe(false);
     expect(isHexColor(123 as unknown)).toBe(false);
+  });
+});
+
+describe('zoneCentroidPins', () => {
+  it('drops a zone with no centroid and names an unlabelled one "Zone"', () => {
+    const zone = { color: '#3ad29f', rings: [SQUARE] };
+    expect(
+      zoneCentroidPins([
+        { ...zone, id: 'a', label: 'Camping', centroid: { latitude: 1, longitude: 2 } },
+        { ...zone, id: 'b', label: '', centroid: { latitude: 3, longitude: 4 } },
+        { ...zone, id: 'c', label: 'VIP', centroid: null },
+      ]),
+    ).toEqual([
+      { id: 'zone:a', kind: 'amenity', label: 'Camping', latitude: 1, longitude: 2 },
+      { id: 'zone:b', kind: 'amenity', label: 'Zone', latitude: 3, longitude: 4 },
+    ]);
   });
 });
 

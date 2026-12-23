@@ -1,20 +1,12 @@
 import { useMemo, useState } from 'react';
 import { CalendarClock, ChevronRight } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
-import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { useFestival, useFestivalReadOnly, useClashResolver, useUnblockedProfiles } from '@festie/shared/hooks';
+import { useFestival, useFestivalReadOnly, useClashResolver } from '@festie/shared/hooks';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { Priority } from '@festie/shared/types';
 import ClashHatch from '../ui/ClashHatch';
-import {
-  buildPickConflicts,
-  artistDisplayName,
-  formatTime,
-  fmtDurationMinutes,
-  crewGoingLabel,
-  resolveStageColor,
-} from '@festie/shared/utils';
+import { artistDisplayName, formatTime, fmtDurationMinutes, resolveStageColor } from '@festie/shared/utils';
 import type { ConflictGroup, ConflictPick } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
 import PriorityIcon from '../ui/PriorityIcon';
@@ -32,35 +24,17 @@ const PRIORITY_CHIP: Record<Priority, { className: string }> = {
 };
 
 /**
- * Schedule-clash advisory for the /picks view. Pulls the user's own picks for the
- * selected day from the festival store, runs the shared `buildPickConflicts` (the
- * single source of truth for overlap detection + keep-recommendation), and renders
- * one compact card per clash group. Each card offers Keep (drops the other picks),
- * Split (saves a plan line in the note of the set you leave) and Clear plan, all
- * through `useClashResolver`, with Undo in a toast. The artist name opens the
- * set's detail panel.
- *
- * Crew context (which crew members are on each side) is wired the same way
- * `useCrewNudges` gets it — `allProfiles` from the festival store + the active
- * crew's member ids — but only when there's an active crew; otherwise the shared
- * util leaves `crewCount` undefined and the card simply omits it.
- *
- * Pass `groups` to render a ready-made list (the Picks page spans every day);
- * without it the component builds today's day-scoped groups itself.
+ * Schedule-clash advisory for the /picks view: one compact card per clash group.
+ * Each card offers Keep (drops the other picks), Split (saves a plan line in the
+ * note of the set you leave) and Clear plan, all through `useClashResolver`, with
+ * Undo in a toast. The artist name opens the set's detail panel.
  *
  * Renders nothing when there are no clashes.
  */
-export default function PickConflicts({ groups: groupsProp }: { groups?: ConflictGroup[] } = {}) {
+export default function PickConflicts({ groups }: { groups: ConflictGroup[] }) {
   const sets = useFestivalStore((state) => state.sets);
   const days = useFestivalStore((state) => state.days);
-  const selectedDay = useFestivalStore((state) => state.selectedDay);
-  const currentProfile = useFestivalStore((state) => state.currentProfile);
   const currentFestival = useFestivalStore((state) => state.currentFestival);
-  const allProfiles = useUnblockedProfiles();
-  const stages = useFestivalStore((state) => state.stages);
-
-  const activeCrew = useCrewStore((state) => state.activeCrew);
-  const crewMembers = useCrewStore((state) => state.crewMembers);
 
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const { splitPlan, plannedSplit, keep, split, clearSplit, catchOption, catchInstead } = useClashResolver();
@@ -74,32 +48,6 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
   const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
 
   const b2bSeparator = currentFestival?.b2bSeparator;
-  const myUserId = currentProfile?.userId;
-  const myPicks = currentProfile?.picks;
-  const timeZone = currentFestival?.timeZone;
-
-  const ownGroups = useMemo<ConflictGroup[]>(() => {
-    if (groupsProp || !myPicks) return [];
-    // Crew context only when there's an active crew (mirrors useCrewNudges); the
-    // shared util gates on all three being present before populating crewCount.
-    const wantCrew = !!activeCrew && !!myUserId;
-    return buildPickConflicts({
-      sets,
-      myPicks,
-      selectedDay,
-      days,
-      timeZone,
-      stages,
-      ...(wantCrew
-        ? {
-            allProfiles,
-            crewMemberUserIds: new Set(crewMembers.map((m) => m.userId)),
-            myUserId,
-          }
-        : {}),
-    });
-  }, [groupsProp, sets, myPicks, selectedDay, days, timeZone, stages, activeCrew, myUserId, allProfiles, crewMembers]);
-  const groups = groupsProp ?? ownGroups;
 
   // Per group, computed once: the split plan, the planned line, the catch-instead option and the header text.
   // Not recomputed on a busy flip or a toast: splitPlan and plannedSplit are the costly calls at a large pick count.
@@ -166,16 +114,17 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
           >
             <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <ClashHatch className="h-4 w-1.5" />
-              <h2 className="text-sm font-bold text-text-primary">
+              {/* The item before the meta holds the auto margin, so the meta sits right on this row but left once it wraps. */}
+              <h2 className={cn('text-sm font-bold text-text-primary', !planned && 'mr-auto')}>
                 {`${group.tight ? COPY.clash.tight : COPY.clash.one}${dayLabel ? ` · ${dayLabel}` : ''}`}
               </h2>
               {planned && (
-                <span className="shrink-0 rounded-full bg-accent-aqua/20 px-2 py-0.5 type-micro text-accent-aqua">
+                <span className="mr-auto shrink-0 rounded-full bg-accent-aqua/20 px-2 py-0.5 type-micro text-accent-aqua">
                   {COPY.clash.splitPlanned}
                 </span>
               )}
               {meta && (
-                <span className="ml-auto whitespace-nowrap text-xs font-semibold text-text-muted tabular-nums">{meta}</span>
+                <span className="whitespace-nowrap text-xs font-semibold text-text-muted tabular-nums">{meta}</span>
               )}
             </div>
 
@@ -245,12 +194,6 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                       )}
                       <span className="whitespace-nowrap text-xs text-text-muted tabular-nums">{fmtDurationMinutes(pick.durationMin)}</span>
                     </div>
-
-                    {typeof pick.crewCount === 'number' && pick.crewCount > 0 && (
-                      <div className="mt-1 text-xs text-text-secondary">
-                        {crewGoingLabel(pick.crewCount, pick.crewBreakdown ?? '')}
-                      </div>
-                    )}
                   </li>
                 );
               })}

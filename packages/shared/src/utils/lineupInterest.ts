@@ -28,6 +28,20 @@ export interface InterestRow {
   addSetIds: string[];
 }
 
+export const INTEREST_COPY = 'Marked acts become want-to-see picks when sets are out. Your crew sees your picks.';
+
+/** The line under a marked act in the Interested view, or null when the row needs none. */
+export function interestStatusText(row: Pick<InterestRow, 'status' | 'pickedWhen'>): string | null {
+  const text: Record<InterestRowStatus, string | null> = {
+    waiting: null,
+    'has-set': 'Has a set now',
+    'in-picks': `In your picks · ${row.pickedWhen}`,
+    'not-in-picks': 'Not in your picks',
+    cancelled: null,
+  };
+  return text[row.status];
+}
+
 /**
  * The user's marks as rows, open ones first and converted ones after, billing order inside each. A
  * converted row reads the user's real picks, not the mark: a pick the user removed shows as

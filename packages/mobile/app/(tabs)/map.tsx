@@ -271,9 +271,8 @@ const useStyles = makeStyles((t) => ({
     minWidth: 140,
   },
   shareTitle: {
-    ...typeStyle('caption'),
+    ...typeStyle('caption', 600),
     color: t.colors.text.primary,
-    fontWeight: '600',
   },
   crewHintBlock: {
     alignItems: 'flex-start',

@@ -1425,4 +1425,54 @@ describe('routes/crew-members.js -- live location on removal', () => {
     assert.equal(hdel.mock.calls.length, 1);
     assert.deepEqual((hdel.mock.calls as any[])[0].arguments, ['loc:pos:crew-1', 'user-2']);
   });
+
+  const leaveStores = () => ({
+    crews: {
+      getById: mock.fn(async () => ({ ...DEFAULT_CREW })),
+      getMember: mock.fn(async () => ({ userId: 'user-1', role: 'member' })),
+      removeMember: mock.fn(async () => {}),
+    },
+  });
+
+  test('leave still evicts the socket and succeeds when the peer-stopped emit throws', async () => {
+    const left: string[] = [];
+    const memberSocket = { id: 's1', data: { userId: 'user-1', sharingCrewId: 'crew-1' }, emit: noop, leave: (room: string) => left.push(room) };
+    const ioObj = {
+      to: mock.fn(() => ({
+        emit: (event: string) => {
+          if (event === 'location:peer-stopped') throw new Error('emit failed');
+        },
+      })),
+      in: mock.fn(() => ({ fetchSockets: async () => [memberSocket] })),
+    };
+    const { app } = await buildApp({ io: ioObj, stores: leaveStores() });
+
+    const res = await request(app).delete('/crew-1/leave');
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(left, ['crew:crew-1', 'crew-delta:crew-1']);
+    assert.equal(memberSocket.data.sharingCrewId, undefined);
+  });
+
+  test('leave still emits one location:peer-stopped and logs an error when the eviction fails', async () => {
+    const emitFn = mock.fn(() => {});
+    const ioObj = {
+      to: mock.fn(() => ({ emit: emitFn })),
+      in: mock.fn(() => ({ fetchSockets: async () => { throw new Error('redis down'); } })),
+    };
+    const deps: any = makeDeps({ io: ioObj, stores: leaveStores() });
+    const error = mock.fn();
+    deps.log = { ...noopLog, error };
+    const { default: createCrewMemberRoutes } = await import('../routes/crew-members.js');
+    const app = express();
+    app.use('/', createCrewMemberRoutes(deps));
+
+    const res = await request(app).delete('/crew-1/leave');
+
+    assert.equal(res.status, 200);
+    const stops = (emitFn.mock.calls as any[]).filter((c) => c.arguments[0] === 'location:peer-stopped');
+    assert.equal(stops.length, 1);
+    assert.equal(error.mock.calls.length, 1);
+    assert.equal((error.mock.calls as any[])[0].arguments[1].error, 'redis down');
+  });
 });

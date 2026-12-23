@@ -3,7 +3,7 @@ import { useFestivalStore } from '../stores/festivalStore';
 import { FestivalSet } from '../types';
 import { STAGE_COLOR_FALLBACK } from '../utils/stageColor';
 import { filterScheduleSets } from '../utils/scheduleFilters';
-import { useViewAs } from './useViewAs';
+import { useViewAsTarget } from './useViewAs';
 
 interface UseFestivalReturn {
   getDays: () => { index: number; date: string; label?: string }[];
@@ -25,7 +25,7 @@ export function useFestival(): UseFestivalReturn {
   // "My picks" is the only filter that reads the profile. Off, a pick or a mark must not make a new
   // getFilteredSets, which would resort the whole day.
   const myProfile = useFestivalStore((state) => (state.onlyMine ? state.currentProfile : undefined));
-  const { target } = useViewAs();
+  const target = useViewAsTarget();
 
   const getDays = useCallback(() => {
     return days.map((day, index) => ({

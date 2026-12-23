@@ -5,6 +5,7 @@ import { maskEmail } from '@festie/shared/utils';
 import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
 import { LabeledTextInput } from './AdminFields';
+import { dialogStyles } from './dialogStyles';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 /**
@@ -168,21 +169,8 @@ export default function UserPicker({
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    padding: t.spacing[5],
-    maxHeight: '85%',
-    gap: t.spacing[3],
-  },
-  title: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-  },
+  card: { ...dialogStyles(t).card, maxHeight: '85%', gap: t.spacing[3] },
+  title: dialogStyles(t).title,
   list: {
     flexGrow: 0,
   },

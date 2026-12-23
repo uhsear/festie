@@ -15,6 +15,7 @@ import { renderStatusPage } from '../lib/helpers/status-template';
 import { renderInviteErrorPage, renderInviteJoinPage } from '../lib/invite-pages';
 import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT, pageThemeInlineTag } from '../lib/page-theme-script';
 import createPageRoutes from '../routes/pages';
+import createShareRoutes, { renderShareErrorPage, renderSharePage } from '../routes/share';
 import { INLINE_LEGAL_PAGES } from '../scripts/build-legal-css';
 
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
@@ -45,6 +46,11 @@ describe('inline theme script and its CSP hash', () => {
     'festival error': renderFestivalErrorPage('fest'),
     'invite join': renderInviteJoinPage(invite),
     'invite error': renderInviteErrorPage('Nope'),
+    share: renderSharePage({
+      username: 'ann', avatarUrl: '', festivalName: 'Fest', festivalLocation: '', days: [], totalPicks: 0, mustCount: 0, wantCount: 0, maybeCount: 0,
+      origin: 'https://festie.us', shareUrl: 'https://festie.us/s/x', ogUrl: 'https://festie.us/s/x/og.png', ogAlt: 'alt', jsonLd: '{}', compareUrl: '/c', addUrl: '/c#add', appUrl: 'festie://x', reportUrl: '',
+    }),
+    'share error': renderShareErrorPage('Title', 'Message', 'https://festie.us'),
   };
   for (const [name, html] of Object.entries(pages)) {
     it(`${name} page inlines the script that PAGE_THEME_CSP_HASH covers`, () => {
@@ -75,6 +81,19 @@ describe('inline theme script and its CSP hash', () => {
     const noop = () => {};
     const passThrough = () => (_req: any, _res: any, next: any) => next();
     const app = express();
+    app.use('/s', createShareRoutes({
+      express,
+      config: { PUBLIC_ORIGIN: 'https://festie.us' },
+      log: { info: noop, warn: noop, error: noop, debug: noop },
+      rateLimit: passThrough,
+      stores: {
+        shareLinks: { findProfileId: async (id: string) => (id === 'tok123' ? 'p1' : null) },
+        profiles: { getById: async () => ({ userId: 'u1', festivalId: 'f', picks: {} }) },
+      },
+      getFestivalById: async () => festival,
+      getUserById: async () => ({ username: 'ann' }),
+      buildAvatarUrl: () => '',
+    } as any));
     app.use(createPageRoutes({
       express,
       config: { PUBLIC_ORIGIN: 'https://festie.us', PUBLIC_DIR },
@@ -84,7 +103,7 @@ describe('inline theme script and its CSP hash', () => {
       getFestivalById: async () => festival,
     } as any));
 
-    for (const url of ['/f/fest', '/join/ABC123']) {
+    for (const url of ['/f/fest', '/join/ABC123', '/s/tok123', '/s/gone']) {
       it(`${url} allows the inline theme script by hash, never by unsafe-inline`, async () => {
         const res = await request(app).get(url);
         const csp = String(res.headers['content-security-policy']);

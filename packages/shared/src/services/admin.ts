@@ -1,6 +1,7 @@
 import { api, ApiClientError } from './api';
 import { buildFestivalPreview, type FestivalPreviewInput } from '../utils/admin';
 import { auditEntriesToCsv } from '../utils/auditActions';
+import { pluralize } from '../utils/format';
 import { normalizeAnalytics, type AnalyticsData } from '../utils/analyticsNormalize';
 import type { PickInsight } from '../utils/pickInsight';
 import type { AdminHealth, DashboardStats } from '../utils/adminDashboard';
@@ -121,15 +122,13 @@ function joinList(parts: string[]): string {
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-const plural = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`;
-
 /** `notify` is the form's "Tell people" choice: with it off, the cancel line says no one will be told. */
 export function describeRemovals(r: RemovalSummary, notify = true): string {
   const parts = [
-    r.days > 0 && plural(r.days, 'day'),
-    r.sets > 0 && plural(r.sets, 'set'),
-    r.picks > 0 && plural(r.picks, 'pick'),
-    r.ratings > 0 && plural(r.ratings, 'rating'),
+    r.days > 0 && pluralize(r.days, 'day'),
+    r.sets > 0 && pluralize(r.sets, 'set'),
+    r.picks > 0 && pluralize(r.picks, 'pick'),
+    r.ratings > 0 && pluralize(r.ratings, 'rating'),
   ].filter((p): p is string => typeof p === 'string');
   // A save that only cancels acts removes nothing, so the cancel line is the whole message.
   if (parts.length === 0 && r.cancel) return describeCancel(r.cancel, notify);
@@ -149,7 +148,7 @@ function describeCancel(cancel: NonNullable<RemovalSummary['cancel']>, notify = 
     people === 0 || !notify
       ? `No one will be told${notify ? '' : ' because alerts are off'}.`
       : `${people} ${people === 1 ? 'person' : 'people'} will be told (${who.join(', ')}).`;
-  const removes = cancel.sets > 0 ? `${plural(cancel.sets, 'set')}${cancel.picks ? ` and ${plural(cancel.picks, 'pick')}` : ''}` : 'no sets';
+  const removes = cancel.sets > 0 ? `${pluralize(cancel.sets, 'set')}${cancel.picks ? ` and ${pluralize(cancel.picks, 'pick')}` : ''}` : 'no sets';
   return `Cancelling ${one ? cancel.acts[0] : `${cancel.acts.length} acts`} removes ${removes}. ${told}`;
 }
 

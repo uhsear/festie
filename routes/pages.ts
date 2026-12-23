@@ -22,6 +22,8 @@ import type { RouteDeps } from '../lib/types';
 // Public festival page slug (migration 094). Checked before any query; upper case fails too.
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isFestivalSlug = (slug: string) => slug.length <= 80 && SLUG_RE.test(slug);
+// The ids the web festival loader accepts from ?festival= (useFestivalLoader LINKED_ID).
+const LINKED_ID_RE = /^[\w-]{1,64}$/;
 // The festival and invite pages inline the theme script, so its hash joins 'self' (page-theme.js stays for other pages).
 const PAGE_CSP = `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'`;
 const STATIC_ASSET_PATH = /\.(?:txt|xml|json|map|js|css|png|jpe?g|gif|webp|svg|ico|woff2?|webmanifest)$/i;
@@ -104,7 +106,7 @@ export default function createPageRoutes(deps: RouteDeps) {
   // noindex, with no sitemap entry, until a legal check clears indexing.
   router.get('/f/:slug', rateLimit(60, 'festival-page'), async (req: any, res: any) => {
     const slug = String(req.params.slug || '');
-    const origin = config.PUBLIC_ORIGIN || `${req.protocol}://${req.get('host')}`;
+    const origin = requestOrigin(req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Content-Security-Policy', PAGE_CSP);
     res.setHeader('X-Robots-Tag', 'noindex');
@@ -151,7 +153,7 @@ export default function createPageRoutes(deps: RouteDeps) {
           announcedCount: actsDayCoverage(festival).actsTotal,
           ended,
         });
-        png = await sharp(Buffer.from(svg)).png().toBuffer();
+        png = await sharp(Buffer.from(svg)).png({ compressionLevel: 7 }).toBuffer();
         ogCache.delete(slug);
         if (ogCache.size >= OG_MAX_ENTRIES) ogCache.delete(ogCache.keys().next().value!);
         ogCache.set(slug, { png, expires: Date.now() + OG_TTL_MS, version });
@@ -220,6 +222,12 @@ export default function createPageRoutes(deps: RouteDeps) {
     if (ref) params.set('ref', ref);
     res.setHeader('Cache-Control', 'no-store');
     return res.redirect(302, `/api/v1/auth/oauth/discord/start?${params}`);
+  });
+
+  // The meeting-point text message links /festival/<id>, which the SPA has no route for.
+  router.get('/festival/:id', (req: any, res: any) => {
+    const id = String(req.params.id || '');
+    return res.redirect(302, LINKED_ID_RE.test(id) ? `/?festival=${encodeURIComponent(id)}` : '/');
   });
 
   // SPA fallback - serve index.html for non-API, non-static routes.

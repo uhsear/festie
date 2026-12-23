@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, Alert, AccessibilityInfo, findNodeHandle, type HostInstance } from 'react-native';
+import { View, Text, Alert,AccessibilityInfo, findNodeHandle, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useAuthStore,
@@ -67,7 +67,6 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
 
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
-  const [reveal, setReveal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +86,6 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
 
   const reset = () => {
     setPassword('');
-    setReveal(false);
     setError(null);
     setChosenOwners({});
   };
@@ -230,25 +228,15 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
           ) : null}
           {soloCount > 0 ? <Text style={styles.calloutText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crewCopy.deleteSolo(soloCount)}</Text> : null}
 
-          <AppPressable
-            style={[styles.download, (downloading || submitting || offlineMode) && styles.submitDisabled]}
-            onPress={() => void downloadFirst()}
+          <Button
+            label={DATA_COPY.downloadFirst}
+            variant="secondary"
+            icon="download-outline"
+            loading={downloading}
             disabled={downloading || submitting || offlineMode}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={DATA_COPY.downloadFirst}
+            onPress={() => void downloadFirst()}
             accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
-            accessibilityState={{ disabled: downloading || submitting || offlineMode, busy: downloading }}
-          >
-            {downloading ? (
-              <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-            ) : (
-              <>
-                <Ionicons name="download-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} style={styles.submitIcon} />
-                <Text style={styles.downloadText}>{DATA_COPY.downloadFirst}</Text>
-              </>
-            )}
-          </AppPressable>
+          />
 
           {crewsFailed ? (
             <View style={styles.retryRow}>
@@ -272,34 +260,22 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
           ) : null}
 
           {hasPassword && identitiesStatus !== 'loading' ? (
-          <>
-          <Text style={styles.inputLabel}>{ACCOUNT_COPY.deletePasswordLabel}</Text>
-          <TextField
-            style={styles.field}
-            value={password}
-            onChangeText={setPassword}
-            secure={!reveal}
-            autoCapitalize="none"
-            autoComplete="current-password"
-            textContentType="password"
-            editable={!submitting}
-            returnKeyType="done"
-            onSubmitEditing={confirmDelete}
-            accessibilityLabel={ACCOUNT_COPY.deletePasswordLabel}
-          />
-          <AppPressable
-            onPress={() => setReveal((r) => !r)}
-            activeOpacity={0.7}
-            hitSlop={8}
-            accessibilityRole="switch"
-            accessibilityLabel={ACCOUNT_COPY.showPasswords}
-            accessibilityState={{ checked: reveal }}
-            style={styles.reveal}
-          >
-            <Ionicons name={reveal ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.sm} color={t.colors.text.secondary} style={styles.submitIcon} />
-            <Text style={styles.revealText}>{reveal ? 'Hide' : 'Show'}</Text>
-          </AppPressable>
-          </>
+          <View>
+            <TextField
+              label={ACCOUNT_COPY.deletePasswordLabel}
+              placeholder=""
+              rowStyle={styles.field}
+              value={password}
+              onChangeText={setPassword}
+              reveal
+              autoCapitalize="none"
+              autoComplete="current-password"
+              textContentType="password"
+              editable={!submitting}
+              returnKeyType="done"
+              onSubmitEditing={confirmDelete}
+            />
+          </View>
           ) : null}
 
           {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
@@ -399,10 +375,6 @@ const useStyles = makeStyles((t) => ({
   owned: {
     gap: t.spacing[2],
   },
-  inputLabel: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
-  },
   // Drop TextField's bottom margin; the form's own spacing applies.
   field: {
     marginBottom: 0,
@@ -411,20 +383,6 @@ const useStyles = makeStyles((t) => ({
   error: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,
-  },
-  download: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-    minHeight: 44,
-    paddingHorizontal: t.spacing[4],
-  },
-  downloadText: {
-    ...typeStyle('body'),
-    color: t.colors.accent.aqua,
   },
   retryRow: {
     flexDirection: 'row',
@@ -444,21 +402,5 @@ const useStyles = makeStyles((t) => ({
   },
   actionDelete: {
     flex: 1,
-  },
-  reveal: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-end',
-    minHeight: 44,
-  },
-  revealText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  submitDisabled: {
-    opacity: 0.6,
-  },
-  submitIcon: {
-    marginRight: t.spacing[2],
   },
 }));

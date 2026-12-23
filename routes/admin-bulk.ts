@@ -9,8 +9,7 @@
 import type { AdminMountArgs } from '../lib/types/admin-ctx.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
-import { dropLivePosition } from '../lib/live-location-cache.js';
-import { evictCrewRoomSockets } from '../lib/presence.js';
+import { evictCrewRoomSockets, revokeCrewMember } from '../lib/presence.js';
 
 export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit'>): void {
   const {
@@ -27,43 +26,12 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
     validateParams,
     io,
     emitter,
-    redis,
     invalidateUserSessions,
     requireRecentAuth,
     getUserById,
   } = deps;
   const { adminWriteLimit } = ctx;
   const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
-
-  /**
-   * H1 (admin path): evict an admin-removed user's live socket(s) from the crew
-   * room server-side. Shares evictCrewRoomSockets (lib/presence.ts) with routes/crew-members.ts —
-   * Socket.IO only drops a socket from a room on disconnect, never on an
-   * application-level authz change, so without this an admin-removed member
-   * keeps receiving every sos:raised / crew:status-updated / location:peer-update
-   * broadcast (a cross-tenant privacy leak) and keeps a stamped sharingCrewId it
-   * could inject from. Best-effort: a failure must never fail the HTTP removal
-   * (the DB row is already gone); io may be absent in some test/CLI contexts.
-   */
-  async function evictUserFromCrewRoom(crewId: string, removedUserId: string) {
-    // A background (HTTP) sharer has no sharing socket, so evict the cached fix
-    // and tell peers to drop the marker once, whatever sockets the user holds.
-    void dropLivePosition(redis, crewId, removedUserId);
-    if (!io || typeof io.in !== 'function') return;
-    const room = `crew:${crewId}`;
-    try {
-      // Evict first: a missing or throwing emitter must not leave the member in the crew room (H1).
-      await evictCrewRoomSockets(io, crewId, removedUserId);
-      emitter.toRoom(room, 'location:peer-stopped', {
-        _v: 1,
-        crewId,
-        userId: removedUserId,
-        reason: 'kicked',
-      });
-    } catch (error: any) {
-      log.warn('admin crew room eviction failed', { error: error?.message, crewId, removedUserId });
-    }
-  }
 
   /**
    * H1 (whole-crew delete): evict EVERY member's live socket(s) from the crew
@@ -309,7 +277,7 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
         // H1: force the admin-removed member's still-connected socket(s) out of
         // the crew room so they stop receiving live SOS/status/location and
         // can't keep injecting. Mirrors the owner-kick path in crew-members.ts.
-        await evictUserFromCrewRoom(crewId, targetUserId);
+        await revokeCrewMember(deps, crewId, targetUserId, 'kicked');
 
         await writeAdminAudit(req, res, {
           action: AUDIT_ACTIONS.CREW_MEMBER_REMOVED,

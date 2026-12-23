@@ -9,7 +9,6 @@ import {
   decodeCursor,
   parsePageParams,
   paginateArray,
-  buildPaginatedResponse,
   takePage,
   encodeTimeIdCursor,
   decodeTimeIdCursor,
@@ -269,25 +268,6 @@ describe('pagination: paginateArray', () => {
     });
     assert.equal(result.items.length, 2);
     assert.equal(result.pagination.hasMore, true);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// buildPaginatedResponse
-// ---------------------------------------------------------------------------
-
-describe('pagination: buildPaginatedResponse', () => {
-  it('wraps data and pagination into an object', () => {
-    const data = [{ id: 1 }];
-    const pagination = { hasMore: false, nextCursor: null, pageSize: 50, total: 1 };
-
-    const result = buildPaginatedResponse(data, pagination);
-    assert.deepEqual(result, { data, pagination });
-  });
-
-  it('preserves empty data array', () => {
-    const result = buildPaginatedResponse([], { hasMore: false });
-    assert.deepEqual(result.data, []);
   });
 });
 

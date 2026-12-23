@@ -2,7 +2,7 @@
  * Comprehensive unit tests for lib/notifications.js using dependency injection.
  *
  * Target surface: `createNotificationService({ stores, config, log, _io, pushClient })`
- * returning `{ send, sendToOfflineUsers, sendSilentSync, markRead, retryQueue, isConfigured }`,
+ * returning `{ send, sendToOfflineUsers, sendSilentSync, retryQueue, isConfigured }`,
  * plus the standalone `isInDndWindow(prefs)` export.
  *
  * DI model: the factory now accepts a `pushClient` override. When provided, it is used
@@ -260,7 +260,7 @@ describe('isInDndWindow — DND window math', () => {
     const d = new _realDate();
     d.setHours(12, 30, 0, 0);
     freezeTime(d.toISOString());
-    assert.equal(isInDndWindow({ dndStart: '00:00', dndEnd: '23:59' }), true);
+    assert.equal(isInDndWindow({ dndStart: '00:00', dndEnd: '23:59' }, new Date(2026, 8, 5, 12, 0)), true);
   });
 
   it('short window: 14:00 - 14:05 includes 14:02', () => {
@@ -1011,36 +1011,15 @@ describe('sendSilentSync()', () => {
 });
 
 // ---------------------------------------------------------------------------
-// markRead
-// ---------------------------------------------------------------------------
-
-describe('markRead()', () => {
-  it('resets unread count for user+festival', async () => {
-    const stores = makeStores();
-    stores._state.counts.set('u1', [{ festivalId: 'f1', unreadUpdates: 5 }]);
-    const svc = buildService({ stores });
-    await svc.markRead('u1', 'f1');
-    assert.equal(stores._state.counts.get('u1')[0].unreadUpdates, 0);
-  });
-
-  it('no-ops when notificationCounts store absent', async () => {
-    const { notificationCounts: _omitted, ...stores } = makeStores();
-    const svc = buildService({ stores });
-    await svc.markRead('u1', 'f1'); // must not throw
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Service-level surface sanity
 // ---------------------------------------------------------------------------
 
 describe('createNotificationService — service surface', () => {
-  it('exposes { send, sendToOfflineUsers, sendSilentSync, markRead, retryQueue, isConfigured }', () => {
+  it('exposes { send, sendToOfflineUsers, sendSilentSync, retryQueue, isConfigured }', () => {
     const svc = buildService();
     assert.equal(typeof svc.send, 'function');
     assert.equal(typeof svc.sendToOfflineUsers, 'function');
     assert.equal(typeof svc.sendSilentSync, 'function');
-    assert.equal(typeof svc.markRead, 'function');
     assert.equal(typeof svc.retryQueue, 'object');
     assert.equal(typeof svc.isConfigured, 'boolean');
   });

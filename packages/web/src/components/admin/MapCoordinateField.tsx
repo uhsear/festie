@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { parseLatLng, LAT_LNG_ERROR } from '@festie/shared/utils';
 import Button from '../ui/Button';
+import { COMPACT_INPUT_CLASS } from './adminStyles';
 
 interface MapCoordinateFieldProps {
   label: string;
@@ -42,7 +43,7 @@ export default function MapCoordinateField({ label, onApply }: MapCoordinateFiel
           onKeyDown={(e) => {
             if (e.key === 'Enter') apply();
           }}
-          className="flex-1 min-w-0 min-h-11 px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className={`flex-1 min-w-0 ${COMPACT_INPUT_CLASS}`}
         />
         <Button size="sm" onClick={apply} aria-label={`${label}: use these coordinates`}>
           Use coordinates
