@@ -295,18 +295,29 @@ function PursueNudge({ crewId, userId, name }: { crewId: string; userId: string;
   useAnnounceIos(message);
   const disabled = status === 'sending' || status === 'sent';
   return (
-    <AppPressable
-      onPress={() => void send()}
-      disabled={disabled}
-      style={[styles.pursueTap, disabled ? styles.pursueTapDisabled : null]}
-      accessibilityRole="button"
-      accessibilityLabel={FIND_FRIEND_COPY.nudgeA11y(name)}
-      accessibilityState={{ disabled }}
-    >
-      <Text style={styles.pursueEnable} maxFontSizeMultiplier={1.4}>
-        {FIND_FRIEND_COPY.nudge}
+    <>
+      <AppPressable
+        onPress={() => void send()}
+        disabled={disabled}
+        style={[styles.pursueTap, disabled ? styles.pursueTapDisabled : null]}
+        accessibilityRole="button"
+        accessibilityLabel={FIND_FRIEND_COPY.nudgeA11y(name)}
+        accessibilityState={{ disabled }}
+      >
+        <Text style={styles.pursueEnable} maxFontSizeMultiplier={1.4}>
+          {FIND_FRIEND_COPY.nudge}
+        </Text>
+      </AppPressable>
+      {/* The result replaces the hint, so the bar does not cover more of the map after a tap. */}
+      <Text
+        style={[styles.pursueLabel, styles.pursueNote]}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        accessibilityLiveRegion="polite"
+        accessibilityRole={status === 'error' ? 'alert' : undefined}
+      >
+        {message ?? FIND_FRIEND_COPY.nudgeHint(name)}
       </Text>
-    </AppPressable>
+    </>
   );
 }
 
@@ -534,6 +545,12 @@ export default function OfflineMap({
   useEffect(() => {
     if (pursueId && pursueName) void AccessibilityInfo.announceForAccessibility(`Showing the way to ${pursueName}`);
   }, [pursueId, pursueName]);
+  // A cleared SOS ends its way: its bar is gone, and a target left behind would swallow the next Android Back.
+  useEffect(() => {
+    if (!pursue?.id.startsWith('sos:') || sosList.some((s) => `sos:${s.userId}` === pursue.id)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- drops the target once its SOS is cleared
+    setPursue(null);
+  }, [pursue, sosList]);
   // A peer target that stopped sharing: say so rather than dropping the bar in silence.
   const peerGoneName = pursue && !liveTarget && pursue.id.startsWith('peer:') ? pursue.label : null;
   // A stale peer keeps its bar, but the bar must not read as live while the marker says "as of 12m ago".
@@ -811,6 +828,7 @@ export default function OfflineMap({
     if (place && !findMapPin(place.kind, place.id, allPins)) setPlace(null);
   }, [place, allPins]);
   // Leaving the interactive map (authoring, placing) or switching festival drops the card and any Nearest.
+  // Only a festival switch ends the way too: its target can be a place of the old festival.
   // Coming back must not: a chip tap ends placement and leaves its answer in the same update.
   const festivalId = festival?.id;
   useEffect(() => {
@@ -822,8 +840,9 @@ export default function OfflineMap({
     setNearestNotice(null);
   }, [interactive]);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a festival change drops the card, pending Nearest and the chosen type
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a festival change drops the card, the way, pending Nearest and the chosen type
     setPlace(null);
+    setPursue(null);
     setChosenAmenity(null);
     setPendingNearest(null);
     setPendingRecenter(false);
@@ -2068,11 +2087,12 @@ export default function OfflineMap({
           ) : null}
 
           {/* One top slot at the top of the map. Priority: "none mapped" notice, pursue bar, place card,
-              Nearest notice, placement hint. */}
+              Nearest notice. The placement hint goes under whichever shows, because placement can start with
+              the bar open. */}
           <View key={cardSeq} style={styles.topSlot} pointerEvents="box-none" onLayout={revealPlace}>
             {liveTarget && !nearestNotice ? (
               // Pursue overlay: directional arrow + "Alex · 210 m NE · ~3 min".
-              <View style={[styles.pursueBar, pursueIsSos ? styles.pursueBarSos : null]}>
+              <View style={[styles.pursueBar, styles.pursueBarWrap, pursueIsSos ? styles.pursueBarSos : null]}>
                 {/* One accessible stop for name + distance, read on focus. It is not a live region: the
                     distance changes every fix and would be re-read each time. The target name is announced
                     once when the bar opens. Once the bar asks for location it holds a button, so it must
@@ -2129,9 +2149,6 @@ export default function OfflineMap({
                   )}
                 </View>
                 </View>
-                {pursuedPeer ? (
-                  <PursueNudge crewId={pursuedPeer.crewId} userId={pursuedPeer.userId} name={liveTarget.label} />
-                ) : null}
                 {/* Every target opens the on-device compass: a peer by id, any other by its coords. */}
                 <AppPressable
                   onPress={() =>
@@ -2152,12 +2169,15 @@ export default function OfflineMap({
                 <AppPressable
                   borderless
                   onPress={closePursue}
-                  style={styles.pursueClose}
+                  style={[styles.pursueClose, styles.pursueCloseCorner]}
                   accessibilityRole="button"
                   accessibilityLabel={MAP_COPY.stopShowingWay}
                 >
                   <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
                 </AppPressable>
+                {pursuedPeer ? (
+                  <PursueNudge crewId={pursuedPeer.crewId} userId={pursuedPeer.userId} name={liveTarget.label} />
+                ) : null}
               </View>
             ) : peerGoneName && !nearestNotice ? (
               <View style={styles.pursueBar} accessibilityLiveRegion="polite">
@@ -2265,7 +2285,8 @@ export default function OfflineMap({
                   />
                 ) : null}
               </View>
-            ) : onMapPress && authoringMode === 'off' && placing ? (
+            ) : null}
+            {onMapPress && authoringMode === 'off' && placing ? (
               <View style={styles.mapHint} pointerEvents="none">
                 <Ionicons name="locate-outline" size={iconSize.compact} color={t.colors.text.onAccent} />
                 <Text style={styles.mapHintText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -2346,6 +2367,7 @@ const useStyles = makeStyles((t) => ({
     top: t.spacing[3],
     left: t.spacing[4],
     right: t.spacing[4],
+    gap: t.spacing[2],
   },
   notice: {
     gap: t.spacing[2],
@@ -2374,6 +2396,12 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.elevated,
     ...elevation.high,
   },
+  // The buttons drop under the name when its column would get narrower than its basis. The close button is
+  // out of the row, so it stays beside the name at any width; the right padding keeps its corner free.
+  pursueBarWrap: {
+    flexWrap: 'wrap',
+    paddingRight: 44 + 2 * t.spacing[2],
+  },
   pursueBarSos: {
     borderColor: t.colors.accent.coral,
   },
@@ -2393,9 +2421,14 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.accent.aqua,
   },
+  pursueNote: {
+    width: '100%',
+  },
   pursueInfo: {
-    flex: 1,
-    minWidth: 0,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 160,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
@@ -2412,6 +2445,11 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pursueCloseCorner: {
+    position: 'absolute',
+    top: t.spacing[2],
+    right: t.spacing[2],
   },
   noticeClose: {
     width: 44,
