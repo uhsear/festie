@@ -3,6 +3,8 @@ import type { FestivalDay, FestivalSet, Stage } from '../types/domain';
 import type { WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapResponse } from '../types/wrap';
 import {
   applyCaughtMark,
+  archivedCountLine,
+  archivedMark,
   buildCaughtChecklist,
   catchableMeta,
   caughtFor,
@@ -188,6 +190,35 @@ describe('checklistCountLine', () => {
     expect(checklistCountLine({ saw: 3, skipped: 1, toMark: 2 })).toBe('3 seen · 1 missed · 2 to mark');
     expect(checklistCountLine({ saw: 0, skipped: 1, toMark: 0 })).toBe('1 missed');
     expect(checklistCountLine({ saw: 0, skipped: 0, toMark: 0 })).toBe('');
+  });
+});
+
+describe('archived festival rows', () => {
+  const checklist = (...planned: WrapPlannedSet[]) => buildCaughtChecklist(wr({ planned }), afterAll);
+  const markOf = (over: Partial<WrapPlannedSet>) => archivedMark(checklist(pl({ setId: 'a', ...over })).days[0]!.rows[0]!);
+
+  it('lets a missed mark win over a rating', () => {
+    expect(markOf({ caught: false, rating: 5 })).toBe('Missed it');
+    expect(markOf({ caught: false })).toBe('Missed it');
+  });
+  it('reads a rated set as seen, with its rating', () => {
+    expect(markOf({ caught: null, rating: 5 })).toBe('Saw it · Fire');
+    expect(markOf({ caught: true, rating: 4 })).toBe('Saw it · Good');
+  });
+  it('reads a seen set without a rating, and a set with neither', () => {
+    expect(markOf({ caught: true })).toBe('Saw it');
+    expect(markOf({})).toBe('Not marked');
+  });
+  it('counts rated sets as seen and leaves nothing to mark', () => {
+    const c = checklist(
+      pl({ setId: 'seen', caught: true }),
+      pl({ setId: 'rated', rating: 3 }),
+      pl({ setId: 'missed', caught: false, rating: 2 }),
+      pl({ setId: 'open' }),
+    );
+    expect(checklistCountLine(c.counts)).toBe('1 seen · 1 missed · 2 to mark');
+    expect(archivedCountLine(c)).toBe('2 seen · 1 missed');
+    expect(archivedCountLine(checklist(pl({ setId: 'open' })))).toBe('');
   });
 });
 
