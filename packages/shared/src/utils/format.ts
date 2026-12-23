@@ -227,6 +227,12 @@ export function pluralize(count: number, one: string, many = `${one}s`): string 
 }
 
 
+/** An ISO timestamp as month and day ("Feb 5") in the device zone and locale; '' for an invalid date. `shortDate` in timeReleases.ts is UTC and day-first. */
+export function localShortDate(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 /** Today's date as YYYY-MM-DD in the device's local time zone. `toISOString` gives the UTC date, which is already tomorrow on a US evening. */
 export function localIsoDate(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
