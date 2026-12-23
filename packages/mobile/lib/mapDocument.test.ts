@@ -562,6 +562,37 @@ describe('map document place taps and camera padding', () => {
     expect(day).not.toContain('.maplibregl-ctrl-icon { filter: invert(1); }');
   });
 
+  it('fades the map under the tab bar only when something covers it, below people, SOS and the credit', () => {
+    const fade = html.match(/\.festie-fade #map::after \{[^}]*\}/)![0];
+    expect(fade).toContain('z-index: 1; pointer-events: none;');
+    expect(fade).toContain('height: calc(var(--festie-bottom-inset, 0px) + 32px);');
+    const start = html.indexOf('window.__festieSetInset =');
+    const code = html.slice(start, html.indexOf('window.__festieSetZoomButtons', start));
+    const toggled: unknown[][] = [];
+    const doc = {
+      documentElement: { style: { setProperty: () => {} } },
+      body: { classList: { toggle: (...args: unknown[]) => toggled.push(args) } },
+    };
+    const win: Record<string, (...args: number[]) => void> = {};
+    new Function('window', 'document', `var INSET; ${code}`)(win, doc);
+    win.__festieSetInset!(83, 287, 80);
+    win.__festieSetInset!(0, 0, 0);
+    expect(toggled).toEqual([['festie-fade', true], ['festie-fade', false]]);
+  });
+
+  it.each([
+    ['stage', { 'raster-brightness-max': 0.7, 'raster-saturation': -0.25 }],
+    ['daylight', {}],
+  ] as const)('dims the site plan on the dark theme only, at the opacity the organizer chose (%s)', (theme, dimming) => {
+    const doc = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    const slice = (from: string, to: string) => doc.slice(doc.indexOf(from), doc.indexOf(to, doc.indexOf(from)));
+    const code = slice('var DAYLIGHT = ', 'function shade(') + slice('function renderSiteplan(', 'function init(mod)');
+    const layers: { paint: unknown }[] = [];
+    const map = { getSource: () => null, getLayer: () => null, addSource: () => {}, addLayer: (l: { paint: unknown }) => layers.push(l) };
+    new Function('map', `${code}; renderSiteplan(map, { url: 'u', coordinates: [], opacity: 0.9 });`)(map);
+    expect(layers.map((l) => l.paint)).toEqual([{ 'raster-opacity': 0.9, 'raster-fade-duration': 0, ...dimming }]);
+  });
+
   it('stops the crew map at zoom 19 and lets an armed organizer target go to 22', () => {
     expect(html).toContain('maxZoom: CREW_MAX_ZOOM,');
     const start = html.indexOf('var AUTHORING = ');

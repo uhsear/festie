@@ -337,6 +337,13 @@ export function buildMapHtml(
     .maplibregl-ctrl-group { display: none; }
     .festie-zoom-buttons .maplibregl-ctrl-group { display: block; }
     ${zoomChrome}
+    /* Keeps the tab bar's labels on the theme ground. It is drawn after the markers, so rank 1 covers the plan,
+       stages and amenities; the chosen place, people, SOS and the credit rank above it. */
+    .festie-fade #map::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none;
+      height: calc(var(--festie-bottom-inset, 0px) + 32px);
+      background: linear-gradient(transparent, ${withAlpha(ui.bg, 0.85)});
+    }
     /* The credit ends level with the bottom of SOS; the zoom buttons sit above it. */
     .maplibregl-ctrl-bottom-left { left: ${spacing[4]}px; bottom: calc(var(--festie-bottom-inset, 0px) + ${spacing[5]}px); }
     .maplibregl-ctrl-bottom-left .maplibregl-ctrl { margin: ${spacing[3]}px 0 0; }
@@ -771,8 +778,10 @@ export function buildMapHtml(
           if (map.getLayer(LAYER)) map.setPaintProperty(LAYER, 'raster-opacity', opacity);
         } else {
           map.addSource(SRC, { type: 'image', url: payload.url, coordinates: payload.coordinates });
-          var layer = { id: LAYER, type: 'raster', source: SRC,
-            paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } };
+          var paint = { 'raster-opacity': opacity, 'raster-fade-duration': 0 };
+          // A printed plan at full brightness drowns the markers on the dark map.
+          if (!DAYLIGHT) { paint['raster-brightness-max'] = 0.7; paint['raster-saturation'] = -0.25; }
+          var layer = { id: LAYER, type: 'raster', source: SRC, paint: paint };
           // Keep the site plan UNDER zones: insert before the zones fill if it's
           // already added; otherwise append (zones added later go on top anyway).
           if (map.getLayer('festie-zones-fill')) map.addLayer(layer, 'festie-zones-fill');
@@ -912,6 +921,7 @@ export function buildMapHtml(
         window.__festieSetInset = function (bottom, stackHeight, stackWidth) {
           INSET = { bottom: bottom, stackHeight: stackHeight, stackWidth: stackWidth };
           document.documentElement.style.setProperty('--festie-bottom-inset', bottom + 'px');
+          document.body.classList.toggle('festie-fade', bottom > 0);
         };
         window.__festieSetZoomButtons = function (on) {
           document.body.classList.toggle('festie-zoom-buttons', !!on);
