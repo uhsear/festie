@@ -34,7 +34,7 @@ export async function collectGdprData(
   },
   deps: RouteDeps,
 ) {
-  const { stores, getProfiles, log } = deps;
+  const { stores, log } = deps;
 
   // GDPR dump is an open-ended, section-by-section accumulator over loosely
   // typed store rows; its shape is the export contract, not a domain type.
@@ -80,11 +80,7 @@ export async function collectGdprData(
     exportData.user.sharing = null;
   }
 
-  // Get profiles for this user — use targeted query when available
-  const userProfiles = stores?.profiles?.getByUserId
-    ? await stores.profiles.getByUserId(userId)
-    : (getProfiles ? await getProfiles() : []).filter((p: { userId: string }) => p.userId === userId);
-
+  const userProfiles = await stores.profiles.getByUserId(userId);
   for (const profile of userProfiles) {
     exportData.profiles.push({
       id: profile.id,
@@ -100,66 +96,56 @@ export async function collectGdprData(
   }
 
   // Get device tokens
-  if (stores?.deviceTokens?.listByUser) {
-    const tokens = (await stores.deviceTokens.listByUser(userId)) || [];
-    exportData.deviceTokens = tokens.map((t: Record<string, unknown>) => ({
-      id: t.id,
-      platform: t.platform,
-      deviceName: t.deviceName,
-      createdAt: t.createdAt,
-      lastUsedAt: t.lastUsedAt,
-    }));
-  }
+  const tokens = (await stores.deviceTokens.listByUser(userId)) || [];
+  exportData.deviceTokens = tokens.map((t: Record<string, unknown>) => ({
+    id: t.id,
+    platform: t.platform,
+    deviceName: t.deviceName,
+    createdAt: t.createdAt,
+    lastUsedAt: t.lastUsedAt,
+  }));
 
   // Get crew memberships
-  if (stores?.crews?.listByUser) {
-    try {
-      const userCrews = await stores.crews.listByUser(userId);
-      exportData.crews = (userCrews || []).map((c: Record<string, unknown>) => ({
-        id: c.id,
-        name: c.name,
-        festivalId: c.festivalId,
-        role: c.role,
-        joinedAt: c.joinedAt,
-      }));
-    } catch (error) {
-      log.warn('gdpr-export:partial-failure', { section: 'crews', userId, error: (error as Error).message });
-      exportData.crews = [];
-    }
+  try {
+    const userCrews = await stores.crews.listByUser(userId);
+    exportData.crews = (userCrews || []).map((c: Record<string, unknown>) => ({
+      id: c.id,
+      name: c.name,
+      festivalId: c.festivalId,
+      role: c.role,
+      joinedAt: c.joinedAt,
+    }));
+  } catch (error) {
+    log.warn('gdpr-export:partial-failure', { section: 'crews', userId, error: (error as Error).message });
+    exportData.crews = [];
   }
 
   // Get active sessions (exclude token hashes)
-  if (stores?.sessions?.listUserSessions) {
-    try {
-      const sessions = await stores.sessions.listUserSessions(userId);
-      exportData.sessions = sessions.map(
-        (s: { createdAt: string | number; lastAccess: string | number; deviceLabel?: string | null }) => ({
-          createdAt: new Date(s.createdAt).toISOString(),
-          lastAccess: new Date(s.lastAccess).toISOString(),
-          deviceLabel: s.deviceLabel ?? null,
-        }),
-      );
-    } catch (error) {
-      log.warn('gdpr-export:partial-failure', { section: 'sessions', userId, error: (error as Error).message });
-      exportData.sessions = [];
-    }
+  try {
+    const sessions = await stores.sessions.listUserSessions(userId);
+    exportData.sessions = sessions.map(
+      (s: { createdAt: string | number; lastAccess: string | number; deviceLabel?: string | null }) => ({
+        createdAt: new Date(s.createdAt).toISOString(),
+        lastAccess: new Date(s.lastAccess).toISOString(),
+        deviceLabel: s.deviceLabel ?? null,
+      }),
+    );
+  } catch (error) {
+    log.warn('gdpr-export:partial-failure', { section: 'sessions', userId, error: (error as Error).message });
+    exportData.sessions = [];
   }
 
   // Get notification preferences (GDPR: include all personal data)
-  if (stores?.notificationPrefs?.get) {
-    exportData.notificationPreferences = await stores.notificationPrefs.get(userId);
-  }
+  exportData.notificationPreferences = await stores.notificationPrefs.get(userId);
 
   // Get topic subscriptions per festival (parallel instead of sequential)
-  if (stores?.topicSubscriptions?.getForUser) {
-    const results = await Promise.all(
-      userProfiles.map(async (profile: { festivalId: string }) => {
-        const subs = await stores.topicSubscriptions.getForUser(userId, profile.festivalId);
-        return subs && Object.keys(subs).length > 0 ? { festivalId: profile.festivalId, subscriptions: subs } : null;
-      }),
-    );
-    exportData.topicSubscriptions = results.filter(Boolean);
-  }
+  const results = await Promise.all(
+    userProfiles.map(async (profile: { festivalId: string }) => {
+      const subs = await stores.topicSubscriptions.getForUser(userId, profile.festivalId);
+      return subs && Object.keys(subs).length > 0 ? { festivalId: profile.festivalId, subscriptions: subs } : null;
+    }),
+  );
+  exportData.topicSubscriptions = results.filter(Boolean);
 
   // Linked Google, Apple and Discord accounts. Never the encrypted Apple token.
   try {
@@ -179,41 +165,37 @@ export async function collectGdprData(
 
   // Members this user blocked and reports this user sent. Reports about the user are never exported,
   // so the export cannot reveal who reported them.
-  if (stores?.moderation?.listBlocks) {
-    try {
-      exportData.blocks = await stores.moderation.listBlocks(userId, 1000);
-    } catch (error) {
-      log.warn('gdpr-export:partial-failure', { section: 'blocks', userId, error: (error as Error).message });
-      exportData.blocks = [];
-    }
-    try {
-      exportData.reportsSent = await stores.moderation.listReportsSent(userId);
-    } catch (error) {
-      log.warn('gdpr-export:partial-failure', { section: 'reportsSent', userId, error: (error as Error).message });
-      exportData.reportsSent = [];
-    }
+  try {
+    exportData.blocks = await stores.moderation.listBlocks(userId, 1000);
+  } catch (error) {
+    log.warn('gdpr-export:partial-failure', { section: 'blocks', userId, error: (error as Error).message });
+    exportData.blocks = [];
+  }
+  try {
+    exportData.reportsSent = await stores.moderation.listReportsSent(userId);
+  } catch (error) {
+    log.warn('gdpr-export:partial-failure', { section: 'reportsSent', userId, error: (error as Error).message });
+    exportData.reportsSent = [];
   }
 
   // Get crew status snapshots the user has authored (M5 offline-sync snapshots),
   // with the stored status location: it persists and crewmates can see it.
-  if (stores?.crewStatus?.listByUser) {
-    try {
-      const statuses = await stores.crewStatus.listByUser(userId);
-      exportData.crewStatuses = (statuses || []).map((s: Record<string, unknown>) => ({
-        crewId: s.crew_id,
-        status: s.status ?? null,
-        targetMeetingPointId: s.target_meeting_point_id ?? null,
-        etaMinutes: s.eta_minutes ?? null,
-        note: s.note ?? null,
-        latitude: s.latitude ?? null,
-        longitude: s.longitude ?? null,
-        locationCapturedAt: isoOrNull(s.location_captured_at),
-        updatedAt: s.updated_at ? new Date(s.updated_at as string).toISOString() : null,
-      }));
-    } catch (error) {
-      log.warn('gdpr-export:partial-failure', { section: 'crewStatuses', userId, error: (error as Error).message });
-      exportData.crewStatuses = [];
-    }
+  try {
+    const statuses = await stores.crewStatus.listByUser(userId);
+    exportData.crewStatuses = (statuses || []).map((s: Record<string, unknown>) => ({
+      crewId: s.crew_id,
+      status: s.status ?? null,
+      targetMeetingPointId: s.target_meeting_point_id ?? null,
+      etaMinutes: s.eta_minutes ?? null,
+      note: s.note ?? null,
+      latitude: s.latitude ?? null,
+      longitude: s.longitude ?? null,
+      locationCapturedAt: isoOrNull(s.location_captured_at),
+      updatedAt: s.updated_at ? new Date(s.updated_at as string).toISOString() : null,
+    }));
+  } catch (error) {
+    log.warn('gdpr-export:partial-failure', { section: 'crewStatuses', userId, error: (error as Error).message });
+    exportData.crewStatuses = [];
   }
 
   Object.assign(exportData, await collectAuthoredRecords(stores.pool, userId, log));

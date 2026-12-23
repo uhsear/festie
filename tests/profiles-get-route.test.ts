@@ -39,8 +39,6 @@ function buildApp(stores: any, extra: Record<string, unknown> = {}) {
     setNoStore: () => {},
     getFestivalById: async (id: string) => (id === 'f1' ? { id } : null),
     getUserFestivalProfile: async () => own,
-    getProfiles: async () => [own, mate, stranger],
-    getUserMap: async () => users,
     serializeProfileForViewer,
     sendSuccess,
     sendError,
@@ -111,14 +109,19 @@ describe('GET /profiles/:festivalId response body', () => {
     );
   });
 
-  test('without picks-only reads, counts come from the full list and skip the viewer', async () => {
+  test('reads the list for the viewer and crew mates only, and counts that skip the viewer', async () => {
+    const listPicksByFestival = mock.fn(async (_festivalId: string, _userIds: string[]) => [own, mate, stranger]);
+    const pickCountsByFestival = mock.fn(async (_festivalId: string, _excludeUserId: string) => ({ s1: 2, s3: 1 }));
     const stores = {
-      profiles: { getByFestival: mock.fn(async () => [own, mate, stranger]) },
+      profiles: { listPicksByFestival, pickCountsByFestival },
       users: { getByIds: mock.fn(async () => users) },
       crews: crewStores(),
     };
     const res = await request(buildApp(stores)).get('/profiles/f1');
     assert.equal(res.status, 200);
+    assert.deepEqual(listPicksByFestival.mock.calls[0]!.arguments, ['f1', ['u-own', 'u-mate']]);
+    assert.deepEqual(pickCountsByFestival.mock.calls[0]!.arguments, ['f1', 'u-own']);
+    // A stranger the store returned by mistake still stays out of the response.
     assert.deepEqual(res.body.data.map((p: any) => p.id), ['p-own', 'p-mate']);
     assert.deepEqual(res.body.meta.pickCounts, { s1: 2, s3: 1 });
   });

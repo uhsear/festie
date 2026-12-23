@@ -85,6 +85,10 @@ function stubExportApp(
       pool: { query: async (sql: string) => ({ rows: answer(sql) }) },
       shareLinks: { getStatus: async () => ({ publicSchedule: true, linksResetAt: '2026-06-01T00:00:00.000Z' }) },
       identities: { listByUser: async () => [] },
+      deviceTokens: { listByUser: async () => [] },
+      crews: { listByUser: async () => [] },
+      notificationPrefs: { get: async () => ({}) },
+      moderation: { listBlocks: async () => [], listReportsSent: async () => [] },
       sessions: {
         listUserSessions: async () => [
           { token: 'secret-session-token', createdAt: 1, lastAccess: 2, deviceLabel: 'Pixel 9' },

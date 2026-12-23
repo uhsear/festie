@@ -93,7 +93,6 @@ function makeMockDeps(overrides: any = {}) {
       updatedAt: '2026-01-01T00:00:00.000Z',
     })),
     getUsers: mock.fn(async () => []),
-    getProfiles: mock.fn(async () => []),
     disconnectUserSockets: mock.fn(),
     disconnectSessionTokens: mock.fn(),
     fetchRevocationSockets: mock.fn(async () => []),
@@ -137,14 +136,15 @@ function makeMockDeps(overrides: any = {}) {
         reactivate: mock.fn(async () => {}),
       },
       profiles: {
+        getByUserId: mock.fn(async () => []),
         update: mock.fn(async () => {}),
-        deleteByUserId: mock.fn(async () => {}),
+        deleteByUserId: mock.fn(async () => []),
         restoreByUserId: mock.fn(async () => 0),
         claimOrphanProfiles: mock.fn(async () => {}),
       },
       pool: { query: mock.fn(async () => ({ rows: [] })) },
       roles: { getUserRoles: mock.fn(async () => []) },
-      organizations: { listForUser: mock.fn(async () => []) },
+      organizations: { listForUser: mock.fn(async () => []), lastOwnerOrganizationNames: mock.fn(async () => []) },
       emailTokens: {
         getPendingEmailChange: mock.fn(async () => null),
         checkEmailExists: mock.fn(async () => false),
@@ -166,10 +166,10 @@ function makeMockDeps(overrides: any = {}) {
         hardDelete: mock.fn(async () => {}),
       },
       auditLog: null,
-      deviceTokens: null,
-      crews: null,
-      notificationPrefs: null,
-      topicSubscriptions: null,
+      deviceTokens: { listByUser: mock.fn(async () => []), deleteByUser: mock.fn(async () => {}) },
+      crews: { listByUser: mock.fn(async () => []), handOverOwnedCrews: mock.fn(async () => []) },
+      notificationPrefs: { get: mock.fn(async () => ({})) },
+      topicSubscriptions: { getForUser: mock.fn(async () => ({})) },
     },
     invalidateUserCache: mock.fn(),
     invalidateFestivalCache: mock.fn(),
@@ -637,12 +637,12 @@ describe('routes/auth.js — createAuthRoutes', () => {
   // ── GET /me ───────────────────────────────────────────────────────
   describe('GET /me', () => {
     test('returns current user info', async () => {
-      const deps = makeMockDeps({
-        getProfiles: mock.fn(async () => [
-          { userId: 'user-1', festivalId: 'f-1', id: 'p-1' },
-          { userId: 'user-2', festivalId: 'f-2', id: 'p-2' },
-        ]),
-      });
+      const profiles = [
+        { userId: 'user-1', festivalId: 'f-1', id: 'p-1' },
+        { userId: 'user-2', festivalId: 'f-2', id: 'p-2' },
+      ];
+      const deps = makeMockDeps();
+      deps.stores.profiles.getByUserId = mock.fn(async (userId: string) => profiles.filter((p) => p.userId === userId));
       deps.stores.roles = { getUserRoles: mock.fn(async () => ['user']) };
       const router = createAuthRoutes(deps);
       const app = createApp(router);
@@ -1261,7 +1261,7 @@ describe('routes/account.js — createAccountRoutes', () => {
   describe('DELETE / (soft-delete account)', () => {
     test('soft-deletes account with correct password', async () => {
       const updateUser = mock.fn(async () => {});
-      const deleteProfiles = mock.fn(async () => {});
+      const deleteProfiles = mock.fn(async () => []);
       const deps = makeMockDeps({
         getUserById: mock.fn(async () => ({
           id: 'user-1',
@@ -1280,6 +1280,10 @@ describe('routes/account.js — createAccountRoutes', () => {
           pool: { query: mock.fn(async () => ({ rows: [] })) },
           roles: { getUserRoles: mock.fn(async () => []) },
           sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
+          organizations: { lastOwnerOrganizationNames: mock.fn(async () => []) },
+          crews: { handOverOwnedCrews: mock.fn(async () => []) },
+          refreshTokens: { revokeAll: mock.fn(async () => {}) },
+          deviceTokens: { deleteByUser: mock.fn(async () => {}) },
         },
       });
       const router = createAccountRoutes(deps);
@@ -1372,20 +1376,20 @@ describe('routes/account.js — createAccountRoutes', () => {
           createdAt: '2026-01-01',
           updatedAt: '2026-01-01',
         })),
-        getProfiles: mock.fn(async () => [
-          {
-            userId: 'user-1',
-            festivalId: 'f-1',
-            id: 'p-1',
-            name: 'Me',
-            picks: {},
-            notes: {},
-            reminders: {},
-            createdAt: '2026-01-01',
-            updatedAt: '2026-01-01',
-          },
-        ]),
       });
+      deps.stores.profiles.getByUserId = mock.fn(async () => [
+        {
+          userId: 'user-1',
+          festivalId: 'f-1',
+          id: 'p-1',
+          name: 'Me',
+          picks: {},
+          notes: {},
+          reminders: {},
+          createdAt: '2026-01-01',
+          updatedAt: '2026-01-01',
+        },
+      ]);
       const router = createAccountRoutes(deps);
       const app = createApp(router);
 
@@ -1498,10 +1502,9 @@ describe('routes/account.js — createAccountRoutes', () => {
           createdAt: '2026-01-01',
           updatedAt: '2026-01-01',
         })),
-        getProfiles: mock.fn(async () => []),
         stores: {
           users: { create: mock.fn(async (d) => d) },
-          profiles: { update: mock.fn(async () => {}) },
+          profiles: { getByUserId: mock.fn(async () => []) },
           pool: { query: mock.fn(async () => ({ rows: [] })) },
           roles: { getUserRoles: mock.fn(async () => []) },
           sessions: {
@@ -1521,7 +1524,6 @@ describe('routes/account.js — createAccountRoutes', () => {
           notificationPrefs: {
             get: mock.fn(async () => ({ push: true })),
           },
-          topicSubscriptions: null,
         },
       });
       const router = createAccountRoutes(deps);

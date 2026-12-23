@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { paginateArray } from '../lib/pagination.js';
 import { ensureFestivalProfile } from '../lib/festival-profile.js';
 import { coverLineup } from '../lib/lineup.js';
 import { REMINDER_MINUTE_VALUES } from '../lib/constants.js';
@@ -50,7 +49,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
   const {
     express, log,
     userAuth, adminAuth, setNoStore,
-    sanitizeIdentifier, getFestivalById, getProfiles, getUserMap, getUserById,
+    sanitizeIdentifier, getFestivalById, getUserById,
     normalizePickPayload, normalizeNotePayload, normalizeReminderPayload,
     serializeProfileForViewer, serializeOwnProfile,
     _buildAvatarUrl,
@@ -97,53 +96,25 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       // listPicksByFestival leaves out notes and reminders, so the viewer's own row
       // comes from ownProfile. A row missing from the list (a delete race) stays missing.
       const paginated = Boolean(req.query.cursor || req.query.limit);
-      // The paged read slices in SQL, so a large festival costs one page of rows, not all of them.
-      const paged = paginated && Boolean(stores.profiles.listPicksPageByFestival);
-      // Tests with partial stores rely on these runtime presence checks.
-      const hasPicksList = Boolean(stores.profiles.listPicksByFestival);
-      const countsFromStore = paged || (hasPicksList && Boolean(stores.profiles.pickCountsByFestival));
-      // The counts query does not depend on the list, so both run together.
-      const [listed, storeCounts] = await Promise.all([
-        paged
-          ? stores.profiles.listPicksPageByFestival(festivalId, { ...req.validatedQuery, userIds: [...visibleUserIds] })
-          : hasPicksList
-            ? stores.profiles.listPicksByFestival(festivalId, [...visibleUserIds])
-            : stores.profiles.getByFestival
-              ? stores.profiles.getByFestival(festivalId)
-              : getProfiles().then((all: any[]) => all.filter((profile: any) => profile.festivalId === festivalId)),
-        countsFromStore ? stores.profiles.pickCountsByFestival(festivalId, req.user.userId) : null,
+      const visibleIds = [...visibleUserIds];
+      // The counts query does not depend on the list, so both run together. It covers every other attendee.
+      const [listed, pickCounts] = await Promise.all([
+        // The paged read slices in SQL, so a large festival costs one page of rows, not all of them.
+        paginated
+          ? stores.profiles.listPicksPageByFestival(festivalId, { ...req.validatedQuery, userIds: visibleIds })
+          : stores.profiles.listPicksByFestival(festivalId, visibleIds),
+        stores.profiles.pickCountsByFestival(festivalId, req.user.userId),
       ]);
-      const page = paged ? listed : null;
-      const swapOwn = (profile: any) => (profile.id === ownProfile.id ? ownProfile : profile);
-      const rawProfiles = page
-        ? page.profiles.map(swapOwn)
-        : hasPicksList
-          ? listed.map(swapOwn)
-          : listed;
-      // Counts cover every other attendee, so take them before the list narrows to the visible users.
-      const pickCounts: Record<string, number> = storeCounts ?? {};
-      if (!countsFromStore) {
-        for (const profile of rawProfiles) {
-          if (profile.userId === req.user.userId) continue;
-          for (const setId of Object.keys(profile.picks || {})) pickCounts[setId] = (pickCounts[setId] || 0) + 1;
-        }
-      }
-      const visibleProfiles = rawProfiles.filter((p: any) => visibleUserIds.has(p.userId));
+      const page = Array.isArray(listed) ? null : listed;
+      const visibleProfiles = (Array.isArray(listed) ? listed : listed.profiles)
+        .map((profile: any) => (profile.id === ownProfile.id ? ownProfile : profile))
+        .filter((p: any) => visibleUserIds.has(p.userId));
       const userIds = [...new Set(visibleProfiles.map((p: any) => p.userId).filter(Boolean))];
-      const usersById = stores.users.getByIds
-        ? await stores.users.getByIds(userIds)
-        : await getUserMap();
+      const usersById = await stores.users.getByIds(userIds);
       const profiles = visibleProfiles.map((profile: any) =>
         serializeProfileForViewer(profile, req.user.userId, usersById.get(profile.userId)),
       );
-      // Support paginated response when params present
-      if (page) return sendSuccess(res, profiles, { pagination: page.pagination, pickCounts });
-      if (paginated) {
-        const { limit, cursor } = req.validatedQuery;
-        const { items, pagination } = paginateArray(profiles, { limit, cursor });
-        return sendSuccess(res, items, { pagination, pickCounts });
-      }
-      return sendSuccess(res, profiles, { pickCounts });
+      return sendSuccess(res, profiles, page ? { pagination: page.pagination, pickCounts } : { pickCounts });
     } catch (error: any) {
       log.error('profile load failed', { error: error.message, festivalId: req.validatedParams?.festivalId });
       return sendError(res, 500, 'Failed to load profiles', ErrorCodes.INTERNAL_ERROR);
@@ -254,10 +225,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       const ifMatch = req.headers['if-match'];
 
       // Fetch profile and festival data
-      // Use direct lookup instead of full scan
-      const currentProfile = stores.profiles.getById
-        ? await stores.profiles.getById(profileId)
-        : (await getProfiles()).find((p: any) => p.id === profileId);
+      const currentProfile = await stores.profiles.getById(profileId);
       if (!currentProfile) return sendError(res, 404, 'Profile not found', ErrorCodes.NOT_FOUND);
       if (currentProfile.userId !== req.user.userId) {
         return sendError(res, 403, 'Not your profile', ErrorCodes.FORBIDDEN);

@@ -491,6 +491,7 @@ function exportApp({ redis, notificationPrefsGet }: { redis: unknown; notificati
     stores: {
       profiles: { getByUserId: async () => [] },
       pool: { query: async () => ({ rows: [] }) },
+      deviceTokens: { listByUser: async () => [] },
       notificationPrefs: { get: notificationPrefsGet ?? (async () => ({})) },
     },
   };

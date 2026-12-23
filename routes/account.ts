@@ -619,7 +619,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
         if (await refuseUnconfirmed(req, res, currentUser.passwordHash, password, 403)) return undefined;
 
         // An organization needs an owner, and only Festie can add one. Deleting the last owner would orphan it.
-        const lastOwnerOf = (await stores.organizations?.lastOwnerOrganizationNames(req.user.userId)) ?? [];
+        const lastOwnerOf = await stores.organizations.lastOwnerOrganizationNames(req.user.userId);
         if (lastOwnerOf.length > 0) {
           return sendError(
             res,
@@ -639,18 +639,14 @@ export default function createAccountRoutes(deps: RouteDeps) {
         // Also collected across attempts: a retry does not get back rows the first attempt deleted.
         const removedProfiles: Array<{ id: string; festivalId: string }> = [];
         const performSoftDelete = async () => {
-          if (stores.crews) {
-            handedOver.push(...(await stores.crews.handOverOwnedCrews(req.user.userId, crewHandover ?? [])));
-          }
+          handedOver.push(...(await stores.crews.handOverOwnedCrews(req.user.userId, crewHandover ?? [])));
           await stores.users.update(req.user.userId, { deletedAt: new Date().toISOString() });
           invalidateUserCache();
           await invalidateUserSessions(req.user.userId);
-          if (stores.refreshTokens) await stores.refreshTokens.revokeAll(req.user.userId);
-          if (stores.deviceTokens) await stores.deviceTokens.deleteByUser(req.user.userId);
-          if (stores.profiles) {
-            const removed = await stores.profiles.deleteByUserId(req.user.userId, { reason: 'account-deleted', keepPicks: true });
-            removedProfiles.push(...((removed ?? []) as typeof removedProfiles));
-          }
+          await stores.refreshTokens.revokeAll(req.user.userId);
+          await stores.deviceTokens.deleteByUser(req.user.userId);
+          const removed = await stores.profiles.deleteByUserId(req.user.userId, { reason: 'account-deleted', keepPicks: true });
+          removedProfiles.push(...(removed as typeof removedProfiles));
           await disconnectUserSockets(req.user.userId, io);
         };
         try {
