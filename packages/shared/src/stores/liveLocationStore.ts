@@ -31,6 +31,7 @@ import { create, StateCreator } from 'zustand';
 import type { PeerLocation, SosEntry, SosViewer } from '../types';
 import { LIVE_LOCATION } from '../constants/config';
 import { api } from '../services/api';
+import { isApiClientError } from '../services/errors';
 
 export type LiveShareEndReason = 'expired' | 'background' | 'low-power' | 'error' | 'denied' | 'rejected' | 'disabled' | 'user';
 
@@ -130,8 +131,9 @@ interface LiveLocationActions {
   /**
    * Read the crew's active SOS list over HTTP, so a member who opens the app
    * after an SOS was raised still sees it. Never throws; keeps state on error.
+   * A 503 (the server cannot read its list for a moment) is asked once more later.
    */
-  loadActiveSos: (crewId: string) => Promise<void>;
+  loadActiveSos: (crewId: string, isRetry?: boolean) => Promise<void>;
   /** Full reset (e.g. on logout). */
   reset: () => void;
 }
@@ -165,6 +167,16 @@ function deriveSos(
     (a, b) => new Date(b.raisedAt).getTime() - new Date(a.raisedAt).getTime(),
   );
   return { sosByUser, activeSosList, sos: activeSosList[0] ?? null };
+}
+
+/** Longer than the server's 5 s wait between tries to reconnect to its cache. */
+const SOS_RETRY_MS = 6_000;
+let sosRetryTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Several screens load the list at once; they share one retry. */
+function scheduleSosRetry(retry: () => void) {
+  clearTimeout(sosRetryTimer);
+  sosRetryTimer = setTimeout(retry, SOS_RETRY_MS);
 }
 
 const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
@@ -282,7 +294,8 @@ const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
     });
   },
 
-  loadActiveSos: async (crewId) => {
+  loadActiveSos: async (crewId, isRetry = false) => {
+    clearTimeout(sosRetryTimer);
     const startedAt = Date.now();
     try {
       const res = await api.get<{ sos: SosEntry[] }>(`/crews/${crewId}/sos`);
@@ -298,6 +311,10 @@ const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
       set(deriveSos(next));
     } catch (err) {
       console.warn('[liveLocationStore] loadActiveSos failed; keeping current SOS state', err);
+      if (isRetry || !isApiClientError(err) || err.status !== 503) return;
+      scheduleSosRetry(() => {
+        if (get().crewId === crewId) void get().loadActiveSos(crewId, true);
+      });
     }
   },
 
