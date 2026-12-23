@@ -45,10 +45,12 @@ describe('t43 mobile wiring', () => {
     }
   });
 
-  it('MemberDayChips names the group from the shared helper', () => {
+  it('MemberDayChips labels the line from the shared helper, without the name the row already reads', () => {
     const src = read('components/MemberDayChips.tsx');
     expect(src).toContain('memberDayChips(');
-    expect(src).toContain('accessibilityLabel={`${name}: ${a11y}`}');
+    expect(src).toContain("accessibilityLabel={`${role ? `${role}: ` : ''}${a11y}`}");
+    expect(src).not.toContain('${name}');
+    expect(src).not.toContain('name: string');
     expect(src).toContain('memberDaysLine(');
     expect(src).not.toContain('accent.aqua');
   });

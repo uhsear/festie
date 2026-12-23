@@ -53,6 +53,7 @@ describe('artist names open the shared artist sheet', () => {
     'components/AccountHistorySection.tsx',
     'app/crew-compare.tsx',
     'app/crew-plan.tsx',
+    'components/crew/CrewTopPicksCard.tsx',
     'app/friend-picks.tsx',
     'app/caught.tsx',
     'app/rate.tsx',
@@ -100,6 +101,7 @@ describe('artist names open the shared artist sheet', () => {
     'components/NowSurface.tsx',
     'app/crew-compare.tsx',
     'app/crew-plan.tsx',
+    'components/crew/CrewTopPicksCard.tsx',
   ])('%s gives a screen reader an Open artist action on the row that holds the name', (file) => {
     expect(read(file)).toContain('artistOpenActions(');
   });

@@ -704,20 +704,23 @@ function CrewScreen() {
   const packingDone = packingItems.length > 0 && packingLeft === 0;
   const rideCount = rideOffers.length;
 
-  const actionError = error && error !== loadError ? error : null;
+  // The crew tools are read-only on an archived festival, and leave, delete and reform report in an Alert,
+  // so any other store error there comes from a background read. Offline those reads fail by design.
+  const crewArchived = readOnly && !!crewFestival;
+  const actionError = error && error !== loadError && !crewArchived ? error : null;
   const hasTotem = !!(crew.totem_emoji || crew.totem_name);
   const showMetaRow = hasTotem || lowPowerMode;
 
   // Quiet stale row, or the freshness chip while it has something to say. Each tab renders it as the
   // first item of its scroll body, so the sub tabs do not move when a refresh lands.
   const staleNote =
-    (error && error === loadError) || (stale && !error) || sectionLoadError ? (
+    (error && error === loadError) || (stale && !actionError) || sectionLoadError ? (
       <StaleRow
         show
         style={styles.staleRow}
         // retry() only reloads the crew; it cannot redo a failed mutation.
         onRetry={() => {
-          if ((error && error === loadError) || (stale && !error)) retry();
+          if ((error && error === loadError) || (stale && !actionError)) retry();
           if (sectionLoadError) reloadCrewSections();
         }}
       />

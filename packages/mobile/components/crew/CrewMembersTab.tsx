@@ -213,7 +213,12 @@ export default function CrewMembersTab({
           <View style={[styles.memberRow, largeText && styles.memberRowWrap]}>
             <Avatar name={displayName} image={memberAvatarUrl(item, FESTIE_ORIGIN)} size="md" decorative />
             <View style={styles.memberInfo}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[1] }}>
+              {/* One stop for a screen reader. "(you)" stays outside the name, so a cut-off name never hides it. */}
+              <View
+                accessible={isSelf}
+                accessibilityLabel={isSelf ? `${displayName} (you)` : undefined}
+                style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[1] }}
+              >
                 <Text style={[styles.memberName, { flexShrink: 1 }]} numberOfLines={2}>
                   {displayName}
                 </Text>
@@ -222,7 +227,6 @@ export default function CrewMembersTab({
               {blockedUserIds.includes(item.userId) ? <Text style={styles.memberRole}>{MODERATION_COPY.blockedBadge}</Text> : null}
               <MemberDayChips
                 userId={item.userId}
-                name={rowIsOwner ? `${displayName}, owner` : displayName}
                 role={rowIsOwner ? 'Owner' : undefined}
                 days={crewFestival ? festivalDays : []}
               />

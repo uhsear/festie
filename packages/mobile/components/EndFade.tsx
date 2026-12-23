@@ -40,6 +40,7 @@ export function useScrollMore() {
 /**
  * Edge fade into the screen background: tells the user the row scrolls instead of clipping hard.
  * `chevron` adds a decorative arrow in the fade, so the hint does not rely on the fade alone.
+ * side="bottom" fades the end of a vertical page: mount it at the top of the row that stands under the page.
  */
 export default function EndFade({
   visible,
@@ -49,23 +50,24 @@ export default function EndFade({
 }: {
   visible: boolean;
   bottom?: number;
-  side?: 'left' | 'right';
+  side?: 'left' | 'right' | 'bottom';
   chevron?: boolean;
 }) {
   const t = useTokens();
   if (!visible) return null;
   const right = side === 'right';
-  const id = right ? 'endFade' : 'startFade';
+  const down = side === 'bottom';
+  const id = `${side}Fade`;
   return (
     <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.fade, right ? styles.right : styles.left, { width: t.spacing[8], bottom }]}
+      style={down ? [styles.bottom, { height: t.spacing[6] }] : [styles.fade, right ? styles.right : styles.left, { width: t.spacing[8], bottom }]}
     >
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient id={id} x1={right ? '0' : '1'} y1="0" x2={right ? '1' : '0'} y2="0">
+          <LinearGradient id={id} x1={side === 'left' ? '1' : '0'} y1="0" x2={right ? '1' : '0'} y2={down ? '1' : '0'}>
             <Stop offset="0" stopColor={t.colors.bg.primary} stopOpacity={0} />
             <Stop offset="1" stopColor={t.colors.bg.primary} stopOpacity={1} />
           </LinearGradient>
@@ -97,4 +99,5 @@ const styles = StyleSheet.create({
   fade: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center' },
   right: { right: 0, alignItems: 'flex-end' },
   left: { left: 0, alignItems: 'flex-start' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: '100%' },
 });

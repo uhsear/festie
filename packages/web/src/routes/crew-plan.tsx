@@ -14,15 +14,14 @@ import {
   noFestivalCrewCopy,
   crewPickAddedMessage,
   crewPlanTitle,
-  crewPickCountLabel,
-  CREW_TOP_PICKS_TITLE,
   resolveFestivalTimeZone,
   whereaboutLine,
 } from '@festie/shared/utils';
 import { useNow } from '../hooks/useSetStatus';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
-import type { FestivalSet, Priority } from '@festie/shared/types';
+import type { Priority } from '@festie/shared/types';
 import CrewFacesRow from '../components/crew/CrewFacesRow';
+import CrewTopPicksCard, { CARD_HEADER, CARD_ICON, CARD_TITLE, CrewMixList, openSetInPlace, PILL_LINK } from '../components/crew/CrewTopPicksCard';
 import FreshnessChip from '../components/features/FreshnessChip';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
@@ -30,8 +29,7 @@ import PriorityIcon from '../components/ui/PriorityIcon';
 import CrewPlanSkeleton from '../components/ui/skeletons/CrewPlanSkeleton';
 import { Card } from '../components/ui/Card';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { Check, MapPin, Home, CalendarClock, Users, ArrowLeft, Star, Sparkles, Vote, Navigation } from 'lucide-react';
-import ArtistName from '../components/features/ArtistName';
+import { Check, MapPin, Home, CalendarClock, Users, ArrowLeft, Sparkles, Vote, Navigation } from 'lucide-react';
 
 // The plan renders from the persisted cache first (useCrewHub reads the stores),
 // then refreshes statuses, meeting points and polls. It shows the user's crew of the
@@ -43,25 +41,6 @@ const PRIORITY_BADGE: Record<Priority, string> = {
   'want-to-see': 'bg-priority-want/15 text-priority-want',
   maybe: 'bg-priority-maybe/15 text-priority-maybe',
 };
-
-// Same outlined pill as the secondary Button, so a link and a button on this page read alike.
-const PILL_LINK =
-  'inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-accent-aqua/70 text-[length:var(--font-size-14)] font-semibold text-accent-aqua hover:border-accent-aqua hover:text-text-primary transition-colors duration-(--duration-med) ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
-// One title style for every card: no rule under it, one icon tint.
-const CARD_HEADER = 'border-b-0 pb-0 mb-2';
-// Sized here because without preflight an unsized h2 renders at the browser's 24px, as big as the page title.
-const CARD_TITLE = 'type-title text-text-primary';
-const CARD_ICON = 'w-5 h-5 text-text-secondary flex-shrink-0';
-
-// A plain click opens the set panel on this page; a modified click keeps the /set/:id link for a new tab.
-// Going through the deep-link route would end on the schedule and skip this plan on Back.
-function openSetInPlace(setDetailSet: (set: FestivalSet) => void, set: FestivalSet) {
-  return (e: React.MouseEvent) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    e.preventDefault();
-    setDetailSet(set);
-  };
-}
 
 export default function CrewPlanView() {
   return (
@@ -153,8 +132,7 @@ function CrewPlanContent() {
   const stages = useFestivalStore((s) => s.stages);
   const festivalDays = useFestivalStore((s) => s.days);
   const setDetailSet = useUIStore((s) => s.setDetailSet);
-  const { crew, isOwner, ownerName, meetingPoint, isPast, upNext, howWeDid, mix, whereabouts, openPolls, myPicks } =
-    hub;
+  const { crew, isOwner, ownerName, meetingPoint, isPast, upNext, mix, whereabouts, openPolls, myPicks } = hub;
 
   // The Add button and the Added chip swap places, so focus follows the swap: to Added after Add, back to Add after Undo.
   const focusAfterSwap = useRef<string | null>(null);
@@ -267,42 +245,7 @@ function CrewPlanContent() {
         </Card>
       )}
 
-      {/* A crew of one has nobody to compare with. */}
-      {isPast && hub.memberCount > 1 && (
-        <Card padding="md">
-          <Card.Header className={CARD_HEADER}>
-            <Star className={CARD_ICON} aria-hidden="true" />
-            <h2 className={CARD_TITLE}>{CREW_TOP_PICKS_TITLE}</h2>
-          </Card.Header>
-          <Card.Body className="space-y-2">
-            {howWeDid.length === 0 ? (
-              <p className="type-label text-text-secondary">Your crew had no picks in common at this festival.</p>
-            ) : (
-              <ul className="list-none m-0 p-0 space-y-1">
-                {howWeDid.map((e) => (
-                  <li key={e.set.id} className="flex flex-col justify-center min-h-11 type-label">
-                    <span className="text-text-primary font-medium">
-                      <ArtistName set={e.set} />
-                    </span>
-                    <Link
-                      to="/set/$setId"
-                      params={{ setId: e.set.id }}
-                      onClick={openSetInPlace(setDetailSet, e.set)}
-                      aria-label={`${artistDisplayName(e.set)}, ${crewPickCountLabel(e.count, 'picked')}. Open set`}
-                      className="text-text-secondary hover:underline"
-                    >
-                      {crewPickCountLabel(e.count, 'picked')}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Link to="/wrap" className={PILL_LINK}>
-              {COPY.wrap.open}
-            </Link>
-          </Card.Body>
-        </Card>
-      )}
+      {isPast && <CrewTopPicksCard />}
       {!isPast && (
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
@@ -416,24 +359,7 @@ function CrewPlanContent() {
             <h2 className={CARD_TITLE}>Crew mix</h2>
           </Card.Header>
           <Card.Body>
-            <ul className="list-none m-0 p-0 space-y-1">
-              {mix.map((e) => (
-                <li key={e.set.id} className="flex flex-col justify-center min-h-11 type-label">
-                  <span className="text-text-primary font-medium">
-                    <ArtistName set={e.set} />
-                  </span>
-                  <Link
-                    to="/set/$setId"
-                    params={{ setId: e.set.id }}
-                    onClick={openSetInPlace(setDetailSet, e.set)}
-                    aria-label={`${artistDisplayName(e.set)}, ${crewPickCountLabel(e.count, 'want')}. Open set`}
-                    className="text-text-secondary hover:underline"
-                  >
-                    {crewPickCountLabel(e.count, 'want')}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <CrewMixList entries={mix} verb="want" />
           </Card.Body>
         </Card>
       )}
