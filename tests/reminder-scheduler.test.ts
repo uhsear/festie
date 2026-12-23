@@ -1009,6 +1009,21 @@ describe('reminder-scheduler: one reminder through the real send service', () =>
     }
   });
 
+  for (const [code, retries] of [
+    ['messaging/message-rate-exceeded', 1],
+    ['messaging/unknown-error', 1],
+    ['app/invalid-credential', 1],
+    ['app/network-timeout', 1],
+    ['messaging/third-party-auth-error', 0],
+    ['messaging/invalid-argument', 0],
+  ] as const) {
+    it(`FCM ${code} queues ${retries} retries`, async () => {
+      const messaging = { send: async () => { throw fcmError(code); } };
+      const { queued } = await run({ devices: [device('android')], messaging });
+      assert.equal(queued.length, retries);
+    });
+  }
+
   it('a failed token read queues the delivery instead of writing a second inbox row', async () => {
     let down = true;
     const send = mock.fn(async () => 'id');
