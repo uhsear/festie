@@ -53,7 +53,7 @@ async function build(recent: { ok: boolean }) {
   const { deps, ...spies } = makeDeps(recent);
   const router = express.Router();
   const { parsePageParams, paginateArray } = await import('../lib/pagination.js');
-  const ctx = { adminWriteLimit: pass, passwordResetRateLimit: pass,parsePageParams, paginateArray, enrichAuditEntries: async (rows: any[]) => rows };
+  const ctx = { adminWriteLimit: pass, passwordResetRateLimit: pass, parsePageParams, paginateArray, enrichAuditEntries: async (rows: any[]) => rows };
   mountUsers({ router, deps, ctx });
   mountBulk({ router, deps, ctx });
   const app = express();

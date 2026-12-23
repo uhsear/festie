@@ -15,7 +15,7 @@ import { decodeCursor, encodeCursor, takePage } from '../lib/pagination.js';
  * Called by routes/admin.js::createAdminRoutes() with { router, deps, ctx } where
  * ctx carries: adminWriteLimit, parsePageParams, enrichAuditEntries
  */
-export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit' | 'passwordResetRateLimit' |'parsePageParams' | 'enrichAuditEntries'>): void {
+export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit' | 'passwordResetRateLimit' | 'parsePageParams' | 'enrichAuditEntries'>): void {
   const {
     config,
     log,
