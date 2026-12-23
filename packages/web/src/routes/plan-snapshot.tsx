@@ -56,7 +56,7 @@ const BUTTON =
   'inline-flex items-center justify-center min-h-11 px-6 rounded-xl text-[length:var(--font-size-14)] font-semibold no-underline';
 const PRIMARY = `${BUTTON} bg-accent-aqua text-[var(--text-on-light-accent)]`;
 // Same classes as ui/Button secondary: aqua/70 border, so a link and a button look alike.
-const SECONDARY = `${BUTTON} border border-accent-aqua/70 text-text-secondary hover:border-accent-aqua hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua`;
+const SECONDARY = `${BUTTON} border border-accent-aqua/70 text-text-primary hover:border-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua`;
 
 /** Add-to-my-plan for a signed-in viewer, or a sign-in prompt that returns to this same link. Nothing is written until Add. */
 function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
