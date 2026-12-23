@@ -9,10 +9,11 @@ describe('T26 mobile crew layout', () => {
     expect(crew).toContain('crew-action-share-plan-planning');
   });
 
-  it('keeps the crew lists clear of the floating SOS control', () => {
-    expect(crew).toContain('SOS_CONTROL_CLEARANCE');
-    expect(crew).toContain('paddingBottom: tabBottomPad');
-    expect(crew).toContain('useListBottomInset({ base: SOS_CONTROL_CLEARANCE, includeSafeArea: false })');
+  it('the SOS row stands after the tab body in flow, and no list pads for it', () => {
+    expect(crew).toMatch(/<CrewMoneyTab[^>]*\/>\s*\)\}\s*<SosControl docked crewId=\{crew\.id\} \/>\s*<\/View>/);
+    expect(crew).not.toContain('SOS_CONTROL_CLEARANCE');
+    expect(crew).toContain('const listBottomPad = useListBottomInset({ includeSafeArea: false });');
+    expect(crew.match(/\{ paddingBottom: listBottomPad \}/g)).toHaveLength(3);
   });
 
   it('no longer reads map-pin params', () => {
@@ -29,8 +30,9 @@ describe('T26 mobile crew layout', () => {
     expect(points).toBeLessThan(status);
   });
 
-  it('has the Plan index chips', () => {
-    for (const key of ['polls', 'packing', 'rides']) expect(crew).toContain(`plan-index-${key}`);
+  it('has the three Plan sections', () => {
+    const plan = read('components/crew/CrewPlanTab.tsx');
+    for (const section of ['<CrewPolls', '<CrewPacking', '<CrewRides']) expect(plan).toContain(section);
   });
 
   it('Now & Next shows the wrap-up card after the festival', () => {

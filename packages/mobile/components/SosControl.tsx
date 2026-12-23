@@ -20,10 +20,8 @@ import { useSosRaise } from '../hooks/useSosRaise';
 
 const SOS_CONTROL_SIZE = 64;
 const SIZE = SOS_CONTROL_SIZE;
-/** Gap between the control and the bottom edge of the screen body (the tab bar, or the safe area on stack routes). */
+/** Gap between the floating control and the bottom edge of the screen body (the tab bar, or the safe area on stack routes). */
 const BOTTOM_GAP = spacing[5];
-/** How far the control reaches up from the bottom edge, plus a cushion. A list pads its end by this so the last row clears it. */
-export const SOS_CONTROL_CLEARANCE = BOTTOM_GAP + SIZE + spacing[2];
 const RING_R = 29;
 const RING_LENGTH = 2 * Math.PI * RING_R;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -47,16 +45,18 @@ export function useScreenReaderEnabled(): boolean {
 interface SosControlProps {
   /** The crew the SOS goes to. Renders nothing without one, or for a guest. */
   crewId: string | null | undefined;
-  /** Space the screen already gives to a native tab bar that overlays content. */
+  /** Space the screen already gives to a native tab bar that overlays content. Floating form only. */
   bottomInset?: number;
+  /** Takes its own row in the layout flow, so a scroll body ends above it. Without it the control floats. */
+  docked?: boolean;
 }
 
 /**
- * The one SOS control: a round press-and-hold button pinned bottom-right. A press that lasts
+ * The one SOS control: a round press-and-hold button at the bottom right. A press that lasts
  * SOS_CONTROL.holdMs fills the ring and opens the confirm. With a screen reader on, a double-tap
  * opens the same confirm and needs no hold. It hides while your own SOS is live.
  */
-export default function SosControl({ crewId, bottomInset = 0 }: SosControlProps) {
+export default function SosControl({ crewId, bottomInset = 0, docked = false }: SosControlProps) {
   const t = useTokens();
   const s = useStyles();
   const reduceMotion = useReduceMotion();
@@ -91,7 +91,7 @@ export default function SosControl({ crewId, bottomInset = 0 }: SosControlProps)
   };
 
   return (
-    <View style={[s.wrap, { bottom: bottomInset + BOTTOM_GAP }]} pointerEvents="box-none">
+    <View style={[s.wrap, docked ? s.docked : [s.floating, { bottom: bottomInset + BOTTOM_GAP }]]} pointerEvents="box-none">
       {alerting ? <Animated.View pointerEvents="none" style={[s.alertRing, alertStyle]} /> : null}
       <Pressable
         testID="sos-control"
@@ -150,15 +150,22 @@ export default function SosControl({ crewId, bottomInset = 0 }: SosControlProps)
 }
 
 const useStyles = makeStyles((t) => ({
-  // The wrapper is the only absolutely-positioned node, so the button never collapses to 0x0
+  // The wrapper has the fixed size and any absolute position, so the button never collapses to 0x0
   // on Android New Architecture.
   wrap: {
-    position: 'absolute',
-    right: t.spacing[4],
     width: SIZE,
     height: SIZE,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  floating: {
+    position: 'absolute',
+    right: t.spacing[4],
+  },
+  docked: {
+    alignSelf: 'flex-end',
+    marginHorizontal: t.spacing[4],
+    marginVertical: t.spacing[2],
   },
   alertRing: {
     position: 'absolute',
