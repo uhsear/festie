@@ -13,6 +13,64 @@ describe('Lineup view switcher', () => {
   it('pushes the Grid route without storing it as the view', () => {
     expect(src).toContain("onChange={(view) => (view === 'grid' ? router.push('/grid') : setScheduleView(view))}");
   });
+
+  const searchBar = src.slice(src.indexOf('  if (searchOpen) {\n    return ('), src.indexOf('  <View style={[styles.viewSwitcher'));
+
+  it('draws one search row in place of the heading, segments and icons while search is open', () => {
+    expect(searchBar).toMatch(/^ {2}if \(searchOpen\) \{\s*return \(\s*<View style=\{\[styles\.searchBar/);
+    expect(searchBar).not.toContain('<SegmentedControl');
+    expect(searchBar).not.toContain('options-outline');
+    expect(read('components/schedule/ScheduleControls.tsx')).not.toContain('<TextInput');
+  });
+
+  it('keeps the one search field mounted while the text changes, so it keeps focus and the keyboard', () => {
+    expect(src.match(/<TextInput\b/g)).toHaveLength(1);
+    // Only the clear button depends on the text.
+    expect(searchBar.match(/ \? \(/g)).toHaveLength(1);
+    expect(searchBar.indexOf('{searchQuery.length > 0 ? (')).toBeGreaterThan(searchBar.indexOf('<TextInput'));
+    // A restored query opens the row with showSearch off, so an edit must hold the row open.
+    expect(src).toMatch(/const editQuery = \(query: string\) => \{\s*setShowSearch\(true\);\s*setSearchQuery\(query\);/);
+    expect(searchBar).toContain('onChangeText={editQuery}');
+    expect(searchBar).toContain("onPress={() => editQuery('')}");
+    expect(searchBar).toContain('autoFocus={showSearch && searchQuery.length === 0}');
+    expect(searchBar).toContain('Raw TextInput on purpose');
+  });
+
+  it('has one way to close search, Cancel, and no X on the search icon', () => {
+    expect(searchBar).toMatch(/onPress=\{toggleSearch\}[^>]*accessibilityLabel=\{COPY\.schedule\.searchHide\}\s*>\s*<Text[^>]*>\s*Cancel\s*<\/Text>/);
+    expect(src).not.toContain("'close'");
+    expect(src).toMatch(/if \(searchOpen\) \{[^}]*setSearchQuery\(''\);\s*setShowSearch\(false\);/);
+  });
+
+  it('sets the search text level with the magnifier, in a 44 pt row', () => {
+    const styles = read('components/schedule/styles.ts');
+    expect(styles).toMatch(/searchInput: \{[^}]*typeStyle\('body'\),[^}]*lineHeight: undefined,/);
+    expect(styles).toMatch(/searchRow: \{[^}]*minHeight: 44,/);
+    expect(styles).toMatch(/searchCancel: \{[^}]*minHeight: 44,/);
+  });
+});
+
+describe('Lineup scroll-to-top button', () => {
+  it('is a quiet round arrow at the minimum touch target, with a spoken name and no word', () => {
+    const button = read('components/ScrollTopButton.tsx');
+    expect(button).toContain('accessibilityLabel={label}');
+    expect(button).toContain('name="arrow-up"');
+    expect(button).not.toContain('<Text');
+    const styles = read('components/schedule/styles.ts');
+    expect(styles).toContain("const SCROLL_TOP_SIZE = Platform.OS === 'ios' ? 44 : 48;");
+    const block = styles.slice(styles.indexOf('scrollTopButton: {'), styles.indexOf('zoneLabel: {'));
+    expect(block).toContain('backgroundColor: t.colors.bg.elevated');
+    expect(block).not.toContain('accent.aqua');
+  });
+
+  it('hides when the app scrolls the list up itself, and when the Cards list goes away', () => {
+    const cards = read('components/schedule/ScheduleCardsView.tsx');
+    expect(cards).toContain('label="Scroll to top of the lineup"');
+    expect(cards).toContain('useEffect(() => hideScrollTop, [hideScrollTop]);');
+    const index = read('app/(tabs)/index.tsx');
+    expect(index).toMatch(/const revealControls = \(\) => \{\s*hideScrollTop\(\);/);
+    expect(index).toMatch(/const scrollCardsToTop = useCallback\(\(\) => \{\s*haptics\.select\(\);\s*hideScrollTop\(\);/);
+  });
 });
 
 describe('Lineup controls', () => {
@@ -50,13 +108,42 @@ describe('Lineup controls', () => {
     expect(controls).toContain('{statusItems}');
   });
 
-  it('shows only the field, day chips and results while searching, hiding the status row without unmounting it', () => {
-    expect(controls).toContain('<View style={searchOpen ? styles.statusHidden : styles.statusLine}>');
-    expect(controls).toContain('{ready.visible && !searchOpen ? (');
+  it('offers Clear all only when more than the search text narrows the list', () => {
+    expect(controls).toContain(
+      'const queryIsOnlyFilter = !stageFilterActive && !genreFilterActive && !mineActive && !viewAs.target;',
+    );
+    expect(controls).toContain('onClearAll={queryIsOnlyFilter ? undefined : clearAllFilters}');
+    expect(read('components/ScheduleResultsRow.tsx')).toMatch(/\{onClearAll \? \(\s*<AppPressable/);
+  });
+
+  it('shows only the day chips and results while searching, hiding the status row without unmounting it', () => {
+    expect(controls).toContain('{filtersOpen && !searchOpen && (');
+    expect(controls).toContain(
+      '<View style={searchOpen || (panelOpen && !timeline) ? styles.statusHidden : styles.statusLine}>',
+    );
     expect(controls).toContain('{!searchOpen && days.length > 1 && zoneLabel ? (');
     expect(read('components/schedule/ScheduleCardsView.tsx')).toContain(
       "{searchQuery.trim() === '' ? <SetTimesBanner hPad={hPad} /> : null}",
     );
+  });
+
+  it('draws the Festival ready card only while search and the filters are closed, without letting the shortcuts pop in', () => {
+    expect(controls).toContain('const showReadyCard = ready.visible && !searchOpen && !filtersOpen;');
+    expect(controls).toMatch(/\{showReadyCard \? \(\s*<View [^>]*>\s*<FestivalReadyCard/);
+    expect(controls).toContain('const showPhaseActions = !ready.visible && homeActions.length > 0');
+  });
+
+  it('hides the status line for the panel the person opened, not for an active filter, which would hide the offline state', () => {
+    expect(read('app/(tabs)/index.tsx')).toContain('panelOpen={showFilters}');
+  });
+
+  it('draws Group by as tinted chips, so the view switcher keeps the only solid aqua fill', () => {
+    expect(controls).not.toContain('<SegmentedControl');
+    const chips = controls.slice(controls.indexOf('{SCHEDULE_GROUP_BYS.map('), controls.indexOf('{showDaysGoing ? ('));
+    expect(chips).toContain('on && styles.filterChipActiveTinted');
+    expect(chips).toContain('haptics.select();');
+    expect(chips).toContain('setScheduleGroupBy(g.key);');
+    expect(chips).toContain('accessibilityState={{ selected: on }}');
   });
 
   it('offers My picks only with picks, and the days row last and not after the festival', () => {

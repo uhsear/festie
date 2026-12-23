@@ -1,5 +1,9 @@
+import { Platform } from 'react-native';
 import { elevation } from '@festie/shared/tokens';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
+
+// Each platform's own minimum touch target.
+const SCROLL_TOP_SIZE = Platform.OS === 'ios' ? 44 : 48;
 
 export const useStyles = makeStyles((t) => ({
   container: {
@@ -88,11 +92,19 @@ export const useStyles = makeStyles((t) => ({
     borderRadius: 3,
     backgroundColor: t.colors.accent.aqua,
   },
+  // Stands in for viewSwitcher while search is open, with the same vertical padding.
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    paddingVertical: t.spacing[3],
+  },
   searchRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-    marginHorizontal: t.spacing[4],
+    minHeight: 44,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.default,
@@ -100,14 +112,21 @@ export const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.input,
     backgroundColor: t.colors.bg.secondary,
   },
-  searchIcon: {
-    marginRight: 0,
-  },
   searchInput: {
     flex: 1,
     ...typeStyle('body'),
+    // The body line height draws the text lower than the magnifier.
+    lineHeight: undefined,
     color: t.colors.text.primary,
     padding: 0,
+  },
+  searchCancel: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  searchCancelText: {
+    ...typeStyle('label', 600),
+    color: t.colors.accent.aqua,
   },
   // One slim status line that scrolls sideways. The 6 pt padding keeps the chips' hit slop inside
   // the row and the matching negative margin gives the height back, so an empty line takes none.
@@ -136,25 +155,18 @@ export const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     borderRadius: t.radii.default,
   },
-  // Scroll-to-top FAB (cards view, long lineups). Aqua pill with dark ink to
-  // match the timeline's Now FAB; sits above the tab bar, right-aligned.
-  scrollTopFab: {
+  // ScrollTopButton. Neutral, unlike the timeline's aqua Now button: going back up is never the main action.
+  scrollTopButton: {
     position: 'absolute',
-    bottom: t.spacing[5],
-    flexDirection: 'row',
+    width: SCROLL_TOP_SIZE,
+    height: SCROLL_TOP_SIZE,
     alignItems: 'center',
-    gap: t.spacing[1],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
+    justifyContent: 'center',
     borderRadius: t.radii.pill,
-    backgroundColor: t.colors.accent.aqua,
-    minHeight: 44,
-    // Lift the pill above the surface so it reads as floating over the list.
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.elevated,
     ...elevation.low,
-  },
-  scrollTopText: {
-    ...typeStyle('label', 700),
-    color: t.colors.text.onLightAccent,
   },
   zoneLabel: {
     ...typeStyle('caption'),
@@ -272,8 +284,14 @@ export const useStyles = makeStyles((t) => ({
     paddingTop: t.spacing[2],
   },
   groupByLabel: {
-    ...typeStyle('caption'),
+    ...typeStyle('caption', 600),
     color: t.colors.text.secondary,
+  },
+  groupByChips: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing[2],
   },
   listContent: {
     padding: t.spacing[4],

@@ -1,7 +1,6 @@
 import {
   View,
   Text,
-  TextInput,
   ActivityIndicator,
 } from 'react-native';
 import AppPressable from '../AppPressable';
@@ -26,7 +25,6 @@ import { useHaptics } from '../../hooks/useHaptics';
 import NowNextStrip from '../NowNextStrip';
 import PhaseHomeActions from '../PhaseHomeActions';
 import FestivalReadyCard from '../FestivalReadyCard';
-import SegmentedControl from '../SegmentedControl';
 import ScheduleDayChips from '../ScheduleDayChips';
 import { FadeScrollRow } from '../EndFade';
 import ScheduleResultsRow from '../ScheduleResultsRow';
@@ -37,11 +35,6 @@ import { useStyles } from './styles';
 import type { UseViewAsReturn } from '@festie/shared/hooks';
 
 const COMPACT_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
-
-const GROUP_BY_OPTIONS: readonly { value: ScheduleGroupBy; label: string }[] = SCHEDULE_GROUP_BYS.map((g) => ({
-  value: g.key,
-  label: g.label,
-}));
 
 interface ScheduleControlsProps {
   activeGenres: string[];
@@ -68,18 +61,17 @@ interface ScheduleControlsProps {
   isLoading: boolean;
   mineActive: boolean;
   onlyMine: boolean;
+  /** The person opened the filter panel; unlike filtersOpen, an active filter alone does not set it. */
+  panelOpen: boolean;
   phase: FestivalPhase | null;
   ready: { visible: boolean; items: FestivalReadyItem[]; doneCount: number; total: number; progressLabel: string; hide: () => void; };
   resolveStageColor: (stageId: string) => string;
   searchOpen: boolean;
-  searchQuery: string;
   setActiveGenres: (genres: string[]) => void;
   setActiveStages: (stageIds: string[]) => void;
   setHiddenDays: (days: number[]) => void;
   setOnlyMine: (onlyMine: boolean) => void;
   setScheduleGroupBy: (groupBy: ScheduleGroupBy | null) => void;
-  setSearchQuery: (query: string) => void;
-  showSearch: boolean;
   stageFilterActive: boolean;
   stages: Stage[];
   timelessSets: FestivalSet[];
@@ -114,18 +106,16 @@ export default function ScheduleControls({
   isLoading,
   mineActive,
   onlyMine,
+  panelOpen,
   phase,
   ready,
   resolveStageColor,
   searchOpen,
-  searchQuery,
   setActiveGenres,
   setActiveStages,
   setHiddenDays,
   setOnlyMine,
   setScheduleGroupBy,
-  setSearchQuery,
-  showSearch,
   stageFilterActive,
   stages,
   timelessSets,
@@ -141,12 +131,15 @@ export default function ScheduleControls({
   const haptics = useHaptics();
   // Group by only applies to the Cards list, and only when there is something to group.
   const showGroupBy = viewMode === 'cards' && filteredSets.length > 0;
+  const showReadyCard = ready.visible && !searchOpen && !filtersOpen;
+  // Tied to ready.visible, not showReadyCard, or the shortcuts would pop in when search or the filters open.
   const showPhaseActions = !ready.visible && homeActions.length > 0 && !!phase && dismissedPhase !== phase;
   const timeline = viewMode === 'timeline';
   // A one-day ticket holder hides days before and during the festival; afterwards it has no use.
   const showDaysGoing = days.length > 1 && phase !== 'post';
   // With no picks the filter would blank the lineup, so there is no chip.
   const showMyPicks = !!currentProfile && canFilterMine;
+  const queryIsOnlyFilter = !stageFilterActive && !genreFilterActive && !mineActive && !viewAs.target;
   const statusItems = (
     <>
       <ScheduleStatusLine showSave={!!currentProfile}>
@@ -182,13 +175,13 @@ export default function ScheduleControls({
 <>
   {/* Before the festival the Festival ready checklist takes the band's place
       until it is done or hidden. It covers the band's pre-festival rows
-      (first pick, crew), so the two are never shown together. It is
-      first-run guidance, so it is not gated on the filters.
+      (first pick, crew), so the two are never shown together. It gives way to
+      a control the person has just opened, which would otherwise open below it.
       Otherwise the next-step shortcuts from shared getHomeActions ride in the
       status line below (see PhaseHomeActions).
-      While search is open only the field, the day chips and the results show, so the keyboard
-      leaves a result in view. Each hidden block keeps its own slot, so the field is not remounted. */}
-  {ready.visible && !searchOpen ? (
+      While search is open only the day chips and the results show here, so the keyboard
+      leaves a result in view. */}
+  {showReadyCard ? (
     <View style={{ paddingHorizontal: hPad }}>
       <FestivalReadyCard ready={ready} />
     </View>
@@ -208,11 +201,12 @@ export default function ScheduleControls({
 
   {/* F19 — offline-honest freshness for the flagship schedule surface,
       matching the crew tab's chip. Driven by festivalDataStore's
-      _festivalCachedAt; it shows only once the data is no longer fresh.
+      _festivalCachedAt; it shows only for stale, offline or queued data.
       Both views keep the status chips, phase shortcuts and offline chip on one scrolling
       line (the edges fade) so the day tabs and the lineup start high on the screen.
-      Search hides the line without unmounting it: the offline chip owns a reminder. */}
-  <View style={searchOpen ? styles.statusHidden : styles.statusLine}>
+      Search, and the filter panel on Cards, hide the line without unmounting it: the offline chip
+      owns a reminder. The Timeline keeps it, because its only refresh button is there. */}
+  <View style={searchOpen || (panelOpen && !timeline) ? styles.statusHidden : styles.statusLine}>
     <FadeScrollRow
       style={styles.statusScroll}
       contentContainerStyle={[styles.statusScrollContent, { paddingHorizontal: hPad }]}
@@ -222,40 +216,11 @@ export default function ScheduleControls({
     </FadeScrollRow>
   </View>
 
-  {/* DC1 — search and the stage / my-picks + phase-action setup chrome are
-      folded behind the search/filter toggles in the control row above; only
-      the day chips (the one mid-festival control) stay always visible. The
-      panels expand inline here when toggled (or when they carry active
-      state), so on small phones the timeline keeps ~70% of the viewport. */}
-  {searchOpen ? (
-    <View style={[styles.searchRow, { marginHorizontal: hPad }]}>
-      <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} style={styles.searchIcon} />
-      {/* Raw TextInput on purpose: the searchRow owns the border, icon and clear button, so TextField's own row would double them. */}
-      <TextInput
-        style={styles.searchInput}
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder={COPY.schedule.searchPlaceholder}
-        placeholderTextColor={t.colors.text.placeholder}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoFocus={showSearch && searchQuery.length === 0}
-        accessibilityLabel={COPY.schedule.searchShow}
-        returnKeyType="search"
-      />
-      {searchQuery.length > 0 ? (
-        <AppPressable
-          onPress={() => setSearchQuery('')}
-          accessibilityRole="button"
-          accessibilityLabel="Clear search"
-          hitSlop={13}
-        >
-          <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.muted} />
-        </AppPressable>
-      ) : null}
-    </View>
-  ) : null}
-
+  {/* DC1 — the stage / my-picks filters are folded behind the filter toggle in
+      the control row above; only the day chips (the one mid-festival control)
+      stay always visible. The panel expands inline here when toggled (or when
+      it carries active state), so on small phones the timeline keeps ~70% of
+      the viewport. */}
   {/* Day selector */}
   <ScheduleDayChips hPad={hPad} />
   {!searchOpen && days.length > 1 && zoneLabel ? (
@@ -265,14 +230,14 @@ export default function ScheduleControls({
   ) : null}
 
   {/* Stage + my-picks filters, Group by, then the days the person attends — folded
-      behind the filter toggle (DC1). */}
-  {filtersOpen && (showMyPicks || stages.length > 1 || showDaysGoing || genreChips.length > 0 || showGroupBy) ? (
+      behind the filter toggle (DC1). Search hides the panel; the results row still names the active filters. */}
+  {filtersOpen && !searchOpen && (showMyPicks || stages.length > 1 || showDaysGoing || genreChips.length > 0 || showGroupBy) ? (
     <View style={styles.filterRow}>
       {showMyPicks || stages.length > 1 || genreChips.length > 0 ? (
         // Fade plus chevron on each side with hidden chips, on iOS and Android alike.
         <FadeScrollRow contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}>
           {showMyPicks ? (
-            // R3 single-accent-fill-per-screen: the SegmentedControl already
+            // R3 single-accent-fill-per-screen: the view switcher already
             // holds the solid-aqua primary fill. The My picks chip uses the
             // outlined/tinted secondary variant (aqua border + aqua text on
             // transparent bg) so two solid aqua fills never appear together.
@@ -365,17 +330,40 @@ export default function ScheduleControls({
       ) : null}
       {showGroupBy ? (
         <View style={[styles.groupByRow, { paddingHorizontal: hPad }]}>
-          <Text style={styles.groupByLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text
+            style={styles.groupByLabel}
+            accessibilityRole="header"
+            accessibilityLabel={COPY.schedule.groupBySets}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
             {COPY.schedule.groupBy}
           </Text>
-          <View style={styles.switcherFlex}>
-            <SegmentedControl
-              options={GROUP_BY_OPTIONS}
-              value={groupBy}
-              onChange={setScheduleGroupBy}
-              accessibilityLabel={COPY.schedule.groupBySets}
-              showHeading={false}
-            />
+          <View style={styles.groupByChips} accessibilityRole="toolbar">
+            {SCHEDULE_GROUP_BYS.map((g) => {
+              const on = g.key === groupBy;
+              return (
+                <AppPressable
+                  key={g.key}
+                  style={[styles.filterChip, on && styles.filterChipActiveTinted]}
+                  onPress={() => {
+                    haptics.select();
+                    setScheduleGroupBy(g.key);
+                  }}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={g.label}
+                >
+                  <Text
+                    style={[styles.filterChipText, on && styles.filterChipTextTinted]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  >
+                    {g.label}
+                  </Text>
+                </AppPressable>
+              );
+            })}
           </View>
         </View>
       ) : null}
@@ -434,7 +422,7 @@ export default function ScheduleControls({
         viewAsName: viewAs.target?.name,
         tbaCount: viewMode === 'timeline' ? timelessSets.length : 0,
       })}
-      onClearAll={clearAllFilters}
+      onClearAll={queryIsOnlyFilter ? undefined : clearAllFilters}
       hPad={hPad}
     />
   ) : null}
