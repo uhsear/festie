@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { read } from './read-source';
 
@@ -29,6 +31,18 @@ describe('t47 mobile inbox wiring', () => {
 
   it('ScreenHeader renders the bell', () => {
     expect(read('components/ScreenHeader.tsx')).toContain('<InboxBell');
+  });
+
+  it('only the festival picker hides the bell', () => {
+    expect(read('components/ScreenHeader.tsx')).toContain('{hideBell ? null : <InboxBell />}');
+    const root = join(__dirname, '..');
+    const passing = ['app', 'components'].flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+        .filter((name) => name.endsWith('.tsx'))
+        .map((name) => join(dir, name).replaceAll('\\', '/'))
+        .filter((path) => /<ScreenHeader\b[^>]*\bhideBell\b/.test(readFileSync(join(root, path), 'utf8'))),
+    );
+    expect(passing).toEqual(['components/schedule/SchedulePickerView.tsx']);
   });
 
   it('the bell opens /inbox and uses the shared count label', () => {
