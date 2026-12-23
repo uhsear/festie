@@ -193,7 +193,7 @@ export const COPY = {
     noneBody: "Pick a festival to see what's on now, where your crew is, and where you meet.",
   },
   /** The wrap-up card before the balance is known; "all settled up" is only true once it loaded. */
-  wrapUp: { checking: 'Checking your balance', failed: "Couldn't load your balance. Open expenses to check." },
+  wrapUp: { checking: 'Checking your balance', failed: "Couldn't load your balance. Check Money on the Crew tab." },
   status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },
   /** The unknown-route screen on web (page and route boundary) and mobile. */
