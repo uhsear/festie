@@ -176,7 +176,7 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.card,
+    backgroundColor: t.colors.bg.secondary,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,

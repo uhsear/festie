@@ -73,13 +73,19 @@ describe('useSignedInDevices', () => {
 
     it('names the device, its sign-in date and its last activity', () => {
       expect(deviceSubtitle(rows[2]!)).toBe('This device');
-      expect(deviceSubtitle(rows[0]!)).toMatch(/^Signed in (Sep 30|Oct 1), last active \d+d ago$/);
+      expect(deviceSubtitle(rows[0]!)).toMatch(/^Session started (Sep 30|Oct 1), \d+:\d\d\s[AP]M, last active \d+d ago$/);
       expect(deviceTitle(rows[1]!)).toBe(ACCOUNT_COPY.unknownDevice);
     });
 
     it('adds the year when the sign-in was not this year', () => {
       const old = { ...rows[0]!, createdAt: '2025-06-15T12:00:00Z' };
-      expect(deviceSubtitle(old)).toMatch(/^Signed in Jun 15, 2025, last active \d+d ago$/);
+      expect(deviceSubtitle(old)).toMatch(/^Session started Jun 15, 2025, \d+:\d\d\s[AP]M, last active \d+d ago$/);
+    });
+
+    it('tells two devices with the same name, day and last activity apart', () => {
+      const a = { ...rows[0]!, createdAt: '2026-10-01T12:00:00Z' };
+      const b = { ...rows[0]!, createdAt: '2026-10-01T12:20:00Z' };
+      expect(deviceSubtitle(a)).not.toBe(deviceSubtitle(b));
     });
 
     it('falls back to the last activity when the sign-in date is invalid', () => {

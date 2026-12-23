@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
@@ -48,16 +48,29 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   const offlineMode = useUIStore((s) => s.offlineMode);
   const { ask, reauthDialog } = useReauthPrompt();
   const [cfg, setCfg] = useState<ProvidersConfig | null>(null);
+  const [cfgFailed, setCfgFailed] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [discordBusy, setDiscordBusy] = useState(false);
   const discordOk = useDiscordAvailable();
 
-  useEffect(() => {
+  const loadProviders = useCallback(() => {
     getProviders()
-      .then(setCfg)
-      .catch(() => {});
+      .then((c) => {
+        setCfg(c);
+        setCfgFailed(false);
+      })
+      .catch((err) => {
+        console.warn('sign-in methods: could not load the providers', err);
+        setCfgFailed(true);
+      });
   }, []);
+  useEffect(loadProviders, [loadProviders]);
+
+  const retryAll = () => {
+    if (cfgFailed) loadProviders();
+    onRetry?.();
+  };
 
   if (!state) {
     if (!loadFailed) return null;
@@ -68,7 +81,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
         </Text>
         <View style={styles.row}>
           <LiveText style={[styles.error, styles.failedText]}>{ACCOUNT_COPY.identitiesLoadFailed}</LiveText>
-          <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" size="sm" onPress={onRetry} />
+          <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" size="sm" onPress={retryAll} />
         </View>
       </View>
     );
@@ -82,7 +95,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   const rows = ROW_PROVIDERS.filter(
     (p) => state.identities.some((i) => i.provider === p) || (offered.includes(p) && (p !== 'discord' || discordOk)),
   );
-  if (rows.length === 0 && !message && !error) return null;
+  if (rows.length === 0 && !message && !error && !cfgFailed) return null;
 
   const link = async (provider: ProviderName, body: ProviderCredentialBody) => {
     setError(null);
@@ -208,6 +221,12 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
           </View>
         );
       })}
+      {cfgFailed ? (
+        <View style={styles.row}>
+          <LiveText style={[styles.error, styles.failedText]}>{PROVIDER_COPY.loadFailed}</LiveText>
+          <Button label={PROVIDER_COPY.tryAgain} variant="secondary" size="sm" onPress={loadProviders} />
+        </View>
+      ) : null}
       {state.identities.some((i) => i.provider === 'discord') ? <DiscordSharingRow disabled={offlineMode} /> : null}
       {message ? (
         <LiveText kind="status" style={styles.ok}>
@@ -222,7 +241,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.card,
+    backgroundColor: t.colors.bg.secondary,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,

@@ -22,9 +22,11 @@ describe('sign-in method rows', () => {
     expect(section).toContain('const unlinkBlocked = onlyMethod || offlineMode;');
   });
 
-  it('draws nothing when the card would hold only its title, but keeps the load error', () => {
-    const empty = section.indexOf('if (rows.length === 0 && !message && !error) return null;');
+  it('draws nothing when the card would hold only its title, but keeps both load errors and their retry', () => {
+    const empty = section.indexOf('if (rows.length === 0 && !message && !error && !cfgFailed) return null;');
     expect(empty).toBeGreaterThan(section.indexOf('ACCOUNT_COPY.identitiesLoadFailed'));
+    expect(section).toMatch(/\{cfgFailed \? \([^]*PROVIDER_COPY\.loadFailed[^]*onPress=\{loadProviders\}/);
+    expect(section).toContain('if (cfgFailed) loadProviders();');
   });
 });
 
