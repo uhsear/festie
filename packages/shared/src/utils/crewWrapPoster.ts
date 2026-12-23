@@ -3,7 +3,7 @@
  * the result holds an amount, and the biggest-spender spotlight is replaced by
  * the crew's top set.
  */
-import type { CrewWrapData, CrewWrapSeenTogether } from '../types/crewWrap';
+import type { CrewWrapData, CrewWrapOverlapPair, CrewWrapSeenTogether } from '../types/crewWrap';
 import { formatAmount } from './money';
 import { artistOf } from './wrap';
 
@@ -32,6 +32,12 @@ export const LOVED_SECTION_LABEL = 'Sets you loved together';
 
 /** The taste pair's count: shared ratings of 4 or higher, not shared picks. */
 export const bothLovedLabel = (count: number): string => `${count === 1 ? '1 set' : `${count} sets`} you both loved`;
+
+/** The taste pair, worded once for the posters and the on-screen cards: both names, then the count and up to three set names. */
+export const overlapText = (pair: CrewWrapOverlapPair): { value: string; sub: string } => ({
+  value: `${pair.aName} + ${pair.bName}`,
+  sub: [bothLovedLabel(pair.shared), pair.sharedSets.slice(0, 3).join(', ')].filter(Boolean).join(' \u00b7 '),
+});
 
 /** One line for the members who have no card. Null when everyone has one. */
 export const othersWithoutTopSetsLabel = (count: number): string | null => {
