@@ -9,8 +9,14 @@ import {
   resolveAdminReport,
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
-import { buildSetUrl } from '@festie/shared/utils';
-import type { ReportReason, ReportStatus, SetReportReason, UserReport } from '@festie/shared/types';
+import {
+  REPORT_STATUS_FILTERS,
+  buildSetUrl,
+  reportReasonLabel,
+  reportSubLine,
+  reportSubject as subjectOf,
+} from '@festie/shared/utils';
+import type { ReportStatus, UserReport } from '@festie/shared/types';
 import AppPressable from '../../components/AppPressable';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -37,30 +43,8 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 type Filter = ReportStatus;
 type Resolution = 'actioned' | 'dismissed';
 
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'open', label: 'Open' },
-  { id: 'actioned', label: 'Actioned' },
-  { id: 'dismissed', label: 'Dismissed' },
-];
 const NOTE_MAX = 500;
 const GENERIC_ERROR = "Couldn't resolve the report. Try again.";
-
-function reasonLabel(r: UserReport): string {
-  const label = r.setId
-    ? MODERATION_COPY.setReasonLabels[r.reason as SetReportReason]
-    : MODERATION_COPY.reasonLabels[r.reason as ReportReason];
-  return label ?? r.reason;
-}
-
-function subjectOf(r: UserReport): string {
-  return r.setId ? r.setLabel : r.reportedUsername;
-}
-
-function subLine(r: UserReport): string {
-  return r.setId
-    ? `Set: ${r.setLabel} · By: ${r.reporterUsername}`
-    : `Reported: ${r.reportedUsername} · By: ${r.reporterUsername} · Crew: ${r.crewName}`;
-}
 
 export default function AdminReportsScreen() {
   const t = useTokens();
@@ -189,7 +173,7 @@ export default function AdminReportsScreen() {
 
   const filterBar = (
     <View style={styles.filters}>
-      {FILTERS.map((f) => (
+      {REPORT_STATUS_FILTERS.map((f) => (
         <FilterChip
           key={f.id}
           label={f.label}
@@ -252,12 +236,12 @@ export default function AdminReportsScreen() {
                   onPress={() => toggleExpand(report.id)}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: isExpanded }}
-                  accessibilityLabel={`${isExpanded ? 'Hide' : 'View'} report about ${subjectOf(report)}, ${reasonLabel(report)}, ${new Date(report.createdAt).toLocaleDateString()}`}
+                  accessibilityLabel={`${isExpanded ? 'Hide' : 'View'} report about ${subjectOf(report)}, ${reportReasonLabel(report)}, ${new Date(report.createdAt).toLocaleDateString()}`}
                   style={styles.reportMeta}
                 >
-                  <Text style={styles.reportTitle}>{reasonLabel(report)}</Text>
+                  <Text style={styles.reportTitle}>{reportReasonLabel(report)}</Text>
                   <Text style={styles.reportSub} numberOfLines={isExpanded ? undefined : 2}>
-                    {subLine(report)}
+                    {reportSubLine(report)}
                   </Text>
                   <Text style={styles.reportHint}>{new Date(report.createdAt).toLocaleString()}</Text>
                 </AppPressable>

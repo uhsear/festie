@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchManageActivity, type ManageActivityEntry } from '@festie/shared/services/organizer';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { auditActionLabel } from '@festie/shared/utils';
+import { activityTargetName, activityTime, auditActionLabel, groupActivityByDay } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
@@ -12,26 +12,9 @@ interface Props {
   organizationId: string;
 }
 
-/** The festival or organization an entry names; a Festie row carries no details. */
-const targetName = (entry: ManageActivityEntry): string => {
-  const name = entry.details?.name;
-  return typeof name === 'string' ? name : '';
-};
-
 const PAGE_SIZE = 20;
 // The server's default page (lib/schemas/organization.ts); the client reads no further.
 const SERVER_CAP = 50;
-
-const dayKey = (ms: number) => new Date(ms).toDateString();
-
-/** "Today", "Yesterday" or the date, in the viewer's zone (an entry names no festival, so no festival zone applies). */
-const dayHeading = (ms: number, now = Date.now()) => {
-  if (dayKey(ms) === dayKey(now)) return 'Today';
-  if (dayKey(ms) === dayKey(now - 86_400_000)) return 'Yesterday';
-  return new Date(ms).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-};
-
-const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
 
 /** What happened in the organization lately: teammates by name, Festie staff as "Festie support" (owners only). */
 export default function ManageActivity({ organizationId }: Props) {
@@ -65,14 +48,7 @@ export default function ManageActivity({ organizationId }: Props) {
     return <EmptyState compact headingLevel={3} title="No activity yet" description="Changes to your festivals and team show up here." />;
   }
   const visible = entries.slice(0, shown);
-  const groups: Array<{ heading: string; items: Array<{ entry: ManageActivityEntry; ms: number }> }> = [];
-  for (const entry of visible) {
-    const ms = Date.parse(entry.createdAt);
-    const heading = Number.isNaN(ms) ? 'Earlier' : dayHeading(ms);
-    const last = groups[groups.length - 1];
-    if (last?.heading === heading) last.items.push({ entry, ms });
-    else groups.push({ heading, items: [{ entry, ms }] });
-  }
+  const groups = groupActivityByDay(visible);
   return (
     <section aria-label="Activity" className="space-y-3">
       <p className="text-sm text-text-muted">{entries.length === 1 ? 'The latest change' : `The latest ${entries.length} changes`} by your team and by Festie.{entries.length >= SERVER_CAP && ' Older changes are not listed here.'}</p>
@@ -87,8 +63,8 @@ export default function ManageActivity({ organizationId }: Props) {
                 tabIndex={-1}
                 className="rounded-xl border border-glass-border p-3 focus-visible:outline-2 focus-visible:outline-accent-aqua"
               >
-                <p className="text-sm text-text-primary">{targetName(entry) ? `${auditActionLabel(entry.action)}: ${targetName(entry)}` : auditActionLabel(entry.action)}</p>
-                <p className="text-xs text-text-muted">{Number.isNaN(ms) ? entry.actor : `${entry.actor} · ${timeOf(ms)}`}</p>
+                <p className="text-sm text-text-primary">{activityTargetName(entry) ? `${auditActionLabel(entry.action)}: ${activityTargetName(entry)}` : auditActionLabel(entry.action)}</p>
+                <p className="text-xs text-text-muted">{Number.isNaN(ms) ? entry.actor : `${entry.actor} · ${activityTime(ms)}`}</p>
               </li>
             ))}
           </ul>

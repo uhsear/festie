@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { fetchManageActivity, type ManageActivityEntry } from '@festie/shared/services/organizer';
-import { auditActionLabel } from '@festie/shared/utils';
+import { activityTargetName, activityTime, auditActionLabel, groupActivityByDay } from '@festie/shared/utils';
 import { MANAGE_ACTIVITY_COPY as COPY } from '@festie/shared/constants/manageActivityCopy';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
@@ -21,19 +21,6 @@ import { makeStyles, typeStyle } from '../../hooks/useTokens';
 // The server's default page size (lib/schemas/organization.ts organizerAuditQuery).
 const PAGE_SIZE = 50;
 const SCREEN_OPTIONS = { title: COPY.title, headerShown: true } as const;
-
-const targetName = (entry: ManageActivityEntry): string => {
-  const name = entry.details?.name;
-  return typeof name === 'string' ? name : '';
-};
-
-const dayKey = (ms: number) => new Date(ms).toDateString();
-const dayHeading = (ms: number, now = Date.now()) => {
-  if (dayKey(ms) === dayKey(now)) return COPY.today;
-  if (dayKey(ms) === dayKey(now - 86_400_000)) return COPY.yesterday;
-  return new Date(ms).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-};
-const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
 
 const cursorAfter = (entry: ManageActivityEntry) => `${new Date(entry.createdAt).toISOString()}|${entry.id}`;
 
@@ -101,14 +88,7 @@ export default function ManageActivityScreen() {
   if (!entries) return shell(<LoadingState label={COPY.loading} />);
   if (entries.length === 0) return shell(<EmptyState icon="time-outline" title={COPY.empty.title} message={COPY.empty.message} />);
 
-  const groups: { heading: string; items: { entry: ManageActivityEntry; ms: number }[] }[] = [];
-  for (const entry of entries) {
-    const ms = Date.parse(entry.createdAt);
-    const heading = Number.isNaN(ms) ? COPY.earlier : dayHeading(ms);
-    const last = groups[groups.length - 1];
-    if (last?.heading === heading) last.items.push({ entry, ms });
-    else groups.push({ heading, items: [{ entry, ms }] });
-  }
+  const groups = groupActivityByDay(entries);
 
   return shell(
     <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}>
@@ -120,8 +100,8 @@ export default function ManageActivityScreen() {
           </Text>
           {group.items.map(({ entry, ms }) => (
             <View key={entry.id} style={styles.card}>
-              <Text style={styles.body}>{targetName(entry) ? `${auditActionLabel(entry.action)}: ${targetName(entry)}` : auditActionLabel(entry.action)}</Text>
-              <Text style={styles.meta}>{Number.isNaN(ms) ? entry.actor : `${entry.actor} · ${timeOf(ms)}`}</Text>
+              <Text style={styles.body}>{activityTargetName(entry) ? `${auditActionLabel(entry.action)}: ${activityTargetName(entry)}` : auditActionLabel(entry.action)}</Text>
+              <Text style={styles.meta}>{Number.isNaN(ms) ? entry.actor : `${entry.actor} · ${activityTime(ms)}`}</Text>
             </View>
           ))}
         </View>

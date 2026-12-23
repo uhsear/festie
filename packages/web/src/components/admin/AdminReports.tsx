@@ -4,8 +4,8 @@ import { Flag } from 'lucide-react';
 import { MODERATION_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { fetchAdminReports, resolveAdminReport } from '@festie/shared/services/adminReports';
-import { buildSetUrl } from '@festie/shared/utils';
-import type { ReportReason, ReportStatus, SetReportReason, UserReport } from '@festie/shared/types';
+import { REPORT_STATUS_FILTERS, buildSetUrl, reportReasonLabel, reportSubLine, reportSubject } from '@festie/shared/utils';
+import type { ReportStatus, UserReport } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
@@ -18,12 +18,6 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const REPORTS_KEY = ['admin', 'reports'] as const;
 
-const FILTERS: { id: ReportStatus; label: string }[] = [
-  { id: 'open', label: 'Open' },
-  { id: 'actioned', label: 'Actioned' },
-  { id: 'dismissed', label: 'Dismissed' },
-];
-
 interface RowProps {
   report: UserReport;
   busy: boolean;
@@ -34,20 +28,14 @@ interface RowProps {
 function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
   const [note, setNote] = useState('');
   const noteId = `report-${report.id}-note`;
-  const isSet = !!report.setId;
-  const subject = isSet ? report.setLabel : report.reportedUsername;
-  const reasonLabel = isSet
-    ? MODERATION_COPY.setReasonLabels[report.reason as SetReportReason]
-    : MODERATION_COPY.reasonLabels[report.reason as ReportReason];
+  const subject = reportSubject(report);
   return (
     <li className="rounded-xl border border-glass-border p-3 space-y-2">
       <p id={`report-${report.id}-title`} tabIndex={-1} className="font-semibold text-text-primary break-words">
-        {reasonLabel ?? report.reason}
+        {reportReasonLabel(report)}
       </p>
       <p className="text-sm text-text-secondary break-words">
-        {isSet
-          ? `Set: ${report.setLabel} · By: ${report.reporterUsername}`
-          : `Reported: ${report.reportedUsername} · By: ${report.reporterUsername} · Crew: ${report.crewName}`}
+        {reportSubLine(report)}
       </p>
       <p className="text-xs text-text-muted">{new Date(report.createdAt).toLocaleString()}</p>
       {report.details && <p className="text-sm text-text-primary whitespace-pre-wrap break-words">{report.details}</p>}
@@ -195,7 +183,7 @@ export default function AdminReports() {
         Member reports
       </h2>
       <div role="group" aria-label="Report status" className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
+        {REPORT_STATUS_FILTERS.map((f) => (
           <button
             key={f.id}
             type="button"
@@ -232,7 +220,7 @@ export default function AdminReports() {
         title={pending?.status === 'actioned' ? 'Mark as actioned?' : 'Dismiss this report?'}
         description={
           pending
-            ? `This closes the report about ${pending.report.setId ? pending.report.setLabel : pending.report.reportedUsername} as ${pending.status}. It can't be reopened.`
+            ? `This closes the report about ${reportSubject(pending.report)} as ${pending.status}. It can't be reopened.`
             : ''
         }
         confirmLabel={pending?.status === 'actioned' ? 'Mark actioned' : 'Dismiss'}
