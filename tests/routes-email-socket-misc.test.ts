@@ -709,7 +709,6 @@ describe('routes/socket', () => {
       resolveSocketToken: mock.fn(() => 'session-tok'),
       validateUserSession: mock.fn(async () => ({ userId: 'user-1', username: 'alice' })),
       getFestivalById: mock.fn(async () => ({ id: 'fest-1', name: 'TestFest' })),
-      getUserFestivalProfile: mock.fn(async () => ({ id: 'profile-1' })),
       _getUserById: mock.fn(async () => ({ id: 'user-1', username: 'alice' })),
       _buildAvatarUrl: mock.fn(() => '/avatar.png'),
       _emitter: { emit: noop },
@@ -718,6 +717,7 @@ describe('routes/socket', () => {
           getById: mock.fn(async () => ({ id: 'crew-1' })),
           getMember: mock.fn(async () => ({ role: 'member' })),
         },
+        profiles: { readByUserAndFestival: mock.fn(async () => ({ id: 'profile-1' })) },
       },
       removeSocketPresence: mock.fn(noop),
       getPresenceList: mock.fn(async () => []),
@@ -842,7 +842,7 @@ describe('routes/socket', () => {
 
   test('join:festival — rejects when not a member', async () => {
     const deps = buildSocketDeps();
-    deps.getUserFestivalProfile = mock.fn(async () => null);
+    deps.stores.profiles.readByUserAndFestival = mock.fn(async () => null);
     const handlers = await setupAndGetHandlers(deps);
     const socket = makeSocket();
     const socketHandlers: Record<string, any> = {};
@@ -1040,6 +1040,38 @@ describe('routes/socket', () => {
     assert.equal(redis.hdel.mock.calls.length, 1);
     assert.equal(redis.zrem.mock.calls.length, 1);
     assert.equal(socket.data.sharingCrewId, undefined);
+  });
+
+  test('location:share — a socket that drops during the last lookup sends no position and frees its slot', async () => {
+    const redis = {
+      pipeline: () => ({ zremrangebyscore: noop, zadd: noop, zcard: noop, pexpire: noop, exec: async () => [[null, 0], [null, 1], [null, 1], [null, 1]] }),
+      zrem: mock.fn(async (..._args: any[]) => 1),
+    };
+    const deps: any = buildSocketDeps({ redis });
+    const handlers = await setupAndGetHandlers(deps);
+    const socket: any = makeSocket();
+    const broadcast = mock.fn();
+    socket.to = mock.fn(() => ({ except: () => ({ emit: broadcast }) }));
+    deps.stores.moderation = {
+      blockedIds: async () => {
+        socket.disconnected = true;
+        return [];
+      },
+    };
+    const socketHandlers: Record<string, any> = {};
+    socket.on = mock.fn((registered: any, handler: any) => {
+      socketHandlers[registered] = handler;
+    });
+
+    handlers.connection(socket);
+    Object.assign(socket.data, joined);
+    const ack = mock.fn();
+    await socketHandlers['location:share']({ crewId: 'crew-1', position: { lat: 41.9, lng: -87.6, capturedAt: new Date().toISOString() } }, ack);
+
+    assert.equal(ack.mock.calls[0]!.arguments[0].ok, false);
+    assert.equal(broadcast.mock.calls.length, 0);
+    assert.equal(socket.data.sharingCrewId, undefined);
+    assert.deepEqual(redis.zrem.mock.calls.map((c) => c.arguments), [['loc:sharing:user-1', 'socket-1']]);
   });
 
   test('leave:festival — rate limit rejection', async () => {
