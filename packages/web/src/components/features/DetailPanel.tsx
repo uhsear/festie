@@ -327,7 +327,8 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
             }}
           >
             <div>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="mb-3">
+              <div className="flex flex-wrap items-center gap-2">
               <div
                 className="relative inline-block self-start px-3 py-1 rounded-full type-micro !text-[length:var(--font-size-12)] overflow-hidden"
                 // Opaque ground under the tint: the panel is translucent glass, so the text is solved
@@ -343,6 +344,16 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 <span className="relative">{stageName}</span>
               </div>
               {statusChip && <LiveBadge status={statusChip.status} label={statusChip.label} />}
+              <div className="text-base text-text-secondary tabular-nums" data-testid="set-when">
+                {formatSetWhen(set, festivalDays, null)}
+              </div>
+              </div>
+              {move && (
+                <div data-testid="set-moved" className="type-caption text-text-secondary">
+                  <span aria-hidden="true">{move.line}</span>
+                  <span className="sr-only">{move.a11y}</span>
+                </div>
+              )}
               </div>
 
               <DetailArtistHeader
@@ -355,19 +366,10 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 separator={b2bSeparator}
               />
               {spotifyAttribution && <SpotifyAttribution href={spotifyAttribution.href} />}
-
-              <div className="text-base text-text-secondary tabular-nums" data-testid="set-when">
-                {formatSetWhen(set, festivalDays, null)}
-              </div>
-              {move && (
-                <div data-testid="set-moved" className="type-caption text-text-secondary">
-                  <span aria-hidden="true">{move.line}</span>
-                  <span className="sr-only">{move.a11y}</span>
-                </div>
-              )}
               {/* The action for this moment comes first, then any clash on a pick. */}
               <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
-                {readOnly && (
+                {/* Only for something of the user's own that is locked; otherwise the Ended chip says enough. */}
+                {readOnly && ((canPick && myPick) || personal.value) && (
                   <p role="status" className="m-0 text-[length:var(--font-size-14)] text-text-muted">
                     {SET_SHEET_COPY.readOnlyNote}
                   </p>
@@ -409,13 +411,15 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               )}
             </div>
 
-            {spotifyArtist && (
+            {/* With no player and the link already under the logo, the section would be empty. */}
+            {spotifyArtist && !(spotifyStatus === 'none' && spotifyAttribution?.href === spotifyArtist.url) && (
               <>
                 <hr className="border-t border-border -mx-7" />
                 <DetailSpotifySection
                   status={spotifyStatus}
                   preview={spotifyPreview}
                   spotifyUrl={spotifyArtist.url}
+                  logoHref={spotifyAttribution?.href}
                   visible={spotifyVisible}
                   onToggle={() => setSpotifyVisible((v) => !v)}
                   artistName={spotifyArtist.name}
@@ -455,22 +459,20 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 onRetryPersonal={personal.retry}
                 onExpand={() => setSnap(1)}
               />
-            ) : user ? (
+            ) : readOnly ? null : user ? (
               <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
                 <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
                   {GUEST_PROMPT_COPY.joinForNotes}
                 </p>
-                {!readOnly && (
-                  <Button
-                    variant="primary"
-                    type="button"
-                    isLoading={joining}
-                    loadingLabel={SET_SHEET_COPY.join.busy}
-                    onClick={handleJoin}
-                  >
-                    {SET_SHEET_COPY.join.cta}
-                  </Button>
-                )}
+                <Button
+                  variant="primary"
+                  type="button"
+                  isLoading={joining}
+                  loadingLabel={SET_SHEET_COPY.join.busy}
+                  onClick={handleJoin}
+                >
+                  {SET_SHEET_COPY.join.cta}
+                </Button>
               </div>
             ) : (
               <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
