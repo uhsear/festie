@@ -83,7 +83,7 @@ describe('ScheduleStatusLine', () => {
     mockCachedAt = Date.now() - 3 * 3_600_000;
     render(<ScheduleStatusLine showFreshness />);
     expect(screen.getByTestId('last-synced-badge')).toHaveAttribute('data-signal', 'stale');
-    expect(screen.getByTestId('signal-age')).toHaveTextContent('3h');
+    expect(within(screen.getByTestId('signal-age')).getByText('3h')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByTestId('last-synced-badge').querySelector('[data-signal]')?.className).not.toContain('shadow-[var(--shadow-glow-green)]');
   });
 
