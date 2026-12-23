@@ -72,7 +72,11 @@ describe('Lineup controls', () => {
   });
 
   it('shows the Now strip on Cards only, since the Timeline has its own up-next line and the header Now pill', () => {
-    expect(controls).toMatch(/viewMode === 'cards' && !searchOpen \? \(\s*<View style=\{\{ paddingHorizontal: hPad \}\}>\s*<NowNextStrip/);
+    expect(controls).toMatch(/viewMode === 'cards' \? \(\s*<View style=\{searchOpen \? styles\.statusHidden : \{ paddingHorizontal: hPad \}\}>\s*<NowNextStrip/);
+  });
+
+  it('keeps a gap under the Now strip, since the status row below adds none', () => {
+    expect(read('components/NowNextStrip.tsx')).toMatch(/strip: \{[^}]*marginBottom: t\.spacing\[2\],/);
   });
 
   it('puts the clash chip and the up-next line on one Timeline row and hides the how-to line once a set is picked', () => {

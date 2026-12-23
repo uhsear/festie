@@ -198,9 +198,10 @@ export default function ScheduleControls({
       inline, tapping through to the full Now & Next screen. Renders nothing
       when there's no current/upcoming pick. */}
   {/* Cards only: the Timeline carries its own up-next line and now line, and the header's
-      Now pill opens the full surface, so the strip would only push the timeline down. */}
-  {viewMode === 'cards' && !searchOpen ? (
-    <View style={{ paddingHorizontal: hPad }}>
+      Now pill opens the full surface, so the strip would only push the timeline down.
+      Search hides it without unmounting it, so it does not announce the current set again. */}
+  {viewMode === 'cards' ? (
+    <View style={searchOpen ? styles.statusHidden : { paddingHorizontal: hPad }}>
       <NowNextStrip onPress={() => router.push('/festival-mode')} />
     </View>
   ) : null}
