@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { api, fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
-import { COPY, WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
+import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { FestivalDay, FestivalSet, Stage } from '@festie/shared/types';
 import type { WrapResponse } from '@festie/shared/types';
@@ -23,6 +23,7 @@ import {
   resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import { Music } from 'lucide-react';
+import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
@@ -34,13 +35,6 @@ import { useToast } from '../lib/toastContext';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
 import React from 'react';
 import { ArtistNameButton } from '../components/features/ArtistName';
-
-// The only action on an empty page: centred under the empty-state copy and filled.
-const primaryClass =
-  'inline-flex min-h-11 items-center justify-center rounded-full bg-accent-aqua px-5 text-sm font-semibold text-[var(--text-on-light-accent)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
-
-const chipClass =
-  'min-h-11 px-4 rounded-full border border-border text-sm font-semibold text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
 interface FestivalDetail {
   b2bSeparator?: string;
@@ -190,13 +184,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       {isError && (
         <div className="mt-2 flex flex-wrap items-center gap-2" role="status" data-testid="caught-stale">
           <p className="text-xs text-text-secondary">{CAUGHT_COPY.staleBanner}</p>
-          <button type="button" onClick={() => refetch()} disabled={isFetching} className={chipClass}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => refetch()} disabled={isFetching}>
             {COPY.festivalLoad.retry}
-          </button>
+          </Button>
         </div>
       )}
       {/* The hint and the shortcut describe rows, so they wait for a row. */}
-      {!isEmpty && <p className="text-xs text-text-secondary mt-1">{ratingCaption(null)}</p>}
+      {!isEmpty && <p className="text-xs text-text-secondary mt-1">{CAUGHT_COPY.rateHint}</p>}
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>
@@ -241,18 +235,19 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                     </div>
                     {!row.started && <span className="text-xs text-text-secondary">Not played yet</span>}
                     {row.started && row.added && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         aria-label={`Remove ${name}`}
                         onClick={() => {
                           apply(row.setId, null, '');
                           toast(`Removed ${name}`, 'success');
                           focusAfterRemove(dayKey);
                         }}
-                        className={chipClass}
                       >
                         Remove
-                      </button>
+                      </Button>
                     )}
                     {row.started && !row.added && (
                       <SeenToggle
@@ -379,15 +374,16 @@ function AddSet({
   return (
     <section className="mt-4">
       <div className={cn(onlyAction && 'flex justify-center')}>
-        <button
+        <Button
           type="button"
+          variant={onlyAction ? 'primary' : 'secondary'}
+          size="sm"
           aria-expanded={open}
           aria-controls="caught-add-panel"
           onClick={() => setOpen((v) => !v)}
-          className={onlyAction ? primaryClass : chipClass}
         >
           Add a set I caught
-        </button>
+        </Button>
       </div>
       {open && (
         <div id="caught-add-panel" className="mt-3">
@@ -414,9 +410,9 @@ function AddSet({
           {detail.isError && (
             <div className="mt-3 text-sm text-text-secondary">
               <p>Couldn&apos;t load the lineup.</p>
-              <button type="button" onClick={() => detail.refetch()} className={cn(chipClass, 'mt-2')}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => detail.refetch()} className="mt-2">
                 Try again
-              </button>
+              </Button>
             </div>
           )}
           {detail.isLoading && (
@@ -451,8 +447,10 @@ function AddSet({
                       </div>
                       <div className="text-xs text-text-secondary">{meta}</div>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       aria-label={`Add ${name}`}
                       onClick={() => {
                         onAdd(set.id, true, '', label);
@@ -460,10 +458,9 @@ function AddSet({
                         setQuery('');
                         inputRef.current?.focus();
                       }}
-                      className={chipClass}
                     >
                       Add
-                    </button>
+                    </Button>
                   </li>
                 );
               })}

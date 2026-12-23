@@ -24,7 +24,7 @@ export default function GhostRow({ kind }: { kind: GhostRowKind }) {
         <div className="truncate text-sm font-medium">{row.title}</div>
         <div className="truncate text-xs">{row.detail}</div>
         {row.pills.length > 0 && (
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex flex-wrap gap-2">
             {row.pills.map((label) => (
               <span key={label} className="shrink-0 rounded-full border border-dashed px-2 py-0.5 text-xs" style={{ borderColor: token(row.tokens.border) }}>
                 {label}
