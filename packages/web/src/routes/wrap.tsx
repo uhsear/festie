@@ -555,13 +555,13 @@ function CrewWrapTab({
             className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3"
           >
             <span className="w-2 h-2 rounded-full bg-accent-amber" aria-hidden="true" />
-            Crew awards
+            Crew highlights
           </h2>
           <ul className="list-none m-0 rounded-lg bg-bg-card border border-border p-4 space-y-3">
             {awardRows.map((row) => (
               <li key={row.userId} className="flex flex-col gap-1 text-sm">
-                <span className="font-bold text-text-primary break-words [overflow-wrap:anywhere]">{row.name}</span>
-                <span className="text-text-secondary">{row.label}</span>
+                <span className="font-bold text-text-primary">{row.label}</span>
+                <span className="text-text-secondary break-words [overflow-wrap:anywhere]">{row.name}</span>
               </li>
             ))}
           </ul>
@@ -573,7 +573,7 @@ function CrewWrapTab({
         <section>
           <h2 className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3">
             <span className="w-2 h-2 rounded-full bg-accent-coral" aria-hidden="true" />
-            Everyone's top 3 sets
+            Top sets
           </h2>
           <div className="space-y-3">
             {ranked.map((m) => (

@@ -6,10 +6,10 @@ describe('crewAwardLabel', () => {
   it('words each kind with singular and plural counts', () => {
     const kinds = ['most_must_sees', 'most_picks', 'most_loved', 'meeting_points', 'polls', 'packing', 'rides'];
     expect(kinds.map((k) => crewAwardLabel(k, 1))).toEqual([
-      '1 must-see', '1 set planned', '1 set loved', '1 meeting point set', '1 poll started', '1 item packed', '1 ride offered',
+      '1 must-see', '1 set planned', '1 set rated Good or Fire', '1 meeting point set', '1 poll started', '1 item packed', '1 ride offered',
     ]);
     expect(kinds.map((k) => crewAwardLabel(k, 3))).toEqual([
-      '3 must-sees', '3 sets planned', '3 sets loved', '3 meeting points set', '3 polls started', '3 items packed', '3 rides offered',
+      '3 must-sees', '3 sets planned', '3 sets rated Good or Fire', '3 meeting points set', '3 polls started', '3 items packed', '3 rides offered',
     ]);
   });
 

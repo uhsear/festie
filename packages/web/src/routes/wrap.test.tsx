@@ -294,14 +294,14 @@ describe('WrapPage', () => {
       ]);
       const list = await screen.findByRole('list');
       const items = Array.from(list.querySelectorAll('li')).map((li) => li.textContent);
-      expect(items).toEqual(['You2 polls started', 'Amy6 sets planned']);
+      expect(items).toEqual(['2 polls startedYou', '6 sets plannedAmy']);
       await expect(container).toBeAccessible();
     });
 
     it('shows no section when awards are absent or empty', async () => {
       await openCrewTab(undefined);
       await screen.findByTestId('crew-wrap-empty');
-      expect(screen.queryByText('Crew awards')).toBeNull();
+      expect(screen.queryByText('Crew highlights')).toBeNull();
     });
   });
 
@@ -321,7 +321,7 @@ describe('WrapPage', () => {
       );
       renderPage();
       fireEvent.click((await screen.findAllByRole('tab'))[1]!);
-      await screen.findByText('Crew awards');
+      await screen.findByText('Crew highlights');
     };
     const seen = [{ setId: 's1', artist: 'HAYLA', count: 2 }];
 
@@ -344,7 +344,7 @@ describe('WrapPage', () => {
 
     it('gives a card only to members with top sets, and one line for the rest', async () => {
       await openWith({});
-      expect(screen.getByText('Everyone\'s top 3 sets')).toBeTruthy();
+      expect(screen.getByText('Top sets')).toBeTruthy();
       expect(screen.getByText('1 other has no set rated Good or Fire')).toBeTruthy();
       expect(screen.queryByText('Bo')).toBeNull();
       expect(screen.getByRole('button', { name: 'Open HAYLA' }).parentElement!.textContent).toContain('Fire');

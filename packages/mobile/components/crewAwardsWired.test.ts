@@ -13,7 +13,7 @@ describe('mobile Crew Wrap awards', () => {
 
   it('renders the awards under a heading, with no list role without list items, and hides them when there are none', () => {
     expect(wrap).toContain('awardRows.length > 0');
-    expect(wrap).toContain('<SectionLabel>Crew awards</SectionLabel>');
+    expect(wrap).toContain('<SectionLabel>Crew highlights</SectionLabel>');
     expect(wrap).not.toContain('accessibilityRole="list"');
   });
 });

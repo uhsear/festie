@@ -21,7 +21,7 @@ import AppPressable from '../components/AppPressable';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { RATING_IONICON } from '../lib/ratingIcon';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
-import { decideOpenOnCrew, hasCrewWrap } from '../lib/wrapTab';
+import { decideOpenOnCrew } from '../lib/wrapTab';
 import { useSharedValue, withTiming, Easing, useDerivedValue, runOnJS } from 'react-native-reanimated';
 import EmptyState from '../components/EmptyState';
 import Button from '../components/Button';
@@ -257,11 +257,7 @@ export default function WrapScreen() {
     }
     if (cards.length === 0) {
       return archived ? (
-        <WrapPending
-          title={COPY.wrap.emptyEnded.title}
-          message={COPY.wrap.emptyEnded.description}
-          action={hasCrewWrap(data) ? { label: COPY.wrap.emptyEnded.cta, onPress: () => selectTab('crew') } : undefined}
-        />
+        <WrapPending title={COPY.wrap.emptyEnded.title} message={COPY.wrap.emptyEnded.description} />
       ) : (
         <WrapPending
           title={COPY.wrap.empty.title}
@@ -853,12 +849,12 @@ function CrewWrapTab({
 
         {awardRows.length > 0 ? (
           <View>
-            <SectionLabel>Crew awards</SectionLabel>
+            <SectionLabel>Crew highlights</SectionLabel>
             <View style={[styles.superlative, styles.awardList]}>
               {awardRows.map((row) => (
-                <View key={row.userId} style={styles.award} accessible accessibilityLabel={`${row.name}, ${row.label}`}>
-                  <Text style={styles.superValue}>{row.name}</Text>
-                  <Text style={styles.superSub}>{row.label}</Text>
+                <View key={row.userId} style={styles.award} accessible accessibilityLabel={`${row.label}, ${row.name}`}>
+                  <Text style={styles.superValue}>{row.label}</Text>
+                  <Text style={styles.superSub}>{row.name}</Text>
                 </View>
               ))}
             </View>
@@ -867,7 +863,7 @@ function CrewWrapTab({
 
         {ranked.length > 0 ? (
           <View>
-            <SectionLabel>Everyone&apos;s top 3 sets</SectionLabel>
+            <SectionLabel>Top sets</SectionLabel>
             {ranked.map((m) => (
               <View key={m.userId} style={styles.memberCard}>
                 <Text style={styles.memberName}>{m.name}</Text>

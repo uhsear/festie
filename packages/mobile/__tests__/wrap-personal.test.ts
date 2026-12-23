@@ -10,11 +10,9 @@ describe('personal wrap tab and empty-state source guards', () => {
     expect(wrap).toMatch(/setTab\(next\);\s+setTabChosen\(true\);/);
   });
 
-  it('an archived empty wrap offers the Crew Wrap only when there is one', () => {
+  it('an archived empty wrap has no button: the Crew tab above is the way to the Crew Wrap', () => {
     expect(wrap).toContain('title={COPY.wrap.emptyEnded.title}');
-    expect(wrap).toContain(
-      "action={hasCrewWrap(data) ? { label: COPY.wrap.emptyEnded.cta, onPress: () => selectTab('crew') } : undefined}",
-    );
+    expect(wrap).not.toContain('COPY.wrap.emptyEnded.cta');
   });
 
   it('offers a write only when the festival is known to be live', () => {

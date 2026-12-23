@@ -8,7 +8,7 @@ interface CrewAwardRow {
   label: string;
 }
 
-/** Rows for the Crew awards list: the viewer's own first, kinds this app cannot word left out. */
+/** Rows for the Crew highlights list: the viewer's own first, kinds this app cannot word left out. */
 export function crewAwardRows(awards: CrewWrapData['awards'], myUserId: string | undefined): CrewAwardRow[] {
   const rows: CrewAwardRow[] = [];
   for (const a of awards ?? []) {

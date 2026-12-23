@@ -39,7 +39,9 @@ export function getHomeActions(input: {
       hasCrew ? { key: 'find', kind: 'link', label: COPY.find.action, a11y: 'Find your crew on the map' } : CREW,
     );
   } else {
-    actions.push({ key: 'wrap', kind: 'link', label: COPY.wrap.open, a11y: COPY.wrap.open });
+    // With nothing picked or marked, the Wrap that opens is the crew's, so the label does not call it mine.
+    const wrap = pickCount === 0 ? COPY.wrap.openNeutral : COPY.wrap.open;
+    actions.push({ key: 'wrap', kind: 'link', label: wrap, a11y: wrap });
     if (balanceCents(myBalance) !== 0) {
       actions.push({ key: 'settle', kind: 'link', label: 'Settle up with your crew', a11y: 'Settle up with your crew' });
     }
