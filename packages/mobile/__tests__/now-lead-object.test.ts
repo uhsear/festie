@@ -26,9 +26,15 @@ describe('Now & Next lead object (DP-37)', () => {
     expect(src).toMatch(/<Quiet\s+heading\s+icon=\{CONCEPT_IONICON\.wrap\}\s+title="That's a wrap"/);
     expect(src).toContain("accessibilityRole={heading ? 'header' : undefined}");
   });
-  it('fills one button after the festival: Wrap, plus Settle up only while money is owed', () => {
-    expect(src).toContain('<Button label={COPY.wrap.open} onPress={onWrap} />');
-    expect(src).toContain("variant={unsettled ? 'primary' : 'secondary'}");
+  it('fills one button after the festival: Settle up while money is owed, else the Wrap', () => {
+    const screen = read('app/festival-mode.tsx');
+    // A balance that is still loading or failed is null, and never counts as owed or settled.
+    expect(screen).toContain('const moneyOwed = balance !== null && Math.abs(balance) > 0.01;');
+    expect(screen.match(/moneyOwed=\{moneyOwed\}/g)).toHaveLength(2);
+    expect(screen).toMatch(/balance=\{balance\}\s/);
+    expect(src).toContain("<Button label={COPY.wrap.open} variant={moneyOwed ? 'secondary' : 'primary'} onPress={onWrap} />");
+    expect(src).toContain('{moneyOwed ? <Button label="Settle up" onPress={onSettle} /> : null}');
+    expect(src).toContain('{wrapUpBalanceLine(balance, balanceFailed)}');
   });
 });
 
