@@ -100,6 +100,7 @@ function makeDeps(overrides: any = {}) {
     sanitizeString: (s: any, max: any) => (s || '').trim().slice(0, max || 100),
     sanitizeIdentifier: (s: any) => (s ? String(s).trim() : null),
     createOpaqueId: () => 'opaque-123',
+    hashSessionToken: (t: any) => `hashed-${t}`,
     createAuditLog: (action: any, actorType: any, details: any) => ({ action, actorType, ...details }),
     invalidateUserCache: mock.fn(),
     getRequestIp: () => '127.0.0.1',

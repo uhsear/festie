@@ -212,6 +212,7 @@ describe('Notification routes — web push', () => {
       sanitizeString: (s: string) => s,
       sanitizeIdentifier: (s: string) => s,
       createOpaqueId: () => 'dtoken-1',
+      hashSessionToken: (t: string) => `hashed-${t}`,
       getRequestIp: () => '127.0.0.1',
       sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
       sendError: (res: any, status: number, message: string, code: string) =>

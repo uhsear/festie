@@ -34,9 +34,10 @@ describe('push cleanup on delete and forced sign-out (source-level guards)', () 
     expect(body.indexOf('if (isTransientAuthError(err)) throw err')).toBeLessThan(body.indexOf('.logout()'));
   });
 
-  it('onUnauthorized unregisters AFTER logout() so the token DELETE is not re-401ed', () => {
+  it('onUnauthorized resets on-device reminders after logout() and keeps the push token', () => {
     const src = read('app/_layout.tsx');
     const body = src.slice(src.indexOf('onUnauthorized'));
-    expect(body.indexOf('await unregisterPushOnSignOut()')).toBeGreaterThan(body.indexOf('.logout()'));
+    expect(body.indexOf('await resetRemindersOnForcedSignOut()')).toBeGreaterThan(body.indexOf('.logout()'));
+    expect(src).not.toContain('unregisterPushOnSignOut');
   });
 });

@@ -632,10 +632,11 @@ describe('createSessionsStore', () => {
 
   describe('createUserSession', () => {
     it('inserts session and returns empty evicted list when under limit', async () => {
-      // BEGIN, INSERT, SELECT FOR UPDATE (1 session), COMMIT
+      // BEGIN, INSERT, UPDATE push tokens, SELECT FOR UPDATE (1 session), COMMIT
       const pool = mockPool([
         { rows: [] }, // BEGIN
         { rows: [] }, // INSERT
+        { rows: [] }, // UPDATE push tokens
         { rows: [{ token: 'tok1' }] }, // SELECT (1 session, limit 5 => no eviction)
         { rows: [] }, // COMMIT
       ]);
@@ -653,7 +654,7 @@ describe('createSessionsStore', () => {
     });
 
     it('passes deviceLabel as the sixth INSERT parameter', async () => {
-      const pool = mockPool([{ rows: [] }, { rows: [] }, { rows: [{ token: 'tok1' }] }, { rows: [] }]);
+      const pool = mockPool([{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [{ token: 'tok1' }] }, { rows: [] }]);
       const sessions = createSessionsStore(pool, mockUtils);
 
       await sessions.createUserSession({
@@ -670,7 +671,7 @@ describe('createSessionsStore', () => {
     });
 
     it('stores a NULL device label when none is given', async () => {
-      const pool = mockPool([{ rows: [] }, { rows: [] }, { rows: [{ token: 'tok1' }] }, { rows: [] }]);
+      const pool = mockPool([{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [{ token: 'tok1' }] }, { rows: [] }]);
       const sessions = createSessionsStore(pool, mockUtils);
 
       await sessions.createUserSession({
@@ -685,11 +686,12 @@ describe('createSessionsStore', () => {
     });
 
     it('evicts oldest sessions when over maxPerUser', async () => {
-      // BEGIN, INSERT, SELECT FOR UPDATE (6 sessions, limit 5), DELETE evicted, COMMIT
+      // BEGIN, INSERT, UPDATE push tokens, SELECT FOR UPDATE (6 sessions, limit 5), DELETE evicted, COMMIT
       const sixSessions = Array.from({ length: 6 }, (_, i) => ({ token: `tok${i}` }));
       const pool = mockPool([
         { rows: [] }, // BEGIN
         { rows: [] }, // INSERT
+        { rows: [] }, // UPDATE push tokens
         { rows: sixSessions }, // SELECT (6 sessions)
         { rows: [] }, // DELETE evicted
         { rows: [] }, // COMMIT
@@ -710,7 +712,7 @@ describe('createSessionsStore', () => {
 
     it('evicts multiple tokens when far over limit', async () => {
       const eightSessions = Array.from({ length: 8 }, (_, i) => ({ token: `tok${i}` }));
-      const pool = mockPool([{ rows: [] }, { rows: [] }, { rows: eightSessions }, { rows: [] }, { rows: [] }]);
+      const pool = mockPool([{ rows: [] }, { rows: [] }, { rows: [] }, { rows: eightSessions }, { rows: [] }, { rows: [] }]);
       const sessions = createSessionsStore(pool, mockUtils);
 
       const evicted = await sessions.createUserSession({
@@ -872,7 +874,7 @@ describe('createSessionsStore', () => {
       const result = await sessions.deleteUserSessions('u1');
       assert.deepEqual(result, ['tok1', 'tok2']);
       assert.equal(pool.calls.length, 1);
-      assert.ok(norm(pool.calls[0].sql).startsWith('DELETE FROM user_sessions'));
+      assert.match(norm(pool.calls[0].sql), /DELETE FROM user_sessions WHERE user_id = \$1 RETURNING token, last_access$/);
     });
 
     it('excludes specified token from deletion', async () => {

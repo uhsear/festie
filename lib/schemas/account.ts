@@ -74,6 +74,8 @@ export const pushTokenSchema = z.object({
   deviceName: z.string().max(60).optional().nullable(),
   localRemindersFestivalId: z.string().min(1).max(128).nullable().optional(),
   localRemindersCoversUntil: z.number().int().nonnegative().max(8.64e15).nullable().optional(),
+  // The app registers again at every sign-in, so its pushes may end with this session. Web always does.
+  linkSession: z.boolean().optional(),
 });
 
 // ── Additional notification schemas ──────────────────────────────

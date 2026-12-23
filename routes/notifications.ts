@@ -31,6 +31,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
     sanitizeString,
     sanitizeIdentifier,
     createOpaqueId,
+    hashSessionToken,
     getRequestIp,
     sendSuccess,
     sendError,
@@ -65,7 +66,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
   // effective cap by the worker count).
   router.post('/token', userAuth, rl(5, 'notif-token-reg'), validate(schemas.pushToken), async (req: any, res: any) => {
     try {
-      const { token, platform, deviceName, localRemindersFestivalId, localRemindersCoversUntil } = req.validatedBody;
+      const { token, platform, deviceName, localRemindersFestivalId, localRemindersCoversUntil, linkSession } = req.validatedBody;
       if (!token || typeof token !== 'string' || token.length < TOKEN_MIN_LENGTH || token.length > TOKEN_MAX_LENGTH) {
         return sendError(res, 400, 'Invalid push token', ErrorCodes.INVALID_INPUT);
       }
@@ -91,22 +92,23 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         );
       }
 
-      // Check if token already exists for a different user (token hijacking prevention)
+      // Check if token already exists for a different user (token hijacking prevention).
+      // A token whose session has ended has no owner, so the next account on that phone can take it.
       const tokenOwner = await stores.deviceTokens.getTokenOwner(token);
       if (tokenOwner && tokenOwner.userId !== req.user.userId) {
         // Token belongs to another user — reject to prevent hijacking
         return sendError(res, 400, 'Invalid push token', ErrorCodes.INVALID_INPUT);
       }
 
-      // Enforce per-user token cap
+      // Enforce per-user token cap. A token the user already has takes no new slot.
       const existing = await stores.deviceTokens.listByUser(req.user.userId);
-      if (existing.length >= MAX_TOKENS_PER_USER) {
+      if (existing.length >= MAX_TOKENS_PER_USER && !existing.some((d: any) => d.token === token)) {
         const oldest = existing[existing.length - 1];
         await stores.deviceTokens.unregister(oldest.token, req.user.userId);
       }
 
       const id = createOpaqueId('dtoken');
-      await stores.deviceTokens.register({
+      const registered = await stores.deviceTokens.register({
         id,
         userId: req.user.userId,
         token,
@@ -115,7 +117,9 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         localRemindersFestivalId: localRemindersFestivalId ?? null,
         localRemindersCoversUntil: localRemindersCoversUntil ?? null,
         localRemindersPresent: localRemindersFestivalId !== undefined,
+        sessionToken: linkSession || cleanPlatform === 'web' ? hashSessionToken(req.userToken) : null,
       });
+      if (registered === false) return sendError(res, 400, 'Invalid push token', ErrorCodes.INVALID_INPUT);
       log.info('device token registered', { userId: req.user.userId, platform: cleanPlatform, ip: getRequestIp(req) });
       return sendSuccess(res, { success: true, id });
     } catch (error: any) {

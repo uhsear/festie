@@ -630,9 +630,29 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
         // Update password in database
         await stores.users.update(req.user.userId, { passwordHash: newPasswordHash });
         invalidateUserCache();
-        // Invalidate all existing sessions immediately after password change
-        // to close the window where old sessions remain valid
-        await invalidateUserSessions(req.user.userId);
+        // Replace this session first, in one transaction: its push tokens move to the new one, and a failure
+        // below cannot leave the old session usable. Then end every other session, so none outlives the change.
+        let token;
+        try {
+          token = await createUserSession(
+            req.user.userId,
+            req.user.username,
+            deviceOf(req),
+            req.userToken,
+            createOpaqueId('rtf'),
+          );
+        } catch (error) {
+          // The password has changed but nothing replaced the old sessions: end them all, each on its own.
+          const ended = await Promise.allSettled([
+            invalidateUserSessions(req.user.userId),
+            stores.refreshTokens?.revokeAll(req.user.userId),
+          ]);
+          for (const r of ended) {
+            if (r.status === 'rejected') log.error('change-password cleanup failed', { error: r.reason?.message });
+          }
+          throw error;
+        }
+        await invalidateUserSessions(req.user.userId, token);
         // Also revoke long-lived refresh tokens so a held token chain cannot
         // mint new sessions after the credential change (H2).
         if (stores.refreshTokens) await stores.refreshTokens.revokeAll(req.user.userId);
@@ -642,8 +662,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
         // revocations. `user.email` is spared so an unclicked signup or resend
         // token for the address already on file survives.
         await stores.emailTokens.invalidatePendingEmailChanges(req.user.userId, user.email ?? null);
-        await disconnectUserSockets(req.user.userId, io);
-        const token = await createUserSession(req.user.userId, req.user.username, deviceOf(req));
+        await disconnectUserSockets(req.user.userId, io, token);
         setNoStore(res);
         setUserSessionCookie(res, token);
         // H4: body token only for the native bearer client (see login).
