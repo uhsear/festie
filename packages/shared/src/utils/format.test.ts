@@ -32,7 +32,7 @@ function makeSet(overrides: Partial<FestivalSet> = {}): FestivalSet {
 
 describe('formatFestivalDateRange', () => {
   it('formats a multi-day range with a single trailing year', () => {
-    expect(formatFestivalDateRange('2026-09-04', '2026-09-06')).toBe('Sep 4 – Sep 6, 2026');
+    expect(formatFestivalDateRange('2026-09-04', '2026-09-06')).toBe('Sep 4–6, 2026');
   });
 
   it('collapses a one-day festival to a single date', () => {
@@ -44,7 +44,7 @@ describe('formatFestivalDateRange', () => {
   });
 
   it('accepts ISO datetime strings (uses the date portion)', () => {
-    expect(formatFestivalDateRange('2026-09-04T12:00:00Z', '2026-09-06T00:00:00Z')).toBe('Sep 4 – Sep 6, 2026');
+    expect(formatFestivalDateRange('2026-09-04T12:00:00Z', '2026-09-06T00:00:00Z')).toBe('Sep 4–6, 2026');
   });
 
   it('returns null when either date is missing', () => {
@@ -61,7 +61,7 @@ describe('formatFestivalDateRange', () => {
     // for any user west of UTC. createDateInLocalFrame anchors it locally, so the
     // day in the label must always match the input day regardless of TZ offset.
     const result = formatFestivalDateRange('2026-09-04', '2026-09-06');
-    expect(result).toBe('Sep 4 – Sep 6, 2026');
+    expect(result).toBe('Sep 4–6, 2026');
     expect(result).toContain('Sep 4');
   });
 });
@@ -344,7 +344,7 @@ describe('platformLabel', () => {
     expect(platformLabel('apple_music')).toBe('Apple Music');
     expect(platformLabel('youtube')).toBe('YouTube');
     expect(platformLabel('website')).toBe('Website');
-    expect(platformLabel('twitter')).toBe('X');
+    expect(platformLabel('twitter')).toBe('X (Twitter)');
     expect(platformLabel('bandcamp')).toBe('bandcamp');
   });
 });
@@ -402,8 +402,14 @@ describe('formatDateSpan', () => {
   it('collapses a single-day festival to one date', () => {
     expect(formatDateSpan('2025-06-21', '2025-06-21')).toBe('Jun 21, 2025');
   });
-  it('drops the repeated year inside a same-year span', () => {
-    expect(formatDateSpan('2025-06-21', '2025-06-23')).toBe('Jun 21 – Jun 23, 2025');
+  it('drops the repeated month and year inside a same-month span', () => {
+    expect(formatDateSpan('2025-06-21', '2025-06-23')).toBe('Jun 21–23, 2025');
+  });
+  it('drops only the repeated year when the month changes', () => {
+    expect(formatDateSpan('2027-01-30', '2027-02-01')).toBe('Jan 30 – Feb 1, 2027');
+  });
+  it('keeps both years for the same month in different years', () => {
+    expect(formatDateSpan('2025-06-21', '2026-06-23')).toBe('Jun 21, 2025 – Jun 23, 2026');
   });
   it('keeps both years when they differ', () => {
     expect(formatDateSpan('2024-12-31', '2025-01-01')).toBe('Dec 31, 2024 – Jan 1, 2025');
@@ -442,7 +448,7 @@ describe('artistLinkEntries', () => {
       twitter: 'https://x.com/a',
     });
     expect(out.map((l) => l.key)).toEqual(['spotify', 'instagram', 'twitter', 'zzz']);
-    expect(out[2]!.label).toBe('X');
+    expect(out[2]!.label).toBe('X (Twitter)');
   });
 
   it('returns an empty list for no links', () => {

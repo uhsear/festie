@@ -46,7 +46,7 @@ describe('describeInvitePreview', () => {
     expect(describeInvitePreview(preview)).toEqual({
       title: 'Tent 9',
       stateLine: 'Crew of 6 · 24 spots left',
-      festivalLine: 'EDC Orlando · Nov 6 – Nov 8, 2026',
+      festivalLine: 'EDC Orlando · Nov 6–8, 2026',
       ownerLine: 'Led by asir',
     });
   });
