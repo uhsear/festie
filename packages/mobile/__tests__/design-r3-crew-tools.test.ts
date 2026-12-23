@@ -81,10 +81,16 @@ describe('labels start with the visible text (WCAG 2.5.3)', () => {
     ['components/CrewPacking.tsx', '`Not bringing it: ${item.label}`'],
     ['components/CrewPacking.tsx', '`Remove claim: ${item.label}`'],
     ['components/CrewPolls.tsx', 'accessibilityLabel="Create poll"'],
-    ['components/CrewPolls.tsx', 'accessibilityLabel="Which set? (from the lineup): create a schedule poll"'],
+    ['components/CrewPolls.tsx', "label: 'Your own'"],
+    ['components/CrewPolls.tsx', "label: 'Which set'"],
+    ['components/CrewPolls.tsx', "label: 'Where to meet'"],
     ['components/CrewMeetingPoints.tsx', 'accessibilityLabel="Add meeting point"'],
   ])('%s contains %s', (file, text) => {
     expect(read(file)).toContain(text);
+  });
+
+  it('names each poll kind chip as a radio', () => {
+    expect(read('components/CrewPolls.tsx')).toMatch(/accessibilityRole="radio"\s+accessibilityState=\{\{ checked \}\}\s+accessibilityLabel=\{k\.label\}/);
   });
 });
 
