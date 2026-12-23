@@ -37,7 +37,7 @@ const useStyles = makeStyles((t) => ({
   icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
   title: {
     // Same heading style as the other auth screens; the brand block above carries the wordmark.
-    ...typeStyle('label', 600),
+    ...typeStyle('title'),
     color: t.colors.text.primary,
     textAlign: 'center',
     marginBottom: t.spacing[1],
@@ -96,8 +96,6 @@ export default function ResetPasswordScreen() {
   useAnnounce(done ? AUTH_COPY.passwordChanged : null);
   // The form is swapped for the expired card, so the removed node cannot speak for it.
   useAnnounce(expired || !token ? AUTH_COPY.expiredTitle : null);
-  // The field the validation error names, so it gets a danger border.
-  const [invalidField, setInvalidField] = useState<'new' | 'confirm' | null>(null);
   // A ref, not state: the Go key can fire twice before the busy state re-renders.
   const inFlight = useRef(false);
 
@@ -114,14 +112,12 @@ export default function ResetPasswordScreen() {
     if (first) {
       setError(null);
       setFieldError({ field: invalid.password ? 'new' : 'confirm', message: first });
-      setInvalidField(invalid.password ? 'new' : 'confirm');
       (invalid.password ? newRef : confirmRef).current?.focus();
       return;
     }
     Keyboard.dismiss();
     setError(null);
     setFieldError(null);
-    setInvalidField(null);
     inFlight.current = true;
     setBusy(true);
     try {
@@ -213,13 +209,11 @@ export default function ResetPasswordScreen() {
           inputRef={newRef}
           label={AUTH_COPY.newPasswordLabel}
           reveal
-          invalid={invalidField === 'new'}
           error={fieldError?.field === 'new' ? fieldError.message : undefined}
           value={newPassword}
           onChangeText={(v) => {
             setNewPassword(v);
             if (fieldError?.field === 'new') setFieldError(null);
-            if (invalidField === 'new') setInvalidField(null);
           }}
           autoComplete="password-new"
           textContentType="newPassword"
@@ -234,13 +228,11 @@ export default function ResetPasswordScreen() {
           inputRef={confirmRef}
           label={AUTH_COPY.confirmNewPasswordLabel}
           reveal
-          invalid={invalidField === 'confirm'}
           error={fieldError?.field === 'confirm' ? fieldError.message : undefined}
           value={confirmPassword}
           onChangeText={(v) => {
             setConfirmPassword(v);
             if (fieldError?.field === 'confirm') setFieldError(null);
-            if (invalidField === 'confirm') setInvalidField(null);
           }}
           autoComplete="password-new"
           textContentType="newPassword"

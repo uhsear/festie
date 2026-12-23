@@ -104,6 +104,13 @@ describe('Discord on mobile', () => {
     expect(DISCORD_MOBILE_COPY.finishEmailNotice).toBe('Festie will email this address about your account. You can change it later in More.');
   });
 
+  it('finish sign-up explains a missing Discord email under an empty field, and keeps Hidden by Apple for Apple', () => {
+    const src = read('app/(auth)/complete-signup.tsx');
+    expect(src).toContain("value={payload.email ?? (isDiscordSignup(payload) ? '' : PROVIDER_COPY.privateRelay)}");
+    expect(src).toMatch(/\) : isDiscordSignup\(payload\) \? \(\s*<Text[^>]*>\s*\{DISCORD_MOBILE_COPY\.finishNoEmail\}/);
+    expect(DISCORD_MOBILE_COPY.finishNoEmail).toBe('No verified email on your Discord account. Add one in More.');
+  });
+
   it('the reauth dialog offers Discord for a linked account', () => {
     const src = read('components/admin/ReauthDialog.tsx');
     expect(src).not.toContain("p !== 'discord');\n  return platform");

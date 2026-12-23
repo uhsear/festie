@@ -43,7 +43,7 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[2],
   },
   screenLine: {
-    ...typeStyle('label', 600),
+    ...typeStyle('title'),
     color: t.colors.text.primary,
     textAlign: 'center',
     marginBottom: t.spacing[8],
@@ -255,7 +255,7 @@ export default function LoginScreen() {
 
         <Link href="/(auth)/forgot-password" asChild>
           <AppPressable style={styles.forgotButton} accessibilityRole="link" accessibilityLabel={AUTH_COPY.forgotPasswordLink}>
-            <Text style={styles.linkText}>{AUTH_COPY.forgotPasswordLink}</Text>
+            <Text style={styles.linkTextAccent}>{AUTH_COPY.forgotPasswordLink}</Text>
           </AppPressable>
         </Link>
 
@@ -277,7 +277,7 @@ export default function LoginScreen() {
           accessibilityRole="button"
           accessibilityLabel={AUTH_COPY.browseAsGuest}
         >
-          <Text style={styles.linkText}>{AUTH_COPY.browseAsGuest}</Text>
+          <Text style={styles.linkTextAccent}>{AUTH_COPY.browseAsGuest}</Text>
         </AppPressable>
         <GuestLegalFooter />
       </ScrollView>

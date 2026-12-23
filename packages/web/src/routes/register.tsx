@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import Checkbox from '../components/ui/Checkbox';
 import { useNavigate, useSearch, Link } from '@tanstack/react-router';
 import { useAuth } from '@festie/shared';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -11,7 +10,6 @@ import {
   validateRegister,
   type RegisterErrors,
   type RegisterField,
-  localIsoDate,
 } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -19,6 +17,8 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import AuthTabs from '../components/ui/AuthTabs';
 import AuthLayout from '../components/auth/AuthLayout';
+import DobTermsFields from '../components/auth/DobTermsFields';
+import { linkClass } from '../components/auth/linkClass';
 import ProviderButtons from '../components/auth/ProviderButtons';
 import InviteBanner from '../components/auth/InviteBanner';
 import PasswordStrengthMeter from '../components/auth/PasswordStrengthMeter';
@@ -43,8 +43,6 @@ const FIELD_IDS: Record<RegisterField, string> = {
 
 // Screen order; the first invalid field in this order takes focus.
 const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
-
-const todayIso = () => localIsoDate();
 
 function RegisterPageInner() {
   const navigate = useNavigate();
@@ -107,9 +105,6 @@ function RegisterPageInner() {
       }
     }
   };
-
-  const linkClass =
-    'text-accent-aqua underline underline-offset-2 hover:text-[var(--color-accent-aqua-hover)] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
   return (
     <AuthLayout phoneSample heading={AUTH_COPY.createAccount}>
@@ -209,58 +204,21 @@ function RegisterPageInner() {
           <PasswordStrengthMeter password={password} username={username} email={email} />
         </div>
 
-        <div className="mb-3">
-          <Input
-            id={FIELD_IDS.dateOfBirth}
-            label={AUTH_COPY.dobLabel}
-            type="date"
-            name="dateOfBirth"
-            aria-required="true"
-            max={todayIso()}
-            keepHelper
-            helperText={AUTH_COPY.dobHint}
-            value={dateOfBirth}
-            onChange={(e) => {
-              setDateOfBirth(e.target.value);
-              clearError('dateOfBirth');
-            }}
-            readOnly={isLoading}
-            error={errors.dateOfBirth}
-          />
-        </div>
-
-        {/* TOS checkbox */}
-        <Checkbox
-          id={FIELD_IDS.tosAccepted}
-          className="my-2.5 text-[length:var(--font-size-14)] text-[var(--color-text-secondary)]"
-          checked={tosAccepted}
-          onChange={(e) => {
-            setTosAccepted(e.target.checked);
+        <DobTermsFields
+          dobId={FIELD_IDS.dateOfBirth}
+          dateOfBirth={dateOfBirth}
+          onDateOfBirthChange={(value) => {
+            setDateOfBirth(value);
+            clearError('dateOfBirth');
+          }}
+          tosAccepted={tosAccepted}
+          onTosChange={(checked) => {
+            setTosAccepted(checked);
             clearError('tosAccepted');
           }}
+          errors={errors}
           disabled={isLoading}
-          aria-invalid={Boolean(errors.tosAccepted)}
-          aria-describedby={errors.tosAccepted ? 'authTos-error' : undefined}
-          label={
-            <>
-              {AUTH_COPY.tosAgreePrefix}{' '}
-              <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-                {AUTH_COPY.tosTerms}
-                <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
-              </a>{' '}
-              {AUTH_COPY.tosAnd}{' '}
-              <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-                {AUTH_COPY.tosPrivacy}
-                <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
-              </a>
-            </>
-          }
         />
-        {errors.tosAccepted && (
-          <p id="authTos-error" role="alert" className="text-sm text-[var(--color-text-danger)] mb-3">
-            {errors.tosAccepted}
-          </p>
-        )}
 
         <Button variant="primary" fullWidth type="submit" isLoading={isLoading}>
           {isLoading ? COPY.auth.creatingAccount : AUTH_COPY.createAccount}

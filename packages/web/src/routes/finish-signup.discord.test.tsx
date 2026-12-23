@@ -67,7 +67,10 @@ describe('finish sign-up after Discord', () => {
   it('explains a missing Discord email instead of saying Hidden by Apple', () => {
     mockState = { ...payload, email: null, provider: 'discord' };
     render(<FinishSignupPage />);
-    expect(screen.getByLabelText('Email')).toHaveValue('No verified email on your Discord account. Add one in Account settings.');
+    // The sentence sits under the field, where it wraps; inside the single-line value it was cut off.
+    expect(screen.getByLabelText('Email')).toHaveValue('');
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('No verified email on your Discord account. Add one in More.');
+    expect(screen.getByText('No verified email on your Discord account. Add one in More.')).toBeVisible();
   });
 
   it('keeps Hidden by Apple for an Apple sign-up with no email', () => {

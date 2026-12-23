@@ -42,13 +42,18 @@ describe('r6 auth', () => {
     }
   });
 
-  it('register scrolls to a DOB or Terms error', () => {
-    const src = norm('app/(auth)/register.tsx');
-    expect(src).toContain('scrollRef.current?.scrollTo');
-    expect(src).toContain('rowY.current[row] = y;');
+  it('register and complete-signup scroll to a DOB or Terms error', () => {
+    expect(norm('app/(auth)/register.tsx')).toContain("dobTermsRef.current?.focus(field === 'dateOfBirth' ? 'dob' : 'tos')");
+    expect(norm('app/(auth)/complete-signup.tsx')).toContain("dobTermsRef.current?.focus(found.dateOfBirth ? 'dob' : 'tos')");
+    for (const p of ['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx']) {
+      expect(norm(p)).toContain('scrollRef={scrollRef}');
+      expect(norm(p)).toContain('ref={scrollRef}');
+    }
     const fields = norm('components/DobTermsFields.tsx');
-    expect(fields).toContain("onRowLayout('dob', e.nativeEvent.layout.y)");
-    expect(fields).toContain("onRowLayout('tos', e.nativeEvent.layout.y)");
+    expect(fields).toContain('scrollRef.current?.scrollTo({ y: Math.max(0, rowY.current[row] - t.spacing[6]), animated: !reduceMotion })');
+    expect(fields).toContain('AccessibilityInfo.setAccessibilityFocus(node)');
+    expect(fields).toContain('rowY.current.dob = e.nativeEvent.layout.y;');
+    expect(fields).toContain('rowY.current.tos = e.nativeEvent.layout.y;');
   });
 
   it('visible labels are contained in accessible names', () => {

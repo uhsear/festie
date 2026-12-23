@@ -51,6 +51,15 @@ describe('ForgotPasswordPage', () => {
     expect(mockForgot).not.toHaveBeenCalled();
   });
 
+  it('rejects an address the server would refuse', async () => {
+    const user = userEvent.setup();
+    render(<ForgotPasswordPage />);
+    await user.type(screen.getByLabelText('Email'), 'a..b@x.com');
+    await user.click(screen.getByRole('button', { name: 'Send reset link' }));
+    expect(await screen.findByText("That email address doesn't look right. Check it and try again.")).toBeInTheDocument();
+    expect(mockForgot).not.toHaveBeenCalled();
+  });
+
   it('refocuses and selects the email field after "Use a different email"', async () => {
     const user = userEvent.setup();
     render(<ForgotPasswordPage />);

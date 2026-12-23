@@ -1,5 +1,16 @@
-import { useImperativeHandle, useState, type Ref, type RefObject } from 'react';
-import { Keyboard, Modal, Platform, Pressable, Text, View, type HostInstance } from 'react-native';
+import { useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
+import {
+  AccessibilityInfo,
+  findNodeHandle,
+  Keyboard,
+  Modal,
+  Platform,
+  Pressable,
+  Text,
+  View,
+  type HostInstance,
+  type ScrollViewInstance,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -8,6 +19,7 @@ import { AUTH_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import AppPressable from './AppPressable';
 import { openPage } from './GuestLegalFooter';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 
 const useStyles = makeStyles((t) => ({
   label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
@@ -61,7 +73,11 @@ const useStyles = makeStyles((t) => ({
   iosPickerDoneButton: { minHeight: 44, minWidth: 44, alignItems: 'flex-end' as const, justifyContent: 'center' as const },
 }));
 
-export type DobTermsHandle = { openDobPicker: () => void };
+export type DobTermsHandle = {
+  openDobPicker: () => void;
+  /** Scrolls to the control and moves the screen reader there, for a validation error. */
+  focus: (row: 'dob' | 'tos') => void;
+};
 
 type Props = {
   ref?: Ref<DobTermsHandle>;
@@ -72,10 +88,8 @@ type Props = {
   tosAccepted: boolean;
   onToggleTos: () => void;
   tosError?: string;
-  /** Targets for the parent's focusControl: scroll to the row, then move the screen reader to the control. */
-  dobRef: RefObject<HostInstance | null>;
-  tosRef: RefObject<HostInstance | null>;
-  onRowLayout: (row: 'dob' | 'tos', y: number) => void;
+  /** The screen's ScrollView. These rows are its direct content, so their layout y is its scroll offset. */
+  scrollRef: RefObject<ScrollViewInstance | null>;
 };
 
 /** Date-of-birth picker and Terms checkbox shared by register and complete-signup. */
@@ -87,12 +101,15 @@ export default function DobTermsFields({
   tosAccepted,
   onToggleTos,
   tosError,
-  dobRef,
-  tosRef,
-  onRowLayout,
+  scrollRef,
 }: Props) {
   const styles = useStyles();
   const t = useTokens();
+  const reduceMotion = useReduceMotion();
+  const dobRef = useRef<HostInstance>(null);
+  const tosRef = useRef<HostInstance>(null);
+  // Content-space y of the DOB and Terms rows, so an error can scroll its control into view.
+  const rowY = useRef({ dob: 0, tos: 0 });
   const insets = useSafeAreaInsets();
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const [showIosPicker, setShowIosPicker] = useState(false);
@@ -123,7 +140,12 @@ export default function DobTermsFields({
     if (Platform.OS === 'android') openAndroidPicker();
     else setShowIosPicker(true);
   };
-  useImperativeHandle(ref, () => ({ openDobPicker }));
+  const focus = (row: 'dob' | 'tos') => {
+    scrollRef.current?.scrollTo({ y: Math.max(0, rowY.current[row] - t.spacing[6]), animated: !reduceMotion });
+    const node = findNodeHandle((row === 'dob' ? dobRef : tosRef).current);
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  };
+  useImperativeHandle(ref, () => ({ openDobPicker, focus }));
 
   return (
     <>
@@ -134,7 +156,9 @@ export default function DobTermsFields({
       </Text>
       <Pressable
         ref={dobRef}
-        onLayout={(e) => onRowLayout('dob', e.nativeEvent.layout.y)}
+        onLayout={(e) => {
+          rowY.current.dob = e.nativeEvent.layout.y;
+        }}
         onPress={openDobPicker}
         android_ripple={{ color: t.colors.overlay[4] }}
         style={({ pressed }) => [
@@ -156,7 +180,12 @@ export default function DobTermsFields({
       ) : null}
       <Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>
 
-      <View style={styles.tosRow} onLayout={(e) => onRowLayout('tos', e.nativeEvent.layout.y)}>
+      <View
+        style={styles.tosRow}
+        onLayout={(e) => {
+          rowY.current.tos = e.nativeEvent.layout.y;
+        }}
+      >
         <Pressable
           ref={tosRef}
           onPress={onToggleTos}

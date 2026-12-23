@@ -16,6 +16,7 @@ export const DISCORD_MOBILE_COPY = {
   consentDeny: DISCORD_COPY.deny,
   roleNotice: DISCORD_COPY.roleNotice,
   finishEmailNotice: DISCORD_COPY.finishEmailNotice,
+  finishNoEmail: DISCORD_COPY.finishNoEmail,
   signedIn: "You're signed in",
   goHome: 'Go home',
   signInFirst: 'Sign in to link Discord.',

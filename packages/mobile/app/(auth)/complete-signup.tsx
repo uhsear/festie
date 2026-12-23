@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo,
-  findNodeHandle,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   Text,
-  type HostInstance,
   type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
@@ -14,7 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { isApiClientError, mapErrorToUserMessage } from '@festie/shared/services';
-import { REGISTER_COPY, isAtLeast18, registerErrorField, usernameError } from '@festie/shared/utils';
+import { localIsoDate, registerErrorField, usernameError, validateSignupBasics } from '@festie/shared/utils';
 import { AUTH_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import type { ProviderSignupPayload } from '@festie/shared/types';
@@ -32,7 +29,6 @@ import { requestDiscordConsent } from '../../lib/discordConsent';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 
 const useStyles = makeStyles((t) => ({
@@ -51,9 +47,6 @@ const useStyles = makeStyles((t) => ({
 }));
 
 type Errors = { username?: string; dateOfBirth?: string; tosAccepted?: string };
-
-const toIso = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function CompleteSignupScreen() {
   const styles = useStyles();
@@ -78,12 +71,7 @@ export default function CompleteSignupScreen() {
   const [attempt, setAttempt] = useState(0);
   const usernameRef = useRef<TextInputInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const reduceMotion = useReduceMotion();
   const dobTermsRef = useRef<DobTermsHandle>(null);
-  const dobRef = useRef<HostInstance>(null);
-  const tosRef = useRef<HostInstance>(null);
-  // Content-space y of the DOB and Terms rows, so an error can scroll its control into view.
-  const rowY = useRef({ dob: 0, tos: 0 });
   // Read once: the invite that led here shows on the screen that completes the join.
   const [inviteCode] = useState(getPendingInvite);
 
@@ -112,27 +100,15 @@ export default function CompleteSignupScreen() {
     setErrors((e) => ({ ...e, tosAccepted: undefined }));
   };
 
-  // DOB and the Terms checkbox are not text inputs: scroll to them and move the screen reader there.
-  const focusControl = (field: 'dob' | 'tos') => {
-    scrollRef.current?.scrollTo({ y: Math.max(0, rowY.current[field] - t.spacing[6]), animated: !reduceMotion });
-    const node = findNodeHandle((field === 'dob' ? dobRef : tosRef).current);
-    if (node) AccessibilityInfo.setAccessibilityFocus(node);
-  };
-
   const submit = async () => {
     if (busy) return;
     setAttempt((n) => n + 1);
-    const found: Errors = {};
     const name = username.trim();
-    const nameRule = name ? usernameError(name) : REGISTER_COPY.usernameRequired;
-    if (nameRule) found.username = nameRule;
-    if (!dob) found.dateOfBirth = REGISTER_COPY.dobRequired;
-    else if (!isAtLeast18(toIso(dob))) found.dateOfBirth = REGISTER_COPY.under18;
-    if (!tosAccepted) found.tosAccepted = REGISTER_COPY.tosRequired;
+    const found: Errors = validateSignupBasics({ username, dateOfBirth: dob ? localIsoDate(dob) : '', tosAccepted });
     setErrors(found);
     if (!dob || Object.keys(found).length > 0) {
       if (found.username) usernameRef.current?.focus();
-      else focusControl(found.dateOfBirth ? 'dob' : 'tos');
+      else dobTermsRef.current?.focus(found.dateOfBirth ? 'dob' : 'tos');
       return;
     }
     setBusy(true);
@@ -141,7 +117,7 @@ export default function CompleteSignupScreen() {
       const { emailVerificationSent } = await completeProviderSignup({
         signupToken: payload.signupToken,
         username: name,
-        dateOfBirth: toIso(dob),
+        dateOfBirth: localIsoDate(dob),
         tosAccepted: true,
       });
       const sent = emailVerificationSent && payload.email;
@@ -200,7 +176,8 @@ export default function CompleteSignupScreen() {
         </Text>
         <TextField
           style={styles.inputReadOnly}
-          value={payload.email ?? PROVIDER_COPY.privateRelay}
+          // Discord sends no email when it is unverified or absent; "Hidden by Apple" would be wrong there.
+          value={payload.email ?? (isDiscordSignup(payload) ? '' : PROVIDER_COPY.privateRelay)}
           editable={false}
           accessibilityLabel={AUTH_COPY.emailLabel}
           accessibilityState={{ disabled: true }}
@@ -208,6 +185,10 @@ export default function CompleteSignupScreen() {
         {payload.email ? (
           <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {DISCORD_MOBILE_COPY.finishEmailNotice}
+          </Text>
+        ) : isDiscordSignup(payload) ? (
+          <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {DISCORD_MOBILE_COPY.finishNoEmail}
           </Text>
         ) : null}
 
@@ -242,11 +223,7 @@ export default function CompleteSignupScreen() {
           tosAccepted={tosAccepted}
           onToggleTos={toggleTos}
           tosError={errors.tosAccepted}
-          dobRef={dobRef}
-          tosRef={tosRef}
-          onRowLayout={(row, y) => {
-            rowY.current[row] = y;
-          }}
+          scrollRef={scrollRef}
         />
 
         {formError ? (
