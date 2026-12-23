@@ -6,7 +6,6 @@ import * as Device from 'expo-device';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import * as WebBrowser from 'expo-web-browser';
 import { buildSupportMailto } from '@festie/shared/utils';
 import {
   ACCOUNT_COPY,
@@ -19,7 +18,7 @@ import {
 } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
 import { themeModeOf, useAuthStore, useNotificationPrefsStore, useUIStore } from '@festie/shared/stores';
-import { openPage } from '../../components/GuestLegalFooter';
+import { LegalLinks, openPage } from '../../components/GuestLegalFooter';
 import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import { APP_VERSION_TEXT } from '../../lib/appVersion';
 import AppPressable from '../../components/AppPressable';
@@ -151,66 +150,75 @@ function AppearancePage() {
   const canMatchSystem = Constants.expoConfig?.userInterfaceStyle === 'automatic';
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.groupHeading} accessibilityRole="header">{ACCOUNT_COPY.themeTitle}</Text>
-      <View accessibilityRole="radiogroup">
-      {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o) => {
-        // Without "Match system" the stored mode can still be 'system'; check the painted theme.
-        const checked = (!canMatchSystem && themeMode === 'system' ? theme : themeMode) === o.value;
-        return (
-          <AppPressable
-            key={o.value}
-            style={styles.row}
-            onPress={() => {
-              haptics.select();
-              setThemeMode(o.value);
-            }}
-            activeOpacity={0.7}
-            accessibilityRole="radio"
-            accessibilityState={{ checked }}
-            accessibilityLabel={o.label}
-            accessibilityHint={o.hint}
-            testID={o.value === 'daylight' ? 'daylight-switch' : `theme-${o.value}`}
-          >
-            <View style={styles.rowBody}>
-              <Text style={styles.rowTitle}>{o.label}</Text>
-              <Text style={styles.rowHint}>
-                {o.hint}
-              </Text>
-            </View>
-            {checked ? <Ionicons name="checkmark" size={t.iconSize.md} color={t.colors.accent.aqua} /> : null}
-          </AppPressable>
-        );
-      })}
+    <>
+      <View style={styles.card}>
+        <Text style={styles.groupHeading} accessibilityRole="header">{ACCOUNT_COPY.themeTitle}</Text>
+        <View accessibilityRole="radiogroup">
+        {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o, i) => {
+          // Without "Match system" the stored mode can still be 'system'; check the painted theme.
+          const checked = (!canMatchSystem && themeMode === 'system' ? theme : themeMode) === o.value;
+          return (
+            <AppPressable
+              key={o.value}
+              style={[styles.row, i > 0 && styles.rowDivider]}
+              onPress={() => {
+                haptics.select();
+                setThemeMode(o.value);
+              }}
+              activeOpacity={0.7}
+              accessibilityRole="radio"
+              accessibilityState={{ checked }}
+              accessibilityLabel={o.label}
+              accessibilityHint={o.hint}
+              testID={o.value === 'daylight' ? 'daylight-switch' : `theme-${o.value}`}
+            >
+              <View style={styles.rowIcon}>
+                <Ionicons
+                  name={checked ? 'radio-button-on' : 'radio-button-off'}
+                  size={t.iconSize.md}
+                  color={checked ? t.colors.accent.aqua : t.colors.text.secondary}
+                />
+              </View>
+              <View style={styles.rowBody}>
+                <Text style={styles.rowTitle}>{o.label}</Text>
+                <Text style={styles.rowHint}>
+                  {o.hint}
+                </Text>
+              </View>
+            </AppPressable>
+          );
+        })}
+        </View>
       </View>
-      <View style={styles.row}>
-        <View style={styles.rowIcon}>
-          <Ionicons
-            name={hapticsEnabled ? 'phone-portrait' : 'phone-portrait-outline'}
-            size={t.iconSize.md}
-            color={hapticsEnabled ? t.colors.accent.aqua : t.colors.text.secondary}
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={styles.rowIcon}>
+            <Ionicons
+              name={hapticsEnabled ? 'phone-portrait' : 'phone-portrait-outline'}
+              size={t.iconSize.md}
+              color={hapticsEnabled ? t.colors.accent.aqua : t.colors.text.secondary}
+            />
+          </View>
+          <View style={styles.rowBody}>
+            <Text style={styles.rowTitle}>{ACCOUNT_COPY.vibrationTitle}</Text>
+            <Text style={styles.rowHint}>
+              {ACCOUNT_COPY.vibrationHint}
+            </Text>
+          </View>
+          <AppSwitch
+            value={hapticsEnabled}
+            onValueChange={(v) => {
+              setHapticsEnabled(v);
+              haptics.select();
+            }}
+            accessibilityLabel={ACCOUNT_COPY.vibrationTitle}
+            accessibilityHint={ACCOUNT_COPY.vibrationHint}
+            accessibilityState={{ checked: hapticsEnabled }}
+            testID="haptics-switch"
           />
         </View>
-        <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>{ACCOUNT_COPY.vibrationTitle}</Text>
-          <Text style={styles.rowHint}>
-            {ACCOUNT_COPY.vibrationHint}
-          </Text>
-        </View>
-        <AppSwitch
-          value={hapticsEnabled}
-          onValueChange={(v) => {
-            setHapticsEnabled(v);
-            haptics.select();
-          }}
-          accessibilityLabel={ACCOUNT_COPY.vibrationTitle}
-          accessibilityHint={ACCOUNT_COPY.vibrationHint}
-          accessibilityState={{ checked: hapticsEnabled }}
-          testID="haptics-switch"
-        />
       </View>
-      <Text style={[styles.rowHint, styles.motionNote]}>{ACCOUNT_COPY.motionNote}</Text>
-    </View>
+    </>
   );
 }
 
@@ -269,56 +277,42 @@ function HelpPage() {
   };
 
   return (
-    <View style={styles.card}>
-      <LinkRow
-        icon="play-circle-outline"
-        title={INTRO_REPLAY_COPY.title}
-        hint={INTRO_REPLAY_COPY.hint}
-        onPress={() => {
-          haptics.tap();
-          useUIStore.getState().setIntroReplay(true);
-        }}
+    <>
+      <View style={styles.card}>
+        <LinkRow
+          icon="play-circle-outline"
+          title={INTRO_REPLAY_COPY.title}
+          hint={INTRO_REPLAY_COPY.hint}
+          onPress={() => {
+            haptics.tap();
+            useUIStore.getState().setIntroReplay(true);
+          }}
+        />
+        <LinkRow
+          divider
+          icon="mail-outline"
+          title={ACCOUNT_COPY.contactSupport}
+          hint={SUPPORT_EMAIL}
+          external
+          onPress={contactSupport}
+        />
+      </View>
+      <LegalLinks
+        items={[
+          {
+            label: GUEST_LEGAL_COPY.terms,
+            hint: 'Opens the terms of service in a browser',
+            onPress: () => void openPage(GUEST_LEGAL_COPY.termsPath),
+          },
+          { label: GUEST_LEGAL_COPY.privacy, hint: 'Opens the privacy policy', onPress: () => router.push('/privacy') },
+          {
+            label: 'Licenses',
+            hint: 'Opens the open-source licenses in a browser',
+            onPress: () => void openPage('/third-party-notices.txt'),
+          },
+        ]}
       />
-      <LinkRow
-        divider
-        icon="mail-outline"
-        title={ACCOUNT_COPY.contactSupport}
-        hint={SUPPORT_EMAIL}
-        external
-        onPress={contactSupport}
-      />
-      <LinkRow
-        divider
-        icon="document-text-outline"
-        title={ACCOUNT_COPY.terms}
-        external
-        onPress={() => {
-          haptics.tap();
-          void openPage(GUEST_LEGAL_COPY.termsPath);
-        }}
-      />
-      <LinkRow
-        divider
-        icon="shield-checkmark-outline"
-        title={ACCOUNT_COPY.privacyTitle}
-        hint={ACCOUNT_COPY.privacyHint}
-        onPress={() => {
-          haptics.tap();
-          router.push('/privacy');
-        }}
-      />
-      <LinkRow
-        divider
-        icon="document-text-outline"
-        title={ACCOUNT_COPY.thirdPartyNotices}
-        hint={ACCOUNT_COPY.thirdPartyNoticesHint}
-        external
-        onPress={() => {
-          haptics.tap();
-          void WebBrowser.openBrowserAsync('https://festie.us/third-party-notices.txt');
-        }}
-      />
-    </View>
+    </>
   );
 }
 
@@ -437,6 +431,10 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[3],
     minHeight: 56,
   },
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
+  },
   rowIcon: {
     width: 24,
     alignItems: 'center',
@@ -452,9 +450,5 @@ const useStyles = makeStyles((t) => ({
   rowHint: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
-  },
-  motionNote: {
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[3],
   },
 }));

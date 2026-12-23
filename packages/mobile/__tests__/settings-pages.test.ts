@@ -41,6 +41,23 @@ describe('More tab index and settings pages', () => {
     expect(page).toContain('options={{ headerShown: true, title: section.label }}');
   });
 
+  it('a theme option shows a radio mark in the icon column', () => {
+    expect(page).toContain("name={checked ? 'radio-button-on' : 'radio-button-off'}");
+    expect(page).not.toContain('name="checkmark"');
+  });
+
+  it('the legal links on the Help page share the guest footer row', () => {
+    expect(page).toContain('<LegalLinks');
+    expect(page).toContain("openPage('/third-party-notices.txt')");
+    expect(read('components/GuestLegalFooter.tsx')).toContain('<LegalLinks items={items} testID="guest-legal-footer" />');
+  });
+
+  it('the identity card repeats neither the email nor the upload rules', () => {
+    const card = read('components/AccountIdentityCard.tsx');
+    expect(card).not.toContain('user?.email');
+    expect(card).not.toContain('AVATAR_COPY.rules');
+  });
+
   it('switches on a page use AppSwitch', () => {
     expect(page).not.toMatch(/<Switch\b/);
   });

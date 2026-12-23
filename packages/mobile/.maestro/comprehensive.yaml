@@ -125,9 +125,9 @@ env:
 - tapOn:
     id: "account-row-help"
 - extendedWaitUntil:
-    visible: "Privacy policy"
+    visible: "Contact support"
     timeout: 20000
-- tapOn: "Privacy policy"
+- tapOn: "Privacy"
 - extendedWaitUntil:
     visible: "Privacy"
     timeout: 20000
