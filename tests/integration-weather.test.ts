@@ -137,6 +137,51 @@ describe('Integration — Weather', { concurrency: 1 }, () => {
     }
   });
 
+  test('overlapping requests share one upstream fetch, and a failed one is retried', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const erin = await registerUser(server, 'weather-erin-' + Date.now());
+    const festivalId = 'weather-shared-' + Date.now();
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await seedFestival(pool, { id: festivalId, published: true, sets: [] });
+      await pool.query('UPDATE festivals SET latitude = 10, longitude = 10 WHERE id = $1', [festivalId]);
+    } finally {
+      await pool.end();
+    }
+
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    let upstreamDown = true;
+    globalThis.fetch = (async () => {
+      calls++;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (upstreamDown) throw new TypeError('fetch failed');
+      return new Response(JSON.stringify({ timezone: 'GMT' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+    const getTwice = () =>
+      Promise.all(
+        [1, 2].map(() => server.request.get('/api/v1/weather/' + festivalId).set('x-user-token', erin.token))
+      );
+    try {
+      const failed = await getTwice();
+      assert.deepEqual(failed.map((r) => r.status), [500, 500]);
+
+      upstreamDown = false;
+      calls = 0;
+      const ok = await getTwice();
+      assert.deepEqual(ok.map((r) => r.body.data?.available), [true, true]);
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   test('requires authentication', async () => {
     const server = await startServer();
     servers.push(server);
