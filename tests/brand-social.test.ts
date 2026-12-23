@@ -32,7 +32,7 @@ describe('social preview and README banner', () => {
   });
 
   it('banner images carry no text, so they cannot state a user count', () => {
-    for (const name of ['lockup-horizontal.svg', 'lockup-horizontal-daylight.svg']) {
+    for (const name of ['name.svg', 'name-daylight.svg']) {
       assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'docs/brand', name), 'utf8'), /<text|<tspan/);
     }
   });

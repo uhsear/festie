@@ -40,7 +40,7 @@ a { color: var(--ds-accent); text-underline-offset: 3px; }
 a:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 strong { color: var(--ds-text); }
 .legal-nav { display: flex; align-items: center; min-height: 44px; margin-bottom: 1.5rem; }
-.legal-nav .ds-lockup { justify-content: center; min-width: 44px; min-height: 44px; }
+.legal-nav .ds-lockup { min-width: 44px; min-height: 44px; }
 .skip-link:not(:focus) { position: absolute; left: -9999px; }
 .skip-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; margin-bottom: 0.5rem; background: var(--ds-card); border: 1px solid var(--ds-border); border-radius: 8px; }
 .effective-date a { display: inline-block; padding: 0.75rem 0; margin: -0.75rem 0; }

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * check-ground.mjs — fail when a static launch surface uses a ground colour that is not the token.
- * Reads bg.primary from packages/shared/src/tokens/colors.ts (stage) and colorsDaylight.ts, then
- * compares the static HTML, JS, JSON and script copies that cannot import the token module.
+ * Reads bg.primary from packages/shared/src/tokens/colors.ts (stage) and colorsDaylight.ts, and the
+ * Stage accent for the Android icon tile, then compares the static HTML, JS, JSON and script copies that cannot import the token module.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -34,8 +34,10 @@ expect(`web/public/theme-init.js does not use ${stage} and ${daylight}`, init.in
 const app = JSON.parse(read('packages/mobile/app.json')).expo;
 const splash = app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen')?.[1]?.backgroundColor;
 expect(`mobile app.json splash backgroundColor is ${splash}, not ${stage}`, splash === stage);
-expect(`mobile app.json adaptiveIcon backgroundColor is ${app.android?.adaptiveIcon?.backgroundColor}, not ${stage}`,
-  app.android?.adaptiveIcon?.backgroundColor === stage);
+// The app icon is an aqua tile, not the ground (docs/brand/README.md).
+const tile = /accent:\s*\{[^}]*?\baqua:\s*'(#[0-9a-f]{6})'/i.exec(read('packages/shared/src/tokens/colors.ts'))?.[1];
+expect(`mobile app.json adaptiveIcon backgroundColor is ${app.android?.adaptiveIcon?.backgroundColor}, not the Stage accent ${tile}`,
+  Boolean(tile) && app.android?.adaptiveIcon?.backgroundColor === tile);
 
 if (errors.length) {
   console.error(`check-ground: ${errors.length} mismatch(es)\n  - ${errors.join('\n  - ')}`);

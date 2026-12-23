@@ -1,12 +1,12 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { FESTIE_MARK_PATHS, FESTIE_MARK_SMALL_PATHS, FESTIE_WORDMARK_PATH, festieMarkFills } from '@festie/shared/brand';
+import { FESTIE_MARK_PATH, FESTIE_MARK_SMALL_PATH, festieNameArt } from '@festie/shared/brand';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
 import BrandWordmark from './BrandWordmark';
 import BrandMark from './BrandMark';
 
-const fillsOf = (el: Element) => [...el.querySelectorAll('path')].map((p) => p.getAttribute('fill'));
+const partsOf = (el: Element) => [...el.querySelectorAll('path')].map((p) => ({ fill: p.getAttribute('fill'), d: p.getAttribute('d') }));
 
 describe('BrandMark', () => {
   afterEach(() => useUIStore.setState({ theme: 'stage' }));
@@ -14,17 +14,15 @@ describe('BrandMark', () => {
   it.each([
     ['stage', colors],
     ['daylight', colorsDaylight],
-  ] as const)('draws the %s mark in token fills', (theme, palette) => {
+  ] as const)('draws the %s mark in the accent', (theme, palette) => {
     useUIStore.setState({ theme });
     const { container } = render(<BrandMark size={64} />);
-    const f = festieMarkFills(palette);
-    expect(fillsOf(container)).toEqual([f.old, f.mid, f.new, f.head]);
-    expect([...container.querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual(Object.values(FESTIE_MARK_PATHS));
+    expect(partsOf(container)).toEqual([{ fill: palette.accent.aqua, d: FESTIE_MARK_PATH }]);
   });
 
   it('uses the small master under 32 px', () => {
     const { container } = render(<BrandMark size={20} />);
-    expect([...container.querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual(Object.values(FESTIE_MARK_SMALL_PATHS));
+    expect(partsOf(container).map((p) => p.d)).toEqual([FESTIE_MARK_SMALL_PATH]);
   });
 });
 
@@ -32,16 +30,18 @@ describe('BrandWordmark', () => {
   afterEach(() => useUIStore.setState({ theme: 'stage' }));
 
   it.each([
-    ['stage', colors],
-    ['daylight', colorsDaylight],
-  ] as const)('draws the wordmark path in %s text.primary and names it for screen readers', (theme, palette) => {
+    ['stage', colors, false],
+    ['daylight', colorsDaylight, false],
+    ['stage', colors, true],
+    ['daylight', colorsDaylight, true],
+  ] as const)('draws the name in %s fills and names it for screen readers', (theme, palette, display) => {
     useUIStore.setState({ theme });
-    const { getByTestId } = render(<BrandWordmark />);
+    const { getByTestId } = render(<BrandWordmark display={display} />);
     const el = getByTestId('brand-wordmark');
     expect(el.textContent).toBe('FESTIE');
-    const path = el.querySelector('path');
-    expect(path?.getAttribute('d')).toBe(FESTIE_WORDMARK_PATH);
-    expect(path?.getAttribute('fill')).toBe(palette.text.primary);
+    const art = festieNameArt(palette, display);
+    expect(partsOf(el)).toEqual(art.parts);
+    expect(el.querySelector('svg')?.getAttribute('viewBox')).toBe(art.viewBox);
   });
 
   it('keeps one height whatever the breakpoint classes say', () => {
@@ -49,11 +49,8 @@ describe('BrandWordmark', () => {
     expect(getByTestId('brand-wordmark').querySelector('svg')?.getAttribute('height')).toBe('28');
   });
 
-  it('draws the mark only when markSize is set', () => {
-    const none = render(<BrandWordmark />);
-    expect(none.queryByTestId('brand-mark')).toBeNull();
-    none.unmount();
-    const { getByTestId } = render(<BrandWordmark markSize={32} />);
-    expect(getByTestId('brand-mark').getAttribute('width')).toBe('32');
+  it('never draws the mark beside the name', () => {
+    const { queryByTestId } = render(<BrandWordmark />);
+    expect(queryByTestId('brand-mark')).toBeNull();
   });
 });

@@ -20,7 +20,6 @@ import AuthField from '../../components/AuthField';
 import DobTermsFields, { type DobTermsHandle } from '../../components/DobTermsFields';
 import TextField from '../../components/TextField';
 import Button from '../../components/Button';
-import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
 import InviteCard from '../../components/InviteCard';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
@@ -160,7 +159,6 @@ export default function CompleteSignupScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <BrandMark />
         <BrandWordmark />
         <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
           {PROVIDER_COPY.finishTitle}

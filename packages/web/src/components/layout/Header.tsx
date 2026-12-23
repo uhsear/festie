@@ -6,7 +6,6 @@ import { APP_SECTIONS } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { INBOX_COPY, inboxBadgeLabel } from '@festie/shared/constants/inboxCopy';
-import BrandMark from '../brand/BrandMark';
 import BrandWordmark from '../brand/BrandWordmark';
 import { cn } from '@/lib/utils';
 import UserMenu from './UserMenu';
@@ -104,9 +103,8 @@ export default function Header() {
                 </>
               )}
             </span>
-            {/* Cap height 14 px (docs/brand/README.md). Under 480 px the right-hand controls leave under 100 px, so the mark drops and the name stays whole. */}
-            <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline gap-2">
-              <BrandMark size={24} className="shrink-0 max-[480px]:hidden" />
+            {/* Cap height 14 px, 76 px wide (docs/brand/README.md). At 390 px the right-hand controls leave 80 px, so the name takes back most of the gap after the status slot. The focus ring is inset where the left section clips its overflow. */}
+            <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline max-[480px]:-ml-1.5 max-md:focus-visible:![outline-offset:-2px]">
               <BrandWordmark height={20} />
             </Link>
           </div>

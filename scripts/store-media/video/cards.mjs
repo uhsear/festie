@@ -19,7 +19,7 @@ function cardHtml({ target, layout, beat, capture, standin, lockup }) {
   const left = capture ? capture.x : (W - layout.captureWidth * k) / 2;
   const place = capture ? `bottom:${H - capture.y + layout.captionGap * k}px` : `top:${beat.captionY * k}px`;
   const font = dataUri('packages/web/public/fonts/space-grotesk/space-grotesk-latin.woff2', 'font/woff2');
-  const mark = dataUri('docs/brand/lockup-stacked.svg', 'image/svg+xml');
+  const mark = dataUri('docs/brand/display-name.svg', 'image/svg+xml');
   // The disclosure sits above the caption, so the caption is the last line a viewer reads.
   const disclosure = beat.disclosure ? `<span id="disclosure">${escapeHtml(beat.disclosure)}</span>` : '';
   return `<!doctype html><meta charset="utf-8"><style>
