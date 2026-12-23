@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COPY } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { TAB_ROLE } from '../lib/tabRole';
 import AppPressable from '../components/AppPressable';
 import PlanLinkPanel from '../components/PlanLinkPanel';
 import PlanQRShare from '../components/PlanQRShare';
@@ -61,7 +62,7 @@ export default function PlanShareScreen() {
               style={[styles.tab, active && styles.tabActive]}
               activeOpacity={0.7}
               onPress={() => selectTab(item.key)}
-              accessibilityRole="tab"
+              accessibilityRole={TAB_ROLE}
               accessibilityState={{ selected: active }}
               accessibilityLabel={item.label}
             >

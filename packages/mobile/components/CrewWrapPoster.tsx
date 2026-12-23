@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { POSTER } from '@festie/shared/tokens';
-import { CREW_POSTER_NO_SEEN, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
+import { LOVED_SECTION_LABEL, bothLovedLabel, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
 import { posterFont } from '../hooks/useTokens';
 import type {
   CrewWrapOverlapPair,
@@ -38,7 +38,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
 
   return (
     <PosterFrame festivalName={festivalName} kicker="CREW WRAP" byline={byline}>
-      <PosterDominant value={dominant.value} label={dominant.label} sub={crewName} />
+      <PosterDominant value={dominant.value} label={dominant.label} sub={`${crewName} \u00b7 ${wrap.memberCount} in the crew`} />
       {topOverlap ? (
         <View style={s.superlative}>
           <Text allowFontScaling={false} style={s.superLabel}>MOST-OVERLAPPING TASTE</Text>
@@ -46,7 +46,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
             {`${topOverlap.aName} + ${topOverlap.bName}`}
           </Text>
           <Text allowFontScaling={false} style={s.superSub} numberOfLines={1}>
-            {`${topOverlap.shared} shared pick${topOverlap.shared === 1 ? '' : 's'}` +
+            {bothLovedLabel(topOverlap.shared) +
               (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
           </Text>
         </View>
@@ -62,30 +62,30 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
         </View>
       ) : null}
 
-      <View>
-        <Text allowFontScaling={false} style={s.superLabel}>SETS YOU SAW TOGETHER</Text>
-        {seenTogether.length > 0 ? (
-          seenTogether.map((set) => (
+      {seenTogether.length > 0 ? (
+        <View>
+          <Text allowFontScaling={false} style={s.superLabel}>{LOVED_SECTION_LABEL.toUpperCase()}</Text>
+          {seenTogether.map((set) => (
             <View key={set.setId} style={[s.seenRow, { borderBottomColor: C.rule }]}>
               <Text allowFontScaling={false} style={s.seenArtist} numberOfLines={1}>
                 {set.artist}
               </Text>
               <Text allowFontScaling={false} style={s.seenCount}>{lovedByLabel(set.count)}</Text>
             </View>
-          ))
-        ) : (
-          <Text allowFontScaling={false} style={s.empty}>{CREW_POSTER_NO_SEEN}</Text>
-        )}
-      </View>
+          ))}
+        </View>
+      ) : null}
 
-      <View style={s.statsGrid}>
-        {statCells.map((cell) => (
-          <View key={cell.label} style={[s.statCell, { backgroundColor: C.tile, borderColor: C.rule }]}>
-            <Text allowFontScaling={false} style={s.statValue}>{cell.value}</Text>
-            <Text allowFontScaling={false} style={s.statLabel}>{cell.label}</Text>
-          </View>
-        ))}
-      </View>
+      {statCells.length > 0 ? (
+        <View style={s.statsGrid}>
+          {statCells.map((cell) => (
+            <View key={cell.label} style={[s.statCell, { backgroundColor: C.tile, borderColor: C.rule }]}>
+              <Text allowFontScaling={false} style={s.statValue}>{cell.value}</Text>
+              <Text allowFontScaling={false} style={s.statLabel}>{cell.label}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </PosterFrame>
   );
 }
@@ -98,7 +98,6 @@ const s = StyleSheet.create({
   seenRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1 },
   seenArtist: { ...posterFont(700), flex: 1, fontSize: F.artist, color: C.text },
   seenCount: { ...posterFont(700), fontSize: F.secondary, color: C.accent },
-  empty: { ...posterFont(400), fontSize: F.secondary, color: C.secondary, marginTop: 8 },
   statsGrid: { marginTop: 24, flexDirection: 'row', gap: 18 },
   statCell: { flex: 1, borderRadius: 20, borderWidth: 1, paddingVertical: 28, alignItems: 'center' },
   statValue: { ...posterFont(700), fontSize: F.statValue, color: C.accent, lineHeight: 64 },

@@ -8,6 +8,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
 import CountBadge from './CountBadge';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { TAB_ROLE } from '../lib/tabRole';
 
 export type { CrewTabKey };
 
@@ -88,7 +89,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
               testID={`crew-tab-${tab.key}`}
               style={[styles.tab, active && styles.tabActive]}
               onPress={() => handlePress(tab.key)}
-              accessibilityRole="tab"
+              accessibilityRole={TAB_ROLE}
               accessibilityState={{ selected: active }}
               accessibilityLabel={
                 typeof badge === 'number' && badge > 0
