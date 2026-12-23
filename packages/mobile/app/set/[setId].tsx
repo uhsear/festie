@@ -90,7 +90,7 @@ import { ensureStageTextContrast } from '../../lib/stageTextContrast';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useNow } from '../../hooks/useNow';
-import { PickPressable, usePickPop, useRepeatPress } from '../../hooks/usePickPop';
+import { PickPressable, usePickPop, useRepeatPress, useShownPick } from '../../hooks/usePickPop';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import Button from '../../components/Button';
 import TextField from '../../components/TextField';
@@ -149,8 +149,6 @@ const HEADER_FADE_PT = 12;
 interface SheetPickButtonProps {
   value: Priority;
   active: boolean;
-  /** Rises with each failed save, so a fill that no pick followed goes back. */
-  failures: number;
   isRepeat: (priority: Priority) => boolean;
   onPick: (priority: Priority | null) => void;
   accessibilityLabel: string;
@@ -158,9 +156,9 @@ interface SheetPickButtonProps {
 }
 
 /** One Must, Want or Maybe button under "Your pick". It never waits for the network. */
-function SheetPickButton({ value, active, failures, isRepeat, onPick, accessibilityLabel, children }: SheetPickButtonProps) {
+function SheetPickButton({ value, active, isRepeat, onPick, accessibilityLabel, children }: SheetPickButtonProps) {
   const styles = useStyles();
-  const { play, style, press } = usePickPop(value, active, failures);
+  const { play, style, press } = usePickPop(value, active);
   return (
     <PickPressable
       {...press}
@@ -478,7 +476,7 @@ export default function SetDetailScreen() {
   // ---- Actions. ------------------------------------------------------------
   const clearPick = usePickClear(undoNotifier);
   const isRepeatPick = useRepeatPress();
-  const [pickFailures, setPickFailures] = useState(0);
+  const { shownPick, showUntilSaved } = useShownPick(myPick);
   // No lock while a save runs: the store keeps the newest pick when saves overlap.
   const handlePriority = useCallback(
     (priority: Priority | null) => {
@@ -486,19 +484,21 @@ export default function SetDetailScreen() {
       // F34: selection haptic, matching SetCardMobile's priority toggle and the
       // reminder chips below — the same gesture class should always buzz.
       haptics.select();
-      if (priority === null) {
+      // clearPick skips a pick that is not stored yet, so taking back a first pick mid-join is a save of null.
+      if (priority === null && myPick) {
         clearPick(set.id, artistDisplayName(set, b2bSeparator));
         return;
       }
-      savePick(currentFestival.id, set.id, priority).catch((err) => {
-        setPickFailures((n) => n + 1);
+      const save = savePick(currentFestival.id, set.id, priority);
+      showUntilSaved(priority, save);
+      save.catch((err) => {
         haptics.warning();
         useUIStore
           .getState()
           .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
       });
     },
-    [set, currentFestival, readOnly, savePick, haptics, clearPick, b2bSeparator],
+    [set, currentFestival, readOnly, myPick, savePick, showUntilSaved, haptics, clearPick, b2bSeparator],
   );
 
   // A failed reminder save also shows inline, beside the chip that failed.
@@ -779,7 +779,7 @@ export default function SetDetailScreen() {
                 </Text>
                 <View style={styles.priorityRow}>
                   {PRIORITY_BUTTONS.map((option) => {
-                    const active = myPick === option.value;
+                    const active = shownPick === option.value;
                     const accent = priorityColor(t, option.value);
                     if (readOnly) {
                       return active ? (
@@ -798,7 +798,6 @@ export default function SetDetailScreen() {
                         key={option.value}
                         value={option.value}
                         active={active}
-                        failures={pickFailures}
                         isRepeat={isRepeatPick}
                         onPick={handlePriority}
                         accessibilityLabel={

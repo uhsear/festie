@@ -39,18 +39,40 @@ export function useRepeatPress() {
   }, []);
 }
 
+type StoredPick = Priority | null | undefined;
+
+/**
+ * The one pick that Must, Want and Maybe show. A first pick reaches the store only after the festival is
+ * joined, so until then the newest press shows. It ends when its save settles or the stored pick changes.
+ */
+export function useShownPick(stored: StoredPick) {
+  const [press, setPress] = useState<{ priority: Priority | null } | null>(null);
+  const [seen, setSeen] = useState(stored);
+  if (seen !== stored) {
+    setSeen(stored);
+    setPress(null);
+  }
+  const showUntilSaved = useCallback((priority: Priority | null, save: Promise<unknown>) => {
+    const mine = { priority };
+    setPress(mine);
+    const settle = () => setPress((newest) => (newest === mine ? null : newest));
+    save.then(settle, settle);
+  }, []);
+  return { shownPick: press ? press.priority : stored, showUntilSaved };
+}
+
 /** The host of a pick button: spread `press` and `style` from usePickPop on it. */
 export const PickPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
  * Fill, pop and press feedback of one Must, Want or Maybe button, for the set card and the set sheet.
  * Call `play` in the press handler: waiting for `active` would wait for the list render that the save causes.
- * `settleKey` changes when a save failed before `active` ever did, so the fill goes back.
  */
-export function usePickPop(value: Priority, active: boolean, settleKey = 0) {
+export function usePickPop(value: Priority, active: boolean) {
   const t = useTokens();
   const reduceMotion = useReduceMotion();
   const [pressed, setPressed] = useState(false);
+  const [plays, setPlays] = useState(0);
   const accent = priorityColor(t, value);
   // A must pick is a coral outline with a coral glyph: filled coral is reserved for SOS.
   const outline = value === 'must';
@@ -67,11 +89,13 @@ export function usePickPop(value: Priority, active: boolean, settleKey = 0) {
     [reduceMotion, progress],
   );
 
-  useEffect(() => fill(active), [fill, active, settleKey]);
+  // `plays`: two presses, or a press and its failure, can share one render, and then `active` never changes.
+  useEffect(() => fill(active), [fill, active, plays]);
 
   const play = useCallback(
     (on: boolean) => {
       fill(on);
+      setPlays((n) => n + 1);
       if (on && !reduceMotion) {
         scale.set(withSequence(withTiming(1.08, { duration: duration.fast }), withSpring(1, spring.touch)));
       }
