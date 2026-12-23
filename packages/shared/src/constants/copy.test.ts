@@ -158,3 +158,10 @@ describe('COPY.wrap pending states', () => {
     }
   });
 });
+
+describe('COPY.crewLock hints', () => {
+  it('differ by state, and the open one does not claim the crew is locked', () => {
+    expect(COPY.crewLock.hintOff).not.toBe(COPY.crewLock.hintOn);
+    expect(COPY.crewLock.hintOff).not.toMatch(/can't join|can join|no one/i);
+  });
+});
