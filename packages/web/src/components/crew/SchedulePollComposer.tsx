@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   useFestivalStore,
-  useCrewStore,
   useFestival,
   artistDisplayName,
   formatTime,
@@ -16,7 +15,7 @@ import {
   SCHEDULE_POLL_REMINDER_LEAD,
   type PollEndChoice,
 } from '@festie/shared';
-import { useToast } from '../../lib/toastContext';
+import type { CreateCrewPollPayload } from '@festie/shared/services/crewPolls';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
@@ -28,9 +27,11 @@ import { CalendarClock, X } from 'lucide-react';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 
 interface Props {
-  crewId: string;
   /** False when the open festival is not this crew's: the store lineup belongs to another festival. */
   festivalIsCurrent: boolean;
+  /** Sends the poll and reports the result to the user. Rejects when the poll was neither sent nor queued. */
+  onSubmit: (poll: CreateCrewPollPayload) => Promise<unknown>;
+  isSubmitting: boolean;
   onCreated: () => void;
   onCancel: () => void;
 }
@@ -38,22 +39,19 @@ interface Props {
 /**
  * Schedule-aware poll composer (M2). BEFORE-planning helper: the crew picks a
  * timeslot from the lineup and the sets clashing in that slot become poll
- * options ("which set at 9pm?"). The option→set linkage (`createPoll`'s
- * `setRefs`) is stored on the server, so when anyone closes the poll the server
- * turns the winning set into a shared meeting point; the closer's device seeds
- * the reminder.
+ * options ("which set at 9pm?"). The option→set linkage (`setRefs`) is stored
+ * on the server, so when anyone closes the poll the server turns the winning
+ * set into a shared meeting point; the closer's device seeds the reminder.
  *
  * Offline-degraded by design: the lineup is read from the persisted festival
- * cache and `createPoll` is offline-create-eligible (queues + reconciles), so
- * this composes fine on dead signal — it's just primarily a pre-festival tool.
+ * cache and the create is offline-eligible (queues + reconciles), so this
+ * composes fine on dead signal — it's just primarily a pre-festival tool.
  */
-export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCreated, onCancel }: Props) {
-  const { toast, toastError } = useToast();
+export default function SchedulePollComposer({ festivalIsCurrent, onSubmit, isSubmitting, onCreated, onCancel }: Props) {
   const sets = useFestivalStore((s) => s.sets);
   const days = useFestivalStore((s) => s.days);
   const timeZone = useFestivalStore((s) => resolveFestivalTimeZone(s.currentFestival));
   const { getStageName } = useFestival();
-  const createPoll = useCrewStore((s) => s.createPoll);
 
   // Group the lineup into start-time slots (a "9pm clash" = every set starting
   // at 21:00 that day). Sorted by day then time so the picker reads in order.
@@ -66,7 +64,6 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
   const [multiAnswer, setMultiAnswer] = useState(false);
   // Index-aligned with the selected slot's sets: which sets are included.
   const [picked, setPicked] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState(false);
   const [endChoice, setEndChoice] = useState<PollEndChoice>('none');
 
   const selectedSlot = useMemo(
@@ -101,18 +98,14 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!festivalIsCurrent || !canCreate || busy) return;
-    setBusy(true);
+    if (!festivalIsCurrent || !canCreate || isSubmitting) return;
+    const { options, setRefs, closesAt } = buildSchedulePoll(chosenSets, days, getStageName, timeZone, endChoice, Date.now());
     try {
-      const { options, setRefs, closesAt } = buildSchedulePoll(chosenSets, days, getStageName, timeZone, endChoice, Date.now());
-      await createPoll(crewId, { question: question.trim(), options, closesAt, multiAnswer }, setRefs);
-      toast('Schedule poll created', 'success');
-      onCreated();
-    } catch (err) {
-      toastError(err, "Couldn't create poll. Try again.");
-    } finally {
-      setBusy(false);
+      await onSubmit({ question: question.trim(), options, closesAt, multiAnswer, setRefs });
+    } catch {
+      return; // The caller reported the error. Stay open so the user can send it again.
     }
+    onCreated();
   }
 
   if (!festivalIsCurrent || slots.length === 0) {
@@ -210,7 +203,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
             checked={multiAnswer}
             onChange={(e) => setMultiAnswer(e.target.checked)}
           />
-          <Button type="submit" variant="primary" isLoading={busy} disabled={!canCreate}
+          <Button type="submit" variant="primary" isLoading={isSubmitting} disabled={!canCreate}
             aria-describedby={canCreate ? undefined : 'schedule-poll-submit-hint'} className="w-full min-h-11">
             Create schedule poll
           </Button>

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SchedulePollComposer from './SchedulePollComposer';
 
 const mockSets = vi.hoisted(() => ({ value: [] as Record<string, unknown>[] }));
-const createPoll = vi.hoisted(() => vi.fn());
+const onSubmit = vi.fn(async () => ({}));
 
 vi.mock('@festie/shared', async (orig) => {
   const actual = await orig<typeof import('@festie/shared')>();
@@ -15,16 +15,22 @@ vi.mock('@festie/shared', async (orig) => {
   return {
     ...actual,
     useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel(state()),
-    useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ createPoll }),
     useFestival: () => ({ getStageName: () => undefined }),
   };
 });
-vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
 
 const set = (id: string) => ({ id, artist: `Act ${id}`, dayIndex: 0, startTime: '21:00', endTime: '22:00', stageId: 's1' });
 
 function renderComposer(festivalIsCurrent = true) {
-  return render(<SchedulePollComposer crewId="c1" festivalIsCurrent={festivalIsCurrent} onCreated={vi.fn()} onCancel={vi.fn()} />);
+  return render(
+    <SchedulePollComposer
+      festivalIsCurrent={festivalIsCurrent}
+      onSubmit={onSubmit}
+      isSubmitting={false}
+      onCreated={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
 }
 
 describe('SchedulePollComposer', () => {
@@ -83,14 +89,16 @@ describe('SchedulePollComposer', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Create schedule poll' }));
       const meetAt = new Date('2026-06-12T21:00:00').toISOString();
       await waitFor(() =>
-        expect(createPoll).toHaveBeenCalledWith(
-          'c1',
-          { question: 'Which set at 9:00 PM?', options: ['Act d', 'Act e'], closesAt: meetAt, multiAnswer: false },
-          [
+        expect(onSubmit).toHaveBeenCalledWith({
+          question: 'Which set at 9:00 PM?',
+          options: ['Act d', 'Act e'],
+          closesAt: meetAt,
+          multiAnswer: false,
+          setRefs: [
             { setId: 'd', label: 'Act d', stageReference: null, meetAt },
             { setId: 'e', label: 'Act e', stageReference: 'Main', meetAt },
           ],
-        ),
+        }),
       );
     } finally {
       vi.useRealTimers();
