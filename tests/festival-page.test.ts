@@ -145,12 +145,12 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(html.includes('<title>EDC Orlando lineup and set times · Festie</title>'));
     assert.ok(html.includes('og:title" content="EDC Orlando lineup and set times"'));
     assert.ok(html.includes('og:image" content="https://festie.us/f/edc-orlando-2026/og.png"'));
-    assert.ok(html.includes('og:image:alt" content="EDC Orlando, Nov 6 – Nov 7, 2026, 4 sets, 2 stages"'));
+    assert.ok(html.includes('og:image:alt" content="EDC Orlando, Nov 6–7, 2026, 4 sets, 2 stages"'));
     assert.ok(html.includes('<link rel="canonical" href="https://festie.us/f/edc-orlando-2026">'));
     assert.ok(html.includes('application/ld+json'));
     assert.ok(
       html.includes(
-        'content="Lineup and set times for EDC Orlando · Nov 6 – Nov 7, 2026 · Tinker Field. Plan your days with Festie."',
+        'content="Lineup and set times for EDC Orlando · Nov 6–7, 2026 · Tinker Field. Plan your days with Festie."',
       ),
     );
     assert.ok(html.includes('href="/?festival=fest%201%2Fx&amp;ref=festival-page"'));

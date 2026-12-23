@@ -49,7 +49,8 @@ describe('t43 mobile wiring', () => {
     const src = read('components/MemberDayChips.tsx');
     expect(src).toContain('memberDayChips(');
     expect(src).toContain('accessibilityLabel={`${name}: ${a11y}`}');
-    expect(src).toContain('line-through');
+    expect(src).toContain('memberDaysLine(');
+    expect(src).not.toContain('accent.aqua');
   });
 
   it('meeting points show the button, count and store call', () => {

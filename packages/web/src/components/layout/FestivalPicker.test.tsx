@@ -208,6 +208,17 @@ describe('FestivalPicker dialog', () => {
     expect(screen.getAllByRole('status').some((el) => el.textContent === '1 festival')).toBe(true);
   });
 
+  it('shows the venue only, but still finds a festival by the rest of its address', async () => {
+    state.festivals = Array.from({ length: 8 }, (_, i) => fest(`f${i}`, `Fest ${i}`, 10 + i, 12 + i));
+    state.festivals.push(fest('f8', 'Needle', 30, 31, 'Fairgrounds · 4603 W Colonial Dr, Orlando'));
+    render(<FestivalPicker />);
+    await openPicker();
+    expect(screen.getByText('Fairgrounds')).toHaveAttribute('title', 'Fairgrounds · 4603 W Colonial Dr, Orlando');
+    fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'colonial' } });
+    expect(screen.getByTestId('festival-option-f8')).toBeInTheDocument();
+    expect(screen.queryByTestId('festival-option-f0')).not.toBeInTheDocument();
+  });
+
   it('calls selectFestival and closes when a row is chosen', async () => {
     state.festivals = [fest('a', 'Alpha', 5, 6), fest('b', 'Beta', 8, 9)];
     render(<FestivalPicker />);
@@ -336,7 +347,7 @@ describe('FestivalPicker past festivals', () => {
     const open = screen.getByTestId('festival-past-open');
     const lastGroup = screen.getByRole('heading', { name: 'Just ended' }).closest('section')!;
     expect(lastGroup.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(open).toHaveTextContent('Past festivals');
+    expect(open).toHaveTextContent(/^Past festivals$/);
   });
 
   it('opens the archive, refetches it, and lists archived festivals', async () => {

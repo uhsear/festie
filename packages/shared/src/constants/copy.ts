@@ -7,7 +7,7 @@ export type ConceptIconKey =
 
 /** One name per concept, shared by web and mobile. See docs/design/copy-voice.md. */
 export const COPY = {
-  nowNext: { name: 'Now & Next', open: 'Open Now & Next', comingUp: 'Coming up', icon: 'nowNext' },
+  nowNext: { name: 'Now & Next', short: 'Now', open: 'Open Now & Next', comingUp: 'Coming up', icon: 'nowNext' },
   jumpToNow: { label: 'Jump to now', a11y: 'Jump to now, scroll to the current time', icon: 'jumpToNow' },
   picks: {
     tab: 'Picks', title: 'My picks', filterA11y: 'Show only my picks',
@@ -21,6 +21,7 @@ export const COPY = {
   },
   wrap: {
     tab: 'Wrap', name: 'Festival Wrap', crewName: 'Crew Wrap', open: 'See your Festival Wrap',
+    openCrew: 'See your Crew Wrap',
     hint: 'Your stats & top sets after the festival',
     ready: 'Festival Wrap ready', readyHint: 'Your Festival Wrap is ready to view', icon: 'wrap',
     pending: {
@@ -40,11 +41,18 @@ export const COPY = {
   },
   crewLock: {
     label: 'Lock crew',
-    hint: "New people can't join with the invite. Unlock to let them in with the same code.",
+    hintOff: 'Stops new people joining with the invite.',
+    hintOn: 'No one new can join. Turn off to let them in.',
     lockedLine: 'Locked. Not taking new members.',
     locked: 'Crew locked',
     unlocked: 'Crew unlocked',
     failed: "Couldn't change the lock. Try again.",
+  },
+  crewReform: {
+    action: 'Take this crew to another festival',
+    busy: 'Starting…',
+    sheetTitle: 'Choose a festival',
+    submit: 'Start crew',
   },
   meetingPoint: {
     one: 'Meeting point', many: 'Meeting points', add: 'New meeting point', edit: 'Edit meeting point',
@@ -124,9 +132,10 @@ export const COPY = {
     lineupNotOutTitle: "The lineup isn't out yet", lineupNotOutBody: 'Check back once the festival publishes it.',
     imageFailedFallback: "Couldn't make the image. Sharing text instead.",
   },
+  artistSheet: { empty: 'No links or genres for this artist yet.' },
   /** Controls on the schedule screens (Cards, Timeline, Grid), shared by web and mobile. */
   schedule: {
-    searchShow: 'Search the lineup', searchHide: 'Hide search',
+    searchShow: 'Search the lineup', searchHide: 'Cancel search',
     filtersShow: 'Show filters', filtersHide: 'Hide filters',
     searchPlaceholder: 'Search artists or stages',
     myPicks: 'My picks',
@@ -286,10 +295,9 @@ export const FESTIVAL_SHARE_COPY = {
 /** Archived festivals: past festivals kept for good, read-only. The server sends the same `readOnly` sentence on a 409. */
 export const ARCHIVE_COPY = {
   readOnly: 'This festival is archived and read-only.',
-  banner: 'Archived \u00b7 read-only',
+  banner: 'This festival has ended',
   bannerDetail: 'You can look back at the lineup, picks and Wrap. Nothing here can be changed.',
   pickerSection: 'Past festivals',
-  pickerSectionHint: 'Older festivals, kept for good',
   pickerBack: 'Back to festivals',
   searchPast: 'Search past festivals',
   pickerEmpty: 'No past festivals yet.',

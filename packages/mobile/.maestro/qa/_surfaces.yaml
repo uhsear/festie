@@ -47,7 +47,7 @@ appId: us.festie.app
     text: "Close detail"
     optional: true
 - waitForAnimationToEnd
-# Closing the sheet drops focus; refocus the field (the toggle now reads "Hide search").
+# Closing the sheet drops focus; refocus the field (the toggle now reads "Cancel search").
 - tapOn:
     text: "Search the lineup"
     optional: true
@@ -66,7 +66,7 @@ appId: us.festie.app
     optional: true
 - waitForAnimationToEnd
 - tapOn:
-    text: "Hide search"
+    text: "Cancel search"
     optional: true
 
 - tapOn:

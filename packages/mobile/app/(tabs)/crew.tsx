@@ -176,7 +176,6 @@ function CrewScreen() {
   const [forceAddBusy, setForceAddBusy] = useState(false);
   const [reformBusy, setReformBusy] = useState(false);
   const [reformChoice, setReformChoice] = useState<{ sourceCrewId: string; options: { id: string; label: string }[] } | null>(null);
-  const [managingMemberId, setManagingMemberId] = useState<string | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherMode, setSwitcherMode] = useState<'list' | 'join'>('list');
   const [renameOpen, setRenameOpen] = useState(false);
@@ -511,7 +510,7 @@ function CrewScreen() {
       : '';
   const withNotice = (message: string, notice: string) => (notice ? `${message} ${notice}` : message);
 
-  const handleKick = (crewId: string, member: CrewMember) => {
+  const handleKick = (crewId: string, member: CrewMember, onDone?: () => void) => {
     const crewName = crews.find((c) => c.id === crewId)?.name ?? 'this crew';
     const notice = exitNotice(crewId, member.userId, memberName(member, 'This member'), 'remove');
     Alert.alert('Remove member', withNotice(removeMemberConfirmMessage(memberName(member, 'this member'), crewName), notice), [
@@ -523,6 +522,7 @@ function CrewScreen() {
           try {
             await kickMember(crewId, member.userId);
             showNotice(crewCopy.removed(memberName(member, 'member')));
+            onDone?.();
           } catch (err) {
             reportFailure("Couldn't remove member", err);
           }
@@ -531,7 +531,7 @@ function CrewScreen() {
     ], { cancelable: true });
   };
 
-  const handleTransfer = (crewId: string, member: CrewMember) => {
+  const handleTransfer = (crewId: string, member: CrewMember, onDone?: () => void) => {
     Alert.alert(
       'Transfer ownership',
       `Make ${memberName(member, 'this member')} the crew owner? You will become a regular member.`,
@@ -544,6 +544,7 @@ function CrewScreen() {
             try {
               await transferOwnership(crewId, member.userId);
               showNotice(crewCopy.transferred(memberName(member, 'Member')));
+              onDone?.();
             } catch (err) {
               reportFailure("Couldn't transfer ownership", err);
             }
@@ -691,9 +692,9 @@ function CrewScreen() {
   const isOwner = isCrewOwner(crew, members, user.id);
   const crewFestival = festivalForCrew(crew, currentFestival);
   const inviteExpiry = formatInviteExpiry(crew.inviteExpiresAt);
-  // NBSP glues the number to its noun so the 2-line subtitle wraps before "5", never between "5" and "members".
-  const countText = memberCountLabel(members.length, crew.maxMembers).replace(/(\d+) (members?)/, '$1\u00A0$2');
-  const headerSubtitle = crewFestival ? `${festivalLabel(crewFestival, festivals)} · ${countText}` : countText;
+  const inviteExpired = inviteExpiry === 'Expired';
+  // The count sits above the member list, so the festival name has this line to itself.
+  const headerSubtitle = crewFestival ? festivalLabel(crewFestival, festivals) : memberCountLabel(members.length, crew.maxMembers);
 
   // Badge counts derived from already-loaded crew data (no extra fetch):
   // open polls = polls not yet closed; unsettled = current user has a
@@ -745,7 +746,8 @@ function CrewScreen() {
   // Solo-crew setup shows on Find only; Members keeps its own invite bar.
   const inviteCard =
     !readOnly && members.length <= 1 && crew.inviteCode ? (
-      <CrewInviteCard crew={crew} handleShareInvite={handleShareInvite} setInviteQrOpen={setInviteQrOpen} />
+      // An expired code is a dead link: nothing to share.
+      inviteExpired ? null : <CrewInviteCard crew={crew} handleShareInvite={handleShareInvite} setInviteQrOpen={setInviteQrOpen} />
     ) : null;
 
   return (
@@ -889,9 +891,9 @@ function CrewScreen() {
           handleShareInvite={handleShareInvite}
           handleTransfer={handleTransfer}
           inviteExpiry={inviteExpiry}
+          inviteExpired={inviteExpired}
           isOwner={isOwner}
           readOnly={readOnly}
-          managingMemberId={managingMemberId}
           memberListStyle={memberListStyle}
           members={members}
           openTotemEditor={openTotemEditor}
@@ -905,7 +907,6 @@ function CrewScreen() {
           setForceAddName={setForceAddName}
           setForceAddOpen={setForceAddOpen}
           setInviteQrOpen={setInviteQrOpen}
-          setManagingMemberId={setManagingMemberId}
           setRenameOpen={setRenameOpen}
           setRenameText={setRenameText}
           setTotemEditOpen={setTotemEditOpen}
