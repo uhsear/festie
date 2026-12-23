@@ -5,7 +5,7 @@ import { artistDisplayName } from './format';
 import { stageWalkMinutes } from './geo';
 import { meetAtTimeOfDay, meetingOccurrences } from './meetingTime';
 import { fmtDurationMinutes } from './scheduleFormat';
-import { createDateInLocalFrame, FESTIVAL_DAY_START_HOUR, getSetTimeBounds, isSetScheduled, zonedWallTimeToMs } from './setStatus';
+import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, isSetScheduled, wallMs } from './setStatus';
 
 // ── My day: one itinerary for a festival day, plus the Reminders/Notes lists ──
 // Pure (RN + web safe). Time math reuses getSetTimeBounds / meetingOccurrences,
@@ -89,15 +89,10 @@ type SetItem = Extract<MyDayItem, { kind: 'set' }>;
 type MeetItem = Extract<MyDayItem, { kind: 'meet' }>;
 type Placed = { item: SetItem | MeetItem; part: DayPart; endMs: number };
 
-/** Wall-clock on `date` in the festival zone (device-local without one). Hours past 23 roll into the next day. */
-function wallMs(date: string, hours: number, timeZone?: string): number {
-  return timeZone ? zonedWallTimeToMs(date, hours, 0, timeZone) : createDateInLocalFrame(date, hours, 0).getTime();
-}
-
 function meetItems(input: BuildMyDayInput, day: FestivalDay | undefined): Placed[] {
   if (!day || !input.meetingPoints) return [];
-  const from = wallMs(day.date, 6, input.timeZone);
-  const to = wallMs(day.date, 30, input.timeZone);
+  const from = wallMs(day.date, 6, 0, input.timeZone);
+  const to = wallMs(day.date, 30, 0, input.timeZone);
   const out: Placed[] = [];
   for (const mp of input.meetingPoints) {
     if (!mp.active) continue;

@@ -9,6 +9,7 @@ import {
   fmtTimeLeft,
   fmtZonedClock,
   fmtZonedWeekday,
+  isAnotherDayThanToday,
   logicalDayEndAt,
   logicalDayIndexAt,
   nowPositionPercent,
@@ -19,7 +20,6 @@ import {
   showsFestivalWeather,
   sosHeadline,
   sosWhen,
-  zonedCalendarDayDiff,
 } from './dayOf';
 import { lostContactLabel } from './liveLocation';
 
@@ -64,6 +64,16 @@ describe('logicalDayIndexAt', () => {
     expect(logicalDayIndexAt(DAYS, ny('2026-09-05', '01:00'), TZ)).toBe(0);
     expect(logicalDayIndexAt(DAYS, ny('2026-09-05', '07:00'), TZ)).toBe(1);
     expect(logicalDayIndexAt(DAYS, ny('2026-09-04', '05:00'), TZ)).toBeNull();
+  });
+});
+
+describe('isAnotherDayThanToday', () => {
+  it('is true only while the festival runs and another day is selected', () => {
+    const afterMidnight = ny('2026-09-05', '01:00'); // still Friday's night
+    expect(isAnotherDayThanToday(0, DAYS, afterMidnight, TZ)).toBe(false);
+    expect(isAnotherDayThanToday(1, DAYS, afterMidnight, TZ)).toBe(true);
+    expect(isAnotherDayThanToday(undefined, DAYS, afterMidnight, TZ)).toBe(false);
+    expect(isAnotherDayThanToday(1, DAYS, ny('2026-09-04', '05:00'), TZ)).toBe(false);
   });
 });
 
@@ -148,18 +158,6 @@ describe('time labels', () => {
     expect(startsInIsRelative(now + 720 * 60_000, now)).toBe(false);
     expect(fmtTimeLeft(now + 65 * 60_000, now)).toBe('1h 5m left');
     expect(fmtZonedClock(ny('2026-09-05', '00:30'), TZ)).toBe('12:30 AM');
-  });
-});
-
-describe('zonedCalendarDayDiff', () => {
-  it('counts calendar days in the festival zone, not the device zone', () => {
-    const fri2330 = ny('2026-09-04', '23:30');
-    expect(zonedCalendarDayDiff(fri2330, ny('2026-09-05', '00:30'), TZ)).toBe(1);
-    expect(zonedCalendarDayDiff(ny('2026-09-04', '00:30'), fri2330, TZ)).toBe(0);
-    // Sat 22:00 in Los Angeles is Sun 01:00 in New York: still one day after Fri in LA.
-    const la = 'America/Los_Angeles';
-    expect(zonedCalendarDayDiff(Date.UTC(2026, 8, 4, 19), Date.UTC(2026, 8, 6, 5), la)).toBe(1);
-    expect(zonedCalendarDayDiff(Date.UTC(2026, 8, 4, 19), Date.UTC(2026, 8, 6, 5), TZ)).toBe(2);
   });
 });
 

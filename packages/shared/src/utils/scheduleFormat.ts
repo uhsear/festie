@@ -9,26 +9,9 @@ import { compareNames } from './collate';
 
 /**
  * Schedule-display helpers shared by both the mobile festival surfaces
- * (NowNextStrip, festival-mode, TimelineView) and any web equivalents that need
+ * (festival-mode, TimelineView) and any web equivalents that need
  * the same formatted output. All functions are pure and platform-agnostic.
  */
-
-/**
- * Compact countdown label from a duration in **whole minutes**.
- *
- * Examples: 0 → "now", 25 → "in 25m", 90 → "in 1h 30m", 120 → "in 2h".
- *
- * Intentionally does NOT include the "starting now" variant used on the
- * festival-mode screen — that caller passes the same mins < 1 guard and
- * renders its own copy phrase; the shared output "now" is the neutral form.
- */
-export function fmtCountdown(mins: number): string {
-  if (mins < 1) return 'now';
-  if (mins < 60) return `in ${mins}m`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m ? `in ${h}h ${m}m` : `in ${h}h`;
-}
 
 /** A duration in whole minutes: "45 min", "1 h", "1 h 15 min". 0 or less gives "0 min". */
 export function fmtDurationMinutes(minutes: number): string {

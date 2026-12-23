@@ -159,6 +159,14 @@ export function zonedWallTimeToMs(dateStr: string, hours: number, minutes: numbe
 }
 
 /**
+ * Epoch-ms for a wall-clock on `date` in the festival zone, device-local without one.
+ * Hours past 23 roll into the next day, so hour 30 is 06:00 the next morning.
+ */
+export function wallMs(date: string, hours: number, minutes: number, timeZone?: string): number {
+  return timeZone ? zonedWallTimeToMs(date, hours, minutes, timeZone) : createDateInLocalFrame(date, hours, minutes).getTime();
+}
+
+/**
  * Resolve a set's start/end to absolute epoch-ms — the single source of truth
  * for "when does this set happen". Returns `null` when the set has no usable
  * date/time (TBA), so callers can skip it.

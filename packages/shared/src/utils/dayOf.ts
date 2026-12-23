@@ -9,13 +9,7 @@ import type {
   Priority,
   SosEntry,
 } from '../types/domain';
-import {
-  FESTIVAL_DAY_START_HOUR,
-  createDateInLocalFrame,
-  getSetTimeBounds,
-  zoneOffsetMsAt,
-  zonedWallTimeToMs,
-} from './setStatus';
+import { FESTIVAL_DAY_START_HOUR, getSetTimeBounds, wallMs } from './setStatus';
 import { formatClock } from './format';
 import { nextMeetingOccurrence } from './meetingTime';
 import { isPeerStale } from './liveLocation';
@@ -64,30 +58,40 @@ export interface NowNextSelection {
   lineupEmpty: boolean;
 }
 
-// A logical festival day runs 06:00 to 06:00 the next morning, because sets
-// before 6 AM belong to the previous day (CONTEXT.md). Hour 30 of a date is
-// 06:00 the next day: both converters normalize overflowing hours.
-function wallMs(date: string, hours: number, timeZone?: string): number {
-  return timeZone ? zonedWallTimeToMs(date, hours, 0, timeZone) : createDateInLocalFrame(date, hours, 0).getTime();
-}
-
-/** Index of the logical festival day that contains `nowMs`, or null. */
+/**
+ * Index of the logical festival day that contains `nowMs`, or null. A logical day runs 06:00 to 06:00
+ * the next morning, because sets before 6 AM belong to the previous day (CONTEXT.md).
+ */
 export function logicalDayIndexAt(days: ReadonlyArray<Pick<FestivalDay, 'date'>>, nowMs: number, timeZone?: string): number | null {
   for (let i = 0; i < days.length; i++) {
     const date = days[i]?.date;
     if (!date) continue;
-    const start = wallMs(date, FESTIVAL_DAY_START_HOUR, timeZone);
-    const end = wallMs(date, FESTIVAL_DAY_START_HOUR + 24, timeZone);
+    const start = wallMs(date, FESTIVAL_DAY_START_HOUR, 0, timeZone);
+    const end = wallMs(date, FESTIVAL_DAY_START_HOUR + 24, 0, timeZone);
     if (nowMs >= start && nowMs < end) return i;
   }
   return null;
+}
+
+/**
+ * True when the festival is on today and `selectedDay` is another of its days. The Now strip
+ * belongs to today: a Tomorrow tab must not announce a set playing now.
+ */
+export function isAnotherDayThanToday(
+  selectedDay: number | null | undefined,
+  days: ReadonlyArray<Pick<FestivalDay, 'date'>>,
+  nowMs: number,
+  timeZone?: string,
+): boolean {
+  const today = logicalDayIndexAt(days, nowMs, timeZone);
+  return today !== null && selectedDay != null && selectedDay !== today;
 }
 
 /** End of the logical festival day containing `nowMs` (06:00 the next morning), or null outside a festival day. */
 export function logicalDayEndAt(days: ReadonlyArray<Pick<FestivalDay, 'date'>>, nowMs: number, timeZone?: string): number | null {
   const index = logicalDayIndexAt(days, nowMs, timeZone);
   const date = index == null ? undefined : days[index]?.date;
-  return date ? wallMs(date, FESTIVAL_DAY_START_HOUR + 24, timeZone) : null;
+  return date ? wallMs(date, FESTIVAL_DAY_START_HOUR + 24, 0, timeZone) : null;
 }
 
 /**
@@ -104,9 +108,7 @@ export function nowPositionPercent(
   timeZone?: string,
 ): number | null {
   if (!dayDate || bounds.maxMin <= bounds.minMin) return null;
-  const dayStartMs = timeZone
-    ? zonedWallTimeToMs(dayDate, 0, 0, timeZone)
-    : createDateInLocalFrame(dayDate, 0, 0).getTime();
+  const dayStartMs = wallMs(dayDate, 0, 0, timeZone);
   if (Number.isNaN(dayStartMs)) return null;
   const nowMin = (nowMs - dayStartMs) / 60_000;
   if (nowMin < bounds.minMin || nowMin > bounds.maxMin) return null;
@@ -154,8 +156,8 @@ export function selectNowNext({
     if (!picks || priority) source.push(timed);
   }
 
-  const firstStart = wallMs(dated[0]!.date, FESTIVAL_DAY_START_HOUR, timeZone);
-  const lastEnd = wallMs(dated[dated.length - 1]!.date, FESTIVAL_DAY_START_HOUR + 24, timeZone);
+  const firstStart = wallMs(dated[0]!.date, FESTIVAL_DAY_START_HOUR, 0, timeZone);
+  const lastEnd = wallMs(dated[dated.length - 1]!.date, FESTIVAL_DAY_START_HOUR + 24, 0, timeZone);
   // A late set can run past the 06:00 boundary; it is still "during".
   const lastSetEnd = lineup.reduce((max, s) => Math.max(max, s.end), lastEnd);
   const earliestSet = lineup.reduce((min, s) => Math.min(min, s.start), Infinity);
@@ -171,7 +173,7 @@ export function selectNowNext({
     phase,
     dayIndex,
     startsAt:
-      phase === 'before' ? (Number.isFinite(earliestSet) ? earliestSet : wallMs(dated[0]!.date, 0, timeZone)) : null,
+      phase === 'before' ? (Number.isFinite(earliestSet) ? earliestSet : wallMs(dated[0]!.date, 0, 0, timeZone)) : null,
     startsAtTimed: Number.isFinite(earliestSet),
     current: source.filter((s) => s.start <= nowMs && s.end > nowMs).sort((a, b) => a.end - b.end),
     upcoming: source
@@ -260,15 +262,6 @@ export function festivalStartCopy(
     title: fmtZonedDate(startsAt, timeZone),
     body: startsAtTimed ? `First set ${fmtZonedDayClock(startsAt, timeZone)}` : "Set times aren't out yet.",
   };
-}
-
-/** Calendar days from `fromMs` to `targetMs` in the festival zone (device-local when no zone is known): 1 = tomorrow. */
-export function zonedCalendarDayDiff(fromMs: number, targetMs: number, timeZone?: string): number {
-  const dayNumber = (ms: number) => {
-    const offset = timeZone ? zoneOffsetMsAt(ms, timeZone) : -new Date(ms).getTimezoneOffset() * 60_000;
-    return Math.floor((ms + offset) / 86_400_000);
-  };
-  return dayNumber(targetMs) - dayNumber(fromMs);
 }
 
 const RELATIVE_START_MINS = 12 * 60;

@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { AccessibilityInfo, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { selectMyPicks, useFestivalDataStore } from '@festie/shared/stores';
+import { selectMyPicks, useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
 import {
   artistDisplayName,
+  fmtStartsIn,
   fmtZonedClock,
-  fmtZonedWeekday,
-  fmtCountdown,
+  isAnotherDayThanToday,
   resolveFestivalTimeZone,
   selectNowNext,
-  zonedCalendarDayDiff,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
@@ -29,8 +28,8 @@ interface NowNextStripProps {
  * data out of the dedicated screen and onto the schedule. Shows the picked set
  * playing NOW (or the soonest UP NEXT pick + countdown) and taps through to the
  * full Now & Next view. Renders nothing when there's no current/upcoming pick,
- * so it stays out of the way pre-festival. Uses the same shared selectNowNext
- * as festival-mode and web's strip.
+ * so it stays out of the way pre-festival, nor on another day's tab while the
+ * festival runs. Uses the same shared selectNowNext as festival-mode and web's strip.
  *
  * Walk time to the next set/meeting point is intentionally NOT shown here: it
  * needs a live device fix the schedule screen doesn't request — surfaced instead
@@ -46,6 +45,7 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
   const sets = useFestivalDataStore((s) => s.sets);
   const days = useFestivalDataStore((s) => s.days);
   const picks = useFestivalDataStore(selectMyPicks);
+  const selectedDay = useFestivalStore((s) => s.selectedDay);
   const nowMs = useNow(60_000);
   const { current, upcoming } = useMemo(
     () => selectNowNext({ sets, days, picks: picks ?? {}, nowMs, timeZone, upcomingLimit: 1 }),
@@ -72,6 +72,8 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
   const nowSet = current[0];
   const nextSet = upcoming[0];
   if (!nowSet && !nextSet) return null;
+  // Below the hooks on purpose: a pick going live is still announced on another day's tab.
+  if (isAnotherDayThanToday(selectedDay, days, nowMs, timeZone)) return null;
 
   const focus = nowSet ?? nextSet!;
   const isNow = !!nowSet;
@@ -79,20 +81,9 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
   const moreLabel = isNow && current.length > 1 ? `+${current.length - 1} more live` : '';
   const name = artistDisplayName(focus.set, b2bSeparator);
   const stage = getStageName(focus.set.stageId) || '';
-  // `upcoming` spans every festival day (not just today), so the soonest pick can
-  // be tomorrow or later — a bare minutes countdown ("in 28h 30m") then hides the
-  // day boundary. When the next set starts on a LATER calendar day, surface the
-  // day + clock ("Tomorrow 14:00" / "Sat 14:00") instead so the wait reads
-  // honestly; same-day picks keep the compact live countdown.
-  // Day and clock both come from the festival zone so one label never mixes two zones.
-  const dayDiff = isNow ? 0 : zonedCalendarDayDiff(nowMs, focus.start, timeZone);
-  const laterDay = dayDiff >= 1;
-  const dayLabel = !laterDay ? '' : dayDiff === 1 ? 'Tomorrow' : fmtZonedWeekday(focus.start, timeZone);
   const timing = isNow
     ? `until ${fmtZonedClock(focus.end, timeZone)}`
-    : laterDay
-      ? `${dayLabel} ${fmtZonedClock(focus.start, timeZone)}`
-      : fmtCountdown(Math.round((focus.start - nowMs) / 60_000));
+    : fmtStartsIn(focus.start, nowMs, timeZone);
 
   // How far through the currently-playing pick we are (0–1), advancing on the
   // clock's 60s tick. Drives the thin progress rail along the strip's bottom edge

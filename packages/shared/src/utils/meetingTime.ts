@@ -1,6 +1,6 @@
 import type { FestivalDay } from '../types/domain';
 import { formatClock, formatTime } from './format';
-import { FESTIVAL_DAY_START_HOUR, createDateInLocalFrame, zonedWallTimeToMs } from './setStatus';
+import { FESTIVAL_DAY_START_HOUR, wallMs } from './setStatus';
 
 /**
  * 055: resolve a crew meeting point's display time, honoring daily recurrence.
@@ -12,8 +12,7 @@ import { FESTIVAL_DAY_START_HOUR, createDateInLocalFrame, zonedWallTimeToMs } fr
  *
  * Everything here is PURE and platform-agnostic (web + React Native): no `window`,
  * `document`, or Node globals; `now` is injected for testability. Time math reuses
- * the shared TZ-safe primitives (`createDateInLocalFrame` / `zonedWallTimeToMs`)
- * so a recurring point lands at the same wall-clock on every day with no
+ * the shared TZ-safe `wallMs` so a recurring point lands at the same wall-clock on every day with no
  * UTC/local string-parser skew, and — when a festival `timeZone` is supplied —
  * at the correct real-world instant for an attendee whose phone is in another zone.
  */
@@ -95,9 +94,7 @@ export function meetingOccurrences(
   for (const day of days) {
     const dayKey = day?.date?.slice(0, 10);
     if (!dayKey || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) continue;
-    const ms = timeZone
-      ? zonedWallTimeToMs(dayKey, tod.hours, tod.minutes, timeZone)
-      : createDateInLocalFrame(dayKey, tod.hours, tod.minutes).getTime();
+    const ms = wallMs(dayKey, tod.hours, tod.minutes, timeZone);
     if (Number.isNaN(ms)) continue;
     out.push({ dayKey, ms });
   }
@@ -133,9 +130,7 @@ export function meetAtFromWallInput(value: string, timeZone?: string): string | 
   const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(value);
   if (!m) return null;
   const [, date, hh, mm] = m;
-  const ms = timeZone
-    ? zonedWallTimeToMs(date!, Number(hh), Number(mm), timeZone)
-    : createDateInLocalFrame(date!, Number(hh), Number(mm)).getTime();
+  const ms = wallMs(date!, Number(hh), Number(mm), timeZone);
   return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 }
 
@@ -159,10 +154,6 @@ export function meetAtToWallInput(iso: string, timeZone?: string): string {
   const map: Record<string, string> = {};
   for (const p of parts) if (p.type !== 'literal') map[p.type] = p.value;
   return `${map.year}-${map.month}-${map.day}T${map.hour}:${map.minute}`;
-}
-
-function wallMs(date: string, hours: number, minutes: number, timeZone?: string): number {
-  return timeZone ? zonedWallTimeToMs(date, hours, minutes, timeZone) : createDateInLocalFrame(date, hours, minutes).getTime();
 }
 
 /**

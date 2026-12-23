@@ -6,7 +6,7 @@ import { useFestival } from '@festie/shared/hooks';
 import {
   selectNowNext,
   resolveFestivalTimeZone,
-  logicalDayIndexAt,
+  isAnotherDayThanToday,
   artistDisplayName,
   fmtStartsIn,
   fmtTimeLeft,
@@ -34,9 +34,7 @@ export function useNowNextFocus() {
   const current = selection?.current[0];
   const focus = current ?? selection?.upcoming[0];
   if (!focus) return null;
-  // While the festival is running, the strip belongs to today: a Tomorrow tab must not announce a set playing now.
-  const todayIndex = logicalDayIndexAt(days, nowMs, timeZone);
-  if (todayIndex !== null && typeof selectedDay === 'number' && selectedDay !== todayIndex) return null;
+  if (isAnotherDayThanToday(selectedDay, days, nowMs, timeZone)) return null;
   return { selection: selection!, current, focus, selectedDay, nowMs, timeZone, currentFestival };
 }
 
