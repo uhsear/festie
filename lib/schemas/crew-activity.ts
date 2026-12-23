@@ -138,12 +138,13 @@ export const crewStatusSchema = z
 // stamps at fix time so the UI can render honest "live · N ago" staleness.
 
 // A captured GPS coordinate. `.strip()` drops any unknown keys a client tacks on.
+// An invalid heading or speed is dropped, not rejected: iOS sends -1 for unknown, and the fix still counts.
 const liveCoord = z
   .object({
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
     accuracy: z.number().min(0).max(100000).optional(),
-    heading: z.number().min(0).max(360).optional(),
+    heading: z.number().min(0).max(360).optional().catch(undefined),
     // Phase 4C: device battery % (0–100) of the SHARER, surfaced on the peer
     // popup ("8% — regroup"). OPTIONAL + backward-compatible: only populated when
     // a native build adds expo-battery (mobile) or the Battery API is present
@@ -177,8 +178,8 @@ export const locationUpdateSchema = z
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
     accuracy: z.number().min(0).max(100000).optional(),
-    heading: z.number().min(0).max(360).optional(),
-    speed: z.number().min(0).max(1000).optional(),
+    heading: z.number().min(0).max(360).optional().catch(undefined),
+    speed: z.number().min(0).max(1000).optional().catch(undefined),
     // Phase 4C (all OPTIONAL + backward-compatible): sharer battery % and the ISO
     // expiry of this time-boxed share, relayed so peers render battery + a
     // "sharing ends in Nm" countdown without any new endpoint.
@@ -203,7 +204,7 @@ export const locationStopSchema = z
 // required so the server can enforce the share's time box.
 export const liveLocationFixSchema = liveCoord
   .extend({
-    speed: z.number().min(0).max(1000).optional(),
+    speed: z.number().min(0).max(1000).optional().catch(undefined),
     expiresAt: z.string().datetime(),
   })
   .strip();
