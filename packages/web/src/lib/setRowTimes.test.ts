@@ -73,7 +73,7 @@ const set = {
   createdAt: '',
   updatedAt: '',
 } as never;
-const RANGE = '2:00 PM - 3:00 PM';
+const RANGE = '2:00 PM – 3:00 PM';
 
 describe('set rows show start - end', () => {
   it('SetCard', () => {

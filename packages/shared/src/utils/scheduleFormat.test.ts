@@ -242,10 +242,10 @@ describe('formatDayChip', () => {
 describe('formatSetWhen', () => {
   it('joins day, time and status', () => {
     const set = mk('a', '15:00', '15:55');
-    expect(formatSetWhen(set, days, status('upcoming', 'In 2h'))).toBe('Saturday, Nov 7 · 3:00 PM - 3:55 PM · In 2h');
-    expect(formatSetWhen(set, days, status('live', 'LIVE'))).toBe('Saturday, Nov 7 · 3:00 PM - 3:55 PM · Live now');
-    expect(formatSetWhen(set, days, status('past', 'Ended'))).toBe('Saturday, Nov 7 · 3:00 PM - 3:55 PM · Ended');
-    expect(formatSetWhen(set, days, status('later', '3:00 PM'))).toBe('Saturday, Nov 7 · 3:00 PM - 3:55 PM');
+    expect(formatSetWhen(set, days, status('upcoming', 'In 2h'))).toBe('Saturday, Nov 7 · 3:00 PM – 3:55 PM · In 2h');
+    expect(formatSetWhen(set, days, status('live', 'LIVE'))).toBe('Saturday, Nov 7 · 3:00 PM – 3:55 PM · Live now');
+    expect(formatSetWhen(set, days, status('past', 'Ended'))).toBe('Saturday, Nov 7 · 3:00 PM – 3:55 PM · Ended');
+    expect(formatSetWhen(set, days, status('later', '3:00 PM'))).toBe('Saturday, Nov 7 · 3:00 PM – 3:55 PM');
   });
   it('handles TBA and a missing day', () => {
     expect(formatSetWhen(mk('a', '', ''), days, status('tba', 'TBA'))).toBe('Saturday, Nov 7 · Time TBA');
@@ -286,8 +286,8 @@ describe('reminderNoteSummary', () => {
 });
 
 describe('formatSetTimeRange', () => {
-  it('shows start - end, the start alone, or nothing', () => {
-    expect(formatSetTimeRange(mk('a', '15:00', '15:55'))).toBe('3:00 PM - 3:55 PM');
+  it('shows start – end, the start alone, or nothing', () => {
+    expect(formatSetTimeRange(mk('a', '15:00', '15:55'))).toBe('3:00 PM – 3:55 PM');
     expect(formatSetTimeRange(mk('a', '15:00', ''))).toBe('3:00 PM');
     expect(formatSetTimeRange(mk('a', '', '15:55'))).toBe('');
   });

@@ -61,9 +61,12 @@ describe('crew tab behaviour fixes', () => {
     expect(crew).toContain('onFormShown=');
     expect(read('components', 'CrewExpenses.tsx')).toContain('onFormShown?.(e.nativeEvent.layout.y)');
   });
-  it('clears the store error on tab change and on overlap failure', () => {
+  it('clears the store error on tab change', () => {
     expect(crew).toMatch(/onTabChange=\{\(tab\) => \{\s*setError\(null\);/);
-    expect(crew).toMatch(/setError\(null\);\s*setOverlapError\(/);
+  });
+  it('loads no overlap list of its own: Compare schedules is the one comparison', () => {
+    expect(crew).not.toContain('loadOverlap');
+    expect(crew).toContain('testID="crew-action-compare-grid"');
   });
   it('confirms leave and delete', () => {
     expect(crewCopy.left('Squad')).toBe('You left Squad');
