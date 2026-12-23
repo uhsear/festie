@@ -189,7 +189,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
           } else {
             // A raiser who left, was kicked or deleted their account keeps the
             // hash field until its TTL; still let the crew dismiss that SOS.
-            const stale = (await listActiveSos(redis, crewId, Date.now())).find((e: any) => e.userId === raiserId);
+            const stale = (await listActiveSos(redis, crewId, Date.now()))?.find((e: any) => e.userId === raiserId);
             if (!stale) return sendError(res, 404, 'That person is not in this crew', ErrorCodes.NOT_FOUND);
             raiserUsername = stale.username || 'A crew member';
           }
@@ -321,6 +321,8 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
           return [] as string[];
         });
         const [active, blockerIds] = await Promise.all([listActiveSos(redis, crewId, Date.now()), blockerLookup]);
+        // An empty list makes every app drop a live alert; on an error the apps keep what they show.
+        if (!active) return sendError(res, 503, 'Could not check for active SOS alerts. Try again.', ErrorCodes.SERVICE_UNAVAILABLE);
         const hidden = new Set(blockerIds);
         const entries = active.filter((entry: any) => !hidden.has(entry.userId));
         const sos = await Promise.all(

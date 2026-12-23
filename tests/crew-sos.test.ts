@@ -778,11 +778,18 @@ describe('routes/crew-sos.ts — GET /:crewId/sos', () => {
     assert.deepEqual([entry.position.lat, entry.position.lng], [41.8843, -87.6324]);
   });
 
-  test('returns an empty list with no Redis', async () => {
-    const { app } = await buildApp();
-    const res = await request(app).get('/crew-1/sos');
-    assert.equal(res.status, 200);
-    assert.deepEqual(res.body.data.sos, []);
+  // An empty 200 made every app drop a live alert while Redis was down.
+  test('answers 503, never an empty list, when Redis is missing or failing', async () => {
+    const failing = makeFakeRedis();
+    failing.hgetall = async () => {
+      throw new Error('redis down');
+    };
+    for (const options of [{}, { redis: failing }]) {
+      const { app } = await buildApp(options);
+      const res = await request(app).get('/crew-1/sos');
+      assert.equal(res.status, 503);
+      assert.equal(res.body.error.code, 'SERVICE_UNAVAILABLE');
+    }
   });
 
   test('returns an empty list when SOS_ENABLED is false', async () => {
