@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   toRate: [] as unknown[],
   current: { id: 'cur', name: 'Current Fest' } as { id: string; name: string } | null,
   festivalError: null as string | null,
-  summarizePlan: vi.fn((..._args: unknown[]) => ({ planned: 0, mustSees: 0, stages: 0, days: 0, hours: 0, clashes: [] })),
+  archived: false as boolean | undefined,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -51,12 +51,11 @@ vi.mock('@festie/shared/utils', async (orig) => ({
   buildWrapCards: () => mocks.cards,
   isWrapUnlocked: () => true,
   selectSetsToRate: () => mocks.toRate,
-  personalWrapHero: (d: { planned: unknown[]; caughtExtra?: unknown[] }) => ({
-    value: mocks.summarizePlan(d.planned, d.caughtExtra ?? []).planned,
-    label: 'sets planned',
-    detail: '',
-  }),
   wrapByline: () => null,
+}));
+vi.mock('@festie/shared/hooks', async (orig) => ({
+  ...(await orig<typeof import('@festie/shared/hooks')>()),
+  useFestivalArchivedById: () => mocks.archived,
 }));
 vi.mock('../components/features/FestivalLoadError', () => ({ default: () => <p>load-error</p> }));
 vi.mock('../components/features/GuestTeaser', () => ({ default: () => null }));
@@ -97,7 +96,7 @@ describe('WrapPage', () => {
     mocks.toRate = [];
     mocks.current = { id: 'cur', name: 'Current Fest' };
     mocks.festivalError = null;
-    mocks.summarizePlan.mockClear();
+    mocks.archived = false;
   });
 
   it('shows the festival load error with no festival when the list failed to load', () => {
@@ -121,10 +120,34 @@ describe('WrapPage', () => {
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('cur', null));
   });
 
-  it('sends the empty-state CTA to the lineup', async () => {
+  it('sends an empty wrap to the caught list of that festival', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the lineup' }));
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add sets I caught' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/caught', search: { festival: 'past1' } });
+  });
+
+  it('asks nothing of an archived festival and offers the Crew Wrap to a crew of two', async () => {
+    mocks.archived = true;
+    mocks.get.mockResolvedValue({ ...response, crew: { id: 'c1', name: 'Squad', memberCount: 2 } });
+    renderPage();
+    expect(await screen.findByText(COPY.wrap.emptyEnded.title)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add sets I caught' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'See the Crew Wrap' }));
+    expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('shows no button for an archived festival without a crew', async () => {
+    mocks.archived = true;
+    renderPage();
+    expect(await screen.findByText(COPY.wrap.emptyEnded.title)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows no write button until it knows whether the festival is archived', async () => {
+    mocks.archived = undefined;
+    renderPage();
+    expect(await screen.findByText(COPY.wrap.empty.title)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('links the still-to-rate prompt to /rate for that festival', async () => {
@@ -135,15 +158,13 @@ describe('WrapPage', () => {
     expect(screen.getByRole('link', { name: 'Rate your night' }).getAttribute('href')).toBe('/rate?festival=past1');
   });
 
-  it('links the What you caught list and counts added sets in the hero', async () => {
+  it('links the What you caught list and repeats no card number under the cards', async () => {
     mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
-    const extra = [{ setId: 'x', caught: true }];
-    mocks.get.mockResolvedValue({ ...response, planned: [{ setId: 'a' }], caughtExtra: extra });
     renderPage();
     expect((await screen.findByRole('link', { name: 'What you caught' })).getAttribute('href')).toBe(
       '/caught?festival=past1',
     );
-    expect(mocks.summarizePlan).toHaveBeenCalledWith([{ setId: 'a' }], extra);
+    expect(screen.queryByTestId('wrap-hero')).toBeNull();
   });
 
   it('says the device is offline when the wrap fails to load on a network error', async () => {

@@ -16,8 +16,8 @@ describe('wrap and rate design sweep round 2 source guards', () => {
     expect(wrap).toContain('${COPY.wrap.crewName} is still empty');
   });
 
-  it('personal hero comes from the shared util and the handle row needs a username', () => {
-    expect(wrap).toContain('personalWrapHero(data)');
+  it('the personal view has no hero that repeats the cards, and the handle row needs a username', () => {
+    expect(wrap).not.toContain('personalWrapHero');
     expect(wrap).toContain('{username ? (');
     expect(wrap).not.toContain("username ?? 'you'");
   });
@@ -32,6 +32,14 @@ describe('wrap and rate design sweep round 2 source guards', () => {
   it('poster preview is capped and wrap data is keyed by festival and crew', () => {
     expect(wrap).toContain('Math.min(width, MAX_PREVIEW_W)');
     expect(wrap).toContain('loaded?.key === wrapKey');
+  });
+
+  it('the card pager leaves the next card in view and one step drives snap, layout and swipe end', () => {
+    expect(wrap).toContain('Math.min((cardH * POSTER_W) / POSTER_H, view.width - 64, MAX_PREVIEW_W)');
+    expect(wrap).not.toContain('pagingEnabled');
+    expect(wrap).toContain('snapToInterval={cardStep}');
+    expect(wrap).toContain('{ length: cardStep, offset: cardStep * i, index: i }');
+    expect(wrap).toContain('Math.round(e.nativeEvent.contentOffset.x / cardStep)');
   });
 
   it('share failure says so before the text fallback and skips it on dismissal', () => {
