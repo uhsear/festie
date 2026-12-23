@@ -11,9 +11,8 @@ const compassScreen = read('app/compass.tsx');
 const doc = read('lib/mapDocument.ts');
 
 describe('R4 map and find-friend', () => {
-  it('names the Open map row by its visible text and keeps the rest in the hint', () => {
-    expect(find).toContain('accessibilityLabel="Open map"');
-    expect(find).toContain('accessibilityHint="Shows your crew and meeting points"');
+  it('has no Open map row on Find, because the Map tab does the same', () => {
+    expect(find).not.toContain('crew-action-map');
     expect(find).not.toContain('TouchableOpacity');
   });
 
