@@ -407,20 +407,40 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                   {MAP_COPY.showStageOnMap}
                 </Button>
               )}
-              <AlsoPlaysSection set={set} />
-              <SetContextSection set={set} />
-              {user && currentFestival && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11 self-start mt-2"
-                  icon={<Flag className="w-4 h-4" aria-hidden="true" />}
-                  onClick={() => setReportOpen(true)}
-                >
-                  {MODERATION_COPY.reportSetAction}
-                </Button>
-              )}
             </div>
+
+            {spotifyArtist && (
+              <>
+                <hr className="border-t border-border -mx-7" />
+                <DetailSpotifySection
+                  status={spotifyStatus}
+                  preview={spotifyPreview}
+                  spotifyUrl={spotifyArtist.url}
+                  visible={spotifyVisible}
+                  onToggle={() => setSpotifyVisible((v) => !v)}
+                  artistName={spotifyArtist.name}
+                />
+              </>
+            )}
+
+            <hr className="border-t border-border -mx-7" />
+            <DetailCrewSection
+              title={whoTitle}
+              others={others}
+              crewNotes={crewNotes}
+              total={whoTotal}
+              canViewAs={viewAs.canView}
+              onViewAs={handleViewAs}
+            />
+
+            {currentProfile && (
+              <DetailNotesSection
+                crewNote={crew.value}
+                onCrewChange={crew.setValue}
+                crewStatus={crew.status}
+                onRetryCrew={crew.retry}
+              />
+            )}
 
             {user && currentProfile ? (
               <DetailReminderNotePanel
@@ -468,45 +488,25 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               </div>
             )}
 
-            {spotifyArtist && (
-              <>
-                <hr className="border-t border-border -mx-7" />
-                <DetailSpotifySection
-                  status={spotifyStatus}
-                  preview={spotifyPreview}
-                  spotifyUrl={spotifyArtist.url}
-                  visible={spotifyVisible}
-                  onToggle={() => setSpotifyVisible((v) => !v)}
-                  artistName={spotifyArtist.name}
-                />
-              </>
-            )}
-
-
-            <DetailArtistLinks artistLinks={artistLinks} isB2B={isB2B} genres={allGenres} hideLink={spotifyArtist} />
-
-            <hr className="border-t border-border -mx-7" />
-            <DetailCrewSection
-              title={whoTitle}
-              others={others}
-              crewNotes={crewNotes}
-              total={whoTotal}
-              canViewAs={viewAs.canView}
-              onViewAs={handleViewAs}
-            />
+            <div className="empty:hidden">
+              <AlsoPlaysSection set={set} />
+              <SetContextSection set={set} />
+            </div>
 
             <AlsoPickedSection set={set} />
 
-            {currentProfile && (
-              <>
-                <hr className="border-t border-border -mx-7" />
-                <DetailNotesSection
-                  crewNote={crew.value}
-                  onCrewChange={crew.setValue}
-                  crewStatus={crew.status}
-                  onRetryCrew={crew.retry}
-                />
-              </>
+            <DetailArtistLinks artistLinks={artistLinks} isB2B={isB2B} genres={allGenres} hideLink={spotifyArtist} />
+
+            {user && currentFestival && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-h-11 self-start mt-2"
+                icon={<Flag className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => setReportOpen(true)}
+              >
+                {MODERATION_COPY.reportSetAction}
+              </Button>
             )}
           </div>
           {currentFestival && (

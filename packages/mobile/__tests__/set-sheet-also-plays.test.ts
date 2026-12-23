@@ -57,10 +57,52 @@ describe('set sheet order and same-time cap (DP-36)', () => {
     }
   });
 
+  it('orders the sheet: listen, who is going, note, other sets, links, report', () => {
+    const marks = [
+      'styles.stageActions',
+      'styles.spotifySection',
+      '{whoTitle}',
+      'Crew note (your crew sees this)',
+      'styles.panelButton',
+      '<AlsoPlaysSection',
+      '<SetContextSection',
+      '<AlsoPickedSection',
+      'styles.chipRow',
+      'styles.linkRow',
+      'MODERATION_COPY.reportSetAction',
+    ];
+    const at = marks.map((mark) => sheet.indexOf(mark));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it('opens the set from the whole row, with no name press inside it', () => {
+    for (const rel of ['components/SetContextSection.tsx', 'components/AlsoPickedSection.tsx']) {
+      const src = read(rel);
+      expect(src).not.toContain('<ArtistName');
+      expect(src).toContain('artistDisplayName(');
+      expect(src).toContain('{...artistOpenActions(');
+      expect(src).toContain('name="chevron-forward"');
+    }
+    expect(also).toContain('name="chevron-forward"');
+  });
+
+  it('says Before and After to a screen reader too', () => {
+    expect(read('components/SetContextSection.tsx')).toContain('openA11y(artist, stage, e.time, lead)');
+  });
+
+  it('offers no dead pick or compass control on a read-only festival', () => {
+    expect(sheet).toContain('canPick && (!readOnly || myPick)');
+    expect(sheet).toContain('myPick && !readOnly ?');
+    expect(sheet).toMatch(/\{readOnly \? null : \(\s*<Button[^>]*icon="compass-outline"/);
+  });
+
   it('caps the same-time list at three rows with a See all row', () => {
     const ctx = read('components/SetContextSection.tsx');
     expect(ctx).toContain('OVERLAP_PREVIEW_LIMIT = 3');
     expect(ctx).toContain('overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)');
     expect(ctx).toContain('COPY.setContext.overlapSeeAll(');
+    // "See all" never stands in for a single hidden row.
+    expect(ctx).toContain('overlaps.length <= OVERLAP_PREVIEW_LIMIT + 1');
   });
 });

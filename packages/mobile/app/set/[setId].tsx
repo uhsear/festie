@@ -126,7 +126,7 @@ async function askNotificationPermission(artist: string): Promise<void> {
   }
 }
 
-const WHO_COLLAPSED_ROWS = 8;
+const WHO_COLLAPSED_ROWS = 5;
 
 /**
  * Non-color priority signal for the "Who's going" rows (F27). The dot already
@@ -188,7 +188,7 @@ export default function SetDetailScreen() {
   const days = useFestivalDataStore((s) => s.days);
   const stages = useFestivalDataStore((s) => s.stages);
 
-  // An archived festival is read-only: the controls stay visible but disabled (web parity).
+  // An archived festival is read-only: a pick shows as a label, and controls with nothing to show are hidden.
   const readOnly = useFestivalReadOnly();
   const { getMyPick, savePick, getPickCount, saveReminder } = usePicks();
   const { getStageColor, getStageName } = useFestival();
@@ -537,7 +537,7 @@ export default function SetDetailScreen() {
         <Text style={styles.sectionLabel} accessibilityRole="header">
           Rate this set
         </Text>
-        <RatingButtons setId={set.id} festivalId={currentFestival.id} showCaption={false} />
+        <RatingButtons setId={set.id} festivalId={currentFestival.id} showCaption={false} showHeading={false} />
       </View>
     ) : null;
   const ended = status?.status === 'past';
@@ -601,15 +601,24 @@ export default function SetDetailScreen() {
             />
           ) : null}
           <View style={styles.artistText}>
-            <Text
-              style={styles.artist}
-              accessibilityRole="header"
-              maxFontSizeMultiplier={typeScaleCap('display-lg')}
-              // The nested name presses are not focusable by VoiceOver or TalkBack, so offer each as an action.
-              {...artistOpenActions(set, b2bSeparator)}
-            >
-              <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
-            </Text>
+            <View style={styles.titleRow}>
+              <Text
+                style={styles.artist}
+                accessibilityRole="header"
+                maxFontSizeMultiplier={typeScaleCap('display-lg')}
+                // The nested name presses are not focusable by VoiceOver or TalkBack, so offer each as an action.
+                {...artistOpenActions(set, b2bSeparator)}
+              >
+                <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
+              </Text>
+              <Ionicons
+                name="chevron-forward"
+                size={t.iconSize.sm}
+                color={t.colors.text.muted}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            </View>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </View>
         </View>
@@ -628,7 +637,7 @@ export default function SetDetailScreen() {
         ) : null}
         {ended ? ratingBlock : null}
         {/* Priority picker: guests pick on this device */}
-        {canPick ? (
+        {canPick && (!readOnly || myPick) ? (
           <View style={styles.section}>
             <Text style={styles.sectionLabel} accessibilityRole="header">
               Your pick
@@ -637,6 +646,14 @@ export default function SetDetailScreen() {
               {PRIORITY_BUTTONS.map((option) => {
                 const active = myPick === option.value;
                 const accent = priorityColor(t, option.value);
+                if (readOnly) {
+                  return active ? (
+                    <View key={option.value} style={styles.statusRow} accessible accessibilityLabel={option.label}>
+                      <Ionicons name={option.icon} size={t.iconSize.sm} color={accent} />
+                      <Text style={styles.pickLabel}>{option.label}</Text>
+                    </View>
+                  ) : null;
+                }
                 const pending = pickSync?.state === 'saving' || pickSync?.state === 'queued';
                 const isMust = option.value === 'must';
                 // Filled coral is reserved for SOS: an active must pick is a coral outline with a filled coral glyph.
@@ -646,7 +663,7 @@ export default function SetDetailScreen() {
                     : { backgroundColor: accent, borderColor: accent }
                   : null;
                 const activeInk = isMust ? t.colors.text.primary : t.colors.text.onLightAccent;
-                const disabled = readOnly || priorityBusy;
+                const disabled = priorityBusy;
                 return (
                   <PressableScale
                     key={option.value}
@@ -684,12 +701,12 @@ export default function SetDetailScreen() {
                 );
               })}
             </View>
-            {myPick ? (
+            {myPick && !readOnly ? (
               <Button
                 variant="ghost"
                 size="sm"
                 label="Remove pick"
-                disabled={readOnly || priorityBusy}
+                disabled={priorityBusy}
                 onPress={() => handlePriority(null)}
               />
             ) : null}
@@ -739,35 +756,177 @@ export default function SetDetailScreen() {
               label={MAP_COPY.showStageOnMap}
               onPress={() => router.navigate(stageMapHref(set.stageId))}
             />
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="compass-outline"
-              label={MAP_COPY.pointMeThere}
-              onPress={() => router.push(compassHref(stageName, coord))}
-            />
+            {readOnly ? null : (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="compass-outline"
+                label={MAP_COPY.pointMeThere}
+                onPress={() => router.push(compassHref(stageName, coord))}
+              />
+            )}
           </View>
         ) : null}
 
-        <AlsoPlaysSection set={set} nowMs={nowMs} />
-        <SetContextSection set={set} />
-        {user && currentFestival ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon="flag-outline"
-            label={MODERATION_COPY.reportSetAction}
-            onPress={() => setReportOpen(true)}
-          />
+        {/* Listen: one Spotify entry point. The links row skips this artist's Spotify link. */}
+        {spotifyArtist ? (
+          <View style={styles.spotifySection}>
+            {spotifyStatus === 'ready' || spotifyStatus === 'loading' ? (
+              <AppPressable
+                style={styles.spotifyButton}
+                onPress={() => setSpotifyOpen((v) => !v)}
+                disabled={spotifyStatus === 'loading'}
+                accessibilityRole="button"
+                accessibilityState={{
+                  expanded: spotifyOpen,
+                  disabled: spotifyStatus === 'loading',
+                  busy: spotifyStatus === 'loading',
+                }}
+                accessibilityLabel={
+                  spotifyStatus === 'loading'
+                    ? 'Loading player'
+                    : spotifyOpen
+                      ? 'Hide player'
+                      : `Listen to ${preview?.artistName ?? spotifyArtist.name}`
+                }
+              >
+                <Ionicons name="musical-note" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                <Text style={styles.spotifyText} numberOfLines={largeText ? undefined : 1}>
+                  Listen
+                  {preview?.trackName ? <Text style={styles.spotifyTrack}>{`  ${preview.trackName}`}</Text> : null}
+                </Text>
+                <Ionicons
+                  name={spotifyOpen ? 'chevron-up' : 'chevron-down'}
+                  size={t.iconSize.sm}
+                  color={t.colors.text.secondary}
+                />
+              </AppPressable>
+            ) : null}
+            {spotifyStatus === 'offline' ? <Text style={styles.statusText}>Listening needs signal.</Text> : null}
+            {spotifyOpen && spotifyStatus === 'ready' && embedUrl ? (
+              <View style={[styles.spotifyEmbed, { height: preview?.embedType === 'track' ? 152 : 352 }]}>
+                <WebView
+                  source={{ uri: embedUrl }}
+                  accessibilityLabel={`Spotify player for ${preview?.artistName ?? spotifyArtist.name}`}
+                  style={styles.spotifyWebView}
+                  allowsInlineMediaPlayback
+                  mediaPlaybackRequiresUserAction={false}
+                  originWhitelist={['https://open.spotify.com', 'https://*.spotify.com']}
+                  onShouldStartLoadWithRequest={(req) => {
+                    // Default-DENY: only the embed itself + in-frame Spotify
+                    // resource loads stay in the WebView. User clicks (Spotify
+                    // or not) open externally; any other origin is blocked so a
+                    // hijacked iframe can't navigate the WebView off-Spotify.
+                    if (req.url === embedUrl) return true;
+                    let host = '';
+                    try {
+                      host = new URL(req.url).hostname;
+                    } catch {
+                      return false;
+                    }
+                    const isSpotify = /(^|\.)(spotify\.com|scdn\.co|spotifycdn\.com)$/.test(host);
+                    if (req.navigationType === 'click') {
+                      // Top-level user navigation → hand off to the OS.
+                      openLink(req.url);
+                      return false;
+                    }
+                    // Non-click (iframe/resource): allow only Spotify hosts.
+                    return isSpotify;
+                  }}
+                />
+              </View>
+            ) : null}
+            {spotifyStatus !== 'loading' && (spotifyStatus !== 'ready' || spotifyOpen) ? (
+              <AppPressable
+                style={styles.linkButton}
+                onPress={() => openLink(spotifyArtist.url)}
+                accessibilityRole="link"
+                accessibilityLabel={SPOTIFY_LINK_COPY.a11y(spotifyArtist.name)}
+              >
+                <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
+                <Text style={styles.linkText}>{SPOTIFY_LINK_COPY.open}</Text>
+              </AppPressable>
+            ) : null}
+          </View>
         ) : null}
-        {reportOpen && currentFestival ? (
-          <SetReportSheet
-            visible
-            festivalId={currentFestival.id}
-            setId={set.id}
-            setName={artistName}
-            onClose={() => setReportOpen(false)}
-          />
+
+        {/* Who's going */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel} accessibilityRole="header">
+            {whoTitle}
+          </Text>
+          {(showAllWho ? others : others.slice(0, WHO_COLLAPSED_ROWS)).map((o) => {
+            // F27: the priority tier must not be color-only. The dot keeps the
+            // color; a label + matching icon carry the same signal for
+            // color-blind users, and the row exposes it to screen readers.
+            const meta = { label: PRIORITY_SYMBOLS[o.priority].label, icon: priorityIconName(o.priority) };
+            return (
+              <View key={o.profileId} style={styles.crewRow}>
+                <View style={styles.crewInfo} accessible accessibilityLabel={`${o.name}, ${meta.label}`}>
+                  <Avatar name={o.name} image={o.avatarUrl} size="xs" decorative />
+                  <Text style={styles.crewName}>{o.name}</Text>
+                  <Ionicons name={meta.icon} size={t.iconSize.xs} color={priorityColor(t, o.priority)} />
+                  <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]}>{meta.label}</Text>
+                </View>
+                {activeCrew && viewAs.canView(o.profileId) ? (
+                  <AppPressable
+                    style={styles.viewAsButton}
+                    onPress={() => {
+                      viewAs.start(o.profileId);
+                      router.navigate('/(tabs)');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={viewAsButtonLabel(o.name)}
+                  >
+                    <Text style={styles.viewAsText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {viewAsButtonLabel(o.name)}
+                    </Text>
+                  </AppPressable>
+                ) : null}
+              </View>
+            );
+          })}
+          {others.length > WHO_COLLAPSED_ROWS ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              label={showAllWho ? 'Show fewer' : `Show all ${others.length}`}
+              onPress={() => setShowAllWho((v) => !v)}
+            />
+          ) : null}
+          {whoEmptyLine ? <Text style={styles.statusText}>{whoEmptyLine}</Text> : null}
+          {crewNotes.length > 0 ? (
+            <Text style={styles.sectionLabel} accessibilityRole="header">
+              {SET_SHEET_COPY.crewNotes}
+            </Text>
+          ) : null}
+          {crewNotes.map((n) => (
+            <View key={n.profileId} style={styles.crewNoteRow}>
+              <Text style={styles.crewNoteName}>{n.name}</Text>
+              <Text style={styles.crewNoteText}>{n.note}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Crew note */}
+        {currentProfile ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel} accessibilityRole="header">
+              Crew note (your crew sees this)
+            </Text>
+            <TextField
+              style={[styles.noteInput, readOnly && styles.noteInputLocked, { marginBottom: 0 }]}
+              editable={!readOnly}
+              maxLength={NOTE_MAX_LENGTH}
+              value={crew.value}
+              onChangeText={crew.setValue}
+              placeholder="Share a note with your crew…"
+              multiline
+              accessibilityLabel="Crew note"
+              accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
+            />
+            <NoteStatus status={crew.status} onRetry={readOnly ? undefined : crew.retry} noteLabel="crew" />
+          </View>
         ) : null}
 
         {/* Reminder and note / guest sign-in prompt */}
@@ -942,87 +1101,9 @@ export default function SetDetailScreen() {
           </View>
         )}
 
-        {/* Listen: one Spotify entry point. The links row skips this artist's Spotify link. */}
-        {spotifyArtist ? (
-          <View style={styles.spotifySection}>
-            {spotifyStatus === 'ready' || spotifyStatus === 'loading' ? (
-              <AppPressable
-                style={styles.spotifyButton}
-                onPress={() => setSpotifyOpen((v) => !v)}
-                disabled={spotifyStatus === 'loading'}
-                accessibilityRole="button"
-                accessibilityState={{
-                  expanded: spotifyOpen,
-                  disabled: spotifyStatus === 'loading',
-                  busy: spotifyStatus === 'loading',
-                }}
-                accessibilityLabel={
-                  spotifyStatus === 'loading'
-                    ? 'Loading player'
-                    : spotifyOpen
-                      ? 'Hide player'
-                      : `Listen to ${preview?.artistName ?? spotifyArtist.name}`
-                }
-              >
-                <Ionicons name="musical-note" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                <Text style={styles.spotifyText} numberOfLines={largeText ? undefined : 1}>
-                  Listen
-                  {preview?.trackName ? <Text style={styles.spotifyTrack}>{`  ${preview.trackName}`}</Text> : null}
-                </Text>
-                <Ionicons
-                  name={spotifyOpen ? 'chevron-up' : 'chevron-down'}
-                  size={t.iconSize.sm}
-                  color={t.colors.text.secondary}
-                />
-              </AppPressable>
-            ) : null}
-            {spotifyStatus === 'offline' ? <Text style={styles.statusText}>Listening needs signal.</Text> : null}
-            {spotifyOpen && spotifyStatus === 'ready' && embedUrl ? (
-              <View style={[styles.spotifyEmbed, { height: preview?.embedType === 'track' ? 152 : 352 }]}>
-                <WebView
-                  source={{ uri: embedUrl }}
-                  accessibilityLabel={`Spotify player for ${preview?.artistName ?? spotifyArtist.name}`}
-                  style={styles.spotifyWebView}
-                  allowsInlineMediaPlayback
-                  mediaPlaybackRequiresUserAction={false}
-                  originWhitelist={['https://open.spotify.com', 'https://*.spotify.com']}
-                  onShouldStartLoadWithRequest={(req) => {
-                    // Default-DENY: only the embed itself + in-frame Spotify
-                    // resource loads stay in the WebView. User clicks (Spotify
-                    // or not) open externally; any other origin is blocked so a
-                    // hijacked iframe can't navigate the WebView off-Spotify.
-                    if (req.url === embedUrl) return true;
-                    let host = '';
-                    try {
-                      host = new URL(req.url).hostname;
-                    } catch {
-                      return false;
-                    }
-                    const isSpotify = /(^|\.)(spotify\.com|scdn\.co|spotifycdn\.com)$/.test(host);
-                    if (req.navigationType === 'click') {
-                      // Top-level user navigation → hand off to the OS.
-                      openLink(req.url);
-                      return false;
-                    }
-                    // Non-click (iframe/resource): allow only Spotify hosts.
-                    return isSpotify;
-                  }}
-                />
-              </View>
-            ) : null}
-            {spotifyStatus !== 'loading' && (spotifyStatus !== 'ready' || spotifyOpen) ? (
-              <AppPressable
-                style={styles.linkButton}
-                onPress={() => openLink(spotifyArtist.url)}
-                accessibilityRole="link"
-                accessibilityLabel={SPOTIFY_LINK_COPY.a11y(spotifyArtist.name)}
-              >
-                <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-                <Text style={styles.linkText}>{SPOTIFY_LINK_COPY.open}</Text>
-              </AppPressable>
-            ) : null}
-          </View>
-        ) : null}
+        <AlsoPlaysSection set={set} nowMs={nowMs} />
+        <SetContextSection set={set} />
+        <AlsoPickedSection setId={set.id} />
 
         {/* Genres */}
         {allGenres.length > 0 ? (
@@ -1066,85 +1147,23 @@ export default function SetDetailScreen() {
           </View>
         ) : null}
 
-        {/* Who's going */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel} accessibilityRole="header">
-            {whoTitle}
-          </Text>
-          {(showAllWho ? others : others.slice(0, WHO_COLLAPSED_ROWS)).map((o) => {
-            // F27: the priority tier must not be color-only. The dot keeps the
-            // color; a label + matching icon carry the same signal for
-            // color-blind users, and the row exposes it to screen readers.
-            const meta = { label: PRIORITY_SYMBOLS[o.priority].label, icon: priorityIconName(o.priority) };
-            return (
-              <View key={o.profileId} style={styles.crewRow}>
-                <View style={styles.crewInfo} accessible accessibilityLabel={`${o.name}, ${meta.label}`}>
-                  <Avatar name={o.name} image={o.avatarUrl} size="xs" decorative />
-                  <Text style={styles.crewName}>{o.name}</Text>
-                  <Ionicons name={meta.icon} size={t.iconSize.xs} color={priorityColor(t, o.priority)} />
-                  <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]}>{meta.label}</Text>
-                </View>
-                {activeCrew && viewAs.canView(o.profileId) ? (
-                  <AppPressable
-                    style={styles.viewAsButton}
-                    onPress={() => {
-                      viewAs.start(o.profileId);
-                      router.navigate('/(tabs)');
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={viewAsButtonLabel(o.name)}
-                  >
-                    <Text style={styles.viewAsText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      {viewAsButtonLabel(o.name)}
-                    </Text>
-                  </AppPressable>
-                ) : null}
-              </View>
-            );
-          })}
-          {others.length > WHO_COLLAPSED_ROWS ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              label={showAllWho ? 'Show fewer' : `Show all ${others.length}`}
-              onPress={() => setShowAllWho((v) => !v)}
-            />
-          ) : null}
-          {whoEmptyLine ? <Text style={styles.statusText}>{whoEmptyLine}</Text> : null}
-          {crewNotes.length > 0 ? (
-            <Text style={styles.sectionLabel} accessibilityRole="header">
-              {SET_SHEET_COPY.crewNotes}
-            </Text>
-          ) : null}
-          {crewNotes.map((n) => (
-            <View key={n.profileId} style={styles.crewNoteRow}>
-              <Text style={styles.crewNoteName}>{n.name}</Text>
-              <Text style={styles.crewNoteText}>{n.note}</Text>
-            </View>
-          ))}
-        </View>
-
-        <AlsoPickedSection setId={set.id} />
-
-        {/* Crew note */}
-        {currentProfile ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel} accessibilityRole="header">
-              Crew note (your crew sees this)
-            </Text>
-            <TextField
-              style={[styles.noteInput, readOnly && styles.noteInputLocked, { marginBottom: 0 }]}
-              editable={!readOnly}
-              maxLength={NOTE_MAX_LENGTH}
-              value={crew.value}
-              onChangeText={crew.setValue}
-              placeholder="Share a note with your crew…"
-              multiline
-              accessibilityLabel="Crew note"
-              accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
-            />
-            <NoteStatus status={crew.status} onRetry={readOnly ? undefined : crew.retry} noteLabel="crew" />
-          </View>
+        {user && currentFestival ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="flag-outline"
+            label={MODERATION_COPY.reportSetAction}
+            onPress={() => setReportOpen(true)}
+          />
+        ) : null}
+        {reportOpen && currentFestival ? (
+          <SetReportSheet
+            visible
+            festivalId={currentFestival.id}
+            setId={set.id}
+            setName={artistName}
+            onClose={() => setReportOpen(false)}
+          />
         ) : null}
       </ScrollView>
     </View>
