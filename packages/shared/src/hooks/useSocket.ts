@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Socket } from 'socket.io-client';
+import type { Socket } from '../services/socket';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import { useFestivalStore } from '../stores/festivalStore';
@@ -7,7 +7,6 @@ import { useFestivalDataStore } from '../stores/festivalDataStore';
 
 interface UseSocketReturn {
   socket: Socket | null;
-  connected: boolean;
 }
 
 export function useSocket(festivalId?: string): UseSocketReturn {
@@ -24,7 +23,6 @@ export function useSocket(festivalId?: string): UseSocketReturn {
   // that has since joined C.
   const joinedFestivalIdRef = useRef<string | null>(null);
   const userToken = useAuthStore((state) => state.userToken);
-  const connected = useUIStore((state) => state.connected);
   const setConnected = useUIStore((state) => state.setConnected);
   const currentFestivalId = useFestivalStore((state) => state.currentFestivalId);
   // The server rejects crew realtime for signed-in non-members; join only once a profile exists.
@@ -63,11 +61,29 @@ export function useSocket(festivalId?: string): UseSocketReturn {
           }
         };
 
-        const handleDisconnect = () => {
-          setConnected(false);
+        const stopReviveWait = () => {
+          window.removeEventListener('online', reviveOnce);
+          document.removeEventListener('visibilitychange', reviveOnce);
+        };
+        const reviveOnce = (event: Event) => {
+          if (event.type === 'visibilitychange' && document.visibilityState !== 'visible') return;
+          // The server always refuses a signed-out guest.
+          if (!useAuthStore.getState().user) return;
+          stopReviveWait();
+          socket.connect();
         };
 
-        const handleError = (error: Error) => {
+        const handleDisconnect = (reason: string) => {
+          setConnected(false);
+          // socket.io never retries after the server ends the socket (a refused join, a password
+          // change), so the next online or visible event makes one attempt.
+          if (reason === 'io server disconnect') {
+            window.addEventListener('online', reviveOnce);
+            document.addEventListener('visibilitychange', reviveOnce);
+          }
+        };
+
+        const handleError = (error: unknown) => {
           console.error('Socket error:', error);
         };
 
@@ -79,6 +95,7 @@ export function useSocket(festivalId?: string): UseSocketReturn {
         setLiveSocket(socket);
 
         teardown = () => {
+          stopReviveWait();
           // Leave the festival room before tearing down so the server stops
           // broadcasting picks to a room we no longer care about. Read the
           // ref rather than the closure-captured local to respect the
@@ -109,6 +126,5 @@ export function useSocket(festivalId?: string): UseSocketReturn {
 
   return {
     socket: liveSocket,
-    connected,
   };
 }

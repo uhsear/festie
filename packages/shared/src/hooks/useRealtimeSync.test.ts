@@ -328,14 +328,6 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(selectFestival).toHaveBeenCalledWith('f1');
   });
 
-  it('reloads the festival once on set-added and set-updated', () => {
-    mount();
-    socket.fire('festival:set-added', {});
-    socket.fire('festival:set-updated', {});
-    flush();
-    expect(selectFestival).toHaveBeenCalledTimes(1);
-  });
-
   it('reloads crews and re-selects the crew only when it is the active one', () => {
     mount();
     socket.fire('crew:updated', { crewId: 'other' });

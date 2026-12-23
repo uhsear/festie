@@ -339,6 +339,9 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
         // Revoke long-lived refresh tokens so a held token chain cannot
         // mint new sessions after the admin password reset (H2).
         if (stores.refreshTokens) await stores.refreshTokens.revokeAll(targetUserId);
+        // Same as POST /auth/reset-password: a link requested before the recovery could take the account back.
+        await stores.emailTokens.invalidatePendingEmailChanges(targetUserId, user.email ?? null);
+        await stores.emailTokens.invalidateResetTokens(targetUserId);
         await disconnectUserSockets(targetUserId, io);
         const auditLog = createAuditLog('admin_reset_password', 'admin', {
           targetUserId,

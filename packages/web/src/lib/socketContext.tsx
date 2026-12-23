@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Socket } from 'socket.io-client';
+import type { Socket } from '@festie/shared/services/socket';
 
 /**
  * SocketContext — exposes the single shared Socket.IO connection (owned by
