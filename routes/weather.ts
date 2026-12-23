@@ -13,15 +13,13 @@ const inFlight = new Map<string, Promise<object>>();
 
 /** Fetch and cache one forecast from Open-Meteo (free, no API key needed). Rejects on a timeout or a network failure. */
 async function fetchForecast(festivalId: string, latitude: number, longitude: number, timeoutMs: number): Promise<object> {
+  // The timer runs until the body is read, because a stalled body would block every request that shares this fetch.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode&hourly=temperature_2m,precipitation_probability,weathercode&timezone=auto&forecast_days=7`;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
     const resp = await fetch(url, { signal: controller.signal });
-    clearTimeout(timeout);
-
     if (!resp.ok) {
       return { available: false, reason: 'Weather service unavailable' };
     }
@@ -61,6 +59,7 @@ async function fetchForecast(festivalId: string, latitude: number, longitude: nu
 
     return data;
   } finally {
+    clearTimeout(timeout);
     inFlight.delete(festivalId);
   }
 }
