@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { User } from '@festie/shared';
 
 const m = vi.hoisted(() => ({
@@ -54,6 +54,16 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     m.clearOfflineQueue.mockResolvedValue(undefined);
     m.clearPersistedFailed.mockResolvedValue(undefined);
     localStorage.clear();
+    vi.spyOn(window, 'addEventListener');
+  });
+
+  // Each loadMain() adds a storage listener to the one shared window.
+  afterEach(() => {
+    const addListener = vi.mocked(window.addEventListener);
+    for (const [type, listener] of addListener.mock.calls as [string, EventListener][]) {
+      if (type === 'storage') window.removeEventListener(type, listener);
+    }
+    addListener.mockRestore();
   });
 
   it('refreshes the token on 401 and reports success', async () => {
@@ -174,6 +184,78 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     }
     expect(m.clearOfflineQueue).toHaveBeenCalledTimes(1);
     expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  describe('when another tab saves the auth state', () => {
+    const reload = vi.fn();
+    beforeEach(() => {
+      vi.stubGlobal('location', { ...window.location, reload });
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const otherTabSaves = (newValue: string | null, key = 'festie-auth') =>
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+
+    /** Signs this tab in as `id` and returns blobs the store itself wrote, so the tests follow its key and format. */
+    async function loadAs(id: string | null) {
+      const { useAuthStore } = await loadMain();
+      await vi.waitFor(() => expect(useAuthStore.persist.hasHydrated()).toBe(true));
+      const blob = (saved: User | null) => {
+        useAuthStore.setState({ user: saved });
+        return localStorage.getItem('festie-auth')!;
+      };
+      const blobs = { u1: blob({ ...user('u1'), displayName: 'New name' } as User), u2: blob(user('u2')), none: blob(null) };
+      useAuthStore.setState({ user: id ? user(id) : null });
+      return blobs;
+    }
+
+    it('reloads when a different account signed in there', async () => {
+      const blobs = await loadAs('u1');
+      otherTabSaves(blobs.u2);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads when the account signed out there', async () => {
+      const blobs = await loadAs('u1');
+      otherTabSaves(blobs.none);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads when the saved state was removed', async () => {
+      await loadAs('u1');
+      otherTabSaves(null);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload for an update to the same account', async () => {
+      const blobs = await loadAs('u1');
+      otherTabSaves(blobs.u1);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not reload a guest tab', async () => {
+      const blobs = await loadAs(null);
+      otherTabSaves(blobs.u2);
+      otherTabSaves(null);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not reload for another key', async () => {
+      await loadAs('u1');
+      otherTabSaves(null, 'festie-offline-owner');
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('logs unreadable saved state and does not reload', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await loadAs('u1');
+      otherTabSaves('{not json');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('another tab'), expect.any(SyntaxError));
+      expect(reload).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
   });
 
   it('keeps the v10 sendDefaultPii:false baseline under @sentry/react 11', async () => {

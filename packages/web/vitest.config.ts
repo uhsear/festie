@@ -48,6 +48,7 @@ const forksTests = [
   'src/components/features/UpdatePrompt.test.tsx',
   'src/components/layout/GlobalErrorBoundary.test.tsx',
   'src/components/layout/RouteErrorBoundary.test.tsx',
+  'src/main.test.tsx',
   'src/router.test.tsx',
   'src/routes/login-discord.test.tsx',
 ];
