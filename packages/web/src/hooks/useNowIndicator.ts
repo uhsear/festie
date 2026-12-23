@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useRef, useCallback, useMemo } from 'react';
 import { useMediaQuery } from './useMediaQuery';
+import { useNow } from './useSetStatus';
 import { useFestivalStore, useFestivalDataStore } from '@festie/shared/stores/festivalStore';
 import { nowPositionPercent, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { TimeBounds } from './useTimelineFilters';
@@ -10,8 +11,8 @@ import type { TimeBounds } from './useTimelineFilters';
  * brings the now-line into view (smoothly, unless the user prefers reduced
  * motion). The automatic day-switch scroll always jumps.
  *
- * The internal tick fires every 30 s so the indicator creeps forward without
- * forcing the parent to rerender.
+ * The indicator creeps forward on the shared 60 s clock (`useNow`), so the grid
+ * renders once per tick instead of also following a timer of its own.
  *
  * Position comes from the shared `nowPositionPercent`: it measures now from
  * the selected day's date at 00:00 in the festival zone, so it only shows on
@@ -19,15 +20,9 @@ import type { TimeBounds } from './useTimelineFilters';
  * sets) contains now. A 1 AM now-line lands on the previous night's tab.
  */
 export function useNowIndicator(timeBounds: TimeBounds | null, selectedDay: number) {
-  // Minute-tick so the now-indicator advances independently.
-  const [nowTick, setNowTick] = useState(() => Date.now());
+  const nowTick = useNow();
   const days = useFestivalStore((s) => s.days);
   const timeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const nowIndicator = useMemo(() => {
     if (!timeBounds) return null;
@@ -56,7 +51,7 @@ export function useNowIndicator(timeBounds: TimeBounds | null, selectedDay: numb
     [scrollToNowWith, reducedMotion],
   );
 
-  // Read through a ref so the 30 s tick does not re-scroll; only a day switch does.
+  // Read through a ref so the 60 s tick does not re-scroll; only a day switch does.
   const scrollToNowRef = useRef(scrollToNowWith);
   useEffect(() => {
     scrollToNowRef.current = scrollToNowWith;
