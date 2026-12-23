@@ -565,7 +565,7 @@ export function TimelineStageStrip({
                 <StageName
                   key={st.id}
                   stage={st}
-                  stageColor={stageColor}
+                  stageColor={t.colors.text.muted}
                   onTextLayout={(e) => {
                     const w = Math.ceil(e.nativeEvent.lines.reduce((w, line) => w + line.width, 0));
                     setNameWidths((prev) => [...prev.filter((n) => n.name !== st.name), { name: st.name, w }]);

@@ -137,7 +137,7 @@ export default function ScheduleControls({
   const queryIsOnlyFilter = !stageFilterActive && !genreFilterActive && !mineActive && !viewAs.target;
   const statusItems = (
     <>
-      <ScheduleStatusLine showSave={!!currentProfile}></ScheduleStatusLine>
+      <ScheduleStatusLine showSave={!!currentProfile} />
       {showPhaseActions && phase ? (
         <PhaseHomeActions compact actions={homeActions} onDismiss={() => dismissPhaseBand(phase)} />
       ) : null}
