@@ -68,7 +68,9 @@ function createFestivalFixture() {
   ];
 }
 
-// Truncate all data tables (fast — ~5ms vs ~500ms for CREATE DATABASE)
+// Empty all data tables. DELETE, because TRUNCATE rewrites and syncs a file per table, even an empty one.
+// Replica mode skips the foreign-key checks, so table order does not matter. It needs a superuser
+// role, or SET granted on session_replication_role.
 async function truncateAllTables(databaseUrl: string) {
   const pool = new Pool({ connectionString: databaseUrl });
   try {
@@ -78,7 +80,8 @@ async function truncateAllTables(databaseUrl: string) {
        WHERE schemaname = 'public' AND tablename NOT IN ('schema_migrations', 'roles')`
     );
     if (rows.length === 0) return;
-    await pool.query(`TRUNCATE TABLE ${rows.map((r) => r.name).join(', ')} CASCADE`);
+    // One query string, because the pool may hand a second call another client without the setting.
+    await pool.query(`SET session_replication_role = replica; ${rows.map((r) => `DELETE FROM ${r.name};`).join(' ')}`);
   } finally {
     await pool.end();
   }
