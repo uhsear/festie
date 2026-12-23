@@ -44,12 +44,7 @@ export function createIdentityHelpers(deps: any) {
 
   // The identity's user, or the soft-deleted user inside its 30-day window (login reactivates it).
   async function loadIdentityUser(identity: { userId: string }) {
-    const active = await getUserById(identity.userId);
-    if (active) return active;
-    const username = await stores.users.findRecentlyDeletedUsername(identity.userId);
-    if (!username) return null;
-    const deleted = await stores.users.findDeletedByUsername(username);
-    return deleted?.id === identity.userId ? deleted : null;
+    return (await getUserById(identity.userId)) ?? stores.users.findDeletedById(identity.userId);
   }
 
   async function suggestUsername(name: string | null, email: string | null): Promise<string> {

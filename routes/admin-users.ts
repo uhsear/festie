@@ -388,7 +388,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
         const removedProfiles = (await stores.profiles.deleteByUserId(targetUserId)) as Array<{ id: string; userId: string; festivalId: string }>;
 
         // Hard-delete the user — admin deletions are permanent (no reactivation grace period)
-        const removedUser = await (stores.users.hardDelete || stores.users.delete).call(stores.users, targetUserId);
+        const removedUser = await stores.users.hardDelete(targetUserId);
         invalidateUserCache();
         if (!removedUser) return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
         const auditLog = createAuditLog('admin_delete_user', 'admin', {

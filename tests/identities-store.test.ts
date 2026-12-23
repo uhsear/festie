@@ -5,7 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createIdentitiesStore } from '../lib/db/stores/identities.js';
-import createUsersStore from '../lib/db/stores/users';
+import createUsersStore, { DELETED_USER_ID } from '../lib/db/stores/users';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 // Needs the Docker test DB (port 5433, a *_test database) with migrations applied.
@@ -190,22 +190,33 @@ describe('identities store (database)', { skip }, () => {
       assert.deepEqual(await record('idt-test-rec-e'), { at: null, v: null });
     });
 
-    test('soft delete through update, softDelete and delete clears sharing and its record, and a restore stays off', async () => {
-      const ids = ['idt-test-rec-f', 'idt-test-rec-g', 'idt-test-rec-h'];
-      for (const [i, id] of ids.entries()) {
-        await mkUser(id, null);
-        await identities.create({ userId: id, provider: 'discord', subject: `idt-test-dc-${id}` });
-        assert.equal(await users().setDiscordSharing(id, true, 'v-one'), true, `${i}`);
-      }
+    test('soft delete (update deletedAt) clears sharing and its record, and a restore stays off', async () => {
+      await mkUser('idt-test-rec-f', null);
+      await identities.create({ userId: 'idt-test-rec-f', provider: 'discord', subject: 'idt-test-dc-rec-f' });
+      assert.equal(await users().setDiscordSharing('idt-test-rec-f', true, 'v-one'), true);
       await users().update('idt-test-rec-f', { deletedAt: new Date().toISOString() });
-      await users().softDelete('idt-test-rec-g');
-      await users().delete('idt-test-rec-h');
-      for (const id of ids) {
-        assert.equal(await shareFlag(id), false, id);
-        assert.deepEqual(await record(id), { at: null, v: null }, id);
-        await users().reactivate(id);
-        assert.equal(await shareFlag(id), false, `${id} stays off after a restore`);
-      }
+      assert.equal(await shareFlag('idt-test-rec-f'), false);
+      assert.deepEqual(await record('idt-test-rec-f'), { at: null, v: null });
+      await users().reactivate('idt-test-rec-f');
+      assert.equal(await shareFlag('idt-test-rec-f'), false, 'stays off after a restore');
+    });
+
+    test('findDeletedById returns only a user deleted in the last 30 days, never the placeholder', async () => {
+      const deletedDaysAgo = (id: string, days: number) =>
+        pool.query("UPDATE users SET deleted_at = NOW() - INTERVAL '1 day' * $2::int WHERE id = $1", [id, days]);
+      await mkUser('idt-test-del', null);
+      assert.equal(await users().findDeletedById('idt-test-del'), null, 'a live user');
+      await deletedDaysAgo('idt-test-del', 29);
+      assert.equal((await users().findDeletedById('idt-test-del')).username, 'idt-test-del');
+      await deletedDaysAgo('idt-test-del', 31);
+      assert.equal(await users().findDeletedById('idt-test-del'), null, 'past the grace window');
+      // Other suites truncate users, which removes the placeholder migration 116 seeds.
+      await pool.query(
+        "INSERT INTO users (id, username, display_name, created_at) VALUES ($1, '[deleted user]', 'Deleted user', NOW()) ON CONFLICT (id) DO NOTHING",
+        [DELETED_USER_ID],
+      );
+      await deletedDaysAgo(DELETED_USER_ID, 1);
+      assert.equal(await users().findDeletedById(DELETED_USER_ID), null, 'the placeholder');
     });
 
     test('creating a Google identity leaves the sharing flag alone', async () => {

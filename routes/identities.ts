@@ -13,6 +13,7 @@
 import type { Request, Response, Router } from 'express';
 import { withTransaction } from '../lib/db/connection';
 import type { Identity, IdentityProvider } from '../lib/db/stores/identities';
+import { CLEAR_DISCORD_SHARING } from '../lib/db/stores/users';
 import { publicIdentity } from '../lib/auth/identity-helpers';
 import { revokeAppleToken } from '../lib/oauth/revoke-user';
 import { acceptProviderToken, OAUTH_MESSAGES, ProviderRejection } from '../lib/oauth/accept';
@@ -142,10 +143,7 @@ export default function createIdentityRoutes(deps: RouteDeps): Router {
           if (row && methods <= 1) throw new LastSignInMethod();
           // Sharing needs a linked Discord account, so the bot API stops listing this user at once.
           if (row && provider === 'discord') {
-            await client.query(
-              'UPDATE users SET share_picks_discord = FALSE, share_picks_discord_at = NULL, share_picks_discord_copy_version = NULL WHERE id = $1',
-              [userId],
-            );
+            await client.query(`UPDATE users SET ${CLEAR_DISCORD_SHARING} WHERE id = $1`, [userId]);
           }
           return row;
         });
