@@ -216,7 +216,10 @@ describe('identities store (database)', { skip }, () => {
         [DELETED_USER_ID],
       );
       await deletedDaysAgo(DELETED_USER_ID, 1);
-      assert.equal(await users().findDeletedById(DELETED_USER_ID), null, 'the placeholder');
+      const placeholder = await users().findDeletedById(DELETED_USER_ID);
+      // Migration 116 keeps this row out of the purge with a far date; a kept test database needs it back.
+      await pool.query("UPDATE users SET deleted_at = '9999-12-31T00:00:00Z' WHERE id = $1", [DELETED_USER_ID]);
+      assert.equal(placeholder, null, 'the placeholder');
     });
 
     test('creating a Google identity leaves the sharing flag alone', async () => {
