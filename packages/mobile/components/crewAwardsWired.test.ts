@@ -8,7 +8,7 @@ describe('mobile Crew Wrap awards', () => {
   it('reads award wording from @festie/shared and defines none locally', () => {
     expect(wrap).toContain('crewAwardRows');
     expect(wrap).toMatch(/import \{[^}]*crewAwardRows[^}]*\} from '@festie\/shared\/utils'/);
-    expect(wrap).not.toMatch(/Planned the most sets|Offered rides|Ran the polls/);
+    expect(wrap).not.toMatch(/sets planned|rides? offered|polls? started/);
   });
 
   it('renders the awards under a heading, with no list role without list items, and hides them when there are none', () => {

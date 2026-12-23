@@ -56,7 +56,6 @@ vi.mock('@festie/shared/utils', async (orig) => ({
     label: 'sets planned',
     detail: '',
   }),
-  WRAP_TAB_LABELS: { me: 'My wrap', crew: 'Crew Wrap' },
   wrapByline: () => null,
 }));
 vi.mock('../components/features/FestivalLoadError', () => ({ default: () => <p>load-error</p> }));
@@ -66,8 +65,9 @@ vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('../components/wrap/WrapCarousel', () => ({ default: () => <div>carousel</div> }));
-vi.mock('../components/wrap/WrapHero', () => ({ default: () => null }));
-vi.mock('../components/crew/CrewPhotosCard', () => ({ default: () => null }));
+vi.mock('../components/wrap/WrapHero', () => ({
+  default: ({ value, label }: { value: number; label: string }) => <p data-testid="wrap-hero">{`${value} ${label}`}</p>,
+}));
 vi.mock('../hooks/useRovingTabs', () => ({ useRovingTabs: () => undefined }));
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
 
@@ -167,11 +167,11 @@ describe('WrapPage', () => {
     expect(carousel.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('names the tabs My wrap and Crew Wrap', async () => {
+  it('names the tabs Mine and Crew', async () => {
     mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
     renderPage();
     await screen.findByRole('tablist', { name: 'Wrap view' });
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['My wrap', 'Crew Wrap']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Mine', 'Crew']);
   });
 
   it('shows one invite card, not a hero of zeros and two non-results, for a crew of one', async () => {
@@ -273,7 +273,7 @@ describe('WrapPage', () => {
       ]);
       const list = await screen.findByRole('list');
       const items = Array.from(list.querySelectorAll('li')).map((li) => li.textContent);
-      expect(items).toEqual(['YouRan the polls, 2 polls', 'AmyPlanned the most sets, 6 sets']);
+      expect(items).toEqual(['You2 polls started', 'Amy6 sets planned']);
       await expect(container).toBeAccessible();
     });
 
@@ -281,6 +281,67 @@ describe('WrapPage', () => {
       await openCrewTab(undefined);
       await screen.findByTestId('crew-wrap-empty');
       expect(screen.queryByText('Crew awards')).toBeNull();
+    });
+  });
+
+  describe('Crew Wrap results', () => {
+    const member = (name: string, topSets: unknown[]) => ({ userId: name, name, topSets });
+    const openWith = async (over: object, crew: object = {}) => {
+      mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+      const wrap = {
+        crewId: 'c1', festivalId: 'past1', memberCount: 3, members: [], topOverlap: null, overlapMatrix: [],
+        setsSeenTogether: [], totalSplit: 0, biggestSpender: null, currency: 'USD',
+        awards: [{ userId: 'u2', name: 'Amy', kind: 'most_picks', count: 6 }],
+        perMember: [member('Amy', [{ setId: 's1', artist: 'HAYLA', rating: 5 }]), member('Bo', [])],
+        ...over,
+      };
+      mocks.get.mockImplementation((_a: string, b: string | null) =>
+        Promise.resolve(b === 'past1' ? { wrap } : { ...response, crew: { id: 'c1', name: 'Sunset', ...crew } }),
+      );
+      renderPage();
+      fireEvent.click((await screen.findAllByRole('tab'))[1]!);
+      await screen.findByText('Crew awards');
+    };
+    const seen = [{ setId: 's1', artist: 'HAYLA', count: 2 }];
+
+    it('hides the zero hero, the poster and Share when no set was loved by two', async () => {
+      await openWith({ totalSplit: 120 });
+      expect(screen.getByText('Past Fest \u00b7 3 members \u00b7 $120.00 split')).toBeTruthy();
+      expect(screen.queryByText('sets loved together')).toBeNull();
+      expect(screen.queryByTestId('wrap-hero')).toBeNull();
+      expect(screen.queryByRole('switch')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Share Crew Wrap' })).toBeNull();
+      expect(screen.getByText('You can share a Crew Wrap once two of you rate the same set 4 or higher.')).toBeTruthy();
+    });
+
+    it('gives a card only to members with top sets, and one line for the rest', async () => {
+      await openWith({});
+      expect(screen.getByText('Everyone\'s top 3 sets')).toBeTruthy();
+      expect(screen.getByText('1 other has no set rated 4 or higher')).toBeTruthy();
+      expect(screen.queryByText('Bo')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Open HAYLA' }).parentElement!.textContent).toContain('Fire');
+    });
+
+    it('offers no money switch when the crew spent nothing', async () => {
+      await openWith({ setsSeenTogether: seen });
+      expect(screen.getByRole('button', { name: 'Share Crew Wrap' })).toBeTruthy();
+      expect(screen.getByTestId('wrap-hero').textContent).toBe('1 set loved together');
+      expect(screen.queryByRole('switch')).toBeNull();
+    });
+
+    it('offers the money switch when the crew spent something', async () => {
+      await openWith({ setsSeenTogether: seen, totalSplit: 120 });
+      expect(screen.getByRole('switch', { name: 'Show money on poster' })).toBeTruthy();
+    });
+
+    it('shows the album only as a link, and only when there is one', async () => {
+      await openWith({});
+      expect(screen.queryByText(/photo album/i)).toBeNull();
+    });
+
+    it('opens the crew album from a link', async () => {
+      await openWith({}, { photoAlbumUrl: 'https://photos.example/a' });
+      expect(screen.getByRole('link', { name: 'Open the photo album' }).getAttribute('href')).toBe('https://photos.example/a');
     });
   });
 });
