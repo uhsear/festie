@@ -36,9 +36,9 @@
 // are a separate problem — a festival still needs a cached PMTiles archive
 // (lib/basemapCache.ts) to draw anything without a network.
 
-import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
+import { colors, colorsDaylight, durationSpatial, spacing } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { AMENITY_MIN_ZOOM, DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { safeJsonForScript } from './webviewBridge';
 import {
   MAPLIBRE_CSS_SRC,
@@ -212,6 +212,14 @@ export function buildMapHtml(
   // script so the `pmtiles` global exists by the time init() registers the
   // protocol.
   const pmtilesScriptTag = usePmtiles ? `<script>${PMTILES_JS_SRC}</script>` : '';
+  // maplibre ships the zoom buttons for a white ground, which Daylight keeps.
+  const zoomChrome =
+    theme === 'daylight'
+      ? ''
+      : `.maplibregl-ctrl-group:not(:empty) { background: ${colors.bg.elevated}; box-shadow: 0 0 0 1px ${ui.chipBorder}; }
+    .maplibregl-ctrl-group button + button { border-top: 1px solid ${ui.chipBorder}; }
+    .maplibregl-ctrl-group button:not(:disabled):active { background-color: ${ui.chipBorder}; }
+    @media (forced-colors: none) { .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); } }`;
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -306,7 +314,6 @@ export function buildMapHtml(
       border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
       font-size: ${px(13)}; line-height: 1;
     }
-    .festie-amenity.festie-amenity-hidden { display: none; }
     /* A 44px invisible tap target around each small marker, as on web (the markers are 14-30px). */
     .festie-marker::after, .festie-peer::after, .festie-sos::after, .festie-stage::after, .festie-amenity::after {
       content: ''; position: absolute; top: 50%; left: 50%;
@@ -314,6 +321,12 @@ export function buildMapHtml(
     }
     /* Zoom buttons: 44px touch targets (maplibre ships 29px). */
     .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+    .maplibregl-ctrl-group { display: none; }
+    .festie-zoom-buttons .maplibregl-ctrl-group { display: block; }
+    ${zoomChrome}
+    /* The credit ends level with the bottom of SOS; the zoom buttons sit above it. */
+    .maplibregl-ctrl-bottom-left { left: ${spacing[4]}px; bottom: calc(var(--festie-bottom-inset, 0px) + ${spacing[5]}px); }
+    .maplibregl-ctrl-bottom-left .maplibregl-ctrl { margin: ${spacing[3]}px 0 0; }
     /* Credit box and links: maplibre ships them for a white ground. */
     .maplibregl-ctrl-attrib.maplibregl-compact { background: ${ui.bg}; color: ${ui.text}; }
     .maplibregl-ctrl-attrib a { color: ${ui.text}; }
@@ -372,16 +385,33 @@ export function buildMapHtml(
     var FRAMED_LIVE = false;
     // Same one-shot for meeting pins: a crew edit must not yank a panned view.
     var FRAMED_PINS = false;
-    // Camera padding: the right side clears the find-me and Drop pin column, the
-    // top clears the chip bar.
-    var FIT_PADDING = { top: 72, bottom: 72, left: 40, right: 72 };
+    // What the RN controls cover, sent with __festieSetInset: the strip under the tab bar, then how far the
+    // button column reaches up from the bottom edge and in from the right edge. All 0 in the organizer editor.
+    var INSET = { bottom: 0, stackHeight: 0, stackWidth: 0 };
+    // Two views clear the controls: a wide site sits above the button column, a tall one beside it. The one
+    // that draws the site larger wins. The top leaves room for the stage names.
+    function fitTo(map, bounds, maxZoom, duration) {
+      var above = { top: 40, left: 16, right: 16, bottom: Math.max(INSET.bottom + 16, INSET.stackHeight + 12) };
+      var beside = { top: 40, left: 16, right: Math.max(16, INSET.stackWidth + 8), bottom: INSET.bottom + 16 };
+      var a = map.cameraForBounds(bounds, { padding: above, maxZoom: maxZoom });
+      var b = map.cameraForBounds(bounds, { padding: beside, maxZoom: maxZoom });
+      var padding = a && (!b || a.zoom >= b.zoom) ? above : beside;
+      map.fitBounds(bounds, { padding: padding, maxZoom: maxZoom, duration: duration });
+    }
+    // The festival's own view. RN offers the way back once the user has left it, so post only when that flips.
+    var HOME = HAS_CENTER ? { center: [CENTER.longitude, CENTER.latitude], zoom: 15 } : null;
+    var AWAY = false;
+    function checkAway(map) {
+      if (!HOME) return;
+      var away = map.getZoom() > HOME.zoom + 1 || !map.getBounds().contains(HOME.center);
+      if (away === AWAY) return;
+      AWAY = away;
+      post({ type: 'camera-away', away: away });
+    }
     // Place-marker taps open the RN place card only while neither placement nor
     // authoring is armed. PLACEMENT and AUTHORING live inside init(), so their
     // setters keep this top-level copy in step for renderPins/renderMapData.
     var PLACE_TAPS = true;
-    // Mirrors the web rule: while any authoring mode is armed, amenities stay visible
-    // at every zoom so an organiser sees what they just dropped.
-    var AUTHORING_ON = false;
 
     // The saved archive is read by byte range over the bridge. RN owns the file
     // and answers each request with that slice as base64, so no message or string
@@ -467,7 +497,7 @@ export function buildMapHtml(
       });
       if (bounds && pins.length > 1 && !FRAMED_PINS) {
         FRAMED_PINS = true;
-        map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: 16, duration: 0 });
+        fitTo(map, bounds, 16, 0);
       }
     }
 
@@ -555,7 +585,7 @@ export function buildMapHtml(
       // on every position tick as peers move.
       if (bounds && !HAD_PINS && !FRAMED_LIVE && items.length > 0) {
         FRAMED_LIVE = true;
-        map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: 16, duration: ${durationSpatial.med} });
+        fitTo(map, bounds, 16, ${durationSpatial.med});
       }
     }
 
@@ -564,22 +594,6 @@ export function buildMapHtml(
     // color arrive resolved from the RN side (shared amenityGlyph) — no category
     // logic here. All text via textContent — never parsed as HTML.
     var MAPDATA_MARKERS = [];
-    // Amenity markers hide below this zoom (shared AMENITY_MIN_ZOOM); stages never do.
-    var AMENITY_MIN_ZOOM = ${AMENITY_MIN_ZOOM};
-    var AMENITY_ZOOM_POSTED = null;
-    function applyAmenityZoom(map) {
-      var zoom = map.getZoom();
-      var hidden = !AUTHORING_ON && isFinite(zoom) && zoom < AMENITY_MIN_ZOOM;
-      // Tell RN only when the state flips (and once on first call) so it can explain why amenities vanished.
-      if (hidden !== AMENITY_ZOOM_POSTED) {
-        AMENITY_ZOOM_POSTED = hidden;
-        post({ type: 'amenity-zoom', hidden: hidden });
-      }
-      MAPDATA_MARKERS.forEach(function (m) {
-        var el = m.getElement();
-        if (el.classList.contains('festie-amenity')) el.classList.toggle('festie-amenity-hidden', hidden);
-      });
-    }
     // Daylight basemap: darken the amenity and zone colours (same factor as the
     // shared shadeForDaylight) so they hold 3:1 on the light ground. Non-hex passes through.
     var DAYLIGHT = ${theme === 'daylight'};
@@ -624,7 +638,6 @@ export function buildMapHtml(
           .addTo(map);
         MAPDATA_MARKERS.push(marker);
       });
-      applyAmenityZoom(map);
     }
 
     // Zone polygons (Phase 4A). A single GeoJSON source + a fill + outline layer
@@ -729,8 +742,11 @@ export function buildMapHtml(
             maplibregl.addProtocol('pmtiles', protocol.tile);
           } catch (e) {}
         }
+        // Closer than this the site plan is only a blur.
+        var CREW_MAX_ZOOM = 19;
         var map = new maplibregl.Map({
           container: 'map',
+          maxZoom: CREW_MAX_ZOOM,
           style: STYLE,
           center: HAS_CENTER ? [CENTER.longitude, CENTER.latitude] : [0, 0],
           zoom: HAS_CENTER ? 15 : 1,
@@ -742,12 +758,13 @@ export function buildMapHtml(
           pitchWithRotate: false
         });
         map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
-        // Zoom buttons for one-handed and screen-reader users; the map is north-locked, so no compass.
+        // Zoom buttons for people who cannot pinch: hidden until RN turns them on for a screen reader or the
+        // organizer editor. The map is north-locked, so no compass.
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
         // Also kill two-finger touch rotation (not covered by dragRotate).
         try { map.touchZoomRotate && map.touchZoomRotate.disableRotation(); } catch (e) {}
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
-        map.on('zoom', function () { applyAmenityZoom(map); });
+        map.on('moveend', function () { checkAway(map); });
         map.on('load', function () {
           // MapLibre opens the compact credit until the first drag, wrapping over the map. The OSMF
           // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
@@ -792,8 +809,8 @@ export function buildMapHtml(
           AUTHORING = (mode === 'stage' || mode === 'amenity' || mode === 'zone' || mode === 'siteplan')
             ? mode : 'off';
           PLACE_TAPS = !PLACEMENT && AUTHORING === 'off';
-          AUTHORING_ON = AUTHORING !== 'off';
-          applyAmenityZoom(map);
+          // An organizer may zoom closer to place a pin. Ending a target must not pull that view back out.
+          try { map.setMaxZoom(AUTHORING === 'off' ? Math.max(CREW_MAX_ZOOM, map.getZoom()) : 22); } catch (e) {}
         };
         map.on('click', function (e) {
           if (!PLACEMENT || !e || !e.lngLat) return;
@@ -810,11 +827,21 @@ export function buildMapHtml(
         });
 
         // RN-driven recenter ("find me"): smoothly fly the map to a coordinate.
-        // Coords are numeric + range-checked on the RN side before injection.
-        window.__festieFlyTo = function (lng, lat, zoom) {
+        // Coords are numeric + range-checked on the RN side before injection. home: this is the festival's view.
+        window.__festieFlyTo = function (lng, lat, zoom, home) {
           try {
+            if (home) HOME = { center: [lng, lat], zoom: zoom };
             map.flyTo({ center: [lng, lat], zoom: zoom || 16, duration: ${durationSpatial.slow} });
           } catch (err) { post({ type: 'error', reason: 'flyto' }); }
+        };
+
+        // Sent before the first fit and on every change. Never a buildMapHtml input: that would reload the page.
+        window.__festieSetInset = function (bottom, stackHeight, stackWidth) {
+          INSET = { bottom: bottom, stackHeight: stackHeight, stackWidth: stackWidth };
+          document.documentElement.style.setProperty('--festie-bottom-inset', bottom + 'px');
+        };
+        window.__festieSetZoomButtons = function (on) {
+          document.body.classList.toggle('festie-zoom-buttons', !!on);
         };
 
         // RN pushes the user's own GPS fix here; non-finite coords remove the dot.
@@ -890,7 +917,10 @@ export function buildMapHtml(
         // checked on the RN side before injection.
         window.__festieFitBounds = function (west, south, east, north) {
           try {
-            map.fitBounds([[west, south], [east, north]], { padding: FIT_PADDING, maxZoom: 17, duration: 0 });
+            HOME = null; // the fit's own moveend must not measure against the old view
+            fitTo(map, [[west, south], [east, north]], 17, 0);
+            HOME = { center: map.getCenter(), zoom: map.getZoom() };
+            checkAway(map);
           } catch (err) { post({ type: 'error', reason: 'fitbounds' }); }
         };
       } catch (err) {
