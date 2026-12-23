@@ -24,8 +24,9 @@ export interface UseRealtimeSyncReturn {
  * invalidated both for every event, causing double-fetches.
  *
  * Source-of-truth decisions:
- *   - pick:updated / pick:removed / note:saved  -> festivalStore.loadProfiles
- *   - profile:updated / profile:joined / profile:left -> festivalStore.loadProfiles
+ *   - profile:updated -> festivalStore (patch in place, else loadProfiles)
+ *   - profile:deleted (loaded profiles only) -> festivalStore.loadProfiles
+ *   - profile:identity -> festivalStore.loadProfiles and crewStore
  *   - crew:updated / crew:member-joined / crew:member-left -> crewStore
  *   - festival:updated (only for the current festival id) / festival:set-added /
  *       festival:set-updated -> festivalStore.selectFestival (full reload of festival + sets + stages)
