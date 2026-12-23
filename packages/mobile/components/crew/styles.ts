@@ -34,12 +34,13 @@ export const useStyles = makeStyles((t) => ({
   },
   // Members-tab header: the invite bar (setup) moved out of the pinned chrome.
   membersHeader: {
+    gap: t.spacing[3],
     marginBottom: t.spacing[3],
   },
   inviteCardSpacer: {
     marginBottom: t.spacing[3],
   },
-  // Header meta row: freshness badge + low-power indicator.
+  // Header meta row: crew totem + low-power indicator.
   crewMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -178,22 +179,6 @@ export const useStyles = makeStyles((t) => ({
     marginLeft: 'auto',
     letterSpacing: 2,
   },
-  switcherButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
-    paddingHorizontal: t.spacing[3],
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.aquaAlpha[10],
-  },
-  switcherButtonText: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
-  },
   notice: {
     ...typeStyle('label'),
     color: t.colors.accent.aqua,
@@ -267,70 +252,6 @@ export const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
-  },
-  overlapEmpty: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    paddingHorizontal: t.spacing[2],
-  },
-  overlapErrorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.text.danger,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  overlapErrorText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.danger,
-    flex: 1,
-  },
-  overlapRetryText: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
-  },
-  overlapList: {
-    gap: t.spacing[2],
-  },
-  overlapRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  overlapInfo: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  overlapSet: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  overlapMeta: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  overlapBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
-    paddingHorizontal: t.spacing[2],
-    paddingVertical: t.spacing[1],
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.aquaAlpha[12],
-  },
-  overlapBadgeText: {
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
   },
   forceAddBox: {
     gap: t.spacing[2],
@@ -451,7 +372,6 @@ export const useStyles = makeStyles((t) => ({
   },
   liveSafetyBlock: {
     gap: t.spacing[3],
-    marginBottom: t.spacing[2],
   },
   footerActions: {
     marginTop: t.spacing[4],

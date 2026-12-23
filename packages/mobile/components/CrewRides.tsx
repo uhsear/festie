@@ -215,6 +215,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
 
   const visibleOffers = offers.filter((o) => !hiddenIds.has(o.id));
 
+  // CrewPlanTab hides the label under the same rule.
+  if (readOnly && status === 'loaded' && visibleOffers.length === 0) return null;
+
   return (
     <View style={styles.container}>
       {readOnly ? (
