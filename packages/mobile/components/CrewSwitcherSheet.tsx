@@ -11,7 +11,7 @@ import {
   mergeFestivals,
   parseInviteCode,
 } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
 import TextField from './TextField';
@@ -34,6 +34,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  const largeText = useLargeText();
 
   const crews = useCrewStore((s) => s.crews);
   const activeCrew = useCrewStore((s) => s.activeCrew);
@@ -92,7 +93,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
   };
 
   return (
-    <SheetShell visible={visible} onClose={onClose} backdropLabel="Close your crews" maxHeight="85%" keyboardAvoiding>
+    <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" maxHeight="85%" keyboardAvoiding>
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {mode === 'create' ? 'Create a crew' : mode === 'join' ? 'Join a crew' : 'Your crews'}
       </Text>
@@ -136,9 +137,10 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
               </View>
             ))}
           </ScrollView>
-          <View style={styles.footer}>
-            <Button label="Create crew" variant="secondary" onPress={() => setMode('create')} style={styles.footerButton} />
-            <Button label="Join with code" variant="secondary" onPress={() => setMode('join')} style={styles.footerButton} />
+          {/* In a column flex: 1 has a zero basis, so the buttons take it only side by side. */}
+          <View style={[styles.footer, largeText && styles.footerStacked]}>
+            <Button label="Create crew" variant="secondary" onPress={() => setMode('create')} style={!largeText && styles.footerButton} maxFontSizeMultiplier={MAX_FONT_SCALE} />
+            <Button label="Join with code" variant="secondary" onPress={() => setMode('join')} style={!largeText && styles.footerButton} maxFontSizeMultiplier={MAX_FONT_SCALE} />
           </View>
         </>
       ) : mode === 'create' ? (
@@ -234,6 +236,9 @@ const useStyles = makeStyles((t) => ({
   footer: {
     flexDirection: 'row',
     gap: t.spacing[2],
+  },
+  footerStacked: {
+    flexDirection: 'column',
   },
   footerButton: {
     flex: 1,
