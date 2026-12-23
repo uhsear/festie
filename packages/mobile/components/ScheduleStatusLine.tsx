@@ -1,29 +1,18 @@
-import { View } from 'react-native';
-import { makeStyles } from '../hooks/useTokens';
+import type { ReactNode } from 'react';
 import FreshnessChip from './FreshnessChip';
 import SaveStatusChip from './SaveStatusChip';
 
 /**
- * One status line for the Lineup and Picks header: the freshness label (offline and queued
- * states included) beside the save state. The minimum height holds the line open while either
- * chip is absent, so nothing below shifts when "Saved" appears or clears.
+ * The Lineup's freshness label (only once the data is no longer fresh; offline and queued states
+ * included) and save state, with `children` between them. Bare chips, so the caller's row lays
+ * them out and an idle line takes no room.
  */
-export default function ScheduleStatusLine({ showSave }: { showSave: boolean }) {
-  const styles = useStyles();
+export default function ScheduleStatusLine({ showSave, children }: { showSave: boolean; children?: ReactNode }) {
   return (
-    <View style={styles.line}>
-      <FreshnessChip surface="schedule" />
+    <>
+      <FreshnessChip surface="schedule" hideWhenFresh />
+      {children}
       {showSave ? <SaveStatusChip /> : null}
-    </View>
+    </>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  line: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-    gap: t.spacing[2],
-    minHeight: 32,
-  },
-}));

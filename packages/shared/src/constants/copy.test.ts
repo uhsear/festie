@@ -133,6 +133,13 @@ describe('a11y names start with the visible text (WCAG 2.5.3)', () => {
   });
 });
 
+describe('COPY.setContext.openA11y', () => {
+  it('names the set, with an optional lead in front', () => {
+    expect(COPY.setContext.openA11y('Ann', 'Main', '9 PM')).toBe('Ann, Main, 9 PM. Open this set.');
+    expect(COPY.setContext.openA11y('Ann', 'Main', '9 PM', 'Up next')).toBe('Up next: Ann, Main, 9 PM. Open this set.');
+  });
+});
+
 describe('COPY.wrap pending states', () => {
   it('name the festival Wrap and give both states a title and a description', () => {
     expect(COPY.wrap.pending.title).toBe(`Your ${COPY.wrap.name} unlocks after the festival`);
