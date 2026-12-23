@@ -54,14 +54,22 @@ function databaseName(databaseUrl: string): string {
   }
 }
 
-export function assertStagingDatabase(databaseUrl: string): void {
+/** The one seed guard. Only a script whose rows are safe in a test database may allow 'test' as well. */
+export function assertSeedDatabase(databaseUrl: string, kinds: ('staging' | 'test')[] = ['staging']): void {
   const name = databaseName(databaseUrl);
+  const suffixes = kinds.map((kind) => `_${kind}`);
   if (name === PRODUCTION_DATABASE) {
-    throw new Error(`Refusing to seed "${PRODUCTION_DATABASE}": that is the production database. Use a _staging database.`);
+    throw new Error(`Refusing to seed "${PRODUCTION_DATABASE}": that is the production database. Use a ${suffixes.join(' or ')} database.`);
   }
-  if (!/_staging$/.test(name)) {
-    throw new Error(`Refusing to seed database "${name}": the name must end in _staging. Point SEED_DATABASE_URL at the staging database.`);
+  if (!suffixes.some((suffix) => name.endsWith(suffix))) {
+    throw new Error(
+      `Refusing to seed database "${name}": the name must end in ${suffixes.join(' or ')}. Point SEED_DATABASE_URL at the ${kinds.join(' or ')} database.`,
+    );
   }
+}
+
+export function assertStagingDatabase(databaseUrl: string): void {
+  assertSeedDatabase(databaseUrl);
 }
 
 type Stage = { id: string; name: string; color: string; latitude?: number; longitude?: number };
