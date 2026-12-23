@@ -621,7 +621,7 @@ export default function SetDetailScreen() {
                   const last = artistNameSegments(set, b2bSeparator).at(-1);
                   if (last) useArtistSheetStore.getState().open(last.target);
                 }}
-                hitSlop={12}
+                hitSlop={{ top: 12, bottom: 12, left: 4, right: 12 }}
                 accessible={false}
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
