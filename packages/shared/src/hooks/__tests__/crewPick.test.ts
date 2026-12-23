@@ -182,3 +182,21 @@ it('keeps a crew re-formed for another festival open when the crew list reloads'
   await settle();
   expect(openId()).toBe('away');
 });
+
+it.each([
+  ['re-formed', () => useCrewStore.getState().reformCrew('home', 'wasteland')],
+  ['created', () => useCrewStore.getState().createCrew({} as never)],
+])('stops loading when a crew is %s while another one still opens', async (_how, add) => {
+  held = [];
+  let opening: Promise<void>;
+  await act(async () => { opening = useCrewStore.getState().selectCrew('home'); });
+  vi.mocked(api.post).mockResolvedValue(AWAY as never);
+  await act(async () => void (await add()));
+  await act(() => useCrewStore.getState().loadCrews());
+  await act(async () => {
+    held!.forEach((release) => release());
+    await opening;
+  });
+  expect(openId()).toBe('away');
+  expect(useCrewStore.getState().crewLoading).toBe(false);
+});

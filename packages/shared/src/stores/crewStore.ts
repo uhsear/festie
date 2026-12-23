@@ -539,6 +539,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const crew = await api.post<Crew>('/crews', request);
       _lastSelectCrewId = crew.id;
+      _pendingSelectId = null;
       notePick(crew.id);
       set((state) => ({
         ...emptyCrewData(),
@@ -712,6 +713,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const crew = await api.post<ReformCrewResponse>(`/crews/${sourceCrewId}/reform`, { targetFestivalId });
       _lastSelectCrewId = crew.id;
+      _pendingSelectId = null;
       notePick(crew.id);
       set((state) => ({
         // The server can return the crew that is already open; its data stays.
@@ -2219,7 +2221,7 @@ export function followFestivalCrew(): void {
   const { crews, activeCrew, crewLoading, selectCrew } = useCrewStore.getState();
   if (activeCrew?.festivalId === festivalId) return;
   const openId = activeCrew?.id ?? _pendingSelectId;
-  if (_pick &&_pick.crewId === openId && crews.some((c) => c.id === openId)) return;
+  if (_pick && _pick.crewId === openId && crews.some((c) => c.id === openId)) return;
   const match = crews.find((c) => !c._optimistic && c.festivalId === festivalId);
   if (!match || match.id === activeCrew?.id) return;
   // A select of this crew is already fetching it; activeCrew is null until it lands.
