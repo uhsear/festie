@@ -3,10 +3,12 @@ import { indexCrewDays } from './crewDays';
 import {
   canSplitByDays,
   checkSplit,
+  formerPayerLabel,
   splitByDays,
   splitDraft,
   splitEvenly,
   startUneven,
+  storedPayer,
   toggleSplitMember,
 } from './expenseSplitDraft';
 
@@ -38,6 +40,19 @@ describe('splitDraft', () => {
     for (const split_amounts of [undefined, null, {}]) {
       expect(splitDraft(ids, { split_with: ['a'], split_amounts })).toMatchObject({ uneven: false, shareText: {} });
     }
+  });
+});
+
+describe('the payer of a stored expense', () => {
+  it('is the payer while they are in the crew', () => {
+    expect(storedPayer(ids, { paid_by: 'b' })).toBe('b');
+    expect(formerPayerLabel(ids, { paid_by: 'b', paid_by_name: 'Bob' })).toBeNull();
+  });
+
+  it('is not chosen once they left, and the form can still name them', () => {
+    expect(storedPayer(ids, { paid_by: 'gone' })).toBeNull();
+    expect(formerPayerLabel(ids, { paid_by: 'gone', paid_by_name: 'Bob' })).toBe('Bob (left the crew)');
+    expect(formerPayerLabel(ids, { paid_by: 'gone', paid_by_name: '' })).toBe('A former member (left the crew)');
   });
 });
 

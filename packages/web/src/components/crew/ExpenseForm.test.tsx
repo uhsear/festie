@@ -170,9 +170,52 @@ describe('ExpenseForm', () => {
       created_at: '2026-07-01T00:00:00.000Z',
     };
     const { user, onSubmit } = setup({ initial });
-    expect(screen.getByLabelText('Paid by')).toHaveValue('me');
+    expect(screen.getByLabelText('Paid by')).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ paidBy: 'me', splitWith: ['me', 'sam'] }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ splitWith: ['me', 'sam'] }));
+    expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty('paidBy');
+  });
+
+  describe('when the payer left the crew', () => {
+    const left: CrewExpense = {
+      id: 'e4',
+      crew_id: 'c1',
+      paid_by: 'gone',
+      paid_by_name: 'Gone',
+      description: 'Ice',
+      amount: 30,
+      split_with: ['me', 'sam'],
+      category: 'food',
+      created_at: '2026-07-01T00:00:00.000Z',
+    };
+
+    it('names them, and sends a payer only once one is picked, "You" included', async () => {
+      const { user, onSubmit } = setup({ initial: left });
+      expect(screen.getByLabelText('Paid by')).toHaveDisplayValue('Gone (left the crew)');
+      await user.selectOptions(screen.getByLabelText('Paid by'), 'You');
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ paidBy: 'me' }));
+    });
+
+    it('sends no payer when none is picked, so they stay the payer', async () => {
+      const { user, onSubmit } = setup({ initial: left });
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty('paidBy');
+    });
+
+    it('names them when the payer is locked', () => {
+      setup({ initial: left, canChangePayer: false });
+      expect(screen.getByLabelText('Paid by')).toBeDisabled();
+      expect(screen.getByLabelText('Paid by')).toHaveDisplayValue('Gone (left the crew)');
+    });
+
+    it('still sends a valid payer for a new expense', async () => {
+      const { user, onSubmit } = setup({ draft: left });
+      expect(screen.getByLabelText('Paid by')).toHaveDisplayValue('You');
+      await user.click(screen.getByRole('button', { name: 'Add expense' }));
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ paidBy: 'me' }));
+    });
   });
 
   it('locks "Paid by" and leaves the payer out when this user may not change it', async () => {
