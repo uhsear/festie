@@ -62,6 +62,6 @@ describe('CrewWrapUpCard', () => {
 
   it('says so when the balance failed to load', () => {
     render(<CrewWrapUpCard crewName="Night Owls" balance={null} balanceFailed onSettle={vi.fn()} crewId="c1" />);
-    expect(screen.getByText("Couldn't load your balance. Open expenses to check.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load your balance. Check Money on the Crew tab.")).toBeInTheDocument();
   });
 });
