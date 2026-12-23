@@ -8,10 +8,10 @@ import { useOfflinePackReminder } from '../hooks/useOfflinePackReminder';
 import AppPressable from './AppPressable';
 
 /**
- * One-line offline status for a festival surface. "Available offline · synced
+ * One-line offline status for a festival surface. "Available offline · saved
  * 5m ago" when saved, otherwise a button that starts the same download as the
  * My Picks card. Renders nothing for a guest, with no festival, or when the
- * festival is over and nothing was saved. With `remind`, it also schedules the
+ * festival is over or archived. With `remind`, it also schedules the
  * day-before offline reminder; pass it on one surface only.
  */
 export default function OfflineStatusChip({ remind = false }: { remind?: boolean }) {

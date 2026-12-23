@@ -57,6 +57,7 @@ describe('device sweep 3', () => {
     expect(src).toContain('styles.buttonRow');
     expect(src).toContain(String.raw`sizeNote + '\u00A0'`);
     expect(src.indexOf('styles.buttonRow')).toBeGreaterThan(src.indexOf('Show offline download details'));
+    expect(src).toMatch(/isPending\s*\? 'Not saved'/);
   });
 
   it('picks image labels Today only for the real current day', () => {
@@ -67,7 +68,7 @@ describe('device sweep 3', () => {
   });
 
   it('wrap hero label is singular for one set', () => {
-    expect(read('../shared/src/utils/wrap.ts')).toContain("value === 1 ? 'set' : 'sets'");
+    expect(read('../shared/src/utils/crewWrapPoster.ts')).toContain("count === 1 ? 'set loved together' : 'sets loved together'");
   });
 
   it('picks empty state offers the Choose a festival action, not a Schedule tab hint', () => {

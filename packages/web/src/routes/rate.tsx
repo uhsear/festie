@@ -187,7 +187,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
         <EmptyState
           icon={<Music className="w-9 h-9" aria-hidden="true" />}
-          title={`No ended picks at ${data.festival.name} yet`}
+          title={`Nothing to rate at ${data.festival.name} yet`}
           description="Sets you picked show up here after they end."
         />
         <div className="mt-4 flex justify-center">
