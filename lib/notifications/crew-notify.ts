@@ -16,11 +16,13 @@
 
 import { appLink } from './links.js';
 import type { createSendService } from './send.js';
-import type { Stores } from '../types/app-context.js';
+import type { createStores } from '../db/index.js';
 
 const MAX_BUFFERED = 20;
 const NOW_DEDUPE_MS = 2 * 60 * 1000;
 
+type Stores = ReturnType<typeof createStores>;
+type PushMessage = Parameters<ReturnType<typeof createSendService>['send']>[0];
 type Kind = 'member' | 'poll' | 'meeting-point';
 interface QueueItem {
   crewId: string;
@@ -43,7 +45,7 @@ interface CrewNotifierDeps {
     moderation?: Partial<Pick<Stores['moderation'], 'blockedIds' | 'blockedIdsByBlockers'>>;
     pool?: { query(sql: string, params: unknown[]): Promise<{ rows: { time_zone?: string | null }[] }> };
   };
-  notificationService?: { isConfigured?: boolean; send(message: Parameters<ReturnType<typeof createSendService>['send']>[0]): Promise<unknown> } | null;
+  notificationService?: { isConfigured?: boolean; send(message: PushMessage): Promise<unknown> } | null;
   log?: { warn?(message: string, meta?: Record<string, unknown>): void };
   config?: { PUBLIC_ORIGIN?: string };
   windowMs?: number;
@@ -86,7 +88,7 @@ export function createCrewNotifier({ stores, notificationService, log, config, w
     }
   }
 
-  async function sendAll(userIds: string[], build: (userId: string) => any) {
+  async function sendAll(userIds: string[], build: (userId: string) => PushMessage) {
     // Every caller has passed enabled(), so the service is set.
     const results = await Promise.allSettled(userIds.map((userId) => notificationService!.send(build(userId))));
     results.forEach((r, i) => {
