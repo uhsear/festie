@@ -39,6 +39,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[3],
     marginTop: t.spacing[3],
+    marginBottom: t.spacing[3],
     padding: t.spacing[4],
     borderRadius: t.radii.default,
     borderWidth: 1,

@@ -332,13 +332,20 @@ describe('WrapPage', () => {
       expect(screen.queryByTestId('wrap-hero')).toBeNull();
       expect(screen.queryByRole('switch')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Share Crew Wrap' })).toBeNull();
-      expect(screen.getByText('You can share a Crew Wrap once two of you rate the same set 4 or higher.')).toBeTruthy();
+      expect(screen.getByText('You can share a Crew Wrap once two of you rate the same set Good or Fire.')).toBeTruthy();
+    });
+
+    it('does not ask an archived crew for ratings it can no longer give', async () => {
+      mocks.archived = true;
+      await openWith({ totalSplit: 120 });
+      expect(screen.getByText('Past Fest \u00b7 3 members \u00b7 $120.00 split')).toBeTruthy();
+      expect(screen.queryByText(/You can share a Crew Wrap once/)).toBeNull();
     });
 
     it('gives a card only to members with top sets, and one line for the rest', async () => {
       await openWith({});
       expect(screen.getByText('Everyone\'s top 3 sets')).toBeTruthy();
-      expect(screen.getByText('1 other has no set rated 4 or higher')).toBeTruthy();
+      expect(screen.getByText('1 other has no set rated Good or Fire')).toBeTruthy();
       expect(screen.queryByText('Bo')).toBeNull();
       expect(screen.getByRole('button', { name: 'Open HAYLA' }).parentElement!.textContent).toContain('Fire');
     });
