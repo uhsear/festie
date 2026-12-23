@@ -25,7 +25,17 @@ import {
 } from '@festie/shared/stores';
 import AppPressable from '../../components/AppPressable';
 import { useOfflineMapStatus } from '../../hooks/useOfflineDownload';
-import { usePicks, useCanPick, useFestival, usePickClear, useInterestClear, useFestivalReady, useViewAs } from '@festie/shared/hooks';
+import {
+  usePicks,
+  useCanPick,
+  useFestival,
+  usePickClear,
+  useInterestClear,
+  useFestivalReady,
+  useViewAs,
+  useCurrentFestivalCrew,
+  useFestivalReadOnly,
+} from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY } from '@festie/shared/constants';
 import {
   artistDisplayName,
@@ -312,7 +322,14 @@ export default function TimelineScreen() {
   const phase = useMemo(() => festivalPhase(currentFestival, days, new Date(nowMs)), [currentFestival, days, nowMs]);
   const pickCount = pickOrMarkCount(myPicks, myMarks);
   const hasCrew = crews.some((c) => !c.festivalId || c.festivalId === currentFestival?.id);
-  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew });
+  // The tabs layout loads the balances of the open crew. A crew of another festival, or an archived
+  // festival, where nothing can be settled, gives null.
+  const festivalCrew = useCurrentFestivalCrew();
+  const readOnly = useFestivalReadOnly();
+  const expenseBalances = useCrewStore((s) => s.expenseBalances);
+  const myBalance =
+    festivalCrew && !readOnly ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? null) : null;
+  const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew, myBalance });
 
   // Device notification permission for the Festival ready checklist. Re-read on
   // focus so it updates after the user comes back from system settings.
