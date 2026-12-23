@@ -643,7 +643,7 @@ export default function MeetingPointsTab({
         >
           <CrewMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={focusSosUserId}
             onMapClick={placing && !readOnly ? startCreateAt : undefined}
-            onSetMeetingPoint={handleSetMeetingPoint}
+            onSetMeetingPoint={readOnly ? undefined : handleSetMeetingPoint}
             authoring={placing && !readOnly}
             draftPoints={showForm && !editingId && coords ? [{ latitude: coords.lat, longitude: coords.lng }] : undefined}
           />

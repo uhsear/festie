@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   crew: null as unknown,
   otherFestival: null as string | null,
   crewStatus: 'ready' as string,
+  readOnly: false,
   useQuery: vi.fn(),
   useActiveCrew: vi.fn(),
   crewMapProps: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock('@festie/shared/stores', () => {
 });
 
 vi.mock('@festie/shared/hooks', () => ({
+  useFestivalReadOnly: () => h.readOnly,
   useFestivalCrew: () => {
     h.useActiveCrew();
     return { crew: h.crew, otherFestivalName: h.otherFestival, status: h.crewStatus };
@@ -93,6 +95,7 @@ beforeEach(() => {
   h.crew = null;
   h.otherFestival = null;
   h.crewStatus = 'ready';
+  h.readOnly = false;
   h.search = {};
   h.error = null;
   h.loading = false;
@@ -128,6 +131,23 @@ describe('MapView', () => {
       to: '/crew',
       search: { tab: 'find', mpLat: 28.5, mpLng: -81.4, mpLabel: 'Meet at Mainstage', mpLocation: 'Mainstage', mpStage: 'Mainstage' },
     });
+  });
+
+  it('offers no meeting-point edit on an archived festival', async () => {
+    h.user = { id: 'u1' };
+    h.crew = { id: 'c1' };
+    h.readOnly = true;
+    render(<MapView />);
+    expect((await lastCrewMapProps()).onSetMeetingPoint).toBeUndefined();
+    expect(screen.queryByRole('link', { name: 'Add a meeting point' })).not.toBeInTheDocument();
+  });
+
+  it('names the festival, not the crew, under the heading', () => {
+    h.user = { id: 'u1' };
+    h.crew = { id: 'c1', name: 'Sundown Town' };
+    render(<MapView />);
+    expect(screen.getByRole('heading', { name: 'Map' }).nextElementSibling).toHaveTextContent('Fest');
+    expect(screen.queryByText('Sundown Town')).not.toBeInTheDocument();
   });
 
   it('holds the crew rows and hides the join hint while a signed-in user\'s crew loads', () => {
