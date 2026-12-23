@@ -46,6 +46,7 @@ import {
   splitCardsByNow,
   getHomeActions,
   festivalTimeLabel,
+  formatDayChip,
   resolveFestivalTimeZone,
   searchOtherDays,
   searchEmptyCopy,
@@ -395,6 +396,8 @@ export default function TimelineScreen() {
   );
   const selectedDayInfo = days.find((d) => d.index === selectedDay);
   const selectedDayLabel = selectedDayInfo?.label ?? selectedDayInfo?.date;
+  // The day tabs scroll away, so each Cards group header names the day: 'Fri · 5–6 PM'.
+  const dayPrefix = days.length > 1 && selectedDayInfo ? `${formatDayChip(selectedDayInfo).short} · ` : '';
   const otherDayMatches = (
     <OtherDayMatches
       groups={otherDayGroups}
@@ -440,7 +443,7 @@ export default function TimelineScreen() {
         {
           kind: 'groupHeader' as const,
           key: `group-${g.key}`,
-          label: g.label,
+          label: dayPrefix + g.label,
           stageColor:
             groupBy === 'stage' && g.key ? safeStageColor(getStageColor(g.key), t.colors.text.muted) : undefined,
         },
@@ -465,6 +468,7 @@ export default function TimelineScreen() {
       getStageColor,
       t.colors.text.muted,
       entryCards,
+      dayPrefix,
     ],
   );
   const rows = useStableValue(nextRows, reuseRows);

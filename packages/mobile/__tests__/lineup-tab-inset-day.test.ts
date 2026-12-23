@@ -28,3 +28,27 @@ describe('tab body inset', () => {
     expect(lineup).not.toContain('IOS_NATIVE_TAB_BAR_HEIGHT');
   });
 });
+
+describe('Cards group headers name the day', () => {
+  const lineup = read('app/(tabs)/index.tsx');
+  const rows = lineup.slice(lineup.indexOf('const nextRows ='), lineup.indexOf('const rows ='));
+
+  it('prefixes every set group with the short day, in a festival of more than one day', () => {
+    expect(lineup).toMatch(
+      /const dayPrefix = days\.length > 1 && selectedDayInfo \? `\$\{formatDayChip\(selectedDayInfo\)\.short\} · ` : '';/,
+    );
+    expect(rows).toContain('label: dayPrefix + g.label');
+    // In the memo dependencies too, or the headers keep the old day.
+    expect(rows.match(/\bdayPrefix\b/g)).toHaveLength(2);
+  });
+
+  it('leaves the acts with no day unprefixed', () => {
+    expect(rows).toContain("key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group");
+  });
+});
+
+describe('Lineup settle-up shortcut', () => {
+  it('reads a balance only for the crew of a festival that is not archived', () => {
+    expect(read('app/(tabs)/index.tsx')).toMatch(/const myBalance =\s+festivalCrew && !readOnly \? /);
+  });
+});
