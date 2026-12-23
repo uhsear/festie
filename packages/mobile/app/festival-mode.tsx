@@ -115,6 +115,7 @@ export default function FestivalModeScreen() {
   const liveNow = selection.current.length > 0;
   const crewId = crew?.id;
   const { balance, balanceLoad } = useWrapUpBalance(crewId, after, user?.id);
+  const moneyOwed = balance !== null && Math.abs(balance) > 0.01;
 
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
@@ -224,6 +225,7 @@ export default function FestivalModeScreen() {
             onWrap={user ? () => router.push('/wrap') : undefined}
             walk={walk}
             getCrewLine={getCrewLine}
+            moneyOwed={moneyOwed}
           />
 
           {liveNow ? upNext : null}
@@ -256,8 +258,9 @@ export default function FestivalModeScreen() {
               crewName={crew.name}
               balance={balance}
               balanceFailed={balanceLoad === 'failed'}
+              moneyOwed={moneyOwed}
               onSettle={() => router.push({ pathname: '/(tabs)/crew', params: { tab: 'money' } })}
-              onReform={() => router.push(CREW_MEMBERS_HREF)}
+              onCrewWrap={() => router.push({ pathname: '/wrap', params: { festival: currentFestival.id, tab: 'crew' } })}
             />
           ) : crew ? (
             <>
