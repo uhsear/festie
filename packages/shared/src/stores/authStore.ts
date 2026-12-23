@@ -41,6 +41,8 @@ interface AuthState {
   sessionVerified: boolean;
   /** The last account signed in on this device. It outlives the session, so its data never passes to another account. */
   ownerId: string | null;
+  /** Counts sessions the server replaced behind the cookie, where `userToken` shows no change. Never persisted. */
+  cookieRenewals: number;
 }
 
 interface AuthActions {
@@ -260,6 +262,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
   sessionChecked: false,
   sessionVerified: false,
   ownerId: null,
+  cookieRenewals: 0,
 
   login: async (request: LoginRequest) => {
     set({ isLoading: true, error: null });
@@ -513,6 +516,9 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
       if (res?.token) {
         setAuthToken(res.token);
         set({ userToken: res.token });
+      } else {
+        // The server closed this tab's socket with the old session; useSocket opens one with the new cookie.
+        set((s) => ({ cookieRenewals: s.cookieRenewals + 1 }));
       }
       set({ isLoading: false });
     } catch (err) {
