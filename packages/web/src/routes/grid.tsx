@@ -452,7 +452,7 @@ function GridViewInner() {
               onClick={scrollToNow}
             >
               <JumpToNowIcon aria-hidden="true" className="w-4 h-4" />
-              {/* Icon only at 320px: the label would run under the zoom and share pill on the same line. */}
+              {/* Icon only below 360px: the label would run under the zoom and share pill on the same line. */}
               <span className="max-[359px]:sr-only">{COPY.jumpToNow.label}</span>
             </button>
           )}

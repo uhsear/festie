@@ -47,7 +47,7 @@ for (const viewport of [
       await signedInWithCrew(page, app, 'sostoast');
       await page.goto(`${app.baseUrl}/crew?tab=find`);
       await page.getByRole('switch', { name: 'Lock crew' }).click();
-      const toast = page.locator('.glass', { hasText: 'Crew locked' });
+      const toast = page.getByRole('region', { name: 'Notifications' });
       await expectClearOfDock(page, toast, 'the toast');
     });
 

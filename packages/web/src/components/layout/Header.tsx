@@ -148,7 +148,7 @@ export default function Header() {
         </div>
 
         {/* Primary nav tabs — desktop only (lg+). Tablet and mobile use the
-            bottom nav (BottomNav is `max-lg:block`), so the handoff is a clean
+            bottom nav (BottomNav is `max-lg:flex`), so the handoff is a clean
             single switch at the lg breakpoint: no double-nav, no gap. */}
         <nav aria-label="Main navigation" className="max-lg:hidden">
           <div className="hidden lg:flex gap-1 ml-6">
