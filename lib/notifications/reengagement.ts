@@ -134,17 +134,6 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
   const db = pool || stores?.pool;
   const notify = notificationService || {};
 
-  /** Fetch {id, email, username} for a set of user ids that still have an email. */
-  async function loadUsers(userIds: string[]): Promise<Map<string, any>> {
-    if (!userIds.length || !stores?.users?.getByIds) return new Map();
-    try {
-      return await stores.users.getByIds(userIds);
-    } catch (err: any) {
-      log?.warn?.('reengagement: loadUsers failed', { error: err?.message });
-      return new Map();
-    }
-  }
-
   /**
    * Batch dedup: return ONLY the user ids that have NOT already seen this event,
    * using a single existsForEvents query (no N+1). Intentionally does NOT
@@ -757,7 +746,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
    */
   async function emailPlan(userIds: string[], type: string, eventKey: string, { noPushFirst = false } = {}) {
     if (!userIds.length) return { ids: [] as string[], users: new Map<string, any>() };
-    const users = await loadUsers(userIds);
+    // A failed read propagates: an empty map would look like "nobody has an address" and end the job as sent.
+    const users: Map<string, any> = (await stores?.users?.getByIds?.(userIds)) ?? new Map();
     // Email dedup shares the eventKey but uses a distinct type suffix so a push
     // log row does not suppress the email (and vice-versa). ONE batch dedup
     // query for the whole fan-out (no N+1); a read failure propagates rather

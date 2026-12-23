@@ -1392,7 +1392,7 @@ describe('an admin alert that hits an error rejects, so the queue retries it', (
       festivals: { getById: async () => read('getById', festival) },
       users: {
         getByIds: async (ids: string[]) =>
-          new Map(ids.map((id) => [id, { id, email: `${id}@example.com`, emailVerifiedAt: '2026-01-01T00:00:00.000Z', username: id }] as const)),
+          read('users', new Map(ids.map((id) => [id, { id, email: `${id}@example.com`, emailVerifiedAt: '2026-01-01T00:00:00.000Z', username: id }] as const))),
       },
       notificationPrefs: {
         get: async (userId: string) => {
@@ -1464,7 +1464,28 @@ describe('an admin alert that hits an error rejects, so the queue retries it', (
     await assert.rejects(() => triggers.countDaysOut('fest-1'), /timeout exceeded/);
   });
 
+  it('the dry runs reject when the address read fails, and do not report 0 emails', async () => {
+    const { triggers, failing } = build();
+    failing.read = /^users$/;
+    await assert.rejects(() => triggers.countLineupDrop('fest-1'), /timeout exceeded/);
+    await assert.rejects(() => triggers.countDaysOut('fest-1'), /timeout exceeded/);
+    await assert.rejects(() => triggers.countTimeRelease('fest-1'), /timeout exceeded/);
+  });
+
   for (const alert of Object.keys(ALERTS)) {
+    it(`${alert}: a failed address read rejects after the pushes, and the retry sends only the emails`, async () => {
+      const { failing, state, send } = build();
+      failing.read = /^users$/;
+      await assert.rejects(() => send(alert), /timeout exceeded/);
+      assert.deepEqual(state, { pushes: ['u1', 'u2'], emails: [], releaseStampedFor: null });
+
+      failing.read = null;
+      await send(alert);
+      assert.deepEqual(state.pushes, ['u1', 'u2'], 'each person gets one push');
+      assert.deepEqual(state.emails, ['u1@example.com', 'u2@example.com'], 'each person gets one email');
+      assert.equal(state.releaseStampedFor, alert === 'set_times_out' ? 2 : null);
+    });
+
     it(`${alert}: a partly sent alert emails everyone, rejects, and its retry repeats nothing`, async () => {
       const { failing, state, send } = build();
       failing.sendTo = 'u2';
