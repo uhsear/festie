@@ -32,10 +32,14 @@ export const useStyles = makeStyles((t) => ({
   staleRow: {
     paddingHorizontal: 0,
   },
-  // Members-tab header: the invite bar (setup) moved out of the pinned chrome.
+  // Members-tab header: what sits above the first member.
   membersHeader: {
     gap: t.spacing[3],
-    marginBottom: t.spacing[3],
+    marginBottom: t.spacing[2],
+  },
+  memberCount: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
   },
   inviteCardSpacer: {
     marginBottom: t.spacing[3],
@@ -160,6 +164,16 @@ export const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.accent.aqua,
+  },
+  inviteActionEqual: {
+    flexBasis: 0,
+  },
+  lockedLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+    // Its own row inside the wrapping invite bar.
+    width: '100%',
   },
   inviteActionLabel: {
     ...typeStyle('label'),
@@ -325,7 +339,6 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
-    paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[3],
     // Match AccountScreen's row floor so every member row keeps a >=44pt
     // touch target even when the name wraps to a single short line.
@@ -358,17 +371,8 @@ export const useStyles = makeStyles((t) => ({
     minWidth: 44,
     minHeight: 44,
     paddingHorizontal: t.spacing[3],
-  },
-  manageButtonText: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
-  },
-  memberActionRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingBottom: t.spacing[3],
+    // The dots end at the list's edge; the target stays 44 wide.
+    marginRight: -t.spacing[3],
   },
   liveSafetyBlock: {
     gap: t.spacing[3],

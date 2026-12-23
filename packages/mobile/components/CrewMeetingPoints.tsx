@@ -22,6 +22,7 @@ import {
   MEETING_POINT_PAST_ERROR,
   MEETING_POINT_PAST_HINT,
   meetAtIsPast,
+  formatInviteExpiry,
 } from '@festie/shared/utils';
 import { fetchPastMeetingPoints } from '@festie/shared/services';
 import type { CrewMeetingPoint, Festival, FestivalDay } from '@festie/shared/types';
@@ -123,7 +124,10 @@ export default function CrewMeetingPoints({
   const setMeetingPointComing = useCrewStore((s) => s.setMeetingPointComing);
   // The invite card of a solo crew already holds the Find tab's one filled button.
   const inviteCardShown = useCrewStore(
-    (s) => (s.crewMembers.length || (s.activeCrew?.members?.length ?? 0)) <= 1 && !!s.activeCrew?.inviteCode
+    (s) =>
+      (s.crewMembers.length || (s.activeCrew?.members?.length ?? 0)) <= 1 &&
+      !!s.activeCrew?.inviteCode &&
+      formatInviteExpiry(s.activeCrew.inviteExpiresAt) !== 'Expired'
   );
 
   const { hiddenIds, remove } = useUndoableRemove(

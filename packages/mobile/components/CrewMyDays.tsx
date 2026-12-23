@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import { useCrewStore, useUIStore } from '@festie/shared/stores';
 import { useCrewDaysIndex } from '@festie/shared/hooks';
-import { myDaysPayload, formatDayChip } from '@festie/shared/utils';
+import { myDaysPayload, formatDayChip, dayShortLabel } from '@festie/shared/utils';
 import type { CrewDayAnswer, FestivalDay } from '@festie/shared/types';
-import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import SegmentedControl, { type SegmentOption } from './SegmentedControl';
 
 type Choice = CrewDayAnswer | 'none';
@@ -29,6 +29,10 @@ export default function CrewMyDays({ crewId, myUserId, days }: CrewMyDaysProps) 
   const styles = useStyles();
   const index = useCrewDaysIndex();
   const setMyDays = useCrewStore((s) => s.setMyDays);
+  const largeText = useLargeText();
+  const { width } = useWindowDimensions();
+  // Beside the day, 'Not going' is cut on a narrow screen or at large text.
+  const stacked = largeText || width < 375;
 
   const choose = useCallback(
     (dayIndex: number, current: CrewDayAnswer | undefined, picked: Choice) => {
@@ -54,26 +58,26 @@ export default function CrewMyDays({ crewId, myUserId, days }: CrewMyDaysProps) 
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
         Your days
       </Text>
-      <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {"So your crew knows who's there each day."}
-      </Text>
       {days.map((day, dayIndex) => {
         const chip = formatDayChip(day);
         const current = index.get(myUserId)?.get(dayIndex);
+        const dayOfMonth = Number(day.date?.slice(8, 10)) || '';
         return (
-          <View key={day.id} style={styles.dayBlock}>
-            <Text style={styles.dayLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {chip.date ? `${chip.label} · ${chip.date}` : chip.label}
+          <View key={day.id} style={[styles.dayRow, stacked && styles.dayRowStacked]}>
+            <Text style={[styles.dayLabel, !stacked && styles.dayColumn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {`${dayShortLabel(day, dayIndex)} ${dayOfMonth}`.trim()}
             </Text>
-            {/* Remount when cleared: the control keeps its thumb on the last answer otherwise. */}
-            <SegmentedControl<Choice>
-              key={current ? 'set' : 'none'}
-              options={dayOptions[dayIndex] ?? OPTIONS}
-              value={current ?? 'none'}
-              onChange={(v) => choose(dayIndex, current, v)}
-              accessibilityLabel={`${chip.label}: are you going?`}
-              showHeading={false}
-            />
+            <View style={!stacked && styles.control}>
+              {/* Remount when cleared: the control keeps its thumb on the last answer otherwise. */}
+              <SegmentedControl<Choice>
+                key={current ? 'set' : 'none'}
+                options={dayOptions[dayIndex] ?? OPTIONS}
+                value={current ?? 'none'}
+                onChange={(v) => choose(dayIndex, current, v)}
+                accessibilityLabel={`${chip.label}: are you going?`}
+                showHeading={false}
+              />
+            </View>
           </View>
         );
       })}
@@ -85,7 +89,6 @@ const useStyles = makeStyles((t) => ({
   card: {
     gap: t.spacing[2],
     padding: t.spacing[3],
-    marginTop: t.spacing[3],
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -96,15 +99,25 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.text.primary,
   },
-  hint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
+  dayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
   },
-  dayBlock: {
+  dayRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
     gap: t.spacing[1],
   },
   dayLabel: {
     ...typeStyle('caption'),
     color: t.colors.text.primary,
+  },
+  // One width for every day, so the controls line up. A long festival label wraps.
+  dayColumn: {
+    width: 64,
+  },
+  control: {
+    flex: 1,
   },
 }));

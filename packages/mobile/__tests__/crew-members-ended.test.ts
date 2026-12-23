@@ -9,10 +9,18 @@ const footer = members.slice(members.indexOf('ListFooterComponent'));
 
 describe('crew Members tab on an ended festival', () => {
   it('gates the invite bar, Your days and the empty-state invite on readOnly', () => {
-    expect(header).toContain('{!readOnly && crew.inviteCode ? (');
-    expect(header).toContain('{!readOnly && crewFestival ? (');
+    expect(footer).toContain('{!readOnly && crew.inviteCode ? (');
+    expect(footer).toContain('{!readOnly && crewFestival ? (');
     expect(empty).toContain("message={readOnly ? undefined : 'Share your invite code to bring friends in.'}");
-    expect(empty).toMatch(/action=\{\s*!readOnly && crew\.inviteCode\s*\?/);
+    expect(empty).toMatch(/action=\{\s*!readOnly && crew\.inviteCode && !inviteExpired\s*\?/);
+  });
+
+  it('lists members first, then Your days, then the invite card', () => {
+    expect(header).not.toContain('<CrewMyDays');
+    expect(header).not.toContain('crew.inviteCode');
+    expect(footer.indexOf('<CrewMyDays')).toBeGreaterThan(-1);
+    expect(footer.indexOf('<CrewMyDays')).toBeLessThan(footer.indexOf('>Invite and setup</SectionLabel>'));
+    expect(footer.indexOf('>Invite and setup</SectionLabel>')).toBeLessThan(footer.indexOf('>Manage</SectionLabel>'));
   });
 
   it('puts the new-crew row first when read-only, else under Manage', () => {
@@ -27,6 +35,20 @@ describe('crew Members tab on an ended festival', () => {
   it('keeps the avatar and key icon away from screen readers', () => {
     expect(members).toMatch(/<Avatar [^>]*\bdecorative \/>/);
     expect(members).toMatch(/name="key-outline"[^>]*importantForAccessibility="no-hide-descendants"/);
+  });
+});
+
+describe('crew with an expired invite', () => {
+  it('draws no invite card on Find', () => {
+    const screen = read('app/(tabs)/crew.tsx');
+    expect(screen).toContain("const inviteExpired = inviteExpiry === 'Expired';");
+    expect(screen).toContain('inviteExpired ? null : <CrewInviteCard ');
+  });
+
+  it('leaves Add meeting point the filled button when that card is gone', () => {
+    const points = read('components/CrewMeetingPoints.tsx');
+    const selector = points.slice(points.indexOf('const inviteCardShown'), points.indexOf('const { hiddenIds'));
+    expect(selector).toContain("formatInviteExpiry(s.activeCrew.inviteExpiresAt) !== 'Expired'");
   });
 });
 
