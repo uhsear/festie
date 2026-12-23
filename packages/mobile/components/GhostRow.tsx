@@ -1,7 +1,7 @@
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GHOST_ROWS, resolveGhostToken, type GhostRow as GhostRowModel, type GhostRowKind } from '@festie/shared/constants/ghostRows';
-import { MAX_FONT_SCALE, makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
+import { MAX_FONT_SCALE, makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 
 const GLYPH: Record<GhostRowModel['glyph'], keyof typeof Ionicons.glyphMap> = {
   music: 'musical-notes-outline',
@@ -14,7 +14,6 @@ export default function GhostRow({ kind }: { kind: GhostRowKind }) {
   const row = GHOST_ROWS[kind];
   const styles = useStyles();
   const t = useTokens();
-  const largeText = useLargeText();
   const border = resolveGhostToken(t.colors, row.tokens.border);
   const ink = resolveGhostToken(t.colors, row.tokens.text);
   return (
@@ -28,15 +27,6 @@ export default function GhostRow({ kind }: { kind: GhostRowKind }) {
       <View style={styles.text}>
         <Text style={[styles.title, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{row.title}</Text>
         <Text style={[styles.detail, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{row.detail}</Text>
-        {!largeText && row.pills.length > 0 ? (
-          <View style={styles.pills}>
-            {row.pills.map((label) => (
-              <Text key={label} style={[styles.pill, { color: ink, borderColor: border }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {label}
-              </Text>
-            ))}
-          </View>
-        ) : null}
       </View>
     </View>
   );
@@ -58,13 +48,4 @@ const useStyles = makeStyles((t) => ({
   text: { flex: 1, minWidth: 0 },
   title: typeStyle('label'),
   detail: typeStyle('caption'),
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2], marginTop: t.spacing[2] },
-  pill: {
-    ...typeStyle('caption'),
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderRadius: t.radii.pill,
-    paddingHorizontal: t.spacing[2],
-    paddingVertical: t.spacing[1],
-  },
 }));

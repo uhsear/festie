@@ -178,13 +178,14 @@ describe('EmptyState illustration chunk unavailable', () => {
 
 describe('EmptyState ghost row', () => {
   it.each([
-    ['picks', ['Artist name', 'Must', 'Want', 'Maybe']],
-    ['crew', ['Your friend', 'Member']],
+    ['picks', ['Artist name', 'Stage']],
+    ['crew', ['Your friend', 'Picks and plans in one place']],
     ['inbox', ['Notifications']],
   ] as const)('draws the %s ghost row with product labels and no illustration', (kind, labels) => {
     const { container } = render(<EmptyState title="Empty" ghostRow={kind} illustration="noPicks" />);
     const row = screen.getByTestId('ghost-row');
     for (const label of labels) expect(row).toHaveTextContent(label);
+    for (const pill of ['Must', 'Want', 'Maybe', 'Member']) expect(row).not.toHaveTextContent(pill);
     expect(container.querySelector('.empty-state-illustration')).not.toBeInTheDocument();
   });
 

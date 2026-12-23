@@ -1,99 +1,96 @@
-import { View, Text } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { COPY } from '@festie/shared/constants';
-import { useTokens, useLargeText, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useTokens } from '../../hooks/useTokens';
 import GuestPicksBanner from '../GuestPicksBanner';
-import CrewSuggestionStrip from '../CrewSuggestionStrip';
 import RateNightBanner from '../RateNightBanner';
 import LockscreenStaleBanner from '../LockscreenStaleBanner';
 import ClashCards from '../ClashCards';
 import MarkedNoSet from '../MarkedNoSet';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { useStyles } from './styles';
-import type { Festival, User } from '@festie/shared/types';
+import type { User } from '@festie/shared/types';
 import type { ConflictGroup } from '@festie/shared/utils';
 
 interface PicksHeaderProps {
-  calendarButton: ReactElement;
   conflictGroups: ConflictGroup[];
   controlsRow: ReactElement | null;
-  currentFestival: Festival | null;
   days: { index: number; date: string; label?: string; }[];
-  handleSharePicks: () => void;
   noPicks: boolean;
+  optionsActive: boolean;
+  optionsOpen: boolean;
   orderRow: ReactElement | null;
   pickCount: number;
   refreshErrorBanner: ReactElement | null;
   searchField: ReactElement | null;
   setClashY: Dispatch<SetStateAction<number | null>>;
   summaryRow: ReactElement | null;
+  toggleOptions: () => void;
   user: User | null;
 }
 
 export default function PicksHeader({
-  calendarButton,
   conflictGroups,
   controlsRow,
-  currentFestival,
   days,
-  handleSharePicks,
   noPicks,
+  optionsActive,
+  optionsOpen,
   orderRow,
   pickCount,
   refreshErrorBanner,
   searchField,
   setClashY,
   summaryRow,
+  toggleOptions,
   user,
 }: PicksHeaderProps) {
   const styles = useStyles();
   const t = useTokens();
-  const router = useRouter();
-  const largeText = useLargeText();
+  const optionsTinted = optionsOpen || optionsActive;
   return (
 <View>
   {refreshErrorBanner}
   {!user ? <GuestPicksBanner pickCount={pickCount} /> : null}
-  <View style={[styles.headerActions, largeText && styles.headerActionsLarge]}>
-    {calendarButton}
-    {noPicks ? null : (
-    <AppPressable
-      style={[styles.calendarButton, largeText && styles.calendarButtonLarge]}
-      onPress={() => router.push('/picks-image')}
-      accessibilityRole="button"
-      accessibilityLabel={COPY.picks.saveImage}
-    >
-      <Ionicons name="image-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      <Text style={styles.calendarButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
-        {COPY.picks.saveImage}
-      </Text>
-    </AppPressable>
-    )}
-    <AppPressable
-      style={[styles.calendarButton, largeText && styles.calendarButtonLarge, !currentFestival && styles.calendarButtonDisabled]}
-      onPress={handleSharePicks}
-      disabled={!currentFestival}
-      accessibilityRole="button"
-      accessibilityLabel={COPY.picks.share}
-      accessibilityHint={user ? undefined : 'Sign in required'}
-      accessibilityState={{ disabled: !currentFestival }}
-    >
-      <Ionicons name="share-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      <Text style={styles.calendarButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
-        {COPY.picks.share}
-      </Text>
-    </AppPressable>
-  </View>
-  {summaryRow}
-  {controlsRow}
-  {orderRow}
-  {searchField}
-  <CrewSuggestionStrip />
+  {summaryRow ? (
+    <View style={styles.chipRow}>
+      <ScrollView
+        horizontal
+        style={styles.chipScroll}
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {summaryRow}
+      </ScrollView>
+      {controlsRow ? (
+        <AppPressable
+          style={[styles.iconControl, optionsTinted && styles.iconControlActive]}
+          onPress={toggleOptions}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: optionsOpen }}
+          accessibilityLabel={`${optionsOpen ? 'Hide' : 'Show'} list options${optionsActive ? ', active' : ''}`}
+        >
+          <Ionicons
+            name="options-outline"
+            size={t.iconSize.sm}
+            color={optionsTinted ? t.colors.accent.aqua : t.colors.text.secondary}
+          />
+        </AppPressable>
+      ) : null}
+    </View>
+  ) : null}
+  {/* With no picks there is no filter icon, so an open search stays on screen. */}
+  {optionsOpen || !controlsRow ? (
+    <>
+      {controlsRow}
+      {orderRow}
+      {searchField}
+    </>
+  ) : null}
   <LockscreenStaleBanner />
   <RateNightBanner />
-  <MarkedNoSet />
+  {/* Before set times the marked acts are the only content, so they stay up here. */}
+  {noPicks ? <MarkedNoSet /> : null}
   <View onLayout={(e) => setClashY(e.nativeEvent.layout.y)}>
     <ClashCards groups={conflictGroups} days={days} />
   </View>

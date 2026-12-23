@@ -1,4 +1,6 @@
-import { View } from 'react-native';
+import { View, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import AppPressable from '../AppPressable';
 import {
   type PicksFilter,
   type PlanListItem,
@@ -6,7 +8,7 @@ import {
   type PicksStats,
 } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
-import { useTokens } from '../../hooks/useTokens';
+import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { priorityIconName } from '../../lib/prioritySymbol';
 import StatChip from './StatChip';
 import { useStyles } from './styles';
@@ -14,31 +16,55 @@ import { useStyles } from './styles';
 interface PicksSummaryRowProps {
   activePlanList: "reminders" | "notes" | null;
   effectiveFilter: PicksFilter;
+  myDayMode: boolean;
   noteItems: PlanListItem[];
   reminderItems: PlanListItem[];
   setFocusFilter: (next: PicksFilter) => void;
   stats: PicksStats;
+  toggleMyDay: () => void;
   togglePlanList: (kind: PlanListKind) => void;
 }
 
 export default function PicksSummaryRow({
   activePlanList,
   effectiveFilter,
+  myDayMode,
   noteItems,
   reminderItems,
   setFocusFilter,
   stats,
+  toggleMyDay,
   togglePlanList,
 }: PicksSummaryRowProps) {
   const styles = useStyles();
   const t = useTokens();
+  const myDayActive = myDayMode && !activePlanList;
   return (
 <View style={styles.summaryRow}>
+  {stats.total > 0 ? (
+    <AppPressable
+      style={[styles.statChip, myDayActive && styles.statChipActive]}
+      onPress={toggleMyDay}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityState={{ selected: myDayActive }}
+      accessibilityLabel="Show my day"
+    >
+      <Ionicons name="time-outline" size={t.iconSize.xs} color={myDayActive ? t.colors.accent.aqua : t.colors.text.muted} />
+      <Text
+        style={[styles.statLabel, myDayActive && { color: t.colors.accent.aqua }]}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        numberOfLines={1}
+      >
+        {COPY.myDay.name}
+      </Text>
+    </AppPressable>
+  ) : null}
   {stats.total > 0 ? (
     <StatChip
       label="All"
       count={stats.total}
-      active={effectiveFilter === 'all' && !activePlanList}
+      active={effectiveFilter === 'all' && !activePlanList && !myDayMode}
       onPress={() => setFocusFilter('all')}
     />
   ) : null}
