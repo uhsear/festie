@@ -406,6 +406,10 @@ describe('account deletion announcements', () => {
       emitter: { profileDeleted },
       stores: {
         users: { update: async () => {} },
+        organizations: { lastOwnerOrganizationNames: async () => [] },
+        crews: { handOverOwnedCrews: async () => [] },
+        refreshTokens: { revokeAll: async () => {} },
+        deviceTokens: { deleteByUser: async () => {} },
         // Like the real store: rows that are already deleted are not returned again.
         profiles: { deleteByUserId: async () => profiles.splice(0) },
       },

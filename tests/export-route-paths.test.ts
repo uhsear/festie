@@ -21,7 +21,6 @@ function makeDeps(overrides: any = {}, configOverrides: any = {}) {
     userAuth: (req: any, _res: any, next: any) => { req.user = { userId: req.get('x-uid') || 'user-1' }; next(); },
     setNoStore: () => {},
     getFestivalById: async (id: string) => (id === 'f1' ? festival : null),
-    getProfiles: async () => [],
     getUserFestivalProfile: async (uid: string) => (uid === 'user-1' ? { id: 'p1' } : null),
     getUserById: async (id: string) => ({ id, username: id }),
     serializeOwnProfile: (profile: any, user: any) => ({ ...profile, username: user?.username }),
@@ -94,28 +93,33 @@ describe('crew scoping when the exporter shares a crew', () => {
     getMembersForCrews: async () => new Map([['c1', [{ userId: 'user-1' }, { userId: 'user-2' }]]]),
   };
   const moderation = { blockedIds: async () => [] as string[] };
+  // Filters like the real query: the route relies on the arguments it passes.
+  const listPicks = () => mock.fn(async (festivalId: string, userIds: string[]) =>
+    profiles.filter((p) => p.festivalId === festivalId && userIds.includes(p.userId)));
 
   test('leaves out a crewmate the exporter blocked', async () => {
     const blockedIds = mock.fn(async (_blockerId: string) => ['user-2']);
-    const stores = { crews, moderation: { blockedIds }, profiles: { getById: async () => profiles[0], getByFestival: async () => profiles } };
+    const listPicksByFestival = listPicks();
+    const stores = { crews, moderation: { blockedIds }, profiles: { getById: async () => profiles[0], listPicksByFestival } };
     const res = await request(await appFor(makeDeps({ stores }))).get('/export/f1/p1').expect(200);
     assert.ok(!res.text.includes('CrewmateName'));
     assert.ok(res.text.includes('DJ Test'), "the exporter's own picks still render");
     assert.deepEqual(blockedIds.mock.calls[0]!.arguments, ['user-1']);
+    assert.deepEqual(listPicksByFestival.mock.calls[0]!.arguments, ['f1', ['user-1']]);
   });
 
-  test('includes crewmates and drops strangers (festival-wide store)', async () => {
-    const stores = { crews, moderation, profiles: { getById: async () => profiles[0], getByFestival: async () => profiles } };
+  test('includes crewmates and drops strangers', async () => {
+    const stores = { crews, moderation, profiles: { getById: async () => profiles[0], listPicksByFestival: listPicks() } };
     const res = await request(await appFor(makeDeps({ stores }))).get('/export/f1/p1').expect(200);
     assert.ok(res.text.includes('CrewmateName'));
     assert.ok(!res.text.includes('StrangerName'));
   });
 
-  test('falls back to getProfiles, still limited to this festival and these crewmates', async () => {
-    const stores = { crews, moderation, profiles: { getById: async () => profiles[0] } };
-    const res = await request(await appFor(makeDeps({ stores, getProfiles: async () => profiles }))).get('/export/f1/p1').expect(200);
-    assert.ok(res.text.includes('CrewmateName'));
-    assert.ok(!res.text.includes('StrangerName'));
+  test('reads only this festival and these crewmates', async () => {
+    const listPicksByFestival = listPicks();
+    const stores = { crews, moderation, profiles: { getById: async () => profiles[0], listPicksByFestival } };
+    const res = await request(await appFor(makeDeps({ stores }))).get('/export/f1/p1').expect(200);
+    assert.deepEqual(listPicksByFestival.mock.calls.map((c) => c.arguments), [['f1', ['user-1', 'user-2']]]);
     assert.ok(!res.text.includes('OtherFestName'));
   });
 });
@@ -147,7 +151,7 @@ describe('export worker pool lifecycle', () => {
   // the 2-worker pool on the first export instead of at boot; the shutdown callback must cope with no pool.
   test('the shutdown callback accepts an empty pool before and after the first export', async () => {
     const state = { timers: [] as any[], shutdownCallbacks: [] as Array<() => void> };
-    const app = await appFor(makeDeps({ state }, { MAX_CONCURRENT_EXPORTS: undefined }));
+    const app = await appFor(makeDeps({ state }, { MAX_CONCURRENT_EXPORTS: 4 }));
     assert.equal(state.shutdownCallbacks.length, 1);
     assert.doesNotThrow(() => state.shutdownCallbacks[0]!());
     const res = await request(app).get('/export/f1/p1').expect(200);
