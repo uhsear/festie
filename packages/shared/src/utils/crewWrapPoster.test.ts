@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { CREW_POSTER_NO_SEEN, crewPosterContent, lovedByLabel } from './crewWrapPoster';
+import {
+  bothLovedLabel,
+  crewPosterContent,
+  crewWrapCaption,
+  lovedByLabel,
+  lovedTogetherLabel,
+  othersWithoutTopSetsLabel,
+} from './crewWrapPoster';
 import type { CrewWrapData } from '../types/crewWrap';
 
 const seen = (n: number) =>
@@ -23,8 +30,8 @@ const wrap = (over: Partial<CrewWrapData> = {}): CrewWrapData => ({
 describe('crewPosterContent', () => {
   it('shows money in the wrap currency when on', () => {
     const c = crewPosterContent(wrap(), { showMoney: true });
-    expect(c.spotlight).toEqual({ label: 'Biggest spender', value: 'Sam', sub: 'fronted €99.50' });
-    expect(c.stats.find((s) => s.label === 'Split')?.value).toBe('€123.45');
+    expect(c.spotlight).toEqual({ label: 'Biggest spender', value: 'Sam', sub: 'paid €99.50' });
+    expect(c.stats).toEqual([{ label: 'Split', value: '€123.45' }]);
     expect(c.seenTogether).toHaveLength(3);
     expect(c.dominant).toEqual({ value: '8', label: 'sets loved together' });
     expect(crewPosterContent(wrap({ biggestSpender: null }), { showMoney: true }).spotlight).toBeNull();
@@ -35,7 +42,7 @@ describe('crewPosterContent', () => {
     const strings = JSON.stringify([c.spotlight, c.stats, c.seenTogether.map((s) => s.artist)]);
     expect(strings).not.toMatch(/[$€£]|\d\.\d/);
     expect(c.spotlight).toEqual({ label: 'Crew top set', value: 'Artist 0', sub: '3 of you rated it highly' });
-    expect(c.stats.map((s) => s.label)).toEqual(['Crew', 'Seen together']);
+    expect(c.stats.map((s) => s.label)).toEqual([]);
     expect(c.seenTogether.map((s) => s.setId)).toEqual(['s1', 's2', 's3']);
   });
 
@@ -58,7 +65,16 @@ describe('crewPosterContent', () => {
     expect(JSON.stringify(c.seenTogether)).not.toContain('"artist":null');
   });
 
-  it('words the empty seen-together line without an em dash', () => {
-    expect(CREW_POSTER_NO_SEEN).not.toContain('\u2014');
+  it('words the shared counts and the caption, singular and plural', () => {
+    expect([lovedTogetherLabel(1), lovedTogetherLabel(3)]).toEqual(['set loved together', 'sets loved together']);
+    expect([bothLovedLabel(1), bothLovedLabel(3)]).toEqual(['1 set you both loved', '3 sets you both loved']);
+    expect(crewWrapCaption('Fest', wrap())).toBe('Fest \u00b7 4 members \u00b7 €123.45 split');
+    expect(crewWrapCaption('Fest', wrap({ memberCount: 1, totalSplit: 0 }))).toBe('Fest \u00b7 1 member');
+  });
+
+  it('counts the members without a card, and says nothing at none', () => {
+    expect(othersWithoutTopSetsLabel(0)).toBeNull();
+    expect(othersWithoutTopSetsLabel(1)).toBe('1 other has no set rated 4 or higher');
+    expect(othersWithoutTopSetsLabel(9)).toBe('9 others have no set rated 4 or higher');
   });
 });
