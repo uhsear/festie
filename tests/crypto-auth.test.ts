@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { describe, it, before, after, mock } from 'node:test';
 
 import {
   SCRYPT_KEYLEN,
   hashSessionToken,
+  mintEmailToken,
   DUMMY_PASSWORD_SALT,
   DUMMY_PASSWORD_HASH,
   timingSafeEqualString,
@@ -48,6 +50,16 @@ describe('crypto-auth: hashSessionToken', () => {
     const result = hashSessionToken(null as any);
     assert.equal(typeof result, 'string');
     assert.equal(result.length, 64);
+  });
+});
+
+describe('crypto-auth: mintEmailToken', () => {
+  // Links already emailed depend on this format: 64 hex characters, stored as their SHA-256.
+  it('returns a fresh 64-hex token and the SHA-256 hex of it', () => {
+    const first = mintEmailToken();
+    assert.match(first.token, /^[a-f0-9]{64}$/);
+    assert.equal(first.hash, createHash('sha256').update(first.token).digest('hex'));
+    assert.notEqual(mintEmailToken().token, first.token);
   });
 });
 

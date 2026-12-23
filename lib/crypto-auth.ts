@@ -4,6 +4,11 @@ import { promisify } from 'util';
 export const SCRYPT_KEYLEN = 64;
 const scryptAsync = (password: any, salt: any) => promisify(crypto.scrypt)(password, salt, SCRYPT_KEYLEN);
 export const hashSessionToken = (token: any) => crypto.createHash('sha256').update(String(token)).digest('hex');
+/** A one-time emailed-link token. Only the hash is stored; a lookup hashes the link's token with hashSessionToken. */
+export function mintEmailToken() {
+  const token = crypto.randomBytes(32).toString('hex');
+  return { token, hash: hashSessionToken(token) };
+}
 export const DUMMY_PASSWORD_SALT = 'festie-dummy-salt';
 export const DUMMY_PASSWORD_HASH = `${DUMMY_PASSWORD_SALT}:${crypto.scryptSync('festie-dummy-password', DUMMY_PASSWORD_SALT, SCRYPT_KEYLEN).toString('hex')}`;
 

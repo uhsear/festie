@@ -940,11 +940,10 @@ describe('routes/admin-users.js', () => {
     const { default: mountAdminUserRoutes } = await import('../routes/admin-users.js');
     const deps = makeDeps(overrides);
     const router = express.Router();
-    const crypto = await import('crypto');
     const { parsePageParams, paginateArray } = await import('../lib/pagination.js');
     const passwordResetRateLimit = (req: any, res: any, next: any) => next();
     const adminWriteLimit = (req: any, res: any, next: any) => next();
-    const ctx = { adminWriteLimit, passwordResetRateLimit, crypto, parsePageParams, paginateArray, enrichAuditEntries: async (rows: any[]) => rows };
+    const ctx = { adminWriteLimit, passwordResetRateLimit, parsePageParams, paginateArray, enrichAuditEntries: async (rows: any[]) => rows };
     mountAdminUserRoutes({ router, deps, ctx });
     return { app: buildApp(router), deps };
   }

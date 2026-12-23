@@ -2,11 +2,11 @@
  * Static page routes — crew invite page, public festival page, password reset
  * redirects, static pages, SPA catch-all
  */
-import crypto from 'crypto';
 import path from 'path';
 
 import sharp from 'sharp';
 
+import { hashSessionToken } from '../lib/crypto-auth';
 import { festivalDateRange, festivalEnded, renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage, spaWarmList } from '../lib/festival-page.js';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
 import { renderInviteJoinPage, renderInviteErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
@@ -185,8 +185,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     const token = String(req.query.token || '').trim();
     if (!isResetToken(token)) return res.redirect(303, EXPIRED_RESET);
     try {
-      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-      if (!(await stores.emailTokens.findResetToken(tokenHash))) return res.redirect(303, EXPIRED_RESET);
+      if (!(await stores.emailTokens.findResetToken(hashSessionToken(token)))) return res.redirect(303, EXPIRED_RESET);
       res.setHeader('Cache-Control', 'no-store');
       return next();
     } catch (error: any) {
