@@ -186,6 +186,20 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
       const cap = await o.sql(server, "SELECT COUNT(*)::int AS n FROM festival_announcements WHERE organization_id = 'org-a' AND created_at > NOW() - INTERVAL '24 hours'");
       assert.equal(cap.rows[0].n, 1, 'the cancelled row is still in the count the cap reads');
     });
+
+    test('cancelling a sent announcement does not show a member a small audience', async () => {
+      const { server, users, adminToken } = await boot();
+      const later = new Date(Date.now() + 3 * 3600 * 1000).toISOString();
+      const id = (await announce(server, users.ownerA.token, 'f-a-live', { ...ANNOUNCE, sendAt: later })).body.data.announcement.id;
+      await o.sql(server, 'UPDATE festival_announcements SET sent_at = NOW(), recipient_count = $2 WHERE id = $1', [id, ENGAGEMENT_MIN_JOINED - 1]);
+      const url = `${MANAGE}/festivals/f-a-live/announcements/${id}`;
+      const member = await o.as(server, users.ownerA.token).delete(url);
+      assert.equal(member.status, 200);
+      assert.equal(member.body.data.announcement.recipientCount, null);
+      assert.equal('createdBy' in member.body.data.announcement, false);
+      const admin = await o.as(server, adminToken).delete(url);
+      assert.equal(admin.body.data.announcement.recipientCount, ENGAGEMENT_MIN_JOINED - 1);
+    });
   });
 
   describe('the lineup drop', () => {

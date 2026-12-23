@@ -31,6 +31,11 @@ function toPublic(row: any) {
   return { id, festivalId, severity, title, body, screen, sentAt };
 }
 
+/** A row as an organization member sees it: no account id (an admin's included), no audience below the floor. */
+function forMember({ createdBy: _createdBy, recipientCount, ...row }: any) {
+  return { ...row, recipientCount: organizerAudience(recipientCount ?? 0) };
+}
+
 export function createAdminAnnouncementRoutes(deps: RouteDeps) {
   const {
     express,
@@ -71,10 +76,7 @@ export function createAdminAnnouncementRoutes(deps: RouteDeps) {
         countRecipients(festivalId),
         stores.announcements.listForAdmin(festivalId),
       ]);
-      // The creator is an account id; a member of an organization sees none, an admin's included.
-      const shown = isMember(req)
-        ? announcements.map(({ createdBy: _createdBy, recipientCount, ...row }: any) => ({ ...row, recipientCount: organizerAudience(recipientCount ?? 0) }))
-        : announcements;
+      const shown = isMember(req) ? announcements.map(forMember) : announcements;
       return sendSuccess(res, { festivalName: festival.name, recipients: isMember(req) ? organizerAudience(recipients) : recipients, announcements: shown });
     } catch (err: any) {
       log.error('festival announcements list error', { error: err?.message });
@@ -151,8 +153,7 @@ export function createAdminAnnouncementRoutes(deps: RouteDeps) {
           announcer.deliverDue().catch((err: any) => log.warn('announcement delivery failed', { error: err.message }));
         }
         res.status(201);
-        const { createdBy: _createdBy, recipientCount: _recipientCount, ...shown } = announcement;
-        return sendSuccess(res, { announcement: member ? shown : announcement, recipients: member ? organizerAudience(recipients) : recipients });
+        return sendSuccess(res, { announcement: member ? forMember(announcement) : announcement, recipients: member ? organizerAudience(recipients) : recipients });
       } catch (err: any) {
         log.error('festival announcement create error', { error: err?.message });
         return sendError(res, 500, 'Failed to create announcement', ErrorCodes.INTERNAL_ERROR);
@@ -178,8 +179,7 @@ export function createAdminAnnouncementRoutes(deps: RouteDeps) {
           targetId: festivalId,
           details: { announcementId, wasSent: Boolean(announcement.sentAt) },
         });
-        const { createdBy: _createdBy, ...shown } = announcement;
-        return sendSuccess(res, { announcement: isMember(req) ? shown : announcement });
+        return sendSuccess(res, { announcement: isMember(req) ? forMember(announcement) : announcement });
       } catch (err: any) {
         log.error('festival announcement cancel error', { error: err?.message });
         return sendError(res, 500, 'Failed to cancel announcement', ErrorCodes.INTERNAL_ERROR);
