@@ -26,11 +26,18 @@ export function useAccountDeletion(open: boolean) {
       .finally(() => setCrewsLoading(false));
   };
 
+  // Reset during render, not in an effect: one commit with the old failure makes VoiceOver announce it.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setChosenOwners({});
+      setCrewsFailed(false);
+    }
+  }
+
   useEffect(() => {
-    if (!open) return;
-    setChosenOwners({});
-    setCrewsFailed(false);
-    if (crews.length === 0) fetchCrews();
+    if (open && crews.length === 0) fetchCrews();
     // Once per open: with crews.length as a dependency, a user with no crews could refetch in a loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

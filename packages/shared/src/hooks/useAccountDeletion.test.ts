@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useEffect } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useAccountDeletion } from './useAccountDeletion';
 import { useAuthStore } from '../stores/authStore';
@@ -83,5 +84,34 @@ describe('useAccountDeletion', () => {
     rerender({ open: true });
     expect(result.current.crewsBlocked).toBe(false);
     expect(loadCrews).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['with crews loaded elsewhere', [crew]],
+    ['and loads again', []],
+  ])('never commits an old failure when the form reopens %s', async (_case, crewsAtReopen) => {
+    loadCrews.mockRejectedValueOnce(new Error('offline'));
+    useCrewStore.setState({ crews: [], loadCrews } as never);
+    // One entry per commit: a screen reader announces the failure even if the next commit removes it.
+    const commits: boolean[] = [];
+    const { result, rerender } = renderHook(
+      (props: { open: boolean }) => {
+        const form = useAccountDeletion(props.open);
+        useEffect(() => {
+          commits.push(props.open && form.crewsFailed);
+        });
+        return form;
+      },
+      { initialProps: { open: true } },
+    );
+    await waitFor(() => expect(result.current.crewsFailed).toBe(true));
+
+    rerender({ open: false });
+    act(() => useCrewStore.setState({ crews: crewsAtReopen } as never));
+    commits.length = 0;
+    rerender({ open: true });
+    await waitFor(() => expect(result.current.crewsBlocked).toBe(false));
+    expect(commits.length).toBeGreaterThan(0);
+    expect(commits).not.toContain(true);
   });
 });
