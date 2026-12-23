@@ -110,19 +110,17 @@ describe('SubHeader layout density', () => {
   it('applies compact horizontal rhythm on small widths and comfortable on desktop', () => {
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     const nav = getNav();
-    // Compact (mobile-first) defaults use the space-3 token for gaps.
-    expect(nav.className).toContain('gap-[var(--space-3)]');
-    // Comfortable desktop overrides behind the sm: breakpoint.
-    expect(nav.className).toContain('sm:gap-[var(--space-6)]');
+    // Compact (mobile-first) gaps, so the picker and the status pill share row 1 on a phone.
+    expect(nav).toHaveClass('gap-2');
+    // Wider column gaps behind the sm: and md: breakpoints.
+    expect(nav).toHaveClass('sm:gap-x-3', 'md:[column-gap:var(--space-4)]');
   });
 
-  it('insets the chrome by the page gutter at every width, so chips line up with the content below', () => {
+  it('insets the chrome by 16px on phones and by the 24px page gutter from sm up', () => {
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
-    // The page <main> uses px-6 (24px); a 12px phone inset left the day chips and picker half a gutter left of it.
     const nav = getNav();
-    expect(nav).toHaveClass('px-6');
+    expect(nav).toHaveClass('px-4', 'sm:px-6');
     expect(nav.className).not.toContain('px-[var(--space-3)]');
-    expect(nav.className).not.toContain('sm:px-6');
   });
 
   it('keeps day tabs visible with consistent space-3 gap', () => {
@@ -661,15 +659,15 @@ describe('SubHeader desktop row plan', () => {
   const mkDays = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, label: `Day ${i + 1}`, date: `2026-05-${String(29 + i).padStart(2, '0')}` }));
   const mkStages = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Stage ${i}` }));
   const original = { days: storeState.days, stages: storeState.stages };
-  // The class list says which flex line an item joins: order 0 is row 1, the break is order 1, row 2 is order 2, below xl row 3 is order 4 and up.
-  const orderAt = (el: Element, bp: 'md' | 'xl') => {
+  // The class list says which flex line an item joins: order 0 is row 1, the break is order 1, row 2 is order 2, below lg row 3 is order 4 and up.
+  const orderAt = (el: Element, bp: 'md' | 'lg') => {
     const tokens = el.className.split(/\s+/);
     const find = (re: RegExp) => tokens.map((t) => re.exec(t)).find(Boolean);
     if (bp === 'md') {
-      const belowXl = find(/^md:max-xl:order-(\d+)$/);
-      if (belowXl) return Number(belowXl[1]);
+      const belowLg = find(/^md:max-lg:order-(\d+)$/);
+      if (belowLg) return Number(belowLg[1]);
     }
-    if (bp === 'xl' && tokens.includes('xl:order-none')) return 0;
+    if (bp === 'lg' && tokens.includes('lg:order-none')) return 0;
     const m = find(/^md:order-(\d+)$/) ?? find(/^order-(\d+)$/);
     return m ? Number(m[1]) : 0;
   };
@@ -684,7 +682,7 @@ describe('SubHeader desktop row plan', () => {
     ['many days, many stages', 7, 6],
     ['days only, two stages', 2, 2],
     ['one day, one stage', 1, 1],
-  ])('keeps row 1 for the day chips, row 2 for the controls, and the stage chips on row 2 from xl or row 3 below it for %s', (_name, dayCount, stageCount) => {
+  ])('keeps row 1 for the day chips, row 2 for the controls, and the stage chips on row 2 from lg or row 3 below it for %s', (_name, dayCount, stageCount) => {
     storeState.days = mkDays(dayCount);
     storeState.stages = mkStages(stageCount);
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
@@ -700,24 +698,24 @@ describe('SubHeader desktop row plan', () => {
     const rowBreak = screen.getByTestId('subheader-row-break');
     const rowBreak2 = screen.getByTestId('subheader-row-break-2');
 
-    // Row 1 holds the picker, view switch and day chips (and Group by from xl), so the chips get the width Search used to take.
-    for (const bp of ['md', 'xl'] as const) {
+    // Row 1 holds the picker, view switch and day chips (and Group by from lg), so the chips get the width Search used to take.
+    for (const bp of ['md', 'lg'] as const) {
       for (const el of [rail, views]) expect(orderAt(el, bp)).toBe(0);
       expect(orderAt(rowBreak, bp)).toBe(1);
       for (const el of [filters, search, myPicks]) expect(orderAt(el, bp)).toBe(2);
     }
-    // Group by joins row 1 from xl, where the chips and the picker leave room for it, so the stage chips keep row 2's width.
+    // Group by joins row 1 from lg, where the chips and the picker leave room for it, so the stage chips keep row 2's width.
     expect(orderAt(groupBy, 'md')).toBe(2);
-    expect(orderAt(groupBy, 'xl')).toBe(0);
+    expect(orderAt(groupBy, 'lg')).toBe(0);
     expect(rowBreak.className).toContain('md:basis-full');
-    // From xl the stage chips and the status line close row 2; below it they take a row 3 behind a second break.
-    expect(orderAt(stageChips, 'xl')).toBe(2);
-    expect(orderAt(status, 'xl')).toBe(3);
+    // From lg the stage chips and the status line close row 2; below it they take a row 3 behind a second break.
+    expect(orderAt(stageChips, 'lg')).toBe(2);
+    expect(orderAt(status, 'lg')).toBe(3);
     expect(orderAt(rowBreak2, 'md')).toBe(3);
     expect(orderAt(stageChips, 'md')).toBe(4);
     expect(orderAt(status, 'md')).toBe(5);
     expect(rowBreak2.className).toMatch(/(^|\s)hidden(\s|$)/);
-    expect(rowBreak2.className).toContain('md:max-xl:basis-full');
+    expect(rowBreak2.className).toContain('md:max-lg:basis-full');
   });
 
   it.each([
@@ -778,18 +776,38 @@ describe('SubHeader phone path', () => {
     const views = screen.getByRole('navigation', { name: 'Schedule view' });
     const status = screen.getByTestId('schedule-status-line');
     const phoneOrder = (el: Element) => {
-      const m = /(^|\s)max-md:order-(\d+)(\s|$)/.exec(el.className);
+      const m = /(^|\s)max-(?:md|sm):order-(\d+)(\s|$)/.exec(el.className);
       return m ? Number(m[2]) : 0;
     };
     // Row 2: the full-width day rail alone, so two or three chips fit whole.
-    expect(rail).toHaveClass('max-md:w-full');
+    expect(rail).toHaveClass('max-sm:w-full');
     expect(phoneOrder(rail)).toBe(1);
     // Row 3: Filters (order 2), the view switch and the status line share one line, ahead of the folded panel.
-    expect(screen.getByRole('button', { name: 'Filters' })).toHaveClass('order-2');
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveClass('max-sm:order-2');
     expect(phoneOrder(views)).toBe(3);
     expect(phoneOrder(status)).toBe(4);
     expect(views).not.toHaveClass('ml-auto');
     expect(phoneOrder(document.getElementById('subheader-filters')!)).toBe(5);
+  });
+
+  it('shares row 1 with the view switch and Filters from 640px, with the day rail and status on row 2', () => {
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    // Only max-sm: orders apply below 640px, so from sm to md these two stay on row 1.
+    for (const el of [screen.getByRole('navigation', { name: 'Schedule view' }), screen.getByRole('button', { name: 'Filters' })]) {
+      expect(el.className).not.toMatch(/(^|\s)(max-md:)?order-\d/);
+    }
+    expect(dayRail()).toHaveClass('max-md:order-1', 'sm:flex-[1_1_auto]');
+    expect(screen.getByTestId('schedule-status-line')).toHaveClass('max-md:order-4');
+  });
+
+  it('keeps the status line on the pill row off the schedule views, as an icon below sm', () => {
+    mockPathname = '/compare';
+    onTestFinished(() => {
+      mockPathname = '/cards';
+    });
+    render(<SubHeader dayOnly={true} festivalOnly={false} />);
+    expect(screen.getByTestId('schedule-status-line').className).not.toContain('max-md:order');
+    expect(screen.getByText('Saved')).toHaveClass('max-sm:sr-only');
   });
 
   it('leaves the phone fold alone: the filters stay folded and the stage chips stay full width', () => {

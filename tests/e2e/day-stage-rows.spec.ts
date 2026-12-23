@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
  * evenly; days that do not fit scroll, with a fade and chevron on the hidden side.
  */
 
-const WIDTHS = [320, 360, 390, 412, 768, 1280];
+const WIDTHS = [320, 360, 390, 412, 673, 768, 1280];
 
 async function withShape(page: Page, dayCount: number, stageCount: number, firstDay = '2026-06-05') {
   await page.route(/\/api\/v1\/festivals\/fest-1(\?.*)?$/, async (route) => {
