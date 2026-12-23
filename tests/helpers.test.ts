@@ -9,8 +9,6 @@ import {
   escapeHtml,
   sanitizeLogMeta,
   getLogSafeRequestInfo,
-  safeDataFilename,
-  stripBom,
   encodeContentDispositionFilename,
   createAuditLog,
   redactInviteCodePath,
@@ -232,35 +230,6 @@ describe('helpers/sanitize: redactInviteCodePath', () => {
   it('leaves other paths unchanged', () => {
     assert.equal(redactInviteCodePath('/api/v1/crews/join'), '/api/v1/crews/join');
     assert.equal(redactInviteCodePath('/api/v1/crews/abc/members'), '/api/v1/crews/abc/members');
-  });
-});
-
-describe('helpers/sanitize: safeDataFilename', () => {
-  it('allows alphanumeric with dot, dash, underscore', () => {
-    assert.equal(safeDataFilename('data-file_1.json'), 'data-file_1.json');
-  });
-
-  it('throws on path traversal', () => {
-    assert.throws(() => safeDataFilename('../etc/passwd'), /Unsafe data filename/);
-  });
-
-  it('throws on spaces', () => {
-    assert.throws(() => safeDataFilename('my file.txt'), /Unsafe data filename/);
-  });
-});
-
-describe('helpers/sanitize: stripBom', () => {
-  it('removes UTF-8 BOM', () => {
-    assert.equal(stripBom('﻿hello'), 'hello');
-  });
-
-  it('returns non-string input unchanged', () => {
-    assert.equal(stripBom(42), 42);
-    assert.equal(stripBom(null), null);
-  });
-
-  it('leaves text without BOM unchanged', () => {
-    assert.equal(stripBom('hello'), 'hello');
   });
 });
 

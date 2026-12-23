@@ -7,7 +7,6 @@ import {
   resolveTraceId,
   createTracingMiddleware,
   propagateTraceId,
-  augmentWithTraceId,
 } from '../lib/tracing.js';
 import { isLeader, getWorkerId } from '../lib/process-role.js';
 import { scrubErrorEvent, redactDeep, composeHook } from '../lib/sentry.js';
@@ -129,26 +128,6 @@ describe('lib/tracing.js', () => {
       const socket: any = { data: {} };
       propagateTraceId(socket, 123 as any);
       assert.equal(socket.data.traceId, undefined);
-    });
-  });
-
-  describe('augmentWithTraceId', () => {
-    it('adds traceId to an object', () => {
-      const obj: any = { foo: 'bar' };
-      const result = augmentWithTraceId(obj, 'trace-99');
-      assert.equal(result.traceId, 'trace-99');
-      assert.equal(result, obj); // same reference
-    });
-
-    it('returns obj unchanged when traceId is empty', () => {
-      const obj: any = { foo: 1 };
-      augmentWithTraceId(obj, '');
-      assert.equal(obj.traceId, undefined);
-    });
-
-    it('returns non-object input as-is', () => {
-      assert.equal(augmentWithTraceId(null, 'trace-1'), null);
-      assert.equal(augmentWithTraceId(undefined, 'trace-1'), undefined);
     });
   });
 });

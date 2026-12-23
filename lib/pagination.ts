@@ -108,10 +108,3 @@ export function paginateArray(items: any[], { limit, cursor = null, cursorField 
     },
   };
 }
-
-export function buildPaginatedResponse(data: any, pagination: any) {
-  return {
-    data,
-    pagination,
-  };
-}

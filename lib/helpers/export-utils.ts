@@ -10,8 +10,12 @@ import { sanitizeColor } from './public-page';
 import { COPY } from '../../packages/shared/src/constants/copy';
 import { reminderLeadLabel } from '../../packages/shared/src/utils/picksPlan';
 import { contrastRatioRgb, parseHex } from '../../packages/shared/src/utils/contrast';
+import { getInitials as sharedGetInitials } from '../../packages/shared/src/utils/colors';
+import { formatTime as sharedFormatTime, timeToMinutes as sharedTimeToMinutes } from '../../packages/shared/src/utils/format';
 import type { Profile } from '../types/contracts';
 import { FESTIVAL_DAY_START_HOUR, festivalStartMinutes } from '../time-zone';
+
+export { toCents } from '../../packages/shared/src/utils/money';
 
 interface FestivalSet {
   id: string;
@@ -102,51 +106,21 @@ function reminderChipLabel(lead: number) {
 }
 
 export function getInitials(name: unknown) {
-  // Split by code point so an emoji's surrogate pair is never cut in half, as in @festie/shared.
-  const joined = String(name)
-    .split(' ')
-    .map((word) => Array.from(word)[0] ?? '')
-    .join('')
-    .toUpperCase();
-  return Array.from(joined).slice(0, 2).join('');
+  return sharedGetInitials(String(name));
 }
 
-// One formatter for the module: building an Intl.DateTimeFormat per call cost ~0.7 ms and retained memory on every export.
-const TIME_FORMATTER = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
-
-// Mirrors @festie/shared formatTime in en-US: input that is not a time comes back unchanged.
+// The wrappers below take null, because the server passes stored values that can be null.
 export function formatTime(value: string | null | undefined) {
-  if (!value) return '';
-  const [hh = '0', mm = '00'] = value.split(':');
-  const hours = Number.parseInt(hh, 10);
-  const minutes = Number.parseInt(mm, 10);
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) return value;
-  return TIME_FORMATTER.format(Date.UTC(2000, 0, 1, hours, minutes)).replace(/\s/g, ' ');
+  return sharedFormatTime(value ?? undefined, 'en-US');
 }
 
-
-/** Decimal amount (string or number) to integer cents. 0 for a non-finite value, as in @festie/shared. */
-export function toCents(value: number | string) {
-  const cents = Math.round(Number(value) * 100);
-  return Number.isFinite(cents) ? cents : 0;
+export function timeToMinutes(value: string | null | undefined) {
+  return sharedTimeToMinutes(value ?? undefined);
 }
 
 // "$12.40", "€12.40". Every crew currency has 2 decimal places, so cents / 100 is exact.
 export function formatMoney(cents: number, currency: string) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100);
-}
-
-export function formatExportTimestamp(value: string | number | Date | null | undefined) {
-  if (!value) return '';
-  const stamp = new Date(value);
-  if (Number.isNaN(stamp.getTime())) return '';
-  return stamp.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-}
-
-export function timeToMinutes(value: string | null | undefined) {
-  if (!value) return 0;
-  const [hours = 0, minutes = 0] = value.split(':').map((part) => Number.parseInt(part, 10));
-  return (hours * 60) + minutes;
 }
 
 export function buildSetDateStamp(dayDate: string | null | undefined, timeValue: string | null | undefined) {

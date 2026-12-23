@@ -9,9 +9,9 @@ import { getInitials as sharedInitials } from '../packages/shared/src/utils/colo
 import { formatTime as sharedFormatTime, timeToMinutes as sharedTimeToMinutes } from '../packages/shared/src/utils/format.js';
 import { formatCents } from '../packages/shared/src/utils/money.js';
 
-// The root backend cannot import @festie/shared at run time, so export-utils mirrors these helpers.
-// Negative cents are not compared: the expense amount column has CHECK (amount > 0), and shared prints "$-3.20".
-// This test is the drift guard, as constants-parity.test.ts is for the constants.
+// getInitials, formatTime and timeToMinutes call @festie/shared, so these cases guard the wrappers. formatMoney is
+// still its own copy, because negative cents differ: the expense amount column has CHECK (amount > 0), and shared
+// prints "$-3.20". Negative cents are therefore not compared.
 describe('export-utils ↔ @festie/shared helper parity', () => {
   it('getInitials matches, including emoji and spacing edge cases', () => {
     const names = ['Asir Khan', 'asir', 'a b c', '', ' Leading', 'Two  Spaces', '🎧 DJ', '😀😀 Party', 'Zoë Ünal', '👩‍🎤 Star', 'Ñandú'];

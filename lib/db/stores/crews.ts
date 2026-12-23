@@ -126,6 +126,21 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
   const CREW_COLUMNS = crewColumnList.join(', ');
   /** The same columns for a query that joins `crews c`. */
   const CREW_COLUMNS_C = crewColumnList.map((col) => `c.${col}`).join(', ');
+  /** Live crew members with their user fields. The caller appends WHERE and ORDER BY. */
+  const MEMBER_SELECT = `
+        SELECT
+          cm.crew_id AS "crewId",
+          cm.user_id AS "userId",
+          cm.role,
+          cm.joined_at AS "joinedAt",
+          u.username,
+          u.display_name AS "name",
+          u.avatar_key AS "avatarKey",
+          u.avatar_version AS "avatarVersion"
+        FROM
+          crew_members cm
+          JOIN users u ON u.id = cm.user_id
+          AND u.deleted_at IS NULL`;
 
   // Phase 7: Crew system store
   const crews = {
@@ -334,20 +349,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
 
     async getMembers(crewId: string) {
       const result = await pool.query(
-        `
-        SELECT
-          cm.crew_id AS "crewId",
-          cm.user_id AS "userId",
-          cm.role,
-          cm.joined_at AS "joinedAt",
-          u.username,
-          u.display_name AS "name",
-          u.avatar_key AS "avatarKey",
-          u.avatar_version AS "avatarVersion"
-        FROM
-          crew_members cm
-          JOIN users u ON u.id = cm.user_id
-          AND u.deleted_at IS NULL
+        `${MEMBER_SELECT}
         WHERE
           cm.crew_id = $1
         ORDER BY
@@ -368,20 +370,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
       if (crewIds.length === 0) return membersByCrewId;
 
       const result = await pool.query(
-        `
-        SELECT
-          cm.crew_id AS "crewId",
-          cm.user_id AS "userId",
-          cm.role,
-          cm.joined_at AS "joinedAt",
-          u.username,
-          u.display_name AS "name",
-          u.avatar_key AS "avatarKey",
-          u.avatar_version AS "avatarVersion"
-        FROM
-          crew_members cm
-          JOIN users u ON u.id = cm.user_id
-          AND u.deleted_at IS NULL
+        `${MEMBER_SELECT}
         WHERE
           cm.crew_id = ANY($1)
         ORDER BY
