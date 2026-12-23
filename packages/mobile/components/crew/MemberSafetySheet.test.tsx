@@ -19,6 +19,7 @@ vi.mock('react-native', () => ({
   Text: 'Text',
   TextInput: 'TextInput',
 }));
+vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('../../hooks/useTokens', () => ({
   makeStyles: () => () => ({}),
   typeStyle: () => ({}),

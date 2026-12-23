@@ -5,7 +5,8 @@ import { useSosMarkers } from './crew-map/useSosMarkers';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { usePeerMarkers } from './crew-map/usePeerMarkers';
 import { useStageMarkers } from './crew-map/useStageMarkers';
-import { AMENITY_MIN_ZOOM } from '@festie/shared/utils';
+import { useFestivalStore } from '@festie/shared/stores/festivalStore';
+import { amenityIconPath } from '@festie/shared/utils';
 import { useAmenityMarkers } from './crew-map/useAmenityMarkers';
 import type { GlRefObject, MapRefObject, GlMarker } from './crew-map/mapDom';
 
@@ -96,7 +97,6 @@ vi.mock('@festie/shared/utils', async (importOriginal) => ({
   zoneLabels: () => [],
   extractSiteplan: () => null,
   siteplanImageSource: () => null,
-  amenityGlyph: () => ({ glyph: '?', color: '#888888' }),
   pinsCentroid: (pins: Array<{ latitude: number; longitude: number }>) =>
     pins.length ? { latitude: pins[0]!.latitude, longitude: pins[0]!.longitude } : null,
   // Mirror the real precedence enough for these tests: with no map-config the
@@ -563,20 +563,24 @@ describe('CrewMap place card and Nearest', () => {
     extractMeetingPointPins.mockReturnValue([]);
     extractAmenityPins.mockReturnValue([amenity('a1', 'atm', 'ATM'), amenity('a2', 'info', 'Info')]);
     render(<CrewMap meetingPoints={[]} festival={FESTIVAL} />);
-    expect(screen.getByRole('button', { name: 'ATM', pressed: true })).toHaveTextContent('ATM');
-    expect(screen.getByRole('button', { name: 'Info', pressed: true })).toHaveTextContent('Info');
+    expect(screen.getByRole('button', { name: 'Show ATM on map', pressed: false })).toHaveTextContent('ATM');
+    expect(screen.getByRole('button', { name: 'Show Info on map', pressed: false })).toHaveTextContent('Info');
     expect(screen.queryByText(/pursu/i)).toBeNull();
     expect(document.body.innerHTML).not.toMatch(/pursu/i);
   });
 
-  it('headings both chip rows so a screen reader hears what each row does', () => {
+  it('puts every chip in one named row, the three Nearest types first', () => {
     extractMeetingPointPins.mockReturnValue([]);
     extractAmenityPins.mockReturnValue([amenity('a1', 'atm', 'ATM'), amenity('a2', 'medical', 'First aid')]);
     render(<CrewMap meetingPoints={[]} festival={FESTIVAL} />);
-    const nearest = screen.getByRole('group', { name: 'Nearest' });
-    expect(within(nearest).getByRole('button', { name: 'Show the way to the nearest medical' })).toBeInTheDocument();
-    const filter = screen.getByRole('group', { name: 'Filter amenities by category' });
-    expect(within(filter).getByText('Show on map')).toBeVisible();
+    const row = screen.getByRole('group', { name: 'Filter amenities by category' });
+    expect(within(row).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Show the way to the nearest medical',
+      'Show the way to the nearest water',
+      'Show the way to the nearest restroom',
+      'Show ATM on map',
+    ]);
+    expect(row).toHaveTextContent(/^MedicalWaterRestroomsATM$/);
   });
 
   it('says so when no medical pin is mapped and offers Call 911', () => {
@@ -867,64 +871,124 @@ describe('useAmenityMarkers keyboard order', () => {
     expect(made[0]!.getAttribute('role')).toBe('button');
   });
 
-  it('toggles festie-amenity-hidden as the map zoom crosses AMENITY_MIN_ZOOM', () => {
-    const made: HTMLElement[] = [];
-    class FakeMarker {
-      constructor(opts: { element: HTMLElement }) {
-        made.push(opts.element);
-      }
-      setLngLat() {
-        return this;
-      }
-      addTo() {
-        return this;
-      }
-    }
-    let zoom = AMENITY_MIN_ZOOM - 1;
-    let onZoom: () => void = () => {};
-    const map = {
-      getZoom: () => zoom,
-      on: vi.fn((_evt: string, fn: () => void) => {
-        onZoom = fn;
-      }),
-      off: vi.fn(),
-    };
-    const mapRef = { current: map } as unknown as MapRefObject;
-    const glRef = { current: { Marker: FakeMarker } } as unknown as GlRefObject;
-    const markersRef = { current: [] as GlMarker[] };
-    const { result } = renderHook(() =>
-      useAmenityMarkers(mapRef, glRef, 'ready', [amenity('a1', 'water', 'Water')] as never, 'a1', markersRef, vi.fn() as never),
-    );
-    expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(true);
-    expect(result.current).toBe(true);
-    zoom = AMENITY_MIN_ZOOM;
-    act(() => onZoom());
-    expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(false);
-    expect(result.current).toBe(false);
+});
+
+describe('CrewMap amenity chips', () => {
+  beforeEach(() => {
+    stubGeolocation();
+    extractAmenityPins.mockReturnValue([
+      amenity('f1', 'food', 'Tacos'),
+      amenity('w1', 'water', 'Tap'),
+      amenity('m1', 'medical', 'First aid'),
+    ]);
+  });
+  afterEach(() => act(() => useFestivalStore.setState({ currentFestival: null })));
+
+  const FIRST_AID = 'Medical: First aid';
+  const chip = (name: string) => screen.getByRole('button', { name });
+  /** Labels of the amenity markers that `action` left on the map; it must change the drawn set. */
+  function drawnAfter(action: () => void) {
+    markerElements.length = 0;
+    action();
+    return drawn();
+  }
+  const drawn = () =>
+    markerElements.filter((el) => el.classList.contains('festie-amenity-marker')).map((el) => el.getAttribute('aria-label'));
+
+  it('draws only first aid until a type is chosen, then one type at a time', async () => {
+    await renderReadyMap();
+    expect(drawn()).toEqual([FIRST_AID]);
+    expect(drawnAfter(() => fireEvent.click(chip('Show Food on map')))).toEqual(['Food: Tacos', FIRST_AID]);
+    expect(chip('Show Food on map')).toHaveAttribute('aria-pressed', 'true');
+    expect(drawnAfter(() => fireEvent.click(chip('Show the way to the nearest water')))).toEqual(['Water: Tap', FIRST_AID]);
+    expect(chip('Show Food on map')).toHaveAttribute('aria-pressed', 'false');
+    expect(drawnAfter(() => fireEvent.click(chip('Show Food on map')))).toEqual(['Food: Tacos', FIRST_AID]);
+    expect(drawnAfter(() => fireEvent.click(chip('Show Food on map')))).toEqual([FIRST_AID]);
   });
 
-  it('never hides amenity markers while authoring (no onSelectPlace)', () => {
-    const made: HTMLElement[] = [];
-    class FakeMarker {
-      constructor(opts: { element: HTMLElement }) {
-        made.push(opts.element);
-      }
-      setLngLat() {
-        return this;
-      }
-      addTo() {
-        return this;
-      }
-    }
-    const map = { getZoom: () => AMENITY_MIN_ZOOM - 1, on: vi.fn(), off: vi.fn() };
-    const mapRef = { current: map } as unknown as MapRefObject;
-    const glRef = { current: { Marker: FakeMarker } } as unknown as GlRefObject;
-    const markersRef = { current: [] as GlMarker[] };
-    const { result } = renderHook(() =>
-      useAmenityMarkers(mapRef, glRef, 'ready', [amenity('a1', 'water', 'Water')] as never, 'a1', markersRef),
-    );
-    expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(false);
-    expect(result.current).toBe(false);
+  it('shows the type at once and keeps it on a second tap when location is refused', async () => {
+    await renderReadyMap();
+    expect(drawnAfter(() => fireEvent.click(chip('Show the way to the nearest water')))).toContain('Water: Tap');
+    act(() => watchPosition.mock.calls[0]![1]({ code: 1 }));
+    fireEvent.click(chip('Show the way to the nearest water'));
+    expect(chip('Show the way to the nearest water')).toHaveAttribute('aria-pressed', 'true');
+    expect(watchPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a Nearest tap still waiting for a fix when another type is chosen', async () => {
+    await renderReadyMap();
+    fireEvent.click(chip('Show the way to the nearest water'));
+    fireEvent.click(chip('Show Food on map'));
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
+    expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+    expect(chip('Show Food on map')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the route on a second tap and clears the type when the way bar closes', async () => {
+    await renderReadyMap();
+    fireEvent.click(chip('Show the way to the nearest water'));
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
+    fireEvent.click(chip('Show the way to the nearest water'));
+    expect(chip('Show the way to the nearest water')).toHaveAttribute('aria-pressed', 'true');
+    expect(drawnAfter(() => fireEvent.click(chip('Stop showing the way')))).toEqual([FIRST_AID]);
+    expect(chip('Show the way to the nearest water')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('starts the route again on one tap after another marker ended it', async () => {
+    extractStagePins.mockReturnValue([STAGE_PIN]);
+    await renderReadyMap();
+    const stage = markerElements.find((el) => el.getAttribute('aria-label')?.includes('Mainstage'))!;
+    const medical = chip('Show the way to the nearest medical');
+    fireEvent.click(medical);
+    act(() => watchPosition.mock.calls[0]![0]({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 20 } }));
+    expect(chip('Stop showing the way')).toBeInTheDocument();
+    act(() => stage.click());
+    fireEvent.click(chip('Close'));
+    expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+    fireEvent.click(medical);
+    expect(chip('Stop showing the way')).toBeInTheDocument();
+    expect(medical).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('asks for location again on one tap after the location notice was dismissed', async () => {
+    await renderReadyMap();
+    const water = chip('Show the way to the nearest water');
+    fireEvent.click(water);
+    act(() => watchPosition.mock.calls[0]![1]({ code: 1 }));
+    fireEvent.click(chip('Dismiss'));
+    fireEvent.click(water);
+    expect(watchPosition).toHaveBeenCalledTimes(2);
+    expect(water).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('chooses nothing when the tapped type is not mapped', async () => {
+    await renderReadyMap();
+    fireEvent.click(chip('Show the way to the nearest restroom'));
+    expect(chip('Show the way to the nearest restroom')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getAllByText('No restrooms are mapped. Ask any staff member.')[0]).toBeInTheDocument();
+  });
+
+  it('draws every pin and no chip row while authoring', async () => {
+    await renderReadyMap({ authoring: true });
+    expect(drawn()).toEqual(['Food: Tacos', 'Water: Tap', FIRST_AID]);
+    expect(screen.queryByRole('group', { name: 'Filter amenities by category' })).toBeNull();
+  });
+
+  it('only filters on an archived festival, and never starts a route', async () => {
+    useFestivalStore.setState({ currentFestival: { id: 'f1', archivedAt: '2026-12-01T00:00:00.000Z' } as never });
+    await renderReadyMap();
+    expect(screen.queryByRole('button', { name: /nearest|Restrooms/ })).toBeNull();
+    expect(drawnAfter(() => fireEvent.click(chip('Show Water on map')))).toEqual(['Water: Tap', FIRST_AID]);
+    expect(watchPosition).not.toHaveBeenCalled();
+  });
+
+  it('draws the type icon as an svg path on markers and chips, with no emoji', async () => {
+    await renderReadyMap();
+    const marker = markerElements.find((el) => el.classList.contains('festie-amenity-marker'))!;
+    expect(marker.querySelector('svg path')!.getAttribute('d')).toBe(amenityIconPath('medical'));
+    expect(marker.textContent).toBe('');
+    expect(chip('Show Food on map').querySelector('svg path')!.getAttribute('d')).toBe(amenityIconPath('food'));
+    expect(chip('Show Food on map').textContent).toBe('Food');
   });
 });
 

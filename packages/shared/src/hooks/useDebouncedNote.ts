@@ -48,6 +48,8 @@ export function useDebouncedNote({
   const [status, setStatus] = useState<NoteSaveStatus>('idle');
   const valueRef = useRef(initialValue);
   const pendingRef = useRef<PendingSave | null>(null);
+  // A new object per edit, null once the latest edit is saved. A failed save keeps it, so Try again still has the text.
+  const unsavedEditRef = useRef<object | null>(null);
   const mountedRef = useRef(false);
   // Latest props for the timer and the unmount flush, which outlive the render that scheduled them.
   const argsRef = useRef({ festivalId, profileId, noteKey, delayMs, onSaved, onError });
@@ -55,12 +57,14 @@ export function useDebouncedNote({
 
   const send = useCallback((note: string, key: string, fid: string) => {
     const { onSaved: saved, onError: failed } = argsRef.current;
+    const sentEdit = unsavedEditRef.current;
     if (mountedRef.current) setStatus('saving');
     useFestivalDataStore
       .getState()
       .saveNote({ festivalId: fid, setId: key, note })
       .then(
         () => {
+          if (unsavedEditRef.current === sentEdit) unsavedEditRef.current = null;
           if (mountedRef.current) setStatus(useUIStore.getState().offlineMode ? 'queued' : 'saved');
           saved?.();
         },
@@ -82,6 +86,7 @@ export function useDebouncedNote({
   const setValue = useCallback(
     (v: string) => {
       valueRef.current = v;
+      unsavedEditRef.current = {};
       setValueState(v);
       if (pendingRef.current) clearTimeout(pendingRef.current.timer);
       pendingRef.current = null;
@@ -101,18 +106,27 @@ export function useDebouncedNote({
     if (fid && pid) send(valueRef.current, key, fid);
   }, [flush, send]);
 
-  // Re-seed only when the note or profile actually changes, not on every new
-  // profile object: background refreshes (AppState foreground, offline-readiness
-  // download) hand back a fresh profile reference with the same id, and
-  // re-seeding on those clobbers whatever the user is mid-typing.
+  // Re-seed unconditionally only when the note or profile actually changes, not on
+  // every new profile object: background refreshes (AppState foreground,
+  // offline-readiness download) hand back a fresh profile reference with the same
+  // id, and re-seeding on those clobbers whatever the user is mid-typing.
   const seedKey = `${profileId ?? ''}|${noteKey}`;
   useEffect(() => {
     flush(); // save text typed under the previous key before replacing it
+    unsavedEditRef.current = null;
     valueRef.current = initialValue;
     setValueState(initialValue);
     setStatus('idle');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: reseed on key change only (see comment above)
   }, [seedKey]);
+
+  // A field with no unsaved edit follows the store. Otherwise the next keystroke
+  // would overwrite a newer note from another device with the old text.
+  useEffect(() => {
+    if (unsavedEditRef.current) return;
+    valueRef.current = initialValue;
+    setValueState(initialValue);
+  }, [initialValue]);
 
   useEffect(() => {
     mountedRef.current = true;

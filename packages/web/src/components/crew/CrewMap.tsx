@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, AlertTriangle, Navigation, X, LocateFixed, Loader2 } from 'lucide-react';
 import {
   extractMeetingPointPins,
@@ -15,8 +15,11 @@ import {
   buildPursuit,
   pickMapStyle,
   hasOfflineBasemap,
-  MAP_AMENITY_CATEGORIES,
   NEAREST_AMENITY_TYPES,
+  amenitiesToDraw,
+  amenityChipTypes,
+  mapPlaceRef,
+  nextAmenityType,
   MAP_COPY,
   humanizeAmenityType,
   isPeerStale,
@@ -40,6 +43,7 @@ import {
 } from '@festie/shared/utils';
 import { Link } from '@tanstack/react-router';
 import { FIND_FRIEND_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import EmptyState from '../ui/EmptyState';
@@ -48,6 +52,7 @@ import { relAge, type MapLibre } from './crew-map/mapDom';
 import { cameraDuration, unwrapAngle } from './crew-map/mapMotion';
 import { useGeolocationWatch } from './crew-map/useGeolocationWatch';
 import { useSelfMarker } from './crew-map/useSelfMarker';
+import AmenityIcon from './crew-map/AmenityIcon';
 import PlaceCard from './crew-map/PlaceCard';
 import { useMeetingPointMarkers } from './crew-map/useMeetingPointMarkers';
 import { useStageMarkers } from './crew-map/useStageMarkers';
@@ -191,7 +196,6 @@ export default function CrewMap({
   onSetMeetingPoint,
   hasList = false,
 }: Props) {
-  const nearestLabelId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const locateButtonRef = useRef<HTMLButtonElement | null>(null);
   // 'pending' until we know whether the GL library mounted; flips to 'error' on
@@ -226,9 +230,8 @@ export default function CrewMap({
   useEffect(() => {
     if (focusSosUserId) setPursue(sosPursueTarget(focusSosUserId));
   }, [focusSosUserId]);
-  // Hidden amenity categories — toggled off via the filter chips. Default: all
-  // shown (empty set). Component-local only, never persisted to the backend.
-  const [hiddenAmenities, setHiddenAmenities] = useState<Set<AmenityType>>(() => new Set());
+  // The one amenity type drawn besides first aid, picked in the chip row. Component-local only.
+  const [chosenAmenity, setChosenAmenity] = useState<AmenityType | null>(null);
   // Place card + Nearest state. The card and the pursue bar share one slot.
   const interactive = !authoring;
   const [place, setPlace] = useState<MapPlace | null>(null);
@@ -258,10 +261,13 @@ export default function CrewMap({
     setPursue((prev) => (prev && prev.id === next.id ? null : next));
     setPlace(null);
   }, [rememberOpener]);
+  const pursueId = pursue?.id;
   const clearPursue = useCallback(() => {
+    // A Nearest route ends together with the type its chip chose.
+    if (pursueId?.startsWith('amenity:')) setChosenAmenity(null);
     setPursue(null);
     focusBack();
-  }, [focusBack]);
+  }, [focusBack, pursueId]);
 
   // Browser geolocation watch — the user's own GPS fix for pursue / nearest-X.
   const { selfCoord, accuracyM, geoState, enableLocation, retryLocation } = useGeolocationWatch();
@@ -290,12 +296,13 @@ export default function CrewMap({
   // drawn UNDER zones + pins. Null for festivals with no site plan — no raster
   // layer is added (graceful, unchanged).
   const siteplan = useMemo(() => extractSiteplan(festival?.mapConfig), [festival]);
-  // Amenity pins after the filter chips: a category in `hiddenAmenities` is
-  // dropped from the rendered set. The full `amenityPins` is still used for the
-  // camera + nearest-X search (so "nearest medical" works even when hidden).
-  const visibleAmenityPins = useMemo<Pin[]>(
-    () => amenityPins.filter((p) => !(p.amenityType && hiddenAmenities.has(p.amenityType))),
-    [amenityPins, hiddenAmenities],
+  // The amenity pins to draw. The full `amenityPins` is still used for the camera
+  // and the Nearest search, so Nearest finds a type that is not drawn.
+  const aboutPin = mapPlaceRef(place, pursueId);
+  const keepAmenityId = aboutPin?.kind === 'amenity' ? aboutPin.id : null;
+  const drawnAmenityPins = useMemo<Pin[]>(
+    () => amenitiesToDraw(amenityPins, { chosen: chosenAmenity, keepId: keepAmenityId, all: authoring }),
+    [amenityPins, chosenAmenity, keepAmenityId, authoring],
   );
   const hasPins = pins.length > 0;
   const hasStages = stagePins.length > 0;
@@ -342,11 +349,11 @@ export default function CrewMap({
     () => stagePins.map((p) => `${p.id}:${p.latitude},${p.longitude}:${p.color ?? ''}`).join('|'),
     [stagePins],
   );
-  // Keyed off the VISIBLE set so toggling a chip re-runs the amenity marker
-  // effect (hide/show), while the camera-fit effect keys off the full set below.
+  // Keyed off the DRAWN set so a chip tap re-runs the amenity marker effect,
+  // while the camera-fit effect keys off the full set below.
   const amenitiesKey = useMemo(
-    () => visibleAmenityPins.map((p) => `${p.id}:${p.latitude},${p.longitude}:${p.amenityType ?? ''}`).join('|'),
-    [visibleAmenityPins],
+    () => drawnAmenityPins.map((p) => `${p.id}:${p.latitude},${p.longitude}:${p.amenityType ?? ''}`).join('|'),
+    [drawnAmenityPins],
   );
   const allAmenitiesKey = useMemo(
     () => amenityPins.map((p) => `${p.id}:${p.latitude},${p.longitude}`).join('|'),
@@ -448,9 +455,8 @@ export default function CrewMap({
   }, [focusBack]);
 
   // "Nearest X": find the closest amenity of a category to self and show the way.
-  // Searches the FULL amenity set (ignores filter visibility) so "nearest medical"
-  // works when medical is toggled off. With no fix it asks for one and finishes
-  // when the fix arrives (see the effect below).
+  // Searches the FULL amenity set, not only the drawn pins. With no fix it asks for
+  // one and finishes when the fix arrives (see the effect below).
   const applyNearestStep = useCallback(
     (step: NearestStep) => {
       if (step.kind === 'missing') {
@@ -485,6 +491,20 @@ export default function CrewMap({
     setPendingNearest(null);
     applyNearestStep(nearestStep(type, amenityPins, selfCoord));
   }, [selfCoord, pendingNearest, amenityPins, applyNearestStep]);
+
+  // The chip row. An archived festival has no crew on site, so there it only picks what to draw.
+  const readOnly = useFestivalReadOnly();
+  const chipTypes = useMemo(() => amenityChipTypes(amenityPins, { readOnly }), [amenityPins, readOnly]);
+  const findsNearest = (type: AmenityType) => !readOnly && NEAREST_AMENITY_TYPES.includes(type);
+  const chooseAmenity = (type: AmenityType) => {
+    const mapped = amenityPins.some((p) => p.amenityType === type);
+    // A Nearest chip can stay chosen after its route ended, so a second tap starts the route again instead of clearing it.
+    const keep = findsNearest(type) || pursue !== null || pendingNearest !== null;
+    setChosenAmenity(mapped ? nextAmenityType(chosenAmenity, type, keep) : null);
+    setNearestNotice(null);
+    if (findsNearest(type)) pursueNearest(type);
+    else setPendingNearest(null); // the last tap wins over a Nearest tap still waiting for a fix
+  };
 
   // A fix far from the grounds still gets the dot, plus a notice with a way back
   // (the offline basemap covers only the venue, so the map there is blank).
@@ -525,7 +545,7 @@ export default function CrewMap({
   const awaitingFix = !nearestNotice && (pendingNearest !== null || awaitingSelf);
 
   // Close the card when its pin is gone (stage deleted, festival or crew changed).
-  // A filtered-out amenity keeps its card: the check uses the full pin list.
+  // The check uses the full pin list, not only the drawn amenities.
   const allPinsKey = [pinsKey, stagesKey, allAmenitiesKey].join('|');
   const allPinsRef = useRef<Pin[]>([]);
   allPinsRef.current = [...pins, ...stagePins, ...amenityPins];
@@ -543,6 +563,7 @@ export default function CrewMap({
   const festivalId = festival?.id;
   useEffect(() => {
     setPlace(null);
+    setChosenAmenity(null);
     setPendingNearest(null);
     setNearestNotice(null);
     setFarNoticeM(null);
@@ -712,7 +733,7 @@ export default function CrewMap({
   const onSelectPlace = interactive ? selectPlace : undefined;
   useMeetingPointMarkers(mapRef, glRef, status, pins, pinsKey, mpMarkersRef, onSelectPlace);
   useStageMarkers(mapRef, glRef, status, stagePins, stagesKey, stageMarkersRef, onSelectPlace);
-  const amenitiesZoomHidden = useAmenityMarkers(mapRef, glRef, status, visibleAmenityPins, amenitiesKey, amenityMarkersRef, onSelectPlace);
+  useAmenityMarkers(mapRef, glRef, status, drawnAmenityPins, amenitiesKey, amenityMarkersRef, onSelectPlace);
   usePeerMarkers(mapRef, glRef, status, peers, peersKey, stagePins, stagesKey, peerMarkersRef, selectPursue);
   useSosMarkers(mapRef, glRef, status, sosList, sosIdsKey, sosCoordsKey, sosMarkersRef, sosFramedRef, selectPursue);
   useSelfMarker(mapRef, glRef, status, selfCoord, accuracyM, interactive);
@@ -906,16 +927,6 @@ export default function CrewMap({
           </div>
         )}
 
-        {hasAmenities && amenitiesZoomHidden && status === 'ready' && (
-          <p
-            role="status"
-            data-testid="amenity-zoom-cue"
-            className="pointer-events-none absolute bottom-2 left-2 z-10 rounded-full bg-bg-elevated/95 px-3 py-1.5 text-xs text-text-secondary shadow-lg"
-          >
-            {OFFLINE_MAP_COPY.zoomForAmenities}
-          </p>
-        )}
-
         {interactive && status === 'ready' && (
           <button
             ref={locateButtonRef}
@@ -1086,22 +1097,27 @@ export default function CrewMap({
         )}
       </div>
 
-      {/* ── Nearest-X quick controls: show the way to the closest medical / water / toilet. */}
-      {hasAmenities && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-labelledby={nearestLabelId}>
-          <span id={nearestLabelId} className="text-xs text-text-muted">{MAP_COPY.nearest}</span>
-          {NEAREST_AMENITY_TYPES.map((type) => {
-            const { glyph } = amenityGlyph(type);
+      {/* ── One amenity type at a time; Medical, Water and Restrooms also show the way to the nearest.
+          An editor draws every pin, so it has no row. */}
+      {interactive && chipTypes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={MAP_COPY.filterAmenities}>
+          {chipTypes.map((type) => {
             const name = humanizeAmenityType(type);
+            const on = chosenAmenity === type;
             return (
               <button
                 key={type}
                 type="button"
-                onClick={() => pursueNearest(type)}
-                className="inline-flex items-center gap-1 rounded-full border border-border bg-bg-secondary px-2.5 py-1 min-h-11 text-xs text-text-secondary hover:border-accent-aqua hover:text-text-primary"
-                aria-label={MAP_COPY.nearestWayLabel(name)}
+                onClick={() => chooseAmenity(type)}
+                aria-pressed={on}
+                aria-label={findsNearest(type) ? MAP_COPY.nearestWayLabel(name) : `Show ${name} on map`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 min-h-11 text-xs ${
+                  on
+                    ? 'border-accent-aqua bg-accent-aqua/10 text-text-primary'
+                    : 'border-border bg-bg-secondary text-text-secondary hover:border-accent-aqua hover:text-text-primary'
+                }`}
               >
-                <span aria-hidden="true">{glyph}</span>
+                <AmenityIcon type={type} size={16} color={amenityGlyph(type, theme).color} />
                 {name}
               </button>
             );
@@ -1119,42 +1135,6 @@ export default function CrewMap({
               {MAP_COPY.call911}
             </a>
           )}
-        </div>
-      )}
-      {/* ── Amenity filter chips: toggle each category on/off (local only). */}
-      {hasAmenities && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={MAP_COPY.filterAmenities}>
-          <span className="text-xs text-text-muted">{MAP_COPY.showOnMap}</span>
-          {MAP_AMENITY_CATEGORIES.filter((type) => amenityPins.some((p) => p.amenityType === type)).map((type) => {
-            const { glyph } = amenityGlyph(type);
-            const name = humanizeAmenityType(type);
-            const on = !hiddenAmenities.has(type);
-            return (
-              <button
-                key={type}
-                type="button"
-                onClick={() =>
-                  setHiddenAmenities((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(type)) next.delete(type);
-                    else next.add(type);
-                    return next;
-                  })
-                }
-                aria-pressed={on}
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 min-h-11 text-xs ${
-                  on
-                    ? 'border-accent-aqua bg-accent-aqua/10 text-text-primary'
-                    : 'border-border bg-bg-secondary text-text-muted'
-                }`}
-              >
-                <span aria-hidden="true" className={on ? '' : 'opacity-40'}>
-                  {glyph}
-                </span>
-                {name}
-              </button>
-            );
-          })}
         </div>
       )}
 

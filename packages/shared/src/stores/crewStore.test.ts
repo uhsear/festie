@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useCrewStore, parseActivityPage } from './crewStore';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { emptyCrewData, useCrewStore, parseActivityPage } from './crewStore';
 import { useAuthStore } from './authStore';
 import { api } from '../services/api';
 import type { Crew, CrewMember, CrewMemberStatus, CrewPoll, PollSetRef } from '../types/domain';
@@ -50,6 +50,9 @@ function resetStore() {
     _cachedCrewId: null,
   });
 }
+
+/** An answer lands only for the open crew, so tests that check rows open it first. */
+const openCrew1 = () => useCrewStore.setState({ activeCrew: mockCrew });
 
 describe('crewStore', () => {
   beforeEach(() => {
@@ -617,6 +620,7 @@ describe('crewStore', () => {
   });
 
   describe('loadExpenses', () => {
+    beforeEach(openCrew1);
     it('loads expenses and balances together', async () => {
       const expenses = [
         {
@@ -687,6 +691,7 @@ describe('crewStore', () => {
   });
 
   describe('addExpense', () => {
+    beforeEach(openCrew1);
     it('posts, settles the row with the answer and reloads only the balances', async () => {
       vi.mocked(api.post).mockResolvedValueOnce({ id: 'e1', crew_id: 'crew-1', paid_by: 'user-1', description: 'Beer', amount: 12, split_with: ['user-1'], category: 'drinks', planned: false, created_at: '2026-01-01T00:00:00Z' });
       vi.mocked(api.get).mockResolvedValueOnce({ balances: [], settlements: [], currency: 'EUR' });
@@ -739,6 +744,7 @@ describe('crewStore', () => {
   });
 
   describe('expense edit, currency, confirm and remind', () => {
+    beforeEach(openCrew1);
     const request = { description: 'Gas', amount: 60, splitWith: ['user-1', 'user-2'], category: 'transport' };
 
     it('updateExpense sends PUT then reloads', async () => {
@@ -806,6 +812,7 @@ describe('crewStore', () => {
   });
 
   describe('packing batch and ride seats', () => {
+    beforeEach(openCrew1);
     const offer = (passenger_ids: string[]) =>
       ({ id: 'r1', crew_id: 'crew-1', created_by: 'user-2', seats: 2, passenger_ids }) as never;
 
@@ -848,6 +855,7 @@ describe('crewStore', () => {
   });
 
   describe('closePoll — server-side meeting point', () => {
+    beforeEach(openCrew1);
     const meetingPoint = {
       id: 'mp-1',
       crew_id: 'crew-1',
@@ -986,6 +994,7 @@ describe('crewStore', () => {
   });
 
   describe('loadActivity', () => {
+    beforeEach(openCrew1);
     it('reads the { items } pagination envelope', async () => {
       const items = [
         {
@@ -1152,6 +1161,7 @@ describe('crewStore', () => {
   });
 
   describe('optimistic rollback preserves concurrent socket updates', () => {
+    beforeEach(openCrew1);
     it('votePoll rolls back only my vote, keeping a concurrent peer vote', async () => {
       useAuthStore.setState({ user: { id: 'user-1' } as never });
       const poll: CrewPoll = {
@@ -1301,6 +1311,7 @@ describe('crewStore', () => {
   });
 
   describe('section load status', () => {
+    beforeEach(openCrew1);
     it('is loading, then loaded, once a section loader settles', async () => {
       let resolve!: (v: unknown) => void;
       vi.mocked(api.get).mockReturnValueOnce(new Promise((r) => (resolve = r)));
@@ -1335,6 +1346,222 @@ describe('crewStore', () => {
       await useCrewStore.getState().selectCrew('crew-2').catch(() => {});
       expect(useCrewStore.getState().sectionStatus.expenses).toBe('idle');
       vi.mocked(api.get).mockReset();
+    });
+  });
+
+  describe('switching crews', () => {
+    const crewA = { ...mockCrew, members: mockMembers };
+    const crewB: Crew = { ...mockCrew, id: 'crew-B', name: 'B', inviteCode: 'B-CODE' };
+    const store = () => useCrewStore.getState();
+    const deferred = () => {
+      let resolve!: (v: unknown) => void;
+      let reject!: (e: unknown) => void;
+      const promise = new Promise((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+    const row = { id: 'late', user_id: 'user-1', userId: 'user-1', created_at: '2026-01-01T00:00:00Z' };
+    // One body that every crew loader and write can read its own rows from.
+    const answer = {
+      ...{ polls: [row], meetingPoints: [row], items: [row], offers: [row], statuses: [row], days: [row], expenses: [row] },
+      ...{ poll: row, meetingPoint: row, item: row, offer: row, status: row, balances: [row], settlements: [row], currency: 'EUR' },
+    };
+    const rowsOnScreen = () => {
+      const s = store();
+      return [s.polls, s.meetingPoints, s.packingItems, s.rideOffers, s.crewStatuses, s.crewDays, s.expenses, s.expenseBalances, s.settlements, s.activity].flat();
+    };
+
+    beforeEach(() => {
+      useCrewStore.setState({ ...emptyCrewData(), crews: [crewA, crewB], activeCrew: crewA, crewMembers: mockMembers, activityNextCursor: 'c1' });
+    });
+    afterEach(() => {
+      for (const call of Object.values(api)) vi.mocked(call).mockReset();
+    });
+
+    describe.each([
+      'loadPolls',
+      'loadMeetingPoints',
+      'loadPacking',
+      'loadRides',
+      'loadExpenses',
+      'loadStatuses',
+      'loadCrewDays',
+      'loadActivity',
+      'loadOlderActivity',
+    ] as const)('%s for the crew that was open', (load) => {
+      it('drops an answer that lands after the switch', async () => {
+        const late = deferred();
+        vi.mocked(api.get).mockReturnValue(late.promise);
+        const loading = store()[load]('crew-1');
+        useCrewStore.setState({ ...emptyCrewData(), activeCrew: crewB });
+        late.resolve(answer);
+        await loading;
+        expect(rowsOnScreen()).toEqual([]);
+        expect(store().expenseCurrency).toBe('USD');
+        expect(Object.values(store().sectionStatus)).not.toContain('loaded');
+      });
+
+      it('drops a failure that lands after the switch', async () => {
+        const late = deferred();
+        vi.mocked(api.get).mockReturnValue(late.promise);
+        const loading = store()[load]('crew-1');
+        useCrewStore.setState({ ...emptyCrewData(), activeCrew: crewB });
+        late.reject(new Error('timed out'));
+        await expect(loading).resolves.toBeUndefined();
+        expect(store().error).toBeNull();
+        expect(Object.values(store().sectionStatus)).not.toContain('error');
+      });
+    });
+
+    it.each([
+      'loadPolls',
+      'loadMeetingPoints',
+      'loadPacking',
+      'loadRides',
+      'loadExpenses',
+      'loadStatuses',
+      'loadActivity',
+      'loadOlderActivity',
+    ] as const)('%s for a crew that is not open leaves the failed sections and error of the open one', async (load) => {
+      const failed = { polls: 'error', meetingPoints: 'error', packing: 'error', rides: 'error', expenses: 'error' } as const;
+      useCrewStore.setState({ activeCrew: crewB, sectionStatus: failed, error: 'Failed to load' });
+      vi.mocked(api.get).mockResolvedValue(answer);
+      await store()[load]('crew-1');
+      expect(store()).toMatchObject({ sectionStatus: failed, error: 'Failed to load' });
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['createPoll', () => store().createPoll('crew-1', { question: 'Q', options: ['a', 'b'] })],
+      ['closePoll', () => store().closePoll('crew-1', 'p1')],
+      ['createMeetingPoint', () => store().createMeetingPoint('crew-1', { label: 'Gate', location: 'N' })],
+      ['createPackingItem', () => store().createPackingItem('crew-1', { label: 'Tent' })],
+      ['addPackingItems', () => store().addPackingItems('crew-1', ['Tent'])],
+      ['createRideOffer', () => store().createRideOffer('crew-1', { seats: 3 })],
+      ['addExpense', () => store().addExpense('crew-1', { description: 'Gas', amount: 1, splitWith: [], category: 'x' })],
+      ['updateMyStatus', () => store().updateMyStatus('crew-1', { status: 'here' }, 'user-1')],
+      ['setMyDays', () => store().setMyDays('crew-1', 'user-1', { days: [] })],
+    ])('%s answered after the switch adds nothing to the open crew', async (_name, write) => {
+      const late = deferred();
+      for (const call of [api.post, api.put, api.delete]) vi.mocked(call).mockReturnValue(late.promise);
+      vi.mocked(api.get).mockResolvedValue(answer);
+      const writing = write();
+      useCrewStore.setState({ ...emptyCrewData(), activeCrew: crewB });
+      late.resolve(answer);
+      await writing;
+      expect(rowsOnScreen()).toEqual([]);
+    });
+
+    it('a crew that is still opening gets no rows of the crew before it', async () => {
+      const lateFeed = deferred();
+      const openB = deferred();
+      const page = (id: string) => ({ items: [{ ...row, id }], nextCursor: null });
+      vi.mocked(api.get).mockImplementation(((url: string) => {
+        if (url === '/crews/crew-1/activity') return lateFeed.promise;
+        if (url === '/crews/crew-B') return openB.promise;
+        return Promise.resolve(url.endsWith('/activity') ? page('actB') : { days: [] });
+      }) as never);
+      const loading = store().loadActivity('crew-1');
+      const selecting = store().selectCrew('crew-B');
+      lateFeed.resolve(page('actA'));
+      await loading;
+      openB.resolve(crewB);
+      await selecting;
+      await store().loadActivity('crew-B');
+      expect(store().activity.map((a) => a.id)).toEqual(['actB']);
+    });
+
+    it('going back to a crew drops rows that landed for the one that was opening', async () => {
+      useCrewStore.setState({ _cachedCrewId: 'crew-1' });
+      vi.mocked(api.get).mockImplementation(((url: string) =>
+        url.endsWith('/polls') ? Promise.resolve(answer) : new Promise(() => {})) as never);
+      void store().selectCrew('crew-B');
+      await store().loadPolls('crew-B');
+      void store().selectCrew('crew-1');
+      expect(rowsOnScreen()).toEqual([]);
+    });
+
+    it.each([
+      ['answers', (d: ReturnType<typeof deferred>) => d.resolve(crewA)],
+      ['fails', (d: ReturnType<typeof deferred>) => d.reject(new Error('timed out'))],
+      ['is refused', (d: ReturnType<typeof deferred>) => d.reject(Object.assign(new Error('gone'), { status: 404 }))],
+    ])('a replaced select that %s leaves the newer one loading', async (how, settle) => {
+      const first = deferred();
+      const second = deferred();
+      vi.mocked(api.get).mockImplementation(((url: string) =>
+        url === '/crews/crew-1' ? first.promise : url === '/crews/crew-B' ? second.promise : Promise.resolve({ days: [] })) as never);
+      const replaced = store().selectCrew('crew-1');
+      const newer = store().selectCrew('crew-B');
+      settle(first);
+      await expect(replaced).resolves.toBeUndefined();
+      expect(store()).toMatchObject({ crewLoading: true, activeCrew: null, error: null, loadError: null });
+      expect(store().crews.map((c) => c.id)).toEqual(how === 'is refused' ? ['crew-B'] : ['crew-1', 'crew-B']);
+      second.resolve(crewB);
+      await newer;
+      expect(store()).toMatchObject({ crewLoading: false, activeCrew: { id: 'crew-B' } });
+    });
+
+    const oldCrewData = {
+      polls: [{ id: 'pollA' } as never],
+      expenses: [{ id: 'expA' } as never],
+      expenseCurrency: 'EUR',
+      activity: [row as never],
+      crewOverlap: { s1: { setId: 's1', memberCount: 2, members: [] } },
+      _cachedAt: 1,
+      _cachedCrewId: 'crew-1',
+    };
+
+    it('createCrew opens the new crew without the old crew data, and leaves it due a refetch', async () => {
+      useCrewStore.setState(oldCrewData);
+      vi.mocked(api.post).mockResolvedValueOnce({ ...crewB, id: 'crew-new', members: [mockMembers[0]] });
+      await store().createCrew({ name: 'New' });
+      expect(rowsOnScreen()).toEqual([]);
+      expect(store()).toMatchObject({ activeCrew: { id: 'crew-new' }, crewMembers: [mockMembers[0]], expenseCurrency: 'USD', _cachedCrewId: 'crew-new', _cachedAt: null });
+      // useCrewOverlapStatus reports "ready" from its own record of the loaded crew.
+      expect(Object.keys(store().crewOverlap)).toEqual(['s1']);
+    });
+
+    it('reformCrew opens the new crew without the old crew data', async () => {
+      useCrewStore.setState(oldCrewData);
+      vi.mocked(api.post).mockResolvedValueOnce({ ...crewB, id: 'crew-new', members: mockMembers, reform: { autoAdded: [], invited: [] } });
+      await store().reformCrew('crew-1', 'fest-2');
+      expect(rowsOnScreen()).toEqual([]);
+      expect(store()).toMatchObject({ activeCrew: { id: 'crew-new' }, crewMembers: mockMembers, _cachedCrewId: 'crew-new' });
+      expect(Object.keys(store().crewOverlap)).toEqual(['s1']);
+    });
+
+    it('reformCrew keeps the data when the server returns the crew that is already open', async () => {
+      useCrewStore.setState(oldCrewData);
+      vi.mocked(api.post).mockResolvedValueOnce({ ...crewA, reform: { autoAdded: [], invited: [] } });
+      await store().reformCrew('crew-0', 'fest-1');
+      expect(store().polls.map((p) => p.id)).toEqual(['pollA']);
+    });
+
+    it.each(['createCrew', 'reformCrew'] as const)('a refetch of the old crew does not replace the one %s opened', async (action) => {
+      const refetch = deferred();
+      vi.mocked(api.get).mockReturnValueOnce(refetch.promise);
+      const refetching = store().selectCrew('crew-1');
+      vi.mocked(api.post).mockResolvedValueOnce({ ...crewB, id: 'crew-new' });
+      await (action === 'createCrew' ? store().createCrew({ name: 'New' }) : store().reformCrew('crew-1', 'fest-2'));
+      refetch.resolve(crewA);
+      await refetching;
+      expect(store().activeCrew?.id).toBe('crew-new');
+    });
+
+    it('regenerateInvite puts the code on its own crew only', async () => {
+      useCrewStore.setState({ activeCrew: crewB });
+      vi.mocked(api.post).mockResolvedValueOnce({ inviteCode: 'A-NEW', inviteExpiresAt: null });
+      await store().regenerateInvite('crew-1');
+      expect(store().activeCrew?.inviteCode).toBe('B-CODE');
+      expect(store().crews.map((c) => c.inviteCode)).toEqual(['A-NEW', 'B-CODE']);
+    });
+
+    it('forceAddMember leaves the roster of another open crew alone', async () => {
+      useCrewStore.setState({ activeCrew: crewB, crewMembers: [mockMembers[0]!] });
+      vi.mocked(api.post).mockResolvedValueOnce(crewA);
+      await store().forceAddMember('crew-1', 'user-2');
+      expect(store().crewMembers).toEqual([mockMembers[0]]);
     });
   });
 });

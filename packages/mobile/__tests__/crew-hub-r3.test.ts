@@ -15,7 +15,8 @@ describe('crew hub design sweep round 3', () => {
     expect(read('components/crew/CrewNoCrewView.tsx')).not.toContain('Join crew by code');
     const plan = read('components/crew/CrewPlanTab.tsx');
     expect(plan).not.toContain("accessibilityLabel=\"View your crew's plan\"");
-    expect(plan).toContain("'Loading overlap…'");
+    expect(plan).not.toContain('crew-action-overlap');
+    expect(plan).toContain('accessibilityLabel="Compare schedules"');
   });
 
   it('shows activity loading, error and busy states instead of swallowing failures (R3-54, R3-55)', () => {

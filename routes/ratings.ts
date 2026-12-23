@@ -166,6 +166,7 @@ export function createRatingsRoutes(deps: RouteDeps) {
         const result = await stores.ratings.getCrewRatings(crewId, req.validatedParams.festivalId, {
           cursor,
           limit,
+          viewerId: req.user.userId,
         });
         return sendSuccess(res, { ratings: result.items, nextCursor: result.nextCursor });
       } catch (err: any) {
@@ -191,7 +192,7 @@ export function createRatingsRoutes(deps: RouteDeps) {
         // balances: settling up zeroes every balance.
         const expenses = await stores.expenses.getByCrew(crewId);
         const currency = await stores.expenses.getCurrency(crewId);
-        const wrap = await stores.ratings.getCrewWrap(crewId, festivalId, { expenses });
+        const wrap = await stores.ratings.getCrewWrap(crewId, festivalId, { expenses, viewerId: req.user.userId });
         return sendSuccess(res, { wrap: { ...wrap, currency } });
       } catch (err: any) {
         log.error('get crew wrap failed', { error: err.message, crewId: req.validatedParams?.crewId });

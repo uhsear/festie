@@ -7,9 +7,8 @@
  * also wired here because its callbacks mutate the same counters.
  *
  * Data-access helpers (`getFestivals`, `getProfiles`, `getUsers`,
- * `getProfileById`, `getUserFestivalProfile`) are included because they
- * are the building blocks of the cache population logic and the map
- * lookups that consume it.
+ * `getUserFestivalProfile`) are included because they are the building
+ * blocks of the cache population logic and the map lookups that consume it.
  *
  * Per-process state inventory (PM2 runs one fork instance; a second instance
  * needs each of these moved to Redis or a lock, see the shortcut: comment at
@@ -73,12 +72,6 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
 
   async function getUsers() {
     return (await stores.users.readAll()) || [];
-  }
-
-  async function getProfileById(id: any) {
-    if (stores.profiles.getById) return stores.profiles.getById(id);
-    const profiles = await getProfiles();
-    return profiles.find((profile: any) => profile.id === id) || null;
   }
 
   async function getUserFestivalProfile(userId: any, festivalId: any) {
@@ -228,7 +221,6 @@ export function createCacheHelpers({ stores, redis, log }: { stores: any; redis:
     getFestivals,
     getProfiles,
     getUsers,
-    getProfileById,
     getUserFestivalProfile,
   };
 }

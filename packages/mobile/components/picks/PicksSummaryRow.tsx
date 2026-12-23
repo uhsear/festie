@@ -76,9 +76,7 @@ export default function PicksSummaryRow({
     <StatChip
       label={COPY.clash.filter}
       count={stats.clashes}
-      icon="warning"
-      color={t.colors.accent.coral}
-      danger
+      clash
       active={effectiveFilter === 'clashes' && !activePlanList}
       onPress={() => setFocusFilter('clashes')}
     />

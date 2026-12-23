@@ -144,14 +144,12 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
     if (createBusy || !request) return;
     setCreateBusy(true);
     try {
-      if (editingId) {
-        await updateRideOffer(crewId, editingId, request);
-        toast('Ride saved', 'success');
-      } else {
-        const offer = await createRideOffer(crewId, request);
-        const queued = isPending(offer);
-        toast(writeOutcomeMessage(queued ? 'queued' : 'sent', 'Ride posted'), queued ? 'info' : 'success');
-      }
+      const saved = editingId
+        ? await updateRideOffer(crewId, editingId, request)
+        : await createRideOffer(crewId, request);
+      const queued = isPending(saved);
+      const sentMessage = editingId ? 'Ride saved' : 'Ride posted';
+      toast(writeOutcomeMessage(queued ? 'queued' : 'sent', sentMessage), queued ? 'info' : 'success');
       reset();
     } catch (err) {
       warning();
@@ -306,7 +304,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
         <EmptyState
           illustration={offlineMode ? 'offline' : 'loadError'}
           title={offlineMode ? "You're offline" : "Couldn't load rides"}
-          description={offlineMode ? 'Rides loads once you\'re back online.' : loadError}
+          description={offlineMode ? 'Rides load once you\'re back online.' : loadError}
           cta={{
             label: RETRY_LABEL,
             onClick: retry,

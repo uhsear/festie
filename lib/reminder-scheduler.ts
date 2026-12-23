@@ -29,6 +29,9 @@ const CONNECT_FAILURES_BEFORE_ERROR = 3;
 // A fixed time, not a tick count: shortening the tick interval must not shorten the outage a reminder survives.
 const MAX_CATCH_UP_MS = 180_000;
 
+// A set that shifts by this much or less after its reminder fired gets no second one: two so close together are noise.
+const MOVED_SET_TOLERANCE_MS = 5 * 60_000;
+
 // pg-pool's connectionTimeoutMillis message, or a refused/reset socket. Kept narrow on purpose.
 function isTransientConnectError(err: any): boolean {
   return (
@@ -64,7 +67,8 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
     };
   }
 
-  const _firedCache = new Map<string, number>(); // `${userId}:${setId}`  timestamp (in-memory dedup)
+  // In-memory dedup by `${userId}:${setId}`. `fireAt` is the due time that was sent; `firedAt` is when, for pruning.
+  const _firedCache = new Map<string, { fireAt: number; firedAt: number }>();
   let _seeded = false;
   let _lastOkNow: number | null = null; // `now` of the last tick that finished; the next window starts here
   let _failedTicks = 0;
@@ -72,21 +76,27 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
   // A restart empties the cache, so the first tick reloads it from the inbox rows send() already wrote.
   async function _seedDedupCache() {
     const { rows } = await pool.query(
-      `SELECT user_id AS "userId", data_json->>'setId' AS "setId", MAX(created_at) AS "firedAt"
+      `SELECT DISTINCT ON (user_id, data_json->>'setId')
+         user_id AS "userId", data_json->>'setId' AS "setId", data_json->>'fireAtMs' AS "fireAtMs", created_at AS "firedAt"
        FROM notification_log
        WHERE type = 'set_reminder' AND platform = 'inbox' AND created_at > NOW() - make_interval(secs => $1)
          AND data_json->>'setId' IS NOT NULL
-       GROUP BY user_id, data_json->>'setId'`,
+       ORDER BY user_id, data_json->>'setId', created_at DESC`,
       [config.REMINDER_DEDUP_TTL_MS / 1000],
     );
-    for (const r of rows) _firedCache.set(`${r.userId}:${r.setId}`, new Date(r.firedAt).getTime());
+    for (const r of rows) {
+      _firedCache.set(`${r.userId}:${r.setId}`, {
+        fireAt: Number.parseInt(r.fireAtMs, 10),
+        firedAt: new Date(r.firedAt).getTime(),
+      });
+    }
     _seeded = true;
   }
 
   function _cleanDedupCache() {
     const cutoff = Date.now() - config.REMINDER_DEDUP_TTL_MS;
-    for (const [key, ts] of _firedCache) {
-      if (ts < cutoff) _firedCache.delete(key);
+    for (const [key, { firedAt }] of _firedCache) {
+      if (firedAt < cutoff) _firedCache.delete(key);
     }
   }
 
@@ -147,9 +157,10 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
       const fireAt = setInfo.startMs - minutesBefore * 60_000;
       if (fireAt < from || fireAt > now + config.REMINDER_FIRE_WINDOW_MS) continue;
 
-      // Dedup check
+      // Dedup check: a set that moved is due again. A logged row with no readable fireAtMs is NaN, which counts as sent.
       const dedupKey = `${profile.userId}:${setId}`;
-      if (_firedCache.has(dedupKey)) continue;
+      const fired = _firedCache.get(dedupKey);
+      if (fired && !(Math.abs(fireAt - fired.fireAt) > MOVED_SET_TOLERANCE_MS)) continue;
 
       // Fire FCM
       try {
@@ -171,7 +182,7 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
         });
         const inboxOnly = INBOX_ONLY_REASONS.has(result?.reason);
         if (result?.sent > 0 || result?.localCovered > 0 || inboxOnly) {
-          _firedCache.set(dedupKey, now);
+          _firedCache.set(dedupKey, { fireAt, firedAt: now });
           if (result?.sent > 0) {
             logger.debug('reminder fired', { userId: profile.userId, setId, minutesBefore });
           } else if (inboxOnly) {

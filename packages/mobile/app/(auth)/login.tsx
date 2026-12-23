@@ -36,17 +36,12 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     paddingHorizontal: t.spacing[6],
   },
-  subtitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: t.spacing[2],
-  },
   screenLine: {
     ...typeStyle('title'),
     color: t.colors.text.primary,
     textAlign: 'center',
-    marginBottom: t.spacing[8],
+    marginTop: t.spacing[2],
+    marginBottom: t.spacing[4],
   },
   error: {
     ...typeStyle('label'),
@@ -55,23 +50,17 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[4],
   },
   guestButton: {
-    marginTop: t.spacing[5],
     alignItems: 'center' as const,
     minHeight: 44,
     justifyContent: 'center' as const,
   },
-  // Sign-in CTA layout only — fill/ink/disabled live in components/Button (F8).
-  button: {
-    marginTop: t.spacing[2],
-  },
   forgotButton: {
-    marginTop: t.spacing[4],
-    alignItems: 'center' as const,
+    alignSelf: 'flex-end' as const,
     minHeight: 44,
     justifyContent: 'center' as const,
   },
   linkButton: {
-    marginTop: t.spacing[5],
+    marginTop: t.spacing[2],
     alignItems: 'center' as const,
     minHeight: 44,
     justifyContent: 'center' as const,
@@ -177,7 +166,7 @@ export default function LoginScreen() {
         ref={scrollRef}
         contentContainerStyle={[
           styles.inner,
-          { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
+          { paddingTop: insets.top + t.spacing[2], paddingBottom: insets.bottom + t.spacing[2] },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -185,9 +174,6 @@ export default function LoginScreen() {
         {/* Only the wordmark fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
         <BrandMark />
         <BrandWordmark reveal />
-        <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {AUTH_COPY.tagline}
-        </Text>
         <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
           {AUTH_COPY.signInTitle}
         </Text>
@@ -243,21 +229,20 @@ export default function LoginScreen() {
           onSubmitEditing={handleLogin}
         />
 
-        <Button
-          label={AUTH_COPY.signIn}
-          onPress={handleLogin}
-          loading={isLoading}
-          accessibilityState={{ disabled: isLoading, busy: isLoading }}
-          style={styles.button}
-        />
-
-        <ProviderButtons mode="signin" />
-
         <Link href="/(auth)/forgot-password" asChild>
           <AppPressable style={styles.forgotButton} accessibilityRole="link" accessibilityLabel={AUTH_COPY.forgotPasswordLink}>
             <Text style={styles.linkTextAccent}>{AUTH_COPY.forgotPasswordLink}</Text>
           </AppPressable>
         </Link>
+
+        <Button
+          label={AUTH_COPY.signIn}
+          onPress={handleLogin}
+          loading={isLoading}
+          accessibilityState={{ disabled: isLoading, busy: isLoading }}
+        />
+
+        <ProviderButtons mode="signin" />
 
         <Link href="/(auth)/register" asChild>
           <AppPressable
