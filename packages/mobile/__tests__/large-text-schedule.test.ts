@@ -45,4 +45,9 @@ describe('T10 schedule large-text guards', () => {
   it('SetCardMobile caps the artist title', () => {
     expect(read('components/SetCardMobile.tsx')).toContain("typeScaleCap('title')");
   });
+
+  it('SetCardMobile caps the time at the same scale as the artist', () => {
+    const line = read('components/SetCardMobile.tsx').split('\n').find((l) => l.includes('styles.time,'))!;
+    expect(line).toContain("maxFontSizeMultiplier={typeScaleCap('title')}");
+  });
 });
