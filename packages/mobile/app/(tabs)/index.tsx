@@ -938,8 +938,8 @@ export default function TimelineScreen() {
     />
   );
 
-  // The Switch + Now & Next actions live in the header's trailing slot.
-  const headerActions = <ScheduleHeaderActions />;
+  // The Now button lives in the header's trailing slot.
+  const headerActions = <ScheduleHeaderActions phase={phase} />;
 
   return (
     // ScreenHeader owns the top safe-area inset (insets.top + spacing[4]) — the
@@ -948,6 +948,7 @@ export default function TimelineScreen() {
     <View style={styles.container} testID="schedule-screen">
       <ScreenHeader
         title={currentFestival.name}
+        titleLines={2}
         right={headerActions}
         onTitlePress={() => setPickingFestival(true)}
         titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}

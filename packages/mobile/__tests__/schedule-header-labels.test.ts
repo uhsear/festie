@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { COPY } from '@festie/shared/constants/copy';
 import { read } from './read-source';
 
 
@@ -31,5 +32,20 @@ describe('t11 schedule header labels', () => {
       expect(props, title).toHaveLength(uses);
       for (const text of props) expect(text, title).not.toContain('icon=');
     }
+  });
+  it('shows a short Now pill until the festival has ended, and while its dates are unknown', () => {
+    const src = read('components/schedule/ScheduleHeaderActions.tsx');
+    expect(src).toContain('phase: FestivalPhase | null');
+    // The only phase without a pill: null (dates unknown) keeps it.
+    expect(src.match(/return null/g)).toHaveLength(1);
+    expect(src).toContain("if (phase === 'post') return null;");
+    expect(src).toContain('{COPY.nowNext.short}');
+    expect(COPY.nowNext.open).toContain(COPY.nowNext.short);
+    expect(read('app/(tabs)/index.tsx')).toContain('<ScheduleHeaderActions phase={phase} />');
+  });
+  it('lets the festival name wrap to two lines on the Lineup only', () => {
+    expect(read('app/(tabs)/index.tsx')).toContain('titleLines={2}');
+    for (const tab of ['picks', 'crew', 'map', 'account']) expect(read(`app/(tabs)/${tab}.tsx`)).not.toContain('titleLines');
+    expect(read('components/schedule/SchedulePickerView.tsx')).not.toContain('titleLines');
   });
 });
