@@ -4,7 +4,7 @@ import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useCheckIn, useFestivalReadOnly } from '@festie/shared/hooks';
-import { checkinErrorMessage, type SosPosition } from '@festie/shared/services';
+import { checkinErrorMessage, toSosPosition, type SosPosition } from '@festie/shared/services';
 import { CHECKIN_COPY, CHECKIN_DURATIONS } from '@festie/shared/constants';
 import { formatCountdown } from '@festie/shared/utils';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -26,13 +26,7 @@ async function lastLocation(): Promise<SosPosition | undefined> {
       ),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
     ]);
-    if (!pos) return undefined;
-    return {
-      lat: pos.coords.latitude,
-      lng: pos.coords.longitude,
-      accuracy: pos.coords.accuracy ?? undefined,
-      capturedAt: new Date(pos.timestamp).toISOString(),
-    };
+    return pos ? toSosPosition(pos) : undefined;
   } catch {
     return undefined;
   }

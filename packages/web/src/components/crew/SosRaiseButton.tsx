@@ -119,7 +119,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
     }
     try {
       await updateSosLocation(crewId, position);
-      toast('Location added to your SOS', 'success');
+      toast(SOS_CONTROL.locationAddedToast, 'success');
     } catch {
       toast('SOS sent without your location. Your crew was alerted; tell them where you are.', 'warning');
     }
@@ -201,8 +201,8 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
         open={open}
         onOpenChange={(o) => !busy && setOpen(o)}
         icon={<AlertCircle className="w-5 h-5 text-accent-coral" aria-hidden="true" />}
-        title="Send an SOS to your crew?"
-        description="Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff."
+        title={SOS_CONTROL.confirmTitle}
+        description={SOS_CONTROL.confirmBody}
         closeDisabled={busy}
       >
         <label htmlFor={messageId} className="block text-sm font-medium text-text-primary">

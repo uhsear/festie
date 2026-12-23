@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { goingLabel, addLabel, clusterLabel, crewGoingLabel } from './crewSuggestions';
+import { goingLabel, addLabel, clusterLabel } from './crewSuggestions';
 
 describe('crew suggestion copy', () => {
   it('phrases the count caption', () => {
@@ -20,10 +20,4 @@ describe('crew suggestion copy', () => {
     );
     // Singular, and no breakdown when the shared builder produced none.
     expect(clusterLabel('Aphex Twin', 1, '')).toBe('1 crew member going to Aphex Twin');
-  });
-
-  it('phrases the conflict-card crew line', () => {
-    expect(crewGoingLabel(3, '2 must, 1 want')).toBe('3 crew going — 2 must, 1 want');
-    expect(crewGoingLabel(2, '')).toBe('2 crew going');
-  });
-});
+  });});

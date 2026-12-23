@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import * as Location from 'expo-location';
+import { SOS_CONTROL } from '@festie/shared/constants';
 import { raiseSos, sosErrorMessage, updateSosLocation, type SosPosition } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores';
 import { resolveSeedPosition, resolveSosPosition } from './sosPosition';
@@ -45,7 +46,7 @@ export function useSosRaise(crewId: string | null) {
     if (fix.capturedAt === sent?.capturedAt) return;
     try {
       await updateSosLocation(id, fix);
-      showToast('Location added to your SOS', { kind: 'success' });
+      showToast(SOS_CONTROL.locationAddedToast, { kind: 'success' });
     } catch {
       if (!sent) {
         Alert.alert('SOS sent without your location', 'We could not add your location. Your crew was alerted; tell them where you are.');
@@ -82,8 +83,8 @@ export function useSosRaise(crewId: string | null) {
   const confirmRaise = useCallback(() => {
     if (!crewId) return;
     Alert.alert(
-      'Send an SOS to your crew?',
-      'Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff.',
+      SOS_CONTROL.confirmTitle,
+      SOS_CONTROL.confirmBody,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Send SOS', style: 'destructive', onPress: () => void doRaise() },

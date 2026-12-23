@@ -30,10 +30,7 @@ import {
   routePollCreated,
   routePollVoted,
   routePollClosed,
-  routeExpensesChanged,
-  routePackingChanged,
-  routeRidesChanged,
-  routeActivityLogged,
+  routeCrewScoped,
   routeLocationPeerUpdate,
   routeLocationPeerStopped,
   routeSosRaised,
@@ -183,12 +180,12 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       data: CrewExpensePayload | CrewExpenseDeletedPayload | CrewExpenseUpdatedPayload,
       addedId?: string,
     ) => {
-      const intent = routeExpensesChanged(data, getActiveCrewId());
-      if (!intent) return;
-      const key = `crew-expenses:${intent.crewId}`;
+      const crewId = routeCrewScoped(data, getActiveCrewId());
+      if (!crewId) return;
+      const key = `crew-expenses:${crewId}`;
       collectId(key, addedId);
       schedule(key, () => {
-        sink.onExpensesChanged(intent.crewId, takeIds(key));
+        sink.onExpensesChanged(crewId, takeIds(key));
       });
     };
     // Only an add can be vouched for by id; an edit or delete changes rows the sink already holds.
@@ -199,26 +196,26 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     const handleExpenseEdited = (data: CrewExpenseDeletedPayload | CrewExpenseUpdatedPayload) => handleExpensesChanged(data);
 
     const handlePackingChanged = (data: CrewPackingChangedPayload) => {
-      const intent = routePackingChanged(data, getActiveCrewId());
-      if (!intent) return;
-      schedule(`crew-packing:${intent.crewId}`, () => {
-        sink.onPackingChanged(intent.crewId);
+      const crewId = routeCrewScoped(data, getActiveCrewId());
+      if (!crewId) return;
+      schedule(`crew-packing:${crewId}`, () => {
+        sink.onPackingChanged(crewId);
       });
     };
 
     const handleRidesChanged = (data: CrewRidesChangedPayload) => {
-      const intent = routeRidesChanged(data, getActiveCrewId());
-      if (!intent) return;
-      schedule(`crew-rides:${intent.crewId}`, () => {
-        sink.onRidesChanged(intent.crewId);
+      const crewId = routeCrewScoped(data, getActiveCrewId());
+      if (!crewId) return;
+      schedule(`crew-rides:${crewId}`, () => {
+        sink.onRidesChanged(crewId);
       });
     };
 
     const handleActivityLogged = (data: CrewActivityPayload) => {
-      const intent = routeActivityLogged(data, getActiveCrewId());
-      if (!intent) return;
-      schedule(`crew-activity:${intent.crewId}`, () => {
-        sink.onActivityLogged(intent.crewId);
+      const crewId = routeCrewScoped(data, getActiveCrewId());
+      if (!crewId) return;
+      schedule(`crew-activity:${crewId}`, () => {
+        sink.onActivityLogged(crewId);
       });
     };
 

@@ -1,4 +1,4 @@
-import type { SosPosition } from '@festie/shared/services';
+import { toSosPosition, type SosPosition } from '@festie/shared/services';
 
 interface Fix {
   coords: { latitude: number; longitude: number; accuracy: number | null };
@@ -20,22 +20,13 @@ interface SosPositionBudgets {
 const timeout = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
 const bounded = <T>(p: Promise<T | null>, ms: number) => Promise.race([p.catch(() => null), timeout(ms)]);
 
-function toPosition(pos: Fix): SosPosition {
-  return {
-    lat: pos.coords.latitude,
-    lng: pos.coords.longitude,
-    accuracy: pos.coords.accuracy ?? undefined,
-    capturedAt: new Date(pos.timestamp).toISOString(),
-  };
-}
-
 /**
  * The cached last-known fix only, for an SOS that must go out now. Resolves
  * undefined when there is none, no permission yet, or it takes longer than `ms`.
  */
 export async function resolveSeedPosition(api: Pick<SosLocationApi, 'getLastKnown'>, ms: number): Promise<SosPosition | undefined> {
   const seed = await bounded(api.getLastKnown(), ms);
-  return seed ? toPosition(seed) : undefined;
+  return seed ? toSosPosition(seed) : undefined;
 }
 
 /**
@@ -53,5 +44,5 @@ export async function resolveSosPosition(
   const seed = await bounded(api.getLastKnown(), budgets.seedMs);
   const fresh = await bounded(api.getCurrent(), budgets.freshMs);
   const pos = fresh ?? seed;
-  return pos ? toPosition(pos) : undefined;
+  return pos ? toSosPosition(pos) : undefined;
 }

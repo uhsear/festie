@@ -123,6 +123,12 @@ describe('SOS_CONTROL', () => {
     expect(SOS_CONTROL.holdMs).toBeLessThanOrEqual(1500);
     expect(SOS_CONTROL.hint).toMatch(/hold/i);
   });
+
+  it('says in the confirm that an SOS reaches the crew only, not 911 or festival staff', () => {
+    expect(SOS_CONTROL.confirmBody).toContain(
+      'It alerts your crew only. It does not contact 911 or festival staff.',
+    );
+  });
 });
 
 describe('EXPENSE_CATEGORIES', () => {
