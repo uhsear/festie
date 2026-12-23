@@ -11,8 +11,8 @@ describe('T52 mobile map peer', () => {
 
   it('Map tab shows the compass button for a live peer', () => {
     const src = read('app/(tabs)/map.tsx');
-    expect(src).toContain('hasLivePeer');
-    expect(src).toContain('isPeerStale(');
+    expect(src).toContain('compassTargets(');
+    expect(src).toContain('peers: peersRecord,');
   });
 
   it('CrewActivity has the battery-low icon', () => {

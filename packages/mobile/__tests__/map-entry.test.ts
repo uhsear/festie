@@ -14,6 +14,11 @@ describe('T49 mobile map entry', () => {
     expect(src).toContain('const canAddPoint = crewLayers && !readOnly;');
     expect(src).toContain('onMapPress={canAddPoint ? handleMapPress : undefined}');
   });
+  it('gives the compass no meeting points on a past festival', () => {
+    const src = read('app/(tabs)/map.tsx');
+    expect(src).toContain('meetingPoints: readOnly ? [] : (meetingPoints ?? []),');
+    expect(src).toContain('const compassButton = hasCompassTarget ? (');
+  });
   it('opens the crew of the selected festival only while the tab is focused', () => {
     expect(read('app/(tabs)/map.tsx')).toContain('useMapCrew(useIsFocused())');
   });
