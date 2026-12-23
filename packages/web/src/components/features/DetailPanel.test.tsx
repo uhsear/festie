@@ -123,7 +123,9 @@ vi.mock('./DetailArtistHeader', () => ({
   default: ({ artistName }: { artistName: string }) => <div data-testid="artist-header">{artistName}</div>,
 }));
 vi.mock('./DetailSpotifySection', () => ({
-  default: ({ status }: { status: string }) => <div data-testid="spotify-section">{status}</div>,
+  default: ({ status, logoHref }: { status: string; logoHref?: string }) => (
+    <div data-testid="spotify-section" data-logo-href={logoHref}>{status}</div>
+  ),
 }));
 const mockUseSpotifyPreview = vi.fn((): { status: string; preview: unknown } => ({ status: 'none', preview: null }));
 vi.mock('../../hooks/useSetStatus', () => ({
@@ -171,6 +173,7 @@ vi.mock('./DetailNotesSection', () => ({
     </div>
   ),
   NoteStatusLine: () => null,
+  READ_ONLY_FIELD: '',
 }));
 vi.mock('../../hooks/usePushNotifications', () => ({
   usePushNotifications: () => ({
@@ -510,6 +513,15 @@ describe('DetailPanel', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/set/set-1' } });
   });
 
+  it('shows a guest no sign-in prompt on an archived festival', () => {
+    readOnlyMock.value = true;
+    useAuthStore.setState({ user: null } as never);
+    vi.mocked(useDetailPanelData).mockReturnValue({ ...defaultDetailData(), currentProfile: null });
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.queryByText(GUEST_PROMPT_COPY.setSheet)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument();
+  });
+
   it('routes a ClashPrompt clear through usePickClear with the set id and label', async () => {
     const user = userEvent.setup();
     render(<DetailPanel {...defaultProps} />);
@@ -605,6 +617,23 @@ describe('DetailPanel', () => {
     const logos = Array.from(link.querySelectorAll('img'));
     expect(logos.map((img) => img.getAttribute('src'))).toEqual(['/spotify/Full_Logo_White_RGB.svg', '/spotify/Full_Logo_Black_RGB.svg']);
     for (const img of logos) expect(Number(img.getAttribute('width'))).toBeGreaterThanOrEqual(70);
+    // No player and the logo already links there, so the section would only repeat the link.
+    expect(screen.queryByTestId('spotify-section')).not.toBeInTheDocument();
+  });
+
+  it('tells the Listen section which page the Spotify logo already links to', () => {
+    const page = 'https://open.spotify.com/artist/abc123';
+    mockUseSpotifyPreview.mockReturnValue({ status: 'ready', preview: null });
+    render(
+      <DetailPanel
+        {...defaultProps}
+        set={makeSet({
+          artist: 'Daft Punk',
+          artists: [{ name: 'Daft Punk', genres: ['house'], links: { spotify: page } }],
+        } as Partial<FestivalSet>)}
+      />,
+    );
+    expect(screen.getByTestId('spotify-section')).toHaveAttribute('data-logo-href', page);
   });
 
   it('shows no Spotify attribution when no photo or genre came from Spotify', () => {
@@ -675,6 +704,16 @@ describe('DetailPanel', () => {
     expect(screen.getByRole('status', { name: '' })).toHaveTextContent('This festival has ended. Picks and notes are read-only.');
   });
 
+  it('says why the note is locked on an archived set with a note and no pick', () => {
+    readOnlyMock.value = true;
+    vi.mocked(useDetailPanelData).mockReturnValue({
+      ...defaultDetailData(),
+      currentProfile: { id: 'prof-1', picks: {}, notes: { 'set-1': 'rail' } } as never,
+    });
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('This festival has ended. Picks and notes are read-only.');
+  });
+
   it('says nothing about read-only when an archived set holds no pick and no note', () => {
     readOnlyMock.value = true;
     render(<DetailPanel {...defaultProps} />);
@@ -717,6 +756,12 @@ describe('DetailPanel', () => {
     const also = screen.getByTestId('also-plays');
     expect(when.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(picker.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('puts the time line above the artist header', () => {
+    render(<DetailPanel {...defaultProps} />);
+    const header = screen.getByTestId('artist-header');
+    expect(screen.getByTestId('set-when').compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('only reserves the tall top inset on the side panel, where the share and close buttons sit above the content', () => {
