@@ -10,7 +10,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import { artistLinkEntries, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
 import type { Artist } from '@festie/shared/types';
-import { ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
+import { ARCHIVE_COPY, COPY, genreChipLabel } from '@festie/shared/constants';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
 import ArtistLinkPill from './ArtistLinkPill';
@@ -64,12 +64,19 @@ function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
   );
 }
 
-/** One artist's genres, Spotify logo row and links. */
+/** One artist's genres, Spotify logo row and links, or one line that says there are none. */
 function ArtistDetails({ artist }: { artist: Artist }) {
   const styles = useStyles();
   const attribution = spotifyAttributionFor([artist]);
   // The logo row already opens the artist's Spotify page.
   const links = artistLinkEntries(artist.links).filter((link) => link.url !== attribution?.href);
+  if (!artist.photo && !artist.genres?.length && !attribution && links.length === 0) {
+    return (
+      <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {COPY.artistSheet.empty}
+      </Text>
+    );
+  }
   return (
     <>
       {artist.genres?.length ? (
