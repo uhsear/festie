@@ -49,7 +49,7 @@ describe('mobile primitives parity with web (source guards)', () => {
     expect(src).not.toContain('TouchableOpacity');
   });
 
-  it('SheetShell animates itself on token durations and keeps a tap-to-close grabber', () => {
+  it('SheetShell animates itself on token durations and keeps the tap on its draggable grabber', () => {
     const src = read('SheetShell.tsx');
     expect(src).toContain('animationType="none"');
     expect(src).toContain('durationEffects.med');

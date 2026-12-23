@@ -96,7 +96,7 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
   };
 
   return (
-    <SheetShell visible={visible} onClose={onClose} backdropLabel="Cancel" maxHeight="90%" keyboardAvoiding>
+    <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" maxHeight="90%" keyboardAvoiding>
       <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {step === 'report' ? MODERATION_COPY.reportTitle : MODERATION_COPY.menuLabel}
       </Text>

@@ -1,7 +1,6 @@
 import { ScrollView, Text } from 'react-native';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
-import Button from './Button';
 import SheetShell from './SheetShell';
 
 interface FestivalChoiceSheetProps {
@@ -13,11 +12,11 @@ interface FestivalChoiceSheetProps {
   onClose: () => void;
 }
 
-/** Scrolling festival list with Cancel. Alert.alert caps Android at 3 buttons, so it cannot list festivals. */
+/** Scrolling festival list. Alert.alert caps Android at 3 buttons, so it cannot list festivals. */
 export default function FestivalChoiceSheet({ visible, title, message, options, onSelect, onClose }: FestivalChoiceSheetProps) {
   const styles = useStyles();
   return (
-    <SheetShell visible={visible} onClose={onClose} backdropLabel="Cancel" maxHeight="85%">
+    <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" maxHeight="85%">
       <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {title}
       </Text>
@@ -41,7 +40,6 @@ export default function FestivalChoiceSheet({ visible, title, message, options, 
           </AppPressable>
         ))}
       </ScrollView>
-      <Button label="Cancel" variant="ghost" onPress={onClose} />
     </SheetShell>
   );
 }
