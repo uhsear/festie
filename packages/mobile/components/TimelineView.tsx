@@ -10,9 +10,10 @@ import {
   type SetStateAction,
 } from 'react';
 import {
+  Animated,
   View,
   Text,
-  FlatList,
+  type FlatList,
   useWindowDimensions,
   type ListRenderItem,
   type NativeScrollEvent,
@@ -37,6 +38,7 @@ import {
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useDayClashes, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
 import { cellTitleLines } from '../lib/gridCellText';
 import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
@@ -75,10 +77,31 @@ const DOT_TARGET_H = 44;
 const STAGE_NAME_W = 96;
 const DOTS_HEADING_W = 44;
 const STAGE_DOT_W = 8;
-// From this window width two or three stage columns show at once.
-const MULTI_COLUMN_W = 600;
+const NOW_DOT_W = 10;
+
+/** The columns that the sticky strip and the carousel share, so each stage name stays over its column. */
+export function useTimelineColumns(stageCount: number) {
+  const t = useTokens();
+  const gutterW = useLargeText() ? GUTTER_W_LARGE : GUTTER_W;
+  const { width, fontScale } = useWindowDimensions();
+  // The carousel's sideways offset; it moves the names on the native thread, so they never lag their columns.
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const wide = width >= MULTI_COLUMN_W;
+  // Single column per page on phones, with a touch of peek so swipe is discoverable.
+  if (!wide) return { wide, gutterW, columnWidth: Math.min(width - 24, 360), visible: 1, scrollX };
+  const { columnW, visible } = fitStageColumns(
+    width - 2 * t.spacing[3] - gutterW,
+    Math.min(fontScale, MAX_FONT_SCALE),
+    stageCount,
+    t.spacing[2],
+  );
+  return { wide, gutterW, columnWidth: columnW, visible, scrollX };
+}
+
+type TimelineColumns = ReturnType<typeof useTimelineColumns>;
 
 export interface TimelineViewProps {
+  columns: TimelineColumns;
   visibleStages: Stage[];
   timedSets: FestivalSet[];
   timeBounds: TimeBounds | null;
@@ -213,16 +236,20 @@ interface StageColumnProps {
   getMyPick: (setId: string) => Priority | null | undefined;
   onSetPress: (set: FestivalSet) => void;
   columnWidth: number;
+  /** 0 where one shared gutter beside the columns holds the hours. */
+  gutterW: number;
 }
 
-/** The stage's colour dot and name, in the sticky strip and in the tablet column headers. */
+/** The stage's colour dot and name, in the sticky strip. `live` marks a stage that has no jump dot to say so. */
 function StageName({
   stage,
   stageColor,
+  live = false,
   onTextLayout,
 }: {
   stage: Stage;
   stageColor: string;
+  live?: boolean;
   onTextLayout?: TextProps['onTextLayout'];
 }) {
   const t = useTokens();
@@ -234,57 +261,21 @@ function StageName({
         style={[styles.stageHeaderText, { color: ensureStageTextContrast(stageColor, t.colors.bg.sticky) }]}
         numberOfLines={2}
         accessibilityRole="header"
+        accessibilityLabel={live ? `${stage.name}, ${COPY.schedule.liveNow}` : undefined}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         onTextLayout={onTextLayout}
       >
         {stage.name}
       </Text>
+      {live ? <View style={[styles.dot, { backgroundColor: t.colors.live.fill }]} /> : null}
     </>
   );
 }
 
-/**
- * One swipeable stage column at the full height of the day: a left time gutter and
- * the stage's set blocks positioned absolutely by start/duration. The page scrolls
- * it, so every column shows the same hours. Where several columns show at once each
- * one names its stage, because the sticky strip can only name the first.
- */
-function StageColumn({
-  stage,
-  sets,
-  timeBounds,
-  stageColor,
-  nowIndicator,
-  marks,
-  crewCountBySet,
-  holdToPick,
-  setPick,
-  b2bSeparator,
-  getMyPick,
-  onSetPress,
-  columnWidth,
-}: StageColumnProps) {
+/** A line every half hour. Only whole hours carry a label, and none does without a gutter to hold it. */
+function HourLines({ timeBounds, gutterW }: { timeBounds: TimeBounds; gutterW: number }) {
   const t = useTokens();
   const styles = useStyles();
-  const readOnly = useFestivalReadOnly();
-  const gutterW = useLargeText() ? GUTTER_W_LARGE : GUTTER_W;
-  const { width, fontScale } = useWindowDimensions();
-  // DC11: a 28px floor keeps short sets tappable; the block clips at the next set on this stage so it never runs into it.
-  const heightOf = (s: FestivalSet) => {
-    const { start, end } = setMinuteRange(s)!;
-    const rawHeight = Math.max(ROW_HEIGHT, ((end - start) / SLOT_MINUTES) * ROW_HEIGHT);
-    const nextStart = sets.reduce((m, o) => {
-      const os = setMinuteRange(o)!.start;
-      return os > start && os < m ? os : m;
-    }, Infinity);
-    return Math.min(
-      Math.max(MIN_BLOCK_H, rawHeight - 4),
-      Math.max(12, ((nextStart - start) / SLOT_MINUTES) * ROW_HEIGHT - 4),
-    );
-  };
-  const totalHeight = timeBounds.totalSlots * ROW_HEIGHT;
-
-  // A line every half hour; only whole hours carry a label.
   const timeLabels = useMemo(() => {
     const out: { key: string; top: number; label: string | null }[] = [];
     for (let i = 0; i < timeBounds.totalSlots; i++) {
@@ -300,36 +291,72 @@ function StageColumn({
     }
     return out;
   }, [timeBounds.minMin, timeBounds.totalSlots]);
+  return timeLabels.map((tl) => (
+    <View
+      key={tl.key}
+      // Decorative: each set block names its own times.
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.gridLine,
+        {
+          top: tl.top,
+          borderTopColor: tl.label ? t.colors.border.light : t.colors.border.default,
+        },
+      ]}
+    >
+      {tl.label && gutterW > 0 ? (
+        <Text style={[styles.timeLabel, { width: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{tl.label}</Text>
+      ) : null}
+    </View>
+  ));
+}
+
+/**
+ * One swipeable stage column at the full height of the day: the stage's set blocks,
+ * positioned absolutely by start/duration, beside its own time gutter on a phone.
+ * The page scrolls it, so every column shows the same hours.
+ */
+function StageColumn({
+  stage,
+  sets,
+  timeBounds,
+  stageColor,
+  nowIndicator,
+  marks,
+  crewCountBySet,
+  holdToPick,
+  setPick,
+  b2bSeparator,
+  getMyPick,
+  onSetPress,
+  columnWidth,
+  gutterW,
+}: StageColumnProps) {
+  const t = useTokens();
+  const styles = useStyles();
+  const readOnly = useFestivalReadOnly();
+  const { fontScale } = useWindowDimensions();
+  // DC11: a 28px floor keeps short sets tappable; the block clips at the next set on this stage so it never runs into it.
+  const heightOf = (s: FestivalSet) => {
+    const { start, end } = setMinuteRange(s)!;
+    const rawHeight = Math.max(ROW_HEIGHT, ((end - start) / SLOT_MINUTES) * ROW_HEIGHT);
+    const nextStart = sets.reduce((m, o) => {
+      const os = setMinuteRange(o)!.start;
+      return os > start && os < m ? os : m;
+    }, Infinity);
+    return Math.min(
+      Math.max(MIN_BLOCK_H, rawHeight - 4),
+      Math.max(12, ((nextStart - start) / SLOT_MINUTES) * ROW_HEIGHT - 4),
+    );
+  };
+  const totalHeight = timeBounds.totalSlots * ROW_HEIGHT;
 
   return (
     <View style={[styles.stageColumn, { width: columnWidth }]}>
-      {width >= MULTI_COLUMN_W ? (
-        <View style={[styles.stageHeader, { borderBottomColor: stageColor }]}>
-          <StageName stage={stage} stageColor={stageColor} />
-        </View>
-      ) : null}
-
       <View style={{ height: totalHeight }}>
         {/* Time gutter + slot gridlines */}
-        {timeLabels.map((tl) => (
-          <View
-            key={tl.key}
-            // Decorative: each set block names its own times.
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={[
-              styles.gridLine,
-              {
-                top: tl.top,
-                borderTopColor: tl.label ? t.colors.border.light : t.colors.border.default,
-              },
-            ]}
-          >
-            {tl.label ? (
-              <Text style={[styles.timeLabel, { width: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{tl.label}</Text>
-            ) : null}
-          </View>
-        ))}
+        <HourLines timeBounds={timeBounds} gutterW={gutterW} />
 
         {sets.length === 0 ? (
           <Text style={[styles.emptyCue, { left: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -460,15 +487,8 @@ function StageColumn({
             ]}
             pointerEvents="none"
           >
-            <View
-              style={[
-                styles.nowDot,
-                {
-                  backgroundColor: t.colors.live.fill,
-                  borderColor: t.colors.bg.primary,
-                },
-              ]}
-            />
+            {/* Without its own gutter the column would clip the dot; the shared gutter draws it. */}
+            {gutterW > 0 ? <View style={styles.nowDot} /> : null}
           </View>
         ) : null}
       </View>
@@ -477,6 +497,7 @@ function StageColumn({
 }
 
 interface TimelineStageStripProps {
+  columns: TimelineColumns;
   visibleStages: Stage[];
   timedSets: FestivalSet[];
   timeBounds: TimeBounds | null;
@@ -488,8 +509,12 @@ interface TimelineStageStripProps {
   onHeight: (height: number) => void;
 }
 
-/** The sticky strip over the carousel: the centered stage's name, and the dots that jump to the others. */
+/**
+ * The sticky strip over the carousel: the centered stage's name, and the dots that jump to the others.
+ * Where several columns show at once it names each one, and the dots go when every stage is on screen.
+ */
 export function TimelineStageStrip({
+  columns: { wide, gutterW, columnWidth, visible, scrollX },
   visibleStages,
   timedSets,
   timeBounds,
@@ -509,8 +534,9 @@ export function TimelineStageStrip({
 
   const jumpToStage = (index: number) => {
     // viewOffset takes the carousel's side padding back out, so the jump lands on a snap point.
-    carouselRef.current?.scrollToIndex({ index, viewOffset: t.spacing[3], animated: !reduceMotion });
-    setActivePage(index);
+    carouselRef.current?.scrollToIndex({ index, viewOffset: wide ? 0 : t.spacing[3], animated: !reduceMotion });
+    // The carousel stops with the last stage at the right edge.
+    setActivePage(Math.min(index, visibleStages.length - visible));
   };
 
   // Stage ids with a set on stage RIGHT NOW (for the live dot in the indicator).
@@ -541,17 +567,19 @@ export function TimelineStageStrip({
 
   return (
     <View
-      style={[styles.strip, { borderBottomColor: stageColor }]}
+      style={[styles.strip, wide ? styles.stripWide : { borderBottomColor: stageColor }]}
       onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
     >
-      <View style={styles.stripStage}>
-        <StageName stage={stage} stageColor={stageColor} />
-      </View>
+      {wide ? null : (
+        <View style={styles.stripStage}>
+          <StageName stage={stage} stageColor={stageColor} />
+        </View>
+      )}
       {/* Stage position indicator. With ≤8 stages each gets a tappable dot
           (filled aqua = current page, coral = a set is live on that stage,
           tap to jump); beyond that a compact "i / N" label avoids a dot row
           that would itself need to scroll. */}
-      {visibleStages.length > 1 ? (
+      {visibleStages.length > visible ? (
         visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[3] * 2 ? (
           <>
             {/* Unseen copies of every name, measured up front: a swipe to a stage not measured yet would blink the heading. */}
@@ -580,7 +608,7 @@ export function TimelineStageStrip({
             ) : null}
             <View style={styles.dotsRow} accessibilityRole="tablist">
               {visibleStages.map((st, i) => {
-                const active = i === activePage;
+                const active = i >= activePage && i < activePage + visible;
                 const live = liveStageIds.has(st.id);
                 return (
                   <AppPressable
@@ -610,6 +638,22 @@ export function TimelineStageStrip({
             </Text>
           </View>
         )
+      ) : null}
+      {wide ? (
+        <View style={[styles.stageNames, { paddingLeft: gutterW }]}>
+          <View style={styles.stageNamesClip}>
+            <Animated.View style={[styles.stageNamesRow, { transform: [{ translateX: Animated.multiply(scrollX, -1) }] }]}>
+              {visibleStages.map((st) => {
+                const color = safeStageColor(getStageColor(st.id), t.colors.text.muted);
+                return (
+                  <View key={st.id} style={[styles.stageHeader, { width: columnWidth, borderBottomColor: color }]}>
+                    <StageName stage={st} stageColor={color} live={visibleStages.length <= visible && liveStageIds.has(st.id)} />
+                  </View>
+                );
+              })}
+            </Animated.View>
+          </View>
+        </View>
       ) : null}
     </View>
   );
@@ -644,6 +688,7 @@ export function TimelineNowButton({ onPress, bottomInset }: { onPress: () => voi
  * floats over it; useTimelineScroll ties the three to the page.
  */
 export default function TimelineView({
+  columns: { wide, gutterW, columnWidth, visible, scrollX },
   visibleStages,
   timedSets,
   timeBounds,
@@ -662,7 +707,6 @@ export default function TimelineView({
 }: TimelineViewProps) {
   const t = useTokens();
   const styles = useStyles();
-  const { width } = useWindowDimensions();
   const festivalTimeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
   const readOnly = useFestivalReadOnly();
   const { count, marks, picked } = useDayClashes();
@@ -698,13 +742,6 @@ export default function TimelineView({
     return { eta, name: artistDisplayName(nextPick.set, b2bSeparator) };
   }, [nextPick, nowMs, b2bSeparator]);
 
-  // Single column per page on phones, with a touch of peek so swipe is discoverable.
-  // A tablet shows two or three stage columns, like the Full grid screen does.
-  const columnWidth = useMemo(() => {
-    if (width < MULTI_COLUMN_W) return Math.min(width - 24, 360);
-    const perPage = width >= 900 ? 3 : 2;
-    return Math.floor((width - 2 * t.spacing[3] - 8 * (perPage - 1)) / perPage);
-  }, [width, t.spacing]);
   const pageStride = columnWidth + 8;
 
   // A carousel that mounts (a new day, or a search that found sets again) starts at its first stage.
@@ -721,6 +758,27 @@ export default function TimelineView({
     },
     [pageStride, setActivePage],
   );
+  const onCarouselScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+        useNativeDriver: true,
+        listener: handleCarouselScroll,
+      }),
+    [scrollX, handleCarouselScroll],
+  );
+  // A new day, width or stage filter can move the carousel without a scroll event, so set it and the names together.
+  const lastPage = Math.max(0, visibleStages.length - visible);
+  const pageRef = useRef(0);
+  useEffect(() => {
+    pageRef.current = activePage;
+  }, [activePage]);
+  useLayoutEffect(() => {
+    if (!wide) return;
+    const page = Math.min(pageRef.current, lastPage);
+    setActivePage(page);
+    scrollX.setValue(page * pageStride);
+    carouselRef.current?.scrollToOffset({ offset: page * pageStride, animated: false });
+  }, [wide, lastPage, pageStride, scrollX, carouselRef, setActivePage]);
   // A stage filter can shrink the carousel below the active page; the FlatList
   // clamps its offset without a guaranteed onScroll, so clamp the page here.
   useEffect(() => {
@@ -730,10 +788,10 @@ export default function TimelineView({
   const getItemLayout = useCallback(
     (_: ArrayLike<Stage> | null | undefined, index: number) => ({
       length: columnWidth,
-      offset: t.spacing[3] + index * pageStride,
+      offset: (wide ? 0 : t.spacing[3]) + index * pageStride,
       index,
     }),
-    [columnWidth, pageStride, t.spacing],
+    [wide, columnWidth, pageStride, t.spacing],
   );
 
   const setsByStage = useMemo(() => {
@@ -762,6 +820,7 @@ export default function TimelineView({
         getMyPick={getMyPick}
         onSetPress={onSetPress}
         columnWidth={columnWidth}
+        gutterW={wide ? 0 : gutterW}
       />
     ),
     [
@@ -777,6 +836,8 @@ export default function TimelineView({
       getMyPick,
       onSetPress,
       columnWidth,
+      wide,
+      gutterW,
       t.colors.text.muted,
     ],
   );
@@ -784,6 +845,7 @@ export default function TimelineView({
   const keyExtractor = useCallback((s: Stage) => s.id, []);
 
   if (!timeBounds) return null;
+  const totalHeight = timeBounds.totalSlots * ROW_HEIGHT;
 
   return (
     <>
@@ -814,34 +876,47 @@ export default function TimelineView({
             <View style={styles.hintRow}>
               <Ionicons name="swap-horizontal" size={t.iconSize.xs} color={t.colors.text.muted} />
               <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {visibleStages.length > 1 ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
+                {visibleStages.length > visible ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
               </Text>
             </View>
           ) : null}
         </>
       )}
 
-      <FlatList
-        ref={carouselRef}
-        data={visibleStages}
-        renderItem={renderStage}
-        keyExtractor={keyExtractor}
-        // One column fills the screen: mount it plus one neighbour each side
-        // instead of every stage column at once.
-        initialNumToRender={2}
-        maxToRenderPerBatch={2}
-        windowSize={3}
-        getItemLayout={getItemLayout}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        snapToInterval={pageStride}
-        decelerationRate="fast"
-        onScroll={handleCarouselScroll}
-        scrollEventThrottle={32}
-        // No height and no flex: the page scrolls, so the carousel is as tall as its columns.
-        contentContainerStyle={styles.carousel}
+      <View
+        style={[styles.carouselRow, wide && styles.carouselRowWide]}
         onLayout={(e) => onRowsHeight(e.nativeEvent.layout.y)}
-      />
+      >
+        {wide ? (
+          <View style={[styles.sharedGutter, { width: gutterW, height: totalHeight }]}>
+            <HourLines timeBounds={timeBounds} gutterW={gutterW} />
+            {nowIndicator !== null ? (
+              <View style={[styles.nowDot, { left: gutterW - NOW_DOT_W, top: (nowIndicator / 100) * totalHeight - 4 }]} />
+            ) : null}
+          </View>
+        ) : null}
+        <Animated.FlatList
+          ref={carouselRef}
+          data={visibleStages}
+          renderItem={renderStage}
+          keyExtractor={keyExtractor}
+          // Mount the columns on screen plus a neighbour instead of every
+          // stage column at once.
+          initialNumToRender={visible + 1}
+          maxToRenderPerBatch={2}
+          windowSize={3}
+          getItemLayout={getItemLayout}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={pageStride}
+          decelerationRate="fast"
+          onScroll={onCarouselScroll}
+          scrollEventThrottle={wide ? 16 : 32}
+          // No height: the page scrolls, so the carousel is as tall as its columns.
+          style={styles.carouselFill}
+          contentContainerStyle={[styles.carousel, wide && styles.carouselWide]}
+        />
+      </View>
     </>
   );
 }
@@ -890,6 +965,22 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[3],
     borderBottomWidth: 3,
     backgroundColor: t.colors.bg.sticky,
+  },
+  // Each stage name carries its own coloured line.
+  stripWide: {
+    minHeight: 0,
+    borderBottomWidth: 0,
+  },
+  // The full width puts the names on their own line, under the dots.
+  stageNames: {
+    width: '100%',
+  },
+  stageNamesClip: {
+    overflow: 'hidden',
+  },
+  stageNamesRow: {
+    flexDirection: 'row',
+    gap: t.spacing[2],
   },
   stripStage: {
     flexDirection: 'row',
@@ -941,9 +1032,25 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.text.muted,
   },
+  carouselRow: {
+    flexDirection: 'row',
+  },
+  carouselRowWide: {
+    paddingHorizontal: t.spacing[3],
+  },
+  // The 1px matches the columns' top border, so the hours line up.
+  sharedGutter: {
+    marginTop: 1,
+  },
+  carouselFill: {
+    flex: 1,
+  },
   carousel: {
     paddingHorizontal: t.spacing[3],
     gap: t.spacing[2],
+  },
+  carouselWide: {
+    paddingHorizontal: 0,
   },
   stageColumn: {
     borderWidth: 1,
@@ -958,7 +1065,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     gap: t.spacing[2],
     minHeight: STAGE_HEADER_H,
-    paddingHorizontal: t.spacing[3],
+    paddingHorizontal: t.spacing[2],
     borderBottomWidth: 3,
     backgroundColor: t.colors.bg.sticky,
   },
@@ -1077,10 +1184,12 @@ const useStyles = makeStyles((t) => ({
     position: 'absolute',
     left: -5,
     top: -4,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: NOW_DOT_W,
+    height: NOW_DOT_W,
+    borderRadius: NOW_DOT_W / 2,
     borderWidth: 2,
+    backgroundColor: t.colors.live.fill,
+    borderColor: t.colors.bg.primary,
   },
   fab: {
     position: 'absolute',
