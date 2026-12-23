@@ -43,12 +43,6 @@
       "reason": "Initials size follows the avatar size (a third of it), so it cannot sit on the type ramp."
     },
     {
-      "file": "components/FestivalList.tsx",
-      "rule": "hex",
-      "max": 3,
-      "reason": "Comments only: they quote token values and contrast ratios."
-    },
-    {
       "file": "components/FirstRunIntro.tsx",
       "rule": "hex",
       "max": 2,
