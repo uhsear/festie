@@ -22,9 +22,6 @@ interface CrewPosterContent {
  */
 const SEEN_TOGETHER_ROWS = 3;
 
-/** Poster line for a crew with no set that two members both rated 4 or higher. */
-export const CREW_POSTER_NO_SEEN = 'No sets two of you both rated 4 or higher yet.';
-
 /** The top-rated count, worded once for the poster rows, the spotlight and the on-screen list. */
 export const lovedByLabel = (count: number): string =>
   count === 1 ? 'One of you rated it highly' : `${count} of you rated it highly`;

@@ -5,7 +5,7 @@ import type {
   CrewWrapData,
 } from '@festie/shared/types';
 import { POSTER } from '@festie/shared/tokens';
-import { CREW_POSTER_NO_SEEN, LOVED_SECTION_LABEL, bothLovedLabel, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
+import { LOVED_SECTION_LABEL, bothLovedLabel, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
 import PosterDominant from '../wrap/PosterDominant';
 import PosterFrame from '../wrap/PosterFrame';
 
@@ -52,12 +52,12 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
         )}
         {spotlight && <Superlative label={spotlight.label} value={spotlight.value} sub={spotlight.sub} />}
 
-        <div>
-          <div style={{ fontSize: font.statLabel, letterSpacing: 4, textTransform: 'uppercase', color: colors.secondary, marginBottom: 16 }}>
-            {LOVED_SECTION_LABEL}
-          </div>
-          {seenTogether.length > 0 ? (
-            seenTogether.map((s) => (
+        {seenTogether.length > 0 && (
+          <div>
+            <div style={{ fontSize: font.statLabel, letterSpacing: 4, textTransform: 'uppercase', color: colors.secondary, marginBottom: 16 }}>
+              {LOVED_SECTION_LABEL}
+            </div>
+            {seenTogether.map((s) => (
               <div
                 key={s.setId}
                 style={{
@@ -85,13 +85,9 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
                   {lovedByLabel(s.count)}
                 </div>
               </div>
-            ))
-          ) : (
-            <div style={{ fontSize: font.secondary, color: colors.secondary }}>
-              {CREW_POSTER_NO_SEEN}
-            </div>
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {stats.length > 0 && <div style={{ marginTop: 24, display: 'grid', gap: 18 }}>

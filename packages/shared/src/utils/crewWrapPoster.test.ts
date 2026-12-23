@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  CREW_POSTER_NO_SEEN,
   bothLovedLabel,
   crewPosterContent,
   crewWrapCaption,
@@ -77,9 +76,5 @@ describe('crewPosterContent', () => {
     expect(othersWithoutTopSetsLabel(0)).toBeNull();
     expect(othersWithoutTopSetsLabel(1)).toBe('1 other has no set rated 4 or higher');
     expect(othersWithoutTopSetsLabel(9)).toBe('9 others have no set rated 4 or higher');
-  });
-
-  it('words the empty seen-together line without an em dash', () => {
-    expect(CREW_POSTER_NO_SEEN).not.toContain('\u2014');
   });
 });

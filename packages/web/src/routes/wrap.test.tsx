@@ -65,7 +65,9 @@ vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('../components/wrap/WrapCarousel', () => ({ default: () => <div>carousel</div> }));
-vi.mock('../components/wrap/WrapHero', () => ({ default: () => null }));
+vi.mock('../components/wrap/WrapHero', () => ({
+  default: ({ value, label }: { value: number; label: string }) => <p data-testid="wrap-hero">{`${value} ${label}`}</p>,
+}));
 vi.mock('../hooks/useRovingTabs', () => ({ useRovingTabs: () => undefined }));
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
 
@@ -306,6 +308,7 @@ describe('WrapPage', () => {
       await openWith({ totalSplit: 120 });
       expect(screen.getByText('Past Fest \u00b7 3 members \u00b7 $120.00 split')).toBeTruthy();
       expect(screen.queryByText('sets loved together')).toBeNull();
+      expect(screen.queryByTestId('wrap-hero')).toBeNull();
       expect(screen.queryByRole('switch')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Share Crew Wrap' })).toBeNull();
       expect(screen.getByText('You can share a Crew Wrap once two of you rate the same set 4 or higher.')).toBeTruthy();
@@ -322,6 +325,7 @@ describe('WrapPage', () => {
     it('offers no money switch when the crew spent nothing', async () => {
       await openWith({ setsSeenTogether: seen });
       expect(screen.getByRole('button', { name: 'Share Crew Wrap' })).toBeTruthy();
+      expect(screen.getByTestId('wrap-hero').textContent).toBe('1 set loved together');
       expect(screen.queryByRole('switch')).toBeNull();
     });
 
