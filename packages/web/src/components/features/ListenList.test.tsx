@@ -23,9 +23,22 @@ const mk = (id: string, artist: string, startTime: string, spotify?: string): Fe
 const sets = [mk('b', 'Bravo', '22:00'), mk('a', 'Alpha', '20:00', 'https://open.spotify.com/artist/abc123')];
 
 describe('ListenList', () => {
-  it('lists picks by day with a Spotify link only where one exists', () => {
+  const open = () => fireEvent.click(screen.getByText('Listen before you go'));
+
+  it('builds no rows until the section is opened, then keeps them', async () => {
     render(<ListenList sets={sets} days={days} festivalName="Fest" />);
-    expect(screen.getByText('Saturday, Nov 7')).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { hidden: true })).not.toBeInTheDocument();
+    open();
+    expect(await screen.findAllByRole('listitem')).toHaveLength(2);
+    open();
+    await vi.waitFor(() => expect(screen.getByRole('group')).not.toHaveAttribute('open'));
+    expect(screen.getAllByRole('listitem', { hidden: true })).toHaveLength(2);
+  });
+
+  it('lists picks by day with a Spotify link only where one exists', async () => {
+    render(<ListenList sets={sets} days={days} festivalName="Fest" />);
+    open();
+    expect(await screen.findByText('Saturday, Nov 7')).toBeInTheDocument();
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual(['AlphaSpotify ↗', 'Bravo']);
     expect(screen.getByRole('link', { name: 'Open Alpha in Spotify' })).toHaveAttribute(
@@ -38,7 +51,8 @@ describe('ListenList', () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<ListenList sets={sets} days={days} festivalName="Fest" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Copy as text' }));
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy as text' }));
     await vi.waitFor(() => expect(mockToast).toHaveBeenCalledWith('List copied', 'success'));
     expect(writeText).toHaveBeenCalledWith(
       'Listen before you go: Fest\n\nSaturday, Nov 7\n- Alpha: https://open.spotify.com/artist/abc123\n- Bravo',

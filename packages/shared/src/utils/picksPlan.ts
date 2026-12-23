@@ -2,7 +2,7 @@ import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain'
 import { PRIORITY_OPTIONS } from '../constants/config';
 import { artistDisplayName } from './format';
 import { getSetTimeBounds, isSetScheduled } from './setStatus';
-import { setMatchesSearch, setSearchMatcher } from './setSearch';
+import { setSearchMatcher } from './setSearch';
 import type { PlanListItem } from './myDay';
 import { compareNames } from './collate';
 
@@ -95,10 +95,10 @@ export function comparePicksByTime(
 function isPickVisible(
   set: FestivalSet,
   priority: Priority | undefined,
-  { stages, filter, search, clashIds }: { stages: Stage[]; filter: PicksFilter; search: string; clashIds: ReadonlySet<string> },
+  { matches, filter, clashIds }: { matches: (set: FestivalSet) => boolean; filter: PicksFilter; clashIds: ReadonlySet<string> },
 ): boolean {
   if (!priority) return false;
-  if (!setMatchesSearch(set, search, stages)) return false;
+  if (!matches(set)) return false;
   if (filter === 'clashes') return clashIds.has(set.id);
   return filter === 'all' || priority === filter;
 }
@@ -112,11 +112,12 @@ export function filterPickMap(input: {
   search: string;
   clashIds: ReadonlySet<string>;
 }): Record<string, Priority> {
-  const { sets, picks, ...rest } = input;
+  const { sets, picks, stages, filter, search, clashIds } = input;
+  const matches = setSearchMatcher(search, stages);
   const kept: Record<string, Priority> = {};
   for (const set of sets) {
     const priority = picks?.[set.id];
-    if (priority && isPickVisible(set, priority, rest)) kept[set.id] = priority;
+    if (priority && isPickVisible(set, priority, { matches, filter, clashIds })) kept[set.id] = priority;
   }
   return kept;
 }
@@ -149,7 +150,8 @@ export function buildPicksRows(input: {
 }): PicksRow[] {
   const { sets, picks, days, stages, groupMode, filter, search, collapsed, clashIds, compare } = input;
 
-  const eligible = sets.filter((s) => isPickVisible(s, picks?.[s.id], { stages, filter, search, clashIds }));
+  const matches = setSearchMatcher(search, stages);
+  const eligible = sets.filter((s) => isPickVisible(s, picks?.[s.id], { matches, filter, clashIds }));
 
   const out: PicksRow[] = [];
   const prioOf = (s: FestivalSet) => picks![s.id]!;
