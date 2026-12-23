@@ -965,3 +965,22 @@ describe('email: copy, accessibility and reply path', () => {
     assert.equal(unnamed.subject, 'Your Wrap is ready');
   });
 });
+
+describe('email: space above the button', () => {
+  it('uses one paragraph margin and the same space above the button in every mail group', async () => {
+    const { _client, sent } = captureClient();
+    const config = createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 'test-secret', EMAIL_POSTAL_ADDRESS: 'PO Box 1, Orlando, FL 32801' });
+    const base = { config, log: createMockLog(), _client };
+    await sendPasswordResetEmail({ ...base, to: 'gap-reset@example.com', username: 'u', resetUrl: 'https://festie.test/r' });
+    await sendPublishDecisionEmail({ ...base, to: 'gap-publish@example.com', organizationName: 'Org', festivalName: 'Fest', decision: 'approved' });
+    await sendSetTimesOutEmail({ ...base, to: 'gap-times@example.com', userId: 'u1', username: 'u', festivalName: 'EDC', festivalId: 'f1', note: 'Gates open at noon.' });
+    assert.equal(sent().length, 3);
+    for (const { html } of sent()) {
+      const [body, afterButton] = html.split('<td style="padding-top:8px">');
+      assert.ok(afterButton?.includes(`bgcolor="${emailColors.accent}"`), 'the button sits inside the spacing cell');
+      const styles = [...body!.split('class="fb"')[1]!.matchAll(/<p style="([^"]*)"/g)].map((m) => m[1]);
+      assert.ok(styles.length >= 2);
+      assert.deepEqual([...new Set(styles)], [`color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px`]);
+    }
+  });
+});
