@@ -155,17 +155,6 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
         }
         if (deps.invalidateFestivalListCache) deps.invalidateFestivalListCache();
         deps.invalidateFestivalCache?.();
-        // Outside the delete loop: a client refetches on the event, so the caches must be cold, and a socket
-        // failure must not report a deleted festival as failed.
-        for (const { festivalId, status } of results) {
-          if (status !== 'archived') continue;
-          try {
-            await removeFestivalSockets(festivalId, io);
-          } catch (error: any) {
-            log.warn('bulk delete: festival socket removal failed', { festivalId, error: error?.message });
-          }
-          emitter.festivalDeleted({ id: festivalId });
-        }
         for (const r of results) {
           await writeAdminAudit(req, res, {
             action: AUDIT_ACTIONS.FESTIVAL_ARCHIVED,
@@ -175,6 +164,20 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
             status: r.status === 'archived' ? 'success' : 'failure',
           });
         }
+        // After the cache invalidations, because a client refetches on the event. After the audit rows and
+        // together, not in turn, because in a Redis outage every socket removal waits for its timeout.
+        await Promise.all(
+          results
+            .filter((r) => r.status === 'archived')
+            .map(async ({ festivalId }) => {
+              try {
+                await removeFestivalSockets(festivalId, io);
+              } catch (error: any) {
+                log.warn('bulk delete: festival socket removal failed', { festivalId, error: error?.message });
+              }
+              emitter.festivalDeleted({ id: festivalId });
+            }),
+        );
         return sendSuccess(res, { results });
       } catch (error: any) {
         log.error('bulk archive failed', { error: error.message });

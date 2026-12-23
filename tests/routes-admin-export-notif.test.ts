@@ -1463,8 +1463,10 @@ describe('routes/admin-bulk.js', () => {
     });
     deps.invalidateFestivalListCache = () => order.push('list cache');
     deps.invalidateFestivalCache = () => order.push('cache');
+    deps.stores.auditLog.insert = mock.fn(async (row: any) => order.push(`audit ${row.targetId}`));
     deps.removeFestivalSockets = mock.fn(async (id: any) => {
       order.push(`sockets ${id}`);
+      await new Promise((resolve) => setImmediate(resolve));
       if (id === 'f1') throw new Error('redis down');
     });
     deps.emitter.festivalDeleted = mock.fn(({ id }: any) => order.push(`deleted ${id}`));
@@ -1479,7 +1481,11 @@ describe('routes/admin-bulk.js', () => {
       res.body.data.results.map((r: any) => [r.festivalId, r.status]),
       [['f1', 'archived'], ['f2', 'error'], ['f3', 'archived']],
     );
-    assert.deepEqual(order, ['list cache', 'cache', 'sockets f1', 'deleted f1', 'sockets f3', 'deleted f3']);
+    // Both sweeps start before either ends: in a Redis outage each one waits for its timeout.
+    assert.deepEqual(order.slice(0, 7), [
+      'list cache', 'cache', 'audit f1', 'audit f2', 'audit f3', 'sockets f1', 'sockets f3',
+    ]);
+    assert.deepEqual(order.slice(7).sort(), ['deleted f1', 'deleted f3']);
   });
 
   test('POST /bulk/archive-festivals leaves crew rooms alone because the crews are kept for restore', async () => {
