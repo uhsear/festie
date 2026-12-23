@@ -3,7 +3,15 @@ import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks, selectMyIn
 import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { stagger, staggerDelay } from '@festie/shared/tokens';
-import { usePicks, useFestival, useCanPick, useFestivalReady } from '@festie/shared/hooks';
+import {
+  usePicks,
+  useFestival,
+  useCanPick,
+  useFestivalReady,
+  useCurrentFestivalCrew,
+  useFestivalReadOnly,
+  useWrapUpBalance,
+} from '@festie/shared/hooks';
 import {
   getHomeActions,
   festivalLoadState,
@@ -214,6 +222,10 @@ function CardsViewInner() {
   // festival's date range vs now (shared `festivalPhase`). Drives the
   // phase-aware home action band; null when the festival has no usable dates.
   const phase = useMemo(() => festivalPhase(currentFestival, days), [currentFestival, days]);
+  // An archived festival is read-only: its Money tab has nothing to settle with.
+  const readOnly = useFestivalReadOnly();
+  const crew = useCurrentFestivalCrew();
+  const { balance: myBalance } = useWrapUpBalance(readOnly ? undefined : crew?.id, phase === 'post', user?.id);
 
   // AppShell already runs usePushNotifications; read the permission directly instead of a second instance.
   const notificationsAllowed = typeof Notification !== 'undefined' && Notification.permission === 'granted';
@@ -235,6 +247,7 @@ function CardsViewInner() {
     signedIn: !!user,
     pickCount: pickOrMarkCount(myPicks, myMarks),
     hasCrew,
+    myBalance,
   });
 
   const shortcutsShown = !ready.visible && actions.length > 0 && !!phase && dismissedPhase !== phase;

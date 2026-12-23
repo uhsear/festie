@@ -1,5 +1,6 @@
 import type { FestivalPhase } from './festivalTime';
 import { COPY } from '../constants/copy';
+import { balanceCents } from './crewBadge';
 
 export type HomeActionKey = 'first-pick' | 'crew' | 'find' | 'wrap' | 'settle';
 export interface HomeAction {
@@ -17,8 +18,10 @@ export function getHomeActions(input: {
   signedIn: boolean;
   pickCount: number;
   hasCrew: boolean;
+  /** My balance in this festival's crew; null while it is not known, or when nothing can be settled. */
+  myBalance: number | null;
 }): HomeAction[] {
-  const { phase, signedIn, pickCount, hasCrew } = input;
+  const { phase, signedIn, pickCount, hasCrew, myBalance } = input;
   if (!signedIn || !phase) return [];
   const actions: HomeAction[] = [];
   if (phase === 'pre') {
@@ -37,7 +40,7 @@ export function getHomeActions(input: {
     );
   } else {
     actions.push({ key: 'wrap', kind: 'link', label: COPY.wrap.open, a11y: COPY.wrap.open });
-    if (hasCrew) {
+    if (balanceCents(myBalance) !== 0) {
       actions.push({ key: 'settle', kind: 'link', label: 'Settle up with your crew', a11y: 'Settle up with your crew' });
     }
   }
