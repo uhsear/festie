@@ -28,6 +28,15 @@ describe('R4 map and find-friend', () => {
     expect(map).toContain('onClose={closePlace}');
   });
 
+  it('returns focus through a native view, because findNodeHandle throws on a WebView ref', () => {
+    // A WebView ref is a plain object of methods. React Native has no node for it, and the throw closed the app.
+    const webViewRefs = [...map.matchAll(/const (\w+) = useRef<WebView\b/g)].map((m) => m[1]);
+    expect(webViewRefs).toContain('webRef');
+    for (const ref of webViewRefs) expect(map).not.toContain(`findNodeHandle(${ref}.current`);
+    expect(map).toContain('const node = findNodeHandle(screenRef.current);');
+    expect(map).toContain('<View ref={screenRef} collapsable={false} style={styles.screen}>');
+  });
+
   it('gives loading and failure states a role, and the armed toggle an aqua fill', () => {
     expect(map).toContain('accessibilityRole="progressbar"');
     expect(map).toContain("accessibilityRole={loadFailed ? 'alert' : undefined}");
