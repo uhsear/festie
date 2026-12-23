@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useActiveCrew, useFestivalCrew, useMapCrew, resetCrewRevalidation } from '../useActiveCrew';
+import { api } from '../../services/api';
 import { useCrewStore } from '../../stores/crewStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
@@ -182,6 +183,26 @@ describe('useActiveCrew', () => {
     renderHook(() => useActiveCrew());
     await Promise.resolve();
     expect(selectCrew).not.toHaveBeenCalled();
+  });
+
+  it('opens the crew the user picks while the crew on screen is still refetching', async () => {
+    const pending = new Map<string, (crew: Crew) => void>();
+    vi.mocked(api.get).mockImplementation(((url: string) =>
+      url.endsWith('/days') ? Promise.resolve({ days: [] }) : new Promise((resolve) => pending.set(url, resolve))) as never);
+    useCrewStore.setState({
+      crews: [crew('c1', 'f1'), crew('c2', 'f1')],
+      activeCrew: crew('c1', 'f1'),
+      _cachedAt: null,
+      selectCrew: useCrewStore.getInitialState().selectCrew,
+    });
+    renderHook(() => useActiveCrew());
+    expect([...pending.keys()]).toEqual(['/crews/c1']);
+    act(() => void useCrewStore.getState().selectCrew('c2'));
+    await act(async () => pending.get('/crews/c1')!(crew('c1', 'f1')));
+    await act(async () => pending.get('/crews/c2')!(crew('c2', 'f1')));
+    expect(useCrewStore.getState().activeCrew?.id).toBe('c2');
+    const selects = vi.mocked(api.get).mock.calls.map(([url]) => url).filter((url) => !url.endsWith('/days'));
+    expect(selects).toEqual(['/crews/c1', '/crews/c2']);
   });
 
   it('selects crews[0] once a load running at mount finishes with no crew open', async () => {
