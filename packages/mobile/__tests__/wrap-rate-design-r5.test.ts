@@ -48,7 +48,7 @@ describe('wrap and rate design sweep round 5 source guards', () => {
     expect(crewPoster).not.toContain('CREW_POSTER_NO_SEEN');
   });
 
-  it('crew poster says pick, and the card poster keeps both the rating glyph and the badge', () => {
+  it('crew poster says loved, not pick, and the card poster keeps both the rating glyph and the badge', () => {
     expect(crewPoster).toContain('bothLovedLabel(topOverlap.shared)');
     expect(read('../shared/src/utils/crewWrapPoster.ts')).toContain('you both loved');
     expect(crewPoster).not.toContain('shared pick');
