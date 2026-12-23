@@ -41,6 +41,7 @@ import BootOverlay from '../components/BootOverlay';
 import FirstRunIntro from '../components/FirstRunIntro';
 import { shouldSkipIntro } from '../lib/pendingInvite';
 import ErrorBoundary from '../components/ErrorBoundary';
+import HeaderHome from '../components/HeaderHome';
 import HeaderTitle from '../components/HeaderTitle';
 import { snoozeReminder, useLocalReminders } from '../hooks/useLocalReminders';
 import { useOngoingNotification } from '../hooks/useOngoingNotification';
@@ -624,8 +625,10 @@ function AuthGate() {
             theme (light content on stage, dark content on daylight).
           */}
           <Stack
-            screenOptions={{
+            screenOptions={({ navigation }) => ({
               headerShown: false,
+              // A link can open a screen first. iOS then has no back button and no swipe, so the screen was a dead end.
+              ...(!navigation.canGoBack() && { headerLeft: () => <HeaderHome /> }),
               // The '(tabs)' group has no title, so iOS showed the route name as the back label.
               headerBackButtonDisplayMode: 'minimal',
               // ELEVATED-HEADER RULE (design decision, 2026-07-15): pushed-route
@@ -659,7 +662,7 @@ function AuthGate() {
               // platform-expected way to dismiss a screen on iOS; no-op on
               // Android (which uses the system back button / predictive back).
               gestureEnabled: true,
-            }}
+            })}
           >
             {/*
               H9 — Tighten the iOS swipe-back recognition zone for the tabs
