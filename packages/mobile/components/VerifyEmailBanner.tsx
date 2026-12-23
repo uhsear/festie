@@ -69,7 +69,7 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
           color={error ? t.colors.text.danger : t.colors.accent.amber}
         />
         <Text
-          style={[s.text, idle && s.textIdle, error ? { color: t.colors.text.danger } : null]}
+          style={[idle ? s.textIdle : s.text, error ? { color: t.colors.text.danger } : null]}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityLiveRegion="polite"
           accessibilityLabel={idle ? ACCOUNT_COPY.verifyBannerBody(user.email) : undefined}
@@ -138,7 +138,11 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.secondary,
   },
-  textIdle: typeStyle('label'),
+  textIdle: {
+    flex: 1,
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
+  },
   action: {
     minWidth: 44,
     minHeight: 44,
