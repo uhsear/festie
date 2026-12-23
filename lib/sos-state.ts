@@ -11,6 +11,9 @@
  * throttle is cluster-wide. Best-effort: when Redis is unavailable the in-handler
  * SOS_RAISE_LIMIT + coarse rateLimit() middleware remain the bound and clear is
  * allowed (fail-open) so a safety action is never silently blocked.
+ *
+ * A raise or clear that Redis did not take waits in process memory: every read
+ * applies it, and it is retried until Redis stores it or the SOS would expire.
  */
 
 const SOS_ACTIVE_TTL_MS = 60 * 60 * 1000; // an SOS auto-expires after 1h if never cleared
@@ -20,6 +23,81 @@ const SOS_ACTIVE_TTL_MS = 60 * 60 * 1000; // an SOS auto-expires after 1h if nev
 // New key name (not `sos:active:`) avoids WRONGTYPE against the old string key during rollout.
 const sosRaisersKey = (crewId: any) => `sos:raisers:${crewId}`;
 
+const SOS_RETRY_MS = 5_000;
+
+/** The latest raise (`entry`) or clear (`entry: null`) of one raiser that Redis has not confirmed. */
+interface SosWrite {
+  crewId: string;
+  raiserId: string;
+  entry: any;
+  at: number;
+}
+
+// shortcut: a process restart loses the waiting writes; move them to Postgres if that ever matters.
+const unsavedByClient = new WeakMap<object, Map<string, SosWrite>>();
+const writeKey = (crewId: string, raiserId: string) => `${crewId}:${raiserId}`;
+
+function unsavedWrites(redis: any): Map<string, SosWrite> {
+  let unsaved = unsavedByClient.get(redis);
+  if (!unsaved) unsavedByClient.set(redis, (unsaved = new Map()));
+  return unsaved;
+}
+
+/** Send a raise or clear to Redis. Returns the HDEL count (0 for a raise), or `null` when it failed and will be retried. */
+async function saveWrite(redis: any, write: SosWrite): Promise<number | null> {
+  // Recorded before the first await, so a read or an opposite write in the meantime already sees it.
+  unsavedWrites(redis).set(writeKey(write.crewId, write.raiserId), write);
+  return sendWrite(redis, write);
+}
+
+async function sendWrite(redis: any, write: SosWrite): Promise<number | null> {
+  const { crewId, raiserId, entry } = write;
+  const key = sosRaisersKey(crewId);
+  try {
+    let removed = 0;
+    if (entry) {
+      await redis.hset(key, raiserId, JSON.stringify(entry));
+      await redis.pexpire(key, SOS_ACTIVE_TTL_MS);
+    } else {
+      removed = await redis.hdel(key, raiserId);
+    }
+    forgetWrite(redis, write);
+    return removed;
+  } catch {
+    retryLater(redis, write);
+    return null;
+  }
+}
+
+/** Drop a write, unless a newer one for the same raiser replaced it. */
+function forgetWrite(redis: any, write: SosWrite) {
+  if (isLatest(redis, write)) unsavedWrites(redis).delete(writeKey(write.crewId, write.raiserId));
+}
+
+function isLatest(redis: any, write: SosWrite): boolean {
+  return unsavedWrites(redis).get(writeKey(write.crewId, write.raiserId)) === write;
+}
+
+function retryLater(redis: any, write: SosWrite) {
+  setTimeout(() => void retryWrite(redis, write), SOS_RETRY_MS).unref();
+}
+
+async function retryWrite(redis: any, write: SosWrite): Promise<void> {
+  if (Date.now() - write.at > SOS_ACTIVE_TTL_MS) return forgetWrite(redis, write);
+  if (!isLatest(redis, write)) return;
+  try {
+    const raw = await redis.hget(sosRaisersKey(write.crewId), write.raiserId);
+    // Another worker stored a newer SOS since: an old clear must not remove it.
+    if (raw && Date.parse(JSON.parse(raw).raisedAt) > write.at) return forgetWrite(redis, write);
+  } catch {
+    return retryLater(redis, write);
+  }
+  if (!isLatest(redis, write)) return;
+  // The seen list could not be dropped during the outage either; old viewers must not count for a new SOS.
+  void clearSosSeen(redis, write.crewId, write.raiserId);
+  await sendWrite(redis, write);
+}
+
 /**
  * Mark one raiser's SOS active (raise). Stores the `sos:raised` payload (coarse
  * position only) under the raiser's userId and refreshes the key's 1h expiry.
@@ -28,14 +106,8 @@ const sosRaisersKey = (crewId: any) => `sos:raisers:${crewId}`;
  */
 export async function markSosActive(redis: any, crewId: any, entry: any) {
   if (!redis || !crewId || !entry?.userId) return { active: false };
-  try {
-    const key = sosRaisersKey(crewId);
-    await redis.hset(key, entry.userId, JSON.stringify(entry));
-    await redis.pexpire(key, SOS_ACTIVE_TTL_MS);
-    return { active: true };
-  } catch {
-    return { active: false };
-  }
+  const stored = await saveWrite(redis, { crewId, raiserId: entry.userId, entry, at: Date.now() });
+  return { active: stored !== null };
 }
 
 /**
@@ -45,6 +117,12 @@ export async function markSosActive(redis: any, crewId: any, entry: any) {
  */
 export async function updateSosPosition(redis: any, crewId: any, raiserId: any, position: any) {
   if (!redis || !crewId || !raiserId) return { unknown: true };
+  const waiting = unsavedWrites(redis).get(writeKey(crewId, raiserId));
+  if (waiting) {
+    if (!waiting.entry) return { active: false };
+    await saveWrite(redis, { ...waiting, entry: { ...waiting.entry, position } });
+    return { active: true };
+  }
   try {
     const key = sosRaisersKey(crewId);
     const raw = await redis.hget(key, raiserId);
@@ -64,12 +142,11 @@ export async function updateSosPosition(redis: any, crewId: any, raiserId: any, 
  */
 export async function clearSosActive(redis: any, crewId: any, raiserId: any) {
   if (!redis || !crewId || !raiserId) return { unknown: true };
-  try {
-    const removed = await redis.hdel(sosRaisersKey(crewId), raiserId);
-    return { wasActive: removed > 0 };
-  } catch {
-    return { unknown: true };
-  }
+  const waiting = unsavedWrites(redis).get(writeKey(crewId, raiserId));
+  const removed = await saveWrite(redis, { crewId, raiserId, entry: null, at: Date.now() });
+  // A waiting write is newer than Redis, so it decides whether an SOS was active.
+  if (waiting) return { wasActive: waiting.entry !== null };
+  return removed === null ? { unknown: true } : { wasActive: removed > 0 };
 }
 
 /**
@@ -82,6 +159,11 @@ export async function listActiveSos(redis: any, crewId: any, now: number): Promi
   if (!redis || !crewId) return null;
   try {
     const raw = (await redis.hgetall(sosRaisersKey(crewId))) || {};
+    for (const write of unsavedWrites(redis).values()) {
+      if (write.crewId !== crewId) continue;
+      if (write.entry) raw[write.raiserId] = JSON.stringify(write.entry);
+      else delete raw[write.raiserId];
+    }
     const entries: any[] = [];
     for (const value of Object.values(raw)) {
       let entry: any;
@@ -107,6 +189,8 @@ export async function listActiveSos(redis: any, crewId: any, now: number): Promi
  */
 export async function isSosActive(redis: any, crewId: any, raiserId: any): Promise<boolean | null> {
   if (!redis || !crewId || !raiserId) return null;
+  const waiting = unsavedWrites(redis).get(writeKey(crewId, raiserId));
+  if (waiting) return waiting.entry !== null;
   try {
     return (await redis.hexists(sosRaisersKey(crewId), raiserId)) === 1;
   } catch {
