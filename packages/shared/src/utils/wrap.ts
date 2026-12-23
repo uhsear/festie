@@ -3,7 +3,8 @@ import type { WrapCaughtSet, WrapCard, WrapFestival, WrapPlannedSet, WrapRatedSe
 import { ConflictDetected, detectConflicts } from './conflicts';
 import { formatFestivalDateRange, formatTime, pluralize, timeToMinutes } from './format';
 import { festivalStatus, isFestivalOver, resolveFestivalTimeZone } from './festivalTime';
-import { getSetTimeBounds } from './setStatus';
+import { dayShortLabel } from './crewDays';
+import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
 
 const UNKNOWN_ARTIST = 'Unknown artist';
 const MAX_ROWS = 5;
@@ -12,11 +13,13 @@ type Row = NonNullable<WrapCard['rows']>[number];
 
 export const artistOf = (s: { artist: string | null }) => s.artist || UNKNOWN_ARTIST;
 
-/** Wrap ratings: best first, ties by start time, so web and mobile list the same order. */
+const startMin = (s: { startTime: string | null }, unknown = Infinity) => (s.startTime ? festivalStartMinutes(s.startTime) : unknown);
+
+/** Wrap ratings: best first, ties by start in the festival day (no time first), so web and mobile list the same order. */
 export function sortRatingsForWrap(ratings: readonly WrapRatedSet[]): WrapRatedSet[] {
-  return ratings.slice().sort((a, b) => b.rating - a.rating || (a.startTime || '').localeCompare(b.startTime || ''));
+  return ratings.slice().sort((a, b) => b.rating - a.rating || startMin(a, -1) - startMin(b, -1));
 }
-const startMin = (s: { startTime: string | null }) => (s.startTime ? timeToMinutes(s.startTime) : Infinity);
+
 const byDayThenStart = (a: WrapPlannedSet, b: WrapPlannedSet) =>
   (a.dayIndex ?? Infinity) - (b.dayIndex ?? Infinity) || startMin(a) - startMin(b);
 const anyCaughtMark = (planned: WrapPlannedSet[]) => planned.some((s) => s.caught !== null);
@@ -68,11 +71,12 @@ export function summarizePlan(
   mustSees: number;
   stages: number;
   days: number;
+  seenDays: number;
   hours: number;
   clashes: ConflictDetected[];
 } {
-  // Once the user marked any set, hours and stages count only the sets they saw (as the server's stats do).
-  // Added sets (caught, not picked) count as seen.
+  // Once the user marked any set, hours, stages and seenDays count only the sets they saw (as the server's stats do).
+  // Added sets (caught, not picked) count as seen. `days` always counts every pick, for the plan card.
   const seen: Array<WrapPlannedSet | WrapCaughtSet> =
     anyCaughtMark(planned) || extra.length > 0
       ? [...planned.filter((s) => s.caught === true), ...extra.filter((s) => s.caught === true)]
@@ -99,6 +103,7 @@ export function summarizePlan(
     mustSees: planned.filter((s) => s.priority === 'must').length,
     stages: new Set(seen.map((s) => s.stageId).filter(Boolean)).size,
     days: new Set(planned.map((s) => s.dayIndex).filter((d) => d != null)).size,
+    seenDays: distinctCount(seen.map((s) => s.dayIndex)),
     hours: minutes / 60,
     clashes: detectConflicts(asSets, (id) => priorities.get(id)),
   };
@@ -126,12 +131,19 @@ export function wrapByline(festival: WrapFestival, username: string | null, show
 
 const timeOf = (s: { startTime: string | null }) => (s.startTime ? { time: formatTime(s.startTime) } : {});
 
-function ratedRow(s: WrapRatedSet): Row {
-  return { primary: artistOf(s), secondary: s.stageName, rating: s.rating, ...timeOf(s) };
+/** "Sat · Main": the day comes first because the poster cuts this line at the end. A one-day festival needs no day. */
+function placeOf(s: WrapRatedSet | WrapPlannedSet, days: WrapFestival['days']): string | null {
+  const day = days.length > 1 && s.dayIndex !== null ? days[s.dayIndex] : undefined;
+  const dayLabel = day && dayShortLabel({ date: day.date, label: day.label ?? undefined }, s.dayIndex!);
+  return [dayLabel, s.stageName].filter(Boolean).join(' · ') || null;
 }
 
-function plannedRow(s: WrapPlannedSet): Row {
-  return { primary: artistOf(s), secondary: s.stageName, ...timeOf(s) };
+function ratedRow(s: WrapRatedSet, days: WrapFestival['days']): Row {
+  return { primary: artistOf(s), secondary: placeOf(s, days), rating: s.rating, ...timeOf(s) };
+}
+
+function plannedRow(s: WrapPlannedSet, days: WrapFestival['days']): Row {
+  return { primary: artistOf(s), secondary: placeOf(s, days), ...timeOf(s) };
 }
 
 function hardestClash(clashes: ConflictDetected[]): ConflictDetected {
@@ -147,6 +159,7 @@ const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 /** `stageList` supplies the rail colour of each row; a row whose stage is unknown gets none and the poster draws the neutral rail. */
 export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id: string; color?: string | null }> = []): WrapCard[] {
   const { planned, topSets, allRatings, stats, crew } = wrap;
+  const { days } = wrap.festival;
   const colorByStage = new Map(stageList.map((st) => [st.id, st.color]));
   const withStage = (s: { stageId: string | null }, row: Row): Row => {
     const color = s.stageId ? colorByStage.get(s.stageId) : null;
@@ -164,7 +177,7 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
       headline: `${pluralize(plan.planned, 'set', 'sets')} planned`,
       dominant: { value: String(plan.planned), label: plan.planned === 1 ? 'set planned' : 'sets planned' },
       sub: `${pluralize(plan.mustSees, 'must-see', 'must-sees')} · ${pluralize(plan.days, 'day', 'days')} · ${pluralize(distinctCount(planned.map((s) => s.stageId)), 'stage', 'stages')}`,
-      rows: mustSees.slice(0, MAX_ROWS).map((s) => withStage(s, plannedRow(s))),
+      rows: mustSees.slice(0, MAX_ROWS).map((s) => withStage(s, plannedRow(s, days))),
     });
   }
 
@@ -175,7 +188,7 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
       headline: artistOf(topSets[0]!),
       dominant: { value: '#1', label: 'top set' },
       sub: `#1 of ${pluralize(stats.totalRated, 'set', 'sets')} you rated`,
-      rows: topSets.slice(0, MAX_ROWS).map((s) => withStage(s, ratedRow(s))),
+      rows: topSets.slice(0, MAX_ROWS).map((s) => withStage(s, ratedRow(s, days))),
     });
   }
 
@@ -198,7 +211,7 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
       kicker: 'YOUR CREW',
       headline: `${crew.name} agreed on ${pluralize(agreed.length, 'set', 'sets')}`,
       dominant: { value: String(agreed.length), label: agreed.length === 1 ? 'set agreed' : 'sets agreed' },
-      rows: top.map((s) => withStage(s, { ...plannedRow(s), badge: `${s.crewAlso! + 1} of ${crew.memberCount}` })),
+      rows: top.map((s) => withStage(s, { ...plannedRow(s, days), badge: `${s.crewAlso! + 1} of ${crew.memberCount}` })),
     });
   }
 
@@ -222,7 +235,9 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
 
   const everyone = [...planned, ...extra, ...allRatings];
   const hours = plan.planned > 0 || extra.length > 0 ? plan.hours : stats.totalHours;
-  const stages = anyCaughtMark(planned) || extra.length > 0 ? plan.stages : distinctCount(everyone.map((s) => s.stageId));
+  const marked = anyCaughtMark(planned) || extra.length > 0;
+  const stageCount = marked ? plan.stages : distinctCount(everyone.map((s) => s.stageId));
+  const dayCount = marked ? plan.seenDays : distinctCount(everyone.map((s) => s.dayIndex));
   const countValue = plan.planned > 0 ? plan.planned : stats.totalRated;
   const countDominant = {
     value: String(countValue),
@@ -241,10 +256,10 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
     stats: [
       { label: 'Planned', value: String(plan.planned) },
       { label: 'Rated', value: String(stats.totalRated) },
-      { label: 'Stages', value: String(stages) },
-      { label: 'Days', value: String(distinctCount(everyone.map((s) => s.dayIndex))) },
+      { label: 'Stages', value: String(stageCount) },
+      { label: 'Days', value: String(dayCount) },
     ],
-    rows: topSets.length > 0 ? topSets.slice(0, 3).map(ratedRow) : mustSees.slice(0, 3).map(plannedRow),
+    rows: topSets.length > 0 ? topSets.slice(0, 3).map((s) => ratedRow(s, days)) : mustSees.slice(0, 3).map((s) => plannedRow(s, days)),
   });
   return cards;
 }
