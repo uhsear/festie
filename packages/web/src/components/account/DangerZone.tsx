@@ -1,12 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
   useAuthStore,
   ACCOUNT_DELETION_EXPLAINER,
   accountDeletionNotice,
 } from '@festie/shared/stores/authStore';
-import { useCrewStore } from '@festie/shared/stores/crewStore';
-import { crewCopy, ownedCrewsForDeletion } from '@festie/shared/utils/crewManage';
+import { useAccountDeletion } from '@festie/shared/hooks/useAccountDeletion';
+import { crewCopy } from '@festie/shared/utils/crewManage';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { withReauth } from '@festie/shared/services/admin';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -26,10 +26,6 @@ export default function DangerZone() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const deleteAccount = useAuthStore((s) => s.deleteAccount);
-  const userId = useAuthStore((s) => s.user?.id);
-  const crews = useCrewStore((s) => s.crews);
-  const loadCrews = useCrewStore((s) => s.loadCrews);
-  const [newOwners, setNewOwners] = useState<Record<string, string>>({});
   const offlineMode = useUIStore((s) => s.offlineMode);
   const { data: identities, isError: identitiesFailed, refetch: refetchIdentities } = useIdentities();
   const providerOnly = identities?.hasPassword === false;
@@ -45,30 +41,10 @@ export default function DangerZone() {
   const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  // Without the crew list an owner would delete with no choice of who takes over, so deleting waits for it.
-  const [crewsFailed, setCrewsFailed] = useState(false);
-  const [crewsLoading, setCrewsLoading] = useState(false);
+  const { crewsFailed, crewsLoading, crewsBlocked, fetchCrews, handover, soloCount, ownerFor, chooseOwner, crewHandover } =
+    useAccountDeletion(showDeleteConfirm);
   const deleteFormRef = useRef<HTMLFormElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
-
-  const fetchCrews = () => {
-    setCrewsFailed(false);
-    setCrewsLoading(true);
-    loadCrews()
-      .catch(() => setCrewsFailed(true))
-      .finally(() => setCrewsLoading(false));
-  };
-
-  useEffect(() => {
-    if (showDeleteConfirm && crews.length === 0) fetchCrews();
-    // Load once per open; the crew list is the store's, not this form's.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showDeleteConfirm]);
-
-  const { handover, soloCount } = useMemo(
-    () => (userId ? ownedCrewsForDeletion(crews, userId) : { handover: [], soloCount: 0 }),
-    [crews, userId],
-  );
 
   useEffect(() => {
     if (showDeleteConfirm) deleteFormRef.current?.querySelector('input')?.focus();
@@ -88,18 +64,14 @@ export default function DangerZone() {
 
   const handleDelete = async () => {
     if (!providerOnly && !deletePassword) return;
-    if (crewsFailed || crewsLoading || identitiesPending) return;
+    if (crewsBlocked || identitiesPending) return;
 
     setDeleting(true);
     try {
-      const choices = handover.map((h) => ({
-        crewId: h.crew.id,
-        newOwnerId: newOwners[h.crew.id] ?? h.defaultOwnerId,
-      }));
       // A provider-only account sends no password; the server needs a recent provider re-auth instead.
       const outcome = providerOnly
-        ? await withReauth(() => deleteAccount(undefined, choices), ask)
-        : await deleteAccount(deletePassword, choices);
+        ? await withReauth(() => deleteAccount(undefined, crewHandover), ask)
+        : await deleteAccount(deletePassword, crewHandover);
       if (!outcome) return;
       toast(accountDeletionNotice(outcome.deletionDate), 'info', 10000);
       navigate({ to: '/login' });
@@ -157,8 +129,8 @@ export default function DangerZone() {
                     {crewCopy.newOwnerFor(h.crew.name)}
                     <Select
                       className="mt-1 block px-2"
-                      value={newOwners[h.crew.id] ?? h.defaultOwnerId}
-                      onChange={(e) => setNewOwners((prev) => ({ ...prev, [h.crew.id]: e.target.value }))}
+                      value={ownerFor(h)}
+                      onChange={(e) => chooseOwner(h.crew.id, e.target.value)}
                     >
                       {h.candidates.map((m) => (
                         <option key={m.userId} value={m.userId}>
@@ -241,7 +213,7 @@ export default function DangerZone() {
                 type="submit"
                 variant="danger"
                 isLoading={deleting}
-                disabled={offlineMode || crewsFailed || crewsLoading || identitiesPending || (!providerOnly && !deletePassword)}
+                disabled={offlineMode || crewsBlocked || identitiesPending || (!providerOnly && !deletePassword)}
                 aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
                 className="flex-1 min-h-[44px]"
               >
