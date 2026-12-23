@@ -43,9 +43,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const users = createUsersStore(pool, utils);
   const festivals = createFestivalsStore(pool, utils);
 
-  const profilesResult = createProfilesStore(pool, utils);
-  const profiles = profilesResult.profiles;
-  const picks = profilesResult.picks;
+  const { profiles } = createProfilesStore(pool, utils);
 
   const crewsResult = createCrewsStore(pool, utils);
   const crews = crewsResult.crews;
@@ -59,7 +57,6 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const sessions = createSessionsStore(pool, utils);
   const refreshTokens = sessions.refreshTokens;
   const loginFailures = sessions.loginFailures;
-  const metricsRollups = sessions.metricsRollups;
 
   const notificationsResult = createNotificationsStore(pool, utils);
   const deviceTokens = notificationsResult.deviceTokens;
@@ -94,7 +91,6 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
     users,
     festivals,
     profiles,
-    picks,
     sessions,
     deviceTokens,
     notificationPrefs,
@@ -117,7 +113,6 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
     shareLinks,
     refreshTokens,
     loginFailures,
-    metricsRollups,
     emailTokens,
     lineupImports,
     follows,

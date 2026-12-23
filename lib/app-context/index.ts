@@ -133,7 +133,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     users: dbLatencyTracker.wrapStore('users', rawStores.users),
     sessions: dbLatencyTracker.wrapStore('sessions', rawStores.sessions),
     crews: dbLatencyTracker.wrapStore('crews', rawStores.crews),
-    picks: rawStores.picks ? dbLatencyTracker.wrapStore('picks', rawStores.picks) : rawStores.picks,
     refreshTokens: rawStores.refreshTokens
       ? dbLatencyTracker.wrapStore('refreshTokens', rawStores.refreshTokens)
       : rawStores.refreshTokens,

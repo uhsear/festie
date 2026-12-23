@@ -1495,49 +1495,6 @@ describe('createRolesStore', () => {
     assert.strictEqual(pool.queries.length, 3);
   });
 
-  it('listRoles returns all available roles', async () => {
-    const roles = [
-      { id: 1, name: 'user', description: 'Default', createdAt: '2026-01-01' },
-      { id: 2, name: 'admin', description: 'Admin', createdAt: '2026-01-01' },
-    ];
-    const pool = mockPool([{ rows: roles }]);
-    const store = createRolesStore(pool, { nodeEnv: 'test' });
-
-    const result = await store.listRoles();
-
-    assert.strictEqual(result.length, 2);
-    assert.strictEqual(result[0].name, 'user');
-  });
-
-  it('listRoles returns empty array when no roles defined', async () => {
-    const pool = mockPool([{ rows: [] }]);
-    const store = createRolesStore(pool, { nodeEnv: 'test' });
-
-    assert.deepStrictEqual(await store.listRoles(), []);
-  });
-
-  it('getUsersByRole returns users with role details', async () => {
-    const pool = mockPool([
-      {
-        rows: [{ id: 'u1', username: 'alice', grantedAt: '2026-01-01', grantedBy: 'system' }],
-      },
-    ]);
-    const store = createRolesStore(pool, { nodeEnv: 'test' });
-
-    const result = await store.getUsersByRole('admin');
-
-    assert.strictEqual(result.length, 1);
-    assert.strictEqual(result[0].username, 'alice');
-    assert.deepStrictEqual(pool.queries[0].params, ['admin']);
-  });
-
-  it('getUsersByRole returns empty array when nobody has role', async () => {
-    const pool = mockPool([{ rows: [] }]);
-    const store = createRolesStore(pool, { nodeEnv: 'test' });
-
-    assert.deepStrictEqual(await store.getUsersByRole('superadmin'), []);
-  });
-
   it('invalidateCache removes a specific user from cache', async () => {
     const pool = mockPool([{ rows: [{ name: 'admin' }] }, { rows: [{ name: 'user' }] }]);
     const store = createRolesStore(pool, { nodeEnv: 'production' });

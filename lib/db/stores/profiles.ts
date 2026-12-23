@@ -633,47 +633,5 @@ export default function createProfilesStore(pool: Pool, utils: any) {
     },
   };
 
-  // #24: Picks store for querying normalized picks data
-  const picks = {
-    async bySetId(setId: string) {
-      const result = await pool.query(
-        `
-        SELECT
-          p.profile_id AS "profileId",
-          fp.user_id AS "userId",
-          fp.name AS "profileName",
-          p.priority
-        FROM
-          festival_profile_picks p
-          JOIN festival_profiles fp ON fp.id = p.profile_id
-        WHERE
-          p.set_id = $1
-          AND fp.deleted_at IS NULL
-      `,
-        [setId],
-      );
-      return result.rows;
-    },
-
-    async byFestival(festivalId: string) {
-      const result = await pool.query(
-        `
-        SELECT
-          p.set_id AS "setId",
-          p.priority,
-          fp.user_id AS "userId"
-        FROM
-          festival_profile_picks p
-          JOIN festival_profiles fp ON fp.id = p.profile_id
-        WHERE
-          fp.festival_id = $1
-          AND fp.deleted_at IS NULL
-      `,
-        [festivalId],
-      );
-      return result.rows;
-    },
-  };
-
-  return { profiles, picks };
+  return { profiles };
 }
