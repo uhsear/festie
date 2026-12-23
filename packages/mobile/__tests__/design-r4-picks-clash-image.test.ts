@@ -26,12 +26,16 @@ describe('design sweep r4: picks clash cards, plan rows, save image (source-leve
     expect(src).toContain('priorityIconName(item.priority)');
   });
 
-  it('save image: Daylight name, empty-day cue, way back, page sync and token colours', () => {
+  it('save image: Light name, empty-day cue, shape control first, page sync and token colours', () => {
     const src = read('app/picks-image.tsx');
-    expect(src).toContain("label: 'Daylight'");
+    expect(src).toContain("label: 'Light'");
     expect(src).not.toContain('Sunlight');
     expect(src).toContain("' (no picks)'");
-    expect(src).toContain("linkButton('Back to lock screen'");
+    expect(src).not.toContain('Back to lock screen');
+    const shapeControl = src.indexOf('<SegmentedControl options={SHAPE_OPTIONS}');
+    expect(shapeControl).toBeGreaterThan(-1);
+    expect(shapeControl).toBeLessThan(src.indexOf('{previewBlock ?? <View />}'));
+    expect(src).toContain('stickyHeaderIndices={previewBlock ? [2] : undefined}');
     expect(src).toContain('onMomentumScrollEnd');
     expect(src).toContain('accessibilityLiveRegion="polite"');
     expect(src).not.toMatch(/'#(?:000|fff)'|rgba\(/);

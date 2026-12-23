@@ -31,7 +31,7 @@ describe('control group headings', () => {
   });
 
   it('callers that already print the group name turn the heading off', () => {
-    expect(read('app/picks-image.tsx').match(/showHeading=\{false\}/g)).toHaveLength(5);
+    expect(read('app/picks-image.tsx').match(/showHeading=\{false\}/g)).toHaveLength(3);
     expect(read('components/CrewMyDays.tsx')).toContain('showHeading={false}');
     expect(read('components/schedule/ScheduleControls.tsx')).toContain('showHeading={false}');
     expect(read('app/caught.tsx')).toContain('showHeading={false}');

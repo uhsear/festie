@@ -73,8 +73,10 @@ describe('T38 mobile Save image', () => {
     expect(screen).toContain("IOS ? 'Next: tap Save Image.' : 'Next: pick Photos or Files to keep it.'");
   });
 
-  it('the Poster canvas hides the clock and passes canvas to the model', () => {
-    expect(screen).toContain("{ value: 'poster', label: 'Poster' }");
+  it('the clock-room switch writes canvas, hides the clock and passes canvas to the model', () => {
+    expect(screen).toContain(
+      "switchRow('Leave room for the clock', canvas === 'lockscreen', (v) => setCanvas(v ? 'lockscreen' : 'poster'))",
+    );
     expect(screen).toContain("{canvas === 'lockscreen' ? (");
     expect(screen).toMatch(/canvas,\s+fromMs:/);
     expect(screen).toContain("{canvas === 'lockscreen' ? <LockscreenOverlay");
