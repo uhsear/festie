@@ -43,12 +43,15 @@ export default function MapPlaceCard({
   const t = useTokens();
   const styles = useStyles();
   const walkLine = placeWalkLine(selfCoord, place);
+  // An amenity is often named after its own kind ("Restrooms"); say it once.
+  const kind =
+    place.kindLabel.trim().toLowerCase() === place.name.trim().toLowerCase() ? null : place.kindLabel;
 
   // The card opens outside the screen reader's focus, so say what a marker tap opened. The walk line
   // is left out: it changes with every GPS fix and would re-announce.
   useEffect(() => {
-    void AccessibilityInfo.announceForAccessibility(`${place.name}, ${place.kindLabel}`);
-  }, [place.name, place.kindLabel]);
+    void AccessibilityInfo.announceForAccessibility([place.name, kind].filter(Boolean).join(', '));
+  }, [place.name, kind]);
 
   const share = () => {
     Share.share({ message: placeShareText(place) }).catch((err: unknown) => console.warn('MapPlaceCard share', err));
@@ -71,9 +74,11 @@ export default function MapPlaceCard({
           >
             {place.name}
           </Text>
-          <Text style={styles.kind} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {place.kindLabel}
-          </Text>
+          {kind ? (
+            <Text style={styles.kind} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {kind}
+            </Text>
+          ) : null}
           {walkLine ? (
             <Text style={styles.walk} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {walkLine}
@@ -89,15 +94,26 @@ export default function MapPlaceCard({
             </AppPressable>
           )}
         </View>
-        <AppPressable
-          borderless
-          onPress={onClose}
-          style={styles.close}
-          accessibilityRole="button"
-          accessibilityLabel={MAP_COPY.close}
-        >
-          <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.muted} />
-        </AppPressable>
+        <View style={styles.headButtons}>
+          <AppPressable
+            borderless
+            onPress={share}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={MAP_COPY.share}
+          >
+            <Ionicons name="share-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+          </AppPressable>
+          <AppPressable
+            borderless
+            onPress={onClose}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={MAP_COPY.close}
+          >
+            <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.muted} />
+          </AppPressable>
+        </View>
       </View>
       <View style={styles.actions}>
         <Button
@@ -116,13 +132,6 @@ export default function MapPlaceCard({
             maxFontSizeMultiplier={MAX_FONT_SCALE}
           />
         ) : null}
-        <Button
-          label={MAP_COPY.share}
-          size="sm"
-          variant="secondary"
-          onPress={share}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-        />
       </View>
       </ScrollView>
     </View>
@@ -172,7 +181,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.accent.aqua,
   },
-  close: {
+  headButtons: {
+    flexDirection: 'row',
+  },
+  iconButton: {
     width: 44,
     height: 44,
     alignItems: 'center',
