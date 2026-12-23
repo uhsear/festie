@@ -1,6 +1,8 @@
 import type { AmenityType, FestivalMapConfig } from '@festie/shared/types';
 import { AMENITY_PALETTE, amenityGlyph, humanizeAmenityType } from '@festie/shared/utils';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { cn } from '../../lib/utils';
+import AmenityIcon from '../crew/crew-map/AmenityIcon';
 import Button from '../ui/Button';
 import MapCoordinateField from './MapCoordinateField';
 import MapNameInput from './MapNameInput';
@@ -32,6 +34,7 @@ export default function MapAmenitiesPanel({
   onRemove,
   onApplyCoordinate,
 }: MapAmenitiesPanelProps) {
+  const theme = useUIStore((s) => s.theme);
   return (
   <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
     <h3 className="type-label text-text-primary">Amenities</h3>
@@ -48,7 +51,7 @@ export default function MapAmenitiesPanel({
     />
     <div className="flex flex-wrap gap-2">
       {AMENITY_PALETTE.map((type) => {
-        const { glyph, color } = amenityGlyph(type);
+        const { color } = amenityGlyph(type, theme);
         const isArmed = armed?.kind === 'amenity' && armed.amenityType === type;
         return (
           <button
@@ -63,11 +66,10 @@ export default function MapAmenitiesPanel({
             style={isArmed ? { borderColor: color } : undefined}
           >
             <span
-              className="w-6 h-6 rounded-full flex-center text-[length:var(--font-size-14)] leading-none border border-border-input"
+              className="w-6 h-6 rounded-full flex-center border border-border-input"
               style={{ backgroundColor: color }}
-              aria-hidden="true"
             >
-              {glyph}
+              <AmenityIcon type={type} size={14} color="var(--text-on-light-accent)" />
             </span>
             <span className="text-text-primary">{humanizeAmenityType(type)}</span>
           </button>
@@ -80,7 +82,7 @@ export default function MapAmenitiesPanel({
     {amenityFeatures.length > 0 && (
       <div className="space-y-2 border-t border-glass-border pt-3">
         {amenityFeatures.map((f) => {
-          const { glyph, color } = amenityGlyph(f.properties.amenityType);
+          const { color } = amenityGlyph(f.properties.amenityType, theme);
           // A cleared label would leave "Move" and "Remove" with no name.
           const name = f.properties.label.trim() || humanizeAmenityType(f.properties.amenityType);
           const moving = armed?.kind === 'move-amenity' && armed.id === f.properties.id;
@@ -88,11 +90,10 @@ export default function MapAmenitiesPanel({
             <div key={f.properties.id} className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="w-6 h-6 rounded-full flex-center text-[length:var(--font-size-14)] leading-none border border-border-input shrink-0"
+                className="w-6 h-6 rounded-full flex-center border border-border-input shrink-0"
                 style={{ backgroundColor: color }}
-                aria-hidden="true"
               >
-                {glyph}
+                <AmenityIcon type={f.properties.amenityType} size={14} color="var(--text-on-light-accent)" />
               </span>
               <MapNameInput
                 label={name}
