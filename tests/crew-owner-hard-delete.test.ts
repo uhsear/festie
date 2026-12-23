@@ -1,9 +1,15 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { after, before, describe, test } from 'node:test';
 import { Pool } from 'pg';
 import { createStores } from '../lib/db/index.js';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+
+const RETENTION_SQL = fs.readFileSync(
+  new URL('../migrations/135_retention_reformed_crew_heir.sql', import.meta.url),
+  'utf8',
+);
 
 // Real-DB test (skip-gated like the other integration suites): verifies that
 // deleting a user who CREATED a crew transfers ownership to the longest-standing
@@ -19,6 +25,10 @@ describe('GDPR delete — owned-crew ownership handling', { skip }, () => {
   before(async () => {
     pool = new Pool({ connectionString: TEST_DATABASE_URL });
     stores = createStores(pool);
+    // The migration-1xx suites leave their older retention_cleanup() behind on a reused database.
+    // Applied twice because a migration must be safe to run again.
+    await pool.query(RETENTION_SQL);
+    await pool.query(RETENTION_SQL);
     // Other suites truncate users, which removes the placeholder migration 116 seeds.
     await pool.query(
       "INSERT INTO users (id, username, display_name, created_at, deleted_at) VALUES ('deleted-user', '[deleted user]', 'Deleted user', NOW(), '9999-12-31T00:00:00Z') ON CONFLICT (id) DO NOTHING",
@@ -38,8 +48,16 @@ describe('GDPR delete — owned-crew ownership handling', { skip }, () => {
   const mkUser = (id: string) => stores.users.create({ id, username: id, passwordHash: 'x' });
   const mkFestival = (id: string) =>
     pool.query('INSERT INTO festivals (id, name) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, 'GDPR Test Fest']);
-  const mkCrew = (id: string, festivalId: string, createdBy: string) =>
-    stores.crews.create({ id, festivalId, name: `Crew ${id}`, createdBy, inviteCode: `${id}-inv`, maxMembers: 10 });
+  const mkCrew = (id: string, festivalId: string, createdBy: string, reformedFrom: string | null = null) =>
+    stores.crews.create({
+      id,
+      festivalId,
+      name: `Crew ${id}`,
+      createdBy,
+      inviteCode: `${id}-inv`,
+      maxMembers: 10,
+      reformedFrom,
+    });
   const addMember = (crewId: string, userId: string, role: string, joinedAt: string) =>
     pool.query('INSERT INTO crew_members (crew_id, user_id, role, joined_at) VALUES ($1, $2, $3, $4)', [
       crewId,
@@ -159,6 +177,62 @@ describe('GDPR delete — owned-crew ownership handling', { skip }, () => {
     );
     assert.equal(usersGone.length, 0, 'purged users are deleted (retention_cleanup no longer aborts on the crews FK)');
   });
+
+  // Both members of <p>-src reformed it, so the heir may already hold the
+  // (created_by, festival_id, reformed_from) key of crews_reform_idem_uidx.
+  const purgePaths = {
+    hardDelete: (userId: string) => stores.users.hardDelete(userId),
+    retention_cleanup: async (userId: string) => {
+      await pool.query("UPDATE users SET deleted_at = now() - interval '40 days' WHERE id = $1", [userId]);
+      await pool.query('SELECT retention_cleanup()');
+    },
+  };
+  for (const [name, purge] of Object.entries(purgePaths)) {
+    const mkReforms = async (p: string, heirFestival: string) => {
+      for (const f of ['src', 'next', 'other']) await mkFestival(`${p}-${f}`);
+      await mkUser(`${p}-leaver`);
+      await mkUser(`${p}-heir`);
+      await mkCrew(`${p}-src`, `${p}-src`, `${p}-heir`);
+      await mkCrew(`${p}-by-heir`, heirFestival, `${p}-heir`, `${p}-src`);
+      await mkCrew(`${p}-by-leaver`, `${p}-next`, `${p}-leaver`, `${p}-src`);
+      await addMember(`${p}-by-leaver`, `${p}-leaver`, 'owner', '2020-01-01T00:00:00Z');
+      await addMember(`${p}-by-leaver`, `${p}-heir`, 'member', '2020-02-01T00:00:00Z');
+    };
+    const reforms = async (p: string) =>
+      (
+        await pool.query('SELECT id, created_by, reformed_from FROM crews WHERE id = ANY ($1) ORDER BY id', [
+          [`${p}-by-heir`, `${p}-by-leaver`],
+        ])
+      ).rows;
+    const userGone = async (id: string) =>
+      (await pool.query('SELECT 1 FROM users WHERE id = $1', [id])).rows.length === 0;
+
+    test(`${name} hands over a crew whose heir reformed the same source, without its reform link`, async () => {
+      const p = `gdpr-test-clash-${name}`;
+      await mkReforms(p, `${p}-next`);
+
+      await purge(`${p}-leaver`);
+
+      assert.deepEqual(await reforms(p), [
+        { id: `${p}-by-heir`, created_by: `${p}-heir`, reformed_from: `${p}-src` },
+        { id: `${p}-by-leaver`, created_by: `${p}-heir`, reformed_from: null },
+      ]);
+      assert.ok(await userGone(`${p}-leaver`), 'the user row is deleted');
+    });
+
+    test(`${name} keeps the reform link when the heir reformed the source for another festival`, async () => {
+      const p = `gdpr-test-noclash-${name}`;
+      await mkReforms(p, `${p}-other`);
+
+      await purge(`${p}-leaver`);
+
+      assert.deepEqual(await reforms(p), [
+        { id: `${p}-by-heir`, created_by: `${p}-heir`, reformed_from: `${p}-src` },
+        { id: `${p}-by-leaver`, created_by: `${p}-heir`, reformed_from: `${p}-src` },
+      ]);
+      assert.ok(await userGone(`${p}-leaver`), 'the user row is deleted');
+    });
+  }
 });
 
 // The avatar orphan sweep in lib/background-tasks.ts deletes any file in the avatar
