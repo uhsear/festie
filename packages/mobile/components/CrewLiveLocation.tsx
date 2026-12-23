@@ -215,7 +215,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="navigate-circle-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
         </View>
         <View style={styles.rowBody}>
