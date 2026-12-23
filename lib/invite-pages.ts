@@ -7,6 +7,7 @@
 // is escaped here, inside the renderer, so no caller can forget.
 
 import { fontFamily, letterSpacing, wordSpacing } from '../packages/shared/src/tokens/typography';
+import { inviteStateLine, inviteStatusMessage } from '../packages/shared/src/utils/invite';
 import { brandCss, brandLinkHtml } from './brand-html.js';
 import { baseCss, chosenThemeCss, ctaCss, daylightCss, designCss, fontFaceCss, headSnippet, stageRootCss } from './design-css.js';
 import { addDaysCompact, buildVCalendar } from './helpers/ics-builder.js';
@@ -16,10 +17,10 @@ import { formatInviteDateRange, inviteCountdown, type InvitePreview } from './in
 import { pageThemeInlineTag } from './page-theme-script.js';
 
 export const INVITE_ERROR_MESSAGES = {
-  expired: 'This invite has expired. Ask someone in the crew for a new link.',
-  invalid: "We couldn't find a crew with this code. Check the link or ask for a new one.",
+  expired: inviteStatusMessage('expired', false)!,
+  invalid: inviteStatusMessage('invalid', false)!,
   failed: "We couldn't load this invite. Try again in a moment.",
-  locked: "This crew isn't taking new members.",
+  locked: inviteStatusMessage('locked', false)!,
 } as const;
 
 const INVITE_FULL_MESSAGE = 'This crew is full. Ask the owner to make room.';
@@ -55,12 +56,6 @@ h1 { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywh
 .iv .iv-small { margin-top: 0.5rem; font-size: 0.8125rem; }
 .iv .fp-legal { margin-top: 1rem; }
 ${LEGAL_NAV_CSS}`;
-
-/** "Crew of 6 · 2 spots left", or "Crew of 30 · full". */
-function inviteStateLine(memberCount: number, spotsLeft: number): string {
-  if (spotsLeft <= 0) return `Crew of ${memberCount} · full`;
-  return `Crew of ${memberCount} · ${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`;
-}
 
 type InviteJoinPageArgs = Pick<
   InvitePreview,
@@ -210,5 +205,3 @@ export function renderInviteErrorPage(message: string) {
 </body>
 </html>`;
 }
-
-export { escapeHtml };

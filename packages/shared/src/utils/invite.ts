@@ -24,18 +24,23 @@ export function parseInviteCode(input: string): string | null {
   return CODE_RE.test(code) ? code : null;
 }
 
+/** "Crew of 6 · 2 spots left", or "Crew of 30 · full". */
+export function inviteStateLine(memberCount: number, spotsLeft: number): string {
+  if (spotsLeft <= 0) return `Crew of ${memberCount} · full`;
+  return `Crew of ${memberCount} · ${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`;
+}
+
 export function describeInvitePreview(p: InvitePreview): {
   title: string;
   stateLine: string;
   festivalLine: string | null;
   ownerLine: string | null;
 } {
-  const spots = p.spotsLeft === 0 ? 'full' : p.spotsLeft === 1 ? '1 spot left' : `${p.spotsLeft} spots left`;
   const dates = formatFestivalDateRange(p.startDate, p.endDate);
   const festivalParts = [p.festivalName, dates].filter((part): part is string => !!part);
   return {
     title: p.crewName,
-    stateLine: `Crew of ${p.memberCount} · ${spots}`,
+    stateLine: inviteStateLine(p.memberCount, p.spotsLeft),
     festivalLine: festivalParts.length ? festivalParts.join(' · ') : null,
     ownerLine: p.ownerName ? `Led by ${p.ownerName}` : null,
   };

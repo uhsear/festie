@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { escapeHtml } from '../lib/helpers/sanitize';
 import {
-  escapeHtml,
   renderInviteJoinPage,
   renderInviteErrorPage,
   renderInviteIcs,
@@ -14,10 +14,10 @@ import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { wordSpacing } from '../packages/shared/src/tokens/typography';
 
 // ---------------------------------------------------------------------------
-// escapeHtml (re-exported from lib/helpers/sanitize.js)
+// escapeHtml (from lib/helpers/sanitize)
 // ---------------------------------------------------------------------------
 
-describe('invite-pages: escapeHtml', () => {
+describe('escapeHtml', () => {
   it('escapes all dangerous HTML characters', () => {
     const input = '<script>alert("xss")</script> & \'backtick`';
     const result = escapeHtml(input);

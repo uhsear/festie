@@ -54,6 +54,7 @@ describe('describeInvitePreview', () => {
   it('uses singular for one spot and "full" for none', () => {
     expect(describeInvitePreview({ ...preview, spotsLeft: 1 }).stateLine).toBe('Crew of 6 · 1 spot left');
     expect(describeInvitePreview({ ...preview, spotsLeft: 0 }).stateLine).toBe('Crew of 6 · full');
+    expect(describeInvitePreview({ ...preview, spotsLeft: -1 }).stateLine).toBe('Crew of 6 · full');
   });
 
   it('leaves out missing festival and owner', () => {
