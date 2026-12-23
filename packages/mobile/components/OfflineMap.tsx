@@ -818,8 +818,8 @@ export default function OfflineMap({
     if (place && !findMapPin(place.kind, place.id, allPins)) setPlace(null);
   }, [place, allPins]);
   // Leaving the interactive map (authoring, placing) or switching festival drops the card and any Nearest.
-  // Only a festival switch ends the way too: its target can be a place of the old festival.
   // Coming back must not: a chip tap ends placement and leaves its answer in the same update.
+  // Only a festival switch ends the way too: its target can be a place of the old festival.
   const festivalId = festival?.id;
   useEffect(() => {
     if (interactive) return;
