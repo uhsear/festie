@@ -4027,39 +4027,20 @@
         }
       }
     },
-    "/api/v1/profiles": {
+    "/api/v1/profiles/{festivalId}/join": {
       "post": {
         "tags": [
           "Profiles"
         ],
-        "summary": "Join a festival (returns the existing profile on a repeat)",
+        "summary": "Join festival",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "festivalId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
-                  }
-                },
-                "required": [
-                  "festivalId"
-                ]
-              }
-            }
-          }
-        },
         "responses": {
-          "200": {
-            "description": "My profile",
+          "201": {
+            "description": "Profile created",
             "content": {
               "application/json": {
                 "schema": {
@@ -4067,155 +4048,24 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "Invalid festival ID, or too many profiles"
-          },
-          "404": {
-            "description": "Festival not found"
           }
         }
       }
     },
-    "/api/v1/profiles/{id}": {
+    "/api/v1/profiles/{festivalId}/picks": {
       "put": {
         "tags": [
           "Profiles"
         ],
-        "summary": "Update my profile; fields left out keep their value. Send If-Match with the last ETag to detect conflicts",
+        "summary": "Update picks (with ETag concurrency)",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "picks": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "enum": [
-                        "must",
-                        "want-to-see",
-                        "maybe"
-                      ]
-                    }
-                  },
-                  "pickDeltas": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true,
-                      "type": "string",
-                      "enum": [
-                        "must",
-                        "want-to-see",
-                        "maybe"
-                      ]
-                    }
-                  },
-                  "notes": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "maxLength": 1000
-                    }
-                  },
-                  "reminders": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "anyOf": [
-                        {
-                          "type": "number",
-                          "enum": [
-                            5
-                          ]
-                        },
-                        {
-                          "type": "number",
-                          "enum": [
-                            10
-                          ]
-                        },
-                        {
-                          "type": "number",
-                          "enum": [
-                            15
-                          ]
-                        },
-                        {
-                          "type": "number",
-                          "enum": [
-                            30
-                          ]
-                        },
-                        {
-                          "type": "number",
-                          "enum": [
-                            60
-                          ]
-                        }
-                      ]
-                    }
-                  },
-                  "pickRemove": {
-                    "maxItems": 200,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 100
-                    }
-                  },
-                  "interestAdd": {
-                    "maxItems": 50,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 100
-                    }
-                  },
-                  "interestRemove": {
-                    "maxItems": 50,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 100
-                    }
-                  },
-                  "interestPriority": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "enum": [
-                        "must",
-                        "want-to-see",
-                        "maybe"
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Profile updated",
+            "description": "Picks updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -4224,177 +4074,8 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid update, or a pick or note for an unknown set"
-          },
-          "403": {
-            "description": "Not your profile"
-          },
-          "404": {
-            "description": "Profile not found"
-          },
           "409": {
-            "description": "VERSION_MISMATCH: the profile changed since the If-Match version"
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "Profiles"
-        ],
-        "summary": "Same as PUT",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "picks": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "enum": [
-                        "must",
-                        "want-to-see",
-                        "maybe"
-                      ]
-                    }
-                  },
-                  "pickDeltas": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true,
-                      "type": "string",
-                      "enum": [
-                        "must",
-                        "want-to-see",
-                        "maybe"
-                      ]
-                    }
-                  },
-                  "notes": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "maxLength": 1000
-                    }
-                  },
-                  "reminders": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "anyOf": [
-                        {
-                          "type": "number",
-                          "enum": [
-                            5
-                          ]
-                        },
-                        {
-                          "type": "number",
-                          "enum": [
-                            10
-                          ]
-                        },
-                        {
-                          "type": "number",
-                          "enum": [
-                            15
-                          ]
-                        },
-                        {
-                          "type": "number",
-                          "enum": [
-                            30
-                          ]
-                        },
-                        {
-                          "type": "number",
-                          "enum": [
-                            60
-                          ]
-                        }
-                      ]
-                    }
-                  },
-                  "pickRemove": {
-                    "maxItems": 200,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 100
-                    }
-                  },
-                  "interestAdd": {
-                    "maxItems": 50,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 100
-                    }
-                  },
-                  "interestRemove": {
-                    "maxItems": 50,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 100
-                    }
-                  },
-                  "interestPriority": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "enum": [
-                        "must",
-                        "want-to-see",
-                        "maybe"
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Profile updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Profile"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid update, or a pick or note for an unknown set"
-          },
-          "403": {
-            "description": "Not your profile"
-          },
-          "404": {
-            "description": "Profile not found"
-          },
-          "409": {
-            "description": "VERSION_MISMATCH: the profile changed since the If-Match version"
+            "description": "Version mismatch"
           }
         }
       }
@@ -4450,7 +4131,7 @@
         }
       }
     },
-    "/api/v1/crews/join": {
+    "/api/v1/crews/join/{code}": {
       "post": {
         "tags": [
           "Crews"
@@ -4461,47 +4142,22 @@
             "bearerAuth": []
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "inviteCode": {
-                    "type": "string",
-                    "minLength": 4,
-                    "maxLength": 12
-                  }
-                },
-                "required": [
-                  "inviteCode"
-                ]
-              }
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
-        },
+        ],
         "responses": {
           "200": {
-            "description": "Joined crew (alreadyMember is true on a repeat)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Crew"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid code, crew full, or too many crews for this festival"
+            "description": "Joined crew"
           },
           "403": {
             "description": "CREW_LOCKED: the crew is not taking new members"
-          },
-          "404": {
-            "description": "Unknown invite code"
-          },
-          "410": {
-            "description": "Invite expired"
           }
         }
       }
@@ -5600,114 +5256,25 @@
         }
       }
     },
-    "/api/v1/notifications/token": {
+    "/api/v1/notifications/tokens": {
       "post": {
         "tags": [
           "Notifications"
         ],
-        "summary": "Register a device push token",
+        "summary": "Register FCM push token",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "minLength": 20,
-                    "maxLength": 4096
-                  },
-                  "platform": {
-                    "default": "web",
-                    "type": "string",
-                    "enum": [
-                      "web",
-                      "ios",
-                      "android"
-                    ]
-                  },
-                  "deviceName": {
-                    "nullable": true,
-                    "type": "string",
-                    "maxLength": 60
-                  },
-                  "localRemindersFestivalId": {
-                    "nullable": true,
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 128
-                  },
-                  "localRemindersCoversUntil": {
-                    "nullable": true,
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 8640000000000000
-                  },
-                  "linkSession": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "token"
-                ]
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Token registered"
-          },
-          "400": {
-            "description": "Invalid push token"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Unregister a device push token",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 4096
-                  }
-                },
-                "required": [
-                  "token"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Token unregistered"
-          },
-          "400": {
-            "description": "Token required"
           }
         }
       }
     },
-    "/api/v1/notifications/prefs": {
+    "/api/v1/notifications/preferences": {
       "get": {
         "tags": [
           "Notifications"
@@ -5735,107 +5302,12 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Update notification preferences; fields left out keep their value",
+        "summary": "Update notification preferences",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "crewUpdates": {
-                    "type": "boolean"
-                  },
-                  "setReminders": {
-                    "type": "boolean"
-                  },
-                  "scheduleChanges": {
-                    "type": "boolean"
-                  },
-                  "lineupDrops": {
-                    "type": "boolean"
-                  },
-                  "crewReformed": {
-                    "type": "boolean"
-                  },
-                  "wrapReady": {
-                    "type": "boolean"
-                  },
-                  "crewMeetingPoints": {
-                    "type": "boolean"
-                  },
-                  "crewPolls": {
-                    "type": "boolean"
-                  },
-                  "crewMoney": {
-                    "type": "boolean"
-                  },
-                  "crewRides": {
-                    "type": "boolean"
-                  },
-                  "crewNudges": {
-                    "type": "boolean"
-                  },
-                  "mustSeeReminderMinutes": {
-                    "nullable": true,
-                    "anyOf": [
-                      {
-                        "type": "number",
-                        "enum": [
-                          5
-                        ]
-                      },
-                      {
-                        "type": "number",
-                        "enum": [
-                          10
-                        ]
-                      },
-                      {
-                        "type": "number",
-                        "enum": [
-                          15
-                        ]
-                      },
-                      {
-                        "type": "number",
-                        "enum": [
-                          30
-                        ]
-                      },
-                      {
-                        "type": "number",
-                        "enum": [
-                          60
-                        ]
-                      }
-                    ]
-                  },
-                  "dndStart": {
-                    "nullable": true,
-                    "type": "string",
-                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-                  },
-                  "dndEnd": {
-                    "nullable": true,
-                    "type": "string",
-                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-                  },
-                  "dndTimeZone": {
-                    "nullable": true,
-                    "type": "string",
-                    "maxLength": 64
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Updated",
@@ -5846,130 +5318,6 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "Invalid or empty update"
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Same as PUT",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "crewUpdates": {
-                    "type": "boolean"
-                  },
-                  "setReminders": {
-                    "type": "boolean"
-                  },
-                  "scheduleChanges": {
-                    "type": "boolean"
-                  },
-                  "lineupDrops": {
-                    "type": "boolean"
-                  },
-                  "crewReformed": {
-                    "type": "boolean"
-                  },
-                  "wrapReady": {
-                    "type": "boolean"
-                  },
-                  "crewMeetingPoints": {
-                    "type": "boolean"
-                  },
-                  "crewPolls": {
-                    "type": "boolean"
-                  },
-                  "crewMoney": {
-                    "type": "boolean"
-                  },
-                  "crewRides": {
-                    "type": "boolean"
-                  },
-                  "crewNudges": {
-                    "type": "boolean"
-                  },
-                  "mustSeeReminderMinutes": {
-                    "nullable": true,
-                    "anyOf": [
-                      {
-                        "type": "number",
-                        "enum": [
-                          5
-                        ]
-                      },
-                      {
-                        "type": "number",
-                        "enum": [
-                          10
-                        ]
-                      },
-                      {
-                        "type": "number",
-                        "enum": [
-                          15
-                        ]
-                      },
-                      {
-                        "type": "number",
-                        "enum": [
-                          30
-                        ]
-                      },
-                      {
-                        "type": "number",
-                        "enum": [
-                          60
-                        ]
-                      }
-                    ]
-                  },
-                  "dndStart": {
-                    "nullable": true,
-                    "type": "string",
-                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-                  },
-                  "dndEnd": {
-                    "nullable": true,
-                    "type": "string",
-                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-                  },
-                  "dndTimeZone": {
-                    "nullable": true,
-                    "type": "string",
-                    "maxLength": 64
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationPrefs"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid or empty update"
           }
         }
       }
