@@ -292,7 +292,7 @@ test.describe('responsive design, touch at 390 by 844', () => {
     await banner.getByRole('button', { name: 'Dismiss' }).tap();
     await expect(banner).toBeHidden();
     const alpha = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
-    await alpha.getByRole('button', { name: /^Set priority for Alpha/ }).tap();
+    await alpha.getByRole('button', { name: /^Pick Alpha/ }).tap();
     await alpha.getByRole('button', { name: /^Must See: Alpha/ }).tap();
     await expect(alpha.getByRole('button', { name: /^Must See: Alpha.*Change priority/ })).toBeVisible();
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, AppState, findNodeHandle, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, AppState, findNodeHandle, useWindowDimensions, type HostInstance, type LayoutChangeEvent } from 'react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -66,7 +66,7 @@ import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useFestivalReadOnly, useNudge } from '@festie/shared/hooks';
-import { colors, elevation } from '@festie/shared/tokens';
+import { colors, durationSpatial, elevation } from '@festie/shared/tokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
@@ -110,6 +110,8 @@ interface MapMarker {
   color: string;
   /** Emoji glyph for amenities; empty for stages (which show a label tag). */
   glyph?: string;
+  /** Amenity category: the document draws first aid larger. */
+  amenityType?: AmenityType;
 }
 
 /** A peer/SOS marker pushed into the WebView via window.__festieSetPeers. */
@@ -337,6 +339,7 @@ export default function OfflineMap({
   // react-native-webview 14 types the class as WebView<P = undefined>, which
   // collapses its props to `never`; pass `object` here and on the JSX tag.
   const webRef = useRef<WebView<object>>(null);
+  const screenRef = useRef<HostInstance>(null);
   // A "find me" tap waiting for the first GPS fix from the shared watch.
   const [pendingRecenter, setPendingRecenter] = useState(false);
   // Metres from the festival when Find me lands on a fix far outside the grounds.
@@ -360,6 +363,8 @@ export default function OfflineMap({
   const [chosenAmenity, setChosenAmenity] = useState<AmenityType | null>(null);
   // The open place card. It shares the top slot with the pursue bar: opening one clears the other.
   const [place, setPlace] = useState<MapPlace | null>(null);
+  // Counts the cards opened. It keys the top slot, so every opened card reports its own height once it is laid out.
+  const [cardSeq, setCardSeq] = useState(0);
   // A Nearest tap waiting for the first GPS fix, and the "none mapped" notice.
   const [pendingNearest, setPendingNearest] = useState<AmenityType | null>(null);
   const [nearestNotice, setNearestNotice] = useState<{ kind: 'missing'; type: AmenityType } | null>(null);
@@ -430,6 +435,7 @@ export default function OfflineMap({
         longitude: a.longitude,
         color,
         glyph,
+        amenityType: a.amenityType,
       });
     }
     return out;
@@ -792,6 +798,7 @@ export default function OfflineMap({
   const allPins = useMemo(() => [...pins, ...stagePins, ...amenityPins], [pins, stagePins, amenityPins]);
   const selectPin = useCallback((pin: Pin) => {
     setPlace(placeFromPin(pin));
+    setCardSeq((n) => n + 1);
     setPursue(null);
     setNearestNotice(null);
     setPendingNearest(null);
@@ -824,9 +831,10 @@ export default function OfflineMap({
   }, [festivalId]);
 
   // The card and bar sit outside the map's accessibility tree, so closing one would leave screen-reader
-  // focus on nothing. Hand it back to the map (the WebView), as web does.
+  // focus on nothing. Hand it back to the map's own view, as web does. findNodeHandle throws on the WebView's ref,
+  // which is a plain object of methods.
   const returnFocusToMap = useCallback(() => {
-    const node = webRef.current ? findNodeHandle(webRef.current) : null;
+    const node = findNodeHandle(screenRef.current);
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   }, []);
   const closePlace = useCallback(() => {
@@ -1264,6 +1272,16 @@ export default function OfflineMap({
     webRef.current.injectJavaScript(`window.__festieSetMapData && window.__festieSetMapData(${mapDataJson}); true;`);
   }, [phase, docGen, mapDataJson]);
 
+  // Ring the place that the open card, or the way bar after it, is about.
+  const selectedArgs = useMemo(() => {
+    const about = mapPlaceRef(place, pursueId);
+    return `${safeJsonForScript(about?.kind ?? null)}, ${safeJsonForScript(about?.id ?? null)}`;
+  }, [place, pursueId]);
+  useEffect(() => {
+    if (phase !== 'map' || !webRef.current) return;
+    webRef.current.injectJavaScript(`window.__festieSetSelected && window.__festieSetSelected(${selectedArgs}); true;`);
+  }, [phase, docGen, selectedArgs]);
+
   // Push zone polygons (a GeoJSON FeatureCollection with color baked in + label
   // anchors) into the WebView when the map is up and whenever they change. Same
   // hardened serializer (zone labels are admin-controlled). Independent layer.
@@ -1383,6 +1401,7 @@ export default function OfflineMap({
   // exactly once per SOS (not on every position tick); the framed set is reset when
   // the map remounts, and a cleared SOS drops its flag so a re-raise re-frames.
   // With several at once the last-framed wins the camera. Web force-flies likewise.
+  const sosFlightAtRef = useRef(0);
   useEffect(() => {
     if (phase !== 'map' || !webRef.current) {
       framedSosRef.current = new Set(); // re-frame after a remount
@@ -1398,13 +1417,36 @@ export default function OfflineMap({
       const { lat, lng } = s.position;
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
       framedSosRef.current.add(s.userId);
+      sosFlightAtRef.current = Date.now();
       webRef.current.injectJavaScript(`window.__festieFlyTo && window.__festieFlyTo(${lng}, ${lat}, 16); true;`);
     }
   }, [phase, docGen, sosList]);
 
-  // Map focus (the Map tab's focusStage): fly to the stage and open its card once
-  // per id. Placed after the bounds fit and SOS framing so neither undoes it. An
-  // id with no stage pin does nothing; a cleared id re-arms the next focus.
+  // Once per opened card, bring its place out from under the card. Later layouts of the same card (a walk time,
+  // larger text) must not move the map again, and an SOS flight that has just started is not cut short.
+  const focusZoomRef = useRef<number | null>(null);
+  const revealedCardRef = useRef(0);
+  const revealPlace = (e: LayoutChangeEvent) => {
+    if (!place || revealedCardRef.current === cardSeq) return;
+    revealedCardRef.current = cardSeq;
+    const zoom = focusZoomRef.current;
+    focusZoomRef.current = null;
+    if (Date.now() - sosFlightAtRef.current < durationSpatial.slow) return;
+    const { latitude, longitude } = place.coord;
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return;
+    const { y, height } = e.nativeEvent.layout;
+    // A stage's name stands above its point, so it needs that much more room below the card.
+    const top = y + height + (place.kind === 'stage' ? 24 : 0);
+    // A meeting point's flag and name hang below its point: about 63 at the largest text, 24 of it already kept clear.
+    const below = place.kind === 'meeting-point' ? ', 40' : '';
+    webRef.current?.injectJavaScript(
+      `window.__festieReveal && window.__festieReveal(${longitude}, ${latitude}, ${top}, ${zoom}${below}); true;`,
+    );
+  };
+
+  // Map focus (the Map tab's focusStage): open the stage's card once per id. The card's reveal above
+  // brings the stage into view, so no second camera move can cancel it. Placed after the bounds fit so
+  // that does not undo it. An id with no stage pin does nothing; a cleared id re-arms the next focus.
   const focusedPinRef = useRef<string | null>(null);
   useEffect(() => {
     if (!focusPinId) {
@@ -1415,11 +1457,11 @@ export default function OfflineMap({
     const pin = stagePins.find((p) => p.id === focusPinId);
     if (!pin) return;
     focusedPinRef.current = focusPinId;
-    flyTo(pin.longitude, pin.latitude, 17);
+    focusZoomRef.current = 17;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- focusing a pin opens its card once the map is ready
     selectPin(pin);
     onFocusHandled?.();
-  }, [phase, docGen, focusPinId, stagePins, flyTo, selectPin, onFocusHandled]);
+  }, [phase, docGen, focusPinId, stagePins, selectPin, onFocusHandled]);
 
   // Toggle placement mode in the WebView. The next single map tap (while on)
   // drops a meeting point and auto-exits. We optimistically flip local state for
@@ -1865,7 +1907,7 @@ export default function OfflineMap({
     Linking.openURL('tel:911').catch((err: unknown) => console.warn('OfflineMap call 911', err));
   };
   return (
-    <View style={styles.screen}>
+    <View ref={screenRef} collapsable={false} style={styles.screen}>
       {/* One amenity type at a time; Medical, Water and Restrooms also show the way to the nearest. It is in the
           loading phase too, so the WebView does not resize when the map comes up. The editor draws every pin. */}
       {!inEditor && chipTypes.length > 0 ? (
@@ -2027,7 +2069,7 @@ export default function OfflineMap({
 
           {/* One top slot at the top of the map. Priority: "none mapped" notice, pursue bar, place card,
               Nearest notice, placement hint. */}
-          <View style={styles.topSlot} pointerEvents="box-none">
+          <View key={cardSeq} style={styles.topSlot} pointerEvents="box-none" onLayout={revealPlace}>
             {liveTarget && !nearestNotice ? (
               // Pursue overlay: directional arrow + "Alex · 210 m NE · ~3 min".
               <View style={[styles.pursueBar, pursueIsSos ? styles.pursueBarSos : null]}>

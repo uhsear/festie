@@ -2,18 +2,29 @@ import { useEffect } from 'react';
 import { View, Text, ScrollView, Share, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalDataStore } from '@festie/shared/stores';
 import {
   MAP_COPY,
+  artistDisplayName,
+  fmtStartsIn,
   locationPromptCopy,
   placeShareText,
   placeWalkLine,
+  resolveFestivalTimeZone,
   type Coord,
   type GeoState,
   type MapPlace,
 } from '@festie/shared/utils';
+import { stageNowNext } from '@festie/shared/utils/stageNowNext';
 import { elevation } from '@festie/shared/tokens';
-import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useTokens, useLargeText, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { useNow } from '../hooks/useNow';
 import Button from './Button';
+
+// Share and Close, 44 pt each, over the card's top right corner.
+const HEAD_BUTTONS_WIDTH = 88;
 
 interface MapPlaceCardProps {
   place: MapPlace;
@@ -42,6 +53,29 @@ export default function MapPlaceCard({
 }: MapPlaceCardProps) {
   const t = useTokens();
   const styles = useStyles();
+  const largeText = useLargeText();
+  const router = useRouter();
+  const readOnly = useFestivalReadOnly();
+  const sets = useFestivalDataStore((s) => s.sets);
+  const days = useFestivalDataStore((s) => s.days);
+  const b2bSeparator = useFestivalDataStore((s) => s.currentFestival?.b2bSeparator);
+  const timeZone = useFestivalDataStore((s) => resolveFestivalTimeZone(s.currentFestival));
+  const nowMs = useNow(60_000);
+  const playing =
+    place.kind === 'stage' && !readOnly ? stageNowNext({ stageId: place.id, sets, days, nowMs, timeZone }) : null;
+  const setRows: { id: string; line: string; when: string }[] = [];
+  if (playing?.now) {
+    const { set } = playing.now;
+    setRows.push({ id: set.id, line: `Now: ${artistDisplayName(set, b2bSeparator)}`, when: '' });
+  }
+  if (playing?.next) {
+    const { set, start } = playing.next;
+    setRows.push({
+      id: set.id,
+      line: `Next: ${artistDisplayName(set, b2bSeparator)}`,
+      when: `, ${fmtStartsIn(start, nowMs, timeZone)}`,
+    });
+  }
   const walkLine = placeWalkLine(selfCoord, place);
   // An amenity is often named after its own kind ("Restrooms"); say it once.
   const kind =
@@ -63,37 +97,59 @@ export default function MapPlaceCard({
     <View style={[styles.card, { maxHeight: windowHeight * 0.45 }]}>
       <ScrollView contentContainerStyle={styles.body} bounces={false}>
       <View style={styles.head}>
-        {/* Plain sibling lines in one column, so a later line can slot in between. */}
-        <View style={styles.lines}>
-          <Text
-            style={styles.title}
-            numberOfLines={3}
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            accessibilityRole="header"
-            accessibilityLabel={place.name}
-          >
-            {place.name}
-          </Text>
-          {kind ? (
-            <Text style={styles.kind} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {kind}
-            </Text>
-          ) : null}
-          {walkLine ? (
-            <Text style={styles.walk} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {walkLine}
-            </Text>
-          ) : (
+        <Text
+          // A short head would let the first row or the location prompt slide under the icons.
+          style={[styles.title, (setRows.length > 0 || !kind) && styles.titleClearsButtons]}
+          numberOfLines={3}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          accessibilityRole="header"
+          accessibilityLabel={place.name}
+        >
+          {place.name}
+        </Text>
+        {setRows.length ? (
+          setRows.map((row) => (
             <AppPressable
-              // A soft deny can still be re-prompted; only a hard block or services off needs Settings.
-              onPress={geoState === 'denied' && onOpenSettings ? onOpenSettings : onLocate}
-              accessibilityRole="button" style={styles.locate}>
-              <Text style={styles.locateText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {locationPromptCopy(geoState)}
-              </Text>
+              key={row.id}
+              onPress={() => router.push(`/set/${row.id}`)}
+              style={styles.setRow}
+              accessibilityRole="button"
+              accessibilityLabel={row.line + row.when}
+            >
+              <View style={largeText ? styles.setLabelStacked : styles.setLabel}>
+                <Text style={styles.setText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {row.line}
+                </Text>
+                {/* Apart from the name, so a long artist is what gets cut, never the time. */}
+                {row.when ? (
+                  <Text style={styles.setWhen} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {largeText ? row.when.slice(2) : row.when}
+                  </Text>
+                ) : null}
+              </View>
+              <Ionicons name="chevron-forward" size={t.iconSize.xs} color={t.colors.text.muted} />
             </AppPressable>
-          )}
-        </View>
+          ))
+        ) : kind ? (
+          <Text style={styles.kind} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {kind}
+          </Text>
+        ) : null}
+        {readOnly ? null : walkLine ? (
+          <Text style={styles.walk} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {walkLine}
+          </Text>
+        ) : geoState === 'idle' || geoState === 'on' ? null : (
+          // 'idle' has no line: Show the way asks for location itself.
+          <AppPressable
+            // A soft deny can still be re-prompted; only a hard block or services off needs Settings.
+            onPress={geoState === 'denied' && onOpenSettings ? onOpenSettings : onLocate}
+            accessibilityRole="button" style={styles.locate}>
+            <Text style={styles.locateText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {locationPromptCopy(geoState)}
+            </Text>
+          </AppPressable>
+        )}
         <View style={styles.headButtons}>
           <AppPressable
             borderless
@@ -115,59 +171,82 @@ export default function MapPlaceCard({
           </AppPressable>
         </View>
       </View>
-      <View style={styles.actions}>
-        <Button
-          label={MAP_COPY.showWay}
-          size="sm"
-          icon="navigate"
-          onPress={onShowWay}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-        />
-        {onSetMeetingPoint && place.kind !== 'meeting-point' ? (
+      {readOnly ? null : (
+        <View style={styles.actions}>
           <Button
-            label={MAP_COPY.setMeetingPoint}
+            label={MAP_COPY.showWay}
             size="sm"
-            variant="secondary"
-            onPress={() => onSetMeetingPoint(place)}
+            icon="navigate"
+            onPress={onShowWay}
             maxFontSizeMultiplier={MAX_FONT_SCALE}
           />
-        ) : null}
-      </View>
+          {onSetMeetingPoint && place.kind !== 'meeting-point' ? (
+            <Button
+              label={MAP_COPY.setMeetingPoint}
+              size="sm"
+              variant="utility"
+              onPress={() => onSetMeetingPoint(place)}
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            />
+          ) : null}
+        </View>
+      )}
       </ScrollView>
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
+  // The padding is inside the scroll content, so the icon buttons' negative offset is not clipped.
   body: {
     gap: t.spacing[2],
-  },
-  card: {
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
+  },
+  card: {
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
+    borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.elevated,
     ...elevation.high,
   },
   head: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: t.spacing[2],
-  },
-  lines: {
-    flex: 1,
-    minWidth: 0,
     gap: 2,
   },
   title: {
     ...typeStyle('body', 700),
     color: t.colors.text.primary,
+    paddingRight: HEAD_BUTTONS_WIDTH,
+  },
+  titleClearsButtons: {
+    minHeight: 44 - t.spacing[2],
   },
   kind: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+    paddingRight: HEAD_BUTTONS_WIDTH,
+  },
+  setRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+  },
+  setLabel: {
+    flexDirection: 'row',
+    flexShrink: 1,
+  },
+  setLabelStacked: {
+    flexShrink: 1,
+  },
+  setText: {
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
+    flexShrink: 1,
+  },
+  setWhen: {
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
   },
   walk: {
     ...typeStyle('caption', 600),
@@ -182,6 +261,9 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.aqua,
   },
   headButtons: {
+    position: 'absolute',
+    top: -t.spacing[2],
+    right: -t.spacing[2],
     flexDirection: 'row',
   },
   iconButton: {

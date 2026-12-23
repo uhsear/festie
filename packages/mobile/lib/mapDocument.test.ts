@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
+import { shadeForDaylight } from '@festie/shared/utils';
 import { buildMapHtml } from './mapDocument';
 import {
   MAPLIBRE_CSS_SRC,
@@ -106,9 +107,9 @@ describe('map document theme', () => {
     const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
     const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
     expect(day).not.toMatch(/'rgba\(255,255,255,0\.(18|25)\)'/);
-    expect(day).toContain("(p.color || 'rgba(0,0,0,0.14)')");
+    expect(day).toContain("(shade(p.color) || 'rgba(0,0,0,0.14)')");
     expect(day).toContain("shade(z.color) || 'rgba(0,0,0,0.25)'");
-    expect(stage).toContain("(p.color || 'rgba(255,255,255,0.14)')");
+    expect(stage).toContain("(shade(p.color) || 'rgba(255,255,255,0.14)')");
   });
 
   it('shades amenity and zone colours and rings markers dark on Daylight only', () => {
@@ -318,8 +319,130 @@ describe('map document live markers', () => {
   });
 
   it('ranks markers by z-index, so an SOS stays above a peer added after it', () => {
-    const ranks = ['festie-stage', 'festie-marker', 'festie-peer', 'festie-self', 'festie-sos'].map(zIndex);
-    expect(ranks).toEqual([0, 1, 2, 3, 4]);
+    const ranks = ['festie-amenity', 'festie-stage', 'festie-marker', 'festie-peer', 'festie-self', 'festie-sos'].map(zIndex);
+    expect(ranks).toEqual([0, 1, 3, 4, 5, 6]);
+  });
+
+  describe('place markers', () => {
+    interface Place { id: string; label: string; kind: string; latitude: number; longitude: number; color?: string; amenityType?: string }
+    interface PlaceMarker { getElement: () => StubElement; options: { anchor: string; offset?: number[] } }
+
+    /** Runs the document's own renderPins and renderMapData against stub DOM and MapLibre objects. */
+    function loadPlaces(source = html) {
+      const markers: PlaceMarker[] = [];
+      class Marker {
+        constructor(readonly options: { element: StubElement; anchor: string; offset?: number[] }) {}
+        getElement() { return this.options.element; }
+        setLngLat() { return this; }
+        addTo() { markers.push(this); return this; }
+        remove() { markers.splice(markers.indexOf(this), 1); }
+      }
+      class LngLatBounds {
+        extend() {}
+      }
+      const start = source.indexOf('var SELECTED');
+      const code = source.slice(start, source.indexOf('// Zone polygons (Phase 4A).', start));
+      const win = {} as { __festieSetSelected: (kind: string | null, id: string | null) => void };
+      const create = () => new StubElement();
+      const api = new Function(
+        'window', 'document', 'maplibregl', 'post', 'fitTo',
+        `var FRAMED_PINS = false, PLACE_TAPS = true; ${code}; return { renderPins, renderMapData };`,
+      )(win, { createElement: create, createElementNS: create }, { Marker, LngLatBounds }, () => {}, () => {}) as Record<
+        'renderPins' | 'renderMapData',
+        (map: unknown, places: Place[]) => void
+      >;
+      const ringed = () =>
+        markers.filter((m) => m.getElement().classes.has('festie-selected')).map((m) => m.getElement().attrs['aria-label']);
+      return { ...api, markers, ringed, select: win.__festieSetSelected };
+    }
+
+    const place = (kind: string, id: string, over: Partial<Place> = {}): Place => ({
+      id, kind, label: id, latitude: 28.5, longitude: -81.4, ...over,
+    });
+
+    it('stands a stage on its point and hangs a meeting point below it, so neither covers the other name', () => {
+      const doc = loadPlaces();
+      doc.renderMapData({}, [place('stage', 'main', { color: '#ff00aa' })]);
+      doc.renderPins({}, [place('meeting-point', 'mp1')]);
+      const [stage, point] = doc.markers;
+      expect(stage!.options.anchor).toBe('bottom');
+      expect(stage!.getElement().children.map((c) => [...c.classes][0])).toEqual(['festie-stage-tag', 'festie-stage-stem']);
+      expect(stage!.getElement().children[0]!.style.border).toBe('2px solid #ff00aa');
+      expect(stage!.getElement().children[1]!.style.background).toBe('#ff00aa');
+      expect(point!.options).toMatchObject({ anchor: 'top', offset: [0, 2] });
+    });
+
+    it('darkens the stem on Daylight, where it is the only mark of the exact point', () => {
+      const doc = loadPlaces(buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight'));
+      // The app sends the Stage-theme aqua for a stage without a colour.
+      doc.renderMapData({}, [place('stage', 'main', { color: colors.accent.aqua }), place('stage', 'side')]);
+      const stems = doc.markers.map((m) => m.getElement().children[1]!.style.background);
+      expect(stems).toEqual([shadeForDaylight(colors.accent.aqua), 'var(--festie-aqua)']);
+    });
+
+    it('shows a meeting-point name as text, never as markup, with the full name for a screen reader', () => {
+      const doc = loadPlaces();
+      doc.renderPins({}, [place('meeting-point', 'mp1', { label: '<b>Totem</b>' })]);
+      const el = doc.markers[0]!.getElement();
+      const tag = el.children.find((c) => c.classes.has('festie-marker-tag'))!;
+      expect(tag.textContent).toBe('<b>Totem</b>');
+      expect(tag.children).toEqual([]);
+      expect(el.attrs['aria-label']).toBe('<b>Totem</b>');
+      expect(html.slice(html.indexOf('var PINS = [];'))).not.toContain('innerHTML');
+    });
+
+    it('keeps the ring on the chosen place when both layers are pushed again, and moves or clears it on request', () => {
+      const doc = loadPlaces();
+      const pushMapData = () => doc.renderMapData({}, [place('stage', 'x'), place('amenity', 'x'), place('amenity', 'y')]);
+      const pushPins = () => doc.renderPins({}, [place('meeting-point', 'x')]);
+      pushMapData();
+      pushPins();
+      expect(doc.ringed()).toEqual([]);
+      // The same id under another kind is another place.
+      for (const [kind, label] of [['stage', 'Stage: x'], ['amenity', 'Amenity: x'], ['meeting-point', 'x']] as const) {
+        doc.select(kind, 'x');
+        expect(doc.ringed()).toEqual([label]);
+        // Each push alone: the app re-sends one layer at a time, so neither may count on the other.
+        for (const push of [pushMapData, pushPins]) {
+          push();
+          expect(doc.ringed()).toEqual([label]);
+        }
+      }
+      doc.select(null, null);
+      expect(doc.ringed()).toEqual([]);
+    });
+
+    it('rings without a transform and lifts a chosen stage or amenity over its neighbours only', () => {
+      expect(zIndex('festie-stage\\.festie-selected')).toBe(2);
+      const own = html.slice(html.indexOf(':root {'), html.indexOf('<div id="map">'));
+      const rules = own.match(/[^{}]*\.festie-selected[^{}]*\{[^}]*\}/g)!;
+      expect(rules).toHaveLength(2);
+      expect(rules[0]).toMatch(/\.festie-marker\.festie-selected[\s\S]*box-shadow: 0 0 0 2px var\(--festie-ink\), 0 0 0 5px var\(--festie-aqua\)/);
+      expect(rules[1]).not.toContain('.festie-marker');
+      expect(rules.join()).not.toMatch(/(transform|scale)\s*:/);
+    });
+
+    it('draws first aid larger than the other amenities', () => {
+      const doc = loadPlaces();
+      doc.renderMapData({}, [place('amenity', 'aid', { amenityType: 'medical' }), place('amenity', 'tap', { amenityType: 'water' })]);
+      expect(doc.markers.map((m) => m.getElement().classes.has('festie-medical'))).toEqual([true, false]);
+      expect(html).toMatch(/\.festie-amenity \{[^}]*width: 20px; height: 20px/);
+      expect(html).toMatch(/\.festie-medical \{ width: 24px; height: 24px/);
+    });
+  });
+});
+
+describe('map document meeting point', () => {
+  it.each([
+    ['stage', colors, colors.text.onLightAccent],
+    ['daylight', colorsDaylight, colorsDaylight.text.onAccent],
+  ] as const)('is an aqua square with a readable flag and no coral (%s)', (theme, c, ink) => {
+    const html = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    const rule = html.match(/\.festie-marker \{[^}]*\}/)![0];
+    expect(html).toContain(`--festie-aqua: ${c.accent.aqua};`);
+    expect(rule).toContain(`background: var(--festie-aqua); color: ${ink};`);
+    expect(rule).toContain('border-radius: 8px');
+    expect(html).not.toContain('--festie-coral');
   });
 });
 
@@ -407,6 +530,39 @@ describe('map document place taps and camera padding', () => {
     expect(fitter.slice(0, 700)).toMatch(/HOME = null;[^\n]*\n\s*fitTo\([^\n]*\n\s*HOME = \{ center: map\.getCenter\(\), zoom: map\.getZoom\(\) \};\n\s*checkAway\(map\);/);
   });
 
+  it('moves an opened place only when its card or the tab bar covers it, and always when a zoom is asked for', () => {
+    const start = html.indexOf('window.__festieReveal =');
+    const code = html.slice(start, html.indexOf('// Sent before the first fit', start));
+    const moves: { zoom: number; offset: number[] }[] = [];
+    let y = 0;
+    const map = {
+      getContainer: () => ({ clientHeight: 600 }),
+      project: () => ({ y }),
+      getZoom: () => 15,
+      easeTo: (o: { zoom: number; offset: number[] }) => moves.push(o),
+    };
+    const win: Record<string, (...args: (number | null)[]) => void> = {};
+    new Function('window', 'map', 'INSET', 'post', code)(win, map, { bottom: 80 }, (msg: unknown) => {
+      throw new Error(JSON.stringify(msg));
+    });
+    const reveal = (at: number, zoom: number | null = null, ...below: number[]) => {
+      y = at;
+      win.__festieReveal!(-81.4, 28.5, 200, zoom, ...below);
+      return moves.splice(0);
+    };
+    // The clear area runs from 224 to 496, so its middle is 60 below the middle of the map.
+    expect(reveal(224)).toEqual([]);
+    expect(reveal(496)).toEqual([]);
+    expect(reveal(223)).toMatchObject([{ center: [-81.4, 28.5], zoom: 15, offset: [0, 60] }]);
+    expect(reveal(497)).toHaveLength(1);
+    expect(reveal(300, 17)).toMatchObject([{ zoom: 17, offset: [0, 60] }]);
+    // A marker that hangs 40 below its point ends the clear area 40 higher, at 456.
+    expect(reveal(456, null, 40)).toEqual([]);
+    expect(reveal(457, null, 40)).toMatchObject([{ zoom: 15, offset: [0, 40] }]);
+    // padding would stay on the map and shift every later move.
+    expect(code).not.toContain('padding:');
+  });
+
   it('lifts the credit over the tab bar and shows zoom buttons only on request, in the theme colours', () => {
     expect(html).toContain('.maplibregl-ctrl-bottom-left { left: 16px; bottom: calc(var(--festie-bottom-inset, 0px) + 20px); }');
     expect(html).toContain("setProperty('--festie-bottom-inset', bottom + 'px')");
@@ -416,6 +572,37 @@ describe('map document place taps and camera padding', () => {
     expect(html).toContain('@media (forced-colors: none) { .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); } }');
     const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
     expect(day).not.toContain('.maplibregl-ctrl-icon { filter: invert(1); }');
+  });
+
+  it('fades the map under the tab bar only when something covers it, below people, SOS and the credit', () => {
+    const fade = html.match(/\.festie-fade #map::after \{[^}]*\}/)![0];
+    expect(fade).toContain('z-index: 1; pointer-events: none;');
+    expect(fade).toContain('height: calc(var(--festie-bottom-inset, 0px) + 32px);');
+    const start = html.indexOf('window.__festieSetInset =');
+    const code = html.slice(start, html.indexOf('window.__festieSetZoomButtons', start));
+    const toggled: unknown[][] = [];
+    const doc = {
+      documentElement: { style: { setProperty: () => {} } },
+      body: { classList: { toggle: (...args: unknown[]) => toggled.push(args) } },
+    };
+    const win: Record<string, (...args: number[]) => void> = {};
+    new Function('window', 'document', `var INSET; ${code}`)(win, doc);
+    win.__festieSetInset!(83, 287, 80);
+    win.__festieSetInset!(0, 0, 0);
+    expect(toggled).toEqual([['festie-fade', true], ['festie-fade', false]]);
+  });
+
+  it.each([
+    ['stage', { 'raster-brightness-max': 0.7, 'raster-saturation': -0.25 }],
+    ['daylight', {}],
+  ] as const)('dims the site plan on the dark theme only, at the opacity the organizer chose (%s)', (theme, dimming) => {
+    const doc = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    const slice = (from: string, to: string) => doc.slice(doc.indexOf(from), doc.indexOf(to, doc.indexOf(from)));
+    const code = slice('var DAYLIGHT = ', 'function shade(') + slice('function renderSiteplan(', 'function init(mod)');
+    const layers: { paint: unknown }[] = [];
+    const map = { getSource: () => null, getLayer: () => null, addSource: () => {}, addLayer: (l: { paint: unknown }) => layers.push(l) };
+    new Function('map', `${code}; renderSiteplan(map, { url: 'u', coordinates: [], opacity: 0.9 });`)(map);
+    expect(layers.map((l) => l.paint)).toEqual([{ 'raster-opacity': 0.9, 'raster-fade-duration': 0, ...dimming }]);
   });
 
   it('stops the crew map at zoom 19 and lets an armed organizer target go to 22', () => {
@@ -685,6 +872,13 @@ describe('map document font scale', () => {
     expect(big).toContain('font: 700 15.4px');
     expect(big).toContain('font-size: 18.2px');
     expect(big).not.toContain('font: 700 11px');
+  });
+
+  it('widens stage and zone pills with the text, so larger text does not cut a name', () => {
+    const big = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, 1.4);
+    for (const cls of ['festie-stage-tag', 'festie-zone-label']) {
+      expect(big).toMatch(new RegExp(`\\.${cls} \\{[^}]*max-width: 196px`));
+    }
   });
 
   it('never shrinks below the base size and ignores a non-finite scale', () => {
