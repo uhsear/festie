@@ -230,6 +230,7 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: t.spacing[1],
   },
   setLabel: {
     flexDirection: 'row',
@@ -246,7 +247,6 @@ const useStyles = makeStyles((t) => ({
   setWhen: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
-    marginRight: t.spacing[1],
   },
   walk: {
     ...typeStyle('caption', 600),
