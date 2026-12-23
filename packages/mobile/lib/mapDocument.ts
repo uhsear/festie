@@ -233,6 +233,8 @@ export function buildMapHtml(
       width: 18px; height: 18px; border-radius: 50%;
       background: var(--festie-coral); border: 2px solid var(--festie-ink);
       box-shadow: 0 0 8px ${withAlpha(brand.coral, 0.6)};
+      /* Rank, not add order, decides overlap: places, meeting point 1, peer 2, self 3, SOS 4. */
+      z-index: 1;
     }
     /* Live peer: aqua avatar disc with the member's initials + a pulsing ring,
        visually distinct from the coral meeting-point pins. */
@@ -243,6 +245,7 @@ export function buildMapHtml(
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 4px ${withAlpha(brand.aqua, 0.25)};
       animation: festiePulse 2s ease-out infinite;
+      z-index: 2;
     }
     /* Stale peer (Snap Map-style): desaturated, no pulse, "last seen N ago" chip
        so an out-of-date dot can't be mistaken for a live one. */
@@ -271,6 +274,7 @@ export function buildMapHtml(
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 6px ${withAlpha(brand.coral, 0.35)};
       animation: festiePulse 1.2s ease-out infinite;
+      z-index: 4;
     }
     @keyframes festiePulse {
       0% { box-shadow: 0 0 0 0 ${withAlpha(brand.aqua, 0.45)}; }
@@ -310,6 +314,10 @@ export function buildMapHtml(
     }
     /* Zoom buttons: 44px touch targets (maplibre ships 29px). */
     .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+    /* Credit box and links: maplibre ships them for a white ground. */
+    .maplibregl-ctrl-attrib.maplibregl-compact { background: ${ui.bg}; color: ${ui.text}; }
+    .maplibregl-ctrl-attrib a { color: ${ui.text}; }
+    ${theme === 'daylight' ? '' : '.maplibregl-ctrl-attrib-button { filter: invert(1); }'}
     /* Zone label (Phase 4A): small uppercase chip at the zone centroid, tinted
        with the zone color. The polygon fill itself is a GL layer beneath every
        marker. Non-interactive. */
@@ -463,60 +471,79 @@ export function buildMapHtml(
       }
     }
 
-    // Live peer + SOS markers are pushed separately from meeting points and are
-    // fully re-rendered on every update (peers move), so we track + remove the
-    // previous batch instead of stacking duplicates.
-    var LIVE_MARKERS = [];
+    // Live peer + SOS markers are pushed separately from meeting points. One marker
+    // per id persists across pushes: a new fix moves and relabels the same element,
+    // so screen-reader focus and a tap in progress survive a friend walking.
+    var LIVE_MARKERS = Object.create(null);
+    function createLiveElement(kind) {
+      var el = document.createElement('div');
+      el.setAttribute('role', 'button');
+      if (kind === 'sos') {
+        el.className = 'festie-sos';
+        el.textContent = '!';
+        return { el: el };
+      }
+      el.className = 'festie-peer';
+      var ini = document.createElement('span');
+      // Phase 4C: direction-of-travel caret, rotated by the GPS course.
+      var dir = document.createElement('span');
+      dir.className = 'festie-peer-dir';
+      dir.setAttribute('aria-hidden', 'true');
+      dir.textContent = '▲';
+      var chip = document.createElement('span');
+      chip.className = 'festie-chip';
+      el.appendChild(ini);
+      el.appendChild(dir);
+      el.appendChild(chip);
+      return { el: el, ini: ini, dir: dir, chip: chip };
+    }
+    // Classes change through classList only: MapLibre adds its own class to the
+    // element. All text via textContent — never parsed as HTML (security-review H3/L6).
+    function updateLiveElement(entry, p) {
+      entry.item = p;
+      var aLabel = p.label + (p.sublabel ? ' - ' + p.sublabel : '');
+      entry.el.setAttribute('aria-label', aLabel);
+      entry.el.setAttribute('title', aLabel);
+      if (p.kind === 'sos') return;
+      // Avatar disc: greyed + chipped when stale, pulsing aqua when live.
+      entry.el.classList.toggle('festie-peer-stale', !!p.stale);
+      entry.ini.textContent = p.initial || '?';
+      // RN gates the heading (live peers with a real course only).
+      var hasHeading = typeof p.heading === 'number' && isFinite(p.heading);
+      entry.dir.hidden = !hasHeading;
+      if (hasHeading) entry.dir.style.transform = 'translateX(-50%) rotate(' + p.heading + 'deg)';
+      entry.chip.hidden = !(p.stale && p.age);
+      entry.chip.textContent = p.age || '';
+    }
     function renderLive(map, live) {
-      LIVE_MARKERS.forEach(function (m) { try { m.remove(); } catch (e) {} });
-      LIVE_MARKERS = [];
       var items = (live && live.items) || [];
+      var present = Object.create(null);
+      items.forEach(function (p) { present[p.id] = true; });
+      Object.keys(LIVE_MARKERS).forEach(function (id) {
+        if (present[id]) return;
+        try { LIVE_MARKERS[id].marker.remove(); } catch (e) {}
+        delete LIVE_MARKERS[id];
+      });
       var bounds = null;
       items.forEach(function (p) {
-        var el = document.createElement('div');
-        if (p.kind === 'sos') {
-          el.className = 'festie-sos';
-          el.textContent = '!';
+        var entry = LIVE_MARKERS[p.id];
+        if (entry) {
+          updateLiveElement(entry, p);
+          entry.marker.setLngLat([p.longitude, p.latitude]);
         } else {
-          // Avatar disc: greyed + chipped when stale, pulsing aqua when live. All
-          // text via textContent — never parsed as HTML (security-review H3/L6).
-          el.className = p.stale ? 'festie-peer festie-peer-stale' : 'festie-peer';
-          var ini = document.createElement('span');
-          ini.textContent = p.initial || '?';
-          el.appendChild(ini);
-          // Phase 4C: direction-of-travel caret, rotated by the GPS course. RN
-          // gates it (live peers with a real heading only); the document just
-          // rotates a fixed glyph — no math, no untrusted text parsed as HTML.
-          if (typeof p.heading === 'number' && isFinite(p.heading)) {
-            var dir = document.createElement('span');
-            dir.className = 'festie-peer-dir';
-            dir.setAttribute('aria-hidden', 'true');
-            dir.textContent = '▲';
-            dir.style.transform = 'translateX(-50%) rotate(' + p.heading + 'deg)';
-            el.appendChild(dir);
-          }
-          if (p.stale && p.age) {
-            var chip = document.createElement('span');
-            chip.className = 'festie-chip';
-            chip.textContent = p.age;
-            el.appendChild(chip);
-          }
-        }
-        var aLabel = p.label + (p.sublabel ? ' - ' + p.sublabel : '');
-        el.setAttribute('role', 'button');
-        el.setAttribute('aria-label', aLabel);
-        el.setAttribute('title', aLabel);
-        // Tapping a live peer or the SOS marker selects it as the pursue target.
-        // RN owns the arrow/ETA overlay; the document just reports the id + label.
-        (function (pin) {
-          el.addEventListener('click', function () {
+          entry = createLiveElement(p.kind);
+          updateLiveElement(entry, p);
+          // Tapping a live peer or the SOS marker selects it as the pursue target.
+          // RN owns the arrow/ETA overlay; the document reports the latest item.
+          entry.el.addEventListener('click', function () {
+            var pin = entry.item;
             post({ type: 'pursue-select', id: pin.id, label: pin.label, latitude: pin.latitude, longitude: pin.longitude });
           });
-        })(p);
-        var marker = new maplibregl.Marker({ element: el })
-          .setLngLat([p.longitude, p.latitude])
-          .addTo(map);
-        LIVE_MARKERS.push(marker);
+          entry.marker = new maplibregl.Marker({ element: entry.el })
+            .setLngLat([p.longitude, p.latitude])
+            .addTo(map);
+          LIVE_MARKERS[p.id] = entry;
+        }
         if (!bounds) {
           bounds = new maplibregl.LngLatBounds([p.longitude, p.latitude], [p.longitude, p.latitude]);
         } else {
@@ -756,7 +783,7 @@ export function buildMapHtml(
 
         // Authoring mode (Phase D, admin map editor). Cosmetic only: it records
         // which kind of feature the next placement tap will create ('stage' /
-        // 'amenity') and tints the canvas accordingly, then confirms back to RN.
+        // 'amenity') and posts nothing back to RN.
         // It does NOT open a second tap channel — placement still drives the
         // one-shot 'map-longpress' message exactly like the crew-map drop. The
         // mode value is whitelisted on the RN side before injection.
@@ -764,7 +791,6 @@ export function buildMapHtml(
         window.__festieSetAuthoring = function (mode) {
           AUTHORING = (mode === 'stage' || mode === 'amenity' || mode === 'zone' || mode === 'siteplan')
             ? mode : 'off';
-          post({ type: 'authoring', mode: AUTHORING });
           PLACE_TAPS = !PLACEMENT && AUTHORING === 'off';
           AUTHORING_ON = AUTHORING !== 'off';
           applyAmenityZoom(map);
@@ -788,7 +814,6 @@ export function buildMapHtml(
         window.__festieFlyTo = function (lng, lat, zoom) {
           try {
             map.flyTo({ center: [lng, lat], zoom: zoom || 16, duration: ${durationSpatial.slow} });
-            post({ type: 'recentered' });
           } catch (err) { post({ type: 'error', reason: 'flyto' }); }
         };
 
@@ -818,15 +843,13 @@ export function buildMapHtml(
             var arr = next || [];
             HAD_PINS = arr.length > 0;
             renderPins(map, arr);
-            post({ type: 'pins-updated', pins: arr.length });
           } catch (err) { post({ type: 'error', reason: 'pin-update' }); }
         };
 
-        // Push live peers + SOS markers (re-rendered each call).
+        // Push live peers + SOS markers (reconciled by id on each call).
         window.__festieSetPeers = function (live) {
           try {
             renderLive(map, live || { items: [] });
-            post({ type: 'peers-updated', peers: ((live && live.items) || []).length });
           } catch (err) { post({ type: 'error', reason: 'peer-update' }); }
         };
 
@@ -835,7 +858,6 @@ export function buildMapHtml(
         window.__festieSetMapData = function (markers) {
           try {
             renderMapData(map, markers || []);
-            post({ type: 'mapdata-updated', markers: (markers || []).length });
           } catch (err) { post({ type: 'error', reason: 'mapdata-update' }); }
         };
 
@@ -844,7 +866,6 @@ export function buildMapHtml(
         window.__festieSetZones = function (payload) {
           try {
             renderZones(map, payload || { collection: { type: 'FeatureCollection', features: [] }, labels: [] });
-            post({ type: 'zones-updated' });
           } catch (err) { post({ type: 'error', reason: 'zones-update' }); }
         };
 
@@ -853,7 +874,6 @@ export function buildMapHtml(
         window.__festieSetDraftPoints = function (points) {
           try {
             renderDraftPoints(map, points || []);
-            post({ type: 'draftpoints-updated', count: (points || []).length });
           } catch (err) { post({ type: 'error', reason: 'draftpoints-update' }); }
         };
 
@@ -862,7 +882,6 @@ export function buildMapHtml(
         window.__festieSetSiteplan = function (payload) {
           try {
             renderSiteplan(map, payload || null);
-            post({ type: 'siteplan-updated' });
           } catch (err) { post({ type: 'error', reason: 'siteplan-update' }); }
         };
 
@@ -872,7 +891,6 @@ export function buildMapHtml(
         window.__festieFitBounds = function (west, south, east, north) {
           try {
             map.fitBounds([[west, south], [east, north]], { padding: FIT_PADDING, maxZoom: 17, duration: 0 });
-            post({ type: 'fitted' });
           } catch (err) { post({ type: 'error', reason: 'fitbounds' }); }
         };
       } catch (err) {

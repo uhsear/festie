@@ -136,6 +136,205 @@ describe('map document attribution', () => {
     expect(html).toContain("new maplibregl.AttributionControl({ compact: true }), 'bottom-left'");
     expect(html).toContain("classList.remove('maplibregl-compact-show')");
   });
+
+  // MapLibre paints the box white on the two-class selector, so a bare one-class rule would lose.
+  it.each([
+    ['stage', colors],
+    ['daylight', colorsDaylight],
+  ] as const)('themes the credit box and its links (%s)', (theme, c) => {
+    const html = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, theme);
+    expect(html).toContain(
+      `.maplibregl-ctrl-attrib.maplibregl-compact { background: ${c.bg.primary}; color: ${c.text.primary}; }`,
+    );
+    expect(html).toContain(`.maplibregl-ctrl-attrib a { color: ${c.text.primary}; }`);
+    expect(html.includes('.maplibregl-ctrl-attrib-button { filter: invert(1); }')).toBe(theme !== 'daylight');
+  });
+});
+
+describe('map document live markers', () => {
+  const html = VARIANTS[0]![1];
+  interface Item {
+    id: string;
+    kind: 'peer' | 'sos';
+    label: string;
+    latitude: number;
+    longitude: number;
+    initial?: string;
+    sublabel?: string;
+    stale?: boolean;
+    age?: string;
+    heading?: number;
+  }
+
+  class StubElement {
+    classes = new Set<string>();
+    attrs: Record<string, string> = {};
+    style: Record<string, string> = {};
+    children: StubElement[] = [];
+    textContent = '';
+    hidden = false;
+    click = () => {};
+    classList = {
+      add: (c: string) => void this.classes.add(c),
+      toggle: (c: string, on: boolean) => void (on ? this.classes.add(c) : this.classes.delete(c)),
+    };
+    set className(value: string) {
+      this.classes = new Set(value.split(' '));
+    }
+    setAttribute(name: string, value: string) {
+      this.attrs[name] = value;
+    }
+    appendChild(child: StubElement) {
+      this.children.push(child);
+    }
+    addEventListener(_type: 'click', fn: () => void) {
+      this.click = fn;
+    }
+    /** What the marker shows: the text of each child that is not hidden. */
+    shown() {
+      return this.children.filter((c) => !c.hidden).map((c) => c.textContent);
+    }
+  }
+
+  /** Runs the document's own renderLive against stub DOM and MapLibre objects. */
+  function load() {
+    const count = { added: 0, removed: 0, elements: 0, fits: 0 };
+    const markers: { el: StubElement; at: number[] }[] = [];
+    const posted: unknown[] = [];
+    class Marker {
+      el: StubElement;
+      at: number[] = [];
+      constructor(options: { element: StubElement }) {
+        this.el = options.element;
+        this.el.classList.add('maplibregl-marker');
+      }
+      setLngLat(at: number[]) {
+        this.at = at;
+        return this;
+      }
+      addTo() {
+        count.added++;
+        markers.push(this);
+        return this;
+      }
+      remove() {
+        count.removed++;
+        markers.splice(markers.indexOf(this), 1);
+      }
+    }
+    class LngLatBounds {
+      extend() {}
+    }
+    const createElement = () => {
+      count.elements++;
+      return new StubElement();
+    };
+    const start = html.indexOf('var LIVE_MARKERS');
+    const code = html.slice(start, html.indexOf('// Static festival map data', start));
+    const renderLive = new Function(
+      'document',
+      'maplibregl',
+      'post',
+      `var HAD_PINS = false, FRAMED_LIVE = false, FIT_PADDING = 0; ${code}; return renderLive;`,
+    )({ createElement }, { Marker, LngLatBounds }, (msg: unknown) => posted.push(msg)) as (
+      map: unknown,
+      live: { items: Item[] },
+    ) => void;
+    return {
+      count,
+      markers,
+      posted,
+      push: (items: Item[]) => {
+        Object.assign(count, { added: 0, removed: 0, elements: 0 });
+        renderLive({ fitBounds: () => count.fits++ }, { items });
+      },
+    };
+  }
+
+  const peer = (n: number, over: Partial<Item> = {}): Item => ({
+    id: `peer:${n}`, kind: 'peer', label: `P${n}`, initial: 'P', latitude: 28.5, longitude: -81.3, ...over,
+  });
+  const sos = (over: Partial<Item> = {}): Item => ({
+    id: 'sos:9', kind: 'sos', label: 'Sam - SOS', latitude: 28.6, longitude: -81.4, ...over,
+  });
+  const zIndex = (cls: string) =>
+    Number(html.match(new RegExp(`\\.${cls} \\{[^}]*z-index: (\\d+)`))?.[1] ?? 0);
+
+  it('moves one of ten peers without removing or creating a marker', () => {
+    const doc = load();
+    const peers = Array.from({ length: 10 }, (_, i) => peer(i));
+    doc.push(peers);
+    expect(doc.count).toMatchObject({ added: 10, removed: 0 });
+    doc.push([peer(0, { latitude: 28.51 }), ...peers.slice(1)]);
+    expect(doc.count).toMatchObject({ added: 0, removed: 0, elements: 0 });
+    expect(doc.markers[0]!.at).toEqual([-81.3, 28.51]);
+    // The camera frames the live layer once, never on a later fix.
+    expect(doc.count.fits).toBe(1);
+  });
+
+  it('removes only the peer that left, and adds it again when it returns', () => {
+    const doc = load();
+    doc.push([peer(1), peer(2)]);
+    doc.push([peer(2)]);
+    expect(doc.count).toMatchObject({ added: 0, removed: 1 });
+    expect(doc.markers.map((m) => m.el.attrs['aria-label'])).toEqual(['P2']);
+    doc.push([peer(1), peer(2)]);
+    expect(doc.count).toMatchObject({ added: 1, removed: 0 });
+  });
+
+  it('relabels the same element when a peer goes stale and comes back', () => {
+    const doc = load();
+    doc.push([peer(1, { heading: 90, sublabel: 'live' })]);
+    const { el } = doc.markers[0]!;
+    expect(el.shown()).toEqual(['P', '▲']);
+    expect(el.children[1]!.style.transform).toContain('rotate(90deg)');
+
+    doc.push([peer(1, { stale: true, age: '6m ago', sublabel: 'last seen 6m ago' })]);
+    expect(doc.markers[0]!.el).toBe(el);
+    expect(el.shown()).toEqual(['P', '6m ago']);
+    expect(el.attrs['aria-label']).toBe('P1 - last seen 6m ago');
+    expect(el.attrs.title).toBe('P1 - last seen 6m ago');
+    // MapLibre positions the marker through its own class, so an update must not drop it.
+    expect([...el.classes].sort()).toEqual(['festie-peer', 'festie-peer-stale', 'maplibregl-marker']);
+
+    doc.push([peer(1, { sublabel: 'live' })]);
+    expect(el.shown()).toEqual(['P']);
+    expect([...el.classes].sort()).toEqual(['festie-peer', 'maplibregl-marker']);
+  });
+
+  it('starts the way to the latest position when a moved SOS or peer is tapped', () => {
+    const doc = load();
+    doc.push([peer(1), sos()]);
+    const [peerEl, sosEl] = doc.markers.map((m) => m.el);
+    // A peer who joins after the SOS is appended behind it; the SOS element stays.
+    doc.push([peer(1, { latitude: 28.52 }), peer(2), sos({ latitude: 28.61 })]);
+    expect(doc.count).toMatchObject({ added: 1, removed: 0 });
+    sosEl!.click();
+    peerEl!.click();
+    expect(doc.posted).toEqual([
+      { type: 'pursue-select', id: 'sos:9', label: 'Sam - SOS', latitude: 28.61, longitude: -81.4 },
+      { type: 'pursue-select', id: 'peer:1', label: 'P1', latitude: 28.52, longitude: -81.3 },
+    ]);
+  });
+
+  it('ranks markers by z-index, so an SOS stays above a peer added after it', () => {
+    const ranks = ['festie-stage', 'festie-marker', 'festie-peer', 'festie-self', 'festie-sos'].map(zIndex);
+    expect(ranks).toEqual([0, 1, 2, 3, 4]);
+  });
+});
+
+describe('map document messages', () => {
+  it('posts only the message types that OfflineMap reads', () => {
+    const html = VARIANTS[0]![1];
+    const bootstrap = html.slice(html.indexOf('var PINS = [];'));
+    const types = new Set([...bootstrap.matchAll(/post\(\{ type: '([^']+)'/g)].map((m) => m[1]!));
+    const reader = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', 'components', 'OfflineMap.tsx'),
+      'utf8',
+    );
+    expect(types.size).toBeGreaterThan(0);
+    expect([...types].filter((type) => !reader.includes(`msg.type === '${type}'`))).toEqual([]);
+  });
 });
 
 describe('map document place taps and camera padding', () => {

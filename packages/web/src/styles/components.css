@@ -574,7 +574,8 @@ button[aria-label='Back to app'] {
 }
 .festie-map-canvas .festie-sos-link {
   display: inline-block;
-  margin-top: 4px;
+  min-block-size: 44px;
+  line-height: 44px;
   color: var(--color-accent-aqua);
   font-weight: 600;
 }
@@ -597,8 +598,9 @@ button[aria-label='Back to app'] {
   border: 2px solid #fff;
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
   cursor: pointer;
-  /* Above amenity discs, which are added later and would cover the stage name. */
-  z-index: 2;
+  /* Above amenity discs, which are added later and would cover the stage name. Below the
+     meeting point (2), which the name tag would otherwise hide. */
+  z-index: 1;
 }
 .festie-stage-tag {
   position: absolute;
