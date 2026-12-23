@@ -959,6 +959,106 @@ describe('festivalDataStore', () => {
     });
   });
 
+  describe('two writes to the same key (an older failure keeps the newer value)', () => {
+    type Pending = { resolve: (v?: unknown) => void; reject: (err: Error) => void };
+    let puts: Pending[];
+    const store = () => useFestivalDataStore.getState();
+    const pick = (priority: 'must' | 'want-to-see' | null) => store().savePick({ festivalId: 'fest-1', setId: 'set-2', priority });
+    const failed = (write: Promise<unknown>) => expect(write).rejects.toThrow('Server error');
+
+    beforeEach(() => {
+      puts = [];
+      vi.mocked(api.put).mockImplementation(() => new Promise((resolve, reject) => puts.push({ resolve, reject })));
+      useFestivalDataStore.setState({ currentProfile: mockProfile, currentFestivalId: 'fest-1' });
+    });
+    afterEach(() => {
+      vi.mocked(api.put).mockReset();
+    });
+
+    it.each(['before', 'after'])('keeps the newer pick when the older one fails %s the newer save', async (order) => {
+      const older = pick('must');
+      const newer = pick('want-to-see');
+      if (order === 'after') {
+        puts[1]!.resolve();
+        await newer;
+      }
+      puts[0]!.reject(new Error('Server error'));
+      await failed(older);
+      puts[1]!.resolve();
+      await newer;
+
+      expect(store().currentProfile!.picks['set-2']).toBe('want-to-see');
+      expect(store().pickSync['set-2']).toBeUndefined();
+      expect(store().error).toBe('Server error');
+    });
+
+    it('keeps a pick that was cleared and set again to the value the failed write sent', async () => {
+      const first = pick('must');
+      const cleared = pick(null);
+      const again = pick('must');
+      puts[1]!.resolve();
+      puts[2]!.resolve();
+      await Promise.all([cleared, again]);
+      puts[0]!.reject(new Error('Server error'));
+      await failed(first);
+
+      expect(store().currentProfile!.picks['set-2']).toBe('must');
+    });
+
+    it('returns to the saved pick when the newer write fails first and the older one after it', async () => {
+      const older = pick('must');
+      const newer = pick('want-to-see');
+      puts[1]!.reject(new Error('Server error'));
+      await failed(newer);
+      puts[0]!.reject(new Error('Server error'));
+      await failed(older);
+
+      expect(store().currentProfile!.picks['set-2']).toBeUndefined();
+    });
+
+    it('still rolls back when a festival refresh reset pickSync while the write was in flight', async () => {
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+      const write = pick('must');
+      vi.mocked(api.get)
+        .mockResolvedValueOnce({ ...mockFestival, stages: [], days: [] })
+        .mockResolvedValueOnce([mockProfile]);
+      await store().selectFestival('fest-1');
+      expect(store().currentProfile!.picks['set-2']).toBe('must');
+      expect(store().pickSync).toEqual({});
+
+      puts[0]!.reject(new Error('Server error'));
+      await failed(write);
+      expect(store().currentProfile!.picks['set-2']).toBeUndefined();
+    });
+
+    it('keeps the newer note, reminder, interest mark and bulk-changed pick', async () => {
+      const olderWrites = [
+        store().saveNote({ festivalId: 'fest-1', setId: 'set-2', note: 'old' }),
+        store().saveReminder({ festivalId: 'fest-1', setId: 'set-2', minutes: 15 }),
+        store().setInterestPriority('lu-a', 'maybe'),
+        store().bulkSavePicks(['set-2', 'set-3'], 'maybe'),
+        store().restorePicks({ 'set-4': 'maybe' }),
+      ];
+      const newerWrites = [
+        store().saveNote({ festivalId: 'fest-1', setId: 'set-2', note: 'new' }),
+        store().saveReminder({ festivalId: 'fest-1', setId: 'set-2', minutes: 30 }),
+        store().setInterestPriority('lu-a', 'must'),
+        store().bulkSavePicks(['set-2', 'set-4'], 'must'),
+      ];
+      puts.slice(0, olderWrites.length).forEach((put) => put.reject(new Error('Server error')));
+      await Promise.all(olderWrites.map(failed));
+      puts.slice(olderWrites.length).forEach((put) => put.resolve());
+      await Promise.all(newerWrites);
+
+      const profile = store().currentProfile!;
+      expect(profile.notes['set-2']).toBe('new');
+      expect(profile.reminders).toEqual({ 'set-2': 30 });
+      expect(profile.interests?.['lu-a']?.priority).toBe('must');
+      // set-3 had only the failed write, so it still rolls back.
+      expect(profile.picks).toEqual({ 'set-1': 'must', 'set-2': 'must', 'set-4': 'must' });
+    });
+  });
+
   describe('applyProfilePatch', () => {
     it('keeps the live profile reminders when a picks echo arrives', () => {
       useFestivalDataStore.setState({

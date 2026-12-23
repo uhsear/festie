@@ -276,7 +276,9 @@ function slimProfileForCache(p: Profile): Pick<Profile, 'id' | 'userId' | 'name'
  * or an applyProfilePatch socket push) can commit its own change to the SAME
  * currentProfile; a whole-object restore silently erased it. `prev` maps each
  * touched key to its pre-call value — `undefined` means the key did not exist, so
- * it is deleted on rollback. Restores nothing (only surfaces the error) if the
+ * it is deleted on rollback. `written` maps each key to the value the call wrote
+ * (`undefined` for a removal): a key that no longer holds it has a newer write, so
+ * it keeps that value. Restores nothing (only surfaces the error) if the
  * profile is gone at catch time (navigated away / logged out mid-flight).
  */
 function rollbackKeys<T>(
@@ -284,6 +286,7 @@ function rollbackKeys<T>(
   set: (partial: Partial<FestivalDataStore>) => void,
   field: 'picks' | 'notes' | 'reminders' | 'interests',
   prev: Record<string, T | undefined>,
+  written: Record<string, T | undefined>,
   message: string,
 ): void {
   const cur = get().currentProfile;
@@ -293,12 +296,17 @@ function rollbackKeys<T>(
   }
   const next: Record<string, T> = { ...((cur[field] as Record<string, T> | undefined) ?? {}) };
   for (const key of Object.keys(prev)) {
+    if (next[key] !== written[key]) continue;
     const value = prev[key];
     if (value === undefined) delete next[key];
     else next[key] = value;
   }
   set({ currentProfile: { ...cur, [field]: next } as Profile, error: message });
 }
+
+// The newest savePick per set that has not failed. Not read from pickSync, because selectFestival empties that
+// while a write is in flight.
+const newestPickWrite = new Map<string, PickSyncEntry>();
 
 let _lastSelectFestivalId: string | null = null;
 
@@ -381,6 +389,7 @@ async function writeInterest(
   }
   // Snapshot only the one key this call owns (see rollbackKeys).
   const prevMark = get().currentProfile?.interests?.[entryId];
+  let writtenMark: InterestMark | undefined;
   set({ error: null });
   try {
     const { currentProfile } = get();
@@ -388,6 +397,7 @@ async function writeInterest(
       throw new Error('No active profile -- select a festival first');
     }
     const { mark, body } = plan(currentProfile.interests?.[entryId]);
+    writtenMark = mark;
     const interests = { ...(currentProfile.interests ?? {}) };
     if (mark) interests[entryId] = mark;
     else delete interests[entryId];
@@ -395,7 +405,8 @@ async function writeInterest(
     set({ currentProfile: { ...currentProfile, interests } });
     await trackedPut(get, set, `/profiles/${currentProfile.id}`, body, `interest-${currentProfile.id}-${entryId}`);
   } catch (err) {
-    rollbackKeys(get, set, 'interests', { [entryId]: prevMark }, mapErrorToUserMessage(err, 'Failed to save your mark'));
+    const message = mapErrorToUserMessage(err, 'Failed to save your mark');
+    rollbackKeys(get, set, 'interests', { [entryId]: prevMark }, { [entryId]: writtenMark }, message);
     throw err;
   }
 }
@@ -900,6 +911,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         pickSync: { ...get().pickSync, [request.setId]: syncEntry },
       });
       started = true;
+      newestPickWrite.set(request.setId, syncEntry);
 
       const outcome = await trackedPut(
         get,
@@ -916,7 +928,12 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       // Roll back ONLY this set's pick against the LATEST state so the UI never
       // shows a pick as saved when the write failed, WITHOUT discarding a
       // concurrent sibling mutation that committed while this PUT was in flight.
-      rollbackKeys(get, set, 'picks', { [request.setId]: prevPriority }, message);
+      // A newer write owns the pick even when it set the same value again (must, clear, must).
+      const newest = newestPickWrite.get(request.setId);
+      const superseded = newest !== undefined && newest !== syncEntry;
+      if (!superseded) newestPickWrite.delete(request.setId);
+      const prev = superseded ? {} : { [request.setId]: prevPriority };
+      rollbackKeys(get, set, 'picks', prev, { [request.setId]: request.priority ?? undefined }, message);
       if (started) swapPickSync(get, set, request.setId, syncEntry, { ...syncEntry, state: 'failed' });
       throw err;
     }
@@ -994,7 +1011,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to save picks');
       // Roll back only the picks this call changed, against the latest state.
-      rollbackKeys(get, set, 'picks', prevValues, message);
+      const written = Object.fromEntries(Object.keys(prevValues).map((setId) => [setId, priority]));
+      rollbackKeys(get, set, 'picks', prevValues, written, message);
       throw err;
     }
   },
@@ -1036,7 +1054,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to save note');
       // Roll back only this set's note against the latest state.
-      rollbackKeys(get, set, 'notes', { [request.setId]: prevNote }, message);
+      rollbackKeys(get, set, 'notes', { [request.setId]: prevNote }, { [request.setId]: request.note }, message);
       throw err;
     }
   },
@@ -1082,7 +1100,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to save reminder');
       // Roll back only this set's reminder against the latest state.
-      rollbackKeys(get, set, 'reminders', { [request.setId]: prevReminder }, message);
+      const written = { [request.setId]: request.minutes ?? undefined };
+      rollbackKeys(get, set, 'reminders', { [request.setId]: prevReminder }, written, message);
       throw err;
     }
   },
@@ -1140,7 +1159,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       );
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to restore picks');
-      rollbackKeys(get, set, 'picks', rollback, message);
+      rollbackKeys(get, set, 'picks', rollback, prev, message);
       throw err;
     }
   },
