@@ -30,7 +30,8 @@ describe('set sheet (source-level guards)', () => {
     expect(read('components/set-detail/styles.ts')).not.toMatch(/ {2}crewName: \{[^}]*flex: 1,/);
   });
 
-  it('offers no empty crew note on an archived festival', () => {
+  it('offers no empty crew note and no clash to settle on an archived festival', () => {
+    expect(sheet).toContain('set && !readOnly ? clashingSets(');
     expect(sheet).toContain('{currentProfile && (!readOnly || crew.value) ? (');
   });
 

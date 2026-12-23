@@ -300,8 +300,8 @@ export default function SetDetailScreen() {
   const artistLinks = useMemo(() => (set ? getSetLinks(set) : []), [set]);
   const isB2B = (set?.artists?.length ?? 0) > 1;
 
-  // Conflicts: other picked sets whose times overlap this one (web parity).
-  const conflicts = useMemo(() => (set ? clashingSets(sets, myPicks, set.id) : []), [sets, myPicks, set]);
+  // Conflicts: other picked sets whose times overlap this one (web parity). None to settle once the festival is archived.
+  const conflicts = useMemo(() => (set && !readOnly ? clashingSets(sets, myPicks, set.id) : []), [sets, myPicks, set, readOnly]);
 
   // Crew / who's going.
   const { activeCrew, others, crewNotes } = useSetCrew(set ?? null);

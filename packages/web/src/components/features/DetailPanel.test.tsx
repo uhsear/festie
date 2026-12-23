@@ -724,6 +724,17 @@ describe('DetailPanel', () => {
     expect(screen.queryByRole('heading', { name: 'Rate this set' })).not.toBeInTheDocument();
   });
 
+  it('shows no clash to settle and no empty crew note on an archived festival', () => {
+    const { unmount } = render(<DetailPanel {...defaultProps} />);
+    expect(screen.getByText('Clash Clear')).toBeInTheDocument();
+    expect(screen.getByTestId('notes-section')).toBeInTheDocument();
+    unmount();
+    readOnlyMock.value = true;
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.queryByText('Clash Clear')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('notes-section')).not.toBeInTheDocument();
+  });
+
   it('says nothing about read-only when an archived set holds no pick and no note', () => {
     readOnlyMock.value = true;
     render(<DetailPanel {...defaultProps} />);
