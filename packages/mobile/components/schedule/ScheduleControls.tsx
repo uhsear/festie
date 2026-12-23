@@ -201,7 +201,7 @@ export default function ScheduleControls({
 
   {/* F19 — offline-honest freshness for the flagship schedule surface,
       matching the crew tab's chip. Driven by festivalDataStore's
-      _festivalCachedAt; it shows only once the data is no longer fresh.
+      _festivalCachedAt; it shows only for stale, offline or queued data.
       Both views keep the status chips, phase shortcuts and offline chip on one scrolling
       line (the edges fade) so the day tabs and the lineup start high on the screen.
       Search, and the filter panel on Cards, hide the line without unmounting it: the offline chip
