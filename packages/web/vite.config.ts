@@ -116,7 +116,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // Deferred, so the SW registration script never blocks first paint.
       injectRegister: 'script-defer',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      // globPatterns already matches the icons; the default would list them twice.
+      includeManifestIcons: false,
       manifest: {
         name: 'Festival Planner · Festie',
         short_name: 'Festie',

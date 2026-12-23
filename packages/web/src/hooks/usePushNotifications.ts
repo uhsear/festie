@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { api } from '@festie/shared/services/api';
 import { useAuthStore } from '@festie/shared/stores/authStore';
+import { isStandalone } from './useIOSInstall';
 
 type PushPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
 type UnsupportedReason = 'browser' | 'ios-needs-install' | 'not-configured' | null;
@@ -113,10 +114,6 @@ export function usePushNotifications({ deferKeyUntilGranted = false }: UsePushNo
     const isIOS =
       /iPad|iPhone|iPod/.test(ua) ||
       (ua.includes('Mac') && typeof document !== 'undefined' && 'ontouchend' in document);
-    const isStandalone =
-      (typeof navigator !== 'undefined' && (navigator as unknown as { standalone?: boolean }).standalone === true) ||
-      (typeof window !== 'undefined' &&
-        window.matchMedia?.('(display-mode: standalone)').matches === true);
 
     if (!hasApis) {
       setIsSupported(false);
@@ -124,7 +121,7 @@ export function usePushNotifications({ deferKeyUntilGranted = false }: UsePushNo
       setChecking(false);
       return;
     }
-    if (isIOS && !isStandalone) {
+    if (isIOS && !isStandalone()) {
       setIsSupported(false);
       setUnsupportedReason('ios-needs-install');
       setChecking(false);

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act, within } from '@testing-library/react';
+import { render, screen, act, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 // Mock TanStack Router
@@ -44,8 +44,10 @@ vi.mock('../features/FestivalModeToggle', () => ({
 
 const mockBadge = vi.hoisted(() => ({ value: { count: 0, dot: false, label: null as string | null } }));
 vi.mock('../../hooks/useCrewAttention', () => ({ useCrewAttention: () => mockBadge.value }));
+vi.mock('../../lib/installAnalytics', () => ({ postInstallEvent: vi.fn() }));
 
 import Header from './Header';
+import { postInstallEvent } from '../../lib/installAnalytics';
 import { useThemeSync } from '../../lib/theme';
 
 // AppShell owns theme sync; mount both so the toggle's effect on <html> is observable.
@@ -355,6 +357,48 @@ describe('Header', () => {
       window.dispatchEvent(evt);
     });
     expect(screen.getByTestId('install-app-btn')).toBeInTheDocument();
+  });
+
+  describe('Install App click', () => {
+    function capturePrompt(prompt: () => Promise<void>, outcome: 'accepted' | 'dismissed') {
+      const evt = new Event('beforeinstallprompt');
+      Object.assign(evt, { prompt, userChoice: Promise.resolve({ outcome }) });
+      act(() => {
+        window.dispatchEvent(evt);
+      });
+    }
+
+    beforeEach(() => {
+      window.__festieInstallPrompt = null;
+    });
+
+    it.each(['accepted', 'dismissed'] as const)('reports an %s prompt and hides the button', async (outcome) => {
+      render(<Header />);
+      capturePrompt(vi.fn().mockResolvedValue(undefined), outcome);
+      vi.mocked(postInstallEvent).mockClear();
+      await userEvent.click(screen.getByTestId('install-app-btn'));
+      await waitFor(() => expect(screen.queryByTestId('install-app-btn')).not.toBeInTheDocument());
+      expect(vi.mocked(postInstallEvent).mock.calls).toEqual([[outcome]]);
+    });
+
+    it('reports nothing when the prompt fails', async () => {
+      render(<Header />);
+      capturePrompt(vi.fn().mockRejectedValue(new Error('already used')), 'accepted');
+      vi.mocked(postInstallEvent).mockClear();
+      await userEvent.click(screen.getByTestId('install-app-btn'));
+      await waitFor(() => expect(screen.queryByTestId('install-app-btn')).not.toBeInTheDocument());
+      expect(postInstallEvent).not.toHaveBeenCalled();
+    });
+
+    it('hides a leftover button when the Help row already used the prompt', async () => {
+      render(<Header />);
+      capturePrompt(vi.fn().mockResolvedValue(undefined), 'accepted');
+      vi.mocked(postInstallEvent).mockClear();
+      window.__festieInstallPrompt = null;
+      await userEvent.click(screen.getByTestId('install-app-btn'));
+      await waitFor(() => expect(screen.queryByTestId('install-app-btn')).not.toBeInTheDocument());
+      expect(postInstallEvent).not.toHaveBeenCalled();
+    });
   });
 
   describe('guest sign-in entry', () => {
