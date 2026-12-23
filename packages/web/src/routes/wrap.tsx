@@ -375,6 +375,7 @@ function CrewWrapTab({
   photoAlbumUrl: string | null;
 }) {
   const navigate = useNavigate();
+  const archived = useFestivalArchivedById(festivalId);
   const { toast, toastError } = useToast();
   const posterRef = useRef<HTMLDivElement>(null);
   const slug = useFestivalStore((s) => s.festivals.find((f) => f.id === festivalId)?.slug);
@@ -643,7 +644,7 @@ function CrewWrapTab({
             Share {COPY.wrap.crewName}
           </Button>
         </section>
-      ) : hasData ? (
+      ) : hasData && archived === false ? (
         <p className="text-center text-sm text-text-secondary">{CREW_SHARE_LOCKED}</p>
       ) : null}
     </div>

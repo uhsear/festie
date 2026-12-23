@@ -20,7 +20,7 @@ describe('personal wrap tab and empty-state source guards', () => {
   it('offers a write only when the festival is known to be live', () => {
     expect(wrap).toMatch(/archived === false\s+\? \{ label: COPY\.wrap\.empty\.cta,/);
     expect(wrap).toContain('const rateNext = archived === false && toRate > 0;');
-    expect(wrap.match(/archived === false/g)).toHaveLength(4);
+    expect(wrap.match(/archived === false/g)).toHaveLength(5);
   });
 
   it('the row under the cards goes to Rate while sets are left, else to the caught list', () => {
