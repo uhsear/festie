@@ -234,8 +234,9 @@ describe('map document live markers', () => {
       'document',
       'maplibregl',
       'post',
-      `var HAD_PINS = false, FRAMED_LIVE = false, FIT_PADDING = 0; ${code}; return renderLive;`,
-    )({ createElement }, { Marker, LngLatBounds }, (msg: unknown) => posted.push(msg)) as (
+      'fitTo',
+      `var HAD_PINS = false, FRAMED_LIVE = false; ${code}; return renderLive;`,
+    )({ createElement }, { Marker, LngLatBounds }, (msg: unknown) => posted.push(msg), () => count.fits++) as (
       map: unknown,
       live: { items: Item[] },
     ) => void;
@@ -245,7 +246,7 @@ describe('map document live markers', () => {
       posted,
       push: (items: Item[]) => {
         Object.assign(count, { added: 0, removed: 0, elements: 0 });
-        renderLive({ fitBounds: () => count.fits++ }, { items });
+        renderLive({}, { items });
       },
     };
   }
@@ -343,11 +344,95 @@ describe('map document place taps and camera padding', () => {
     return html.slice(start, html.indexOf('\n    function ', start + 1));
   };
 
-  it('posts place-select and pads every fit with FIT_PADDING', () => {
+  it('posts place-select and frames every fit through fitTo', () => {
     expect(html).toContain('place-select');
-    expect(html).toContain('var FIT_PADDING =');
-    expect(html).not.toContain('padding: 48');
-    expect(html).not.toContain('padding: 64');
+    const own = html.slice(html.indexOf('var PINS = [];'));
+    expect(own.match(/(?<!function )fitTo\(map, /g)).toHaveLength(3);
+    expect(own.match(/\.fitBounds\(/g)).toHaveLength(1);
+    expect(body('fitTo')).toContain('map.fitBounds(bounds, { padding: padding,');
+  });
+
+  interface Padding { top: number; bottom: number; left: number; right: number }
+  /** Runs the document's fitTo on a stub map: a site of w x h units, zoomed to fill what the padding leaves. */
+  function fit(site: { w: number; h: number }, inset: [number, number, number], screen = { w: 390, h: 600 }) {
+    const start = html.indexOf('var INSET =');
+    const code = html.slice(start, html.indexOf("// The festival's own view.", start));
+    let used: Padding | undefined;
+    const map = {
+      cameraForBounds: (_b: unknown, o: { padding: Padding }) => {
+        const [w, h] = [screen.w - o.padding.left - o.padding.right, screen.h - o.padding.top - o.padding.bottom];
+        return w > 0 && h > 0 ? { zoom: Math.log2(Math.min(w / site.w, h / site.h)) } : undefined;
+      },
+      fitBounds: (_b: unknown, o: { padding: Padding }) => (used = o.padding),
+    };
+    const [bottom, stackHeight, stackWidth] = inset;
+    new Function('map', `${code}; INSET = { bottom: ${bottom}, stackHeight: ${stackHeight}, stackWidth: ${stackWidth} }; fitTo(map, null, 17, 0);`)(map);
+    return used!;
+  }
+
+  it('opens a wide site above the button column and a tall one beside it, both clear of the tab bar', () => {
+    const crew: [number, number, number] = [83, 287, 80];
+    expect(fit({ w: 300, h: 150 }, crew)).toEqual({ top: 40, left: 16, right: 16, bottom: 299 });
+    expect(fit({ w: 150, h: 400 }, crew)).toEqual({ top: 40, left: 16, right: 88, bottom: 99 });
+    // No room above the column on a short screen: that view gives nothing, so the other one is used.
+    expect(fit({ w: 300, h: 150 }, crew, { w: 320, h: 330 })).toEqual({ top: 40, left: 16, right: 88, bottom: 99 });
+    expect(fit({ w: 300, h: 150 }, crew, { w: 320, h: 100 })).toEqual({ top: 40, left: 16, right: 88, bottom: 99 });
+  });
+
+  it('keeps an even 16 around the site in the organizer editor, where nothing covers the map', () => {
+    expect(fit({ w: 300, h: 150 }, [0, 0, 0])).toEqual({ top: 40, left: 16, right: 16, bottom: 16 });
+  });
+
+  it('posts camera-away only when the festival view is left or found again', () => {
+    const start = html.indexOf('var HOME =');
+    const code = html.slice(start, html.indexOf('// Place-marker taps', start));
+    const posted: unknown[] = [];
+    const view = { zoom: 15, inside: true };
+    const map = { getZoom: () => view.zoom, getBounds: () => ({ contains: () => view.inside }) };
+    const check = new Function('post', 'HAS_CENTER', 'CENTER', `${code}; return checkAway;`)(
+      (msg: unknown) => posted.push(msg), true, { longitude: -81.4, latitude: 28.5 },
+    ) as (m: unknown) => void;
+    const move = (zoom: number, inside = true) => {
+      Object.assign(view, { zoom, inside });
+      check(map);
+      return posted.splice(0);
+    };
+    expect(move(16)).toEqual([]);
+    expect(move(16.1)).toEqual([{ type: 'camera-away', away: true }]);
+    expect(move(18)).toEqual([]);
+    expect(move(15)).toEqual([{ type: 'camera-away', away: false }]);
+    expect(move(15, false)).toEqual([{ type: 'camera-away', away: true }]);
+    // A new festival fit is the new home, so its own moveend is not measured against the old one.
+    const fitter = html.slice(html.indexOf('window.__festieFitBounds ='));
+    expect(fitter.slice(0, 700)).toMatch(/HOME = null;[^\n]*\n\s*fitTo\([^\n]*\n\s*HOME = \{ center: map\.getCenter\(\), zoom: map\.getZoom\(\) \};\n\s*checkAway\(map\);/);
+  });
+
+  it('lifts the credit over the tab bar and shows zoom buttons only on request, in the theme colours', () => {
+    expect(html).toContain('.maplibregl-ctrl-bottom-left { left: 16px; bottom: calc(var(--festie-bottom-inset, 0px) + 20px); }');
+    expect(html).toContain("setProperty('--festie-bottom-inset', bottom + 'px')");
+    expect(html).toContain('.maplibregl-ctrl-group { display: none; }');
+    expect(html).toContain('.festie-zoom-buttons .maplibregl-ctrl-group { display: block; }');
+    expect(html).toContain(`.maplibregl-ctrl-group:not(:empty) { background: ${colors.bg.elevated};`);
+    expect(html).toContain('@media (forced-colors: none) { .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); } }');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
+    expect(day).not.toContain('.maplibregl-ctrl-icon { filter: invert(1); }');
+  });
+
+  it('stops the crew map at zoom 19 and lets an armed organizer target go to 22', () => {
+    expect(html).toContain('maxZoom: CREW_MAX_ZOOM,');
+    const start = html.indexOf('var AUTHORING = ');
+    const code = html.slice(start, html.indexOf("map.on('click'", start));
+    const zooms: number[] = [];
+    let zoom = 15;
+    const win: Record<string, (mode: string) => void> = {};
+    new Function('window', 'map', 'CREW_MAX_ZOOM', `var PLACE_TAPS, PLACEMENT = false; ${code}`)(
+      win, { setMaxZoom: (z: number) => zooms.push(z), getZoom: () => zoom }, 19,
+    );
+    win.__festieSetAuthoring!('off');
+    win.__festieSetAuthoring!('stage');
+    zoom = 21;
+    win.__festieSetAuthoring!('off');
+    expect(zooms).toEqual([19, 22, 21]);
   });
 
   // The RN place card replaces the popup. A place tap stops propagation only while

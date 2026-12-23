@@ -143,6 +143,31 @@ describe('locate button and one tap to go', () => {
   });
 });
 
+describe('bottom-left corner and first view', () => {
+  it('tells the document what covers the map before anything frames the camera', () => {
+    const inset = src.indexOf('window.__festieSetInset(${coveredBottom}, ${columnTop}, ${columnWidth})');
+    expect(inset).toBeGreaterThan(0);
+    for (const later of ['window.__festieSetPins(', 'window.__festieSetPeers(', 'window.__festieFitBounds(']) {
+      expect(src.indexOf(later), later).toBeGreaterThan(inset);
+    }
+    // An input of the document would reload the whole page on a rotation.
+    expect(between('buildMapHtml(\n', 'const extraHosts')).not.toMatch(/inset|covered|column/i);
+  });
+
+  it('shows zoom buttons only in the editor or with a screen reader', () => {
+    expect(src).toContain('const zoomButtons = useScreenReaderEnabled() || inEditor;');
+    expect(src).toContain('window.__festieSetZoomButtons(${zoomButtons})');
+  });
+
+  it('offers Show festival only away from the festival view, and not beside the far notice that has it', () => {
+    expect(src).toContain('{interactive && cameraAway && farNoticeM === null && (camera.bounds || camera.center) ? (');
+    const button = between('testID="map-show-festival"', '</AppPressable>');
+    expect(button).toContain('onPress={showFestival}');
+    expect(button).toContain('accessibilityLabel={MAP_COPY.showFestival}');
+    expect(src).toContain('setCameraAway(msg.away === true);');
+  });
+});
+
 describe('the offline list of an archived festival', () => {
   it('makes stages, amenities and meeting points plain rows, and keeps SOS and live people tappable', () => {
     const inert = /if \(readOnly\) return <View style=\{styles\.row\} accessible accessibilityLabel=\{name\}>\{body\}<\/View>;/;

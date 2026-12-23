@@ -85,6 +85,7 @@ import AmenityIcon from './AmenityIcon';
 import Button from './Button';
 import EmptyState from './EmptyState';
 import MapPlaceCard from './MapPlaceCard';
+import { useScreenReaderEnabled } from './SosControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // What the list under the banner holds: it is not only meeting points.
@@ -369,6 +370,10 @@ export default function OfflineMap({
   const inEditor = draftPoints !== undefined;
   // An archived festival has nothing left on site, so its map shows places but leads to none of them.
   const readOnly = useFestivalReadOnly() && !inEditor;
+  // The map has left the festival's own view, as the WebView reports it.
+  const [cameraAway, setCameraAway] = useState(false);
+  // People pinch or double-tap to zoom; an organizer places pins precisely and a screen reader user cannot pinch.
+  const zoomButtons = useScreenReaderEnabled() || inEditor;
 
   const pins = useMemo(() => extractMeetingPointPins(meetingPoints), [meetingPoints]);
   // Stage + amenity pins from the festival's map data (Phase A/B contract).
@@ -739,11 +744,11 @@ export default function OfflineMap({
 
   // Frame a point. `__festieFlyTo` only exists once the map is up; the `&&` guard
   // no-ops otherwise, and webRef is null while the fallback list shows. Only
-  // numbers that passed Number.isFinite are spliced in.
-  const flyTo = useCallback((longitude: number, latitude: number, zoom: number) => {
+  // numbers that passed Number.isFinite are spliced in. `home`: the point is the festival's own view.
+  const flyTo = useCallback((longitude: number, latitude: number, zoom: number, home = false) => {
     if (!webRef.current || !Number.isFinite(longitude) || !Number.isFinite(latitude)) return;
     webRef.current.injectJavaScript(
-      `window.__festieFlyTo && window.__festieFlyTo(${longitude}, ${latitude}, ${zoom}); true;`,
+      `window.__festieFlyTo && window.__festieFlyTo(${longitude}, ${latitude}, ${zoom}, ${home}); true;`,
     );
   }, []);
 
@@ -1053,6 +1058,7 @@ export default function OfflineMap({
         latitude?: number;
         longitude?: number;
         on?: boolean;
+        away?: boolean;
         id?: string | number;
         label?: string;
         kind?: string;
@@ -1071,6 +1077,7 @@ export default function OfflineMap({
           fitBoundsRef.current = false;
           framedSosRef.current = new Set();
           setPlacing(false);
+          setCameraAway(false);
           setPhase('map');
           setDocGen((g) => g + 1);
         }
@@ -1102,6 +1109,8 @@ export default function OfflineMap({
         if (kind !== 'meeting-point' && kind !== 'stage' && kind !== 'amenity') return;
         const pin = findMapPin(kind, id, allPins);
         if (pin) selectPin(pin);
+      } else if (msg.type === 'camera-away') {
+        setCameraAway(msg.away === true);
       } else if (msg.type === 'placement') {
         // The WebView confirms the true placement state (it auto-exits after a
         // drop) — mirror it so the toggle button reflects reality. Not while authoring: the
@@ -1192,6 +1201,24 @@ export default function OfflineMap({
       setPhase('loading');
     }
   }, [phase, hasAnythingToPlot]);
+
+  // What covers the map: the tab bar and the button column. Sent before every effect below that frames the
+  // camera, because the document's fit reads it. The editor's map has neither.
+  // Android's native tab bar already absorbs the bottom inset (see map.tsx), as SOS does.
+  const fabInset = (Platform.OS === 'ios' ? insets.bottom : 0) + bottomInset;
+  const coveredBottom = inEditor ? 0 : fabInset;
+  const columnTop = inEditor ? 0 : (onMapPress ? styles.dropPinButton.bottom : styles.recenterFab.bottom) + 48 + fabInset;
+  const columnWidth = inEditor ? 0 : t.spacing[4] + 64;
+  useEffect(() => {
+    if (phase !== 'map' || !webRef.current) return;
+    webRef.current.injectJavaScript(
+      `window.__festieSetInset && window.__festieSetInset(${coveredBottom}, ${columnTop}, ${columnWidth}); true;`,
+    );
+  }, [phase, docGen, coveredBottom, columnTop, columnWidth]);
+  useEffect(() => {
+    if (phase !== 'map' || !webRef.current) return;
+    webRef.current.injectJavaScript(`window.__festieSetZoomButtons && window.__festieSetZoomButtons(${zoomButtons}); true;`);
+  }, [phase, docGen, zoomButtons]);
 
   // Push meeting-point pins into the WebView once the map is up and whenever they
   // change. This is the ONLY path pin data enters the document — serialized with
@@ -1304,7 +1331,7 @@ export default function OfflineMap({
     const coords = stagePins.map((s) => `${s.latitude},${s.longitude}`);
     seenStagesRef.current = { docGen, coords };
     const loneStage = loneStageOffScreen(camera, docCenter, hasStages);
-    if (loneStage && coords.some((c) => !seen.includes(c))) flyTo(loneStage.longitude, loneStage.latitude, 15);
+    if (loneStage && coords.some((c) => !seen.includes(c))) flyTo(loneStage.longitude, loneStage.latitude, 15, true);
   }, [phase, docGen, camera, docCenter, stagePins, hasStages, flyTo]);
 
   // Push the authoring mode into the WebView whenever it (or the map phase)
@@ -1434,7 +1461,7 @@ export default function OfflineMap({
         return;
       }
     }
-    if (camera.center) flyTo(camera.center.longitude, camera.center.latitude, 15);
+    if (camera.center) flyTo(camera.center.longitude, camera.center.latitude, 15, true);
   }, [camera, flyTo]);
   const recenterToMe = useCallback(() => {
     if (selfCoord) {
@@ -1820,8 +1847,6 @@ export default function OfflineMap({
 
   // ── Map (WebView) ───────────────────────────────────────────────────────────
   const showCard = interactive && !!place;
-  // Android's native tab bar already absorbs the bottom inset (see map.tsx), as SOS does.
-  const fabInset = (Platform.OS === 'ios' ? insets.bottom : 0) + bottomInset;
   const call911 = () => {
     Linking.openURL('tel:911').catch((err: unknown) => console.warn('OfflineMap call 911', err));
   };
@@ -1965,6 +1990,24 @@ export default function OfflineMap({
               ) : (
                 <Ionicons name="locate-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
               )}
+            </AppPressable>
+          ) : null}
+
+          {/* The way back to the whole site, above the credit (24 high) and the zoom buttons (88) when they show. */}
+          {interactive && cameraAway && farNoticeM === null && (camera.bounds || camera.center) ? (
+            <AppPressable
+              testID="map-show-festival"
+              style={[
+                styles.recenterFab,
+                styles.showFestivalFab,
+                { bottom: styles.showFestivalFab.bottom + coveredBottom + (zoomButtons ? 88 + t.spacing[3] : 0) },
+              ]}
+              onPress={showFestival}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={MAP_COPY.showFestival}
+            >
+              <Ionicons name="scan-outline" size={t.iconSize.md} color={t.colors.text.primary} />
             </AppPressable>
           ) : null}
 
@@ -2226,6 +2269,12 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
     ...elevation.low,
+  },
+  // The same round control in the bottom-left corner.
+  showFestivalFab: {
+    left: t.spacing[4],
+    right: 'auto',
+    bottom: t.spacing[5] + 24 + t.spacing[3],
   },
   // No insets: the button's own centring places an absolute child in its exact centre.
   locateDot: {
