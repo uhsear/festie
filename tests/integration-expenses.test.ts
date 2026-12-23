@@ -1,6 +1,7 @@
 import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
-import { assert, startServer, registerUser, joinFestivalProfile } from './_integration-helpers';
+import { createStores } from '../lib/db/index.js';
+import { assert, startServer, registerUser, joinFestivalProfile, Pool, TEST_DATABASE_URL } from './_integration-helpers';
 
 const servers: TestServer[] = [];
 
@@ -81,6 +82,50 @@ describe('Integration — crew money', { concurrency: 1 }, () => {
     const bobBalance = after.balances.find((b: any) => b.userId === bob.user.id);
     assert.ok([-5000, -5001].includes(Math.round(bobBalance.balance * 100)));
   });
+
+  for (const how of ['leaves', 'is removed', 'is deleted']) {
+    test(`the plan stays empty when a settled member ${how}`, async () => {
+      const { server, crew, alice, bob, charlie } = await crewOfThree();
+      const base = `/api/v1/crews/${crew.id}`;
+      await server.request
+        .post(`${base}/expenses`)
+        .set('x-user-token', alice.token)
+        .send({ description: 'Gas', amount: 90, splitWith: [alice, bob, charlie].map((u) => u.user.id) })
+        .expect(201);
+      for (const u of [bob, charlie]) {
+        await server.request
+          .post(`${base}/expenses/settle`)
+          .set('x-user-token', u.token)
+          .send({ toUserId: alice.user.id, amount: 30 })
+          .expect(201);
+      }
+      assert.deepEqual((await plan(server, crew.id, alice.token)).settlements, []);
+
+      if (how === 'leaves') {
+        await server.request.delete(`${base}/leave`).set('x-user-token', charlie.token).expect(200);
+      } else if (how === 'is removed') {
+        await server.request
+          .delete(`${base}/members/${charlie.user.id}`)
+          .set('x-user-token', alice.token)
+          .expect(200);
+      } else {
+        const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+        try {
+          // startServer truncates users, which removes the placeholder migration 116 seeds.
+          await pool.query(
+            "INSERT INTO users (id, username, created_at, deleted_at) VALUES ('deleted-user', '[deleted user]', NOW(), '9999-12-31T00:00:00Z') ON CONFLICT (id) DO NOTHING",
+          );
+          await createStores(pool).users.hardDelete(charlie.user.id);
+        } finally {
+          await pool.end();
+        }
+      }
+
+      const after = await plan(server, crew.id, alice.token);
+      assert.deepEqual(after.balances.map((b: any) => b.balance), [0, 0]);
+      assert.deepEqual(after.settlements, []);
+    });
+  }
 
   test('the owner can set USD, a member gets 403, and any other currency is refused', async () => {
     const { server, crew, alice, bob } = await crewOfThree();

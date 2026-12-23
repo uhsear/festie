@@ -1035,6 +1035,206 @@ describe('expenses store — uneven shares (split_amounts)', () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// 8. A departed person whose own net over the whole ledger is zero stays in the
+// split, so nobody else's balance moves. Every other departed case is unchanged.
+// ---------------------------------------------------------------------------
+describe('expenses store — settled members who left', () => {
+  type Row = {
+    paid_by: string;
+    amount: string;
+    split_with: string[];
+    split_amounts?: Record<string, number>;
+    category?: string;
+    created_by?: string | null;
+  };
+  const dollars = (cents: number) => (cents / 100).toFixed(2);
+  const spent = (paidBy: string, cents: number, splitWith: string[], splitAmounts?: Record<string, number>): Row => ({
+    paid_by: paidBy,
+    amount: dollars(cents),
+    split_with: splitWith,
+    split_amounts: splitAmounts,
+    category: 'food',
+    created_by: paidBy,
+  });
+  const paid = (from: string, to: string, cents: number): Row => ({
+    paid_by: from,
+    amount: dollars(cents),
+    split_with: [to],
+    category: 'settlement',
+    created_by: from,
+  });
+  // users.hardDelete and retention_cleanup() rewrite paid_by only.
+  const hardDeleted = (rows: Row[], id: string) =>
+    rows.map((r) => (r.paid_by === id ? { ...r, paid_by: 'deleted-user' } : r));
+
+  const ledger = async (rows: Row[], memberIds: string[]) => {
+    const members = memberIds.map((id) => ({ user_id: id, username: id }));
+    return createExpensesStore(asPool(makePool([{ rows }, { rows: members }]))).getBalancesCents('crew-1');
+  };
+  const balances = async (rows: Row[], memberIds: string[]) =>
+    Object.fromEntries((await ledger(rows, memberIds)).map((b) => [b.userId, b.balanceCents]));
+
+  const cabin = [spent('a', 9000, ['a', 'b', 'c']), paid('b', 'a', 3000), paid('c', 'a', 3000)];
+
+  it('keeps the plan empty when one of three settled members leaves or is deleted', async () => {
+    assert.deepStrictEqual(await balances(cabin, ['a', 'b', 'c']), { a: 0, b: 0, c: 0 });
+    for (const rows of [cabin, hardDeleted(cabin, 'c')]) {
+      const after = await ledger(rows, ['a', 'b']);
+      assert.deepStrictEqual(after.map((b) => b.balanceCents), [0, 0]);
+      assert.deepStrictEqual(simplifyDebts(after), []);
+    }
+  });
+
+  it('keeps an open debt between the others unchanged', async () => {
+    const rows = [spent('a', 9000, ['a', 'b', 'c']), paid('c', 'a', 3000)];
+    assert.deepStrictEqual(await balances(rows, ['a', 'b']), { a: 3000, b: -3000 });
+  });
+
+  it('counts an expense that the settled leaver paid', async () => {
+    const rows = [spent('c', 9000, ['a', 'b', 'c']), paid('a', 'c', 3000), paid('b', 'c', 3000)];
+    assert.deepStrictEqual(await balances(rows, ['a', 'b']), { a: 0, b: 0 });
+  });
+
+  it('keeps balances with two settled leavers, also when both are deleted', async () => {
+    const rows = [
+      spent('a', 10001, ['c', 'a', 'd', 'b']),
+      paid('c', 'a', 2501),
+      paid('d', 'a', 2500),
+      spent('b', 500, ['a']),
+    ];
+    const expected = { a: 2000, b: -2000 };
+    assert.deepStrictEqual(await balances(rows, ['a', 'b', 'c', 'd']), { ...expected, c: 0, d: 0 });
+    assert.deepStrictEqual(await balances(rows, ['a', 'b']), expected);
+    assert.deepStrictEqual(await balances(hardDeleted(hardDeleted(rows, 'c'), 'd'), ['a', 'b']), expected);
+  });
+
+  it('keeps the uneven share of a settled leaver', async () => {
+    const rows = [spent('a', 10001, ['a', 'b', 'c'], { a: 3000, b: 3000, c: 4001 }), paid('c', 'a', 4001)];
+    assert.deepStrictEqual(await balances(rows, ['a', 'b']), { a: 3000, b: -3000 });
+  });
+
+  it('spreads only the unsettled leaver share when a settled member left too', async () => {
+    const people = ['a', 'b', 'c', 'x'];
+    const settled = [paid('b', 'a', 3000), paid('c', 'a', 3000)];
+    const uneven = { a: 3000, b: 3000, c: 3000, x: 3000 };
+    // x never paid 3000: a and b carry it, and c, who paid in full, does not.
+    for (const rows of [
+      [spent('a', 12000, people), ...settled],
+      [spent('a', 12000, people, uneven), ...settled],
+    ]) {
+      assert.deepStrictEqual(await balances(rows, ['a', 'b']), { a: 1500, b: -1500 });
+    }
+  });
+
+  it('keeps the old result when skipping an unsettled payer unbalances the settled leaver', async () => {
+    // c is square only through x's expense, which the ledger skips because x is gone and still owed.
+    const rows = [spent('x', 6000, ['x', 'c']), spent('a', 9000, ['a', 'b', 'c']), paid('c', 'a', 6000)];
+    assert.deepStrictEqual(await balances(rows, ['a', 'b', 'x']), { a: 0, b: -3000, x: 3000 });
+    assert.deepStrictEqual(await balances(rows, ['a', 'b']), { a: 4500, b: -4500 });
+  });
+
+  it('keeps the old result when the data cannot prove that a leaver was settled', async () => {
+    // A deleted payer of an ordinary expense is unknown: it could be c, who would then not be settled.
+    const treat = { ...spent('deleted-user', 1000, ['b']), created_by: 'c' };
+    // An empty split means the whole crew, and nobody recorded whether c was in it.
+    const wholeCrew = spent('a', 1000, []);
+    assert.deepStrictEqual(await balances([...hardDeleted(cabin, 'c'), treat], ['a', 'b']), { a: 1500, b: -1500 });
+    assert.deepStrictEqual(await balances([...cabin, wholeCrew], ['a', 'b']), { a: 2000, b: -2000 });
+    // c still exists as a payer, so the deleted payer is someone else and c is provably settled.
+    assert.deepStrictEqual(await balances([...cabin, treat], ['a', 'b']), { a: 0, b: 0 });
+  });
+
+  describe('random ledgers', () => {
+    // Park-Miller generator, so a failure names a seed that reproduces it.
+    const randomFrom = (seed: number) => {
+      let state = seed;
+      return (max: number) => {
+        state = (state * 48271) % 2147483647;
+        return state % max;
+      };
+    };
+    const even = (cents: number, ids: string[]): Array<[string, number]> =>
+      ids.map((id, i) => [id, Math.floor(cents / ids.length) + (i < cents % ids.length ? 1 : 0)]);
+    const centsOf = (r: Row) => Math.round(Number(r.amount) * 100);
+
+    // The ledger as it was before settled leavers were kept.
+    function oldLedger(rows: Row[], memberIds: string[]) {
+      const net = Object.fromEntries(memberIds.map((id) => [id, 0]));
+      const isMember = (id: string) => memberIds.includes(id);
+      for (const r of rows) {
+        const map = r.split_amounts;
+        const ids = map ? Object.keys(map) : r.split_with;
+        const staying = ids.filter(isMember);
+        if (staying.length === 0 || !isMember(r.paid_by)) continue;
+        const adds = map && Object.values(map).reduce((s, v) => s + v, 0) === centsOf(r);
+        const pool = adds ? ids.filter((id) => !isMember(id)).reduce((s, id) => s + map[id]!, 0) : centsOf(r);
+        net[r.paid_by]! += centsOf(r);
+        for (const [id, share] of even(pool, staying)) net[id]! -= share + (adds ? map[id]! : 0);
+      }
+      return net;
+    }
+
+    function randomLedger(pick: (max: number) => number) {
+      const people = ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, 3 + pick(4));
+      const rows = Array.from({ length: 1 + pick(8) }, () => {
+        const payer = people[pick(people.length)]!;
+        const split = people.filter(() => pick(3) > 0);
+        if (split.length === 0) split.push(payer);
+        if (pick(4) === 0) return paid(payer, people[pick(people.length)]!, 1 + pick(9000));
+        if (pick(2) === 0) return spent(payer, 1 + pick(20000), split);
+        const map = Object.fromEntries(split.map((id) => [id, 1 + pick(5000)]));
+        const sum = Object.values(map).reduce((s, v) => s + v, 0);
+        // One map in five does not add up and falls back to the equal split.
+        return spent(payer, pick(5) === 0 ? sum + 1 : sum, split, map);
+      });
+      return { people, rows, stay: 1 + pick(people.length - 1) };
+    }
+
+    it('matches the old ledger exactly when nobody who left had a zero net', async () => {
+      let compared = 0;
+      for (let seed = 1; seed <= 3000; seed += 1) {
+        const { people, rows, stay } = randomLedger(randomFrom(seed));
+        const everyone = oldLedger(rows, people);
+        if (people.slice(stay).some((id) => everyone[id] === 0)) continue;
+        compared += 1;
+        const members = people.slice(0, stay);
+        assert.deepStrictEqual(await balances(rows, members), oldLedger(rows, members), `seed ${seed}`);
+      }
+      assert.ok(compared > 1500, `only ${compared} ledgers compared`);
+    });
+
+    it('moves no balance when every leaver is settled, and always stays zero-sum in whole cents', async () => {
+      for (let seed = 1; seed <= 3000; seed += 1) {
+        const pick = randomFrom(seed);
+        const { people, rows, stay } = randomLedger(pick);
+        const members = people.slice(0, stay);
+        const leavers = people.slice(stay);
+        const net = oldLedger(rows, people);
+        const settleUp = (id: string) => {
+          const other = members[pick(stay)]!;
+          if (net[id]! < 0) rows.push(paid(id, other, -net[id]!));
+          if (net[id]! > 0) rows.push(paid(other, id, net[id]!));
+        };
+
+        leavers.slice(1).forEach(settleUp);
+        const mixed = await ledger(rows, members);
+        assert.ok(mixed.every((b) => Number.isInteger(b.balanceCents)), `seed ${seed}`);
+        assert.strictEqual(mixed.reduce((sum, b) => sum + b.balanceCents, 0), 0, `seed ${seed}`);
+
+        settleUp(leavers[0]!);
+        const before = oldLedger(rows, people);
+        assert.ok(leavers.every((id) => before[id] === 0), `seed ${seed}`);
+        assert.deepStrictEqual(
+          await balances(rows, members),
+          Object.fromEntries(members.map((id) => [id, before[id]])),
+          `seed ${seed}`,
+        );
+      }
+    });
+  });
+});
+
 describe('expenses store — T30 writes', () => {
   it('create stores created_by and the uneven shares as JSON', async () => {
     const pool = makePool([{ rows: [{ id: 'e1' }] }]);

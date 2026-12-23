@@ -69,6 +69,8 @@ export function sharesError(totalCents: number, shares: ExpenseShare[], currency
  * a stored map that does not add up falls back to an equal split over its keys,
  * and the cents of members who left are pooled and spread over the staying keys
  * in `Object.keys(split_amounts)` order (the JSONB order both sides receive).
+ * Not mirrored: the ledger keeps a leaver who had settled up in the split and as
+ * a payer, which needs every row of the ledger to know.
  */
 export function expenseShareCents(
   expense: Pick<CrewExpense, 'amount' | 'split_with' | 'split_amounts' | 'planned' | 'paid_by'>,
