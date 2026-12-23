@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildOfflineSteps, summarizeOffline } from '@festie/shared/utils';
+import { read } from './read-source';
 
 const h = vi.hoisted(() => ({ offlineMode: false, hook: {} as Record<string, unknown>, download: vi.fn() }));
 
@@ -63,7 +64,7 @@ describe('OfflineStatusChip while offline', () => {
     const { type, icon, text } = chip('ready', 'ready');
     expect(type).toBe('View');
     expect(icon.name).toBe('checkmark-circle');
-    expect(text).toBe('Available offline · synced just now');
+    expect(text).toBe('Available offline · saved just now');
   });
 
   it('disables an unsaved download and asks for a connection', () => {
@@ -80,6 +81,15 @@ describe('OfflineStatusChip while offline', () => {
     const { props, text } = chip('ready', 'syncing', { isDownloading: true });
     expect(text).toBe('Downloading for offline…');
     expect(props).toMatchObject({ disabled: true, accessibilityState: { busy: true, disabled: true } });
+  });
+});
+
+describe('the saved map after the festival', () => {
+  it('keeps its delete control when the card hides the offer', () => {
+    const src = read('components/OfflineReadinessCard.tsx');
+    expect(src).toContain('if (summary.hidden) return deleteMapButton;');
+    expect(src).toContain('hasMap && mapReady ? (');
+    expect(src).toContain('label="Delete downloaded map" variant="ghost" size="sm" icon="trash-outline" onPress={removeMap}');
   });
 });
 

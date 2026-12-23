@@ -57,6 +57,7 @@ describe('device sweep 3', () => {
     expect(src).toContain('styles.buttonRow');
     expect(src).toContain(String.raw`sizeNote + '\u00A0'`);
     expect(src.indexOf('styles.buttonRow')).toBeGreaterThan(src.indexOf('Show offline download details'));
+    expect(src).toMatch(/isPending\s*\? 'Not saved'/);
   });
 
   it('picks image labels Today only for the real current day', () => {
