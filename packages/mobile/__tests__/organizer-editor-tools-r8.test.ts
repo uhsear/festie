@@ -68,7 +68,7 @@ describe('verified organization alert confirm', () => {
 
 describe('stale save', () => {
   it('keeps the edits on the device through a write-through adapter and offers Reload and Show their version', () => {
-    expect(screen).toContain('saveEditBackup(backupStorage, editingId, form)');
+    expect(screen).toContain('saveEditBackup(backupStorage, userId, editingId, form)');
     expect(screen).toContain('AsyncStorage.getItem(key)');
     expect(screen).toContain('AsyncStorage.setItem(k, v)');
     expect(screen).toContain('AsyncStorage.removeItem(k)');
@@ -80,7 +80,7 @@ describe('stale save', () => {
   it('offers Restore my edits or Discard them, and clears the backup on save, discard and drop', () => {
     expect(screen).toContain('MANAGE_EDIT_COPY.restoreEdits');
     expect(screen).toContain('MANAGE_EDIT_COPY.discardKeptEdits');
-    expect(screen.match(/clearEditBackup\(backupStorage, editingId\)/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(screen.match(/clearEditBackup\(backupStorage, userId, editingId\)/g)?.length).toBeGreaterThanOrEqual(4);
   });
 
   it('round-trips a form through the shared helpers on a synchronous map', () => {
@@ -90,10 +90,10 @@ describe('stale save', () => {
       setItem: (k: string, v: string) => void map.set(k, v),
       removeItem: (k: string) => void map.delete(k),
     };
-    expect(saveEditBackup(storage, 'f1', { name: 'Mine' })).toBe(true);
-    expect(loadEditBackup(storage, 'f1')?.form).toEqual({ name: 'Mine' });
-    clearEditBackup(storage, 'f1');
-    expect(loadEditBackup(storage, 'f1')).toBeNull();
+    expect(saveEditBackup(storage, 'u1', 'f1', { name: 'Mine' })).toBe(true);
+    expect(loadEditBackup(storage, 'u1', 'f1')?.form).toEqual({ name: 'Mine' });
+    clearEditBackup(storage, 'u1', 'f1');
+    expect(loadEditBackup(storage, 'u1', 'f1')).toBeNull();
   });
 
   it('words the kept-edits notice like the web banner', () => {

@@ -2000,7 +2000,7 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
   });
 
   describe('POST /:id/restore', () => {
-    test('restores an archived draft without announcing it', async () => {
+    test('restores a deleted draft without announcing it', async () => {
       const deps = makeMockDeps({
         getFestivalById: mock.fn(async () => ({ id: 'f-d', name: 'Draft' })),
         stores: { festivals: { restore: mock.fn(async () => ({ id: 'f-d', publishedAt: null })) } },
@@ -2012,12 +2012,12 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       assert.equal(deps.emitter.festivalCreated.mock.calls.length, 0);
     });
 
-    test('a festival not in Archived is 404', async () => {
+    test('a festival not in Deleted is 404', async () => {
       const deps = makeMockDeps({ stores: { festivals: { restore: mock.fn(async () => null) } } });
       const res = await request(createAdminApp(createFestivalsRoutes(deps))).post('/f-1/restore');
 
       assert.equal(res.status, 404);
-      assert.equal(res.body.error.message, 'This festival is not in Archived.');
+      assert.equal(res.body.error.message, 'This festival is not in Deleted.');
     });
   });
 

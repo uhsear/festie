@@ -22,6 +22,10 @@ describe('auditActionLabel', () => {
     expect(auditActionLabel('user.role.revoked')).toBe('Role removed');
   });
 
+  it('calls the bulk soft delete a delete, although its action says archived', () => {
+    expect(auditActionLabel('festival.archived')).toBe('Festival deleted in bulk');
+  });
+
   it('labels the T34, T35 and announcement actions', () => {
     expect(auditActionLabel('festival.siteplan.uploaded')).toBe('Site plan uploaded');
     expect(auditActionLabel('festival.announcement.sent')).toBe('Announcement sent');
