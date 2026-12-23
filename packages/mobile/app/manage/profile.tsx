@@ -19,6 +19,7 @@ import Button from '../../components/Button';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import TextField from '../../components/TextField';
+import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 /**
@@ -40,6 +41,8 @@ function ProfileForm({ organization, onSaved }: { organization: ManageOrganizati
   const [website, setWebsite] = useState(server.website);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
+  // Changes on every save so VoiceOver repeats an error that did not change.
+  const [attempt, setAttempt] = useState(0);
 
   // A refetch can bring values another owner saved. Take them while the form is untouched; keep the typed draft otherwise.
   const form = { name, displayName, contactEmail, website };
@@ -61,9 +64,12 @@ function ProfileForm({ organization, onSaved }: { organization: ManageOrganizati
   const errors = profileErrors(form, nameLocked);
   const hasErrors = Object.values(errors).some(Boolean);
   const shown = (field: keyof typeof errors) => (tried ? errors[field] : '');
+  useAnnounceIos(tried ? Object.values(errors).find(Boolean) : null, attempt);
+  useAnnounceIos(changedElsewhere ? COPY.changedElsewhere : null);
 
   const save = async () => {
     setTried(true);
+    setAttempt((n) => n + 1);
     if (hasErrors) return;
     setBusy(true);
     try {

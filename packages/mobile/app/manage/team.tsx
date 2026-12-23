@@ -31,6 +31,7 @@ import { ModalSelect } from '../../components/admin/AdminFields';
 import { useReauthPrompt } from '../../components/admin/ReauthDialog';
 import { useNoticeScroll } from '../../components/admin/useNoticeScroll';
 import { useUnsavedGuard } from '../../components/admin/useUnsavedGuard';
+import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 /**
@@ -60,6 +61,10 @@ export default function ManageTeamScreen() {
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const scrollRef = useNoticeScroll<ScrollViewInstance>(note);
   const [roleFailedFor, setRoleFailedFor] = useState<string | null>(null);
+  const emailInvalid = tried && !TEAM_EMAIL_PATTERN.test(email.trim());
+  // Changes on every add so VoiceOver repeats an error that did not change.
+  const [attempt, setAttempt] = useState(0);
+  useAnnounceIos(emailInvalid ? COPY.emailInvalid : null, attempt);
 
   const { leaveDialog } = useUnsavedGuard(email.trim() !== '');
 
@@ -117,13 +122,13 @@ export default function ManageTeamScreen() {
   const isOwner = isOrgOwner(detail.role);
   const suspended = detail.status === 'suspended';
   const canManage = isOwner && detail.status === 'active';
-  const emailInvalid = tried && !TEAM_EMAIL_PATTERN.test(email.trim());
   const owners = detail.members.filter((m) => m.role === 'owner' && m.active).flatMap((m) => (m.name ? [m.name] : []));
   const orgId0 = detail.id;
 
   const addMember = async () => {
     const address = email.trim().toLowerCase();
     setTried(true);
+    setAttempt((n) => n + 1);
     if (!TEAM_EMAIL_PATTERN.test(address)) return;
     await act(
       async () => {

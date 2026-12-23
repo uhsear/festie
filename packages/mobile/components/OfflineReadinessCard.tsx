@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import AppPressable from './AppPressable';
 import Button from './Button';
+import LiveText from './LiveText';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -234,9 +235,7 @@ export default function OfflineReadinessCard({ festivalId, style }: Props) {
       />
 
       {mapMessage ? (
-        <Text style={styles.notice} accessibilityRole="alert">
-          {mapMessage}
-        </Text>
+        <LiveText style={styles.notice}>{mapMessage}</LiveText>
       ) : null}
 
       {expanded ? (

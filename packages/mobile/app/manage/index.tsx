@@ -20,6 +20,7 @@ import { describeDeleteImpact, filterFestivals, nativeSharePayload } from '@fest
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
+import LiveText from '../../components/LiveText';
 import LoadingState from '../../components/LoadingState';
 import { ConfirmDialog, FilterChip, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import FestivalLinkQRSheet from '../../components/manage/FestivalLinkQRSheet';
@@ -54,7 +55,7 @@ export default function ManageScreen() {
   const [festivalsError, setFestivalsError] = useState<unknown>(null);
   const [query, setQuery] = useState('');
   const [resending, setResending] = useState(false);
-  const [resendNote, setResendNote] = useState<string | null>(null);
+  const [resendNote, setResendNote] = useState<{ text: string; error: boolean } | null>(null);
   const [qr, setQr] = useState<{ name: string; link: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -97,9 +98,9 @@ export default function ManageScreen() {
     setResendNote(null);
     try {
       await resendVerification();
-      setResendNote(ACCOUNT_COPY.verifySent);
+      setResendNote({ text: ACCOUNT_COPY.verifySent, error: false });
     } catch (error) {
-      setResendNote(mapErrorToUserMessage(error, COPY.resendFailed));
+      setResendNote({ text: mapErrorToUserMessage(error, COPY.resendFailed), error: true });
     } finally {
       setResending(false);
     }
@@ -172,7 +173,11 @@ export default function ManageScreen() {
     <View style={styles.banner} accessibilityRole="alert">
       <Text style={styles.body}>{COPY.confirmEmail}</Text>
       <Button label={COPY.resend} variant="secondary" size="sm" style={styles.start} disabled={resending} onPress={() => void resend()} />
-      {resendNote ? <Text style={styles.body}>{resendNote}</Text> : null}
+      {resendNote ? (
+        <LiveText kind={resendNote.error ? 'error' : 'status'} style={styles.body}>
+          {resendNote.text}
+        </LiveText>
+      ) : null}
     </View>
   ) : null;
 
