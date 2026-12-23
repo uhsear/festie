@@ -864,6 +864,20 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored()[1]).not.toHaveProperty('onlyIfAbsent');
   });
 
+  it('queues a Try again of a patch only when no waiting patch of the same row sets all of its fields', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const url = '/crews/c1/packing/i1';
+    const patch = (id: string, body: Record<string, unknown>) => ({ clientId: `PUT:${url}:${id}`, type: 'api' as const, url, method: 'PUT', body });
+    const results: (string | null)[] = [];
+    await act(async () => {
+      await queue().queueMutation(patch('new', { label: 'new' }));
+      results.push(await queue().queueMutation({ ...patch('old', { label: 'old' }), onlyIfAbsent: true }));
+      results.push(await queue().queueMutation({ ...patch('claim', { claimed: true }), onlyIfAbsent: true }));
+    });
+    expect(results).toEqual([null, `PUT:${url}:claim`]);
+    expect(stored().map((m) => m.body)).toEqual([{ label: 'new' }, { claimed: true }]);
+  });
+
   it('does not put a write that was sent earlier over an edit queued since, but replaces an older entry', async () => {
     const { queue, stored } = await mountQueue(backend);
     let results: (string | null)[] = [];

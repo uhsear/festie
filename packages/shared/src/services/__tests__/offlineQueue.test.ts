@@ -631,6 +631,19 @@ describe('offlineQueue', () => {
       expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['note-p1-b']);
     });
 
+    it('lists a refused patch only when no newer queued patch sets all of its fields', async () => {
+      const t = Date.now();
+      const url = '/crews/c1/packing/i1';
+      const patch = (id: string, body: object, createdAt: number) => makeMutation({ clientId: `PUT:${url}:${id}`, url, body, createdAt });
+      seed([patch('a', { label: 'old' }, t), patch('b', { claimed: true }, t + 1), patch('c', { label: 'new' }, t + 2)]);
+      vi.mocked(api.put)
+        .mockRejectedValueOnce(new ApiClientError('Conflict', 409))
+        .mockRejectedValueOnce(new ApiClientError('Conflict', 409))
+        .mockResolvedValue(undefined);
+      await drainQueue();
+      expect(useUIStore.getState().failedSync.map((f) => f.body)).toEqual([{ claimed: true }]);
+    });
+
     it.each([
       ['a 500', new ApiClientError('Server error', 500)],
       ['a 429', Object.assign(new ApiClientError('Slow down', 429), { retryAfter: '60' })],

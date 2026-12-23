@@ -495,7 +495,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         const { tx, store } = openTx('readwrite');
         try {
           const existing = (await idbRequest<QueuedMutation[]>(store.getAll())).filter((m) => m.status === 'pending');
-          if (hasNewerWrite(existing, { clientId, url: mutation.url }, madeAt)) return null;
+          if (hasNewerWrite(existing, { clientId, url: mutation.url, body: mutation.body }, madeAt)) return null;
           const match = existing.find((m) => m.clientId === clientId && m.id != null);
           if (match?.id != null) await idbRequest(store.delete(match.id));
           await idbRequest(store.add({ ...keepQueuedNote(entry, match), createdAt: createdAtBeforeChildren(existing, clientId) ?? Date.now() }));
@@ -509,7 +509,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         // Fallback to localStorage
         try {
           const queue = (await readQueueRaw()) as QueuedMutation[];
-          if (hasNewerWrite(queue.filter((m) => m.status === 'pending'), { clientId, url: mutation.url }, madeAt)) return null;
+          if (hasNewerWrite(queue.filter((m) => m.status === 'pending'), { clientId, url: mutation.url, body: mutation.body }, madeAt)) return null;
           // Mirror the IDB path's upsert: drop any existing pending entry with
           // the same clientId before pushing, so repeated offline toggles
           // coalesce here too instead of accumulating duplicates.

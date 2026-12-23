@@ -272,7 +272,7 @@ async function maybeQueueOffline<T>(path: string, method: string, options: ApiOp
 /**
  * An online write succeeded: drop the older queued and failed writes it replaces, or the next drain
  * or Try again puts their value back. Dropping a queued one needs an explicit clientId, because a body
- * under the default `METHOD:path` key can be partial (one packing field). Entries queued after
+ * under the default `METHOD:path` key can be partial (one home base field). Entries queued after
  * `startedAt` are newer edits and stay. An older replay already on the wire cannot be recalled.
  */
 async function dropReplacedWrites(url: string, method: string, options: ApiOptions, startedAt: number): Promise<void> {

@@ -676,6 +676,27 @@ describe('a newer write of something in the failed list', () => {
     expect(ui.getState().failedSync.map((f) => f.clientId)).toEqual(listed ? [failedId] : []);
   });
 
+  const EXPENSES = '/crews/c1/expenses';
+  const pickOf = (set: string) => ({ pickDeltas: { [set]: 'must' } });
+
+  it.each([
+    // [case, method, failed id, failed path, failed body, new id, new path, new body, still listed]
+    ['a patch of the same field', 'PUT', `PUT:${ITEM}:a`, ITEM, { label: 'old' }, `PUT:${ITEM}:b`, ITEM, { label: 'new', packed: true }, false],
+    ['a patch of only some of its fields', 'PUT', `PUT:${ITEM}:a`, ITEM, { label: 'old', claimed: true }, `PUT:${ITEM}:b`, ITEM, { label: 'new' }, true],
+    ['a patch of another item', 'PUT', `PUT:${ITEM}2:a`, `${ITEM}2`, { label: 'old' }, `PUT:${ITEM}:b`, ITEM, { label: 'new' }, true],
+    ['another expense', 'POST', `POST:${EXPENSES}:a`, EXPENSES, { amount: 5 }, `POST:${EXPENSES}:b`, EXPENSES, { amount: 9 }, true],
+    ['a pick of another set', 'PUT', 'pick-p1-s1', '/profiles/p1', pickOf('s1'), 'pick-p1-s2', '/profiles/p1', pickOf('s2'), true],
+  ] as const)('that is %s, under its own id, decides whether the failed row stays', async (_n, method, failedId, failedPath, failedBody, clientId, path, body, listed) => {
+    for (const offline of [true, false]) {
+      const { api: realApi, queue, ui } = await loadRealQueue();
+      recordingFetch();
+      queue.surfaceFailedSync({ clientId: failedId, label: 'x', method, url: failedPath, body: failedBody, error: 'x', at: 1 });
+      ui.setState({ offlineMode: offline });
+      await (method === 'POST' ? realApi.post(path, body, { clientId }) : realApi.put(path, body, { clientId }));
+      expect(ui.getState().failedSync.map((f) => f.clientId)).toEqual(listed ? [failedId] : []);
+    }
+  });
+
   it.each([
     ['note', true],
     ['note', false],

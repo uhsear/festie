@@ -442,7 +442,7 @@ const MERGED_PICKS = /^(?:bulk|guest-merge|interest-merge)-/;
 /** Note and reminder clientIds name one set, but every such write carries the profile's whole map. */
 const WHOLE_MAP = /^(?:note|reminder)-/;
 
-type WriteTarget = Pick<PendingEntry, 'clientId' | 'url'>;
+type WriteTarget = Pick<PendingEntry, 'clientId' | 'url' | 'body'>;
 
 /** True when a newer write leaves nothing of the queued or failed one to send: the same value, or the same profile's map. */
 export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
@@ -453,23 +453,37 @@ export function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean
   return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
 }
 
+/** True when the newer body sets every top-level field that the older one does. */
+function setsSameFields(newer: WriteTarget, older: WriteTarget): boolean {
+  const fields = Object.keys(newer.body ?? {});
+  return Object.keys(older.body ?? {}).every((k) => fields.includes(k));
+}
+
+/**
+ * True when both are patches of one row (`PUT:<path>:<random id>`, so each one queues) and the newer sets every
+ * field of the older. The clientId decides, because picks and expenses share a URL and field names too.
+ */
+function replacesPatch(newer: WriteTarget, older: WriteTarget): boolean {
+  const row = `PUT:${newer.url}`;
+  return newer.url === older.url && newer.clientId.startsWith(row) && older.clientId.startsWith(row) && setsSameFields(newer, older);
+}
+
 /** True when `queue` holds an edit from `madeAt` or later that `write` must not replace, or be sent after. */
 export function hasNewerWrite(queue: readonly PendingEntry[], write: WriteTarget, madeAt: number): boolean {
-  return queue.some((q) => q.createdAt >= madeAt && (q.clientId === write.clientId || replacesQueued(q, write)));
+  return queue.some((q) => q.createdAt >= madeAt && (q.clientId === write.clientId || replacesQueued(q, write) || replacesPatch(q, write)));
 }
 
 /**
  * A newer write was queued or sent: forget the failed ones it replaces, or Try again would put the old
- * value back. A body under the default `METHOD:path` key can be partial (one packing field), so there
+ * value back. A body under the default `METHOD:path` key can be partial (one home base field), so there
  * the newer body must set every field the failed one did (`wholeValue` false).
  */
-export async function forgetReplacedFailure(write: WriteTarget & { body?: unknown; wholeValue: boolean }): Promise<void> {
+export async function forgetReplacedFailure(write: WriteTarget & { wholeValue: boolean }): Promise<void> {
   if (MERGED_PICKS.test(write.clientId)) return;
-  const fields = Object.keys(write.body ?? {});
   const replaced = useUIStore.getState().failedSync.filter((f) =>
     f.clientId === write.clientId
-      ? write.wholeValue || Object.keys(f.body ?? {}).every((k) => fields.includes(k))
-      : replacesQueued(write, f),
+      ? write.wholeValue || setsSameFields(write, f)
+      : replacesQueued(write, f) || replacesPatch(write, f),
   );
   for (const f of replaced) await forgetFailed(f.clientId);
 }
