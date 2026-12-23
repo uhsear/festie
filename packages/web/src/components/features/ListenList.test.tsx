@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import type { FestivalDay, FestivalSet } from '@festie/shared/types';
 
 const mockToast = vi.fn();
@@ -30,8 +30,14 @@ describe('ListenList', () => {
     expect(screen.queryByRole('listitem', { hidden: true })).not.toBeInTheDocument();
     open();
     expect(await screen.findAllByRole('listitem')).toHaveLength(2);
-    open();
-    await vi.waitFor(() => expect(screen.getByRole('group')).not.toHaveAttribute('open'));
+    const details = screen.getByRole('group');
+    // jsdom queues `toggle` after the click, so wait for it or the handler has not run yet.
+    await act(async () => {
+      const toggled = new Promise((resolve) => details.addEventListener('toggle', resolve, { once: true }));
+      open();
+      await toggled;
+    });
+    expect(details).not.toHaveAttribute('open');
     expect(screen.getAllByRole('listitem', { hidden: true })).toHaveLength(2);
   });
 
