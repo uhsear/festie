@@ -35,8 +35,14 @@ onFlowComplete:
     visible:
       id: "schedule-screen"
     timeout: 150000
-- tapOn:
-    id: "segment-cards"
+# Only a festival with set times has the view segments; without them the list is already Cards.
+- runFlow:
+    when:
+      visible:
+        id: "segment-cards"
+    commands:
+      - tapOn:
+          id: "segment-cards"
 - extendedWaitUntil:
     visible:
       id: "set-card-.*"

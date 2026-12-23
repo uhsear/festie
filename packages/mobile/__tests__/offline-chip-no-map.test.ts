@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildOfflineSteps, summarizeOffline } from '@festie/shared/utils';
 import { read } from './read-source';
 
-const h = vi.hoisted(() => ({ offlineMode: false, hook: {} as Record<string, unknown>, download: vi.fn() }));
+const h = vi.hoisted(() => ({
+  offlineMode: false,
+  hook: {} as Record<string, unknown>,
+  download: vi.fn(),
+  reminder: vi.fn(),
+  push: vi.fn(),
+}));
 
 // No React renderer in this node harness: every hook the chip uses is mocked, so it is called as a plain function.
 vi.mock('react-native', () => ({ View: 'View', Text: 'Text' }));
@@ -20,22 +26,29 @@ vi.mock('../hooks/useTokens', () => ({
   MAX_FONT_SCALE: 1,
 }));
 vi.mock('../hooks/useOfflineDownload', () => ({ useOfflineDownload: () => h.hook }));
-vi.mock('../hooks/useOfflinePackReminder', () => ({ useOfflinePackReminder: () => {} }));
+vi.mock('../hooks/useOfflinePackReminder', () => ({ useOfflinePackReminder: h.reminder }));
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: h.push }) }));
 vi.mock('../components/AppPressable', () => ({ default: 'AppPressable' }));
 
 const { default: OfflineStatusChip } = await import('../components/OfflineStatusChip');
+const { default: FestivalReadyCard } = await import('../components/FestivalReadyCard');
 
 type Status = 'idle' | 'syncing' | 'ready' | 'error';
 type Props = Record<string, unknown> & { children: ReactElement<Props> };
 
-/** The chip's pill (a pressable, or a plain View once saved) for the given step states. */
-function chip(schedule: Status, rest: Status, opts: { hasMap?: boolean; isDownloading?: boolean } = {}) {
+/** Sets what useOfflineDownload reports. */
+function mockDownload(schedule: Status, rest: Status, opts: { hasMap?: boolean; isDownloading?: boolean } = {}) {
   const at = (status: Status) => ({ status, syncedAt: status === 'ready' ? Date.now() : null });
   const steps = buildOfflineSteps(
     { schedule: at(schedule), picks: at(rest), crew: at(rest), weather: at(rest), art: at(rest) },
     { hasCrew: true, map: null },
   );
   h.hook = { summary: summarizeOffline(steps, 'live'), download: h.download, isDownloading: false, hasMap: true, ...opts };
+}
+
+/** The chip's pill (a pressable, or a plain View once saved) for the given step states. */
+function chip(...args: Parameters<typeof mockDownload>) {
+  mockDownload(...args);
   const outer = OfflineStatusChip({}) as ReactElement<Props>;
   const row = (outer.type as (p: Props) => ReactElement<Props>)(outer.props);
   const pill = row.props.children;
@@ -81,6 +94,60 @@ describe('OfflineStatusChip while offline', () => {
     const { props, text } = chip('ready', 'syncing', { isDownloading: true });
     expect(text).toBe('Downloading for offline…');
     expect(props).toMatchObject({ disabled: true, accessibilityState: { busy: true, disabled: true } });
+  });
+});
+
+describe('OfflineStatusChip behind the Festival ready card', () => {
+  it('draws nothing when hidden and still schedules the day-before reminder', () => {
+    mockDownload('idle', 'idle');
+    h.reminder.mockClear();
+    const outer = OfflineStatusChip({ remind: true, hidden: true }) as ReactElement<Props>;
+    expect((outer.type as (p: Props) => unknown)(outer.props)).toBeNull();
+    expect(h.reminder).toHaveBeenCalledWith('f1', false, true, true);
+  });
+});
+
+describe('the download row of the Festival ready card', () => {
+  const item = { key: 'offline', label: 'Download for offline', hint: 'Keep it.', done: false, a11y: 'Download for offline, not done yet' };
+  function row(...args: Parameters<typeof mockDownload>) {
+    mockDownload(...args);
+    const ready = { visible: true, items: [item], doneCount: 0, total: 4, progressLabel: '', hide: vi.fn() };
+    const card = FestivalReadyCard({ ready: ready as never }) as ReactElement<{ children: ReactElement<Props>[] }>;
+    const outer = (card.props.children[2]!.props.children as unknown as ReactElement<Props>[])[0]!;
+    const { props } = (outer.type as (p: Props) => ReactElement<Props>)(outer.props);
+    return { props, caption: props.children.props.caption, chevron: props.children.props.chevron };
+  }
+
+  it('starts the download in place, with no jump to Picks', () => {
+    const { props, caption, chevron } = row('idle', 'idle');
+    expect(caption).toBe('Keep it.');
+    expect(chevron).toBeUndefined();
+    expect(props).toMatchObject({ disabled: false, accessibilityLabel: item.a11y });
+    h.download.mockClear();
+    (props.onPress as () => void)();
+    expect(h.download).toHaveBeenCalledTimes(1);
+    expect(h.push).not.toHaveBeenCalled();
+  });
+
+  it('says when the download runs, failed or needs signal, and works as the chip does', () => {
+    const running = row('ready', 'syncing');
+    expect(running.caption).toBe('Downloading for offline…');
+    expect(running.props).toMatchObject({ disabled: true, accessibilityState: { busy: true, disabled: true } });
+    const failed = row('ready', 'error');
+    expect(failed.caption).toBe('Offline download incomplete · Try again');
+    expect(failed.props.disabled).toBe(false);
+    h.offlineMode = true;
+    const blocked = row('idle', 'idle');
+    expect(blocked.props).toMatchObject({ disabled: true, accessibilityLabel: `${item.a11y}, Connect to download` });
+  });
+
+  it('is a plain row once done, so only the chip can say that another step failed', () => {
+    const ready = { visible: true, items: [{ ...item, done: true }], doneCount: 1, total: 4, progressLabel: '', hide: vi.fn() };
+    const card = FestivalReadyCard({ ready: ready as never }) as ReactElement<{ children: ReactElement<Props>[] }>;
+    const done = (card.props.children[2]!.props.children as unknown as ReactElement<Props>[])[0]!;
+    expect(done.type).toBe('View');
+    expect(done.props.onPress).toBeUndefined();
+    expect(chip('ready', 'error').text).toBe('Offline download incomplete · Try again');
   });
 });
 

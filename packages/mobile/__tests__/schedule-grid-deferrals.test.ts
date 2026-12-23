@@ -9,7 +9,10 @@ describe('schedule-grid deferrals', () => {
 
   it('a festival with no stages drops the stage line and the "Stage and time TBA" group name', () => {
     const index = read('app/(tabs)/index.tsx');
-    expect(index).toContain("stageName={stages.length === 0 ? '' : COPY.tba.stage}");
+    expect(index).toMatch(/unscheduled\s+stageName=""/);
+    expect(index).toMatch(
+      /entryCards\.length > 0 && \(festivalHasTimedSets \|\| filteredSets\.length > 0\)\s*\? \[\{ kind: 'groupHeader' as const, key: 'group-lineup-tba'/,
+    );
     expect(index).toContain("label: stages.length === 0 ? COPY.tba.time : COPY.tba.group");
     expect(read('components/SetCardMobile.tsx')).toContain('{stageName ? (');
   });
