@@ -1,11 +1,68 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
-import { refreshDayOf, useWrapUpBalance } from './useDayOf';
+import { useLiveLocationStore } from '../stores/liveLocationStore';
+import type { FestivalDay } from '../types';
+import { refreshDayOf, useCrewFaces, useWrapUpBalance } from './useDayOf';
 
 const flush = () => act(async () => {});
+
+describe('useCrewFaces after the festival', () => {
+  const nowMs = Date.parse('2026-06-10T12:00:00Z');
+  const days = [{ id: 'd1', date: '2026-06-10' }] as FestivalDay[];
+  const pastDays = [{ id: 'd1', date: '2026-06-01' }] as FestivalDay[];
+  const names = (festivalDays: FestivalDay[]) => {
+    const { result } = renderHook(() => useCrewFaces(nowMs, festivalDays, { coord: null, at: null }));
+    return result.current.map((f) => f.name);
+  };
+  const peer = { crewId: 'c1', userId: 'sam', username: 'sam', lat: 1, lng: 1, serverAt: new Date(nowMs).toISOString() };
+
+  beforeEach(() => {
+    const members = ['me', 'sam', 'kai'].map((id) => ({ userId: id, username: id, name: id }));
+    const crew = { id: 'c1', name: 'Crew', festivalId: 'f1', members };
+    useAuthStore.setState({ user: { id: 'me' } } as never);
+    useFestivalDataStore.setState({ currentFestivalId: 'f1', currentFestival: { id: 'f1' } as never, stages: [] });
+    useCrewStore.setState({
+      crews: [crew],
+      activeCrew: crew,
+      crewMembers: members,
+      crewStatuses: [],
+      meetingPoints: [],
+      loadStatuses: vi.fn().mockResolvedValue(undefined),
+      loadMeetingPoints: vi.fn().mockResolvedValue(undefined),
+    } as never);
+    useLiveLocationStore.setState({ peers: {}, lostContact: {}, activeSosList: [] } as never);
+  });
+
+  it('shows every crewmate during the festival', () => {
+    expect(names(days)).toEqual(['kai', 'sam']);
+  });
+
+  it('shows nobody once the festival is over and nobody is live or in SOS', () => {
+    expect(names(pastDays)).toEqual([]);
+  });
+
+  it('shows nobody on an archived festival whose days have not passed', () => {
+    useFestivalDataStore.setState({ currentFestival: { id: 'f1', archivedAt: '2026-06-09T00:00:00Z' } as never });
+    expect(names(days)).toEqual([]);
+  });
+
+  it('keeps the row while a crewmate shares a live location', () => {
+    useLiveLocationStore.setState({ peers: { sam: peer } } as never);
+    expect(names(pastDays)).toEqual(['sam', 'kai']);
+  });
+
+  it('keeps the row while a crewmate has an active SOS, on an archived festival too', () => {
+    useFestivalDataStore.setState({ currentFestival: { id: 'f1', archivedAt: '2026-06-09T00:00:00Z' } as never });
+    useLiveLocationStore.setState({
+      activeSosList: [{ crewId: 'c1', userId: 'kai', username: 'kai', raisedAt: new Date(nowMs).toISOString() }],
+    } as never);
+    expect(names(pastDays)).toEqual(['kai', 'sam']);
+  });
+});
 
 describe('useWrapUpBalance', () => {
   const loadExpenses = vi.fn();

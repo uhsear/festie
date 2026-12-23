@@ -22,9 +22,9 @@ import { CREW_STATUS_HONESTY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
-import Avatar from './Avatar';
 import AppPressable from './AppPressable';
 import Button from './Button';
+import SectionLabel from './SectionLabel';
 import TextField from './TextField';
 
 interface CrewStatusProps {
@@ -68,7 +68,6 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
 
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const statuses = useCrewStore((s) => s.crewStatuses);
-  const members = useCrewStore((s) => s.crewMembers);
   const loadStatuses = useCrewStore((s) => s.loadStatuses);
   const updateMyStatus = useCrewStore((s) => s.updateMyStatus);
 
@@ -264,13 +263,12 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
   const labelFor = (id: string | null) => (id ? (meetingPoints.find((m) => m.id === id)?.label ?? null) : null);
   const activeStatuses = statuses.filter((s) => isStatusFresh(s, nowMs));
 
+  if (readOnly && activeStatuses.length === 0) return null;
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <View style={styles.headerTitleRow}>
-          <Ionicons name="navigate-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          <Text style={styles.headerTitle}>Crew status</Text>
-        </View>
+        <SectionLabel style={styles.headerLabel}>Crew status</SectionLabel>
         {!readOnly && !showForm && !showPresets ? (
           <AppPressable
             style={styles.headerButton}
@@ -285,7 +283,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
       </View>
 
       {/* Honesty banner: this is NEVER live. */}
-      <Text style={styles.banner}>{CREW_STATUS_HONESTY}</Text>
+      {activeStatuses.length > 0 ? <Text style={styles.banner}>{CREW_STATUS_HONESTY}</Text> : null}
 
       {showPresets ? (
         <View style={styles.formBox}>
@@ -436,7 +434,14 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
             const targetLabel = labelFor(s.target_meeting_point_id);
             return (
               <View key={s.user_id} style={styles.statusRow}>
-                <Ionicons name={statusIcon(s.status)} size={t.iconSize.action} color={t.colors.accent.aqua} style={styles.statusRowIcon} />
+                <Ionicons
+                  name={statusIcon(s.status)}
+                  size={t.iconSize.action}
+                  color={t.colors.accent.aqua}
+                  style={styles.statusRowIcon}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
                 <View style={styles.statusRowBody}>
                   <View style={styles.statusRowTitle}>
                     <Text style={styles.statusRowName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
@@ -494,24 +499,9 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
             );
           })}
         </View>
-      ) : members.length > 0 ? (
-        // C3 — nobody has shared a status: a compact roster beats an empty block.
-        <View
-          style={styles.emptyRow}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`No one has shared a status yet, ${members.length} member${members.length === 1 ? '' : 's'}`}
-        >
-          <View style={styles.emptyAvatars} accessible={false}>
-            {members.slice(0, 6).map((m) => (
-              <Avatar key={m.userId} name={m.name || m.username || 'Crew'} size="xs" borderColor={t.colors.bg.card} />
-            ))}
-          </View>
-          <Text style={styles.emptyText}>
-            No one has shared a status yet · {members.length} member{members.length === 1 ? '' : 's'}
-          </Text>
-        </View>
-      ) : null}
+      ) : (
+        <Text style={styles.emptyText}>No one has shared a status yet</Text>
+      )}
     </View>
   );
 }
@@ -527,15 +517,8 @@ const useStyles = makeStyles((t) => ({
     flexWrap: 'wrap',
     rowGap: t.spacing[2],
   },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-  },
-  headerTitle: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-  },
+  // No margins: the label shares its centre line with the button, and the container has a gap.
+  headerLabel: { marginTop: 0, marginBottom: 0 },
   headerButton: {
     justifyContent: 'center',
     paddingHorizontal: t.spacing[3],
@@ -670,18 +653,9 @@ const useStyles = makeStyles((t) => ({
   list: {
     gap: t.spacing[2],
   },
-  emptyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-  },
-  emptyAvatars: {
-    flexDirection: 'row',
-  },
   emptyText: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-    flexShrink: 1,
   },
   statusRow: {
     flexDirection: 'row',
