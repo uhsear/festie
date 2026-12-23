@@ -6,6 +6,9 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Share,
+  ActionSheetIOS,
+  Alert,
+  Platform,
   useWindowDimensions,
   type HostInstance,
   type ScrollViewInstance,
@@ -16,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore, useUIStore } from '@festie/shared/stores';
-import { usePicks, useCanPick, useFestival, useDayClashes, useViewAs, useCrew } from '@festie/shared/hooks';
+import { usePicks, useCanPick, useFestival, useDayClashes, useViewAs, useCrew, useFestivalReadOnly } from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import {
   festivalLoadState,
@@ -68,7 +71,6 @@ import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
-import Avatar from '../components/Avatar';
 import ClashHatch from '../components/ClashHatch';
 import ClashChip from '../components/ClashChip';
 import FreshnessChip from '../components/FreshnessChip';
@@ -85,9 +87,9 @@ import { useStyles as useScheduleStyles } from '../components/schedule/styles';
 // steps). The screen opens at defaultZoomIndex(windowW), the middle level on a
 // phone. The toolbar's Zoom out / Zoom in buttons step through the levels and
 // keep the time in the middle of the body on screen.
-// Sticky left time gutter. Matches the timeline gutter width (useNowIndicator /
-// TimelineView use 44) so the two schedule surfaces line up visually.
-const GUTTER_W = 44;
+// Sticky left time gutter. Matches the timeline gutter width so the two schedule
+// surfaces line up visually.
+const GUTTER_W = 48;
 // Fits "12PM" in the micro role at the 1.4 cap plus the right inset and a left margin.
 const GUTTER_W_LARGE = 56;
 // Stage-column width is twoUpColumnWidth(windowW, gutterW): two stages fill
@@ -98,8 +100,8 @@ const HEADER_H = 40;
 // WCAG 2.5.5 — a 15-min set at the smallest zoom is only 21px; bump cells to a 44px
 // minimum tap target (mirrors the web grid's Math.max(..., 44)).
 const MIN_CELL_H = 44;
-// Below this column width the avatar cluster would collide with the time line.
-const AVATAR_MIN_COL_W = 140;
+// Overrides the hold-to-pick props on an ended festival; a tap still opens the set.
+const NO_HOLD = { onLongPress: undefined, accessibilityHint: undefined };
 
 /**
  * Grid — the dense 2D stage×time schedule, a mobile port of the web `/grid`
@@ -159,6 +161,8 @@ export default function GridScreen() {
     }
   }, [currentFestival, festivals.length, loadFestivals]);
   const canPick = useCanPick();
+  const readOnly = useFestivalReadOnly();
+  const [stagesOpen, setStagesOpen] = useState(false);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const activeStages = useFestivalStore((s) => s.activeStages);
   const onlyMine = useFestivalStore((s) => s.onlyMine);
@@ -177,7 +181,7 @@ export default function GridScreen() {
   const { getStageColor, getStageName, getDays, getFilteredSets, getCurrentDaySets } = useFestival();
   const announced = useAnnouncedLineup(useNow(60_000));
   const dayLabel = getDays()[selectedDay]?.label ?? COPY.grid.title;
-  const screenTitle = `${dayLabel} · ${COPY.grid.title}`;
+  const screenTitle = currentFestival?.name ?? COPY.grid.title;
 
   // With an active crew: crew-scoped avatars (same accessor as the set sheet). Without
   // one: the plain count, as before. Built from the persisted profiles, so they render offline.
@@ -373,7 +377,7 @@ export default function GridScreen() {
   if (!currentFestival) {
     const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
     return (
-      <View style={styles.screen}>
+      <View style={styles.screen} testID="grid-screen">
         <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
         {loadState === 'error' ? (
           <LoadErrorState
@@ -395,6 +399,7 @@ export default function GridScreen() {
     );
   }
   const stageFilterActive = isStageFilterActive(activeStages, stages.length);
+  const stageChipsShown = stagesOpen || stageFilterActive;
   const hasAnyPick = hasAnyPickOrMark(picks, interestMarks);
   // Which filter narrows the day; 'day' means none does.
   const reason = scheduleEmptyReason({
@@ -440,7 +445,7 @@ export default function GridScreen() {
   if (!timedSets.length || !bounds) {
     if (untimedSets.length > 0) {
       return (
-        <View style={styles.screen}>
+        <View style={styles.screen} testID="grid-screen">
           <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
           <ScheduleDayChips hPad={t.spacing[4]} />
           {resultsRow}
@@ -448,7 +453,7 @@ export default function GridScreen() {
             <TBASection
               sets={untimedSets}
               stages={stages}
-              canPick={canPick}
+              canPick={canPick && !readOnly}
               currentFestival={currentFestival}
               getMyPick={getMyPick}
               getOtherPicks={getOtherPicks}
@@ -466,7 +471,7 @@ export default function GridScreen() {
     // The announced lineup stands in for the empty state only when the day has no sets at all.
     if (lineupReplacesEmptyState(announced, searchQuery)) {
       return (
-        <View style={styles.screen}>
+        <View style={styles.screen} testID="grid-screen">
           <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
           <ScheduleDayChips hPad={t.spacing[4]} />
           <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
@@ -478,7 +483,7 @@ export default function GridScreen() {
     // Sets still in flight: a skeleton, not "No sets scheduled".
     if (festivalsLoading && allSets.length === 0) {
       return (
-        <View style={styles.screen}>
+        <View style={styles.screen} testID="grid-screen">
           <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
           <LoadingState />
         </View>
@@ -511,7 +516,7 @@ export default function GridScreen() {
       };
     }
     return (
-      <View style={styles.screen}>
+      <View style={styles.screen} testID="grid-screen">
         <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
         <ScheduleDayChips hPad={t.spacing[4]} />
         {resultsRow}
@@ -541,7 +546,7 @@ export default function GridScreen() {
       : null;
   if (cannotDraw) {
     return (
-      <View style={styles.screen}>
+      <View style={styles.screen} testID="grid-screen">
         <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
         <ScheduleDayChips hPad={t.spacing[4]} />
         <EmptyState
@@ -582,8 +587,6 @@ export default function GridScreen() {
           const cellColor = pickColor ?? stageColor;
           const dn = artistDisplayName(set, currentFestival.b2bSeparator);
           const crew = crewBySet.get(set.id);
-          // Avatars need room beside the time line; narrow or short tiles keep the count.
-          const showAvatars = !!crew && colW >= AVATAR_MIN_COL_W && height >= 48;
           const mark = marks.get(set.id);
 
           // The cell is opaque (tint layered over the screen bg) so the hour lines and the NOW line stay behind its text.
@@ -629,21 +632,8 @@ export default function GridScreen() {
                   {fmtShort(set.startTime!)}–{fmtShort(set.endTime!)}
                 </Text>
               ) : null}
-              {crew && showAvatars && crew.shown.length > 0 ? (
-                // Not pressable: a tap lands on the tile and opens the set. The tile's own label names the crew.
-                <View style={styles.avatarCluster} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                  {crew.shown.map((m, idx) => (
-                    <View key={m.key} style={idx > 0 ? styles.avatarOverlap : undefined}>
-                      <Avatar name={m.name} image={forExport ? null : m.avatarUrl} size="xxs" />
-                    </View>
-                  ))}
-                  {crew.overflow > 0 ? (
-                    <Text style={styles.overlapCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      {`+${crew.overflow} `}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : crew ? (
+              {/* Not pressable: a tap lands on the tile and opens the set. The tile's own label names the crew. */}
+              {crew && height >= MIN_CELL_H ? (
                 <View style={styles.overlapBadge}>
                   {/* Sub-scale badge exception: iconSize.xs (12) overwhelms this
                       tiny in-cell overlap pill (micro text, 1px vertical pad). */}
@@ -671,9 +661,10 @@ export default function GridScreen() {
               style={[styles.cell, cellStyle, hatchInset]}
               onPress={() => router.push(`/set/${set.id}`)}
               {...holdToPick(set.id, pick)}
+              {...(readOnly ? NO_HOLD : null)}
               accessibilityRole="button"
-              accessibilityActions={pickMenuItems(pick).map((item) => ({ name: item.key, label: item.label }))}
-              onAccessibilityAction={(e) => {
+              accessibilityActions={readOnly ? undefined : pickMenuItems(pick).map((item) => ({ name: item.key, label: item.label }))}
+              onAccessibilityAction={readOnly ? undefined : (e) => {
                 const key = e.nativeEvent.actionName as Priority | 'remove';
                 setPick(set.id, nextPickFromMenu(pick, key));
               }}
@@ -687,15 +678,39 @@ export default function GridScreen() {
     );
   };
 
+  const openLockScreenImage = () => router.push('/picks-image?mode=full');
+  const openShareMenu = () => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: [COPY.grid.shareImageA11y, COPY.grid.lockScreenImageA11y, 'Cancel'], cancelButtonIndex: 2 },
+        (index) => {
+          if (index === 0) void handleExport();
+          else if (index === 1) openLockScreenImage();
+        },
+      );
+      return;
+    }
+    Alert.alert(
+      screenTitle,
+      undefined,
+      [
+        { text: COPY.grid.shareImageA11y, onPress: () => void handleExport() },
+        { text: COPY.grid.lockScreenImageA11y, onPress: openLockScreenImage },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+      { cancelable: true },
+    );
+  };
+
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} testID="grid-screen">
       <Stack.Screen
         options={{
           title: screenTitle,
           headerShown: true,
           headerRight: () => (
             <AppPressable
-              onPress={() => void handleExport()}
+              onPress={openShareMenu}
               disabled={sharing}
               accessibilityState={{ busy: sharing, disabled: sharing }}
               accessibilityRole="button"
@@ -714,22 +729,30 @@ export default function GridScreen() {
       />
 
       <View style={styles.toolbar}>
-        <ClashChip count={clashCount} picked={picked} />
-        {visibleStages.length > 1 ? (
-          <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {COPY.scheduleLabels.stageCount(visibleStages.length)}
-          </Text>
-        ) : null}
+        <View style={styles.toolbarStatus}>
+          {stages.length > 1 ? (
+            <AppPressable
+              onPress={() => setStagesOpen((open) => !open)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: stageChipsShown }}
+              style={styles.stageToggle}
+            >
+              <Text style={[styles.stageToggleText, stageFilterActive && styles.stageToggleActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {COPY.scheduleLabels.stageCount(visibleStages.length)}
+              </Text>
+              <Ionicons
+                name={stageChipsShown ? 'chevron-up' : 'chevron-down'}
+                size={t.iconSize.xs}
+                color={stageFilterActive ? t.colors.accent.aqua : t.colors.text.secondary}
+                aria-hidden
+              />
+            </AppPressable>
+          ) : null}
+          <ClashChip count={clashCount} picked={picked} />
+          {/* Offline-honest freshness, like the schedule tab and the web grid. */}
+          <FreshnessChip surface="schedule" hideWhenFresh />
+        </View>
         <View style={styles.zoomButtons}>
-          <AppPressable
-            onPress={() => router.push('/picks-image?mode=full')}
-            accessibilityRole="button"
-            accessibilityLabel={COPY.grid.lockScreenImageA11y}
-            accessibilityHint={COPY.grid.lockScreenImageHint}
-            style={styles.zoomButton}
-          >
-            <Ionicons name="phone-portrait-outline" size={t.iconSize.md} color={t.colors.text.primary} />
-          </AppPressable>
           <AppPressable
             onPress={() => changeZoom(zoom - 1)}
             disabled={zoom === 0}
@@ -755,13 +778,8 @@ export default function GridScreen() {
         </View>
       </View>
 
-      {/* Offline-honest freshness, like the schedule tab and the web grid. */}
-      <View style={styles.freshnessRow}>
-        <FreshnessChip surface="schedule" />
-      </View>
-
       <ScheduleDayChips hPad={t.spacing[4]} />
-      {stages.length > 1 ? (
+      {stages.length > 1 && stageChipsShown ? (
         <FadeScrollRow contentContainerStyle={[scheduleStyles.filterContent, { paddingHorizontal: t.spacing[4] }]}>
           <StageChips
             stages={stages}
@@ -773,7 +791,7 @@ export default function GridScreen() {
       ) : null}
       {resultsRow}
       {/* The how-to line teaches a first-timer; once a set is picked it only pushes the grid down. */}
-      {picked === 0 ? (
+      {picked === 0 && canPick && !readOnly ? (
         <View style={styles.hintRow}>
           <Ionicons name="swap-horizontal" size={t.iconSize.xs} color={t.colors.text.muted} />
           <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -899,7 +917,7 @@ export default function GridScreen() {
           <TBASection
             sets={untimedSets}
             stages={stages}
-            canPick={canPick}
+            canPick={canPick && !readOnly}
             currentFestival={currentFestival}
             getMyPick={getMyPick}
             getOtherPicks={getOtherPicks}
@@ -986,16 +1004,33 @@ const useStyles = makeStyles((t: Tokens) => ({
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[1],
     gap: t.spacing[2],
   },
-  freshnessRow: {
-    paddingHorizontal: t.spacing[4],
+  // Wraps to a second line rather than pushing the zoom buttons off a narrow screen.
+  toolbarStatus: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: t.spacing[2],
+  },
+  stageToggle: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+  },
+  stageToggleText: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
+  },
+  stageToggleActive: {
+    color: t.colors.accent.aqua,
   },
   zoomButtons: {
     flexDirection: 'row',
-    marginLeft: 'auto',
   },
   zoomButton: {
     width: 44,
@@ -1067,7 +1102,7 @@ const useStyles = makeStyles((t: Tokens) => ({
   },
   hourLabel: {
     position: 'absolute',
-    right: t.spacing[2],
+    right: t.spacing[1],
     ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
@@ -1176,16 +1211,6 @@ const useStyles = makeStyles((t: Tokens) => ({
     paddingHorizontal: 4,
     paddingVertical: 1,
   },
-  avatarCluster: {
-    position: 'absolute',
-    bottom: 2,
-    right: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatarOverlap: {
-    marginLeft: -7,
-  },
   overlapCount: {
     ...typeStyle('micro'),
     color: t.colors.accent.aqua,
@@ -1200,7 +1225,7 @@ const useStyles = makeStyles((t: Tokens) => ({
   },
   nowLabel: {
     position: 'absolute',
-    right: t.spacing[2],
+    right: t.spacing[1],
     ...typeStyle('micro'),
     color: t.colors.live.text,
   },
