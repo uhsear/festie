@@ -122,6 +122,19 @@ describe('DetailPriorityPicker', () => {
     buttons.forEach((btn) => expect(btn).toBeDisabled());
   });
 
+  it('keeps only the chosen chip enabled-looking while its pick saves, and ignores a click on it', async () => {
+    const onPriorityClick = vi.fn().mockResolvedValue(undefined);
+    render(<DetailPriorityPicker {...defaultProps} myPick="must" priorityBusy="must" onPriorityClick={onPriorityClick} />);
+    const must = screen.getByLabelText('Must See');
+    expect(must).toHaveAttribute('aria-disabled', 'true');
+    expect(must).not.toBeDisabled();
+    for (const name of ['Want to See', 'Maybe', 'Remove pick']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    await userEvent.setup().click(must);
+    expect(onPriorityClick).not.toHaveBeenCalled();
+  });
+
   it('sets aria-busy on the busy option', () => {
     render(<DetailPriorityPicker {...defaultProps} priorityBusy="must" />);
     expect(screen.getByLabelText('Must See')).toHaveAttribute('aria-busy', 'true');

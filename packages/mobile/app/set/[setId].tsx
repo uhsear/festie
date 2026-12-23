@@ -18,7 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCanGoBack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore } from '@festie/shared/stores';
+import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore, useArtistSheetStore } from '@festie/shared/stores';
 import {
   usePicks,
   useCanPick,
@@ -41,6 +41,7 @@ import {
   getSetStatus,
   artistDisplayName,
   artistSubtitle,
+  artistNameSegments,
   getSetLinks,
   platformLabel,
   isSafeExternalUrl,
@@ -566,7 +567,7 @@ export default function SetDetailScreen() {
         <CloseButton onPress={dismiss} />
       </View>
 
-      {/* F1/F15: keyboard avoidance for the note inputs at the sheet bottom.
+      {/* F1/F15: keyboard avoidance for the note inputs.
           NO KeyboardAvoidingView here — behavior="padding" inside an iOS
           formSheet miscomputes the keyboard frame against the sheet's detent
           and collapses the content to zero height (the "blank sheet" bug).
@@ -614,13 +615,19 @@ export default function SetDetailScreen() {
               >
                 <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
               </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={t.iconSize.sm}
-                color={t.colors.text.muted}
+              {/* Opens the name beside it. Screen readers use the name's own actions, so it is hidden from them. */}
+              <AppPressable
+                onPress={() => {
+                  const last = artistNameSegments(set, b2bSeparator).at(-1);
+                  if (last) useArtistSheetStore.getState().open(last.target);
+                }}
+                hitSlop={12}
+                accessible={false}
                 accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} />
+              </AppPressable>
             </View>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </View>
@@ -713,7 +720,7 @@ export default function SetDetailScreen() {
                 onPress={() => handlePriority(null)}
               />
             ) : null}
-            {pickSync?.state === 'failed' || retryingPick ? (
+            {!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (
               <View style={styles.statusRow} accessibilityLiveRegion="polite">
                 <Text style={retryingPick ? styles.statusWarn : styles.statusFailed}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
                 <AppPressable

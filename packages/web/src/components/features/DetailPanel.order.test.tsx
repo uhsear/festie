@@ -93,7 +93,7 @@ describe('DetailPanel section order', () => {
     const report = wanted[wanted.length - 1]!;
     expect(screen.getByText('links').compareDocumentPosition(report) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(wanted[0]!.compareDocumentPosition(screen.getByText('listen')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // No two dividers may meet when a section between them renders nothing visible.
+    // Every section renders here, so this only catches two dividers written back to back, not one left by an empty section.
     expect(container.querySelector('hr + hr')).toBeNull();
   });
 });

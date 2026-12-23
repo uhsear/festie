@@ -14,7 +14,7 @@ import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from './AppPressable';
 import { artistOpenActions } from './ArtistName';
 
-/** Rows shown under "Playing at the same time" before "See all"; keeps a B2B set from pushing the sheet's controls down. */
+/** Rows shown under "Playing at the same time" before "See all"; keeps a B2B set from pushing the sections below far down the sheet. */
 const OVERLAP_PREVIEW_LIMIT = 3;
 
 /** "Also on <stage>" neighbours and "Playing at the same time". Each part hides when empty. */
