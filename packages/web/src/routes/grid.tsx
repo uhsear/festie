@@ -434,8 +434,8 @@ function GridViewInner() {
               type="button"
               className={cn(
                 'fixed right-4',
-                'bottom-[calc(var(--bottom-nav-h,88px)+var(--sos-dock-h,0px)+8px+env(safe-area-inset-bottom,0px))]',
-                'lg:bottom-[calc(24px+var(--sos-dock-h,0px))]',
+                'bottom-[calc(var(--bottom-nav-h,88px)+8px+env(safe-area-inset-bottom,0px))]',
+                'lg:bottom-6',
                 'inline-flex items-center gap-1.5',
                 'px-3.5 py-2.5 rounded-full',
                 'bg-accent-aqua',
@@ -452,7 +452,8 @@ function GridViewInner() {
               onClick={scrollToNow}
             >
               <JumpToNowIcon aria-hidden="true" className="w-4 h-4" />
-              <span>{COPY.jumpToNow.label}</span>
+              {/* Icon only below 360px: the label would run under the zoom and share pill on the same line. */}
+              <span className="max-[359px]:sr-only">{COPY.jumpToNow.label}</span>
             </button>
           )}
 
