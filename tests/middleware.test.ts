@@ -629,6 +629,53 @@ describe('middleware: idempotency key logic', () => {
     assert.deepEqual(res2.body, { id: 'e1' });
   });
 
+  const MINUTE = 60 * 1000;
+  for (const [method, status, px] of [
+    ['POST', 200, 24 * 60 * MINUTE],
+    ['POST', 201, 24 * 60 * MINUTE],
+    ['POST', 302, 5 * MINUTE],
+    ['POST', 408, 5 * MINUTE],
+    ['POST', 422, 5 * MINUTE],
+    ['PUT', 200, 5 * MINUTE],
+    ['PATCH', 200, 5 * MINUTE],
+    ['DELETE', 200, 5 * MINUTE],
+  ] as const) {
+    it(`Redis keeps a ${method} ${status} reply for ${px / MINUTE} minutes`, () => {
+      const redis = makeFakeRedis();
+      const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
+      const res = mkIdemRes();
+      res.statusCode = status;
+      middleware({ method, headers: { 'idempotency-key': 'k-px' }, ip: '1.2.3.4' }, res, () => {});
+      res.json({ ok: true });
+      assert.deepEqual([...redis.ttls.values()], [px]);
+    });
+  }
+
+  it('a create whose reply was lost replays from Redis after the memory entry expired', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'] });
+    const redis = makeFakeRedis();
+    const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
+    const req = { method: 'POST', path: '/expenses', headers: { 'idempotency-key': 'k-lost' }, ip: '1.2.3.4' };
+    let executions = 0;
+    const res1 = mkIdemRes();
+    middleware(req, res1, () => { executions += 1; res1.status(201).json({ id: 'e1' }); });
+    await new Promise((r) => setImmediate(r));
+
+    const offline = 6 * 60 * MINUTE;
+    t.mock.timers.tick(offline);
+    const [key] = [...redis.strings.keys()];
+    assert.ok(redis.ttls.get(key)! > offline, 'Redis still holds the reply');
+    redis.ttls.clear();
+    const res2 = mkIdemRes();
+    middleware(req, res2, () => { executions += 1; res2.status(201).json({ id: 'e2' }); });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(executions, 1);
+    assert.equal(res2.replayed, 'true');
+    assert.equal(res2.statusCode, 201);
+    assert.deepEqual(res2.body, { id: 'e1' });
+    assert.equal(redis.ttls.size, 0, 'a replay does not renew the Redis lifetime');
+  });
+
   for (const corrupt of ['{not json', '1', '"x"', '{}']) {
   it(`a corrupt Redis replay (${corrupt}) is a cache miss: the handler runs and nothing is rejected`, async () => {
     const redis = makeFakeRedis();

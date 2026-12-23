@@ -103,8 +103,8 @@ export function isEdgeUnavailable(status: number | undefined): boolean {
 /**
  * Whether a mutation that got this edge status may go to the offline queue. A queued write replays,
  * and the origin may have committed it already. PUT, PATCH and DELETE replay safely, because they
- * set a final value. A POST would create twice once its Idempotency-Key cache expires (5 min), so
- * it queues only when the origin certainly never ran it.
+ * set a final value. A POST would create twice once its Idempotency-Key cache expires (24 h with Redis,
+ * 5 min without), so it queues only when the origin certainly never ran it.
  */
 export function canQueueOnEdgeError(status: number | undefined, method: string): boolean {
   if (!isEdgeUnavailable(status)) return false;
