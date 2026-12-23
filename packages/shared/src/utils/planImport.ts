@@ -70,21 +70,26 @@ export function previewPlanImport(
   return preview;
 }
 
+type BulkSavePicks = (setIds: string[], priority: Priority) => Promise<number>;
+
 /**
- * Write a previewed import through the store's offline-queued `bulkSavePicks`, one coalesced call per priority.
- * Returns the number of picks that really changed. Web and mobile both call this, so they write the same way.
+ * Write grouped picks through the store's offline-queued `bulkSavePicks`, one coalesced call per priority.
+ * Returns the number of picks that really changed.
  */
-export async function applyPlanImport(
-  preview: PlanImportPreview,
-  bulkSavePicks: (setIds: string[], priority: Priority) => Promise<number>,
+export async function bulkSaveByPriority(
+  byPriority: Partial<Record<Priority, string[]>>,
+  bulkSavePicks: BulkSavePicks,
 ): Promise<number> {
-  const byPriority = new Map<Priority, string[]>();
-  for (const { setId, priority } of preview.toAdd) {
-    const list = byPriority.get(priority) ?? [];
-    list.push(setId);
-    byPriority.set(priority, list);
-  }
   let added = 0;
-  for (const [priority, setIds] of byPriority) added += await bulkSavePicks(setIds, priority);
+  for (const [priority, setIds] of Object.entries(byPriority) as Array<[Priority, string[]]>) {
+    added += await bulkSavePicks(setIds, priority);
+  }
   return added;
+}
+
+/** Write a previewed import. Web and mobile both call this, so they write the same way. */
+export async function applyPlanImport(preview: PlanImportPreview, bulkSavePicks: BulkSavePicks): Promise<number> {
+  const byPriority: Partial<Record<Priority, string[]>> = {};
+  for (const { setId, priority } of preview.toAdd) (byPriority[priority] ??= []).push(setId);
+  return bulkSaveByPriority(byPriority, bulkSavePicks);
 }

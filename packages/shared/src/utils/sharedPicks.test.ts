@@ -5,9 +5,12 @@ import {
   parseSharedPicksRef,
   compareSharedPicks,
   planSharedPicksAdd,
-  buildFriendPicksUrl,
-  buildFriendPicksAppLink,
+  defaultSharedPickTicks,
+  sharedPicksErrorText,
+  isSharedPicksRetryable,
+  SHARED_PICKS_BAD_LINK,
 } from './sharedPicks';
+import { ApiClientError } from '../services/apiError';
 
 const set = (id: string, startTime: string, stageId = 'st'): FestivalSet => ({
   id, festivalId: 'f', stageId, startTime, endTime: '', artist: id.toUpperCase(), createdAt: '', updatedAt: '',
@@ -82,6 +85,30 @@ describe('compareSharedPicks', () => {
   });
 });
 
+describe('defaultSharedPickTicks', () => {
+  it('ticks only the addable Must See picks', () => {
+    const cmp = compareSharedPicks(payload({ a: 'must', b: 'maybe', d: 'must' }), { a: 'must' });
+    expect([...defaultSharedPickTicks(cmp)]).toEqual(['d']);
+    expect(defaultSharedPickTicks(null).size).toBe(0);
+  });
+});
+
+describe('shared picks errors', () => {
+  const cases: Array<[unknown, string, boolean]> = [
+    [new ApiClientError('nope', 404), 'This link no longer works. Ask your friend for a new one.', false],
+    [new ApiClientError('bad', 0, 'INVALID_INPUT'), SHARED_PICKS_BAD_LINK, false],
+    [new ApiClientError('net', 0, undefined, null, true), 'Connect to the internet to see these picks.', true],
+    [new ApiClientError('boom', 500), 'Something went wrong on our side. Try again in a minute.', true],
+    [null, 'Something went wrong. Try again.', true],
+  ];
+  it('gives each failure its own words and offers a retry only when one can help', () => {
+    for (const [err, text, retry] of cases) {
+      expect(sharedPicksErrorText(err)).toBe(text);
+      expect(isSharedPicksRetryable(err)).toBe(retry);
+    }
+  });
+});
+
 describe('planSharedPicksAdd', () => {
   it('groups by priority, skips non-addable, keeps previous values', () => {
     const cmp = compareSharedPicks(payload({ a: 'must', b: 'maybe', c: 'want-to-see' }), { c: 'maybe', a: 'must' });
@@ -90,14 +117,5 @@ describe('planSharedPicksAdd', () => {
     expect(plan.previous).toEqual({ b: undefined, c: 'maybe' });
     expect('b' in plan.previous).toBe(true);
     expect(plan.total).toBe(2);
-  });
-});
-
-describe('links', () => {
-  it('builds friend-picks urls', () => {
-    expect(buildFriendPicksUrl('u/alice', { add: true })).toBe('https://festie.us/friend-picks?from=u%2Falice#add');
-    expect(buildFriendPicksUrl('tok', { origin: 'http://localhost:5173' })).toBe('http://localhost:5173/friend-picks?from=tok');
-    expect(buildFriendPicksAppLink('u/alice')).toBe('festie://friend-picks?from=u%2Falice');
-    expect(buildFriendPicksAppLink('u/alice', { add: true })).toBe('festie://friend-picks?from=u%2Falice&add=1');
   });
 });

@@ -108,6 +108,26 @@ describe('applyPlanImport', () => {
     expect(save).toHaveBeenCalledWith(['b'], 'want-to-see');
   });
 
+  // The offline queue coalesces per call, so the order and the one-at-a-time writes both matter.
+  it('saves priorities one at a time, in the order they first appear', async () => {
+    const preview = previewPlanImport(
+      snapshot([
+        { setId: 'a', priority: 'maybe' },
+        { setId: 'b', priority: 'must' },
+        { setId: 'c', priority: 'want' },
+      ]),
+      { currentFestivalId: 'f1', picks: {}, setIds },
+    );
+    const log: string[] = [];
+    await applyPlanImport(preview, async (ids, priority) => {
+      log.push(`start ${priority}`);
+      await Promise.resolve();
+      log.push(`end ${priority}`);
+      return ids.length;
+    });
+    expect(log).toEqual(['start maybe', 'end maybe', 'start must', 'end must', 'start want-to-see', 'end want-to-see']);
+  });
+
   it('writes nothing for an empty preview', async () => {
     const save = vi.fn(async () => 0);
     const preview = previewPlanImport(snapshot([{ setId: 'a', priority: 'must' }], 'other'), { currentFestivalId: 'f1', picks: {}, setIds });

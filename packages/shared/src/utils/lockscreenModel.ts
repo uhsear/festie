@@ -15,7 +15,6 @@ import {
   type LockscreenInput,
   type LockscreenListPage,
   type LockscreenListRow,
-  type LockscreenMode,
   type LockscreenModel,
   type LockscreenPageModel,
   type LockscreenPalette,
@@ -145,15 +144,6 @@ const glyphEm = (ch: string) => (ch === ' ' ? 0.3 : ch !== ch.toLowerCase() ? 0.
 const FIT_SLACK = 1.06;
 export const wordWidthU = (word: string, sizeU: number) => [...word].reduce((sum, ch) => sum + glyphEm(ch), 0) * sizeU * FIT_SLACK;
 
-/** Largest size from `startU` down to `floorU` (steps of 0.2u) at which the longest word fits `widthU`. */
-export function fitArtistU(text: string, startU: number, floorU: number, widthU: number): number {
-  const words = text.split(/\s+/);
-  for (let size = startU; size > floorU; size = Math.round((size - 0.2) * 10) / 10) {
-    if (words.every((w) => wordWidthU(w, size) <= widthU)) return size;
-  }
-  return floorU;
-}
-
 /** Pieces of a word wider than the line: breaks after an existing "/" or "-" first, then inside a part with a new "-". */
 function breakWord(word: string, sizeU: number, widthU: number): string[] {
   const out: string[] = [];
@@ -232,21 +222,6 @@ export function balancedRanges(n: number, k: number): Array<[number, number]> {
   return out;
 }
 
-/** Fewest balanced pages for which `fits(start, end)` holds on every page; one row per page if none does. */
-function paginateBy(n: number, fits: (start: number, end: number) => boolean): Array<[number, number]> {
-  for (let k = 1; k <= n; k++) {
-    const ranges = balancedRanges(n, k);
-    if (ranges.every(([a, b]) => fits(a, b))) return ranges;
-  }
-  return balancedRanges(n, n);
-}
-
-/** Fewest balanced pages whose row heights each fit `availU`. Falls back to one row per page. */
-export function paginateRows(rowHeightsU: number[], availU: number): Array<[number, number]> {
-  if (!rowHeightsU.length) return [];
-  return paginateBy(rowHeightsU.length, (a, b) => rowHeightsU.slice(a, b).reduce((x, y) => x + y, 0) <= availU + 1e-9);
-}
-
 interface GridPagePlan {
   /** Festival-day minutes, whole hours. */
   startMinute: number;
@@ -317,6 +292,15 @@ function spanLabel(startMin: number, endMin: number): string {
   return meridiem(startMin) === meridiem(endMin) ? `${s}-${e}` : `${s} ${meridiem(startMin)}-${e}`;
 }
 
+/** "1 PM – 9 PM": first start to the latest end of the sets on one image. */
+export function setsSpanLabel(pageSets: FestivalSet[]): string {
+  if (!pageSets.length) return '';
+  const short = (t: string) => formatTimeCompact(t);
+  const endOf = (s: FestivalSet) => setMinuteRange(s)?.end ?? 0;
+  const last = pageSets.reduce((a, b) => (endOf(b) > endOf(a) ? b : a));
+  return `${short(pageSets[0]!.startTime)} – ${short(last.endTime || last.startTime)}`;
+}
+
 function savedStamp(d: Date): string {
   const time = formatTime(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
   return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${time}`;
@@ -338,19 +322,6 @@ export function lockscreenSizeFromScreen(
   const height = Math.round(cssHeight * pixelRatio);
   const ratio = height / width;
   return width > 0 && ratio >= 2 && ratio <= 21 / 9 ? { width, height } : { width: 1290, height: 2796 };
-}
-
-/** `festie-edc-orlando-fri-picks-1of2.png` */
-export function lockscreenFilename(
-  festivalName: string,
-  dayLabel: string,
-  mode: LockscreenMode,
-  index: number,
-  total: number,
-): string {
-  const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const name = slug(festivalName.replace(/\s+\d{4}$/, '')).slice(0, 40).replace(/-+$/, '');
-  return `festie-${name}-${slug(dayLabel).slice(0, 3)}-${mode}-${index}of${total}.png`;
 }
 
 // ---- model --------------------------------------------------------------

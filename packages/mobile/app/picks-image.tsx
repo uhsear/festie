@@ -33,12 +33,12 @@ import {
   defaultScheduleImageDay,
   formatDayChip,
   formatTime,
-  formatTimeCompact,
   logicalDayIndexAt,
   lockscreenSavedKey,
+  lockscreenSizeFromScreen,
   lockscreenSnapshot,
   resolveFestivalTimeZone,
-  setMinuteRange,
+  setsSpanLabel,
   type LockscreenCanvas,
   type LockscreenMode,
   type LockscreenModel,
@@ -93,7 +93,6 @@ const CLOCK_OPTIONS = [
 ] as const;
 
 const PRIORITIES: Priority[] = ['must', 'want-to-see', 'maybe'];
-const FALLBACK_SIZE = { width: 1290, height: 2796 };
 const HHMM = /^\d{1,2}:\d{2}$/;
 const IOS = Platform.OS === 'ios';
 const OPTIONS_KEY = 'festie.lockscreen.options.v1';
@@ -154,22 +153,10 @@ function parseSavedOptions(raw: string | null): SavedOptions {
   }
 }
 
-/** "1 PM – 9 PM": first start to the latest end of the sets on one image. */
-function spanLabel(pageSets: FestivalSet[]): string {
-  if (!pageSets.length) return '';
-  const short = (t: string) => formatTimeCompact(t);
-  const endOf = (s: FestivalSet) => setMinuteRange(s)?.end ?? 0;
-  const last = pageSets.reduce((a, b) => (endOf(b) > endOf(a) ? b : a));
-  return `${short(pageSets[0]!.startTime)} – ${short(last.endTime || last.startTime)}`;
-}
-
-/** The real screen in device pixels; a non-phone shape falls back to a 9:19.5 phone. */
+/** The real screen in device pixels, taken as portrait even when the phone is held sideways. */
 function detectScreenSize() {
   const { width, height } = Dimensions.get('screen');
-  const ratio = PixelRatio.get();
-  const w = Math.round(Math.min(width, height) * ratio);
-  const h = Math.round(Math.max(width, height) * ratio);
-  return w / h >= 9 / 21 && w / h <= 9 / 18 ? { width: w, height: h } : FALLBACK_SIZE;
+  return lockscreenSizeFromScreen(Math.min(width, height), Math.max(width, height), PixelRatio.get());
 }
 
 const slug = (text: string) =>
@@ -631,7 +618,7 @@ export default function PicksImageScreen() {
   const setById = useMemo(() => new Map(sets.map((s) => [s.id, s])), [sets]);
   const pageSpan = (i: number) => {
     const ids = lockModel?.pages[i]?.setIds ?? [];
-    return spanLabel(ids.map((id) => setById.get(id)).filter((s): s is FestivalSet => s != null));
+    return setsSpanLabel(ids.map((id) => setById.get(id)).filter((s): s is FestivalSet => s != null));
   };
   // Timed picks on this day (any priority) next to the ones drawn, so a remembered filter stays visible.
   const timedPicks = needsPicks
