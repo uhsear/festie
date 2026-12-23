@@ -104,8 +104,12 @@ describe('Lineup controls', () => {
 
   it('keeps the offline chip in the status row, mounted in both views for its reminder, until the festival ends', () => {
     const row = controls.slice(controls.indexOf('const statusItems'), controls.indexOf('  return (\n<>'));
-    expect(row).toContain("{user && phase !== 'post' ? <OfflineStatusChip remind /> : null}");
+    expect(row).toContain("{user && phase !== 'post' ? <OfflineStatusChip remind hidden={cardOffersDownload} /> : null}");
     expect(controls).toContain('{statusItems}');
+    // Hidden, never unmounted, and only while the ready card on screen has its own download row.
+    expect(controls).toContain(
+      "const cardOffersDownload = showReadyCard && ready.items.some((item) => item.key === 'offline');",
+    );
   });
 
   it('offers Clear all only when more than the search text narrows the list', () => {

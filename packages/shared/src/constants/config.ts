@@ -472,8 +472,8 @@ export const FESTIVAL_READY_COPY = {
     offline: { label: 'Download for offline', hint: 'Keep your schedule and picks when the signal drops.' },
   },
   /** The picks item when the festival has an announced lineup: a mark counts too. */
-  markOrPickLabel: 'Mark acts or pick sets',
-  markOrPickHint: 'Tap Pick, then Must See, Want to See or Maybe, on any act or set below.',
+  markOrPickLabel: 'Pick your first acts',
+  markOrPickHint: 'Tap Pick on any act below.',
 } as const;
 
 /** The link that leaves the app for an artist's Spotify page; web adds "opens in new tab" to the name. */
