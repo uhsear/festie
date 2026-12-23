@@ -44,6 +44,13 @@ describe('InviteBanner', () => {
     expect(mockGet).not.toHaveBeenCalled();
   });
 
+  it('ignores a malformed code', () => {
+    window.history.replaceState({}, '', '/?joinCrew=no%20way!');
+    const { container } = render(<InviteBanner />);
+    expect(container).toBeEmptyDOMElement();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
   it('shows crew, festival, inviter and spots left for a staged code', async () => {
     sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
     mockGet.mockResolvedValue(preview({ crewName: 'Bass Gang', ownerName: 'DJ Dana', memberCount: 4 }));

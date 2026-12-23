@@ -5,7 +5,7 @@ import { api } from '@festie/shared/services/api';
 import { useFestivalStore, followTodayOnResume } from '@festie/shared/stores';
 import { selectedViewerFor } from '@festie/shared/stores/festivalDataStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
-import { pickDefaultFestival } from '@festie/shared/utils';
+import { isValidInviteCode, pickDefaultFestival } from '@festie/shared/utils';
 import type { Festival } from '@festie/shared/types';
 import { PENDING_JOIN_KEY } from '../components/auth/invite';
 import { probeSession } from '../lib/sessionProbe';
@@ -367,7 +367,7 @@ export function useFestivalLoader({ deferFestivals = false }: { deferFestivals?:
     if (!code || (raw && joinAttemptedRef.current === raw)) return;
 
     joinAttemptedRef.current = code;
-    if (!/^[a-zA-Z0-9]{4,12}$/.test(code)) {
+    if (!isValidInviteCode(code)) {
       stripJoinCrewParam();
       toast('Invalid invite link', 'error');
       return;

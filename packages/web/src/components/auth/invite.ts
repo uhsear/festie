@@ -1,3 +1,5 @@
+import { isValidInviteCode } from '@festie/shared/utils';
+
 /** Where useFestivalLoader stashes a ?joinCrew= code for a visitor who is not signed in. */
 export const PENDING_JOIN_KEY = 'fk.pendingJoinCrew';
 
@@ -10,5 +12,5 @@ export function readPendingInviteCode(): string | null {
     /* sessionStorage unavailable */
   }
   code ??= new URLSearchParams(window.location.search).get('joinCrew');
-  return code && /^[a-zA-Z0-9]{4,12}$/.test(code) ? code : null;
+  return isValidInviteCode(code) ? code : null;
 }

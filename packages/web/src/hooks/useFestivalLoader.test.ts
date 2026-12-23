@@ -358,6 +358,14 @@ describe('useFestivalLoader ?joinCrew consent gate', () => {
     expect(sessionStorage.getItem('fk.pendingJoinCrew')).toBeNull();
   });
 
+  it('drops a malformed code instead of staging it', async () => {
+    window.history.pushState({}, '', '/?joinCrew=AB');
+    const { result } = renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(result.current.pendingJoinCode).toBeNull();
+    expect(window.location.search).toBe('');
+  });
+
   it('stages a signed-in visitor even before a festival is selected', async () => {
     h.state.currentFestival = null;
     const { result } = renderHook(() => useFestivalLoader());

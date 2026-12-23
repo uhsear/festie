@@ -7,6 +7,7 @@ import {
   inviteErrorStatus,
   inviteStatusMessage,
   inviteIsDead,
+  isValidInviteCode,
   type InviteStatus,
 } from './invite';
 import type { InvitePreview } from '../types/api';
@@ -39,6 +40,19 @@ describe('parseInviteCode', () => {
   it.each(['hello world', '', 'abc', 'https://festie.us/set/abc123', 'toolongcode12345'])('rejects %j', (input) => {
     expect(parseInviteCode(input)).toBeNull();
   });
+});
+
+describe('isValidInviteCode', () => {
+  it.each(['ABC123', 'k7xq2m', 'abcd', 'A'.repeat(12)])('accepts %s', (code) => {
+    expect(isValidInviteCode(code)).toBe(true);
+  });
+
+  it.each(['AB', 'A'.repeat(13), ' abcd', 'no way!', 'ſſſſ', '', null, undefined, 123456, ['ABC123']])(
+    'rejects %j',
+    (code) => {
+      expect(isValidInviteCode(code)).toBe(false);
+    },
+  );
 });
 
 describe('describeInvitePreview', () => {
