@@ -98,6 +98,52 @@ describe('ManageArtists', () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/manage/artists', { name: 'New One', organizationId: 'org-a' }));
   });
 
+  it('spins only the button whose action runs and blocks the other two until it ends', async () => {
+    let finishSave!: (value: unknown) => void;
+    let finishCreate!: (value: unknown) => void;
+    let finishMatch!: (value: unknown) => void;
+    // Once each: clearAllMocks keeps implementations, so a plain mockReturnValue would leak into the next test.
+    mockPatch.mockReturnValueOnce(new Promise((resolve) => { finishSave = resolve; }));
+    mockPost
+      .mockReturnValueOnce(new Promise((resolve) => { finishMatch = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { finishCreate = resolve; }));
+    render(org());
+    await userEvent.type(await screen.findByLabelText('Artist names, one per line'), 'Fresh');
+    await userEvent.type(within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText(/^Name/), 'New One');
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    const button = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}(, loading)?$`) });
+    const expectOnlyRunning = (running: string) => {
+      for (const name of ['Save', 'Match', 'Create']) {
+        if (name === running) {
+          expect(button(name)).toHaveAttribute('aria-busy', 'true');
+          expect(button(name)).toBeEnabled(); // a native disabled would drop keyboard focus
+        } else {
+          expect(button(name)).not.toHaveAttribute('aria-busy');
+          expect(button(name)).toBeDisabled();
+        }
+      }
+    };
+
+    await userEvent.click(button('Match'));
+    expectOnlyRunning('Match');
+    finishMatch({ results: [] });
+    await waitFor(() => expect(button('Create')).toBeEnabled());
+
+    await userEvent.click(button('Create'));
+    expectOnlyRunning('Create');
+    finishCreate({ artist: { ...artist, id: 'a2', name: 'New One' } });
+    await waitFor(() => expect(button('Save')).toBeEnabled());
+
+    await userEvent.type(within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText(/^Name/), 'Next');
+    await userEvent.click(button('Save'));
+    expectOnlyRunning('Save');
+    await userEvent.type(within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText(/^Name/), '{enter}');
+    expect(mockPost).toHaveBeenCalledTimes(2); // the match and one create: Enter sends nothing while the save runs
+    finishSave({ status: 'saved', festivalsUpdated: 1 });
+    await waitFor(() => expect(button('Create')).toBeEnabled());
+  });
+
   it.each([
     ['a viewer', org({ role: 'viewer' }), /Only an owner or editor/],
     ['a suspended organization', org({ status: 'suspended' }), /access is paused/],
@@ -117,8 +163,7 @@ describe('ManageArtists', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit Avello' }));
     await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByText('Discard changes?')).toBeInTheDocument();
-    expect(screen.getByLabelText('Add a link')).toHaveValue('https://x.example');
+    expect(await screen.findByText('Discard changes?')).toBeInTheDocument();    expect(screen.getByLabelText('Add a link')).toHaveValue('https://x.example');
     await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(screen.queryByLabelText('Add a link')).not.toBeInTheDocument());
   });
