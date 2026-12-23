@@ -146,7 +146,7 @@ describe('buildFestivalPreview', () => {
     const withDays = (dates: string[]) =>
       ({ ...bare, days: dates.map((date, dayIndex) => ({ dayIndex, date, sets: [] })) }) as unknown as FestivalPreviewInput;
     expect(buildFestivalPreview(withDays(['2027-03-06'])).dateRange).toBe('Mar 6, 2027');
-    expect(buildFestivalPreview(withDays(['2026-05-02', '', '2026-05-01'])).dateRange).toBe('May 1 – May 2, 2026');
+    expect(buildFestivalPreview(withDays(['2026-05-02', '', '2026-05-01'])).dateRange).toBe('May 1–2, 2026');
     expect(buildFestivalPreview(withDays([])).dateRange).toBeNull();
   });
   it('keys days by dayIndex because the server sends no day id', () => {
