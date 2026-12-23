@@ -323,10 +323,12 @@ function AuthGate() {
   const [introSeen, setIntroSeen] = useState<boolean | null>(null);
 
   // Brand typography (Stagelight): Clash Display for display roles, Space
-  // Grotesk for body roles. Registered here so typeStyle()'s fontFamily faces exist
-  // before any screen renders; the splash overlay below stays up until these
-  // load so the app never flashes the system font then reflows into the brand
-  // face. Weight-specific cuts mirror the role→weight map in useTokens.ts.
+  // Grotesk for body roles. The splash overlay below stays up until these load, but
+  // the screens under it already mount and lay out. Android and web use the
+  // SpaceGrotesk_* names registered here. iOS asks for the names inside the font files,
+  // which the binary embeds (app.json), so its first layout has the real face; there
+  // this load only covers a binary without the embedded files. Weight-specific cuts
+  // mirror the role→weight map in useTokens.ts.
   const [fontsLoaded, fontError] = useFonts({
     'ClashDisplay-Regular': require('../assets/fonts/clash-display/ClashDisplay-Regular.otf'),
     'ClashDisplay-Medium': require('../assets/fonts/clash-display/ClashDisplay-Medium.otf'),
@@ -356,6 +358,7 @@ function AuthGate() {
   // Each one tracks whether it paints behind the status bar, so only the first visible bar in
   // the stack takes the top safe-area inset.
   const [bannerActive, setBannerActive] = useState(false);
+  const [barFilled, setBarFilled] = useState(false);
   // The app-wide SOS banner sits under the OfflineBanner and takes the inset
   // only when the OfflineBanner is not showing.
   const [sosActive, setSosActive] = useState(false);
@@ -575,13 +578,16 @@ function AuthGate() {
     if (uiHydrated) applySystemScheme(systemScheme);
   }, [applySystemScheme, followSystemTheme, systemScheme, uiHydrated]);
 
+  // Light-content status bar on the dark stage theme; dark content on the
+  // light daylight theme so the icons stay readable against either bg. The
+  // failed and syncing bars paint behind the status bar with ink of the opposite polarity
+  // (bg.primary on an accent fill), so the icons flip while one shows. The SOS bar's ink is white in
+  // both themes, so the icons are light while it is the top bar.
+  const statusBarStyle = !(sosActive && !bannerActive) && (theme === 'daylight') !== barFilled ? 'dark' : 'light';
+
   return (
     <View style={styles.appShell}>
-      {/* Light-content status bar on the dark stage theme; dark content on the
-          light daylight theme so the icons stay readable against either bg. The
-          offline banner paints behind the status bar with ink of the opposite polarity
-          (bg.primary on an accent fill), so the icons flip while it shows. */}
-      <StatusBar style={(theme === 'daylight') !== bannerActive ? 'dark' : 'light'} />
+      <StatusBar style={statusBarStyle} />
       {!loading && <LiveSharePublisher />}
       {!loading && (
         // In flow above the navigator, so the bars push it down. Scrolls instead of clipping, so a
@@ -593,7 +599,7 @@ function AuthGate() {
           keyboardShouldPersistTaps="handled"
           onLayout={(e) => setTopBannerHeight(Math.ceil(e.nativeEvent.layout.height))}
         >
-          <OfflineBanner onActiveChange={setBannerActive} />
+          <OfflineBanner onActiveChange={setBannerActive} onFilledChange={setBarFilled} />
           <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />
           <AnnouncementBanner padTop={!bannerActive && !sosActive} onActiveChange={setAnnouncementActive} />
           {/* One non-urgent bar at a time: the announcement wins, and an active SOS hides the nudge as on web. */}
@@ -657,6 +663,8 @@ function AuthGate() {
               ),
               headerShadowVisible: false,
               contentStyle: { backgroundColor: colors.bg.primary },
+              // iOS asks the visible screen for the icon colour and ignores the root <StatusBar>.
+              ...(Platform.OS === 'ios' && { statusBarStyle }),
               // Enable the iOS left-edge swipe-back gesture on every pushed
               // route (set detail, map, compass, crew-plan, etc.). It's the
               // platform-expected way to dismiss a screen on iOS; no-op on
