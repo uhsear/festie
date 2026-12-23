@@ -58,7 +58,7 @@ interface CrewMembersTabProps {
   handleTransfer: (crewId: string, member: CrewMember) => void;
   inviteExpiry: ReturnType<typeof formatInviteExpiry>;
   isOwner: boolean;
-  /** The crew's festival is archived: owner and leave actions hide, as on web. */
+  /** The festival on screen is archived; it need not be the crew's. */
   readOnly: boolean;
   managingMemberId: string | null;
   memberListStyle: StyleProp<ViewStyle>;
@@ -108,7 +108,7 @@ export default function CrewMembersTab({
   handleTransfer,
   inviteExpiry,
   isOwner,
-  readOnly,
+  readOnly: festivalReadOnly,
   managingMemberId,
   memberListStyle,
   members,
@@ -132,6 +132,8 @@ export default function CrewMembersTab({
   totemEditOpen,
   user,
 }: CrewMembersTabProps) {
+  // A crew of another festival stays editable: 'Take this crew to another festival' opens one while the old festival is still selected.
+  const readOnly = festivalReadOnly && !!crewFestival;
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
