@@ -104,6 +104,14 @@ describe('LineupImportHistory', () => {
     expect(await screen.findByText('No imports yet.')).toBeInTheDocument();
   });
 
+  it('reads a stand-in creator label as part of the sentence', async () => {
+    api.history.mockResolvedValue({
+      imports: [{ id: 'imp-1', createdAt: '2026-10-01T00:00:00.000Z', createdBy: 'A former teammate', canUndo: false, undoneAt: null, counts: { created: 2, updated: 0, newStages: 0, newDays: 0 } }],
+    });
+    render(<LineupImportHistory festivalId="f1" festivalName="Fest" />);
+    expect(await screen.findByText(/ by a former teammate$/)).toBeInTheDocument();
+  });
+
   it('keeps the history when only the days count fails, and offers a retry', async () => {
     api.history.mockResolvedValue({
       imports: [{ id: 'imp-1', createdAt: '2026-10-01T00:00:00.000Z', createdBy: null, canUndo: true, undoneAt: null, counts: { created: 2, updated: 0, newStages: 0, newDays: 0 } }],

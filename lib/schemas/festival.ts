@@ -292,6 +292,7 @@ export const lineupImportRequestSchema = z
     rows: z.array(lineupImportRowSchema).min(1).max(500),
     updateExisting: z.boolean().default(false),
     createMissing: z.boolean().default(true),
+    // Accepted and ignored: shipped app builds still send it, and this object is strict.
     skipSpotify: z.boolean().default(false),
     // On: a row with a set_id and another day moves that set. Off: such a row is skipped.
     moveDays: z.boolean().default(false),

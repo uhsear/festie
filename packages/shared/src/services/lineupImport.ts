@@ -22,7 +22,7 @@ type LineupImportCommitResponse =
 export const lineupImportApi = {
   preview: (festivalId: string, body: LineupImportRequest, scope?: FestivalScope) =>
     api.post<LineupImportPlan>(`${base(festivalId, scope)}/import-lineup/preview`, body),
-  // A 500-row import with Spotify search can outlast the 15 s default.
+  // A 500-row import can outlast the 15 s default.
   commit: (festivalId: string, body: LineupImportRequest, scope?: FestivalScope) =>
     api.post<LineupImportCommitResponse>(`${base(festivalId, scope)}/import-lineup`, body, { timeoutMs: 120_000 }),
   history: (festivalId: string, scope?: FestivalScope) =>

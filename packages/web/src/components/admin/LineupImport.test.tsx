@@ -373,6 +373,20 @@ describe('LineupImport P6', () => {
     expect(useToast().toast).toHaveBeenCalledWith(expect.stringMatching(/501 names/), 'error');
   });
 
+  it('refuses a table of more than 500 rows before it calls the server', async () => {
+    renderSource(['artist,day', ...Array.from({ length: 501 }, (_, i) => `Act ${i},Friday`)].join('\n'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next: match columns' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Check rows' }));
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(useToast().toast).toHaveBeenCalledWith(expect.stringMatching(/501 rows/), 'error');
+  });
+
+  it('says which line a stray quote broke', async () => {
+    renderSource('artist,day\nKai,Friday\n"Mira,Saturday\nOwl,Sunday\n');
+    await userEvent.click(screen.getByRole('button', { name: 'Next: match columns' }));
+    expect(useToast().toast).toHaveBeenCalledWith('Line 3: Quoted field unterminated', 'error');
+  });
+
   it('turns Update on by default when the file has a set id column', async () => {
     api.preview.mockResolvedValue(plan([planRow()], { changed: 1 }));
     renderSource('set_id,artist,day,start\ns1,Alok,Friday,21:00\n');

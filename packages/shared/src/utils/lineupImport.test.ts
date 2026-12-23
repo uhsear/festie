@@ -23,6 +23,8 @@ import {
   importBlocked,
   parseNameList,
   withArtistChoice,
+  lineupSizeProblem,
+  lineupRowLimitProblem,
   type LineupImportPlanRow,
 } from './lineupImport';
 
@@ -46,6 +48,30 @@ describe('parseLineupTable', () => {
 
   it('strips a BOM', () => {
     expect(parseLineupTable('﻿artist,day\nKai,Fri')!.rows[0]![0]).toBe('artist');
+  });
+});
+
+describe('lineup import input checks', () => {
+  it('reports no error for a one-column file, where no delimiter can be guessed', () => {
+    const r = parseLineupTable('artist\nKai\nMira\n');
+    expect(r.rows).toEqual([['artist'], ['Kai'], ['Mira']]);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('still reports a stray quote', () => {
+    expect(parseLineupTable('artist,day\nKai,Fri\n"Mira,Sat\n').errors).toEqual(['Line 3: Quoted field unterminated']);
+  });
+
+  it('refuses multi-byte text over 200,000 bytes, however few characters it has', () => {
+    const text = '\u00e9'.repeat(100_001);
+    expect(lineupSizeProblem(new TextEncoder().encode(text).length)).toBe('This is larger than 200 KB. Split it and import it in parts.');
+    expect(lineupSizeProblem(200_000)).toBeNull();
+  });
+
+  it('refuses more than 500 rows or names', () => {
+    expect(lineupRowLimitProblem(500, 'rows')).toBeNull();
+    expect(lineupRowLimitProblem(501, 'rows')).toBe('This file has 501 rows. The limit is 500. Split the file and import it in parts.');
+    expect(lineupRowLimitProblem(501, 'names')).toBe('That list has 501 names. The limit is 500. Split it and import it in parts.');
   });
 });
 

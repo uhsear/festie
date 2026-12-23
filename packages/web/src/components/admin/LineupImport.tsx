@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { lineupImportApi } from '@festie/shared/services/lineupImport';
 import { matchArtists } from '@festie/shared/services';
 import {
-  LINEUP_IMPORT_LIMITS,
+  lineupRowLimitProblem,
+  lineupSizeProblem,
   defaultMapping,
   defaultUpdateExisting,
   groupPlanRows,
@@ -58,8 +59,6 @@ const STEP_TITLE: Record<Step, string> = {
   result: 'Step 4 of 4: done',
 };
 
-const TOO_BIG = 'This is larger than 200 KB. Split it and import it in parts.';
-
 /**
  * Lineup import wizard: source, column match, server-checked preview, result.
  * The server plans every check; the admin approves the plan, then commits the
@@ -102,12 +101,10 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
     stepHeading.current?.scrollIntoView?.({ block: 'start' });
   }, [step]);
 
-  const checkSize = (value: string) => {
-    if (new Blob([value]).size > LINEUP_IMPORT_LIMITS.maxBytes) {
-      toast(TOO_BIG, 'error');
-      return false;
-    }
-    return true;
+  /** Toasts an input limit message. True when there was one. */
+  const refused = (problem: string | null) => {
+    if (problem) toast(problem, 'error');
+    return problem !== null;
   };
 
   const applyHeader = (header: boolean, data = table) => {
@@ -117,19 +114,20 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
 
   const handleChooseFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > LINEUP_IMPORT_LIMITS.maxBytes) return toast(TOO_BIG, 'error');
+    if (refused(lineupSizeProblem(file.size))) return;
     setText(await file.text());
   };
 
   const handleNext = () => {
     if (!text.trim()) return toast('Paste some lineup data first', 'error');
-    if (!checkSize(text)) return;
+    if (refused(lineupSizeProblem(new Blob([text]).size))) return;
     const parsed = parseLineupTable(text);
     if (parsed.rows.length === 0) return toast('No rows found in that data.', 'error');
     checkedWithSetId.current = null;
     setTable(parsed.rows);
     setLines(parsed.lines);
     applyHeader(looksLikeHeader(parsed.rows[0] ?? []), parsed.rows);
+    if (parsed.errors.length) toast(parsed.errors.join(' '), 'error');
     setStep('map');
   };
 
@@ -164,7 +162,6 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
         rows: nextRows,
         updateExisting: update,
         createMissing: create,
-        skipSpotify: false,
         ...(move ? { moveDays: true } : {}),
       }, scope);
       setPlan(checked);
@@ -179,6 +176,7 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
 
   const handleCheckRows = () => {
     const nextRows = toImportRows(table, mapping, hasHeader, lines);
+    if (refused(lineupRowLimitProblem(nextRows.length, 'rows'))) return;
     const hasSetId = mapping.setId !== undefined;
     const update = checkedWithSetId.current === hasSetId ? updateExisting : defaultUpdateExisting(mapping);
     checkedWithSetId.current = hasSetId;
@@ -191,12 +189,10 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
   // A pasted list of names has no columns to match: each line becomes an announced name.
   const handleCheckList = () => {
     if (!text.trim()) return toast('Paste some lineup data first', 'error');
-    if (!checkSize(text)) return;
+    if (refused(lineupSizeProblem(new Blob([text]).size))) return;
     const nextRows = parseNameList(text);
     if (nextRows.length === 0) return toast('No names found in that data.', 'error');
-    if (nextRows.length > LINEUP_IMPORT_LIMITS.maxRows) {
-      return toast(`That list has ${nextRows.length} names. The limit is ${LINEUP_IMPORT_LIMITS.maxRows}. Split it and import it in parts.`, 'error');
-    }
+    if (refused(lineupRowLimitProblem(nextRows.length, 'names'))) return;
     checkedWithSetId.current = null;
     setListMode(true);
     setUpdateExisting(false);
@@ -234,7 +230,7 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
   const handleCommit = async () => {
     setLoading(true);
     try {
-      const res = await lineupImportApi.commit(festivalId, { rows, updateExisting, createMissing, skipSpotify: false, ...(moveDays ? { moveDays: true } : {}) }, scope);
+      const res = await lineupImportApi.commit(festivalId, { rows, updateExisting, createMissing, ...(moveDays ? { moveDays: true } : {}) }, scope);
       setConfirmOpen(false);
       if (res.committed) {
         setResult(res.result);
