@@ -7,6 +7,8 @@ import {
   amenityChipTypes,
   amenityGlyph,
   mapPlaceRef,
+  nearestStep,
+  nearestTarget,
   nextAmenityType,
   type MapPin,
 } from '@festie/shared/utils';
@@ -72,10 +74,10 @@ describe('what the map draws', () => {
 describe('chip taps', () => {
   const block = between('const chipTypes = useMemo(', '// Phase 3A: choose the basemap');
   const tap = (type: string, over: Record<string, unknown> = {}) => {
-    const calls = { setChosenAmenity: vi.fn(), setNearestNotice: vi.fn(), setPendingNearest: vi.fn(), runNearest: vi.fn() };
+    const calls = { setChosenAmenity: vi.fn(), setNearestNotice: vi.fn(), setPendingNearest: vi.fn(), runNearest: vi.fn(), setPlacement: vi.fn() };
     const scope = {
       useMemo: (fn: () => unknown) => fn(),
-      amenityPins: PINS, readOnly: false, pursue: null, pendingNearest: null, chosenAmenity: null,
+      amenityPins: PINS, readOnly: false, pursue: null, pendingNearest: null, chosenAmenity: null, placing: false,
       NEAREST_AMENITY_TYPES, amenityChipTypes, nextAmenityType,
       ...calls, ...over,
     };
@@ -111,6 +113,82 @@ describe('chip taps', () => {
       expect(calls.setChosenAmenity).toHaveBeenCalledWith(type);
       expect(calls.runNearest).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('chip taps while placement is armed, and a festival switch', () => {
+  const nearestBlock = between('const runNearest = useCallback(', 'useEffect(() => {\n    if (!selfCoord || !pendingNearest)');
+  const chipBlock = between('const chipTypes = useMemo(', '// Phase 3A: choose the basemap');
+  const effectBlock = between('const festivalId = festival?.id;', '// The card and bar sit outside');
+  const noticeBlock = between('const slotFree = ', '// accessibilityLiveRegion is Android-only');
+
+  type State = Record<string, unknown>;
+  /** Changes the state through `act`, then runs the effects whose deps changed, as React would. */
+  const step = (start: State, act: (scope: State) => void): State => {
+    const state = { ...start };
+    const setters = Object.fromEntries(
+      Object.keys(start).map((key) => [
+        `set${key.charAt(0).toUpperCase()}${key.slice(1)}`,
+        (value: unknown) => { state[key] = value; },
+      ]),
+    );
+    const scope = () => ({
+      useMemo: (fn: () => unknown) => fn(), useCallback: (fn: unknown) => fn,
+      amenityPins: PINS, readOnly: false, selfCoord: null, locate: () => {}, flyTo: () => {},
+      NEAREST_AMENITY_TYPES, amenityChipTypes, nextAmenityType, nearestStep, nearestTarget,
+      ...state, ...setters, interactive: !state.placing,
+      setPlacement: setters.setPlacing,
+    });
+    const effects = () => {
+      const list: { fn: () => void; deps: unknown[] }[] = [];
+      run(effectBlock, { ...scope(), useEffect: (fn: () => void, deps: unknown[]) => list.push({ fn, deps }) }, 'festivalId');
+      return list;
+    };
+    const before = effects();
+    act(scope());
+    effects().forEach((e, i) => { if (e.deps.some((d, j) => d !== before[i]?.deps[j])) e.fn(); });
+    return state;
+  };
+  const START: State = {
+    festival: { id: 'f1', name: 'Fest' }, placing: false, chosenAmenity: null, pendingNearest: null,
+    pendingRecenter: false, nearestNotice: null, place: null, pursue: null,
+  };
+  const tapChip = (start: State, type: string) =>
+    step(start, (scope) => (run(`${nearestBlock}\n${chipBlock}`, scope, 'chooseAmenity') as (t: string) => void)(type));
+  const noticeOf = (state: State) =>
+    run(noticeBlock, {
+      ...state, interactive: !state.placing, liveTarget: state.pursue, peerGoneName: null, farNoticeM: null,
+      locationRefused: false, geoState: 'idle', nearestMissingCopy: (type: string) => `missing ${type}`,
+      locationPromptCopy: (geo: string) => geo, farFromFestivalCopy: () => 'far',
+    }, 'noticeBody');
+
+  it('a missing type tapped while placing over an SOS way bar shows its answer and keeps the route', () => {
+    const sos = { id: 'sos:u1', label: 'Alex' };
+    const after = tapChip({ ...START, placing: true, pursue: sos }, 'toilet');
+    expect(noticeOf(after)).toBe('missing toilet');
+    expect(after.placing).toBe(false);
+    expect(after.pursue).toBe(sos);
+  });
+
+  it('a Nearest tap that still waits for a fix survives the end of placement', () => {
+    const after = tapChip({ ...START, placing: true }, 'water');
+    expect(after).toMatchObject({ placing: false, pendingNearest: 'water' });
+  });
+
+  it('a filter chip leaves placement armed', () => {
+    expect(tapChip({ ...START, placing: true }, 'food')).toMatchObject({ placing: true, chosenAmenity: 'food' });
+  });
+
+  it('arming placement drops the card and the notice, and keeps the chosen type', () => {
+    const open = { ...START, chosenAmenity: 'food', nearestNotice: { kind: 'missing', type: 'toilet' }, place: { id: 'tap' } };
+    const after = step(open, (scope) => (scope.setPlacement as (on: boolean) => void)(true));
+    expect(after).toMatchObject({ placing: true, chosenAmenity: 'food', nearestNotice: null, place: null });
+  });
+
+  it('switching festival drops the chosen type with the card and the notice', () => {
+    const open = { ...START, chosenAmenity: 'food', nearestNotice: { kind: 'missing', type: 'toilet' }, place: { id: 'tap' } };
+    const after = step(open, (scope) => (scope.setFestival as (next: State) => void)({ id: 'f2', name: 'Next' }));
+    expect(after).toMatchObject({ chosenAmenity: null, nearestNotice: null, place: null });
   });
 });
 

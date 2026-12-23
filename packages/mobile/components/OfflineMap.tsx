@@ -752,6 +752,11 @@ export default function OfflineMap({
     );
   }, []);
 
+  const setPlacement = useCallback((on: boolean) => {
+    setPlacing(on);
+    webRef.current?.injectJavaScript(`window.__festieSetPlacement && window.__festieSetPlacement(${on}); true;`);
+  }, []);
+
   // "Nearest X": searches the FULL amenity set (ignores what is drawn). With no
   // fix it finds you first, and the effect below finishes the same tap.
   const runNearest = useCallback(
@@ -799,14 +804,24 @@ export default function OfflineMap({
     if (place && !findMapPin(place.kind, place.id, allPins)) setPlace(null);
   }, [place, allPins]);
   // Leaving the interactive map (authoring, placing) or switching festival drops the card and any Nearest.
+  // Coming back must not: a chip tap ends placement and leaves its answer in the same update.
   const festivalId = festival?.id;
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a festival or mode change drops the card and pending Nearest
+    if (interactive) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- leaving the interactive map drops the card and pending Nearest
     setPlace(null);
     setPendingNearest(null);
     setPendingRecenter(false);
     setNearestNotice(null);
-  }, [interactive, festivalId]);
+  }, [interactive]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a festival change drops the card, pending Nearest and the chosen type
+    setPlace(null);
+    setChosenAmenity(null);
+    setPendingNearest(null);
+    setPendingRecenter(false);
+    setNearestNotice(null);
+  }, [festivalId]);
 
   // The card and bar sit outside the map's accessibility tree, so closing one would leave screen-reader
   // focus on nothing. Hand it back to the map (the WebView), as web does.
@@ -833,8 +848,10 @@ export default function OfflineMap({
     const keep = findsNearest(type) || pursue !== null || pendingNearest !== null;
     setChosenAmenity(mapped ? nextAmenityType(chosenAmenity, type, keep) : null);
     setNearestNotice(null);
-    if (findsNearest(type)) runNearest(type);
-    else setPendingNearest(null); // the last tap wins over a Nearest tap still waiting for a fix
+    if (findsNearest(type)) {
+      if (placing) setPlacement(false); // the slot shows a Nearest answer only on the interactive map
+      runNearest(type);
+    } else setPendingNearest(null); // the last tap wins over a Nearest tap still waiting for a fix
   };
 
   // Phase 3A: choose the basemap style + the (optional) PMTiles host for this
@@ -1410,12 +1427,9 @@ export default function OfflineMap({
   const togglePlacement = useCallback(() => {
     if (phase !== 'map' || !webRef.current) return;
     const next = !placing;
-    setPlacing(next);
     if (next) void AccessibilityInfo.announceForAccessibility(PLACEMENT_ANNOUNCEMENT);
-    webRef.current.injectJavaScript(
-      `window.__festieSetPlacement && window.__festieSetPlacement(${next ? 'true' : 'false'}); true;`,
-    );
-  }, [phase, placing]);
+    setPlacement(next);
+  }, [phase, placing, setPlacement]);
 
   // Android back cancels placement, then closes the place card, then the pursue bar, before it leaves the tab.
   const overlayOpen = placing || !!place || pursue !== null;
