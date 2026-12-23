@@ -6282,6 +6282,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "review",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
           }
         ],
         "responses": {
@@ -6292,7 +6303,7 @@
             "description": "Festival not found"
           },
           "409": {
-            "description": "PUBLISH_BLOCKED: the checklist has a todo item (error.checklist)"
+            "description": "PUBLISH_BLOCKED: the checklist has a todo item (error.checklist). CONFLICT: review=1 and no review request is waiting"
           }
         }
       }
