@@ -41,12 +41,36 @@ describe('CheckInCard', () => {
     for (const button of Array.from(row.children)) expect(button).toHaveClass('w-full');
   });
 
-  it('starts a 30 minute timer without GPS and toasts', async () => {
+  it('a click on a preset only asks, and Cancel sends nothing', async () => {
     render(<CheckInCard crewId="c1" />);
     fireEvent.click(screen.getByRole('button', { name: '30 min' }));
+    expect(await screen.findByRole('dialog', { name: 'Start a 30 min timer?' })).toBeInTheDocument();
+    expect(start).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('starts one 30 minute timer after Start, without GPS, and toasts', async () => {
+    render(<CheckInCard crewId="c1" />);
+    fireEvent.click(screen.getByRole('button', { name: '30 min' }));
+    const confirm = await screen.findByRole('button', { name: CHECKIN_COPY.confirmStart });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
     await waitFor(() => expect(start).toHaveBeenCalledWith(30, undefined));
     const clock = fmtZonedClock(Date.parse('2026-06-06T13:40:00.000Z'));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(CHECKIN_COPY.started(clock), 'success'));
+    expect(start).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('a failed start closes the question and shows the error', async () => {
+    start.mockRejectedValue(new ApiClientError('x', 0, undefined, undefined, true));
+    render(<CheckInCard crewId="c1" />);
+    fireEvent.click(screen.getByRole('button', { name: '30 min' }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECKIN_COPY.confirmStart }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.any(String), 'error'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('active state shows the title and the I am OK button', () => {

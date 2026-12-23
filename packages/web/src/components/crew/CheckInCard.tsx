@@ -9,6 +9,7 @@ import { CHECKIN_COPY, CHECKIN_DURATIONS } from '@festie/shared/constants';
 import { fmtZonedClock, formatCountdown } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
+import ConfirmDialog from '../ui/ConfirmDialog';
 
 interface Props {
   crewId: string;
@@ -34,6 +35,8 @@ export default function CheckInCard({ crewId }: Props) {
   const { toast } = useToast();
   const { checkin, busy, start, done } = useCheckIn(crewId);
   const [now, setNow] = useState(() => Date.now());
+  const [asking, setAsking] = useState<(typeof CHECKIN_DURATIONS)[number] | null>(null);
+  const [starting, setStarting] = useState(false);
 
   // Keeps "{n} min left" true. Same 30 s cadence as the share card.
   useEffect(() => {
@@ -44,12 +47,17 @@ export default function CheckInCard({ crewId }: Props) {
   }, [checkin]);
 
   async function begin(minutes: number) {
+    // Close first: an unanswered browser location prompt has no timeout and would lock the dialog.
+    setAsking(null);
+    setStarting(true);
     try {
       const position = await oneShotPosition();
       const timer = await start(minutes, position);
       if (timer) toast(CHECKIN_COPY.started(fmtZonedClock(Date.parse(timer.dueAt))), 'success');
     } catch (err) {
       toast(checkinErrorMessage(err, 'start'), 'error');
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -86,8 +94,8 @@ export default function CheckInCard({ crewId }: Props) {
                 key={d.minutes}
                 variant="secondary"
                 size="sm"
-                disabled={busy}
-                onClick={() => begin(d.minutes)}
+                disabled={starting || busy}
+                onClick={() => setAsking(d)}
                 className="w-full !px-2"
               >
                 {d.label}
@@ -96,6 +104,17 @@ export default function CheckInCard({ crewId }: Props) {
           </div>
         </>
       )}
+      <ConfirmDialog
+        open={asking !== null}
+        onOpenChange={(open) => !open && setAsking(null)}
+        title={asking ? CHECKIN_COPY.confirmTitle(asking.label) : ''}
+        description={CHECKIN_COPY.confirmBody}
+        confirmLabel={CHECKIN_COPY.confirmStart}
+        cancelLabel={CHECKIN_COPY.confirmCancel}
+        onConfirm={() => {
+          if (asking) void begin(asking.minutes);
+        }}
+      />
     </div>
   );
 }

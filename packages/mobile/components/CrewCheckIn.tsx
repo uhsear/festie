@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { View, Text, Alert } from 'react-native';
+import { AccessibilityInfo, View, Text, Alert } from 'react-native';
 import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -32,7 +32,7 @@ async function lastLocation(): Promise<SosPosition | undefined> {
   }
 }
 
-export default function CrewCheckIn({ crewId }: { crewId: string }) {
+export default function CrewCheckIn({ crewId, solo }: { crewId: string; solo: boolean }) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -49,7 +49,7 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
         const position = await lastLocation();
         const timer = await start(minutes, position);
         haptics.success();
-        if (timer) Alert.alert(CHECKIN_COPY.title, CHECKIN_COPY.started(clockOf(new Date(timer.dueAt).getTime())));
+        if (timer) AccessibilityInfo.announceForAccessibility(CHECKIN_COPY.started(clockOf(new Date(timer.dueAt).getTime())));
       } catch (err) {
         Alert.alert(CHECKIN_COPY.title, checkinErrorMessage(err, 'start'));
       } finally {
@@ -58,6 +58,12 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
     },
     [starting, busy, start, haptics],
   );
+
+  const askStart = (minutes: number, label: string) =>
+    Alert.alert(CHECKIN_COPY.confirmTitle(label), CHECKIN_COPY.confirmBody, [
+      { text: CHECKIN_COPY.confirmCancel, style: 'cancel' },
+      { text: CHECKIN_COPY.confirmStart, onPress: () => void onStart(minutes) },
+    ]);
 
   const onDone = useCallback(async () => {
     try {
@@ -70,6 +76,8 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
 
   // Archived festival: a safety timer is meaningless and nothing may be started.
   if (readOnly) return null;
+  // Alone in the crew, nobody would get the SOS. A running timer stays, so it can be stopped.
+  if (solo && !checkin) return null;
 
   const dueMs = checkin ? new Date(checkin.dueAt).getTime() : 0;
 
@@ -98,16 +106,17 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
       ) : (
         <>
           <Text style={styles.body}>{CHECKIN_COPY.idleBody}</Text>
+          <Text style={styles.startHeading}>{CHECKIN_COPY.startHeading}</Text>
           <View style={styles.chips}>
             {CHECKIN_DURATIONS.map(({ minutes, label }) => (
               <AppPressable
                 key={minutes}
-                onPress={() => void onStart(minutes)}
+                onPress={() => askStart(minutes, label)}
                 disabled={starting || busy}
                 style={styles.chip}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={`Check in within ${label}`}
+                accessibilityLabel={CHECKIN_COPY.startA11y(label)}
               >
                 <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
               </AppPressable>
@@ -131,6 +140,7 @@ const useStyles = makeStyles((t) => ({
   head: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[2] },
   title: { ...typeStyle('label', 700), color: t.colors.text.primary, flex: 1 },
   body: { ...typeStyle('caption', undefined, { tabular: true }), color: t.colors.text.secondary },
+  startHeading: { ...typeStyle('caption', 600), color: t.colors.text.primary },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
   chip: {
     paddingHorizontal: t.spacing[3],
