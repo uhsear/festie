@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import { api, isApiClientError, mapErrorToUserMessage } from '@festie/shared/services';
 import { isTransientAuthError, useAuthStore } from '@festie/shared/stores/authStore';
+import { useNotificationPrefsStore } from '@festie/shared/stores/notificationPrefsStore';
 import { createSendGuard, isRateLimited } from '../lib/pushSendGuard';
 
 const TOKEN_KEY = 'festie-push-token';
@@ -36,7 +37,7 @@ function afterLastTokenPost(send: () => Promise<void>): Promise<void> {
 }
 
 // The last coverage this phone reported, also without a token, so register() can send it with a new one.
-// Every path that cancels the reminders must clear it: a stale value turns the server push off and the user gets no reminder.
+// Every path that cancels the reminders must clear it, or register() must check for that path: a stale value turns the server push off and the user gets no reminder.
 let lastCoverage: { userId: string | undefined; festivalId: string | null; cutoff: number | null } | null = null;
 
 /**
@@ -389,7 +390,9 @@ export function useMobilePush(): MobilePush {
 
       const { data: token } = await Notifications.getDevicePushTokenAsync();
       await afterLastTokenPost(async () => {
-        const coverage = lastCoverage?.userId === useAuthStore.getState().user?.id ? lastCoverage : null;
+        // useLocalReminders cancels the reminders without a report when the set-reminders preference is off.
+        const remindersOn = useNotificationPrefsStore.getState().prefs.setReminders;
+        const coverage = remindersOn && lastCoverage?.userId === useAuthStore.getState().user?.id ? lastCoverage : null;
         await api.post('/notifications/token', {
           token,
           platform: Platform.OS,

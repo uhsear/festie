@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useNotificationPrefsStore } from '@festie/shared/stores/notificationPrefsStore';
 
 import {
   relinkPushToken,
@@ -363,6 +364,21 @@ describe('turning notifications on with reminders already on the phone', () => {
     await reportLocalRemindersFestival(null);
     await register();
     expect(h.post).toHaveBeenLastCalledWith('/notifications/token', covered(null));
+  });
+
+  it('claims nothing while set reminders are off, and reports again once they are back on', async () => {
+    const { prefs } = useNotificationPrefsStore.getState();
+    await reportLocalRemindersFestival('fest-1', 500);
+    useNotificationPrefsStore.setState({ prefs: { ...prefs, setReminders: false } });
+    try {
+      await register();
+      expect(h.post).toHaveBeenCalledExactlyOnceWith('/notifications/token', covered(null));
+    } finally {
+      useNotificationPrefsStore.setState({ prefs });
+    }
+    await reportLocalRemindersFestival('fest-1', 500);
+    expect(h.post).toHaveBeenCalledTimes(2);
+    expect(h.post).toHaveBeenLastCalledWith('/notifications/token', covered('fest-1', 500));
   });
 
   it.each([
