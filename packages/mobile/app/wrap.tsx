@@ -22,7 +22,20 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { RATING_IONICON } from '../lib/ratingIcon';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { decideOpenOnCrew } from '../lib/wrapTab';
-import { useSharedValue, withTiming, Easing, useDerivedValue, runOnJS } from 'react-native-reanimated';
+import Animated, {
+  useSharedValue,
+  withTiming,
+  Easing,
+  runOnJS,
+  Extrapolation,
+  interpolate,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { useHaptics } from '../hooks/useHaptics';
+import { cardSettle } from '../lib/wrapPager';
 import EmptyState from '../components/EmptyState';
 import Button from '../components/Button';
 import LoadErrorState from '../components/LoadErrorState';
@@ -109,6 +122,14 @@ export default function WrapScreen() {
   }, []);
   const onRatedLayout = useCallback((e: LayoutChangeEvent) => setRatedListY(e.nativeEvent.layout.y), []);
   const reduceMotion = useReduceMotion();
+  const haptics = useHaptics();
+  // The pager's scroll position: cards and dots follow it on the UI thread, with no React render per frame.
+  const pagerX = useSharedValue(0);
+  const onPagerScroll = useAnimatedScrollHandler((e) => {
+    pagerX.value = e.contentOffset.x;
+  });
+  // The card last at rest. cardIndex cannot serve: a dot tap moves it before the card arrives.
+  const [settledCard, setSettledCard] = useState(0);
 
   // Refetch on every focus: Rate and Caught change what the wrap shows, and Back returns to this mounted screen.
   useFocusEffect(
@@ -143,14 +164,26 @@ export default function WrapScreen() {
   const current = cards[Math.min(cardIndex, Math.max(cards.length - 1, 0))];
   const shownTab = !tabChosen && loaded?.key === wrapKey && loaded.openOnCrew ? 'crew' : tab;
 
+  const settleCard = useCallback(
+    (i: number) => {
+      const feel = cardSettle(i, settledCard, cards.length - 1, reachedEnd);
+      setSettledCard(i);
+      setCardIndex(i);
+      if (feel) haptics[feel]();
+      if (feel === 'success') setReachedEnd(true);
+    },
+    [cards.length, haptics, reachedEnd, settledCard],
+  );
+
   // The dots are the non-swipe way to move between cards (screen readers, switch control).
   const goToCard = useCallback(
     (i: number) => {
       cardListRef.current?.scrollToIndex({ index: i, animated: !reduceMotion });
       setCardIndex(i);
-      if (i === cards.length - 1) setReachedEnd(true);
+      // No scroll-end event follows a jump, or a list of one card that cannot move.
+      if (reduceMotion || cards.length === 1) settleCard(i);
     },
-    [cards.length, reduceMotion],
+    [cards.length, reduceMotion, settleCard],
   );
 
   const shareText = async () => {
@@ -287,7 +320,7 @@ export default function WrapScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
       >
         <View style={styles.posterBlock}>
-          <FlatList
+          <Animated.FlatList
             // Remount on a size change (rotation, split view) so the list opens on the current card, not a stale pixel offset.
             key={`${view.width}x${cardW}`}
             ref={cardListRef}
@@ -300,10 +333,13 @@ export default function WrapScreen() {
             contentContainerStyle={{ paddingHorizontal: (view.width - cardStep) / 2 }}
             showsHorizontalScrollIndicator={false}
             keyExtractor={(c) => c.kind}
+            onScroll={onPagerScroll}
+            // A fresh list opens on the current card without a scroll event.
+            onLayout={() => {
+              pagerX.value = Math.min(cardIndex, cards.length - 1) * cardStep;
+            }}
             onMomentumScrollEnd={(e) => {
-              const i = Math.max(0, Math.min(Math.round(e.nativeEvent.contentOffset.x / cardStep), cards.length - 1));
-              setCardIndex(i);
-              if (i === cards.length - 1) setReachedEnd(true);
+              settleCard(Math.max(0, Math.min(Math.round(e.nativeEvent.contentOffset.x / cardStep), cards.length - 1)));
             }}
             getItemLayout={(_, i) => ({ length: cardStep, offset: cardStep * i, index: i })}
             renderItem={({ item, index }) => (
@@ -312,9 +348,11 @@ export default function WrapScreen() {
                 accessible
                 accessibilityLabel={`Card ${index + 1} of ${cards.length}. ${wrapCardShareText(item, festivalName).replace(/\n/g, '. ')}`}
               >
-                <PosterPreview width={cardW}>
-                  <WrapCardPoster card={item} festivalName={festivalName} byline={byline} />
-                </PosterPreview>
+                <PagerCard index={index} x={pagerX} step={cardStep} width={cardW} still={reduceMotion}>
+                  <PosterPreview width={cardW}>
+                    <WrapCardPoster card={item} festivalName={festivalName} byline={byline} />
+                  </PosterPreview>
+                </PagerCard>
               </View>
             )}
           />
@@ -328,7 +366,7 @@ export default function WrapScreen() {
                 accessibilityLabel={`${c.kicker.charAt(0)}${c.kicker.slice(1).toLowerCase()}, card ${i + 1} of ${cards.length}`}
                 accessibilityState={{ selected: i === cardIndex }}
               >
-                <View style={[styles.dot, i === cardIndex && styles.dotActive]} />
+                <PagerDot index={i} x={pagerX} step={cardStep} selected={i === cardIndex} still={reduceMotion} />
               </AppPressable>
             ))}
           </View>
@@ -495,12 +533,74 @@ function WrapSkeleton({ label = `Loading your ${COPY.wrap.name}` }: { label?: st
   );
 }
 
+/** A neighbour card rests this much smaller than the current one. */
+const PAGER_REST_SCALE = 0.94;
+const ACTIVE_DOT_SCALE = 1.25;
+
+/** One pager card: it grows to full size as the finger brings it to the middle. */
+function PagerCard({
+  index,
+  x,
+  step,
+  width,
+  still,
+  children,
+}: {
+  index: number;
+  x: SharedValue<number>;
+  step: number;
+  width: number;
+  still: boolean;
+  children: React.ReactNode;
+}) {
+  const style = useAnimatedStyle(() => {
+    if (still) return { transform: [{ translateX: 0 }, { scale: 1 }] };
+    const at = [(index - 1) * step, index * step, (index + 1) * step];
+    // Scaling about the centre pulls the near edge away; move the card back so the peek stays as wide.
+    const shift = (width * (1 - PAGER_REST_SCALE)) / 2;
+    return {
+      transform: [
+        { translateX: interpolate(x.value, at, [-shift, 0, shift], Extrapolation.CLAMP) },
+        { scale: interpolate(x.value, at, [PAGER_REST_SCALE, 1, PAGER_REST_SCALE], Extrapolation.CLAMP) },
+      ],
+    };
+  });
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
+/** A muted dot with an aqua one over it that follows the scroll; under reduced motion it changes at rest. */
+function PagerDot({
+  index,
+  x,
+  step,
+  selected,
+  still,
+}: {
+  index: number;
+  x: SharedValue<number>;
+  step: number;
+  selected: boolean;
+  still: boolean;
+}) {
+  const styles = useStyles();
+  const style = useAnimatedStyle(() => {
+    const at = [(index - 1) * step, index * step, (index + 1) * step];
+    return {
+      opacity: interpolate(x.value, at, [0, 1, 0], Extrapolation.CLAMP),
+      transform: [{ scale: interpolate(x.value, at, [1, ACTIVE_DOT_SCALE, 1], Extrapolation.CLAMP) }],
+    };
+  });
+  return (
+    <View style={[styles.dot, still && selected && styles.dotActive]}>
+      {still ? null : <Animated.View style={[styles.dot, styles.dotActive, styles.dotOver, style]} />}
+    </View>
+  );
+}
+
 // R10: count-up hook for mobile using Reanimated withTiming.
 // Drives a SharedValue from 0 → numericTarget over `duration` ms with an
-// ease-out cubic. A setState callback (runOnJS) on each frame keeps a
-// React state string in sync so a plain <Text> can render it — avoiding
-// AnimatedText dependency issues and keeping the pattern setState-throttled
-// as the spec permits.
+// ease-out cubic. React state follows it only when the shown number changes,
+// so a plain <Text> can render it without a render per frame.
 // Respects OS reduce-motion: when true, jumps straight to the final value.
 function useCountUpMobile(target: string, duration = 800): string {
   const numericTarget = parseFloat(target);
@@ -511,16 +611,22 @@ function useCountUpMobile(target: string, duration = 800): string {
     reduceMotion || isNaN(numericTarget) ? target : hasDecimal ? '0.0' : '0',
   );
 
+  const factor = hasDecimal ? 10 : 1;
   const fmt = useCallback(
     (v: number) => {
-      setDisplayed(hasDecimal ? v.toFixed(1) : String(Math.round(v)));
+      // The last step shows the target's own text, whatever its precision.
+      if (v === Math.round(numericTarget * factor) / factor) setDisplayed(target);
+      else setDisplayed(hasDecimal ? v.toFixed(1) : String(v));
     },
-    [hasDecimal],
+    [target, numericTarget, hasDecimal, factor],
   );
 
-  useDerivedValue(() => {
-    runOnJS(fmt)(sv.value);
-  });
+  useAnimatedReaction(
+    () => Math.round(sv.value * factor) / factor,
+    (v, previous) => {
+      if (v !== previous) runOnJS(fmt)(v);
+    },
+  );
 
   useEffect(() => {
     if (isNaN(numericTarget)) {
@@ -529,7 +635,6 @@ function useCountUpMobile(target: string, duration = 800): string {
       return;
     }
     if (reduceMotion) {
-      // eslint-disable-next-line react-hooks/immutability -- imperative Reanimated shared-value write; the count-up animation has no declarative/derived equivalent
       sv.value = numericTarget;
       setDisplayed(target);
       return;
@@ -1161,6 +1266,7 @@ const useStyles = makeStyles((t) => ({
   dotActive: {
     backgroundColor: t.colors.accent.aqua,
   },
+  dotOver: { position: 'absolute' },
   posterBlock: {
     gap: t.spacing[3],
     marginHorizontal: -t.spacing[4],
