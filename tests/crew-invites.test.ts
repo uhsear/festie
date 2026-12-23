@@ -12,6 +12,7 @@ import express from 'express';
 import request from 'supertest';
 import { makeIo } from './_make-io';
 import { ioEmitter } from './_io-emitter';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 
 // ── Shared helpers ───────────────────────────────────────────────────
 
@@ -115,17 +116,9 @@ function makeInviteDeps(overrides: any = {}) {
     }),
     sanitizeIdentifier: overrides.sanitizeIdentifier || ((s: any, _max?: any) => (typeof s === 'string' ? s.trim() : '')),
     getFestivalById: overrides.getFestivalById || mock.fn(async (id: any) => ({ id, name: 'Test Festival' })),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, msg: any, code: any) => res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      NOT_FOUND: 'NOT_FOUND',
-      FORBIDDEN: 'FORBIDDEN',
-      ALREADY_EXISTS: 'ALREADY_EXISTS',
-      MAX_LIMIT_REACHED: 'MAX_LIMIT_REACHED',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-      CREW_LOCKED: 'CREW_LOCKED',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: overrides.rateLimit || (() => (_req: any, _res: any, next: any) => next()),
     validate: overrides.validate || (() => (req: any, _res: any, next: any) => { req.validatedBody = req.body; next(); }),
     validateParams: overrides.validateParams || (() => (req: any, _res: any, next: any) => { req.validatedParams = req.params; next(); }),

@@ -13,6 +13,7 @@ import request from 'supertest';
 
 import { schemas, validate, validateParams } from '../lib/schemas.js';
 import { createExpensesStore } from '../lib/db/stores/expenses.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const noop = () => {};
 
@@ -53,16 +54,9 @@ function buildDeps(opts: { expense?: any; currency?: string; balancesCents?: any
       req.user = { userId, username: usernames[userId] };
       next();
     },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, status, code } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      NOT_FOUND: 'NOT_FOUND',
-      FORBIDDEN: 'FORBIDDEN',
-      CONFLICT: 'CONFLICT',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => (_req: any, _res: any, next: any) => next(),
     sanitizeIdentifier: (s: string) => s,
     schemas,

@@ -12,6 +12,7 @@ import { afterEach, describe, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import createAccountRoutes from '../routes/account';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 import type { TestServer } from './_boot-server';
 
@@ -37,10 +38,9 @@ function stubApp(stores: Record<string, unknown>) {
     setNoStore: () => {},
     invalidateUserCache: () => {},
     serializePublicUser: (u: any) => ({ id: u.id, publicSchedule: u.publicSchedule === true }),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     io: { to: (room: string) => ({ emit: (event: string, payload: any) => emits.push({ room, event, payload }) }) },
     emitter: {
       toCrew: (crewId: string, event: string, payload: any, except: string[] = []) => emits.push({ room: 'crew:' + crewId, event, payload, except }),

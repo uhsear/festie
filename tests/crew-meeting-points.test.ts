@@ -16,6 +16,7 @@ import express from 'express';
 import request from 'supertest';
 
 import { createCrewNotifier } from '../lib/notifications/crew-notify.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { makeIo } from './_make-io';
 import { ioEmitter } from './_io-emitter';
 
@@ -92,17 +93,9 @@ function makeDeps(overrides: any = {}) {
       }),
     sanitizeIdentifier: overrides.sanitizeIdentifier || ((s: any) => (typeof s === 'string' ? s.trim() : '')),
     createOpaqueId: overrides.createOpaqueId || mock.fn(() => 'mp-new-1'),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, msg: any, code: any) =>
-      res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      NOT_FOUND: 'NOT_FOUND',
-      FORBIDDEN: 'FORBIDDEN',
-      VALIDATION_ERROR: 'VALIDATION_ERROR',
-      MAX_LIMIT_REACHED: 'MAX_LIMIT_REACHED',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: overrides.rateLimit || (() => (_req: any, _res: any, next: any) => next()),
     validate:
       overrides.validate ||

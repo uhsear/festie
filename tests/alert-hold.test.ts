@@ -16,6 +16,7 @@ import { Pool } from 'pg';
 import createFestivalsRoutes from '../routes/festivals.js';
 import createLineupImportRoute from '../routes/lineup-import.js';
 import { deliverScheduleAlert, isOrganizerRequest } from '../lib/alert-hold.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { createFestivalReviewStore, heldRowsToAlert, reconcileHeldAlert } from '../lib/db/stores/festival-review.js';
 import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
 
@@ -69,10 +70,9 @@ function buildPut(
     publishChecklist: () => [],
     sanitizeFestivalPayload: (body: any, current: any) => ({ ...current, ...body }),
     getRequestIp: () => '127.0.0.1',
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string, details?: any) =>
-      res.status(status).json({ data: null, error: { message, code, ...details } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR', INVALID_INPUT: 'INVALID_INPUT', FORBIDDEN: 'FORBIDDEN', CONFIRM_REMOVALS: 'CONFIRM_REMOVALS' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: pass,
     stores: {
       festivals: { countOnSets: async (table: string) => (table === 'festival_profile_picks' ? picksOnRemoved : 0), countImpact: async () => impact, update },
@@ -293,9 +293,9 @@ describe('a lineup import that gives a set its first time on a released date', (
       config: { ORGANIZER_SCHEDULE_ALERT_HOURLY_CAP: 3 },
       rateLimit: pass,
       sanitizeIdentifier: (v: string) => v,
-      sendSuccess: (res: any, data: unknown) => res.json({ data, error: null }),
-      sendError: (res: any, status: number, message: string) => res.status(status).json({ data: null, error: { message } }),
-      ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', VALIDATION_ERROR: 'VALIDATION_ERROR', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+      sendSuccess,
+      sendError,
+      ErrorCodes,
       setNoStore: () => {},
       stores: {
         festivals: { getById: async () => reads.shift() ?? festivalWith('20:00') },

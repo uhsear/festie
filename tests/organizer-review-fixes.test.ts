@@ -17,6 +17,7 @@ import createOrganizationsRoutes from '../routes/organizations.js';
 import { createAnnouncementsStore } from '../lib/db/stores/announcements.js';
 import { createFestivalReviewStore } from '../lib/db/stores/festival-review.js';
 import { createOrganizationsStore } from '../lib/db/stores/organizations.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { ensureTestSchema, skip, TEST_DATABASE_URL } from './_test-schema';
 import type { TestServer } from './_boot-server';
 
@@ -25,16 +26,6 @@ const o: any = skip ? null : await import('./_organizer-helpers');
 
 const pass = () => (_req: any, _res: any, next: any) => next();
 const log = { info() {}, warn() {}, error() {}, debug() {} };
-const sendSuccess = (res: any, data: any) => res.json({ data, error: null });
-const sendError = (res: any, status: number, message: string, code?: string) => res.status(status).json({ data: null, error: { message, code } });
-const ErrorCodes = {
-  NOT_FOUND: 'NOT_FOUND',
-  INTERNAL_ERROR: 'INTERNAL_ERROR',
-  INVALID_INPUT: 'INVALID_INPUT',
-  RATE_LIMITED: 'RATE_LIMITED',
-  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
-  DRAFT: 'DRAFT',
-};
 
 describe('admin organization routes with mocked deps', () => {
   function build({

@@ -7,6 +7,7 @@ import { createNotificationService } from '../lib/notifications';
 import { createBackgroundTasks } from '../lib/background-tasks.js';
 import createNotificationRoutes from '../routes/notifications';
 import { schemas, validate } from '../lib/schemas';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 
 // ── Test helpers ──────────────────────────────────────────────
 
@@ -213,10 +214,9 @@ describe('Notification routes — web push', () => {
       sanitizeIdentifier: (s: string) => s,
       createOpaqueId: () => 'dtoken-1',
       getRequestIp: () => '127.0.0.1',
-      sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-      sendError: (res: any, status: number, message: string, code: string) =>
-        res.status(status).json({ data: null, error: { message, code } }),
-      ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+      sendSuccess,
+      sendError,
+      ErrorCodes,
       schemas,
       validate,
     } as any);

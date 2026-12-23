@@ -14,6 +14,7 @@ import express from 'express';
 import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
 import createAccountRoutes from '../routes/account';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 import type { TestServer } from './_boot-server';
 
@@ -484,10 +485,9 @@ function exportApp({ redis, notificationPrefsGet }: { redis: unknown; notificati
     schemas: {},
     setNoStore: () => {},
     getUserById: async (id: string) => ({ id, username: 'exporter' }),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string, details: any = null) =>
-      res.status(status).json({ data: null, error: { message, code, ...(details || {}) } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', RATE_LIMITED: 'RATE_LIMITED', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     stores: {
       profiles: { getByUserId: async () => [] },
       pool: { query: async () => ({ rows: [] }) },

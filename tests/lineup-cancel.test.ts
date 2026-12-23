@@ -8,21 +8,11 @@ import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
 import { schemas, validate, sanitizeFestivalPayload } from '../lib/schemas.js';
 import { validateFestivalIssues } from '../lib/helpers/validation.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const noop = () => {};
 const pass = (_req: any, _res: any, next: any) => next();
 const config = { MAX_STAGES: 20, MAX_DAYS: 10, MAX_SETS_PER_DAY: 200, LINEUP_CANCEL_ALERTS_ENABLED: true };
-const ErrorCodes = {
-  INVALID_INPUT: 'INVALID_INPUT',
-  VALIDATION_ERROR: 'VALIDATION_ERROR',
-  NOT_FOUND: 'NOT_FOUND',
-  INTERNAL_ERROR: 'INTERNAL_ERROR',
-  ALREADY_EXISTS: 'ALREADY_EXISTS',
-  REAUTH_REQUIRED: 'REAUTH_REQUIRED',
-  CONFIRM_REMOVALS: 'CONFIRM_REMOVALS',
-  FESTIVAL_CHANGED: 'FESTIVAL_CHANGED',
-};
-
 const UPDATED_AT = '2026-11-16T12:00:00.000Z';
 const entry = (id: string, name: string, extra: any = {}) => ({
   id,
@@ -69,9 +59,8 @@ function setup(options: { marks?: Record<string, string[]>; pickers?: Record<str
     express,
     config: { ...config, LINEUP_CANCEL_ALERTS_ENABLED: options.alerts !== false },
     log: { info: noop, warn: noop, error: noop, debug: noop },
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string, details?: any) =>
-      res.status(status).json({ data: null, error: { message, status, code, ...details } }),
+    sendSuccess,
+    sendError,
     ErrorCodes,
     adminAuth: (req: any, _res: any, next: any) => {
       req.user = { userId: 'admin-1' };
