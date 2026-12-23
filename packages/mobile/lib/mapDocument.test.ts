@@ -956,7 +956,7 @@ describe('map document — saved archive read over the bridge', () => {
     const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
     const pulseOf = (cls: string) => {
       const name = doc.match(new RegExp(`\\.${cls} \\{[^}]*animation: (\\w+) `))![1]!;
-      return doc.match(new RegExp(`@keyframes ${name} \\{(?:[^{}]*\\{[^}]*\\})*`))![0];
+      return [...doc.matchAll(/@keyframes (\w+) \{(?:[^{}]*\{[^}]*\})*/g)].find((m) => m[1] === name)![0];
     };
     expect(pulseOf('festie-sos').match(/rgba\([\d,]+/g)).toEqual([`rgba(${rgb(c.accent.coral)},0`, `rgba(${rgb(c.accent.coral)},0`]);
     expect(pulseOf('festie-peer')).toContain(`rgba(${rgb(c.accent.aqua)},`);
