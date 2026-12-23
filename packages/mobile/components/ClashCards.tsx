@@ -21,6 +21,7 @@ import { useNow } from '../hooks/useNow';
 import { inkOnFill } from '../lib/inkOnFill';
 import { priorityColor } from '../lib/priorityColor';
 import { priorityIconName } from '../lib/prioritySymbol';
+import { useColumns } from '../lib/columns';
 
 const UNDO_BAR_MS = 6000;
 // A screen reader needs time to read the bar, find Undo and activate it (WCAG 2.2.1).
@@ -212,6 +213,7 @@ function ClashCard({
   const reduceMotion = useReduceMotion();
   const separator = useFestivalDataStore((s) => s.currentFestival?.b2bSeparator);
   const { getStageName } = useFestival();
+  const wide = useColumns(280) > 1;
 
   const latest = group.picks.reduce((a, b) => (b.startMs > a.startMs ? b : a));
   const dayLabel = days.find((d) => d.index === (latest.set.dayIndex ?? 0))?.label;
@@ -245,7 +247,7 @@ function ClashCard({
           </View>
         ) : null}
       </View>
-      <View style={styles.clashActList}>
+      <View style={[styles.clashActList, wide && styles.clashActListWide]}>
         {group.picks.map((pick) => {
           const recommended = pick.set.id === group.recommendedKeepId;
           const name = artistDisplayName(pick.set, separator);
@@ -255,7 +257,7 @@ function ClashCard({
           const caption = [recommended ? COPY.clash.suggested : '', timeRange, stage].filter(Boolean).join(' · ');
           return (
             // Keep sits beside the details pressable: nested inside it, VoiceOver could not reach Keep.
-            <View key={pick.set.id} style={styles.clashActRow}>
+            <View key={pick.set.id} style={[styles.clashActRow, wide && styles.clashActRowWide]}>
               <AppPressable
                 style={styles.clashActDetails}
                 activeOpacity={0.8}
@@ -429,11 +431,19 @@ const useStyles = makeStyles((t) => ({
   clashActList: {
     gap: t.spacing[1],
   },
+  clashActListWide: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
   clashActRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
     minHeight: 44,
+  },
+  clashActRowWide: {
+    width: '48%',
   },
   clashActDetails: {
     flex: 1,
