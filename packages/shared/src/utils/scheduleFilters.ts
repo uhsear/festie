@@ -263,7 +263,9 @@ export function setTimeRangeLabel(set: Pick<FestivalSet, 'startTime' | 'endTime'
   return set.startTime && set.endTime ? `${fmtShort(set.startTime)} to ${fmtShort(set.endTime)}` : null;
 }
 
-type ScheduleEmptyReason = 'search' | 'viewAs' | 'picks' | 'stages' | 'genres' | 'day';
+/** A filter that undoScheduleFilter can clear on its own. */
+export type ScheduleFilterReason = 'viewAs' | 'picks' | 'stages' | 'genres';
+type ScheduleEmptyReason = 'search' | ScheduleFilterReason | 'day';
 
 export function scheduleEmptyReason(o: {
   query: string;

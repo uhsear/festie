@@ -24,6 +24,10 @@ describe('Grid', () => {
     expect(src).toContain('{otherDayMatches}');
   });
 
+  it('counts a TBA act that a filter hides as hidden, not as missing from the lineup', () => {
+    expect(src).toContain('searchHiddenByFilters(getCurrentDaySets(), searchQuery, stages)');
+  });
+
   it('re-centres on now after a day switch and offers Jump to now', () => {
     expect(src).toMatch(/didAutoScroll\.current = false;\s*\}, \[selectedDay\]\)/);
     expect(src).toContain('COPY.jumpToNow.label');

@@ -169,10 +169,9 @@ export default function GridScreen() {
   const searchQuery = useFestivalStore((s) => s.searchQuery);
   const setActiveStages = useFestivalStore((s) => s.setActiveStages);
   const activeGenres = useFestivalStore((s) => s.activeGenres);
-  const setActiveGenres = useFestivalStore((s) => s.setActiveGenres);
-  const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
   const setSearchQuery = useFestivalStore((s) => s.setSearchQuery);
   const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
+  const undoScheduleFilter = useFestivalStore((s) => s.undoScheduleFilter);
   const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
   const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
   const interestMarks = useFestivalDataStore(selectMyInterests);
@@ -491,20 +490,16 @@ export default function GridScreen() {
     }
     let empty: { title: string; message: string; actionLabel?: string; onAction?: () => void };
     if (reason === 'search') {
-      const daySets = getCurrentDaySets().filter((s) => s.startTime && s.endTime);
-      const hidden = searchHiddenByFilters(daySets, searchQuery, stages);
+      const hidden = searchHiddenByFilters(getCurrentDaySets(), searchQuery, stages);
       empty = {
         ...searchEmptyCopy(searchQuery, dayLabel, otherDayGroups.length > 0, hidden),
         onAction: hidden ? () => clearScheduleFilters({ keepSearch: true }) : () => setSearchQuery(''),
       };
-    } else if (reason === 'viewAs') {
-      empty = { ...scheduleEmptyCopy('viewAs', dayLabel, viewAs.target?.name), onAction: viewAs.clear };
-    } else if (reason === 'picks') {
-      empty = { ...scheduleEmptyCopy('picks', dayLabel), onAction: () => setOnlyMine(false) };
-    } else if (reason === 'stages') {
-      empty = { ...scheduleEmptyCopy('stages', dayLabel), onAction: () => setActiveStages([]) };
-    } else if (reason === 'genres') {
-      empty = { ...scheduleEmptyCopy('genres', dayLabel), onAction: () => setActiveGenres([]) };
+    } else if (reason !== 'day') {
+      empty = {
+        ...scheduleEmptyCopy(reason, dayLabel, viewAs.target?.name),
+        onAction: () => undoScheduleFilter(reason),
+      };
     } else if (getDays().length === 0) {
       empty = { title: DISCOVER_COPY.banner.title, message: COPY.grid.noDaysBody };
     } else if (allSets.length === 0) {

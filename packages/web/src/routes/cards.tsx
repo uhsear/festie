@@ -289,7 +289,7 @@ function CardsViewInner() {
             dayLabel={dayLabels[selectedDay] ?? 'this day'}
             dayFallback={
               sets.length === 0
-                ? { title: "The lineup isn't out yet", description: 'Check back once the festival publishes it.' }
+                ? { title: COPY.grid.lineupNotOutTitle, description: COPY.grid.lineupNotOutBody }
                 : {
                     title: 'No sets for this day',
                     description: 'Pick another day from the day selector to browse the schedule.',

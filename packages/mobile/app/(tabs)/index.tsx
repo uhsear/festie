@@ -67,6 +67,7 @@ import {
   lineupReplacesEmptyState,
   lineupEntryName,
   splitDaySets,
+  type ScheduleFilterReason,
 } from '@festie/shared/utils';
 import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -167,6 +168,7 @@ export default function TimelineScreen() {
   const onlyMine = useFestivalStore((s) => s.onlyMine);
   const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
   const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
+  const undoScheduleFilter = useFestivalStore((s) => s.undoScheduleFilter);
   const scheduleView = useFestivalStore((s) => s.scheduleView);
   const setScheduleView = useFestivalStore((s) => s.setScheduleView);
   const hiddenDays = useFestivalStore((s) => s.hiddenDays);
@@ -763,22 +765,14 @@ export default function TimelineScreen() {
     genreFilterActive,
     viewAsName: viewAs.target?.name,
   });
-  const filterEmptyState = (reason: 'viewAs' | 'picks' | 'stages' | 'genres') => {
+  const filterEmptyState = (reason: ScheduleFilterReason) => {
     const copy = scheduleEmptyCopy(reason, selectedDayLabel ?? COPY.schedule.thisDay, viewAs.target?.name);
-    const undo =
-      reason === 'viewAs'
-        ? viewAs.clear
-        : reason === 'picks'
-        ? () => setOnlyMine(false)
-        : reason === 'genres'
-          ? () => setActiveGenres([])
-          : () => setActiveStages([]);
     return (
       <EmptyState
         icon={reason === 'picks' || reason === 'viewAs' ? 'star-outline' : 'filter-outline'}
         title={copy.title}
         message={copy.message}
-        action={copy.actionLabel ? { label: copy.actionLabel, onPress: undo } : undefined}
+        action={copy.actionLabel ? { label: copy.actionLabel, onPress: () => undoScheduleFilter(reason) } : undefined}
       />
     );
   };
@@ -803,11 +797,7 @@ export default function TimelineScreen() {
   const emptyScheduleState =
     emptyReason === 'search' ? (
       searchEmptyState
-    ) : (emptyReason === 'viewAs' ||
-      emptyReason === 'picks' ||
-      emptyReason === 'stages' ||
-      emptyReason === 'genres') &&
-    !dayTimesPending ? (
+    ) : emptyReason !== 'day' && !dayTimesPending ? (
       filterEmptyState(emptyReason)
     ) : days.length === 0 ? (
       noDaysState
@@ -843,18 +833,15 @@ export default function TimelineScreen() {
     errorScheduleState
   ) : emptyReason === 'search' ? (
     searchEmptyState
-  ) : emptyReason === 'viewAs' ||
-    emptyReason === 'picks' ||
-    emptyReason === 'stages' ||
-    emptyReason === 'genres' ? (
+  ) : emptyReason !== 'day' ? (
     filterEmptyState(emptyReason)
   ) : days.length === 0 ? (
     noDaysState
   ) : (
     <EmptyState
       icon="musical-notes"
-      title={COPY.grid.noSetsTitle}
-      message={COPY.grid.noSetsBody}
+      title={allSets.length === 0 ? COPY.grid.lineupNotOutTitle : COPY.grid.noSetsTitle}
+      message={allSets.length === 0 ? COPY.grid.lineupNotOutBody : COPY.grid.noSetsBody}
       action={showAnotherDayAction}
     />
   );
