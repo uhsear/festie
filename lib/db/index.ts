@@ -59,7 +59,6 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const sessions = createSessionsStore(pool, utils);
   const refreshTokens = sessions.refreshTokens;
   const loginFailures = sessions.loginFailures;
-  const metricsRollups = sessions.metricsRollups;
 
   const notificationsResult = createNotificationsStore(pool, utils);
   const deviceTokens = notificationsResult.deviceTokens;
@@ -117,7 +116,6 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
     shareLinks,
     refreshTokens,
     loginFailures,
-    metricsRollups,
     emailTokens,
     lineupImports,
     follows,

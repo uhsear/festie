@@ -404,7 +404,6 @@ describe('createStores', () => {
       'calendarTokens',
       'refreshTokens',
       'loginFailures',
-      'metricsRollups',
       'counts',
     ];
 
@@ -443,7 +442,7 @@ describe('createStores', () => {
       'ratings', 'expenses', 'activity', 'calendarTokens',
       'deviceTokens', 'notificationPrefs', 'notificationLog',
       'notificationCounts', 'topicSubscriptions',
-      'refreshTokens', 'loginFailures', 'metricsRollups',
+      'refreshTokens', 'loginFailures',
     ];
 
     for (const key of objectStores) {

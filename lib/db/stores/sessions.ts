@@ -450,77 +450,8 @@ export default function createSessionsStore(pool: Pool, _utils: any) {
     },
   };
 
-  // ── Metrics Rollups ──────────────────────────────────────────────
-  const metricsRollups = {
-    async insert(rollup: any) {
-      await pool.query(
-        `
-        INSERT INTO
-          metrics_rollups (
-            bucket_start,
-            bucket_end,
-            total_requests,
-            total_errors,
-            avg_duration_ms,
-            status_2xx,
-            status_4xx,
-            status_5xx,
-            peak_connections,
-            active_users
-          )
-        VALUES
-          ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-      `,
-        [
-          rollup.bucketStart,
-          rollup.bucketEnd,
-          rollup.totalRequests,
-          rollup.totalErrors,
-          rollup.avgDurationMs,
-          rollup.status2xx,
-          rollup.status4xx,
-          rollup.status5xx,
-          rollup.peakConnections,
-          rollup.activeUsers,
-        ],
-      );
-    },
-    async query(since: any, until: any, limit: number = 168) {
-      const result = await pool.query(
-        `
-  SELECT
-    id,
-    bucket_start,
-    bucket_end,
-    total_requests,
-    total_errors,
-    avg_duration_ms,
-    p95_duration_ms,
-    status_2xx,
-    status_4xx,
-    status_5xx,
-    peak_connections,
-    active_users,
-    created_at
-  FROM
-    metrics_rollups
-  WHERE
-    bucket_start >= $1
-    AND bucket_start < $2
-  ORDER BY
-    bucket_start DESC
-  LIMIT
-    $3
-`,
-        [since, until, limit],
-      );
-      return result.rows;
-    },
-  };
-
   sessions.refreshTokens = refreshTokens;
   sessions.loginFailures = loginFailures;
-  sessions.metricsRollups = metricsRollups;
 
   return sessions;
 }
