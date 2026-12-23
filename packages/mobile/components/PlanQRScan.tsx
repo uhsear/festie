@@ -6,6 +6,7 @@ import { View, Text, ScrollView, AppState, Linking, AccessibilityInfo } from 're
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { mapErrorToUserMessage } from '@festie/shared/services';
 import { isOffline } from '@festie/shared/services/offlineQueue';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
 import {
@@ -83,7 +84,13 @@ async function ensureOwnPicks(): Promise<boolean> {
   if (!currentProfile) {
     if (!useAuthStore.getState().user) return true;
     if (!currentFestivalId || isOffline()) return false;
-    await joinFestival(currentFestivalId);
+    try {
+      await joinFestival(currentFestivalId);
+    } catch (err) {
+      // The join itself can be what reveals a dead connection and marks the app offline.
+      if (isOffline()) return false;
+      throw err;
+    }
   }
   // An offline join stands in an empty profile under its queue id; the account may still hold picks.
   const id = useFestivalDataStore.getState().currentProfile?.id;
@@ -208,8 +215,8 @@ export default function PlanQRScan() {
       setAdded(result.added);
       // Nothing added: the preview now says why.
       setPhase(result.added > 0 ? 'done' : 'preview');
-    } catch {
-      setNotice("Couldn't save the picks to this device. Try again.");
+    } catch (err) {
+      setNotice(mapErrorToUserMessage(err, "Couldn't save the picks to this device. Try again."));
       setPhase('preview');
     }
   }, [scan]);

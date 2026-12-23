@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { api } from '@festie/shared/services/api';
+import { api, ApiClientError } from '@festie/shared/services/api';
 import type { FestivalSet, Profile } from '@festie/shared/types';
 import type { PlanSnapshot } from '@festie/shared/utils';
 import { buildPreview, importScan, undoScan } from '../components/PlanQRScan';
@@ -150,6 +150,28 @@ describe('importing a scanned plan when the viewer has no picks loaded', () => {
     expect(api.post).not.toHaveBeenCalled();
     expect(api.put).not.toHaveBeenCalled();
     expect(store().currentProfile).toEqual(currentProfile);
+  });
+
+  it('writes nothing when the connection turns out dead during the join', async () => {
+    signIn();
+    // As the real client does: the failed POST marks the app offline, queues the join and resolves.
+    vi.mocked(api.post).mockImplementation(async () => {
+      useUIStore.setState({ offlineMode: true });
+      return {} as never;
+    });
+    vi.mocked(api.getEnvelope).mockRejectedValue(new ApiClientError('Network request failed', 0, undefined, undefined, true));
+    expect(await importScan(friendPlan)).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it('passes on the reason when the server refuses the join', async () => {
+    signIn();
+    const refusal = new ApiClientError('This festival is archived', 409);
+    vi.mocked(api.post).mockRejectedValue(refusal);
+    await expect(importScan(friendPlan)).rejects.toBe(refusal);
+    expect(api.put).not.toHaveBeenCalled();
+    expect(src).toContain('setNotice(mapErrorToUserMessage(err, "Couldn\'t save the picks to this device. Try again."))');
   });
 
   it('refuses to undo a guest import after the session and its picks arrive', async () => {
