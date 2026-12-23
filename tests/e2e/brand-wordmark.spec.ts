@@ -27,6 +27,38 @@ async function expectWholeWordmark(page: Page) {
   expect(word!.x + word!.width).toBeLessThanOrEqual(left!.x + left!.width + 0.5);
 }
 
+// The left section clips its overflow on phones, so the ring must be drawn inside it to be seen.
+for (const width of [320, 390]) {
+  test(`keyboard focus ring on the home link is not clipped at ${width} px`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('festie_onboarding_completed', 'true'));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(new URL('/', BASE_URL).toString());
+    const home = page.locator('header').getByRole('link', { name: 'FESTIE home', exact: true });
+    await expect(home).toBeVisible();
+    // A key press first, so the browser treats the focus that follows as keyboard focus.
+    await page.keyboard.press('Tab');
+    await home.focus();
+    const ring = await home.evaluate((link) => {
+      const style = getComputedStyle(link);
+      const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const box = link.getBoundingClientRect();
+      const clip = document.querySelector('header > div')!.getBoundingClientRect();
+      return {
+        style: style.outlineStyle,
+        width: style.outlineWidth,
+        clipped: Math.max(
+          clip.left - (box.left - reach),
+          clip.top - (box.top - reach),
+          box.right + reach - clip.right,
+          box.bottom + reach - clip.bottom,
+        ),
+      };
+    });
+    expect(ring).toMatchObject({ style: 'solid', width: '2px' });
+    expect(ring.clipped).toBeLessThanOrEqual(0.5);
+  });
+}
+
 // 389 px is the narrowest width that shows the Now & Next label, so it leaves the name the least room.
 for (const width of [320, 360, 375, 389, 390]) {
   test(`guest header shows the whole wordmark without the mark at ${width} px`, async ({ page }) => {

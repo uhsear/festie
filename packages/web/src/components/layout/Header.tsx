@@ -103,8 +103,8 @@ export default function Header() {
                 </>
               )}
             </span>
-            {/* Cap height 14 px, 76 px wide (docs/brand/README.md). At 390 px the right-hand controls leave 80 px, so the name takes back most of the gap after the status slot. */}
-            <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline max-[480px]:-ml-1.5">
+            {/* Cap height 14 px, 76 px wide (docs/brand/README.md). At 390 px the right-hand controls leave 80 px, so the name takes back most of the gap after the status slot. The focus ring is inset where the left section clips its overflow. */}
+            <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline max-[480px]:-ml-1.5 max-md:focus-visible:![outline-offset:-2px]">
               <BrandWordmark height={20} />
             </Link>
           </div>
