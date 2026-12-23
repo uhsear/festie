@@ -10,6 +10,7 @@
  */
 import type { CrewSettlement } from '../types';
 import { crewCopy } from './crewManage';
+import { pluralize } from './format';
 import { formatCents } from './money';
 import { cashAppLink, payPalLink, venmoLink, type PaymentLink } from './paymentLinks';
 
@@ -40,18 +41,16 @@ export const FAILED_ROW_LABEL = "Couldn't send. Review it in the banner above.";
 /** Short screen-reader name for the failed row marker; the banner above carries the instruction. */
 export const FAILED_ROW_SHORT_LABEL = "Couldn't send";
 
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
 /** Words for the offline status row, with the queued count in the sentence (not a bare number). */
 export function offlineBarText(pending: number): string {
   return pending > 0
-    ? `Offline, ${plural(pending, 'change')} waiting. They send when you reconnect.`
+    ? `Offline, ${pluralize(pending, 'change')} waiting. They send when you reconnect.`
     : 'Offline, showing your saved schedule. Changes sync when you reconnect.';
 }
 
 /** Words for the failed bar. While offline it keeps the offline state and the waiting count, so Retry is not misleading. */
 export function failedBarText(failed: number, offline: boolean, pending: number): string {
-  const base = `${plural(failed, 'change')} couldn't sync`;
+  const base = `${pluralize(failed, 'change')} couldn't sync`;
   if (!offline) return base;
   return pending > 0 ? `${base}. You're offline, ${pending} waiting` : `${base}. You're offline`;
 }

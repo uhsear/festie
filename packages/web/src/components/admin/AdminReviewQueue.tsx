@@ -18,7 +18,9 @@ import LoadingState from '../ui/LoadingState';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
+import { pluralize } from '@festie/shared/utils/format';
 import { adminKeys } from './adminQueries';
+import { smallButton } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -34,11 +36,7 @@ type Action =
   | { kind: 'discard'; held: HeldAlertGroup }
   | null;
 
-const smallButton =
-  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
-
 const HELD_LINES_SHOWN = 5;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 
 const day = (iso: string) => {
@@ -95,7 +93,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
   const release = (held: HeldAlertGroup) =>
     run(async () => {
       const sent = await releaseHeldAlerts(held.festivalId);
-      return `Sent ${plural(sent.released, 'alert')} to ${people(sent.people)}.`;
+      return `Sent ${pluralize(sent.released, 'alert')} to ${people(sent.people)}.`;
     }, "Couldn't send the alerts. Try again.");
 
   const discard = (held: HeldAlertGroup) =>
@@ -205,7 +203,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
                 <li key={h.festivalId} className="space-y-2 rounded-xl border border-glass-border bg-bg-card/60 p-4">
                   <p className="min-w-0 break-words text-base font-semibold text-text-primary">{h.name}</p>
                   <p className="text-xs text-text-muted">
-                    {h.organizationName ?? 'No organization'}. {plural(h.changes, 'held change')}, {people(h.people)} would be told.
+                    {h.organizationName ?? 'No organization'}. {pluralize(h.changes, 'held change')}, {people(h.people)} would be told.
                   </p>
                   {h.items.length > 0 && (
                     <ul aria-label={`Held changes for ${h.name}`} className="list-disc space-y-0.5 pl-5 text-sm text-text-secondary">
@@ -262,7 +260,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
         title={action?.kind === 'release' ? `Send the alerts for ${action.held.name}?` : ''}
         description={
           action?.kind === 'release'
-            ? `${people(action.held.people)} get one alert about ${plural(action.held.changes, 'change')}. Pressing it twice sends nothing more.`
+            ? `${people(action.held.people)} get one alert about ${pluralize(action.held.changes, 'change')}. Pressing it twice sends nothing more.`
             : undefined
         }
         confirmLabel="Send alert"

@@ -21,6 +21,7 @@ import {
   timeZoneChoices,
 } from '@festie/shared/utils';
 import { colors } from '@festie/shared/tokens';
+import { pluralize } from '@festie/shared/utils/format';
 import type { FestivalIssue, SeriesFestival } from '@festie/shared/utils';
 import type { Artist } from '@festie/shared/types';
 import type { LineupDraft } from '@festie/shared/utils';
@@ -95,7 +96,6 @@ interface FestivalEditFormProps {
 const ERROR_RING = 'ring-2 ring-accent-coral';
 const NEW_SERIES = '__new__';
 const NO_STAGES: Stage[] = [];
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * Edit form for a festival's top-level fields plus its stages and days.
@@ -846,7 +846,7 @@ export default function FestivalEditForm({
       <div ref={actionBarRef} className="sticky -bottom-4 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
         {editingId && (
           <span className="w-full text-sm text-text-muted sm:mr-auto sm:w-auto">
-            {total > 0 ? `${plural(total, 'unsaved change')}` : 'All changes saved'}
+            {total > 0 ? `${pluralize(total, 'unsaved change')}` : 'All changes saved'}
           </span>
         )}
         <button
@@ -871,7 +871,7 @@ export default function FestivalEditForm({
           disabled={saving || (!!editingId && total === 0)}
           className="whitespace-nowrap"
         >
-          {saving ? 'Saving…' : editingId ? (total > 0 ? `Save ${plural(total, 'change')}` : 'Save') : 'Create festival'}
+          {saving ? 'Saving…' : editingId ? (total > 0 ? `Save ${pluralize(total, 'change')}` : 'Save') : 'Create festival'}
         </Button>
         )}
       </div>

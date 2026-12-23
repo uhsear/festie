@@ -33,6 +33,7 @@ import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import SelectionBar from './SelectionBar';
 import AdminUserDetail from './AdminUserDetail';
 import { useAdminSearch } from './useAdminSearch';
+import { SEARCH_INPUT_CLASS } from './adminStyles';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface ConfirmState {
@@ -258,7 +259,7 @@ function AdminUsersList() {
           setText(e.target.value);
           setSearch(e.target.value);
         }}
-        className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className={`w-full ${SEARCH_INPUT_CLASS}`}
       />
 
       {loading && (users.length > 0 || !!search.trim()) && (

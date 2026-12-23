@@ -24,6 +24,7 @@ import AppPressable from '../../AppPressable';
 import DialogShell from '../../DialogShell';
 import TextField from '../../TextField';
 import ConfirmDialog from '../ConfirmDialog';
+import FilterChip from '../FilterChip';
 import { buildRowActions, copyActToDay, removeSetsById, type DayRow, type RowActionKey, type StageRow } from '../../../app/admin/festivalEditState';
 import { makeStyles, typeStyle } from '../../../hooks/useTokens';
 import AnnouncedNameRowActions from './AnnouncedNameRowActions';
@@ -460,17 +461,16 @@ export default function AnnouncedNamesSection({
   const chips = (options: { value: string; label: string }[], current: string, onPick: (v: string) => void, label: string) => (
     <View style={styles.chipRow}>
       {options.map((o) => (
-        <AppPressable
+        <FilterChip
           key={o.value}
-          style={[styles.chip, current === o.value && styles.chipOn]}
+          label={o.label}
+          active={current === o.value}
           onPress={() => onPick(o.value)}
           disabled={!editable}
           accessibilityRole="radio"
           accessibilityLabel={`${label}: ${o.label}`}
-          accessibilityState={{ selected: current === o.value, disabled: !editable }}
-        >
-          <Text style={[styles.chipText, current === o.value && styles.chipTextOn]}>{o.label}</Text>
-        </AppPressable>
+          accessibilityState={{ checked: current === o.value, disabled: !editable }}
+        />
       ))}
     </View>
   );
@@ -530,16 +530,15 @@ export default function AnnouncedNamesSection({
         <>
           <View style={styles.chipRow}>
             {FILTERS.map((f) => (
-              <AppPressable
+              <FilterChip
                 key={f}
-                style={[styles.chip, filter === f && styles.chipOn]}
+                label={COPY.filters[f]}
+                active={filter === f}
                 onPress={() => setFilter(f)}
                 accessibilityRole="button"
                 accessibilityLabel={`${COPY.filterLabel}: ${COPY.filters[f]}`}
                 accessibilityState={{ selected: filter === f }}
-              >
-                <Text style={[styles.chipText, filter === f && styles.chipTextOn]}>{COPY.filters[f]}</Text>
-              </AppPressable>
+              />
             ))}
           </View>
           {rows.map(({ entry, index }) => {
@@ -651,8 +650,9 @@ export default function AnnouncedNamesSection({
                   return (
                     <View key={m.line} style={styles.nearRow}>
                       <Text style={styles.body}>{m.name}</Text>
-                      <AppPressable
-                        style={[styles.chip, on && styles.chipOn]}
+                      <FilterChip
+                        label={COPY.paste.sameAs(m.existingName)}
+                        active={on}
                         disabled={!editable}
                         onPress={() =>
                           setSameAs((prev) => {
@@ -663,11 +663,8 @@ export default function AnnouncedNamesSection({
                           })
                         }
                         accessibilityRole="button"
-                        accessibilityLabel={COPY.paste.sameAs(m.existingName)}
                         accessibilityState={{ selected: on, disabled: !editable }}
-                      >
-                        <Text style={[styles.chipText, on && styles.chipTextOn]}>{COPY.paste.sameAs(m.existingName)}</Text>
-                      </AppPressable>
+                      />
                     </View>
                   );
                 })}
@@ -722,7 +719,7 @@ export default function AnnouncedNamesSection({
             accessibilityLabel={o.label}
             accessibilityState={{ selected: !!o.selected }}
           >
-            <Text style={[styles.body, o.selected && styles.chipTextOn]}>{o.label}</Text>
+            <Text style={[styles.body, o.selected && styles.optionSelected]}>{o.label}</Text>
           </AppPressable>
         ))}
         <ActionButton label={COPY.cancelButton} onPress={() => setChoice(null)} secondary />
@@ -816,16 +813,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
-  chip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
-    borderRadius: t.radii.default,
-    backgroundColor: t.colors.bg.primary,
-  },
-  chipOn: { backgroundColor: t.colors.ring.aqua },
-  chipText: { ...typeStyle('label'), color: t.colors.text.muted },
-  chipTextOn: { color: t.colors.accent.aqua },
+  optionSelected: { color: t.colors.accent.aqua },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -98,6 +98,7 @@ import {
   joinArtistNames,
   listTimeZones,
   pickShiftTargets,
+  pluralize,
   type ChecklistItem,
   type DeleteImpact,
   type FestivalIssue,
@@ -193,10 +194,6 @@ const EMPTY_FORM: FormState = {
 };
 
 const NO_ISSUES: FestivalIssue[] = [];
-
-function plural(n: number): string {
-  return `${n} ${n === 1 ? 'change' : 'changes'}`;
-}
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -889,7 +886,7 @@ export default function FestivalEditScreen() {
       setTouched(false);
       resetExpandedDays.current = true;
       const refreshed = await load();
-      const savedText = `Saved ${plural(savedChanges)}.${scheduleText ? ` ${scheduleText}` : ''}`;
+      const savedText = `Saved ${pluralize(savedChanges, 'change')}.${scheduleText ? ` ${scheduleText}` : ''}`;
       setBanner(
         refreshed
           ? { text: savedText }
@@ -1076,7 +1073,7 @@ export default function FestivalEditScreen() {
     ? 'Create festival'
     : changes.total === 0
       ? 'No changes'
-      : `Save ${plural(changes.total)}`;
+      : `Save ${pluralize(changes.total, 'change')}`;
 
   // Blocks (stage, day, set) register here so an issue row can scroll to the one it names.
   const blockViews = useRef(new Map<string, HostInstance>());

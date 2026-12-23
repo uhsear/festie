@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
-import { makeStyles, typeStyle } from '../../hooks/useTokens';
+import { makeStyles } from '../../hooks/useTokens';
 import { LabeledTextInput, ModalSelect, TimeField, isValidTime, type SelectOption } from './AdminFields';
+import { dialogStyles } from './dialogStyles';
 
 /**
  * Bulk "shift set times" dialog for one day of the festival editor. Built on core
@@ -110,50 +111,12 @@ export default function ShiftTimesDialog({ visible, ...rest }: ShiftTimesDialogP
   );
 }
 
-const useStyles = makeStyles((t) => ({
-  card: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    padding: t.spacing[5],
-    maxHeight: '85%',
-  },
-  cardContent: {
-    gap: t.spacing[3],
-  },
-  title: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-  },
-  actions: {
-    gap: t.spacing[3],
-    marginTop: t.spacing[2],
-  },
-  button: {
-    minHeight: 48,
-    borderRadius: t.radii.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-  },
-  cancelButton: {
-    backgroundColor: t.colors.bg.primary,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-  },
-  cancelLabel: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.primary,
-  },
-  confirmButton: {
-    backgroundColor: t.colors.accent.aqua,
-  },
-  confirmLabel: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.onLightAccent,
-  },
-}));
+const useStyles = makeStyles((t) => {
+  const base = dialogStyles(t);
+  return {
+    ...base,
+    card: { ...base.card, maxHeight: '85%' },
+    confirmButton: base.confirmPrimary,
+    confirmLabel: base.confirmPrimaryLabel,
+  };
+});

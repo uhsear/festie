@@ -9,8 +9,7 @@ import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import Button from '../ui/Button';
 import { useAdminSearch } from './useAdminSearch';
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+import { pluralize } from '@festie/shared/utils/format';
 
 /** Read-only support view of one user. Opening it writes an audit row on the server. */
 export default function AdminUserDetail({ userId }: { userId: string }) {
@@ -125,7 +124,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
           <ul className="space-y-1 text-sm text-text-secondary">
             {festivals.map((f) => (
               <li key={`${f.festivalId}-${f.joinedAt}`}>
-                {f.festivalName ?? 'Archived festival'} · {plural(f.picks, 'pick', 'picks')}
+                {f.festivalName ?? 'Archived festival'} · {pluralize(f.picks, 'pick', 'picks')}
                 {f.profileName ? ` · as ${f.profileName}` : ''}
               </li>
             ))}
@@ -142,7 +141,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
             {crews.map((c) => (
               <li key={c.id}>
                 {c.name} · {c.festivalName ?? 'Archived festival'} · {c.role === 'owner' ? 'Owner' : 'Member'} ·{' '}
-                {plural(c.memberCount, 'member', 'members')}
+                {pluralize(c.memberCount, 'member', 'members')}
               </li>
             ))}
           </ul>

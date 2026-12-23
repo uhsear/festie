@@ -15,14 +15,21 @@ describe('admin control looks', () => {
     expect(src.match(/variant="dangerOutline"/g)).toHaveLength(count);
   });
 
-  it.each(['artists', 'festival-announcements', 'festival-links', 'organizations', 'audit', 'analytics'])(
-    '%s takes its filter chips from FilterChip',
-    (name) => {
-      const src = read(`app/admin/${name}.tsx`);
-      expect(src).toContain('<FilterChip');
-      expect(src).not.toMatch(/\b(chip|chipActive|filterPill|scopeBtn): \{/);
-    },
-  );
+  it.each([
+    ...['artists', 'festival-announcements', 'festival-links', 'organizations', 'audit', 'analytics', 'reports', 'festival-preview'].map(
+      (name) => `app/admin/${name}.tsx`,
+    ),
+    'components/admin/festival-edit/AnnouncedNamesSection.tsx',
+  ])('%s takes its filter chips from FilterChip', (file) => {
+    const src = read(file);
+    expect(src).toContain('<FilterChip');
+    expect(src).not.toMatch(/\b(chip|chipActive|filterPill|scopeBtn): \{/);
+  });
+
+  it('the announced-name radio chips report checked, not selected', () => {
+    const src = read('components/admin/festival-edit/AnnouncedNamesSection.tsx');
+    expect(src).toMatch(/accessibilityRole="radio"\s*accessibilityLabel=\{[^\n]*\s*accessibilityState=\{\{ checked: /);
+  });
 
   it('a FilterChip is a filled pill behind its label, so Android does not clip it', () => {
     const src = read('components/admin/FilterChip.tsx');
