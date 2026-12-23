@@ -113,14 +113,23 @@ export default function SitePlanSection({
               style={[
                 styles.zoneBtnPrimary,
                 draftCorners.length !== SITEPLAN_CORNER_COUNT || !isHttpsUrl(siteplanUrl)
-                  ? styles.btnDisabled
+                  ? styles.zoneBtnPrimaryDisabled
                   : null,
               ]}
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel="Apply the four corners"
             >
-              <Text style={styles.zoneBtnPrimaryText}>Apply</Text>
+              <Text
+                style={[
+                  styles.zoneBtnPrimaryText,
+                  draftCorners.length !== SITEPLAN_CORNER_COUNT || !isHttpsUrl(siteplanUrl)
+                    ? styles.zoneBtnPrimaryTextDisabled
+                    : null,
+                ]}
+              >
+                Apply
+              </Text>
             </AppPressable>
             <AppPressable
               onPress={cancelSiteplanCorners}

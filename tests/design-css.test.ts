@@ -189,7 +189,7 @@ describe('design-css fonts', () => {
 
   it('names Clash Display, and three Space Grotesk subsets that match the web font css', () => {
     assert.equal(urls.length, 4);
-    const webCss = fs.readFileSync(path.join(webPublic, 'fonts', 'space-grotesk', 'space-grotesk.css'), 'utf8');
+    const webCss = fs.readFileSync(path.join(webPublic, '..', 'index.html'), 'utf8');
     const faces = (css: string) => [...css.matchAll(/url\('([^']+space-grotesk[^']+)'\)[^}]*?unicode-range:\s*([^;]+);/g)].map((m) => `${m[1]} ${m[2]}`).sort();
     assert.equal(faces(webCss).length, 3);
     assert.deepEqual(faces(fontFaceCss), faces(webCss));

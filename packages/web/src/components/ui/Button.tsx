@@ -47,10 +47,10 @@ export function buttonClasses({
     ghost:
       'bg-transparent text-text-secondary border border-transparent hover:text-text-primary hover:bg-bg-card focus-visible:outline-text-primary',
     // R3 outline-secondary: the canonical demoted CTA — transparent fill, 1px
-    // aqua/70 border, secondary text; hover lifts the border to full aqua + text to primary.
-    // Single solid aqua per screen lives on `primary`; this is everything else.
+    // aqua/70 border, primary text (secondary ink reads as disabled); hover lifts the border
+    // to full aqua. Single solid aqua per screen lives on `primary`; this is everything else.
     secondary:
-      'bg-transparent text-text-secondary border border-accent-aqua/70 hover:border-accent-aqua hover:text-text-primary focus-visible:outline-accent-aqua',
+      'bg-transparent text-text-primary border border-accent-aqua/70 hover:border-accent-aqua focus-visible:outline-accent-aqua',
     utility: 'bg-[var(--color-overlay-2)] text-text-secondary border border-border-light text-[length:var(--font-size-12)] font-semibold tracking-wide hover:border-accent-aqua hover:text-text-primary hover:bg-[var(--color-overlay-4)] focus-visible:outline-accent-aqua [&_svg]:size-4',
     delete:
       'w-11 h-11 min-w-11 min-h-11 rounded-full bg-transparent text-accent-coral border border-transparent hover:bg-accent-coral/10 hover:border-accent-coral focus-visible:outline-accent-coral',

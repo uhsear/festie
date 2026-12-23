@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapErrorToUserMessage } from '@festie/shared/services';
@@ -18,11 +18,12 @@ import {
 } from '@festie/shared/services/organizer';
 import { MANAGE_ARTISTS_COPY as COPY } from '@festie/shared/constants/manageArtistsCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-import { platformLabel } from '@festie/shared/utils';
+import { localShortDate, platformLabel } from '@festie/shared/utils';
 import Button from '../../components/Button';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import { LabeledTextInput } from '../../components/admin/AdminFields';
+import { useNoticeScroll } from '../../components/admin/useNoticeScroll';
 import { useUnsavedGuard } from '../../components/admin/useUnsavedGuard';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
@@ -39,11 +40,6 @@ const SCREEN_OPTIONS = { title: COPY.title, headerShown: true } as const;
 const SEARCH_DELAY_MS = 300;
 const SEARCH_LIMIT = 20; // the server's default page (routes/manage-artists.ts)
 const SUGGESTIONS_SHOWN = 10;
-
-const day = (iso: string) => {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-};
 
 type Note = { text: string; error?: boolean };
 
@@ -67,8 +63,9 @@ export default function ManageArtistsScreen() {
   const [newLabel, setNewLabel] = useState('');
   const [newLink, setNewLink] = useState('');
   const [createTried, setCreateTried] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'create' | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const scrollRef = useNoticeScroll<ScrollViewInstance>(note);
 
   const loadOrganization = useCallback(async () => {
     setOrgError(null);
@@ -137,7 +134,7 @@ export default function ManageArtistsScreen() {
     if (!draft.name.trim() || (draft.addLink.trim() && !isWebAddress(draft.addLink.trim()))) return;
     const changes = artistDraftChanges(editing, { ...draft, removed: [] });
     if (Object.keys(changes).length === 0) return setNote({ text: COPY.nothingChanged });
-    setBusy(true);
+    setBusy('save');
     setNote(null);
     try {
       const result = await updateManageArtist(editing.id, editing.updatedAt, changes, organization.id);
@@ -161,7 +158,7 @@ export default function ManageArtistsScreen() {
         setNote({ text: mapErrorToUserMessage(error, COPY.saveFailed), error: true });
       }
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -169,7 +166,7 @@ export default function ManageArtistsScreen() {
     if (!organization) return;
     setCreateTried(true);
     if (!newName.trim() || (newLink.trim() && !isWebAddress(newLink.trim()))) return;
-    setBusy(true);
+    setBusy('create');
     setNote(null);
     try {
       const artist = await createManageArtist(
@@ -185,7 +182,7 @@ export default function ManageArtistsScreen() {
     } catch (error) {
       setNote({ text: mapErrorToUserMessage(error, COPY.createFailed), error: true });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -217,7 +214,7 @@ export default function ManageArtistsScreen() {
   const visibleSuggestions = showAll ? (suggestions ?? []) : (suggestions ?? []).slice(0, SUGGESTIONS_SHOWN);
 
   return shell(
-    <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
       {!canWrite ? <Text style={styles.meta}>{suspended ? COPY.suspendedNote : COPY.viewerNote}</Text> : null}
       {note ? (
         <Text accessibilityRole={note.error ? 'alert' : undefined} accessibilityLiveRegion="polite" style={note.error ? styles.error : styles.body}>
@@ -265,7 +262,7 @@ export default function ManageArtistsScreen() {
                 />
                 <Text style={styles.meta}>{COPY.reviewNote}</Text>
                 <View style={styles.actions}>
-                  <Button label={COPY.save} loadingLabel={COPY.saving} loading={busy} size="sm" onPress={() => void save()} />
+                  <Button label={COPY.save} loadingLabel={COPY.saving} loading={busy === 'save'} disabled={busy === 'create'} size="sm" onPress={() => void save()} />
                   <Button label={COPY.cancel} variant="secondary" size="sm" onPress={() => setEditing(null)} />
                 </View>
               </View>
@@ -289,7 +286,7 @@ export default function ManageArtistsScreen() {
         editable={canWrite}
         error={linkError(createTried, newLink)}
       />
-      <Button label={COPY.create} loadingLabel={COPY.creating} loading={busy} disabled={!canWrite || !newName.trim()} onPress={() => void create()} />
+      <Button label={COPY.create} loadingLabel={COPY.creating} loading={busy === 'create'} disabled={busy === 'save' || !canWrite || !newName.trim()} onPress={() => void create()} />
 
       <Text style={styles.heading} accessibilityRole="header">{COPY.suggestionsHeading}</Text>
       {suggestionsError ? (
@@ -307,7 +304,7 @@ export default function ManageArtistsScreen() {
           <View key={s.id} style={styles.card}>
             <Text style={styles.cardTitle}>
               {s.artistName} · {COPY.status[s.status]}
-              {day(s.createdAt) ? COPY.sent(day(s.createdAt)) : ''}
+              {localShortDate(s.createdAt) ? COPY.sent(localShortDate(s.createdAt)) : ''}
             </Text>
             <Text style={styles.meta}>{describeSuggestedChanges(s.changes).join('. ')}.</Text>
             {s.note ? <Text style={styles.meta}>{COPY.festieSays(s.note)}</Text> : null}

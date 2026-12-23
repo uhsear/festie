@@ -180,15 +180,12 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
     if (createBusy || !request) return;
     setCreateBusy(true);
     try {
-      if (editingId) {
-        await updateRideOffer(crewId, editingId, request);
-        haptics.success();
-      } else {
-        const created = await createRideOffer(crewId, request);
-        // Queued offline: the row shows "Not sent yet"; never celebrate it as sent.
-        if (isPending(created)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
-        else haptics.success();
-      }
+      const saved = editingId
+        ? await updateRideOffer(crewId, editingId, request)
+        : await createRideOffer(crewId, request);
+      // Queued offline: never celebrate it as sent.
+      if (isPending(saved)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
+      else haptics.success();
       reset();
     } catch {
       // Error surfaced via the crew store.

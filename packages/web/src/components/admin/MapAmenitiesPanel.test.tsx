@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AMENITY_PALETTE } from '@festie/shared/utils';
+import { AMENITY_PALETTE, amenityIconPath } from '@festie/shared/utils';
 import MapAmenitiesPanel from './MapAmenitiesPanel';
 
 const feature = {
@@ -32,6 +32,15 @@ describe('MapAmenitiesPanel', () => {
     const props = setup();
     await userEvent.click(screen.getAllByRole('button', { name: /^Place / })[0]!);
     expect(props.onArm).toHaveBeenCalledWith(AMENITY_PALETTE[0]);
+  });
+
+  it('draws the type icon, and no emoji, on the palette and the placed row', () => {
+    setup();
+    const toilet = screen.getByRole('button', { name: 'Place Restrooms' });
+    expect(toilet.querySelector('svg path')!.getAttribute('d')).toBe(amenityIconPath('toilet'));
+    expect(toilet.textContent).toBe('Restrooms');
+    const placed = screen.getByRole('button', { name: 'Remove North taps' }).parentElement!;
+    expect(placed.querySelector('svg path')!.getAttribute('d')).toBe(amenityIconPath(AMENITY_PALETTE[0]));
   });
 
   it('places an armed amenity from typed coordinates', async () => {

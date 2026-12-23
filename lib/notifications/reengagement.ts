@@ -45,45 +45,21 @@ import {
 } from '../email.js';
 import { actsDayCoverage } from '../lineup.js';
 import { PREF_MAP } from './send.js';
-import { FESTIVAL_DAY_START_HOUR, zonedWallTimeToMs } from '../time-zone.js';
+import { festivalEndMs } from '../festival-archive.js';
+import { zonedWallTimeToMs } from '../time-zone.js';
 import { appLink, appOrigin } from './links.js';
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, truncate } from './payload.js';
 
 /**
- * Backend mirror of `@festie/shared` `isFestivalOver`: true once the festival's
- * last night has ended, at 06:00 the morning after the last day. Kept inline
- * rather than importing shared runtime code across the package boundary (the backend runs via tsx and shared ships
- * ESM with .js specifiers). `days` is the festival's day array ([{date}], from
- * festivals.getById).
+ * True once the festival's last night has ended (see `festivalEndMs`). `days` is
+ * the festival's day array ([{date}], from festivals.getById).
  *
- * The cutoff is anchored in the festival's IANA `timeZone` (the same
- * `zonedWallTimeToMs` the reminder scheduler uses) so "over" reflects the
- * festival's actual local 06:00, not the server's zone. When `timeZone` is
- * null/absent — or invalid — it falls back to UTC (NOT server-local), so the
- * cutoff is deterministic across deployments.
+ * When `timeZone` is null/absent — or invalid — the cutoff falls back to UTC
+ * (NOT server-local), so it is deterministic across deployments.
  */
 export function isFestivalOver(days: Array<{ date?: string | null }> | null | undefined, timeZone?: string | null): boolean {
-  const arr = days || [];
-  if (!arr.length) return false;
-  const last = arr[arr.length - 1];
-  if (!last?.date) return false;
-  const parts = String(last.date).split('-');
-  const y = Number(parts[0]);
-  const mo = Number(parts[1]);
-  const d = Number(parts[2]);
-  if (Number.isNaN(y) || Number.isNaN(mo) || Number.isNaN(d)) return false;
-  let cutoffMs: number;
-  if (timeZone) {
-    cutoffMs = zonedWallTimeToMs(y, mo, d + 1, FESTIVAL_DAY_START_HOUR, 0, timeZone);
-    if (Number.isNaN(cutoffMs)) {
-      // Invalid zone → fall back to UTC.
-      cutoffMs = Date.UTC(y, mo - 1, d + 1, FESTIVAL_DAY_START_HOUR, 0, 0);
-    }
-  } else {
-    // No festival zone → UTC (deterministic, not server-local).
-    cutoffMs = Date.UTC(y, mo - 1, d + 1, FESTIVAL_DAY_START_HOUR, 0, 0);
-  }
-  return cutoffMs < Date.now();
+  const endMs = festivalEndMs(days?.at(-1)?.date, timeZone);
+  return endMs !== null && endMs < Date.now();
 }
 
 /** Re-engagement emails a day across all types: the mail provider's free plan allows 100, and the rest is kept for account mail. */

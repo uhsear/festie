@@ -240,7 +240,11 @@ describe('crewStore persistence', () => {
     });
 
     it('keeps cached sub-data when re-opening the SAME crew (offline render)', async () => {
+      // The test above picked crew-2 last; no other crew was picked since this cache was written.
+      vi.mocked(api.get).mockResolvedValueOnce(mockCrew);
+      await useCrewStore.getState().selectCrew('crew-1');
       useCrewStore.setState({
+        activeCrew: null,
         meetingPoints: mockMeetingPoints,
         polls: makePolls(2),
         _cachedCrewId: 'crew-1',

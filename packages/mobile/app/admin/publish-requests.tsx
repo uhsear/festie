@@ -14,7 +14,7 @@ import {
   type ReviewRequest,
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
-import { auditActionLabel, describeHeldChange, pluralize } from '@festie/shared/utils';
+import { auditActionLabel, describeHeldChange, localShortDate, pluralize } from '@festie/shared/utils';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -53,15 +53,9 @@ type Confirm =
   | { kind: 'release'; held: HeldAlertGroup }
   | { kind: 'discard'; held: HeldAlertGroup };
 
-function shortDay(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
 function requestSubLine(r: ReviewRequest): string {
-  const day = new Date(r.requestedAt);
-  const sent = Number.isNaN(day.getTime()) ? '' : ` Sent ${day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}.`;
-  return `${r.organizationName ?? 'No organization'}${r.verified ? ' (verified)' : ''}.${sent}`;
+  const sent = localShortDate(r.requestedAt);
+  return `${r.organizationName ?? 'No organization'}${r.verified ? ' (verified)' : ''}.${sent && ` Sent ${sent}.`}`;
 }
 
 function confirmTitle(c: Confirm | null): string {
@@ -379,7 +373,7 @@ export default function AdminPublishRequestsScreen() {
                     {edit.name}: {auditActionLabel(edit.action)}
                   </Text>
                   <Text style={styles.sub}>
-                    {edit.organizationName ?? 'No organization'}. {shortDay(edit.createdAt)}.
+                    {edit.organizationName ?? 'No organization'}. {localShortDate(edit.createdAt)}.
                   </Text>
                   <Button
                     label="Open"

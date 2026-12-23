@@ -33,7 +33,7 @@ describe('organizer profile screen (R4-291)', () => {
   it('loads and saves through the shared service with the web validation', () => {
     expect(src).toContain('fetchManageOrganization(orgId)');
     expect(src).toContain('updateManageOrganization(organization.id');
-    expect(src).toContain("organization.role === 'owner' && organization.status !== 'suspended'");
+    expect(src).toContain("isOrgOwner(organization.role) && organization.status !== 'suspended'");
     expect(src).toContain('profilePatch(form, nameLocked)');
     expect(src).toContain('profileErrors(form, nameLocked)');
   });

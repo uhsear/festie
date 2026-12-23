@@ -70,7 +70,7 @@ export default function PromptDialog({
             accessibilityLabel={confirmLabel}
             accessibilityState={{ disabled: blocked }}
           >
-            <Text style={destructive ? styles.confirmDangerLabel : styles.confirmPrimaryLabel}>{confirmLabel}</Text>
+            <Text style={[destructive ? styles.confirmDangerLabel : styles.confirmPrimaryLabel, blocked && styles.disabledLabel]}>{confirmLabel}</Text>
           </AppPressable>
         </View>
       </ScrollView>
@@ -83,6 +83,7 @@ const useStyles = makeStyles((t) => {
   return {
     ...base,
     card: { ...base.card, maxHeight: '85%' },
-    disabled: { opacity: 0.5 },
+    disabled: { backgroundColor: t.colors.bg.disabled },
+    disabledLabel: { color: t.colors.text.disabled },
   };
 });

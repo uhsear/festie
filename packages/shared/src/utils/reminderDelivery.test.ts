@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { reminderDeliveryProblem, type ReminderPermission } from './reminderDelivery';
+import { REMINDER_LEAD_MINUTES, reminderDeliveryProblem, type ReminderPermission } from './reminderDelivery';
 
 const ok = { hasReminder: true, permission: 'granted' as ReminderPermission, setRemindersPref: true };
+
+// Pinned: the CHECK in migrations/069_notification_prefs_types.sql allows only these values.
+it('offers only the lead times the database accepts', () => {
+  expect(REMINDER_LEAD_MINUTES).toEqual([5, 10, 15, 30, 60]);
+});
 
 describe('reminderDeliveryProblem', () => {
   it('returns null when no reminder is set, whatever the state', () => {
