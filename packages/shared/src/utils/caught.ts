@@ -1,5 +1,6 @@
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 import type { WrapCaughtSet, WrapPlannedSet, WrapResponse } from '../types/wrap';
+import { RATING_LABEL } from '../constants/config';
 import { COPY } from '../constants/copy';
 import { resolveFestivalTimeZone } from './festivalTime';
 import { artistDisplayName } from './format';
@@ -234,4 +235,20 @@ export function checklistCountLine(counts: { saw: number; skipped: number; toMar
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** Marked seen, or rated and not marked missed: the same rule as the server's `seenMost` list in getLifetimeStats. */
+const sawSet = (row: ChecklistRow) => row.caught === true || (row.caught === null && row.rating !== null);
+
+/** The mark text for a row on an archived festival, where no mark can change. */
+export function archivedMark(row: ChecklistRow): string {
+  if (row.caught === false) return 'Missed it';
+  if (!sawSet(row)) return 'Not marked';
+  return row.rating === null ? 'Saw it' : `Saw it · ${RATING_LABEL[row.rating]}`;
+}
+
+/** The count line for an archived festival: nothing is left to mark, and rated sets count as seen, as archivedMark shows them. */
+export function archivedCountLine(checklist: ReturnType<typeof buildCaughtChecklist>): string {
+  const saw = checklist.days.flatMap((d) => d.rows).filter(sawSet).length;
+  return checklistCountLine({ ...checklist.counts, saw, toMark: 0 });
 }

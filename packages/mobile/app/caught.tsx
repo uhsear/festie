@@ -12,11 +12,13 @@ import {
 } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { api, fetchWrap, isApiClientError, markCaught, mapErrorToUserMessage } from '@festie/shared/services';
-import { COPY, RATING_LABEL, WRAP_STATE_COPY } from '@festie/shared/constants';
+import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import {
   applyCaughtMark,
+  archivedCountLine,
+  archivedMark,
   artistDisplayName,
   billedNameSegments,
   buildCaughtChecklist,
@@ -55,16 +57,6 @@ interface FestivalDetail {
 const SAVE_ERROR = "Couldn't save that. Try again.";
 
 const dayKeyOf = (dayIndex: number | null) => String(dayIndex ?? 'tba');
-
-/** Marked seen, or rated and not marked missed: the same rule as the server's Wrap stats. */
-const sawSet = (row: ChecklistRow) => row.caught === true || (row.caught === null && row.rating !== null);
-
-/** The one word at the right of a row on an archived festival, where no mark can change. */
-function archivedMark(row: ChecklistRow): string {
-  if (row.caught === false) return 'Missed it';
-  if (!sawSet(row)) return 'Not marked';
-  return row.rating === null ? 'Saw it' : `Saw it · ${RATING_LABEL[row.rating]}`;
-}
 
 /** A caught row's name: each B2B artist opens its own sheet; a missing artist is plain text, not a made-up artist. */
 function BilledName({ name, separator, textStyle }: { name: string | null | undefined; separator?: string; textStyle: StyleProp<TextStyle> }) {
@@ -191,10 +183,7 @@ function CaughtBody() {
   const checklist = useMemo(() => (data ? buildCaughtChecklist(data) : null), [data]);
   const countLine = useMemo(() => {
     if (!checklist) return '';
-    if (!archived) return checklistCountLine(checklist.counts);
-    // Nothing can be marked any more, and a rated set reads "Saw it" in the rows, so the count includes it.
-    const saw = checklist.days.flatMap((d) => d.rows).filter(sawSet).length;
-    return checklistCountLine({ ...checklist.counts, saw, toMark: 0 });
+    return archived ? archivedCountLine(checklist) : checklistCountLine(checklist.counts);
   }, [checklist, archived]);
   const sections = useMemo(
     () => (checklist ? checklist.days.map((d) => ({ title: d.label, dayKey: dayKeyOf(d.dayIndex), data: d.rows })) : []),
