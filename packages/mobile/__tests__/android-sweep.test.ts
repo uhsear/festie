@@ -57,8 +57,8 @@ describe('android sweep', () => {
     }
   });
 
-  it('status bar icons flip while the offline banner paints behind them', () => {
-    expect(read('app/_layout.tsx')).toContain("(theme === 'daylight') !== bannerActive");
+  it('status bar icons flip while a filled offline banner bar paints behind them', () => {
+    expect(read('app/_layout.tsx')).toContain("(theme === 'daylight') !== barFilled");
   });
 
   it('every Alert with a Cancel button can be dismissed with the Android back button', () => {

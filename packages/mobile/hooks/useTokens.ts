@@ -84,13 +84,20 @@ export function tokensForTheme(theme: ThemePreference): Tokens {
 
 /**
  * Resolve a shared type-role's (web) font family + weight to the concrete native
- * font variant registered at app bootstrap (see app/_layout.tsx's `useFonts`).
+ * font variant.
  *
- * The brand fonts ship as weight-specific families (e.g. `SpaceGrotesk_700Bold`)
+ * The brand fonts ship as weight-specific families (e.g. `ClashDisplay-Bold`)
  * rather than a single family + a numeric `fontWeight`, so we map each role's
  * weight onto the nearest available cut:
  *   - display roles  -> Clash Display (400 / 500 / 600 / 700; every display role is 700)
  *   - body roles     -> Space Grotesk (400 / 500 / 600 / 700)
+ *
+ * Space Grotesk has two sets of names. iOS uses the PostScript names inside the font files,
+ * which the binary embeds (expo-font in app.json), so they resolve from the first layout.
+ * iOS keeps the size it measured for text laid out in a face that was still missing, so a name that
+ * only exists after `useFonts` (app/_layout.tsx) leaves that text clipped. Android and web use
+ * the names `useFonts` registers.
+ *
  * Returns undefined for an unrecognized family so we fall back to the system
  * font instead of pointing at a face that was never loaded.
  */
@@ -102,10 +109,11 @@ function nativeFontFamily(family: string, weight: number): string | undefined {
     return 'ClashDisplay-Regular';
   }
   if (family.includes('Space Grotesk')) {
-    if (weight >= 700) return 'SpaceGrotesk_700Bold';
-    if (weight >= 600) return 'SpaceGrotesk_600SemiBold';
-    if (weight >= 500) return 'SpaceGrotesk_500Medium';
-    return 'SpaceGrotesk_400Regular';
+    const ios = Platform.OS === 'ios';
+    if (weight >= 700) return ios ? 'SpaceGrotesk-Bold' : 'SpaceGrotesk_700Bold';
+    if (weight >= 600) return ios ? 'SpaceGrotesk-SemiBold' : 'SpaceGrotesk_600SemiBold';
+    if (weight >= 500) return ios ? 'SpaceGrotesk-Medium' : 'SpaceGrotesk_500Medium';
+    return ios ? 'SpaceGrotesk-Regular' : 'SpaceGrotesk_400Regular';
   }
   return undefined;
 }
@@ -113,9 +121,9 @@ function nativeFontFamily(family: string, weight: number): string | undefined {
 /**
  * Convert a named Stagelight type role into a React Native text style.
  * fontFamily resolves to the brand face (Clash Display for display roles, Space
- * Grotesk for body roles) registered at bootstrap; the app is gated behind the
- * splash until those fonts load, so the family is always available by the time
- * any screen renders. Sizes come straight from the shared ramp. `fontWeight` is
+ * Grotesk for body roles), under the platform's name for it (see nativeFontFamily).
+ * Screens mount and lay out under the splash before `useFonts` resolves, so a
+ * runtime-registered name can still be missing at the first layout. Sizes come straight from the shared ramp. `fontWeight` is
  * retained for web/iOS fidelity; on native the weighted family is authoritative.
  *
  * Pass an optional `weight` to override the role's default — the correct
@@ -129,7 +137,7 @@ function nativeFontFamily(family: string, weight: number): string | undefined {
  *   // Wrong — fontWeight '700' does nothing on native:
  *   { ...typeStyle('caption'), fontWeight: '700' }
  *
- *   // Right — selects SpaceGrotesk_700Bold:
+ *   // Right — selects the Space Grotesk Bold cut:
  *   typeStyle('caption', 700)
  */
 export function typeStyle(role: TypeRoleName, weight?: number, opts?: { brandFace?: boolean; tabular?: boolean }): TextStyle {
