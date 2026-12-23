@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
 import { useFestivalStore, useAuthStore, useCrewStore, useUIStore } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
+import { useFestivalArchivedById } from '@festie/shared/hooks';
 import type { CrewWrapResponse, WrapResponse } from '@festie/shared/types';
 import {
   buildWrapCards,
@@ -21,7 +22,6 @@ import {
   artistOf,
   selectSetsToRate,
   sortRatingsForWrap,
-  personalWrapHero,
   WRAP_TAB_LABELS,
   wrapByline,
 } from '@festie/shared/utils';
@@ -80,6 +80,7 @@ function WrapPageInner() {
   const ratedHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const festivalId = useRouteFestivalId(search.festival);
+  const archived = useFestivalArchivedById(festivalId);
   const loadState = useFestivalStore((s) => festivalLoadState(s));
   const slug = useFestivalStore((s) => s.festivals.find((f) => f.id === festivalId)?.slug);
   // The active crew belongs to one festival; only send it for that festival's wrap.
@@ -193,7 +194,6 @@ function WrapPageInner() {
 
   const festivalName = data.festival.name;
 
-  const hero = personalWrapHero(data);
   const byline = wrapByline(data.festival, user.username ?? null, showHandle);
 
   // The tab bar holds one position in the tree for both views, so a switch never remounts it and focus stays on the tab.
@@ -216,15 +216,30 @@ function WrapPageInner() {
       </div>
     );
   } else if (cards.length === 0) {
+    const icon = <WrapIcon className="w-16! h-16!" aria-hidden="true" />;
+    const hasCrewWrap = (data.crew?.memberCount ?? 0) >= 2;
     panel = (
       <div id="wrap-tab-panel" role="tabpanel" aria-labelledby={`wrap-tab-panel-tab-${tab}`} className="max-w-lg mx-auto pt-4">
         <Card padding="lg">
-          <EmptyState
-            icon={<WrapIcon className="w-16! h-16!" aria-hidden="true" />}
-            title={COPY.wrap.empty.title}
-            description={COPY.wrap.empty.description}
-            cta={{ label: 'Open the lineup', onClick: () => navigate({ to: '/' }) }}
-          />
+          {archived ? (
+            <EmptyState
+              icon={icon}
+              title={COPY.wrap.emptyEnded.title}
+              description={COPY.wrap.emptyEnded.description}
+              cta={hasCrewWrap ? { label: COPY.wrap.emptyEnded.cta, onClick: () => setTab('crew') } : undefined}
+            />
+          ) : (
+            <EmptyState
+              icon={icon}
+              title={COPY.wrap.empty.title}
+              description={COPY.wrap.empty.description}
+              cta={
+                archived === false
+                  ? { label: COPY.wrap.empty.cta, onClick: () => void navigate({ to: '/caught', search: { festival: festivalId } }) }
+                  : undefined
+              }
+            />
+          )}
         </Card>
       </div>
     );
@@ -267,8 +282,6 @@ function WrapPageInner() {
         >
           What you caught
         </Link>
-
-        <WrapHero {...hero} />
 
         {/* Full list */}
         {allSorted.length > 0 && (
