@@ -81,7 +81,6 @@
     "@types/react": "~19.3.0",
     "babel-preset-expo": "~58.0.27",
     "eslint": "^9.39.0",
-    "sharp": "0.35.5",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0",
     "workbox-build": "7.4.1"
