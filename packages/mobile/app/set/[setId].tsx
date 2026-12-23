@@ -130,6 +130,8 @@ async function askNotificationPermission(artist: string): Promise<void> {
 }
 
 const WHO_COLLAPSED_ROWS = 5;
+// Three pick pills share one row: above this scale "Maybe" broke in two on a small phone.
+const PICK_FONT_SCALE = 1.2;
 
 /**
  * Non-color priority signal for the "Who's going" rows (F27). The dot already
@@ -747,7 +749,8 @@ export default function SetDetailScreen() {
                             active && { color: activeInk },
                             disabled && !active && styles.controlLockedText,
                           ]}
-                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          maxFontSizeMultiplier={PICK_FONT_SCALE}
+                          numberOfLines={1}
                           textBreakStrategy="simple"
                         >
                           {option.short + ' '}
