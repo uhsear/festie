@@ -12,6 +12,12 @@ describe('admin festival design sweep r3', () => {
     expect(src).toContain('<RefreshControl');
   });
 
+  it('publish-requests approves as a review and reloads the queue after a failure', () => {
+    const src = read('app/admin/publish-requests.tsx');
+    expect(src).toContain("publishFestival(confirm.request.festivalId, 'admin', { review: true })");
+    expect(src).toMatch(/setBanner\(\{ text: mapErrorToUserMessage\(err, fail\), error: true \}\);[^}]*\n\s*void load\(\);\s*\} finally/);
+  });
+
   it('festival preview refreshes and says when there are no days', () => {
     const src = read('app/admin/festival-preview.tsx');
     expect(src).toContain('<RefreshControl');

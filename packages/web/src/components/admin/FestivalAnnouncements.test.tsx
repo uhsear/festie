@@ -215,6 +215,27 @@ describe('FestivalAnnouncements for an organization owner', () => {
     await waitFor(() => expect(useToast().toast).toHaveBeenCalledWith('Announcement queued.', 'success'));
   });
 
+  it('shows the rows Festie sent without Cancel or Take down, and keeps both on its own rows', async () => {
+    const sentAt = new Date(Date.now() - 60_000).toISOString();
+    api.adminList.mockResolvedValue({
+      festivalName: 'Fest',
+      recipients: null,
+      announcements: [
+        row({ id: 'f1', title: 'Festie queued', organizationId: null }),
+        row({ id: 'f2', title: 'Festie sent', organizationId: null, sentAt }),
+        row({ id: 'o1', title: 'Own queued', organizationId: 'o1' }),
+        row({ id: 'o2', title: 'Own sent', organizationId: 'o1', sentAt }),
+      ],
+    });
+    render(<FestivalAnnouncements festivalId="f1" festivalName="Fest" scope="manage" />);
+    expect(await screen.findByText('Festie queued')).toBeInTheDocument();
+    expect(screen.getByText('Festie sent')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^(Cancel|Take down banner): / }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Cancel: Own queued',
+      'Take down banner: Own sent',
+    ]);
+  });
+
   it('a verified organization sees no banner-only note and its confirm says a push goes out', async () => {
     const user = userEvent.setup();
     api.adminList.mockResolvedValue({ festivalName: 'Fest', recipients: 40, announcements: [] });

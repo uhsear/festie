@@ -3,6 +3,7 @@ import {
   ANNOUNCEMENT_SCREENS,
   announcementStatus,
   announcementBlockReason,
+  announcementCanCancel,
   announcementCanTakeDown,
   announcementNeedsConfirm,
   announcementSendAt,
@@ -116,6 +117,12 @@ describe('announcement form helpers', () => {
     expect(announcementNeedsConfirm(null, now)).toBe(true);
     expect(announcementNeedsConfirm('2026-12-20T12:04:00Z', now)).toBe(true);
     expect(announcementNeedsConfirm('2026-12-20T12:06:00Z', now)).toBe(false);
+  });
+  it('lets an organizer cancel only a row an organization sent, and an admin every row', () => {
+    expect(announcementCanCancel(admin({ organizationId: null }), true)).toBe(false);
+    expect(announcementCanCancel(admin({}), true)).toBe(false);
+    expect(announcementCanCancel(admin({ organizationId: 'o1' }), true)).toBe(true);
+    expect(announcementCanCancel(admin({ organizationId: null }), false)).toBe(true);
   });
   it('allows take down only for a sent banner under 24 hours old', () => {
     const base = { id: 'a', festivalId: 'f', severity: 'info', title: 't', body: 'b', screen: 'home', sendAt: '2026-12-20T00:00:00Z', cancelledAt: null, recipientCount: 1, createdBy: null, createdAt: '' } as const;

@@ -30,7 +30,7 @@ import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
  * attendee alerts and recent organizer edits.
  *
  *   GET  /admin/organizations/review-queue         → requests, held, recentEdits
- *   POST /admin/festivals/:id/publish              → approve
+ *   POST /admin/festivals/:id/publish?review=1     → approve
  *   POST /admin/festivals/:id/publish/decline      → { note }
  *
  *   POST /admin/organizations/held-alerts/:id/release → Send alert
@@ -136,7 +136,7 @@ export default function AdminPublishRequestsScreen() {
         await discardHeldAlerts(confirm.held.festivalId);
         setBanner({ text: 'Discarded. Nobody was told.', error: false });
       } else if (confirm.kind === 'approve') {
-        await publishFestival(confirm.request.festivalId);
+        await publishFestival(confirm.request.festivalId, 'admin', { review: true });
         setBanner({ text: `${confirm.request.name} is live. The owners get an email.`, error: false });
       } else {
         await declinePublishRequest(confirm.request.festivalId, note.trim());
@@ -153,6 +153,8 @@ export default function AdminPublishRequestsScreen() {
         discard: "Couldn't discard the alerts. Try again.",
       }[confirm.kind];
       setBanner({ text: mapErrorToUserMessage(err, fail), error: true });
+      // The failure can mean that the row is already decided. Not awaited, so the dialog closes at once.
+      void load();
     } finally {
       setConfirm(null);
       setBusy(false);

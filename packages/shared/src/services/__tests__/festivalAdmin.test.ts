@@ -25,7 +25,11 @@ describe('publishFestival', () => {
     await expect(publishFestival('x')).resolves.toEqual({ publishedAt: 'now', checklist: [] });
     const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain('/admin/festivals/x/publish');
+    expect(url).not.toContain('?');
     expect(init.method).toBe('POST');
+
+    await publishFestival('x', 'admin', { review: true });
+    expect((fetchSpy.mock.calls[1] as unknown as [string])[0]).toMatch(/\/admin\/festivals\/x\/publish\?review=1$/);
   });
 });
 
