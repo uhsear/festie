@@ -64,6 +64,21 @@ describe('CheckInCard', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('starts without a location when the browser location prompt is never answered', async () => {
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: () => {} } });
+    render(<CheckInCard crewId="c1" />);
+    fireEvent.click(screen.getByRole('button', { name: '30 min' }));
+    const confirm = await screen.findByRole('button', { name: CHECKIN_COPY.confirmStart });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(confirm);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(start).toHaveBeenCalledWith(30, undefined);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a failed start closes the question and shows the error', async () => {
     start.mockRejectedValue(new ApiClientError('x', 0, undefined, undefined, true));
     render(<CheckInCard crewId="c1" />);

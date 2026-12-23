@@ -19,6 +19,8 @@ interface Props {
 function oneShotPosition(): Promise<SosPosition | undefined> {
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(undefined);
+    // The timeout below starts only after the user answers the location prompt, so cap the whole wait.
+    setTimeout(() => resolve(undefined), 10_000);
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve(toSosPosition(pos)),
       () => resolve(undefined),
