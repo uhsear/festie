@@ -322,10 +322,12 @@ function AuthGate() {
   const [introSeen, setIntroSeen] = useState<boolean | null>(null);
 
   // Brand typography (Stagelight): Clash Display for display roles, Space
-  // Grotesk for body roles. Registered here so typeStyle()'s fontFamily faces exist
-  // before any screen renders; the splash overlay below stays up until these
-  // load so the app never flashes the system font then reflows into the brand
-  // face. Weight-specific cuts mirror the role→weight map in useTokens.ts.
+  // Grotesk for body roles. The splash overlay below stays up until these load, but
+  // the screens under it already mount and lay out. Android and web use the
+  // SpaceGrotesk_* names registered here. iOS asks for the names inside the font files,
+  // which the binary embeds (app.json), so its first layout has the real face; there
+  // this load only covers a binary without the embedded files. Weight-specific cuts
+  // mirror the role→weight map in useTokens.ts.
   const [fontsLoaded, fontError] = useFonts({
     'ClashDisplay-Regular': require('../assets/fonts/clash-display/ClashDisplay-Regular.otf'),
     'ClashDisplay-Medium': require('../assets/fonts/clash-display/ClashDisplay-Medium.otf'),
