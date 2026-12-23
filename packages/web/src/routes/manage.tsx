@@ -104,7 +104,8 @@ function ManagePageInner() {
   };
 
   let body: React.ReactNode;
-  // Only an organization has lists and an editor that can use a wide window.
+  // Only an organization has the festival list and editor, which can use a wide window. The other panels are
+  // one-column forms and rows with a button at the far end, so they stay at 46rem.
   let wide = false;
   if (me.isPending) {
     body = <LoadingState label="Loading your organizations…" />;
@@ -185,7 +186,7 @@ function ManagePageInner() {
             />
           </div>
         )}
-        <div {...(editing ? {} : { role: 'tabpanel', id: MANAGE_PANEL_ID, 'aria-labelledby': manageTabId(active as Section) })} className={cn('space-y-4', !editing && active !== 'festivals' && 'max-w-[45rem]')}>
+        <div {...(editing ? {} : { role: 'tabpanel', id: MANAGE_PANEL_ID, 'aria-labelledby': manageTabId(active as Section) })} className={cn('space-y-4', !editing && active !== 'festivals' && 'max-w-[46rem]')}>
           {!editing && (
             <h2 className="type-heading text-text-primary">{SECTION_LABEL[active as Section]}</h2>
           )}
