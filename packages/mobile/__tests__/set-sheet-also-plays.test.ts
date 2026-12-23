@@ -46,6 +46,14 @@ describe('set sheet (source-level guards)', () => {
 });
 
 describe('AlsoPlaysSection (source-level guards)', () => {
+  // The arrows must line up: "In your picks" sat after the arrow and pushed it out of its column.
+  it('keeps the arrow last in the row link and says in words that a time is picked', () => {
+    const picked = also.indexOf('{COPY.alsoPlays.picked}\n');
+    expect(picked).toBeGreaterThan(0);
+    expect(also.indexOf('name="chevron-forward"')).toBeGreaterThan(picked);
+    expect(also).toContain("${slotPicked ? `, ${COPY.alsoPlays.picked}` : ''}. Open this set.");
+  });
+
   it('uses the shared hook, copy and typeStyle without one-line clipping', () => {
     expect(also).toContain('useAlsoPlays(');
     expect(also).toContain('COPY.alsoPlays');
