@@ -203,7 +203,17 @@ export default function createCrewPackingRoutes(deps: RouteDeps) {
           fields.packed = body.packed;
         }
 
-        const item = await stores.crewPacking.update(itemId, fields);
+        const item = await stores.crewPacking.update(itemId, fields, wantsClaim === true ? userId : undefined);
+        if (item === 'taken') {
+          const current = await stores.crewPacking.getById(itemId);
+          if (!current) return sendError(res, 404, 'Packing item not found', ErrorCodes.NOT_FOUND);
+          return sendError(
+            res,
+            409,
+            `${await nameOf(current.brought_by)} is already bringing this.`,
+            ErrorCodes.CONFLICT,
+          );
+        }
         emitter.toCrew(crewId, 'crew:packing-updated', { crewId, item });
         return sendSuccess(res, { item });
       } catch (err) {

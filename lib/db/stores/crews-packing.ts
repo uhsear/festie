@@ -3,6 +3,22 @@ import { randomUUID } from 'crypto';
 import { buildUpdate } from '../utils';
 import { notBlockedBy } from './moderation';
 
+/**
+ * An item with its claim. The crew_members join drops a holder who left the
+ * crew, so their item opens up without a cleanup job (as ride seats do).
+ */
+const ITEM_COLUMNS = `
+          pi.id,
+          pi.crew_id,
+          pi.created_by,
+          pi.label,
+          cm.user_id AS brought_by,
+          (pi.claimed AND cm.user_id IS NOT NULL) AS claimed,
+          (pi.packed AND cm.user_id IS NOT NULL) AS packed,
+          pi.created_at`;
+const HOLDER_JOIN = `LEFT JOIN crew_members cm ON cm.user_id = pi.brought_by
+          AND cm.crew_id = pi.crew_id`;
+
 export function createCrewPackingStore(pool: Pool) {
   // M2 logistics: Crew packing board store. Mirrors the meetingPoints sub-store
   // factory return — a flat per-crew checklist of items ("who's bringing what").
@@ -61,25 +77,18 @@ export function createCrewPackingStore(pool: Pool) {
       const params = viewerId ? [crewId, viewerId] : [crewId];
       const result = await pool.query(
         `
-        SELECT
-          pi.id,
-          pi.crew_id,
-          pi.created_by,
-          pi.label,
-          pi.brought_by,
-          pi.claimed,
-          pi.packed,
-          pi.created_at,
+        SELECT ${ITEM_COLUMNS},
           u.username AS creator_name
         FROM
           crew_packing_items pi
           JOIN users u ON u.id = pi.created_by
           AND u.deleted_at IS NULL
+          ${HOLDER_JOIN}
         WHERE
           pi.crew_id = $1
           ${viewerId ? `AND ${notBlockedBy('pi.created_by', '$2')}` : ''}
         ORDER BY
-          pi.claimed ASC,
+          claimed ASC,
           pi.created_at ASC
       `,
         params,
@@ -87,7 +96,9 @@ export function createCrewPackingStore(pool: Pool) {
       return result.rows;
     },
 
-    async update(id: string, fields: Record<string, any>) {
+    // With `claimantId` the write is a claim: it applies only while no other crew
+    // member holds the item, else it returns 'taken' (also when the row is gone).
+    async update(id: string, fields: Record<string, any>, claimantId?: string) {
       const sets: Array<[string, unknown]> = [];
       for (const [key, val] of Object.entries(fields)) {
         const col = (
@@ -103,8 +114,12 @@ export function createCrewPackingStore(pool: Pool) {
         }
       }
       if (sets.length === 0) return null;
-      const q = buildUpdate('crew_packing_items', sets, id);
-      await pool.query(q.text, q.values);
+      const extraWhere = claimantId
+        ? `(claimed IS NOT TRUE OR NOT EXISTS (SELECT 1 FROM crew_members cm WHERE cm.crew_id = crew_packing_items.crew_id AND cm.user_id = crew_packing_items.brought_by AND cm.user_id <> $${sets.length + 2}))`
+        : '';
+      const q = buildUpdate('crew_packing_items', sets, id, { extraWhere });
+      const result = await pool.query(q.text, claimantId ? [...q.values, claimantId] : q.values);
+      if (claimantId && result.rowCount === 0) return 'taken';
       return crewPacking.getById(id);
     },
 
@@ -115,19 +130,12 @@ export function createCrewPackingStore(pool: Pool) {
     async getById(id: string) {
       const result = await pool.query(
         `
-        SELECT
-          id,
-          crew_id,
-          created_by,
-          label,
-          brought_by,
-          claimed,
-          packed,
-          created_at
+        SELECT ${ITEM_COLUMNS}
         FROM
-          crew_packing_items
+          crew_packing_items pi
+          ${HOLDER_JOIN}
         WHERE
-          id = $1
+          pi.id = $1
       `,
         [id],
       );

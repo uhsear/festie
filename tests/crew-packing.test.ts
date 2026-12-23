@@ -4,16 +4,21 @@
  * Covers: GET /:crewId/packing, POST /:crewId/packing,
  *         PUT /:crewId/packing/:itemId, DELETE /:crewId/packing/:itemId
  * Mounts the route factory on a minimal Express app with fully stubbed deps.
- * No database required — all stores are mock.fn() stubs. Pattern cloned
+ * All stores are mock.fn() stubs, except in the "claims on a real database"
+ * suite, which skips without a test database. Pattern cloned
  * from tests/crew-polls.test.ts (identical deps shape / router wiring).
  */
 
+import 'dotenv/config';
 import assert from 'node:assert/strict';
-import { describe, test, mock } from 'node:test';
+import { after, before, beforeEach, describe, test, mock } from 'node:test';
 import express from 'express';
+import { Pool } from 'pg';
 import request from 'supertest';
 import { makeIo } from './_make-io';
 import { ioEmitter } from './_io-emitter';
+import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
+import createCrewsStore from '../lib/db/stores/crews';
 import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 
 // ── Shared helpers ───────────────────────────────────────────────────
@@ -1004,6 +1009,148 @@ describe('routes/crew-packing.js — PUT claim rules', () => {
     const { res, fields } = await put({ label: 'Two tents' }, { item: heldBy('user-2') });
     assert.equal(res.status, 200);
     assert.deepEqual(fields, { label: 'Two tents' });
+  });
+
+  test('a claim that loses to a delete returns 404 and emits nothing', async () => {
+    const ioObj = makeIo();
+    const reads = [{ ...DEFAULT_ITEM }, null];
+    const { app } = await buildPackingApp({
+      io: ioObj,
+      stores: {
+        crews: { getMember: mock.fn(async () => ({ userId: 'user-1', role: 'member' })) },
+        crewPacking: { getById: mock.fn(async () => reads.shift()), update: mock.fn(async () => 'taken') },
+      },
+    });
+    const res = await request(app).put('/crew-1/packing/pack-1').send({ claimed: true });
+    assert.equal(res.status, 404);
+    assert.equal(ioObj._emit.mock.calls.length, 0);
+  });
+});
+
+// =====================================================================
+//  Claims against real Postgres: races and members who left
+// =====================================================================
+describe('routes/crew-packing.js — claims on a real database', { skip }, () => {
+  const run = `pk${Date.now()}`;
+  const [owner, bob, carla] = [`${run}owner`, `${run}bob`, `${run}carla`];
+  const crewId = `${run}crew`;
+  const festId = `${run}f`;
+  let pool: Pool;
+  let stores: ReturnType<typeof createCrewsStore>;
+
+  before(async () => {
+    await ensureTestSchema(TEST_DATABASE_URL!);
+    pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    stores = createCrewsStore(pool, {});
+    for (const id of [owner, bob, carla]) {
+      await pool.query(`INSERT INTO users (id, username, password_hash, created_at) VALUES ($1::text, $1::text, 'x', NOW())`, [id]);
+    }
+    await pool.query(`INSERT INTO festivals (id, name) VALUES ($1, 'Packing Fest')`, [festId]);
+    await pool.query(`INSERT INTO crews (id, festival_id, name, created_by) VALUES ($1, $2, 'Crew', $3)`, [crewId, festId, owner]);
+  });
+
+  beforeEach(async () => {
+    await pool.query('DELETE FROM crew_packing_items WHERE crew_id = $1', [crewId]);
+    await pool.query(
+      `INSERT INTO crew_members (crew_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'member'), ($1, $4, 'member') ON CONFLICT DO NOTHING`,
+      [crewId, owner, bob, carla],
+    );
+  });
+
+  after(async () => {
+    await pool.query('DELETE FROM crews WHERE id = $1', [crewId]);
+    await pool.query('DELETE FROM festivals WHERE id = $1', [festId]);
+    await pool.query('DELETE FROM users WHERE id = ANY($1)', [[owner, bob, carla]]);
+    await pool.end();
+  });
+
+  const addItem = (label: string, broughtBy: string | null = null) =>
+    stores.crewPacking.create({ id: `${run}-${label}`, crewId, createdBy: owner, label, broughtBy, claimed: broughtBy !== null });
+
+  async function claimApp(crewPacking: any = stores.crewPacking) {
+    const { app } = await buildPackingApp({
+      userAuth: (req: any, _res: any, next: any) => {
+        req.user = { userId: req.get('x-user'), username: req.get('x-user') };
+        next();
+      },
+      stores: { crews: stores.crews, crewPacking },
+    });
+    return (userId: string, itemId: string, body: any) =>
+      request(app).put(`/${crewId}/packing/${itemId}`).set('x-user', userId).send(body);
+  }
+
+  test('exactly one of two simultaneous claims succeeds', async () => {
+    const item = await addItem('Tent');
+    // Both requests read the open item before either one writes.
+    let reads = 0;
+    let release = () => {};
+    const bothRead = new Promise<void>((resolve) => { release = resolve; });
+    const put = await claimApp({
+      ...stores.crewPacking,
+      getById: async (id: string) => {
+        const row = await stores.crewPacking.getById(id);
+        if (++reads === 2) release();
+        await bothRead;
+        return row;
+      },
+    });
+
+    const results = await Promise.all(
+      [bob, carla].map(async (userId) => ({ userId, res: await put(userId, item.id, { claimed: true, label: `Tent of ${userId}` }) })),
+    );
+
+    assert.deepEqual(results.map(({ res }) => res.status).sort(), [200, 409]);
+    const winner = results.find(({ res }) => res.status === 200)!;
+    const loser = results.find(({ res }) => res.status === 409)!;
+    assert.equal(winner.res.body.data.item.brought_by, winner.userId);
+    assert.equal(loser.res.body.error.message, `${winner.userId} is already bringing this.`);
+    const stored = await stores.crewPacking.getById(item.id);
+    assert.equal(stored.brought_by, winner.userId);
+    assert.equal(stored.label, `Tent of ${winner.userId}`);
+  });
+
+  test('an item held by a former member reads as open, sorts first and can be claimed', async () => {
+    const tent = await addItem('Tent', carla);
+    await stores.crewPacking.update(tent.id, { packed: true });
+    const cooler = await addItem('Cooler', bob);
+    // Open but newer, so a sort on the stored claim would put it before the tent.
+    const chairs = await addItem('Chairs');
+    await stores.crews.removeMember(crewId, carla);
+
+    const list = await stores.crewPacking.listByCrew(crewId);
+    assert.deepEqual(list.map((i: any) => i.id), [tent.id, chairs.id, cooler.id]);
+    for (const row of [list[0], await stores.crewPacking.getById(tent.id)]) {
+      assert.deepEqual([row.claimed, row.brought_by, row.packed], [false, null, false]);
+    }
+
+    const put = await claimApp();
+    const res = await put(bob, tent.id, { claimed: true });
+    assert.equal(res.status, 200);
+    const { claimed, brought_by, packed } = res.body.data.item;
+    assert.deepEqual([claimed, brought_by, packed], [true, bob, false]);
+  });
+
+  test('a member of another crew who left this one does not keep the claim', async () => {
+    const tent = await addItem('Tent', carla);
+    await stores.crews.removeMember(crewId, carla);
+    const otherCrew = `${run}other`;
+    await pool.query(`INSERT INTO crews (id, festival_id, name, created_by) VALUES ($1, $2, 'Other', $3)`, [otherCrew, festId, carla]);
+    await pool.query(`INSERT INTO crew_members (crew_id, user_id, role) VALUES ($1, $2, 'owner')`, [otherCrew, carla]);
+
+    const put = await claimApp();
+    assert.equal((await put(bob, tent.id, { claimed: true })).status, 200);
+    await pool.query('DELETE FROM crews WHERE id = $1', [otherCrew]);
+  });
+
+  test('the holder can claim again, and the owner can still release', async () => {
+    const tent = await addItem('Tent', bob);
+    const put = await claimApp();
+    const again = await put(bob, tent.id, { claimed: true, packed: true });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.data.item.packed, true);
+    const released = await put(owner, tent.id, { claimed: false });
+    assert.equal(released.status, 200);
+    assert.equal(released.body.data.item.claimed, false);
   });
 });
 

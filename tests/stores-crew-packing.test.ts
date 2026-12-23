@@ -152,6 +152,16 @@ describe('lib/db/stores/crews.ts — crewPacking sub-store', () => {
       assert.deepStrictEqual(params, [false, null, 'pack-1']);
     });
 
+    it('a claim sends the claimant as the last parameter and returns taken when no row matches', async () => {
+      const { store, pool } = makeStore([{ rows: [], rowCount: 0 }]);
+      const result = await store.update('pack-1', { claimed: true, broughtBy: 'user-2' }, 'user-2');
+      assert.strictEqual(result, 'taken');
+      assert.strictEqual(pool.query.mock.calls.length, 1);
+      const [sql, params] = pool.query.mock.calls[0]!.arguments as any[];
+      assert.match(sql, /WHERE id = \$3 AND \(claimed IS NOT TRUE OR NOT EXISTS .*<> \$4\)\)$/);
+      assert.deepStrictEqual(params, [true, 'user-2', 'pack-1', 'user-2']);
+    });
+
     it('returns null and issues no query when no known fields are given', async () => {
       const { store, pool } = makeStore([]);
       const result = await store.update('pack-1', { bogus: 'x' } as any);
