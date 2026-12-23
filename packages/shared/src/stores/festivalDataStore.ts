@@ -163,8 +163,10 @@ export interface FestivalDataActions {
    * Create the signed-in user's profile for a festival (POST /profiles, which
    * is idempotent server-side), then reload profiles so `currentProfile` is set.
    * Concurrent calls for one festival share a single in-flight request.
+   * Resolves to the joined profile's id: `currentProfile` stays another
+   * festival's if the user switched while the join ran.
    */
-  joinFestival: (festivalId: string) => Promise<void>;
+  joinFestival: (festivalId: string) => Promise<string>;
   setCurrentProfile: (profile: Profile) => void;
   /**
    * Patch a single profile's picks in place from a realtime socket payload,
@@ -440,7 +442,7 @@ const GUEST_MAX_PICKS = 500;
 
 // One in-flight join per festival, so two quick taps send one POST (the
 // profile-join rate limit is 10 a minute).
-const _joinsInFlight = new Map<string, Promise<void>>();
+const _joinsInFlight = new Map<string, Promise<string>>();
 
 const profileJoinClientId = (festivalId: string): string => `POST:/profiles:join-${festivalId}`;
 
@@ -448,12 +450,23 @@ const profileJoinClientId = (festivalId: string): string => `POST:/profiles:join
  * Create the missing profile before a profile write. A signed-in user on the
  * selected festival joins it; anyone else gets the usual error. Callers skip
  * it when a profile exists, so the optimistic update stays synchronous.
+ * If the user switched festivals meanwhile, `currentProfile` is not the joined
+ * one: the write goes to `writeAfterLeaving` with the joined profile's id, or
+ * fails here. Resolves to true when `writeAfterLeaving` did the write.
  */
-async function joinBeforeWrite(get: () => FestivalDataStore, festivalId: string | null): Promise<void> {
+async function joinBeforeWrite(
+  get: () => FestivalDataStore,
+  festivalId: string | null,
+  writeAfterLeaving?: (profileId: string) => Promise<unknown>,
+): Promise<boolean> {
   if (!canJoin(get, festivalId)) {
     throw new Error('No active profile -- select a festival first');
   }
-  await get().joinFestival(festivalId);
+  const profileId = await get().joinFestival(festivalId);
+  if (!hasLeftFestival(festivalId)) return false;
+  if (!writeAfterLeaving) throw new Error('You switched festivals before this saved. Go back and try again.');
+  await writeAfterLeaving(profileId);
+  return true;
 }
 
 /** A signed-in user may join only the selected festival. */
@@ -813,11 +826,12 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     const pending = _joinsInFlight.get(festivalId);
     if (pending) return pending;
     const join = (async () => {
+      let joined: { id: string };
       if (isOffline()) {
         let queued = false;
         // Queue the join and stand in a placeholder (id = clientId) so the first pick works offline.
         // Picks PUT to the placeholder; drainQueue rewrites their URLs to the real id on replay.
-        await api.post('/profiles', { festivalId }, {
+        joined = await api.post<{ id: string }>('/profiles', { festivalId }, {
           clientId: profileJoinClientId(festivalId),
           offlineLabel: 'Join festival',
           onOptimisticCreate: (result) => {
@@ -835,11 +849,12 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
             });
           },
         });
-        if (queued) return;
+        if (queued) return joined.id;
       } else {
-        await api.post('/profiles', { festivalId });
+        joined = await api.post<{ id: string }>('/profiles', { festivalId });
       }
       await get().loadProfiles(festivalId);
+      return joined.id;
     })().finally(() => {
       _joinsInFlight.delete(festivalId);
     });
@@ -892,10 +907,21 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       return;
     }
     const failureText = request.priority ? 'Failed to save pick' : 'Failed to remove pick';
+    const putPick = (profileId: string) =>
+      trackedPut(
+        get,
+        set,
+        `/profiles/${profileId}`,
+        // A null delta removes the pick outright, so the server's guard on converted picks (which
+        // reads whole-map writes) does not apply.
+        pickDeltaBody({ [request.setId]: request.priority ?? null }),
+        `pick-${profileId}-${request.setId}`,
+      );
     // Join first: a server profile can already hold picks, so snapshot after it.
     if (!get().currentProfile) {
       try {
-        await joinBeforeWrite(get, request.festivalId);
+        // A delta needs none of the profile's loaded state, so the pick still saves after a festival switch.
+        if (await joinBeforeWrite(get, request.festivalId, putPick)) return;
       } catch (err) {
         set({ error: mapErrorToUserMessage(err, failureText) });
         // A failed join shows the failed-pick chip; its Retry joins again. A guest gets no chip.
@@ -937,15 +963,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       started = true;
       newestPickWrite.set(request.setId, syncEntry);
 
-      const outcome = await trackedPut(
-        get,
-        set,
-        `/profiles/${currentProfile.id}`,
-        // A null delta removes the pick outright, so the server's guard on converted picks (which
-        // reads whole-map writes) does not apply.
-        pickDeltaBody({ [request.setId]: request.priority ?? null }),
-        `pick-${currentProfile.id}-${request.setId}`,
-      );
+      const outcome = await putPick(currentProfile.id);
       swapPickSync(get, set, request.setId, syncEntry, outcome === 'queued' ? { ...syncEntry, state: 'queued' } : undefined);
     } catch (err) {
       const message = mapErrorToUserMessage(err, failureText);
