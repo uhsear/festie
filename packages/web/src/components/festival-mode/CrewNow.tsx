@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { AlertCircle, ChevronRight, Compass, Home, MapPin, Users } from 'lucide-react';
 import { COPY, wrapUpBalanceLine } from '@festie/shared/constants';
 import {
-  fmtStartsIn,
-  fmtZonedClock,
+  fmtMeetingWhen,
   formatBatteryLabel,
   lostContactLabel,
   timeAgo,
@@ -140,10 +139,7 @@ export function MeetNowCard({ meet, nowMs, timeZone, onOpenMeet }: MeetProps) {
   const Icon = meet?.kind === 'home-base' ? Home : MapPin;
   let when: string | null = null;
   if (meet?.atMs) {
-    when =
-      meet.atMs > nowMs
-        ? `${fmtZonedClock(meet.atMs, timeZone)} · ${fmtStartsIn(meet.atMs, nowMs, timeZone)}`
-        : `${fmtZonedClock(meet.atMs, timeZone)} · now`;
+    when = fmtMeetingWhen(meet.atMs, nowMs, timeZone);
   } else if (meet?.timeText) {
     when = meet.timeText;
   }
