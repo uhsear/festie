@@ -18,6 +18,25 @@ describe('ClashCards (source-level guards)', () => {
     expect(src).not.toContain("'Tap to decide'");
   });
 
+  it('folds to the first clash still to come, and opens from the clash chip', () => {
+    expect(src).toContain('groups.find((g) => g.picks.some((p) => p.endMs > now)) ?? groups[0]');
+    expect(src).toContain('const shown = open ? groups : next ? [next] : [];');
+    expect(src).toContain('{shown.map((group) => (');
+    expect(src).toContain('{groups.length > 1 ? (');
+    expect(src).toContain("open ? 'Show fewer' : `Show all ${clashChip(groups.length)}`");
+    expect(src).toContain("if (show === 'clashes' && !open) setOpen(true);");
+    expect(src).toContain('{clashCount(groups.length)}');
+  });
+
+  it('puts a short Keep with its full spoken label beside the details, not inside', () => {
+    expect(src).toContain('label="Keep"');
+    expect(src).toContain("a11y={`Keep ${name} and remove the other ${otherCount === 1 ? 'pick' : `${otherCount} picks`}`}");
+    expect(src).not.toContain('label={`Keep ${name}`}');
+    const row = src.slice(src.indexOf('style={styles.clashActDetails}'));
+    expect(row.indexOf('</AppPressable>')).toBeGreaterThan(0);
+    expect(row.indexOf('</AppPressable>')).toBeLessThan(row.indexOf('label="Keep"'));
+  });
+
   it('pauses the undo timer while Undo has focus and restarts it on blur', () => {
     expect(src).toContain('onFocus={clearTimer}');
     expect(src).toMatch(/onBlur=\{\(\) => \{\s*clearTimer\(\);\s*hideBarLater\(\);/);

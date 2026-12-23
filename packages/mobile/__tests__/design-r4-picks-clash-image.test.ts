@@ -13,10 +13,10 @@ describe('design sweep r4: picks clash cards, plan rows, save image (source-leve
     expect(src).not.toContain('clashPriorityDot');
   });
 
-  it('archived clash buttons carry the read-only hint', () => {
+  it('archived shows no clash cards', () => {
     const src = read('components/ClashCards.tsx');
-    expect(src).toContain('hint={readOnly ? ARCHIVE_COPY.readOnly : undefined}');
-    expect(src).toContain('accessibilityHint={hint}');
+    expect(src).toContain('const readOnly = useFestivalReadOnly();');
+    expect(src).toContain('if (readOnly || (groups.length === 0 && !bar)) return null;');
     expect(src).not.toContain('busy={busy || readOnly}');
   });
 
