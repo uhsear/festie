@@ -817,7 +817,7 @@ function PicksScreen() {
       />
     ) : stats.total === 0 && readOnly ? (
       <EmptyState
-        illustration="noPicks"
+        illustration="emptyList"
         title="You had no picks here"
         action={
           wrapFestivalId
