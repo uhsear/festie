@@ -49,6 +49,17 @@ describe('the day tabs stay in view while the lineup scrolls', () => {
     );
   });
 
+  it('moves a drawn Timeline to the same hour of the new day, and again once its rows are laid out', () => {
+    const timeline = read('components/TimelineView.tsx');
+    const hook = timeline.slice(timeline.indexOf('export function useTimelineScroll('), timeline.indexOf('function blockTop('));
+    expect(hook).toContain('if (!drawn || !last || last.dayDate === dayDate) return;');
+    expect(hook).toContain('if (dayChangeRef.current) showSameHour(y, last, drawn);');
+    expect(hook).toMatch(/if \(change && timeBounds\) showSameHour\(change\.y, change\.from, \{[^}]*gridOffset: controlsH \+ height \}\);/);
+    expect(hook).toContain('offsetAtSameHour(y, from, to, ROW_HEIGHT / SLOT_MINUTES)');
+    // A day with nothing drawn has no hour to keep.
+    expect(read('components/schedule/ScheduleTimelineView.tsx')).toContain('timeBounds: hasTimeline ? timeBounds : null,');
+  });
+
   it('does not repeat the day in the Cards group headers', () => {
     const rows = lineup.slice(lineup.indexOf('const nextRows ='), lineup.indexOf('const rows ='));
     expect(rows).toContain('label: g.label');
