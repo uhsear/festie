@@ -39,6 +39,18 @@ describe('useRealtimeSync (T58)', () => {
     expect(renders).toBe(before);
   });
 
+  it('does not re-render when the socket connects or drops', () => {
+    let renders = 0;
+    renderHook(() => {
+      renders++;
+      return useRealtimeSync();
+    });
+    const before = renders;
+    act(() => useUIStore.getState().setConnected(true));
+    act(() => useUIStore.getState().setConnected(false));
+    expect(renders).toBe(before);
+  });
+
   it('wires revocation to the socket: session revoke goes to /login, crew notice shows an info toast', () => {
     revocation.mockClear();
     renderHook(() => useRealtimeSync());

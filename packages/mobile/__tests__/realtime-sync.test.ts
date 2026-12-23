@@ -6,13 +6,13 @@ const src = readFileSync(join(__dirname, '..', 'hooks/useRealtimeSync.ts'), 'utf
 const shared = readFileSync(join(__dirname, '..', '../shared/src/hooks/useRealtimeSync.ts'), 'utf8');
 
 describe('T58 mobile realtime sync', () => {
-  it('does not subscribe to onlineUsers, so the tab layout skips presence re-renders', () => {
+  it('does not subscribe to onlineUsers or connected, so the tab layout skips those re-renders', () => {
     expect(src).not.toContain('s.onlineUsers');
-    expect(src).toContain('return { connected };');
+    expect(src).not.toContain('s.connected');
   });
 
   it('festival:updated reloads only for the current festival id', () => {
-    const handler = shared.slice(shared.indexOf('const handleFestivalUpdated'), shared.indexOf('const handleSetAdded'));
+    const handler = shared.slice(shared.indexOf('const handleFestivalUpdated'), shared.indexOf('const handleFestivalCreated'));
     expect(handler).toContain('data?.id ===');
     expect(handler).toContain('currentFestivalId');
   });

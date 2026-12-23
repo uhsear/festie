@@ -54,8 +54,6 @@ import { SOCKET_RECONNECTION_CONFIG } from '../../constants/config';
 describe('socket service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Reset window globals
-    (globalThis as Record<string, unknown>).__FP_API_BASE = undefined;
   });
 
   // ── createSocket ──────────────────────────────────────────────────────
@@ -89,22 +87,7 @@ describe('socket service', () => {
       expect(url).toBe('https://example.com');
     });
 
-    it('falls back to window.__FP_API_BASE origin when no baseUrl', () => {
-      (globalThis as Record<string, unknown>).__FP_API_BASE = 'https://api.festie.us/api/v1';
-      createSocket();
-      const [url] = vi.mocked(io).mock.calls[0]!;
-      expect(url).toBe('https://api.festie.us');
-    });
-
-    it('falls back to undefined url when __FP_API_BASE is not set', () => {
-      (globalThis as Record<string, unknown>).__FP_API_BASE = undefined;
-      createSocket();
-      const [url] = vi.mocked(io).mock.calls[0]!;
-      expect(url).toBeUndefined();
-    });
-
-    it('falls back to undefined url when __FP_API_BASE is invalid', () => {
-      (globalThis as Record<string, unknown>).__FP_API_BASE = 'not-a-url';
+    it('uses the page origin (undefined url) when no baseUrl', () => {
       createSocket();
       const [url] = vi.mocked(io).mock.calls[0]!;
       expect(url).toBeUndefined();
