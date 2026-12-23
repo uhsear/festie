@@ -32,7 +32,6 @@ export default function InviteQRDialog({ open, onOpenChange, crewName, code }: I
             marginSize={0}
           />
         </div>
-        <p className="text-sm text-text-secondary text-center">Point a phone camera at the code.</p>
         <p className="text-lg font-mono tracking-widest text-text-primary">{code}</p>
       </div>
     </Dialog>

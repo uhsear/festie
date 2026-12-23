@@ -27,10 +27,9 @@ import {
   farFromFestivalCopy,
   placeWalkLine,
   meetingPointPrefillSearch,
-  parseMeetingPointPrefillSearch,
   placeFromMeetingPointPrefill,
-  parseMeetingPointFocusId,
 } from './mapPlace';
+import { parseMeetingPointFocusId, parseMeetingPointPrefillSearch } from './meetingPointSearch';
 import { buildPursuit } from './geo';
 import type { MapPin } from './mapPins';
 import type { PeerLocation, SosEntry } from '../types/domain';
