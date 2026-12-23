@@ -6,11 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { FullWindowOverlay } from 'react-native-screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUIStore, type Toast } from '@festie/shared/stores';
-import { durationEffects, durationSpatial } from '@festie/shared/tokens';
+import { durationEffects, durationSpatial, spacing } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { haptic } from '../hooks/useHaptics';
+import { SOS_CLEARANCE } from './SosControl';
 
 const TOAST_ICON = {
   info: 'information-circle',
@@ -18,8 +19,10 @@ const TOAST_ICON = {
   warning: 'warning',
   error: 'alert-circle',
 } as const;
-// Clears the tab bar. Pushed screens have none, so they get the plain list cushion.
-const TAB_BAR_CLEARANCE = 72;
+// Clears the tab bar (Android's is 80 tall). Pushed screens have none, so they get the plain list cushion.
+const TAB_BAR_CLEARANCE = Platform.OS === 'android' ? 88 : 72;
+// Screens with the SOS button at the bottom right. Tapping it shows "Hold to send SOS", which must not cover it.
+const SOS_SCREENS = ['(tabs)/crew', '(tabs)/map', 'festival-mode'];
 // A toast stays card-sized on a tablet instead of spanning the screen.
 const TOAST_MAX_WIDTH = 480;
 
@@ -146,7 +149,8 @@ function ToastHost({ modal }: { modal: boolean }) {
   const visible = useUIStore((s) => s.toasts);
   const modalHosts = useSyncExternalStore(subscribeModalHosts, getOpenModalHosts);
   const onTabs = useSegments()[0] === '(tabs)';
-  const bottom = useListBottomInset(onTabs ? { base: TAB_BAR_CLEARANCE } : {});
+  const aboveSos = SOS_SCREENS.includes(useSegments().join('/')) ? SOS_CLEARANCE : 0;
+  const bottom = useListBottomInset({ base: (onTabs ? TAB_BAR_CLEARANCE : spacing[6]) + aboveSos });
   const t = useTokens();
   const insets = useSafeAreaInsets();
   const styles = useStyles();

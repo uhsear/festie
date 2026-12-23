@@ -22,6 +22,8 @@ const SOS_CONTROL_SIZE = 64;
 const SIZE = SOS_CONTROL_SIZE;
 /** Gap between the floating control and the bottom edge of the screen body (the tab bar, or the safe area on stack routes). */
 const BOTTOM_GAP = spacing[5];
+/** What a toast adds to its bottom offset so it never covers the control: the button and the gap under it. */
+export const SOS_CLEARANCE = SOS_CONTROL_SIZE + BOTTOM_GAP;
 const RING_R = 29;
 const RING_LENGTH = 2 * Math.PI * RING_R;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
