@@ -1,5 +1,6 @@
 import { NOTIFICATION_TOPIC_COPY } from '../constants/accountSettings';
 import { formatTime, formatTimeCompact } from './format';
+import { REMINDER_LEAD_MINUTES, type ReminderLead } from './reminderDelivery';
 
 export type NotificationBoolKey =
   | 'setReminders'
@@ -77,7 +78,7 @@ export function isValidQuietWindow(start: string, end: string): boolean {
   return HHMM_RE.test(start) && HHMM_RE.test(end) && start !== end;
 }
 
-export const MUST_SEE_REMINDER_OPTIONS: readonly (5 | 10 | 15 | 30 | 60 | null)[] = [null, 5, 10, 15, 30, 60];
+export const MUST_SEE_REMINDER_OPTIONS: readonly (ReminderLead | null)[] = [null, ...REMINDER_LEAD_MINUTES];
 
 /** A reminder lead time as people say it: 60 is "1 hour", the rest "N min". */
 export function formatReminderLead(minutes: number): string {
