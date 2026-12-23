@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, Alert, AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
 import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import type { FailedSyncItem } from '@festie/shared/stores';
@@ -106,9 +105,15 @@ interface OfflineBannerProps {
    * is already consumed by the banner, so the header doesn't double-apply it.
    */
   onActiveChange?: (active: boolean) => void;
+  /**
+   * Reports whether the bar has a coloured fill (FAILED / SYNCING), whose ink is the opposite of the
+   * theme's. The root flips the status bar icons over it; the neutral OFFLINE and SOCKET DOWN rows
+   * keep the theme's icons.
+   */
+  onFilledChange?: (filled: boolean) => void;
 }
 
-export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {}) {
+export default function OfflineBanner({ onActiveChange, onFilledChange }: OfflineBannerProps = {}) {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -116,7 +121,6 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   const stackActions = fontScale > STACK_ACTIONS_FONT_SCALE;
 
   const offlineMode = useUIStore((s) => s.offlineMode);
-  const theme = useUIStore((s) => s.theme);
   const pendingSync = useUIStore((s) => s.pendingSync);
   const failedSync = useUIStore((s) => s.failedSync);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -155,6 +159,12 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
     onActiveChange?.(active);
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);
+
+  const filled = showFailed || showSyncing;
+  useEffect(() => {
+    onFilledChange?.(filled);
+    return () => onFilledChange?.(false);
+  }, [filled, onFilledChange]);
 
   const confirmDismissAll = () =>
     confirmDismiss(
@@ -253,9 +263,6 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          {/* The root status bar flips its icons for the coloured bars; this row is neutral ground, so
-              the later-mounted bar restores the theme's icon colour while the row shows. */}
-          <StatusBar style={theme === 'daylight' ? 'dark' : 'light'} />
           <Ionicons
             name={showOffline ? 'cloud-offline' : 'sync'}
             size={t.iconSize.compact}
