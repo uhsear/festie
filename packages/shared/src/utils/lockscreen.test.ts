@@ -315,6 +315,13 @@ describe('theme and zones', () => {
 });
 
 describe('grid modes', () => {
+  it('short stage names skip a leading article on rows and grid columns', () => {
+    const named = stages.map((s) => (s.id === friday[0]!.stageId ? { ...s, name: 'The Neon Garden Pavilion' } : s));
+    const picks = pick(friday, 1);
+    expect(list(build({ stages: named, picks })).rows[0]!.stageShort).toBe('Neon');
+    const columns = grid(build({ stages: named, picks, mode: 'full' })).columns;
+    expect(columns.find((c) => c.stageId === friday[0]!.stageId)!.short).toBe('Neon');
+  });
   it('the default gives one page per day, with every set once', () => {
     for (const dayIndex of [0, 1, 2]) {
       const m = build({ mode: 'full', picks: {}, dayIndex });

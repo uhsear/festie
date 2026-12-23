@@ -7,6 +7,7 @@ import RateNightBanner from '../RateNightBanner';
 import LockscreenStaleBanner from '../LockscreenStaleBanner';
 import ClashCards from '../ClashCards';
 import MarkedNoSet from '../MarkedNoSet';
+import EndFade, { useScrollMore } from '../EndFade';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { useStyles } from './styles';
 import type { User } from '@festie/shared/types';
@@ -27,6 +28,26 @@ interface PicksHeaderProps {
   summaryRow: ReactElement | null;
   toggleOptions: () => void;
   user: User | null;
+}
+
+// Mounted only while there are chips, so the edge fades start fresh for each festival.
+function SummaryChips({ summaryRow }: { summaryRow: ReactElement }) {
+  const styles = useStyles();
+  const { more, less, scrollProps } = useScrollMore();
+  return (
+    <View style={styles.chipScroll}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        {...scrollProps}
+      >
+        {summaryRow}
+      </ScrollView>
+      <EndFade side="left" visible={less} chevron />
+      <EndFade visible={more} chevron />
+    </View>
+  );
 }
 
 export default function PicksHeader({
@@ -54,14 +75,7 @@ export default function PicksHeader({
   {!user ? <GuestPicksBanner pickCount={pickCount} /> : null}
   {summaryRow ? (
     <View style={styles.chipRow}>
-      <ScrollView
-        horizontal
-        style={styles.chipScroll}
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {summaryRow}
-      </ScrollView>
+      <SummaryChips summaryRow={summaryRow} />
       {controlsRow ? (
         <AppPressable
           style={[styles.iconControl, optionsTinted && styles.iconControlActive]}
