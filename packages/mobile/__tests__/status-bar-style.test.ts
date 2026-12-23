@@ -1,5 +1,6 @@
 // On iOS the visible Stack screen decides the status bar icons, so the root layout feeds one value to both
-// <StatusBar> and the Stack. The icons flip only over a filled bar, which OfflineBanner reports.
+// <StatusBar> and the Stack. The icons flip over a filled bar, which OfflineBanner reports, and are always
+// light over the SOS bar.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { read } from './read-source';
 
@@ -105,13 +106,19 @@ describe('root layout status bar', () => {
   const layout = read('app/_layout.tsx');
 
   it.each([
-    ['stage', false, 'light'],
-    ['stage', true, 'dark'],
-    ['daylight', false, 'dark'],
-    ['daylight', true, 'light'],
-  ])('%s with filled=%s uses %s icons', (theme, barFilled, icons) => {
+    ['stage', 'no bar', false, false, false, 'light'],
+    ['stage', 'a filled bar', true, true, false, 'dark'],
+    ['daylight', 'no bar', false, false, false, 'dark'],
+    ['daylight', 'a filled bar', true, true, false, 'light'],
+    ['daylight', 'the SOS bar on top', false, false, true, 'light'],
+    ['daylight', 'the SOS bar under the neutral offline row', true, false, true, 'dark'],
+    ['daylight', 'the SOS bar under a filled bar', true, true, true, 'light'],
+    ['stage', 'the SOS bar on top', false, false, true, 'light'],
+    ['stage', 'the SOS bar under a filled bar', true, true, true, 'dark'],
+  ])('%s with %s (banner=%s, filled=%s, sos=%s) uses %s icons', (theme, _bar, bannerActive, barFilled, sosActive, icons) => {
     const expression = layout.match(/const statusBarStyle = (.+);/)![1];
-    expect(new Function('theme', 'barFilled', `return ${expression}`)(theme, barFilled)).toBe(icons);
+    const style = new Function('theme', 'bannerActive', 'barFilled', 'sosActive', `return ${expression}`);
+    expect(style(theme, bannerActive, barFilled, sosActive)).toBe(icons);
   });
 
   it('feeds the same value to the status bar and, on iOS only, to the Stack', () => {

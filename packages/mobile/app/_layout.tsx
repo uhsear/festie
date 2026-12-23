@@ -580,8 +580,9 @@ function AuthGate() {
   // Light-content status bar on the dark stage theme; dark content on the
   // light daylight theme so the icons stay readable against either bg. The
   // failed and syncing bars paint behind the status bar with ink of the opposite polarity
-  // (bg.primary on an accent fill), so the icons flip while one shows.
-  const statusBarStyle = (theme === 'daylight') !== barFilled ? 'dark' : 'light';
+  // (bg.primary on an accent fill), so the icons flip while one shows. The SOS bar's ink is white in
+  // both themes, so the icons are light while it is the top bar.
+  const statusBarStyle = !(sosActive && !bannerActive) && (theme === 'daylight') !== barFilled ? 'dark' : 'light';
 
   return (
     <View style={styles.appShell}>
