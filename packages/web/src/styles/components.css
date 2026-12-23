@@ -101,9 +101,7 @@
 
 /* Scrollbar — single global definition (8px, matching base.css). This block
    loads after base.css and is authoritative: refined transparent track +
-   overlay thumb + aqua active. Narrower 6px bars are scoped per-context via
-   .scrollbar-thin below (e.g. stage-filter rows) rather than overriding the
-   global width here, which previously fought base.css's 8px. */
+   overlay thumb + aqua active. */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -128,12 +126,6 @@
   scrollbar-width: thin;
   scrollbar-color: var(--color-overlay-5) transparent;
 }
-/* Opt-in narrow scrollbar for dense horizontal contexts (e.g. filter rows). */
-.scrollbar-thin::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
 /* Input focus glow */
 input:focus,
 select:focus,
@@ -584,8 +576,8 @@ button[aria-label='Back to app'] {
    Distinct from coral meeting-point dots + aqua live-peer discs:
    • Stage  = a small filled dot tinted with the stage's brand color + an
      always-on label tag, so stages read at a glance.
-   • Amenity = a tinted disc carrying the category glyph (emoji from the shared
-     amenityGlyph map), colored per amenityType. */
+   • Amenity = a tinted disc carrying the category icon (shared amenityIconPath),
+     colored per amenityType. */
 .festie-stage-marker {
   position: relative;
   display: flex;
@@ -621,9 +613,6 @@ button[aria-label='Back to app'] {
   border: 1px solid var(--stage-color, var(--color-border-light));
   pointer-events: none;
 }
-.festie-amenity-marker.festie-amenity-hidden {
-  display: none;
-}
 .festie-amenity-marker {
   display: flex;
   align-items: center;
@@ -634,8 +623,7 @@ button[aria-label='Back to app'] {
   background: var(--amenity-color, var(--color-text-muted));
   border: 2px solid #fff;
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
-  font-size: var(--font-size-12);
-  line-height: 1;
+  color: var(--text-on-light-accent);
   cursor: pointer;
 }
 /* Daylight map (light ground): the amenity fills are tuned for the dark basemap and

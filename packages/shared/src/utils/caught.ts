@@ -14,6 +14,7 @@ export const CAUGHT_COPY = {
   loadErrorTitle: "Couldn't load your sets",
   staleBanner: "Can't refresh. Showing what we have.",
   chooseFestival: 'Choose a festival first.',
+  rateHint: 'Tap Saw it to rate a set',
 } as const;
 
 /** A day's label, else `Day N`. `??` would keep an empty label and print a blank heading. */

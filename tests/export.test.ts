@@ -347,6 +347,7 @@ describe('GET /export/:festivalId/:profileId — crew scoping (Finding #6)', () 
           listByUserAndFestival: mock.fn(async () => []),
           getMembersForCrews: mock.fn(async () => new Map()),
         },
+        moderation: { blockedIds: mock.fn(async () => []) },
       },
       ...overrides,
     };

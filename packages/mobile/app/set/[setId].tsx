@@ -49,6 +49,7 @@ import {
   buildSetUrl,
   setShareText,
   resolveFestivalTimeZone,
+  REMINDER_LEAD_MINUTES,
   reminderDeliveryProblem,
   reminderLeadForSet,
   MAP_COPY,
@@ -124,9 +125,6 @@ async function askNotificationPermission(artist: string): Promise<void> {
     // Best effort: the reminder is saved either way and the delivery line explains a missing permission.
   }
 }
-
-/** Reminder lead-time options (minutes) — must match the server's allowed set. */
-const REMINDER_OPTIONS = [5, 10, 15, 30, 60] as const;
 
 const WHO_COLLAPSED_ROWS = 8;
 
@@ -799,7 +797,7 @@ export default function SetDetailScreen() {
                   {canRemind ? (
                     <>
                       <View style={styles.reminderRow}>
-                        {REMINDER_OPTIONS.map((minutes) => {
+                        {REMINDER_LEAD_MINUTES.map((minutes) => {
                           const active = myReminder === minutes;
                           return (
                             <AppPressable

@@ -213,22 +213,6 @@
   }
 }
 
-/* R23 -- One-shot presence flip ring. Fires once when a peer's status dot
-   transitions to ONLINE. A scale+opacity ring expands from the dot and fades
-   out -- continuous animation is banned for battery reasons. Applied via the
-   `.status-dot-flipped` class which is added/removed by Avatar.tsx on the
-   isOnline ref change. The ::after pseudo-element is the ring layer. */
-@keyframes status-dot-pulse-once {
-  0% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(2.8);
-    opacity: 0;
-  }
-}
-
 /* R24 -- Continuous slow SOS attention ring. Justified only for ACTIVE SOS
    (emergency context). Ring radiates from the FAB/button at 1.5s. */
 @keyframes sos-fab-pulse {

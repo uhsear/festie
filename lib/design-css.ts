@@ -60,7 +60,7 @@ const FONT_DISPLAY = fontFamily.displayWeb.replace(/, sans-serif$/, ", 'Clash Di
 
 // Clash Display 700 carries headings and the wordmark. Space Grotesk is one variable file per
 // script subset covering 400 to 700; the unicode-range lists match
-// packages/web/public/fonts/space-grotesk/space-grotesk.css (tests/design-css.test.ts checks this),
+// packages/web/index.html (tests/design-css.test.ts checks this),
 // so Latin Extended and Vietnamese names do not mix in fallback glyphs. Served from /fonts/.
 const SPACE_GROTESK_SUBSETS = [
   ['vietnamese', 'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB'],

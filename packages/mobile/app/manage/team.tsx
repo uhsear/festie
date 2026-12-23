@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, Linking } from 'react-native';
+import { View, Text, ScrollView, Linking, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
@@ -22,7 +22,6 @@ import {
   canChangeTeamMember,
 } from '@festie/shared/constants/manageTeamCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-import AppPressable from '../../components/AppPressable';
 import Button from '../../components/Button';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -30,6 +29,7 @@ import TextField from '../../components/TextField';
 import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import { ModalSelect } from '../../components/admin/AdminFields';
 import { useReauthPrompt } from '../../components/admin/ReauthDialog';
+import { useNoticeScroll } from '../../components/admin/useNoticeScroll';
 import { useUnsavedGuard } from '../../components/admin/useUnsavedGuard';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
@@ -58,6 +58,7 @@ export default function ManageTeamScreen() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const scrollRef = useNoticeScroll<ScrollViewInstance>(note);
   const [roleFailedFor, setRoleFailedFor] = useState<string | null>(null);
 
   const { leaveDialog } = useUnsavedGuard(email.trim() !== '');
@@ -149,7 +150,7 @@ export default function ManageTeamScreen() {
   };
 
   return shell(
-    <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
       <Text style={styles.heading} accessibilityRole="header">
         {detail.displayName || detail.name}
       </Text>
@@ -159,13 +160,11 @@ export default function ManageTeamScreen() {
       {suspended ? (
         <View accessibilityRole="alert">
           <Text style={styles.warning}>{COPY.suspended}</Text>
-          <AppPressable style={styles.button} accessibilityRole="link" onPress={() => void Linking.openURL('mailto:support@festie.us').catch(() => undefined)}>
-            <Text style={styles.buttonText}>{COPY.contactFestie}</Text>
-          </AppPressable>
+          <Button label={COPY.contactFestie} variant="secondary" size="sm" style={styles.start} onPress={() => void Linking.openURL('mailto:support@festie.us').catch(() => undefined)} />
         </View>
       ) : null}
       {note ? (
-        <Text style={note.error ? styles.error : styles.body} accessibilityRole="alert">
+        <Text style={note.error ? styles.error : styles.body} accessibilityRole="alert" accessibilityLiveRegion="polite">
           {note.text}
         </Text>
       ) : null}
@@ -310,15 +309,5 @@ const useStyles = makeStyles((t) => ({
   body: { ...typeStyle('body'), color: t.colors.text.primary },
   warning: { ...typeStyle('body'), color: t.colors.text.primary },
   error: { ...typeStyle('body'), color: t.colors.text.danger },
-  button: {
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: t.spacing[4],
-    justifyContent: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-  },
-  buttonText: { ...typeStyle('body', 600), color: t.colors.text.primary },
   start: { alignSelf: 'flex-start' },
 }));

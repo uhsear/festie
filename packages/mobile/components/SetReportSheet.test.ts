@@ -78,6 +78,7 @@ describe('r6 small a11y fixes (source guards)', () => {
   });
   it('auth field no longer repeats the label as placeholder', () => {
     expect(read('components/AuthField.tsx')).not.toMatch(/placeholder=\{label\}/);
+    expect(read('components/TextField.tsx')).not.toMatch(/placeholder=\{label\}/);
   });
   it('privacy scrolls back to the contents card and renders summary bullets plain', () => {
     const src = read('app/privacy.tsx');

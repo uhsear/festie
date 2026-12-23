@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { takePage } from '../../pagination';
+import { notBlockedBy } from './moderation';
 import { aggregateCrewWrap } from './ratings-crew-wrap.js';
 import type { CrewHighRating, CrewMemberCount, CrewWrap, CrewWrapExpense, CrewWrapMember } from './ratings-crew-wrap.js';
 
@@ -128,13 +129,18 @@ export function createRatingsStore(pool: Pool) {
       return takePage(result.rows, limit, (r) => r.setId);
     },
 
-    async getCrewRatings(crewId: string, festivalId: string, { cursor, limit = 50 }: any = {}) {
+    async getCrewRatings(crewId: string, festivalId: string, { cursor, limit = 50, viewerId }: any = {}) {
       // No note: a rating note is private to its author, so crewmates never get it.
       const params: any[] = [crewId, festivalId, limit + 1];
       let cursorClause = '';
       if (cursor) {
         cursorClause = 'AND r.id > $4';
         params.push(cursor);
+      }
+      let blockClause = '';
+      if (viewerId) {
+        params.push(viewerId);
+        blockClause = `AND ${notBlockedBy('r.user_id', `$${params.length}`)}`;
       }
       const result = await pool.query(
         `
@@ -146,6 +152,7 @@ export function createRatingsStore(pool: Pool) {
         JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
         WHERE s.festival_id = $2
         ${cursorClause}
+        ${blockClause}
         ORDER BY r.id ASC
         LIMIT $3
       `,
@@ -173,14 +180,19 @@ export function createRatingsStore(pool: Pool) {
      * Only returns data about crew members the requester can already see — the
      * route gates on crews.getMember before calling this, and we never expose
      * anything beyond names + this festival's high ratings.
+     *
+     * With `viewerId`, members that viewer blocked are left out, except from
+     * memberCount and the expense figures: a block hides neither.
      */
     async getCrewWrap(
       crewId: string,
       festivalId: string,
       {
         expenses = [],
+        viewerId,
       }: {
         expenses?: CrewWrapExpense[];
+        viewerId?: string;
       } = {},
     ): Promise<CrewWrap> {
       const [memberRes, ratingRes, countRes] = await Promise.all([
@@ -191,6 +203,7 @@ export function createRatingsStore(pool: Pool) {
           SELECT
             cm.user_id AS "userId",
             COALESCE(NULLIF(u.display_name, ''), u.username) AS "name"
+            ${viewerId ? `, ${notBlockedBy('cm.user_id', '$2')} AS "visible"` : ''}
           FROM
             crew_members cm
             JOIN users u ON u.id = cm.user_id
@@ -200,7 +213,7 @@ export function createRatingsStore(pool: Pool) {
           ORDER BY
             "name" ASC
         `,
-          [crewId],
+          viewerId ? [crewId, viewerId] : [crewId],
         ),
         // Every crew member's ≥4★ rating for this festival, scoped via the
         // crew_members join so non-members can never appear.
@@ -221,14 +234,14 @@ export function createRatingsStore(pool: Pool) {
           WHERE
             s.festival_id = $2
             AND r.rating >= 4
+            ${viewerId ? `AND ${notBlockedBy('r.user_id', '$3')}` : ''}
         `,
-          [crewId, festivalId],
+          viewerId ? [crewId, festivalId, viewerId] : [crewId, festivalId],
         ),
         // Per-member counts behind the crew awards: picks, must-picks, 4+ ratings and crew posts,
         // all things the crew already sees. The crews join ties the crew to this festival, so a
         // mismatched pair gives no counts. Picks count distinct sets through the member's
         // profile for this festival. A packing claim counts only while it is held.
-        // Seam for the block filter: narrow CTE m to members the viewer has not blocked.
         pool.query(
           `
           WITH
@@ -237,6 +250,7 @@ export function createRatingsStore(pool: Pool) {
               FROM crew_members cm
                 JOIN crews c ON c.id = cm.crew_id AND c.id = $1 AND c.festival_id = $2
                 JOIN users u ON u.id = cm.user_id AND u.deleted_at IS NULL
+              ${viewerId ? `WHERE ${notBlockedBy('cm.user_id', '$3')}` : ''}
             ),
             pk AS (
               SELECT fp.user_id, fpp.set_id, fpp.priority
@@ -271,11 +285,12 @@ export function createRatingsStore(pool: Pool) {
             FROM crew_ride_offers ro JOIN m ON m.user_id = ro.created_by
             WHERE ro.crew_id = $1 GROUP BY ro.created_by
         `,
-          [crewId, festivalId],
+          viewerId ? [crewId, festivalId, viewerId] : [crewId, festivalId],
         ),
       ]);
 
-      return aggregateCrewWrap(
+      // The full roster goes in, so memberCount and the spender's display name stay right.
+      const wrap = aggregateCrewWrap(
         crewId,
         festivalId,
         memberRes.rows as CrewWrapMember[],
@@ -283,6 +298,13 @@ export function createRatingsStore(pool: Pool) {
         expenses,
         countRes.rows as CrewMemberCount[],
       );
+      if (!viewerId) return wrap;
+      const visible = new Set(memberRes.rows.filter((m) => m.visible).map((m) => m.userId));
+      return {
+        ...wrap,
+        members: wrap.members.filter((m) => visible.has(m.userId)).map(({ userId, name }) => ({ userId, name })),
+        perMember: wrap.perMember.filter((m) => visible.has(m.userId)),
+      };
     },
 
     async delete(userId: string, setId: string) {

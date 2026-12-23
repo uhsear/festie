@@ -11,7 +11,6 @@ import {
   startsInIsRelative,
   type DayOfSet,
   type NowNextSelection,
-  festivalTint,
   type StageWalk,
 } from '@festie/shared/utils';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
@@ -38,8 +37,6 @@ interface Props {
   getStageName: (stageId: string) => string | undefined;
   /** Resolved CSS colour for a stage; drawn as the card's leading rail, never as text. */
   getStageColor?: (stageId: string) => string;
-  /** Tints the Wrap thumbnail once the festival is over. Never rendered as text. */
-  festivalName?: string;
   onOpenSet: (set: FestivalSet) => void;
   onBrowse: () => void;
   onWrap?: () => void;
@@ -58,23 +55,21 @@ function StageRail({ color }: { color?: string }) {
   return <span aria-hidden="true" data-testid="fm-stage-rail" className="absolute inset-y-0 left-0 w-1.5" style={{ background: color }} />;
 }
 
-/** Small stand-in for the Wrap poster (9:16, festival tint). Decorative; the Wrap button carries the action. */
-function WrapThumb({ festivalName }: { festivalName?: string }) {
-  const tint = festivalTint(festivalName);
-  return (
-    <span
-      aria-hidden="true"
-      data-testid="fm-wrap-thumb"
-      className="shrink-0 w-[54px] h-24 rounded-md border border-border"
-      style={{ background: tint.bg, boxShadow: `inset 0 24px 24px -16px ${tint.active}` }}
-    />
-  );
-}
-
 const card =
   'fm-card-enter motion-reduce:animate-none relative block w-full text-left rounded-lg border bg-bg-card p-4 transition-[background-color,scale] duration-(--duration-med) ease-(--ease-out) hover:bg-bg-card-hover press-scale motion-reduce:transition-none';
 
-function Quiet({ icon, title, body, action, lead }: { icon: ReactNode; title: string; body?: string; action?: ReactNode; lead?: string }) {
+interface QuietProps {
+  icon: ReactNode;
+  title: string;
+  body?: string;
+  action?: ReactNode;
+  lead?: string;
+  /** Makes the title the section heading with this id, for a card with no heading above it. */
+  headingId?: string;
+}
+
+function Quiet({ icon, title, body, action, lead, headingId }: QuietProps) {
+  const Title = headingId ? 'h2' : 'p';
   return (
     <div className="rounded-lg border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-now-empty">
       {lead && (
@@ -85,7 +80,7 @@ function Quiet({ icon, title, body, action, lead }: { icon: ReactNode; title: st
       <div className="flex items-start gap-3">
         <span className="text-text-muted shrink-0 mt-0.5 [&_svg]:w-6 [&_svg]:h-6">{icon}</span>
         <div className="min-w-0">
-          <p className="type-title text-text-primary">{title}</p>
+          <Title id={headingId} className="type-title text-text-primary">{title}</Title>
           {body && <p className="type-label text-text-secondary mt-1">{body}</p>}
         </div>
       </div>
@@ -107,7 +102,6 @@ export default function NowHero({
   lineupMode,
   getStageName,
   getStageColor,
-  festivalName,
   onOpenSet,
   onBrowse,
   onWrap,
@@ -191,7 +185,8 @@ export default function NowHero({
   } else if (phase === 'after') {
     body = (
       <Quiet
-        icon={<WrapThumb festivalName={festivalName} />}
+        headingId="fm-now-title"
+        icon={<CONCEPT_ICON.wrap />}
         title="That's a wrap"
         body="The festival is over."
         action={
@@ -270,14 +265,16 @@ export default function NowHero({
 
   return (
     <section aria-labelledby="fm-now-title" className="flex flex-col gap-2">
-      <h2 id="fm-now-title" className="type-label font-semibold text-text-primary flex items-center gap-1">
-        {live ? (
-          <span className="fm-live-dot motion-reduce:after:animate-none" aria-hidden="true" />
-        ) : (
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-text-muted mr-1" aria-hidden="true" />
-        )}
-        {phase === 'before' ? COPY.nowNext.comingUp : lineupMode ? 'Now on the lineup' : 'Now'}
-      </h2>
+      {phase !== 'after' && (
+        <h2 id="fm-now-title" className="type-label font-semibold text-text-primary flex items-center gap-1">
+          {live ? (
+            <span className="fm-live-dot motion-reduce:after:animate-none" aria-hidden="true" />
+          ) : (
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-text-muted mr-1" aria-hidden="true" />
+          )}
+          {phase === 'before' ? COPY.nowNext.comingUp : lineupMode ? 'Now on the lineup' : 'Now'}
+        </h2>
+      )}
       {body}
     </section>
   );

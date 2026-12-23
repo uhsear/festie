@@ -8,10 +8,11 @@ import type { z } from 'zod';
 
 import type { RouteDeps } from '../lib/types';
 import type { crewIdParams, liveLocationFixSchema } from '../lib/schemas';
-import { LOCATION_UPDATE_LIMIT, shareWindowError } from '../lib/rate-limiting.js';
+import { LOCATION_UPDATE_LIMIT } from '../lib/rate-limiting.js';
 import {
   buildPeerUpdatePayload,
   dropLivePosition,
+  shareWindowError,
   writeLivePosition,
 } from '../lib/live-location-cache.js';
 import { noteBatteryLevel } from '../lib/battery-low.js';

@@ -79,6 +79,19 @@ describe('organizer home R8: delete draft', () => {
   it('names the control for a screen reader', () => {
     expect(ORGANIZER_COPY.deleteDraftA11y('Foo')).toBe('Delete draft Foo');
   });
+  it('scrolls to a failed delete and speaks it, because the card can be far below the note', () => {
+    expect(home).toContain('const scrollRef = useNoticeScroll<ScrollViewInstance>(deleteNote);');
+    expect(home).toMatch(/<ScrollView\s+ref=\{scrollRef\}/);
+    expect(home.match(/setDeleteNote\(\{ text: mapErrorToUserMessage\(error, COPY\.deleteFailed\), error: true \}\)/g)).toHaveLength(2);
+    expect(home).toContain('accessibilityRole="alert" accessibilityLiveRegion="polite"');
+  });
+});
+
+describe('organizer home: organization switcher', () => {
+  it('marks the selected organization with the FilterChip look and the tab state', () => {
+    expect(home).toMatch(/<FilterChip[^/]*active=\{org\.id === current\?\.id\}[^/]*accessibilityRole="tab"[^/]*accessibilityState=\{\{ selected: org\.id === current\?\.id \}\}/);
+    expect(home).not.toContain('buttonActive');
+  });
 });
 
 describe('organizer home: section links and search', () => {
