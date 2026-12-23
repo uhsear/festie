@@ -64,7 +64,7 @@ describe('shared load state and chips', () => {
   it('the grid shows the schedule freshness chip', () => {
     const grid = read('app/grid.tsx');
     expect(grid).toContain("import FreshnessChip from '../components/FreshnessChip';");
-    expect(grid).toContain('<FreshnessChip surface="schedule" hideWhenFresh />');
+    expect(grid).toContain('<FreshnessChip surface="schedule" />');
   });
 });
 
