@@ -8,7 +8,7 @@ import { viewAsTarget } from '../utils/scheduleFilters';
 
 export interface UseViewAsReturn {
   target: { profileId: string; name: string; picks: Record<string, Priority> } | null;
-  /** True when this profile can be viewed: in the active crew and not me. */
+  /** True when this profile can be viewed: in the active crew, not blocked and not me. */
   canView: (profileId: string) => boolean;
   start: (profileId: string) => void;
   clear: () => void;
