@@ -393,7 +393,6 @@ function PicksScreen() {
     (set: FestivalSet, priority: Priority | null) => {
       if (!currentFestival || readOnly) return;
       if (priority === null) {
-        haptics.select();
         clearPick(set.id, artistDisplayName(set, currentFestival.b2bSeparator));
       } else {
         savePick(currentFestival.id, set.id, priority).catch((e) => {
