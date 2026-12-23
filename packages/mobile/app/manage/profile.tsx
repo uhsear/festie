@@ -79,6 +79,7 @@ function ProfileForm({ organization, onSaved }: { organization: ManageOrganizati
       setDisplayName(displayName.trim());
       setContactEmail(contactEmail.trim());
       setWebsite(website.trim());
+      setTried(false);
       useUIStore.getState().showToast(COPY.saved, { kind: 'success' });
       await onSaved();
     } catch (err) {
