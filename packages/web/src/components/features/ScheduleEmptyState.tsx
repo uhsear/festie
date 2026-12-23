@@ -29,13 +29,11 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
   const sets = useFestivalStore((s) => s.sets);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const setSearchQuery = useFestivalStore((s) => s.setSearchQuery);
-  const setOnlyMine = useFestivalStore((s) => s.setOnlyMine);
-  const setActiveStages = useFestivalStore((s) => s.setActiveStages);
   const activeGenres = useFestivalStore((s) => s.activeGenres);
-  const setActiveGenres = useFestivalStore((s) => s.setActiveGenres);
   const clearScheduleFilters = useFestivalStore((s) => s.clearScheduleFilters);
+  const undoScheduleFilter = useFestivalStore((s) => s.undoScheduleFilter);
 
-  const { target, clear } = useViewAs();
+  const { target } = useViewAs();
 
   const reason = scheduleEmptyReason({
     query: searchQuery,
@@ -75,11 +73,10 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
     );
   }
   const copy = scheduleEmptyCopy(reason, dayLabel, target?.name);
-  const picksReason = reason === 'picks' || reason === 'viewAs';
   return (
     <EmptyState
       icon={
-        picksReason ? (
+        reason === 'picks' || reason === 'viewAs' ? (
           <Star className="w-12 h-12" aria-hidden="true" />
         ) : (
           <Filter className="w-12 h-12" aria-hidden="true" />
@@ -89,12 +86,7 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
       description={copy.message}
       cta={{
         label: copy.actionLabel ?? '',
-        onClick: () => {
-          if (reason === 'viewAs') clear();
-          else if (picksReason) setOnlyMine(false);
-          else if (reason === 'genres') setActiveGenres([]);
-          else setActiveStages([]);
-        },
+        onClick: () => undoScheduleFilter(reason),
       }}
     />
   );

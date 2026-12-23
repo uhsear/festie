@@ -12,7 +12,6 @@ export interface TBASectionProps {
   stages: Stage[];
   getMyPick: (setId: string) => Priority | null | undefined;
   getOtherPicks: (setId: string) => Array<{ profileId: string; priority: Priority; name?: string }>;
-  conflictIds: Set<string>;
   canPick: boolean;
   currentFestival: Festival | null;
   getStageColor: (stageId: string) => string;
@@ -29,7 +28,6 @@ export default function TBASection({
   stages,
   getMyPick,
   getOtherPicks,
-  conflictIds: _conflictIds,
   canPick,
   currentFestival,
   getStageColor,

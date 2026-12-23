@@ -25,7 +25,7 @@ const REMINDER_SEND_CONCURRENCY = 20;
 
 // Consecutive failed ticks before a transient pool-connect failure logs at error.
 const CONNECT_FAILURES_BEFORE_ERROR = 3;
-// A tick after a failed one reaches back this far, so a stale outage cannot replay old reminders.
+// A tick after a failed one or a restart reaches back at most this far, so a stale outage cannot replay old reminders.
 // A fixed time, not a tick count: shortening the tick interval must not shorten the outage a reminder survives.
 const MAX_CATCH_UP_MS = 180_000;
 
@@ -226,9 +226,10 @@ function createReminderScheduler({ pool, notificationService, log, config }: any
       if (!_seeded) await _seedDedupCache();
 
       const now = Date.now();
-      // After a failed tick, its fire window was never scanned: reach back to the last scanned instant.
-      // Dedup (_firedCache) keeps the overlap from re-sending.
-      const from = _lastOkNow == null ? now : Math.max(_lastOkNow, now - MAX_CATCH_UP_MS);
+      // After a failed tick or a restart, part of the fire window was never scanned: reach back to the last
+      // scanned instant, or the full catch-up when this process has none.
+      // Dedup (_firedCache, seeded from the inbox) keeps the overlap from re-sending.
+      const from = Math.max(_lastOkNow ?? 0, now - MAX_CATCH_UP_MS);
       _cleanDedupCache();
 
       for (const festival of festivals) {

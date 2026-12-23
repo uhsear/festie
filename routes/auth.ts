@@ -348,22 +348,20 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
       if (!found) return sendError(res, 401, 'User not found', ErrorCodes.AUTH_REQUIRED);
       const { user, roles } = found;
       const { serializePublicUser, stores: depStores } = deps;
-      const profiles = depStores.profiles.getByUserId
-        ? await depStores.profiles.getByUserId(req.user.userId)
-        : (await deps.getProfiles()).filter((p: any) => p.userId === req.user.userId);
-      const pendingEmail = await depStores.emailTokens.getPendingEmailChange(user.id, user.email ?? null);
       // Read only, for the account menu link to /manage. Claiming a pending membership happens in GET /manage/me.
       // With the platform off there is no /manage to link to, so skip the query and tell the client to hide the tab.
       const organizerPlatform = config.ORGANIZER_PLATFORM_ENABLED === true;
-      const organizations = organizerPlatform
-        ? (await depStores.organizations.listForUser(user.id)).map(
-            ({ id, name, role, status, verified }: any) => ({ id, name, role, status, verified }),
-          )
-        : [];
+      const [profiles, pendingEmail, organizations] = await Promise.all([
+        depStores.profiles.getByUserId
+          ? depStores.profiles.getByUserId(req.user.userId)
+          : deps.getProfiles().then((all: any[]) => all.filter((p) => p.userId === req.user.userId)),
+        depStores.emailTokens.getPendingEmailChange(user.id, user.email ?? null),
+        organizerPlatform ? depStores.organizations.listForUser(user.id) : [],
+      ]);
       return sendSuccess(res, {
         user: serializePublicUser(user),
         roles,
-        organizations,
+        organizations: organizations.map(({ id, name, role, status, verified }: any) => ({ id, name, role, status, verified })),
         organizerPlatform,
         festivals: profiles.map((p: any) => ({ festivalId: p.festivalId, profileId: p.id })),
         pendingEmail,

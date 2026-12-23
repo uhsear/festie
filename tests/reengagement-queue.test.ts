@@ -69,10 +69,18 @@ function makeFakes(opts: { addThrows?: boolean; modelJobIdNoop?: boolean } = {})
       if (opts.modelJobIdNoop && jobId != null && byJobId.has(jobId)) {
         return byJobId.get(jobId);
       }
-      const job = { id: jobId };
+      const job = {
+        id: jobId,
+        failed: false,
+        isFailed: async () => job.failed,
+        remove: async () => void byJobId.delete(jobId),
+      };
       added.push({ name, data, jobOpts });
       if (jobId != null) byJobId.set(jobId, job);
       return job;
+    }
+    async getJob(jobId: string) {
+      return byJobId.get(jobId);
     }
     async close() {
       closed.queue = true;
@@ -217,6 +225,17 @@ describe('createReengagementQueue', () => {
     fakes.byJobId.delete('wrap-fk-2026');
     await q!.sendWrapReady('fk-2026');
     assert.equal(fakes.added.length, 2);
+  });
+
+  it('a retry replaces a failed job that still holds the same id', async () => {
+    const fakes = makeFakes({ modelJobIdNoop: true });
+    const q = createReengagementQueue({ executor: makeExecutor() as any, log, ...fakes });
+    await q!.sendDaysOut('wl-2027');
+    fakes.byJobId.get('days-wl-2027').failed = true;
+
+    assert.deepEqual(await q!.sendDaysOut('wl-2027'), { queued: true, jobId: 'days-wl-2027' });
+    assert.equal(fakes.added.length, 2);
+    assert.equal(fakes.byJobId.get('days-wl-2027').failed, false);
   });
 
   it('defaultJobOptions: removeOnComplete frees the key immediately, removeOnFail is short', () => {

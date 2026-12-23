@@ -10,6 +10,7 @@ const authState: { user: unknown } = { user: null };
 const crewState: { crew: { id: string } | null; balance: number | null; readOnly: boolean } = { crew: null, balance: null, readOnly: false };
 const wrapUpBalance = vi.fn((_crewId: string | undefined, _after: boolean, _userId: string | undefined) => ({ balance: crewState.balance, balanceLoad: 'ready' }));
 const nowMs = Date.UTC(2026, 10, 7, 21, 0);
+const daySets = () => (festivalState.sets as FestivalSet[]).filter((s) => s.dayIndex === festivalState.selectedDay);
 
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel(festivalState),
@@ -27,16 +28,15 @@ vi.mock('@festie/shared/hooks', () => ({
   useCurrentFestivalCrew: () => crewState.crew,
   useFestivalReadOnly: () => crewState.readOnly,
   useWrapUpBalance: (...args: Parameters<typeof wrapUpBalance>) => wrapUpBalance(...args),
-  usePicks: () => ({ getMyPick: () => null, getOtherPicks: () => [] }),
+  usePicks: () => ({ getMyPick: (id: string) => (festivalState.picks as Record<string, string> | undefined)?.[id] ?? null, getOtherPicks: () => [] }),
   useFestival: () => ({
     getStageColor: () => '#ccc',
     getStageName: () => 'Main',
     getDays: () => (festivalState.days as unknown[]) ?? [],
+    getCurrentDaySets: () => daySets(),
     // The day's sets pass through, unless a test turns on `hideAll` to stand in for My picks, a stage or genre filter.
-    getFilteredSets: () =>
-      festivalState.hideAll
-        ? []
-        : (festivalState.sets as { dayIndex: number }[]).filter((s) => s.dayIndex === festivalState.selectedDay),
+    // `hideId` hides one set.
+    getFilteredSets: () => (festivalState.hideAll ? [] : daySets().filter((s) => s.id !== festivalState.hideId)),
   }),
 }));
 vi.mock('../hooks/useSetStatus', () => ({ useNow: () => nowMs }));
@@ -48,7 +48,9 @@ vi.mock('@festie/shared/hooks/useInterest', () => ({
 }));
 vi.mock('../components/ui/Avatar', () => ({ default: () => null }));
 vi.mock('../components/features/SetCard', () => ({
-  default: ({ set }: { set: { id: string } }) => <div data-testid="set-card" data-id={set.id} />,
+  default: ({ set, clashLabel }: { set: { id: string }; clashLabel?: string }) => (
+    <div data-testid="set-card" data-id={set.id}>{clashLabel}</div>
+  ),
 }));
 vi.mock('../components/features/PhaseHomeActions', () => ({
   default: ({ actions, trailing }: { actions: { key: string }[]; trailing?: React.ReactNode }) => (
@@ -145,6 +147,18 @@ describe('CardsView order and earlier row', () => {
     expect(ids()).toEqual(['early', 'mid', 'now', 'late']);
     await userEvent.click(toggle);
     expect(ids()).toEqual(['now', 'late']);
+  });
+
+  it('keeps the clash badge of a set when a filter hides the set it clashes with', () => {
+    Object.assign(festivalState, {
+      sets: [mkSet('a', '21:30', '22:30'), mkSet('b', '22:00', '23:00')],
+      picks: { a: 'must', b: 'must' },
+      hideId: 'b',
+    });
+    render(<CardsView />);
+    Object.assign(festivalState, { picks: undefined, hideId: undefined });
+    expect(ids()).toEqual(['a']);
+    expect(screen.getByText('Clashes with b (30 min)')).toBeInTheDocument();
   });
 
   it('names each group section by its heading', () => {

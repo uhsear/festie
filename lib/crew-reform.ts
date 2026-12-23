@@ -12,6 +12,8 @@
 //     these members already satisfy that, so adding them is a no-consent-gap op).
 //   • everyone else   → INVITED via the shared invite link + notified, never
 //     silently added (they'd need a festival profile first anyway).
+//   • left or was removed from the reformed crew → neither; the route drops them
+//     from the roster before it plans a re-run.
 //
 // This module is pure decision logic over already-fetched data so it can be
 // unit-tested with a mock pool / plain arrays. The route (routes/crews.ts) does

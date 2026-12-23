@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useFestivalStore } from '@festie/shared/stores';
-import { usePicks, useFestival } from '@festie/shared/hooks';
-import { FestivalSet, Stage } from '@festie/shared/types';
-import { setMinuteRange, splitDaySets, getConflictingSetIds } from '@festie/shared/utils';
+import { useFestival } from '@festie/shared/hooks';
+import { Stage } from '@festie/shared/types';
+import { splitDaySets, timelineBounds } from '@festie/shared/utils';
 
 const SLOT_MINUTES = 15;
 
@@ -17,7 +17,6 @@ export function useTimelineFilters() {
   const stages = useFestivalStore((state) => state.stages);
   const selectedDay = useFestivalStore((state) => state.selectedDay);
   const activeStages = useFestivalStore((state) => state.activeStages);
-  const { getMyPick } = usePicks();
   const { getFilteredSets } = useFestival();
 
   // Ensure all stages are active if none selected
@@ -37,32 +36,14 @@ export function useTimelineFilters() {
 
   // Timed sets on a stage with no column join the TBA list, so they are not drawn nowhere or counted in the time range.
   const { timedSets, timelessSets } = useMemo(
-    () => splitDaySets(allDaySets, stages, currentFestival?.b2bSeparator),
-    [allDaySets, stages, currentFestival?.b2bSeparator],
+    () => splitDaySets(allDaySets, stages),
+    [allDaySets, stages],
   );
-
-  // Conflict detection
-  const conflictIds = useMemo(() => getConflictingSetIds(allDaySets, getMyPick), [allDaySets, getMyPick]);
 
   // Calculate time bounds
   const timeBounds = useMemo((): TimeBounds | null => {
-    if (timedSets.length === 0) return null;
-
-    let minMin = Infinity;
-    let maxMin = 0;
-
-    timedSets.forEach((s: FestivalSet) => {
-      const range = setMinuteRange(s);
-      if (!range) return;
-      if (range.start < minMin) minMin = range.start;
-      if (range.end > maxMin) maxMin = range.end;
-    });
-
-    minMin = Math.floor(minMin / SLOT_MINUTES) * SLOT_MINUTES;
-    maxMin = Math.ceil(maxMin / SLOT_MINUTES) * SLOT_MINUTES;
-    const totalSlots = (maxMin - minMin) / SLOT_MINUTES;
-
-    return { minMin, maxMin, totalSlots };
+    const range = timelineBounds(timedSets, SLOT_MINUTES);
+    return range && { ...range, totalSlots: (range.maxMin - range.minMin) / SLOT_MINUTES };
   }, [timedSets]);
 
   return {
@@ -73,7 +54,6 @@ export function useTimelineFilters() {
     allDaySets,
     timedSets,
     timelessSets,
-    conflictIds,
     timeBounds,
   };
 }

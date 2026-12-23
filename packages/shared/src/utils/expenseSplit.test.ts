@@ -235,8 +235,11 @@ describe('expenseTrailLine', () => {
 
 describe('expenseShareLine', () => {
   const e = expense({ amount: '10.00', paid_by: 'a', split_with: ['a', 'b', 'c'] });
-  it('says the payer left instead of "Not in your split"', () => {
-    expect(expenseShareLine(e, 'b', ['b', 'c'])).toBe('Not counted: the payer left the crew');
+  it('says nothing once the payer or a split member left, as only the ledger knows if they had settled', () => {
+    expect(expenseShareLine(e, 'b', ['b', 'c'])).toBeNull();
+    expect(expenseShareLine(e, 'b', ['a', 'b'])).toBeNull();
+    const uneven = { ...e, split_amounts: { a: 500, b: 300, c: 200 } };
+    expect(expenseShareLine(uneven, 'b', ['a', 'b'])).toBeNull();
   });
   it('keeps the share and not-in-split lines', () => {
     expect(expenseShareLine(e, 'b', ['a', 'b', 'c'])).toBe('Your share $3.33');

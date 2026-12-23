@@ -36,9 +36,12 @@ export async function noteBatteryLevel(
       : MAX_SHARE_WINDOW_MS;
     const ok = await deps.redis.set(`loc:battlow:${fix.crewId}:${fix.userId}`, '1', 'PX', ttl, 'NX');
     if (ok !== 'OK') return false;
+    // Members this sharer blocked get none of their fixes, so they get no battery line either.
+    const blockedIds = await deps.stores.moderation.blockedIds(fix.userId);
     await logCrewActivity(
       { stores: deps.stores, emitter: deps.emitter, log: deps.log },
       { crewId: fix.crewId, userId: fix.userId, type: 'battery-low', detail: `${pct}%` },
+      blockedIds,
     );
     return true;
   } catch (err: any) {
