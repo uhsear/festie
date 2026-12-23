@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchLifetime } from '@festie/shared/services';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { LifetimeResponse } from '@festie/shared/types';
-import { festivalPhase, formatDateSpan } from '@festie/shared/utils';
+import { festivalPhase, formatDateSpan, historyFacts } from '@festie/shared/utils';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import EmptyState from '../ui/EmptyState';
@@ -130,13 +130,9 @@ export default function HistorySection() {
                     {span && <div className="text-xs text-text-muted flex-shrink-0">{span}</div>}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
-                    <span>{f.totalRated} rated</span>
-                    {f.avgRating != null && <span>avg rating {f.avgRating.toFixed(1)}</span>}
-                    <span>{f.stagesVisited} stages</span>
-                    <span>
-                      {f.daysAttended} {f.daysAttended === 1 ? 'day' : 'days'}
-                    </span>
-                    <span>{(f.totalHours ?? 0).toFixed(1)}h</span>
+                    {historyFacts(f).map((fact) => (
+                      <span key={fact}>{fact}</span>
+                    ))}
                   </div>
                 </Link>
               );

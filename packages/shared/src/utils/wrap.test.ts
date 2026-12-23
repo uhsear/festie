@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
-import { artistOf, buildWrapCards, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline } from './wrap';
+import { artistOf, buildWrapCards, historyFacts, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline } from './wrap';
 
 const festival: WrapFestival = {
   id: 'f1',
@@ -394,6 +394,27 @@ describe('added caught sets (caughtExtra)', () => {
 
   it('behaves as before when caughtExtra is undefined', () => {
     expect(buildWrapCards(wrap({ caughtExtra: undefined }))).toEqual([]);
+  });
+});
+
+describe('historyFacts', () => {
+  const row = {
+    festivalId: 'f1', festivalName: 'Test Fest', startDate: null, endDate: null,
+    totalRated: 3, avgRating: 4.5, stagesVisited: 2, daysAttended: 2, totalHours: 5,
+  };
+
+  it('lists the facts of one festival in order', () => {
+    expect(historyFacts(row)).toEqual(['3 rated', 'avg 4.5 of 5', '2 stages', '2 days', '5.0 hours']);
+  });
+
+  it('uses the singular for one, and leaves out an unknown average', () => {
+    expect(historyFacts({ ...row, totalRated: 1, avgRating: null, stagesVisited: 1, daysAttended: 1, totalHours: 1 })).toEqual([
+      '1 rated', '1 stage', '1 day', '1 hour',
+    ]);
+  });
+
+  it('counts unknown hours as zero', () => {
+    expect(historyFacts({ ...row, totalHours: null })).toContain('0.0 hours');
   });
 });
 
