@@ -715,6 +715,14 @@ describe('routes/crew-sos.ts — clear by raiserId', () => {
     assert.equal(redis.hashes.get('sos:raisers:crew-1')!.has('user-x'), false);
   });
 
+  test('a raiser who left the crew can still be cleared while Redis is down', async () => {
+    const ioObj = makeIo();
+    const { app } = await buildApp({ io: ioObj, stores: { crews: { getMembers: mock.fn(async () => MEMBERS) } } });
+    const res = await request(app).post('/crew-1/sos/clear').send({ raiserId: 'user-x' });
+    assert.equal(res.status, 200);
+    assert.equal((ioObj._emit.mock.calls as any[])[0].arguments[1].userId, 'user-x');
+  });
+
   test('two raisers clear independently; a repeat clear is 409', async () => {
     const redis = makeFakeRedis();
     await seed(redis, 'user-a');
@@ -778,11 +786,18 @@ describe('routes/crew-sos.ts — GET /:crewId/sos', () => {
     assert.deepEqual([entry.position.lat, entry.position.lng], [41.8843, -87.6324]);
   });
 
-  test('returns an empty list with no Redis', async () => {
-    const { app } = await buildApp();
-    const res = await request(app).get('/crew-1/sos');
-    assert.equal(res.status, 200);
-    assert.deepEqual(res.body.data.sos, []);
+  // An empty 200 made every app drop a live alert while Redis was down.
+  test('answers 503, never an empty list, when Redis is missing or failing', async () => {
+    const failing = makeFakeRedis();
+    failing.hgetall = async () => {
+      throw new Error('redis down');
+    };
+    for (const options of [{}, { redis: failing }]) {
+      const { app } = await buildApp(options);
+      const res = await request(app).get('/crew-1/sos');
+      assert.equal(res.status, 503);
+      assert.equal(res.body.error.code, 'SERVICE_UNAVAILABLE');
+    }
   });
 
   test('returns an empty list when SOS_ENABLED is false', async () => {
