@@ -360,6 +360,18 @@ describe('api offline interception', () => {
       expect(drainQueue).not.toHaveBeenCalled();
     });
 
+    it('does NOT flip online on a response the HTTP cache may have answered (phone in airplane mode)', async () => {
+      useUIStore.setState({ offlineMode: true });
+      fetchSpy.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: { get: (name: string) => (name.toLowerCase() === 'cache-control' ? 'public, max-age=300' : null) },
+        json: async () => ({ data: {}, error: null }),
+      } as unknown as Response);
+      await api.get('/auth/providers');
+      expect(useUIStore.getState().offlineMode).toBe(true);
+    });
+
     it('does NOT flip online on a /festivals 200 (service-worker StaleWhileRevalidate cache)', async () => {
       useUIStore.setState({ offlineMode: true });
       await api.get('/festivals/forbidden-kingdom-2026'); // can be served from SW cache offline
