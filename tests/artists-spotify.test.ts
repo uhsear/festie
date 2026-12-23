@@ -58,6 +58,10 @@ after(async () => {
   globalThis.fetch = realFetch;
   if (app) await app.close();
 });
+// The file creates more artists than one limiter window allows, so each test starts with an empty limiter.
+beforeEach(() => {
+  app?.server.planner.state.routeRateLimits.clear();
+});
 afterEach(() => {
   searchTable = {};
   artistTable = {};
@@ -487,11 +491,6 @@ describe('spotify stale refresh (30-day limit)', { skip, concurrency: 1 }, () =>
       pool.query(`UPDATE artists SET spotify_fetched_at = ${days === null ? 'NULL' : `now() - make_interval(days => ${days})`} WHERE id = $1`, [artistId]),
     );
   const asked = (n: number) => spotifyCalls.some((url) => url.includes(`/v1/artists/${id(n)}`));
-  // The route allows 6 calls per window and every test makes one or more, so each starts with an empty limiter.
-  beforeEach(() => {
-    app.server.planner.state.routeRateLimits.clear();
-  });
-
   test('refuses a caller without an admin session', async () => {
     await app.server.request.post('/api/v1/admin/artists/spotify-refresh-stale').send({}).expect(401);
   });
