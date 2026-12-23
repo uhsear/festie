@@ -14,6 +14,7 @@ import Button, { buttonClasses } from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
+import SectionTitle from './SectionTitle';
 
 /** Opt-in switch for the public schedule page (off by default), plus the reset for every share link. */
 export default function PublicScheduleSection() {
@@ -87,10 +88,7 @@ export default function PublicScheduleSection() {
     <Card variant="section" className="space-y-3">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
-            <Globe className="w-4 h-4" aria-hidden="true" />
-            {PRIVACY_COPY.publicPage.label}
-          </h3>
+          <SectionTitle icon={Globe}>{PRIVACY_COPY.publicPage.label}</SectionTitle>
           <p id="public-schedule-hint" className="text-xs text-text-muted">
             {ACCOUNT_COPY.publicScheduleHint}
           </p>

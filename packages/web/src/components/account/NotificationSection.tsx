@@ -28,6 +28,7 @@ import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
 import Select from '../ui/Select';
+import SectionTitle from './SectionTitle';
 
 function Toggle({
   label,
@@ -220,7 +221,7 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
           );
         })}
       </div>
-      <div className="flex gap-3 text-xs text-text-muted">
+      <div className="flex flex-wrap gap-3 text-xs text-text-muted">
         <label className="flex items-center gap-2">
           From
           <input
@@ -236,7 +237,7 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
               if (isValidQuietWindow(e.target.value, to)) save(e.target.value, to);
             }}
             onBlur={() => save(from, to)}
-            className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-text-primary"
+            className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-base text-text-primary"
           />
         </label>
         <label className="flex items-center gap-2">
@@ -254,7 +255,7 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
               if (isValidQuietWindow(from, e.target.value)) save(from, e.target.value);
             }}
             onBlur={() => save(from, to)}
-            className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-text-primary"
+            className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-base text-text-primary"
           />
         </label>
       </div>
@@ -337,14 +338,7 @@ function PushSubsection({ push }: { push: PushState }) {
 
   return (
     <div className="space-y-3 pb-3 mb-3 border-b border-border">
-      <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
-        {push.permission === 'granted' ? (
-          <Bell className="w-4 h-4" aria-hidden="true" />
-        ) : (
-          <BellOff className="w-4 h-4" aria-hidden="true" />
-        )}
-        Push notifications
-      </h3>
+      <SectionTitle icon={push.permission === 'granted' ? Bell : BellOff}>Push notifications</SectionTitle>
       {push.keyError ? (
         <>
           <p className="text-sm text-text-muted" role="alert">
@@ -442,10 +436,9 @@ function PrefsSubsection({ push }: { push: PushState }) {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2 mb-1">
-        <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-        Notification types
-      </h3>
+      <div className="mb-1">
+        <SectionTitle icon={SlidersHorizontal}>Notification types</SectionTitle>
+      </div>
       {!loaded && !error ? (
         <SkeletonRows count={4} />
       ) : !loaded && error ? (

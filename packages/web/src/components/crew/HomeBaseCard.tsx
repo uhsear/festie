@@ -78,7 +78,17 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
 
   if (editing) {
     return (
-      <div className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate({
+            location: loc.trim(),
+            time: time || (currentTime && !HHMM.test(currentTime) ? currentTime : null),
+            planB: planB.trim() || null,
+          });
+        }}
+        className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3"
+      >
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
             <HomeIcon className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
@@ -90,7 +100,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
           Location
           <input
             ref={locationRef}
-            className={`${inputBase} min-h-11 mt-1`}
+            className={`${inputBase} mt-1`}
             placeholder="Where should the crew meet?"
             value={loc}
             onChange={(e) => setLoc(e.target.value)}
@@ -102,7 +112,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
           Meet at (optional)
           <input
             type="time"
-            className={`${inputBase} min-h-11 mt-1`}
+            className={`${inputBase} mt-1`}
             value={time}
             onChange={(e) => setTime(e.target.value)}
           />
@@ -110,7 +120,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
         <label className="block text-xs text-text-muted">
           {COPY.homeBase.planBLabel}
           <input
-            className={`${inputBase} min-h-11 mt-1`}
+            className={`${inputBase} mt-1`}
             placeholder={COPY.homeBase.planBPlaceholder}
             aria-label={COPY.homeBase.planBLabel}
             value={planB}
@@ -119,22 +129,17 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
           />
         </label>
         <Button
+          type="submit"
           variant="primary"
           isLoading={save.isPending}
           disabled={!loc.trim()}
-          onClick={() =>
-            save.mutate({
-              location: loc.trim(),
-              time: time || (currentTime && !HHMM.test(currentTime) ? currentTime : null),
-              planB: planB.trim() || null,
-            })
-          }
           className="w-full min-h-11"
         >
           Save
         </Button>
         {hasHomeBase && (
           <Button
+            type="button"
             variant="ghost"
             isLoading={save.isPending}
             onClick={() => save.mutate({ location: null, time: null, planB: null })}
@@ -143,7 +148,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
             Remove Home Base
           </Button>
         )}
-      </div>
+      </form>
     );
   }
 

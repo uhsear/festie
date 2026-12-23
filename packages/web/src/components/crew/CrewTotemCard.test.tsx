@@ -91,4 +91,13 @@ describe('CrewTotemCard', () => {
     await user.click(screen.getByTestId('crew-totem-card'));
     expect(screen.queryByLabelText('Totem name')).not.toBeInTheDocument();
   });
+
+  it('saves when Enter is pressed in a field', async () => {
+    const user = userEvent.setup();
+    render(<CrewTotemCard crewId="c1" totemName={null} totemEmoji={null} isOwner />);
+    await user.click(screen.getByTestId('crew-totem-card'));
+    await user.type(screen.getByLabelText('Totem name'), 'Disco Ball{Enter}');
+    expect(updateCrewSpy).toHaveBeenCalledTimes(1);
+    expect(updateCrewSpy).toHaveBeenCalledWith('c1', { totemName: 'Disco Ball', totemEmoji: '' });
+  });
 });

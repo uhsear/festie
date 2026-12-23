@@ -3,7 +3,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import Button from './Button';
 import Dialog from './Dialog';
 import { cn } from '../../lib/utils';
-import { fieldBase } from './fieldStyles';
+import { inputBase } from '../../lib/styles';
 
 interface Props {
   open: boolean;
@@ -100,7 +100,7 @@ export default function PromptDialog({
             aria-label={fieldLabel ?? title}
             aria-describedby={describedBy}
             {...(error ? { 'aria-invalid': true } : {})}
-            className={cn(fieldBase, 'min-w-0')}
+            className={cn(inputBase,'min-w-0')}
           />
           {canPaste && (
             <Button variant="secondary" type="button" className="min-h-11 shrink-0" disabled={busy} onClick={paste}>

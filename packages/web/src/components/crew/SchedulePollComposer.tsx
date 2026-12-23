@@ -23,6 +23,7 @@ import Select from '../ui/Select';
 import Checkbox from '../ui/Checkbox';
 import IconButton from '../ui/IconButton';
 import PollEndPicker from './PollEndPicker';
+import { inlineFormCard } from '../../lib/styles';
 import { CalendarClock, X } from 'lucide-react';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 
@@ -116,7 +117,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
 
   if (!festivalIsCurrent || slots.length === 0) {
     return (
-      <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+      <div className={inlineFormCard}>
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
             <CalendarClock className="w-4 h-4" aria-hidden="true" /> Schedule poll
@@ -131,7 +132,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
   }
 
   return (
-    <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+    <form onSubmit={submit} className={inlineFormCard}>
       <div className="flex items-center justify-between">
         <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
           <CalendarClock className="w-4 h-4" aria-hidden="true" /> Schedule poll

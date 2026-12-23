@@ -11,6 +11,7 @@ import {
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../../lib/toastContext';
 import { useHaptics } from '../../hooks/useHaptics';
+import { inlineFormCard } from '../../lib/styles';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import EmptyState from '../ui/EmptyState';
@@ -154,7 +155,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
           <Plus className="w-4 h-4" aria-hidden="true" /> Add packing item
         </Button>
       ) : (
-        <form ref={formRef} onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+        <form ref={formRef} onSubmit={submit} className={inlineFormCard}>
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-text-primary">New item</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />

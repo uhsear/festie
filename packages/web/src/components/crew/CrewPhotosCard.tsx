@@ -72,52 +72,64 @@ export default function CrewPhotosCard({ crewId, currentUrl, readOnly = false, o
 
   if (editing) {
     return (
-      <div className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
-            <Images className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
-            Crew photos
-          </h3>
-          <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={cancel} />
-        </div>
-        <p className="text-xs text-text-secondary">
-          Paste a shared album link (Google Photos, Apple shared album, etc.) so the crew can view and add photos.
-        </p>
-        <label className="block text-xs text-text-muted">
-          Shared album link
-          <input
-            ref={urlRef}
-            className={`${inputBase} min-h-11 mt-1`}
-            type="url"
-            inputMode="url"
-            placeholder="https://photos.app.goo.gl/…"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            maxLength={2048}
-          />
-        </label>
-        {!isValid && <p className="text-xs text-[var(--color-text-danger)]">Link must start with https://</p>}
-        <div className="flex gap-2">
-          <Button
-            variant="primary"
-            isLoading={save.isPending}
-            disabled={!isValid}
-            onClick={() => save.mutate({ photoAlbumUrl: trimmed || null })}
-            className="flex-1 min-h-11"
-          >
-            Save
-          </Button>
-          {currentUrl && (
+      <>
+        {/* noValidate: the https message below is the only rule, not the browser's url bubble. */}
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate({ photoAlbumUrl: trimmed || null });
+          }}
+          className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
+              <Images className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
+              Crew photos
+            </h3>
+            <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={cancel} />
+          </div>
+          <p className="text-xs text-text-secondary">
+            Paste a shared album link (Google Photos, Apple shared album, etc.) so the crew can view and add photos.
+          </p>
+          <label className="block text-xs text-text-muted">
+            Shared album link
+            <input
+              ref={urlRef}
+              className={`${inputBase} mt-1`}
+              type="url"
+              inputMode="url"
+              placeholder="https://photos.app.goo.gl/…"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              maxLength={2048}
+            />
+          </label>
+          {!isValid && <p className="text-xs text-[var(--color-text-danger)]">Link must start with https://</p>}
+          <div className="flex gap-2">
             <Button
-              variant="ghost"
+              type="submit"
+              variant="primary"
               isLoading={save.isPending}
-              onClick={() => setConfirmOpen(true)}
-              className="min-h-11"
+              disabled={!isValid}
+              className="flex-1 min-h-11"
             >
-              Remove
+              Save
             </Button>
-          )}
-        </div>
+            {currentUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                isLoading={save.isPending}
+                onClick={() => setConfirmOpen(true)}
+                className="min-h-11"
+              >
+                Remove
+              </Button>
+            )}
+          </div>
+        </form>
+        {/* Outside the form: submit events bubble through portals. */}
         <ConfirmDialog
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
@@ -128,7 +140,7 @@ export default function CrewPhotosCard({ crewId, currentUrl, readOnly = false, o
           busy={save.isPending}
           onConfirm={() => save.mutate({ photoAlbumUrl: null })}
         />
-      </div>
+      </>
     );
   }
 

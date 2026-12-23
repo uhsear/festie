@@ -31,6 +31,7 @@ import Input from '../ui/Input';
 import Checkbox from '../ui/Checkbox';
 import IconButton from '../ui/IconButton';
 import Select from '../ui/Select';
+import { inlineFormCard } from '../../lib/styles';
 
 interface FormMember {
   userId: string;
@@ -131,7 +132,7 @@ export default function ExpenseForm({
       : null;
 
   return (
-    <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+    <form onSubmit={submit} className={inlineFormCard}>
       <div className="flex items-center justify-between">
         <h3 className="text-base font-semibold text-text-primary">{editing ? 'Edit expense' : 'New expense'}</h3>
         <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onCancel} />

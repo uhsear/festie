@@ -66,13 +66,6 @@ export default function Input({
           aria-describedby={describedBy}
           className={cn(
             inputBase,
-            // Mobile glass input: rounded-lg (radii.default), translucent glass
-            // surface, soft border, aqua focus ring, 16px body text (avoids the
-            // iOS focus-zoom). Override the shared inputBase defaults.
-            'rounded-lg bg-bg-card border-border-input text-base',
-            // Standardize on the outline focus affordance used by Button/IconButton/AuthTabs;
-            // inputBase's own ring is inherited too, so cancel its width here.
-            'focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
             isSearch && 'pl-10',
             // Keep typed text clear of the 44px reveal button.
             isPassword && 'pr-12',

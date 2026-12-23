@@ -3,7 +3,7 @@ import Checkbox from '../ui/Checkbox';
 import Select from '../ui/Select';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
-import { fieldBase } from '../ui/fieldStyles';
+import { inputBase } from '../../lib/styles';
 import { cn } from '../../lib/utils';
 import { X } from 'lucide-react';
 import { memo, useRef, useState } from 'react';
@@ -192,7 +192,7 @@ function SetEditor({
                       changeDrafts(drafts.map((d, j) => (j === i ? e.target.value : d)));
                     }}
                     onBlur={() => void matchSlot(i)}
-                    className={cn(fieldBase, 'flex-1 min-w-0 px-2 py-1.5')}
+                    className={cn(inputBase,'flex-1 min-w-0 px-2 py-1.5')}
                   />
                   {i > 0 && (
                     <IconButton
@@ -262,7 +262,7 @@ function SetEditor({
           aria-invalid={invalid('startTime')}
           value={s.startTime && s.startTime !== 'TBA' ? s.startTime : ''}
           onChange={(e) => onField('startTime', e.target.value || 'TBA', s.id)}
-          className={cn(fieldBase, 'w-full min-w-0 px-1.5 py-1.5')}
+          className={cn(inputBase,'w-full min-w-0 px-1.5 py-1.5')}
         />
       </label>
       <label className={`${FIELD_LABEL} col-span-1`}>
@@ -273,7 +273,7 @@ function SetEditor({
           aria-invalid={invalid('endTime')}
           value={s.endTime && s.endTime !== 'TBA' ? s.endTime : ''}
           onChange={(e) => onField('endTime', e.target.value || null, s.id)}
-          className={cn(fieldBase, 'w-full min-w-0 px-1.5 py-1.5')}
+          className={cn(inputBase,'w-full min-w-0 px-1.5 py-1.5')}
         />
       </label>
       <Button

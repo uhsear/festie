@@ -9,6 +9,7 @@ import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { Card } from '../ui/Card';
+import SectionTitle from './SectionTitle';
 
 export default function DevicesSection() {
   const { toast } = useToast();
@@ -47,10 +48,7 @@ export default function DevicesSection() {
 
   return (
     <Card variant="section" className="space-y-3">
-      <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
-        <MonitorSmartphone className="w-4 h-4" aria-hidden="true" />
-        {ACCOUNT_COPY.devicesTitle}
-      </h3>
+      <SectionTitle icon={MonitorSmartphone}>{ACCOUNT_COPY.devicesTitle}</SectionTitle>
 
       {loading && devices.length === 0 ? (
         <SkeletonGroup className="space-y-2">
