@@ -86,8 +86,12 @@ export default function TextField({
   onBlur,
   accessibilityLabel,
   accessibilityHint,
+  keyboardType,
+  returnKeyType,
   ...rest
 }: Props) {
+  // The iOS number pads have no return key; React Native draws a bar above them only when one is named.
+  const numberPad = keyboardType === 'number-pad' || keyboardType === 'decimal-pad';
   const styles = useStyles();
   const t = useTokens();
   const [focused, setFocused] = useState(false);
@@ -104,6 +108,8 @@ export default function TextField({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint ?? error}
       {...rest}
+      keyboardType={keyboardType}
+      returnKeyType={returnKeyType ?? (numberPad ? 'done' : undefined)}
       multiline={multiline}
       style={inRow ? [styles.rowInput, !!leading && styles.rowInputLeading] : [styles.input, multiline && styles.multiline, ...stateStyle, style]}
       secureTextEntry={reveal ? !showPw : secure}
