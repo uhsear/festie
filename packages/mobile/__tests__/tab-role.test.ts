@@ -12,7 +12,6 @@ const SITES = [
   'components/CrewTabBar.tsx',
   'components/SegmentedControl.tsx',
   'components/TimelineView.tsx',
-  'app/wrap.tsx',
   'app/plan-share.tsx',
   'app/admin/audit.tsx',
   'app/manage/index.tsx',

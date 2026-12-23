@@ -16,7 +16,7 @@ interface OfflineSummary {
   totalCount: number;
   /** Labels of the steps not saved yet. */
   pending: string[];
-  /** Past festival and nothing saved. */
+  /** Festival over or archived, so there is nothing left to offer. A running download stays visible. */
   hidden: boolean;
 }
 
@@ -41,7 +41,8 @@ export function buildOfflineSteps(
   return steps;
 }
 
-export function summarizeOffline(steps: OfflineStep[], phase: FestivalPhase | null): OfflineSummary {
+/** `archived`: a festival can be archived before its last day. */
+export function summarizeOffline(steps: OfflineStep[], phase: FestivalPhase | null, archived = false): OfflineSummary {
   const statuses = steps.map((s) => s.section.status);
   const ready = steps.filter((s) => s.section.status === 'ready');
   const hasDownloaded = ready.length > 0;
@@ -60,7 +61,7 @@ export function summarizeOffline(steps: OfflineStep[], phase: FestivalPhase | nu
     savedCount: ready.length,
     totalCount: steps.length,
     pending: steps.filter((s) => s.section.status !== 'ready').map((s) => s.label),
-    hidden: phase === 'post' && !hasDownloaded && overall !== 'syncing',
+    hidden: (phase === 'post' || archived) && overall !== 'syncing',
   };
 }
 
@@ -81,7 +82,7 @@ export function offlineStatusLabel(summary: OfflineSummary, nowMs?: number, hasM
     case 'syncing': return DOWNLOADING_LABEL;
     case 'ready': {
       const ago = summary.lastSyncedAt == null ? 'just now' : agoFrom(summary.lastSyncedAt, nowMs);
-      return `Available offline · synced ${ago}`;
+      return `Available offline · saved ${ago}`;
     }
     case 'partial':
       return summary.hasError
@@ -89,6 +90,15 @@ export function offlineStatusLabel(summary: OfflineSummary, nowMs?: number, hasM
         : `${offer} · ${summary.savedCount} of ${summary.totalCount} saved`;
     default: return offer;
   }
+}
+
+/** The download cards' header. Their button makes the offer, so this says only what is saved. */
+export function offlineCardTitle(summary: OfflineSummary): string {
+  if (summary.overall === 'none') return 'Not saved for offline';
+  if (summary.overall === 'partial' && !summary.hasError) {
+    return `Offline · ${summary.savedCount} of ${summary.totalCount} saved`;
+  }
+  return offlineStatusLabel(summary);
 }
 
 /** Downloading needs signal, so offline the action says so instead of failing every step. */

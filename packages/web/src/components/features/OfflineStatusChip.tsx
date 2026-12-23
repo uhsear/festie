@@ -33,7 +33,7 @@ function Chip({
   const days = useFestivalStore((s) => s.days);
   const offlineMode = useUIStore((s) => s.offlineMode);
 
-  // 30s tick so "synced N ago" keeps advancing from the device clock.
+  // 30s tick so "saved N ago" keeps advancing from the device clock.
   const [, setTick] = useState(0);
   useVisibleInterval(() => setTick((n) => n + 1), 30_000);
 
@@ -44,7 +44,7 @@ function Chip({
   if (summary.overall === 'ready') {
     return (
       <div className={cn('flex items-center text-xs tabular-nums', className)}>
-        {/* Not a live region: "synced N ago" ticks every minute and would be re-announced. */}
+        {/* Not a live region: "saved N ago" ticks every minute and would be re-announced. */}
         <span className={cn(PILL, 'min-h-8')}>
           <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
           {label}

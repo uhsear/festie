@@ -6,7 +6,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTim
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import type { SectionReadiness } from '@festie/shared/stores';
-import { timeAgo, offlineStatusLabel, offlineActionLabel } from '@festie/shared/utils';
+import { timeAgo, offlineCardTitle, offlineActionLabel } from '@festie/shared/utils';
 import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
@@ -62,7 +62,7 @@ function StepRow({
   tick: number;
   onRetry?: () => void;
 }) {
-  // tick forces re-render so "synced N ago" advances from the device clock.
+  // tick forces re-render so "saved N ago" advances from the device clock.
   void tick;
 
   const t = useTokens();
@@ -73,23 +73,21 @@ function StepRow({
   const isDone = section.status === 'ready';
   const isError = section.status === 'error';
 
-  const timeLabel =
-    isDone && section.syncedAt != null
-      ? `synced ${timeAgo(section.syncedAt)}`
-      : isDone
-        ? 'ready'
-        : isError && section.syncedAt != null
-          ? `failed · ${timeAgo(section.syncedAt)}`
-          : isError
-            ? 'failed'
-            : null;
+  const state = isActive ? 'downloading' : isDone ? 'saved' : isError ? 'failed' : 'not saved';
+  const timeLabel = isPending
+    ? 'Not saved'
+    : isDone && section.syncedAt != null
+      ? `saved ${timeAgo(section.syncedAt)}`
+      : isError && section.syncedAt != null
+        ? `failed · ${timeAgo(section.syncedAt)}`
+        : state;
 
   return (
     <View
       style={styles.row}
       accessible={!(isError && onRetry)}
       accessibilityRole="none"
-      accessibilityLabel={`${label}: ${isActive ? 'downloading' : isDone ? 'ready' : isError ? 'error' : 'not downloaded'}`}
+      accessibilityLabel={`${label}: ${state}`}
     >
       {/* Step indicator */}
       <View style={styles.indicator}>
@@ -127,11 +125,14 @@ function StepRow({
         >
           <Text style={styles.retryText}>{RETRY_LABEL}</Text>
         </AppPressable>
-      ) : timeLabel ? (
-        <Text style={[styles.timeLabel, isError && styles.timeLabelError]} numberOfLines={1}>
+      ) : (
+        <Text
+          style={[styles.timeLabel, (isPending || isActive) && styles.timeLabelIdle, isError && styles.timeLabelError]}
+          numberOfLines={1}
+        >
           {timeLabel}
         </Text>
-      ) : null}
+      )}
     </View>
   );
 }
@@ -143,7 +144,8 @@ function StepRow({
  * the action button on its own row below it; the chevron reveals the description and the per-step list
  * (schedule / picks / crew / weather / art, plus "Offline map" for festivals
  * with an archive). State comes from `useOfflineDownload`, which also drives
- * the status chips. Hidden for a past festival when nothing was saved.
+ * the status chips. Once the festival is over or archived, only the control that
+ * deletes a saved map remains.
  */
 export default function OfflineReadinessCard({ festivalId }: Props) {
   const t = useTokens();
@@ -163,14 +165,20 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
   const offlineMode = useUIStore((s) => s.offlineMode);
   const [expanded, setExpanded] = useState(false);
 
-  // 30s tick so "synced N ago" keeps advancing from the device clock.
+  // 30s tick so "saved N ago" keeps advancing from the device clock.
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setTick((n) => n + 1), 30_000);
     return () => clearInterval(id);
   }, []);
 
-  if (summary.hidden) return null;
+  // The only control in the app that deletes a saved map, so it outlives the offer.
+  const deleteMapButton =
+    hasMap && mapReady ? (
+      <Button label="Delete downloaded map" variant="ghost" size="sm" icon="trash-outline" onPress={removeMap} />
+    ) : null;
+
+  if (summary.hidden) return deleteMapButton;
 
   // The size is visible in the header, before the details open, so people can decide before they download.
   const sizeNote = hasMap && !mapReady && mapBytes != null ? ` (map ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB)` : '';
@@ -191,7 +199,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
       <View style={styles.header}>
         <View style={styles.statusIcon}>{icon}</View>
         <Text style={styles.statusText} numberOfLines={2}>
-          {offlineStatusLabel(summary) + sizeNote + '\u00A0'}
+          {offlineCardTitle(summary) + sizeNote + '\u00A0'}
         </Text>
         <AppPressable
           onPress={() => setExpanded((v) => !v)}
@@ -224,11 +232,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
       {expanded ? (
         <>
           <Text style={styles.subtitle}>
-            {hasMap
-              ? `Saves the schedule, your picks, crew plan, weather, artist art and the festival map so they work with no signal.${
-                  mapBytes != null ? ` The map is ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB.` : ''
-                }`
-              : 'Saves the schedule, your picks, crew plan, weather and artist art so they work with no signal. The map needs signal at this festival.'}
+            {`Everything below works with no signal once it is saved.${hasMap ? '' : ' The map needs signal at this festival.'}`}
           </Text>
           <View style={styles.stepList} accessibilityRole="list">
             {steps.map(({ key, label, section, detail }, i) => (
@@ -244,16 +248,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
             ))}
           </View>
           {siteplanNeedsConnection ? <Text style={styles.siteplanNote}>{OFFLINE_MAP_COPY.siteplanNeedsConnection}</Text> : null}
-          {hasMap && mapReady ? (
-            <AppPressable
-              onPress={removeMap}
-              accessibilityRole="button"
-              accessibilityLabel="Delete downloaded map"
-              style={styles.deleteMap}
-            >
-              <Text style={styles.deleteMapText}>Delete downloaded map</Text>
-            </AppPressable>
-          ) : null}
+          {deleteMapButton}
         </>
       ) : null}
     </View>
@@ -317,14 +312,6 @@ const useCardStyles = makeStyles((t) => ({
     paddingBottom: t.spacing[2],
     color: t.colors.text.muted,
   },
-  deleteMap: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  deleteMapText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
   stepBorder: {
     borderBottomWidth: 1,
     borderBottomColor: t.colors.border.default,
@@ -372,6 +359,9 @@ const useRowStyles = makeStyles((t) => ({
     ...typeStyle('caption', undefined, { tabular: true }),
     color: t.colors.accent.aqua,
     flexShrink: 0,
+  },
+  timeLabelIdle: {
+    color: t.colors.text.muted,
   },
   timeLabelError: {
     color: t.colors.text.danger,

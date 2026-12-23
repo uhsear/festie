@@ -4,7 +4,7 @@ import type { SectionReadiness } from '@festie/shared/stores/offlineReadinessSto
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
-import { buildOfflineSteps, summarizeOffline, festivalPhase, hasOfflineBasemap, extractSiteplan } from '@festie/shared/utils';
+import { buildOfflineSteps, summarizeOffline, festivalPhase, hasOfflineBasemap, extractSiteplan, isFestivalArchived } from '@festie/shared/utils';
 import {
   basemapCacheInfo,
   basemapDisplaySize,
@@ -104,7 +104,7 @@ export function useOfflineDownload(festivalId: string) {
     hasCrew: !!activeCrewId,
     map: mapUrl ? mapSection : null,
   });
-  const summary = summarizeOffline(steps, festivalPhase(currentFestival, days));
+  const summary = summarizeOffline(steps, festivalPhase(currentFestival, days), isFestivalArchived(currentFestival));
   const isDownloading = downloadingFestivalId === festivalId || mapSection.status === 'syncing';
 
   return {

@@ -280,7 +280,7 @@ describe('RatePage', () => {
   it('shows the empty state when nothing needs rating', async () => {
     mocks.toRate = [];
     renderPage();
-    expect(await screen.findByText('No ended picks at Moonlit Orchard Fest yet')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing to rate at Moonlit Orchard Fest yet')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Rate your night' })).toBeInTheDocument();
     expect(screen.getByText('Moonlit Orchard Fest')).toBeInTheDocument();
   });
