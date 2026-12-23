@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, AppState, findNodeHandle, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, AppState, findNodeHandle, useWindowDimensions, type HostInstance } from 'react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -337,6 +337,7 @@ export default function OfflineMap({
   // react-native-webview 14 types the class as WebView<P = undefined>, which
   // collapses its props to `never`; pass `object` here and on the JSX tag.
   const webRef = useRef<WebView<object>>(null);
+  const screenRef = useRef<HostInstance>(null);
   // A "find me" tap waiting for the first GPS fix from the shared watch.
   const [pendingRecenter, setPendingRecenter] = useState(false);
   // Metres from the festival when Find me lands on a fix far outside the grounds.
@@ -824,9 +825,10 @@ export default function OfflineMap({
   }, [festivalId]);
 
   // The card and bar sit outside the map's accessibility tree, so closing one would leave screen-reader
-  // focus on nothing. Hand it back to the map (the WebView), as web does.
+  // focus on nothing. Hand it back to the map's own view, as web does. findNodeHandle throws on the WebView's ref,
+  // which is a plain object of methods.
   const returnFocusToMap = useCallback(() => {
-    const node = webRef.current ? findNodeHandle(webRef.current) : null;
+    const node = findNodeHandle(screenRef.current);
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   }, []);
   const closePlace = useCallback(() => {
@@ -1865,7 +1867,7 @@ export default function OfflineMap({
     Linking.openURL('tel:911').catch((err: unknown) => console.warn('OfflineMap call 911', err));
   };
   return (
-    <View style={styles.screen}>
+    <View ref={screenRef} collapsable={false} style={styles.screen}>
       {/* One amenity type at a time; Medical, Water and Restrooms also show the way to the nearest. It is in the
           loading phase too, so the WebView does not resize when the map comes up. The editor draws every pin. */}
       {!inEditor && chipTypes.length > 0 ? (
