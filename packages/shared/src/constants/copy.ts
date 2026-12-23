@@ -129,8 +129,8 @@ export const COPY = {
     searchShow: 'Search the lineup', searchHide: 'Hide search',
     filtersShow: 'Show filters', filtersHide: 'Hide filters',
     searchPlaceholder: 'Search artists or stages',
-    myPicks: 'My picks', pickFirst: 'Pick a set first',
-    allStages: 'All stages', daysGoing: "Days I'm going",
+    myPicks: 'My picks',
+    allStages: 'All stages', daysGoing: "Only show the days I'm going",
     groupBy: 'Group by', groupBySets: 'Group sets by',
     clearAll: 'Clear all', clearAllFilters: 'Clear all filters',
     liveNow: 'live now', thisDay: 'this day',
@@ -167,7 +167,8 @@ export const COPY = {
     overlapHeading: 'Playing at the same time',
     overlapSeeAll: (total: number) => `See all ${total}`,
     overlapSeeAllA11y: (total: number) => `See all ${total} sets playing at the same time`,
-    openA11y: (artist: string, stage: string, time: string) => `${artist}, ${stage}, ${time}. Open this set.`,
+    openA11y: (artist: string, stage: string, time: string, lead?: string) =>
+      `${lead ? `${lead}: ` : ''}${artist}, ${stage}, ${time}. Open this set.`,
   },
   festivalLoad: {
     errorTitle: "Couldn't load festivals", errorBody: 'Check your connection, then try again.',
@@ -335,8 +336,8 @@ export const DISCOVER_COPY = {
   /** The festival picker badge: how far the schedule has come. A festival with no acts has none. */
   scheduleProgress: {
     times: 'Set times',
-    days: 'Days only',
-    lineup: 'Lineup only',
+    days: 'Set times not out yet',
+    lineup: 'Days and set times not out yet',
   },
 } as const;
 
