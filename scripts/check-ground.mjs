@@ -31,7 +31,6 @@ expect(`web/index.html daylight boot shell ground is not ${daylight}`, new RegEx
 const init = read('packages/web/public/theme-init.js');
 expect(`web/public/theme-init.js does not use ${stage} and ${daylight}`, init.includes(`'${stage}'`) && init.includes(`'${daylight}'`));
 
-
 const app = JSON.parse(read('packages/mobile/app.json')).expo;
 const splash = app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen')?.[1]?.backgroundColor;
 expect(`mobile app.json splash backgroundColor is ${splash}, not ${stage}`, splash === stage);
