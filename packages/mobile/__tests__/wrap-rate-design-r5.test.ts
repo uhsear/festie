@@ -7,11 +7,12 @@ describe('wrap and rate design sweep round 5 source guards', () => {
   const crewPoster = read('components/CrewWrapPoster.tsx');
   const cardPoster = read('components/wrap/WrapCardPoster.tsx');
 
-  it('rate remembers seen and missed per set, scrolls to the top and announces both steps', () => {
+  it('rate remembers seen and missed per set, scrolls to the top and rates without a Saw it step', () => {
     expect(rate).toContain('Record<string, boolean>');
     expect(rate).not.toContain('seenId');
     expect(rate).toContain('scrollTo({ y: 0, animated: false })');
-    expect(rate).toContain("announceForAccessibility('Rate it')");
+    expect(rate).not.toContain('label="Saw it"');
+    expect(rate).toMatch(/<RatingButtons\s[^>]*initial=/);
     expect(rate).toContain("announceForAccessibility('Saved, next set')");
     expect(rate).toContain('text: `${index + 1} of ${data.sets.length}`');
   });
