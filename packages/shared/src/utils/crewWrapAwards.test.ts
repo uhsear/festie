@@ -4,9 +4,13 @@ import { crewAwardRows } from './crewWrapAwards';
 
 describe('crewAwardLabel', () => {
   it('words each kind with singular and plural counts', () => {
-    expect(crewAwardLabel('most_picks', 31)).toBe('Planned the most sets, 31 sets');
-    expect(crewAwardLabel('rides', 1)).toBe('Offered rides, 1 ride');
-    expect(crewAwardLabel('packing', 3)).toBe('Packed for the crew, 3 items');
+    const kinds = ['most_must_sees', 'most_picks', 'most_loved', 'meeting_points', 'polls', 'packing', 'rides'];
+    expect(kinds.map((k) => crewAwardLabel(k, 1))).toEqual([
+      '1 must-see', '1 set planned', '1 set loved', '1 meeting point set', '1 poll started', '1 item packed', '1 ride offered',
+    ]);
+    expect(kinds.map((k) => crewAwardLabel(k, 3))).toEqual([
+      '3 must-sees', '3 sets planned', '3 sets loved', '3 meeting points set', '3 polls started', '3 items packed', '3 rides offered',
+    ]);
   });
 
   it('gives null for an unknown kind, including names on Object.prototype', () => {
@@ -24,8 +28,8 @@ describe('crewAwardRows', () => {
 
   it('puts the viewer first as "You" and drops kinds it cannot word', () => {
     expect(crewAwardRows(awards, 'me')).toEqual([
-      { userId: 'me', name: 'You', label: 'Ran the polls, 2 polls' },
-      { userId: 'a', name: 'Amy', label: 'Planned the most sets, 6 sets' },
+      { userId: 'me', name: 'You', label: '2 polls started' },
+      { userId: 'a', name: 'Amy', label: '6 sets planned' },
     ]);
   });
 
