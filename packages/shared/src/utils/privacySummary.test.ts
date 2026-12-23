@@ -115,13 +115,13 @@ describe('buildPrivacySummary', () => {
   const shorts = (r: ReturnType<typeof buildPrivacySummary>) =>
     Object.fromEntries(r.rows.map((x) => [x.key, x.short]));
 
-  it('gives a short word to real off and none rows only', () => {
+  it('gives a short word only to rows that lose no fact by it', () => {
     expect(shorts(buildPrivacySummary(input({ discordSharing: false })))).toEqual({
-      publicPage: 'Off',
+      publicPage: undefined,
       picksLinks: undefined,
       paymentHandles: 'None',
       liveLocation: 'Off on this device',
-      statusLocation: 'None',
+      statusLocation: undefined,
       discordPicks: 'Off',
       profile: undefined,
     });
@@ -139,10 +139,9 @@ describe('buildPrivacySummary', () => {
     expect(r.rows.filter((x) => x.short !== undefined)).toEqual([]);
   });
 
-  it('never shortens the status location while it is unknown or only the open crew is known', () => {
-    for (const over of [{ statusLoading: true }, { statusFailed: true }, {}]) {
-      const r = buildPrivacySummary(input({ statusLocations: null, ...over }));
-      expect(row(r, 'statusLocation').short).toBeUndefined();
-    }
+  it('says on the row itself who sees picks and what an offline status can carry', () => {
+    const r = buildPrivacySummary(input());
+    expect(row(r, 'publicPage')).toMatchObject({ value: C.publicPage.off, short: undefined });
+    expect(row(r, 'statusLocation')).toMatchObject({ value: C.statusLocation.off, short: undefined });
   });
 });

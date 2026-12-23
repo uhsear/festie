@@ -9,7 +9,7 @@ import { useAuthStore, useCrewStore, useLiveLocationStore, useModerationStore, u
 import { buildPrivacySummary } from '@festie/shared/utils';
 import Button from './Button';
 import LiveText from './LiveText';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { notifyDiscordSharingChanged, useDiscordSharingVersion } from '../lib/discordConsent';
 
@@ -25,6 +25,7 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  const largeText = useLargeText();
   const user = useAuthStore((s) => s.user);
   const userId = user?.id;
   const sharingVersion = useDiscordSharingVersion();
@@ -175,7 +176,7 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
       {summary.rows.map((row) => (
         <View key={row.key} style={styles.item} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
           <View style={styles.dotSlot}>{row.active ? <View style={styles.dot} /> : null}</View>
-          {row.short ? (
+          {row.short && !largeText ? (
             <View style={styles.shortBody}>
               <Text style={[styles.label, styles.shortLabel]}>{row.label}</Text>
               <Text style={styles.value}>{row.short}</Text>
@@ -248,7 +249,7 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.card,
+    backgroundColor: t.colors.bg.secondary,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,

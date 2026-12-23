@@ -202,7 +202,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
             const hours = (f.totalHours ?? 0).toFixed(1);
             const facts = [
               `${f.totalRated} rated`,
-              f.avgRating != null ? `${f.avgRating.toFixed(1)} of 5` : null,
+              f.avgRating != null ? `avg ${f.avgRating.toFixed(1)} of 5` : null,
               `${f.stagesVisited} ${f.stagesVisited === 1 ? 'stage' : 'stages'}`,
               `${f.daysAttended} ${f.daysAttended === 1 ? 'day' : 'days'}`,
               hours === '1.0' ? '1 hour' : `${hours} hours`,
@@ -329,7 +329,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
   },
   card: {
-    backgroundColor: t.colors.bg.card,
+    backgroundColor: t.colors.bg.secondary,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -361,7 +361,7 @@ const useStyles = makeStyles((t) => ({
   stat: {
     flexGrow: 1,
     flexBasis: '47%',
-    backgroundColor: t.colors.bg.card,
+    backgroundColor: t.colors.bg.secondary,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,

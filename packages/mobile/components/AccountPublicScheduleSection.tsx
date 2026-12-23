@@ -200,7 +200,7 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.card,
+    backgroundColor: t.colors.bg.secondary,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,

@@ -15,7 +15,7 @@ interface PrivacyRow {
   label: string;
   value: string;
   active: boolean;
-  /** Short form for an off or empty row; it keeps any limit on what is known. `value` holds the whole sentence. */
+  /** Short form for an off or empty row, only where it drops no fact that `value` holds. */
   short?: string;
 }
 
@@ -91,7 +91,6 @@ export function buildPrivacySummary(input: {
       label: C.publicPage.label,
       value: publicOn ? C.publicPage.on : C.publicPage.off,
       active: publicOn,
-      short: publicOn ? undefined : C.shortOff,
     },
     { key: 'picksLinks', label: C.picksLinks.label, value: C.picksLinks.value, active: false },
     {
@@ -113,8 +112,6 @@ export function buildPrivacySummary(input: {
       label: C.statusLocation.label,
       value: statusValue,
       active: statusOn,
-      // Only the server can say no crew has it: the local fallback sees the open crew alone.
-      short: statusLocations?.length === 0 ? C.shortNone : undefined,
     },
     ...(input.discordSharing === undefined
       ? []

@@ -5,7 +5,7 @@ export const PRIVACY_COPY = {
   publicPage: {
     label: 'Public schedule page',
     on: 'On. Anyone with the link can see your picks.',
-    off: 'Off. Only you and your crews see your picks.',
+    off: 'Off. Your crews still see your picks.',
     updateFailed: "Couldn't update your public schedule page. Try again.",
     showsFestival: (name: string) =>
       `Shows your picks for ${name}. To share another festival, use Share picks on that festival's Picks.`,
@@ -28,7 +28,7 @@ export const PRIVACY_COPY = {
     value: "Anyone with one can see that festival's picks. Stop them with Reset my share links.",
   },
   paymentHandles: {
-    label: 'How crew pays you',
+    label: 'Payment handles',
     some: (list: string) => `Your crews see ${list}.`,
     none: 'None added.',
   },
@@ -60,7 +60,7 @@ export const PRIVACY_COPY = {
   shortOffDevice: 'Off on this device',
   shortNone: 'None',
   stopButton: 'Stop all sharing',
-  stopHintNone: 'Nothing is shared right now.',
+  stopHintNone: 'There is nothing to stop right now.',
   checkFailed: "Couldn't check what you share. Try again.",
   checkRetry: 'Try again',
   confirmTitle: 'Stop all sharing?',
