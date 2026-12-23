@@ -1,7 +1,7 @@
 import type { Festival, FestivalDay, FestivalSet, LineupEntry, Stage } from '../types/domain';
 import { festivalPhase } from './festivalTime';
 import { formatTime } from './format';
-import { coverLineup, entryDayIndex, lineupNameKey, type LineupCover } from './lineupCover';
+import { coverLineup, entryDayIndex, lineupEntryName, lineupNameKey, type LineupCover } from './lineupCover';
 import { byStartTime, formatDayChip } from './scheduleFormat';
 import { dayHasTimedSets } from './scheduleFilters';
 import { joinedArtistNames, searchMatcher } from './setSearch';
@@ -33,10 +33,7 @@ export function lineupDays(days: FestivalDay[], sets: FestivalSet[]): LineupDay[
   return days.map((day, index) => ({ ...day, sets: sets.filter((set) => set.dayIndex === index) }));
 }
 
-/** The poster name, or the artists joined with the festival's B2B separator. */
-export function lineupEntryName(entry: LineupEntry, separator?: string): string {
-  return entry.displayName || entry.artists.map((artist) => artist.name).join(` ${separator || 'b2b'} `);
-}
+export { lineupEntryName };
 
 type LineupBadgeKind = 'cancelled' | 'day-tba' | 'stage-time-tba' | 'not-on-timetable' | 'new';
 
