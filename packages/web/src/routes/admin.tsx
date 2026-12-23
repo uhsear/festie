@@ -148,7 +148,7 @@ function AdminPanelInner() {
         >
           <Search className="w-4 h-4" aria-hidden="true" />
           <span>Find</span>
-          <kbd className="hidden md:inline text-xs text-text-muted">{IS_MAC ? '⌘ K' : 'Ctrl K'}</kbd>
+          <kbd aria-hidden="true" className="hidden md:inline text-xs text-text-muted">{IS_MAC ? '⌘ K' : 'Ctrl K'}</kbd>
         </button>
       }
     >
