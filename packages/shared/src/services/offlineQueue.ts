@@ -676,6 +676,8 @@ export async function drainQueue(): Promise<DrainResult> {
         const serverResponse = await replay(m);
         await removeSent(m);
         if (cleared()) break;
+        // Older ones held by a 5xx or 429 would put their value back on a later drain.
+        await discardQueued((q) => q.createdAt < m.createdAt && replacesQueued(m, q));
         if (m.method === 'POST') {
           for (const reconcile of _createReconcilers) {
             try {

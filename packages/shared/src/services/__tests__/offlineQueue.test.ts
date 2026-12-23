@@ -630,6 +630,24 @@ describe('offlineQueue', () => {
       await drainQueue();
       expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['note-p1-b']);
     });
+
+    it.each([
+      ['a 500', new ApiClientError('Server error', 500)],
+      ['a 429', Object.assign(new ApiClientError('Slow down', 429), { retryAfter: '60' })],
+    ])('drops an older note held by %s once a newer one, which carries the whole map, is sent', async (_n, failure) => {
+      const t = Date.now();
+      const entry = (clientId: string, createdAt: number) => makeMutation({ clientId, body: { v: clientId }, createdAt });
+      seed([entry('note-p1-a', t), entry('reminder-p1-a', t + 1), entry('note-p1-b', t + 2), entry('note-p1-c', t + 3)]);
+      // The older note, the reminder and the newest note are held; only the note between them is sent.
+      vi.mocked(api.put).mockImplementation(async (_url: string, body: unknown) => {
+        if ((body as { v: string }).v !== 'note-p1-b') throw failure;
+        return undefined as never;
+      });
+      await drainQueue();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['reminder-p1-a', 'note-p1-c']);
+      expect(useUIStore.getState().pendingSync).toBe(2);
+      expect(useUIStore.getState().failedSync).toEqual([]);
+    });
   });
 
   describe('the queue is cleared or an entry dismissed during a drain', () => {

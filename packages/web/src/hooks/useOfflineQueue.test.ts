@@ -905,6 +905,32 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(ui.failedSync.map((f) => f.clientId)).toEqual(['note-p1-b']);
   });
 
+  it.each([500, 429])('drops an older note held by a %s once a newer one, which carries the whole map, is sent', async (code) => {
+    const { queue, stored } = await mountQueue(backend);
+    const apiFn = vi.fn(async (_url: string, opts: { body?: Record<string, unknown> }) => {
+      if (opts.body?.v !== 'note-p1-b') throw Object.assign(new Error('held'), { status: code, retryAfter: '1' });
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      await act(async () => {
+        for (const clientId of ['note-p1-a', 'reminder-p1-a', 'note-p1-b', 'note-p1-c']) {
+          await queue().queueMutation({ ...status(clientId), clientId, url: '/profiles/p1' });
+          // Entries are ordered and dropped by age, so let the clock move on.
+          const queuedAt = Date.now();
+          while (Date.now() === queuedAt);
+        }
+        const drain = queue().processQueue(apiFn);
+        await vi.runAllTimersAsync();
+        await drain;
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(stored().map((m) => m.clientId)).toEqual(['reminder-p1-a', 'note-p1-c']);
+    expect(ui.setPendingSync).toHaveBeenLastCalledWith(2);
+    expect(ui.failedSync).toEqual([]);
+  });
+
   it.each([
     ['removes a delete that gets a 404 after an earlier attempt may have run, and reports it sent', true],
     ['lists a first-attempt delete that gets a 404 as failed', undefined],
