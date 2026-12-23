@@ -76,10 +76,10 @@ export async function clearSosActive(redis: any, crewId: any, raiserId: any) {
  * Read a crew's active SOS entries (the late-joiner read), newest first.
  * Skips values that fail to parse and entries older than SOS_ACTIVE_TTL_MS
  * (the hash TTL is refreshed per raise, so one raiser can outlive another).
- * Returns `[]` when Redis is unavailable or throws.
+ * Returns `null` when Redis is unavailable or throws: "cannot tell" must not read as "no SOS".
  */
-export async function listActiveSos(redis: any, crewId: any, now: number) {
-  if (!redis || !crewId) return [];
+export async function listActiveSos(redis: any, crewId: any, now: number): Promise<any[] | null> {
+  if (!redis || !crewId) return null;
   try {
     const raw = (await redis.hgetall(sosRaisersKey(crewId))) || {};
     const entries: any[] = [];
@@ -97,7 +97,7 @@ export async function listActiveSos(redis: any, crewId: any, now: number) {
     }
     return entries.sort((a, b) => Date.parse(b.raisedAt) - Date.parse(a.raisedAt));
   } catch {
-    return [];
+    return null;
   }
 }
 
