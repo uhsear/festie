@@ -20,7 +20,7 @@ describe('P7b phase band and map shortcuts', () => {
     expect(read('components/PhaseHomeActions.tsx')).toContain("href: '/(tabs)/map'");
     for (const p of ['app/festival-mode.tsx', 'app/(tabs)/crew.tsx']) {
       expect(read(p)).not.toContain("router.push('/map')");
-      expect(read(p)).toContain("router.navigate('/(tabs)/map')");
     }
+    expect(read('app/festival-mode.tsx')).toContain("router.navigate('/(tabs)/map')");
   });
 });

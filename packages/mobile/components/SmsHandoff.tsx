@@ -8,6 +8,7 @@ import * as SMS from 'expo-sms';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
 import { buildHandoffSms, pickShareMeetingPoint, resolveFestivalTimeZone } from '@festie/shared/utils';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useNow } from '../hooks/useNow';
@@ -30,6 +31,7 @@ export default function SmsHandoff() {
   const t = useTokens();
   const styles = useStyles();
   const bottomPad = useListBottomInset();
+  const readOnly = useFestivalReadOnly();
 
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
@@ -99,8 +101,8 @@ export default function SmsHandoff() {
       <EmptyState
         icon="location-outline"
         title="No meeting point to text"
-        message="Set an active meeting point for your crew first, then you can text it to anyone."
-        action={{ label: 'Set a meeting point', onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'find' } }) }}
+        message={readOnly ? 'This festival has ended.' : 'Set an active meeting point for your crew first, then you can text it to anyone.'}
+        action={readOnly ? undefined : { label: 'Set a meeting point', onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'find' } }) }}
       />
     );
   }
@@ -114,7 +116,6 @@ export default function SmsHandoff() {
           <Ionicons name="navigate" size={t.iconSize.action} color={t.colors.accent.aqua} />
           <Text accessibilityRole="header" style={styles.cardTitle}>Text the meeting point to your crew</Text>
         </View>
-        <Text style={styles.previewLabel}>Message preview:</Text>
         <View style={styles.preview}>
           <Text style={styles.previewText}>{message}</Text>
         </View>
@@ -132,10 +133,7 @@ export default function SmsHandoff() {
         <Text style={[styles.status, status.failed && styles.statusFailed]} accessibilityLiveRegion="polite">{status.text}</Text>
       ) : null}
 
-      <Text style={styles.disclaimer}>
-        Opens your phone's Messages app with the meeting point prefilled. You choose who to send it to and hit send.
-        Festie never sees what you send or whether it arrived. The maps link works in any app.
-      </Text>
+      <Text style={styles.disclaimer}>You choose who gets it.</Text>
     </ScrollView>
   );
 }
@@ -161,10 +159,6 @@ const useStyles = makeStyles((t) => ({
   cardTitle: {
     ...typeStyle('label'),
     color: t.colors.text.primary,
-  },
-  previewLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
   },
   preview: {
     borderRadius: t.radii.default,

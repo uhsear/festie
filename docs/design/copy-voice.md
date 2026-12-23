@@ -28,7 +28,7 @@ Everything else uses sentence case.
 | The star | Must See only | Picks, Wrap, owner, rating | Star / star | `PRIORITY_SYMBOLS` |
 | Crew's combined schedule | Crew plan | Plan (alone) | unchanged | n/a |
 | Share your picks as a link | Share picks | Share plan | unchanged | `COPY.picks.share` |
-| Offline QR or text handoff | Web: Share by QR. Mobile: Share offline | Share plan, Share plan (QR) | QrCode / qr-code-outline | `COPY.picks` |
+| Offline QR or text handoff | Web: Share by QR. Mobile: Share offline (the screen itself is titled Share) | Share plan, Share plan (QR) | QrCode / qr-code-outline | `COPY.picks` |
 | Post-festival summary | Festival Wrap; tab "Wrap"; Crew Wrap | Festival wrap, wrap-up, recap, Your Festival Wrap | Gift / gift | `COPY.wrap` |
 | Map, compass, live location, meeting points | Find; button "Find your crew" | Find each other | MapPin / location | `COPY.find` |
 | Crew's main meeting spot | Home Base | home base, HQ, camp | Home / home | `COPY.homeBase` |

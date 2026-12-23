@@ -165,7 +165,8 @@ env:
 - takeScreenshot: 08-timeline
 - openLink: "festie://grid"
 - extendedWaitUntil:
-    visible: ".*· Grid"
+    visible:
+      id: "grid-screen"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
@@ -235,7 +236,7 @@ env:
     timeout: 6000
 - takeScreenshot: 17-compass
 - openLink: "festie://plan-share"
-- assertVisible: "Share offline"
+- assertVisible: "Share"
 - tapOn:
     id: "plan-share-tab-text"
 - assertVisible:

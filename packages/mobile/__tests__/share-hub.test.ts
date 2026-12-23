@@ -5,10 +5,16 @@ import { read } from './read-source';
 describe('t22 mobile share hub', () => {
   it('plan-share has the Link tab, the new label and the tab param', () => {
     const src = read('app/plan-share.tsx');
-    expect(src).toContain('Text meeting point');
+    expect(src).toContain('Meeting point');
     expect(src).toContain('plan-share-tab-link');
     expect(src).toContain('useLocalSearchParams');
     expect(src).not.toContain('Text crew');
+  });
+
+  it('old and pushed links with ?tab= still open that tab', () => {
+    const src = read('app/plan-share.tsx');
+    for (const key of ['link', 'show', 'scan', 'text']) expect(src).toContain(`key: '${key}'`);
+    expect(src).toContain("TABS.some((x) => x.key === tabParam) ? (tabParam as Tab) : 'show'");
   });
 
   it('scanner reads the URL form and handles a blocked camera', () => {
