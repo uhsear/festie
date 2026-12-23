@@ -36,11 +36,11 @@ export const bothLovedLabel = (count: number): string => `${count === 1 ? '1 set
 /** One line for the members who have no card. Null when everyone has one. */
 export const othersWithoutTopSetsLabel = (count: number): string | null => {
   if (count === 0) return null;
-  return count === 1 ? '1 other has no set rated 4 or higher' : `${count} others have no set rated 4 or higher`;
+  return count === 1 ? '1 other has no set rated Good or Fire' : `${count} others have no set rated Good or Fire`;
 };
 
-/** Shown in place of the share block until the crew has a set to put on the poster. */
-export const CREW_SHARE_LOCKED = 'You can share a Crew Wrap once two of you rate the same set 4 or higher.';
+/** Shown in place of the share block until the crew has a set to put on the poster. Not on an archived festival: ratings are closed. */
+export const CREW_SHARE_LOCKED = 'You can share a Crew Wrap once two of you rate the same set Good or Fire.';
 
 /** The line under the crew name: festival, crew size and, when there is one, the split total. */
 export function crewWrapCaption(festivalName: string, wrap: CrewWrapData): string {

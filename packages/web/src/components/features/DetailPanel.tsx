@@ -238,9 +238,10 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
     navigate({ to: '/map', search: { focusStage: set.stageId } });
   }, [onClose, navigate, set.stageId]);
 
+  // The server refuses ratings once the festival is archived.
   // The labelled scale says what to tap, so the 'Tap to rate' caption would only repeat the heading.
   const ratingBlock =
-    currentProfile && currentFestival && hasSetStarted(set, currentFestival, festivalDays) ? (
+    currentProfile && currentFestival && !readOnly && hasSetStarted(set, currentFestival, festivalDays) ? (
       <div className="mx-0 text-center">
         <SectionLabel as="h2">Rate this set</SectionLabel>
         <RatingButtons setId={set.id} festivalId={currentFestival.id} showCaption={false} />
