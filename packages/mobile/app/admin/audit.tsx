@@ -29,6 +29,7 @@ import {
   setAuditQueryAction,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import { TAB_ROLE } from '../../lib/tabRole';
 import AppPressable from '../../components/AppPressable';
 import TextField from '../../components/TextField';
 import EmptyState from '../../components/EmptyState';
@@ -327,7 +328,7 @@ export default function AdminAuditScreen() {
               label={value === 'admin' ? 'Admin actions' : 'User activity'}
               active={active}
               onPress={() => changeScope(value)}
-              accessibilityRole="tab"
+              accessibilityRole={TAB_ROLE}
               accessibilityState={{ selected: active }}
             />
           );

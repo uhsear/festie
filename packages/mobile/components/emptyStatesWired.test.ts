@@ -7,6 +7,7 @@ describe('empty states are wired to EmptyState with an illustration', () => {
   it.each([
     ['components/crew/CrewNoCrewView.tsx', 'ghostRow="crew"', 'title="No crew yet"'],
     ['app/(tabs)/picks.tsx', 'ghostRow="picks"', 'title="No picks yet"'],
+    ['app/(tabs)/picks.tsx', 'illustration="noPicks"', 'title="You had no picks here"'],
     ['components/CrewExpenses.tsx', 'illustration="emptyList"', 'title="No expenses yet"'],
     ['components/CrewPolls.tsx', 'illustration="emptyList"', 'title="No polls yet"'],
     ['app/inbox.tsx', 'ghostRow="inbox"', 'title={INBOX_COPY.emptyTitle}'],
@@ -63,7 +64,8 @@ describe('ghost rows', () => {
   it('draw their text from the shared row model, with no hard-coded labels', () => {
     const src = read('components/GhostRow.tsx');
     expect(src).toContain("from '@festie/shared/constants/ghostRows'");
-    for (const field of ['row.title', 'row.detail', 'row.pills.map', 'row.tokens.border']) expect(src).toContain(field);
+    for (const field of ['row.title', 'row.detail', 'row.tokens.border']) expect(src).toContain(field);
+    expect(src).not.toContain('pill');
     expect(read('components/EmptyState.tsx')).toMatch(/ghostRow \? \(\s*<GhostRow kind=\{ghostRow\} \/>/);
   });
 });

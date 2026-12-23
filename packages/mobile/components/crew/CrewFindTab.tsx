@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,15 +7,12 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useFestivalStore, useFestivalModeStore } from '@festie/shared/stores';
+import { useFestivalStore, useFestivalModeStore, useLiveLocationStore } from '@festie/shared/stores';
 import { LOW_POWER_COPY } from '@festie/shared/constants';
 import type { Crew, Festival, User } from '@festie/shared/types';
 import { useTokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
-import AppPressable from '../AppPressable';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import CrewHomeBase from '../CrewHomeBase';
@@ -63,8 +60,9 @@ export default function CrewFindTab({
 }: CrewFindTabProps) {
   const styles = useStyles();
   const t = useTokens();
-  const router = useRouter();
   const reduceMotion = useReduceMotion();
+  const sharingHere = useLiveLocationStore((s) => s.shareIntent?.crewId === crew.id);
+  const [pointsEmpty, setPointsEmpty] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const meetingPointsY = useRef(0);
   const keyboardInset = useKeyboardScrollInset(scrollRef);
@@ -87,22 +85,11 @@ export default function CrewFindTab({
       {inviteCard}
       <CrewCheckIn crewId={crew.id} />
 
-      <AppPressable
-        testID="crew-action-map"
-        style={styles.overlapToggle}
-        onPress={() => router.navigate('/(tabs)/map')}
-        accessibilityRole="button"
-        accessibilityLabel="Open map"
-        accessibilityHint="Shows your crew and meeting points"
-      >
-        <Ionicons name="map-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        <Text style={styles.overlapToggleText}>Open map</Text>
-        <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      </AppPressable>
-
-      <SectionLabel>Meeting points</SectionLabel>
+      {pointsEmpty && !crew.homeBaseLocation ? null : <SectionLabel>Meeting points</SectionLabel>}
       <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner && !readOnly} />
+      {/* display none, not unmounted: the list inside loads the points, and an empty wrapper would still take a gap. */}
       <View
+        style={pointsEmpty ? { display: 'none' } : undefined}
         onLayout={(e) => {
           meetingPointsY.current = e.nativeEvent.layout.y;
         }}
@@ -114,6 +101,7 @@ export default function CrewFindTab({
           isOwner={isOwner && !readOnly}
           festival={crewFestival}
           days={crewFestival ? festivalDays : undefined}
+          onEmptyChange={setPointsEmpty}
           onFormShown={(y) =>
             scrollRef.current?.scrollTo({
               y: Math.max(0, meetingPointsY.current + y - t.spacing[2]),
@@ -123,29 +111,34 @@ export default function CrewFindTab({
         />
       </View>
 
-      {/* In low-power mode the battery-hungry live-location share is paused
-          (gated by the shared festival low-power flag); a chip explains why. */}
       <CrewStatus crewId={crew.id} currentUserId={user.id} />
 
-      <SectionLabel>Live location</SectionLabel>
-      <View style={styles.liveSafetyBlock}>
-        {lowPowerMode ? (
-          <View style={styles.lowPowerPaused}>
-            <LowPowerIndicator />
-            <Text style={styles.lowPowerPausedText}>{LOW_POWER_COPY.livePaused}</Text>
-            <Button
-              variant="secondary"
-              label={LOW_POWER_COPY.turnOff}
-              onPress={() => useFestivalModeStore.getState().setLowPowerMode(false)}
-            />
+      {/* A running share keeps this block on an archived festival: it holds Pause and Stop. */}
+      {!readOnly || sharingHere ? (
+        <>
+          <SectionLabel>Live location</SectionLabel>
+          {/* In low-power mode the battery-hungry live-location share is paused
+              (gated by the shared festival low-power flag); a chip explains why. */}
+          <View style={styles.liveSafetyBlock}>
+            {lowPowerMode ? (
+              <View style={styles.lowPowerPaused}>
+                <LowPowerIndicator />
+                <Text style={styles.lowPowerPausedText}>{LOW_POWER_COPY.livePaused}</Text>
+                <Button
+                  variant="secondary"
+                  label={LOW_POWER_COPY.turnOff}
+                  onPress={() => useFestivalModeStore.getState().setLowPowerMode(false)}
+                />
+              </View>
+            ) : (
+              <CrewLiveLocation crewId={crew.id} />
+            )}
           </View>
-        ) : (
-          <CrewLiveLocation crewId={crew.id} />
-        )}
-      </View>
+        </>
+      ) : null}
       <BeaconRow />
 
-      <CrewPhotoLink crewId={crew.id} photoAlbumUrl={crew.photoAlbumUrl} />
+      <CrewPhotoLink crewId={crew.id} photoAlbumUrl={crew.photoAlbumUrl} readOnly={readOnly} />
 
       <SectionLabel>Activity</SectionLabel>
       <CrewActivity crewId={crew.id} />

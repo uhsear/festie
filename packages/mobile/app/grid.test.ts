@@ -38,11 +38,37 @@ describe('mobile Grid screen', () => {
     expect(chips).toBeLessThan(src.indexOf('style={[styles.headerBar'));
     expect(src).toMatch(/<\/View>\s*<View style=\{styles\.bodyRow\}>/);
   });
-  it('shows crew-scoped avatars, falls back to the count on narrow tiles, and labels the tile', () => {
-    for (const needle of ['getCrewScopedOtherPicks', 'buildGridCrewAvatarsBySet(', 'AVATAR_MIN_COL_W', 'size="xxs"', 'crew.label', 'hasActiveCrew', 'getOtherPicks }']) {
+  it('shows one crew count badge on tiles tall enough for it, and names the crew in the tile label', () => {
+    for (const needle of ['getCrewScopedOtherPicks', 'buildGridCrewAvatarsBySet(', 'crew && height >= MIN_CELL_H', 'name="people"', '{crew.total}', 'crew.label', 'crew.shown.map((o) =>', 'hasActiveCrew', 'getOtherPicks }']) {
       expect(src).toContain(needle);
     }
+    expect(src).not.toContain('<Avatar');
     expect(src).not.toContain('getOverlapCount');
+  });
+  it('makes the stage count the filter button, so the chips take a row only while open or filtering', () => {
+    expect(src).toContain('const stageChipsShown = stagesOpen || stageFilterActive;');
+    expect(src).toContain('accessibilityState={{ expanded: stageChipsShown }}');
+    expect(src).toContain('{stages.length > 1 && stageChipsShown ? (');
+    expect(src).toContain('COPY.scheduleLabels.stageCount(visibleStages.length)');
+  });
+  it('offers the grid image and the lock screen image from the one header share button', () => {
+    expect(src).toContain('onPress={openShareMenu}');
+    expect(src).toContain('ActionSheetIOS.showActionSheetWithOptions(');
+    expect(src).toContain('Alert.alert(');
+    expect(src.match(/COPY\.grid\.shareImageA11y/g)!.length).toBeGreaterThan(1);
+    expect(src).not.toContain('phone-portrait-outline');
+  });
+  it('teaches and offers no picking on an ended festival, and still opens the set', () => {
+    expect(src).toContain('const readOnly = useFestivalReadOnly();');
+    expect(src).toContain('{picked === 0 && canPick && !readOnly ? (');
+    expect(src).toContain('{...(readOnly ? NO_HOLD : null)}');
+    expect(src).toContain('accessibilityActions={readOnly ? undefined :');
+    expect(src).toContain('onPress={() => router.push(`/set/${set.id}`)}');
+    // Both TBA lists, under the grid and on a day with no times.
+    expect(src.match(/canPick=\{canPick && !readOnly\}/g)).toHaveLength(2);
+  });
+  it('gives every state of the screen the id the smoke flows wait for', () => {
+    expect(src.match(/<View style=\{styles\.screen\} testID="grid-screen">/g)).toHaveLength(src.match(/styles\.screen\}/g)!.length);
   });
   it('drops the fixed column width and scale', () => {
     expect(src).not.toContain('const COL_W = 132');

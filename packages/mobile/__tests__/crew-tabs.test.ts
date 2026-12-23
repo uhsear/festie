@@ -7,18 +7,19 @@ describe('crew tabs share keys with @festie/shared', () => {
     expect(read('components/CrewTabBar.tsx')).toContain('CREW_TABS');
   });
 
-  it('crew.tsx parses the tab param and links to the map', () => {
+  it('crew.tsx parses the tab param and does not repeat the Map tab', () => {
     const src = read('app/(tabs)/crew.tsx');
     expect(src).toContain('parseCrewTab(');
-    expect(src).toContain('crew-action-map');
+    expect(src).not.toContain('crew-action-map');
     expect(src).not.toContain('crew-action-find');
     expect(src).not.toContain("'/find'");
   });
 
-  it('Open map row sits after SOS and before the status block', () => {
+  it('Find shows SOS, then meeting points, then the status block', () => {
     const src = read('components/crew/CrewFindTab.tsx');
-    const map = src.indexOf('crew-action-map');
-    expect(map).toBeGreaterThan(src.indexOf('<CrewSos'));
-    expect(map).toBeLessThan(src.indexOf('<CrewStatus'));
+    const points = src.indexOf('<CrewMeetingPoints');
+    expect(src).toContain('<CrewSos');
+    expect(points).toBeGreaterThan(src.indexOf('<CrewSos'));
+    expect(points).toBeLessThan(src.indexOf('<CrewStatus'));
   });
 });
