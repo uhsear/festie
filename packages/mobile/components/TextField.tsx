@@ -100,7 +100,6 @@ export default function TextField({
   const input = (
     <TextInput
       ref={inputRef}
-      placeholder={label}
       placeholderTextColor={t.colors.text.placeholder}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint ?? error}
