@@ -149,9 +149,6 @@ export const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.text.onAccent,
   },
-  paletteGlyphText: {
-    ...typeStyle('caption'),
-  },
   paletteLabel: {
     ...typeStyle('caption'),
     color: t.colors.text.primary,
