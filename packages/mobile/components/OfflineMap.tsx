@@ -987,7 +987,6 @@ export default function OfflineMap({
         docCenter,
         mapStyle,
         offlineBasemapHost,
-        false,
         siteplanImageHost,
         theme,
         localArchive ? { url: localArchive.uri } : null,

@@ -59,7 +59,7 @@ import {
  * Build the HTML document hosting MapLibre.
  *
  * SECURITY (security-review-2026-06-06 H3 + L6): NO user-controlled data is ever
- * interpolated into this document. The page bootstraps with an EMPTY pin set;
+ * interpolated into this document. The page itself holds no pin data;
  * meeting-point pins, live peers and SOS markers are all pushed in AFTER load
  * via `injectJavaScript` (window.__festieSetPins / __festieSetPeers) using the
  * `safeJsonForScript` serializer, which escapes for both JS-string and HTML
@@ -125,15 +125,6 @@ export function buildMapHtml(
   /** The festival's PMTiles host to permit in the CSP, or null for none. */
   pmtilesOrigin: string | null,
   /**
-   * Phase 3B: true when the chosen vector style reads a LOCAL `file://` PMTiles
-   * archive (cached to app storage) rather than the remote https one. When set,
-   * the CSP additionally permits the `file:` scheme on connect-src/img-src so the
-   * pmtiles lib can byte-range read the local archive. Conservative + explicit:
-   * `file:` is added ONLY in this branch (a basemap IS configured AND a local
-   * copy exists); with no offline basemap the CSP is byte-for-byte as before.
-   */
-  localBasemap: boolean = false,
-  /**
    * Phase 4B: the host of the georeferenced site-plan image, or null. When set,
    * its EXACT https origin is added to the CSP `img-src` so MapLibre's `image`
    * source can load the organizer's site-plan raster. Config-driven, admin-
@@ -168,9 +159,9 @@ export function buildMapHtml(
   // it can never break out of the JS string context — same transport as pins).
   const styleJson = safeJsonForScript(style);
   // Phase 3A/3B: load the pmtiles UMD when a vector basemap is configured — either
-  // a remote https archive (pmtilesOrigin set) OR a local cached file:// archive
-  // (localBasemap set). With neither, the map is the online OpenFreeMap style.
-  const usePmtiles = pmtilesOrigin != null || localBasemap || savedArchive != null;
+  // a remote https archive (pmtilesOrigin set) OR the saved one read over the bridge
+  // (savedArchive set). With neither, the map is the online OpenFreeMap style.
+  const usePmtiles = pmtilesOrigin != null || savedArchive != null;
   // Phase 3A CSP widening (the one security-sensitive change). When — and only
   // when — a festival has a REMOTE offline basemap, we add its EXACT https origin
   // to connect-src (the archive is byte-range fetched via fetch()) and img-src (a
@@ -178,13 +169,6 @@ export function buildMapHtml(
   // (default-deny); no wildcard origin is ever added — only the single
   // configured host.
   const extra = pmtilesOrigin ? ` https://${pmtilesOrigin}` : '';
-  // Phase 3B local-cache widening. When — and only when — a LOCAL cached archive
-  // backs the map, permit the `file:` scheme on connect-src (byte-range fetch of
-  // the archive) + img-src (raster pmtiles return image bytes). Scheme-only (no
-  // path); the WebView's `allowingReadAccessToURL` is scoped to the basemaps
-  // cache dir so file access is confined to exactly that folder. No remote origin
-  // is added in this branch. With no offline basemap `fileExtra` is empty.
-  const fileExtra = localBasemap ? ' file:' : '';
   // Phase 4B: permit EXACTLY the site-plan image's https origin on img-src (the
   // raster is loaded as an image). No script-src change.
   // With no site plan this is empty and the CSP is byte-for-byte as before.
@@ -204,8 +188,8 @@ export function buildMapHtml(
     "default-src 'none'",
     "script-src 'unsafe-inline' blob:",
     "style-src 'unsafe-inline'",
-    `img-src data: blob: https://${OPENFREEMAP_HOST}${extra}${fileExtra}${siteplanExtra}`,
-    `connect-src https://${OPENFREEMAP_HOST}${extra}${fileExtra}${siteplanConnect}`,
+    `img-src data: blob: https://${OPENFREEMAP_HOST}${extra}${siteplanExtra}`,
+    `connect-src https://${OPENFREEMAP_HOST}${extra}${siteplanConnect}`,
     'worker-src blob:',
     'font-src data:',
   ].join('; ');
@@ -388,11 +372,10 @@ export function buildMapHtml(
 <body>
   <div id="map"></div>
   <script>
-    // SECURITY: bootstrap EMPTY. Meeting-point pins are pushed in via
+    // SECURITY: this document holds no pin data. Meeting-point pins are pushed in via
     // window.__festieSetPins AFTER 'ready' (see RN side) — never templated here,
     // so user-controlled label/sublabel text can never reach this script context
     // (security-review-2026-06-06 H3). CENTER is numeric coords only.
-    var PINS = [];
     var CENTER = ${centerJson};
     var HAS_CENTER = ${hasCenter};
     // The chosen basemap style (raster OSM by default; PMTiles vector when the
@@ -842,8 +825,7 @@ export function buildMapHtml(
           // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
           var attrib = document.querySelector('.maplibregl-ctrl-attrib');
           if (attrib) attrib.classList.remove('maplibregl-compact-show');
-          renderPins(map, PINS);
-          post({ type: 'ready', pins: PINS.length });
+          post({ type: 'ready' });
         });
         map.on('error', function (e) {
           // MapLibre's 'error' event is its general error-reporting channel: it
@@ -1051,9 +1033,8 @@ export function buildMapHtml(
 
       // The render worker cannot be handed sharedUrl, and cannot be a module
       // worker at all, because this document ALWAYS has an opaque origin: it is
-      // given to the WebView as a raw HTML string, so it loads at about:blank,
-      // or at the file:// cache dir in local-basemap mode. At an opaque origin
-      // Chromium refuses module workers outright, and refuses a worker any blob
+      // given to the WebView as a raw HTML string, so it loads at about:blank.
+      // At an opaque origin Chromium refuses module workers outright, and refuses a worker any blob
       // the DOCUMENT minted (it counts as a local resource). A worker may still
       // import a blob it minted itself, so the shim below is a CLASSIC script
       // that carries both chunks and mints its own. It buffers messages that
@@ -1079,8 +1060,7 @@ export function buildMapHtml(
 
       // MapLibre reaches the Worker constructor by several routes, always
       // asking for a module (it even re-wraps the URL in a second module shim
-      // when it reads it as cross-origin, which a blob: URL is at a file://
-      // origin), and every one of those routes is refused at an opaque origin.
+      // when it reads it as cross-origin), and every one of those routes is refused at an opaque origin.
       // So the document supplies the worker instead of the URL: the shim
       // above is the only worker this page may run, and MapLibre's own
       // module/classic and same/cross-origin branching drops out. Nothing else
