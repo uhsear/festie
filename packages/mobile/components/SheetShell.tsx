@@ -205,6 +205,8 @@ const useStyles = makeStyles((t) => ({
     marginTop: -t.spacing[5],
     marginHorizontal: -t.spacing[5],
     marginBottom: -t.spacing[3],
+    // Keeps the X above the content that starts under the band, so its whole target takes touches.
+    zIndex: 1,
   },
   grabberHit: {
     alignSelf: 'center',

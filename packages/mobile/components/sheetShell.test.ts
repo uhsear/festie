@@ -23,6 +23,9 @@ describe('SheetShell', () => {
     expect(src).toContain('const requestClose = useEffectEvent(onClose);');
     expect(src).toContain('if (release.closes) requestClose();');
     expect(src).toContain('onPanResponderTerminate: () => setRelease({ closes: false })');
+    expect(src).toContain('requestAnimationFrame(() => returnToTop())');
+    expect(src).toContain('offset.set(reduceMotion ? 0 : withTiming(0');
+    expect(src).toContain('Math.max(0, g.dy)');
   });
   it('caps the bottom inset at the window inset', () => {
     expect(src).toContain('sheetBottomInset(useSafeAreaInsets().bottom, initialWindowMetrics?.insets.bottom)');
