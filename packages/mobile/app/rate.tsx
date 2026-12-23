@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchWrap, isApiClientError, mapErrorToUserMessage, markCaught } from '@festie/shared/services';
 import { COPY, WRAP_STATE_COPY, signInTo } from '@festie/shared/constants';
-import { useFestival } from '@festie/shared/hooks';
+import { useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
 import type { WrapFestival, WrapPlannedSet } from '@festie/shared/types';
@@ -19,7 +19,6 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTo
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
 import { ArtistNameInline } from '../components/ArtistName';
-import { safeStageColor } from '../lib/stageColor';
 
 const LOAD_ERROR_FALLBACK = 'Something went wrong loading your sets.';
 
@@ -49,7 +48,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const reduceMotion = useReduceMotion();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
-  const { getStageColor } = useFestival();
+  const archived = useFestivalArchivedById(festivalId);
 
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
@@ -57,9 +56,9 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const [notFound, setNotFound] = useState(false);
   const [reload, setReload] = useState(0);
   const [index, setIndex] = useState(0);
-  // Per set, so Back to a set already marked shows its saved state and rating buttons.
+  // Per set, so Back to a set already marked or rated shows what was saved.
   const [seen, setSeen] = useState<Record<string, boolean>>({});
-  const [ratedIds, setRatedIds] = useState<Record<string, true>>({});
+  const [ratedIds, setRatedIds] = useState<Record<string, number>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const artistRef = useRef<HostInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -162,7 +161,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     </View>
   );
 
-  // Under the empty states the link is the last item, so it clears the gesture bar; atop the rating card it must not.
+  // Under the empty states the link is the last item, so it clears the gesture bar; the rating card's own padding does that.
   const fullListLink = (clearBottomInset: boolean) =>
     festivalId ? (
       <AppPressable
@@ -219,6 +218,21 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     );
   }
 
+  if (archived) {
+    return (
+      <View style={styles.screen}>
+        {header}
+        <EmptyState
+          icon="archive-outline"
+          title="This festival is archived"
+          message="Ratings are closed."
+          action={{ label: COPY.wrap.open, onPress: () => router.replace({ pathname: '/wrap', params: { festival: festivalId } }) }}
+        />
+        {fullListLink(true)}
+      </View>
+    );
+  }
+
   if (error && !data && notFound) {
     return (
       <View style={styles.screen}>
@@ -251,7 +265,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     );
   }
 
-  if (!data) return loadingView;
+  if (!data || archived === undefined) return loadingView;
 
   if (isWrapUpcoming(data.festival)) {
     return (
@@ -309,11 +323,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
       keyboardShouldPersistTaps="handled">
       {header}
       <Text style={styles.progress} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {data.festival.name}
-      </Text>
-      {fullListLink(false)}
-      <Text style={styles.progress} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {`${index + 1} of ${data.sets.length}`}
+        {`${data.festival.name} · ${index + 1} of ${data.sets.length}`}
       </Text>
       <View
         style={styles.rail}
@@ -322,15 +332,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         accessibilityLabel="Rating progress"
         accessibilityValue={{ min: 1, max: data.sets.length, now: index + 1, text: `${index + 1} of ${data.sets.length}` }}
       >
-        <View
-          style={[
-            styles.railFill,
-            {
-              width: `${((index + 1) / data.sets.length) * 100}%`,
-              backgroundColor: safeStageColor(set.stageId ? getStageColor(set.stageId) : undefined, t.colors.text.muted),
-            },
-          ]}
-        />
+        <View style={[styles.railFill, { width: `${((index + 1) / data.sets.length) * 100}%` }]} />
       </View>
       <Text ref={artistRef} style={styles.artist} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
         <ArtistNameInline name={set.artist || 'Unknown artist'}>{set.artist || 'Unknown artist'}</ArtistNameInline>
@@ -340,51 +342,38 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
           {meta}
         </Text>
       ) : null}
-      <View style={styles.caughtRow}>
-        <Button
-          label="Saw it"
-          variant={seen[set.setId] === true ? 'primary' : 'secondary'}
-          accessibilityState={{ selected: seen[set.setId] === true }}
-          onPress={() => {
-            mark(set.setId, true);
+      <View style={styles.rating} onTouchStart={cancelPendingAdvance}>
+        <RatingButtons
+          key={set.setId}
+          setId={set.setId}
+          festivalId={festivalId}
+          initial={{ rating: ratedIds[set.setId] ?? null, note: null }}
+          showMemory={false}
+          onCleared={() => setRatedIds(({ [set.setId]: _cleared, ...rest }) => rest)}
+          onRated={(rating) => {
+            setRatedIds((prev) => ({ ...prev, [set.setId]: rating }));
             setSeen((prev) => ({ ...prev, [set.setId]: true }));
-            AccessibilityInfo.announceForAccessibility('Rate it');
+            AccessibilityInfo.announceForAccessibility('Saved, next set');
+            mark(set.setId, true);
+            next();
           }}
-          style={styles.caughtButton}
-        />
-        <Button
-          label="Missed it"
-          variant={seen[set.setId] === false ? 'primary' : 'secondary'}
-          accessibilityState={{ selected: seen[set.setId] === false }}
-          onPress={() => {
-            mark(set.setId, false);
-            setSeen((prev) => ({ ...prev, [set.setId]: false }));
-            advance();
-          }}
-          style={styles.caughtButton}
         />
       </View>
-      {seen[set.setId] === true ? (
-        <View style={styles.rating} onTouchStart={cancelPendingAdvance}>
-          <RatingButtons
-            key={set.setId}
-            setId={set.setId}
-            festivalId={festivalId}
-            showMemory={false}
-            onCleared={() => setRatedIds(({ [set.setId]: _cleared, ...rest }) => rest)}
-            onRated={() => {
-              setRatedIds((prev) => ({ ...prev, [set.setId]: true }));
-              AccessibilityInfo.announceForAccessibility('Saved, next set');
-              mark(set.setId, true);
-              next();
-            }}
-          />
-        </View>
-      ) : null}
+      <Button
+        label="Missed it"
+        variant={seen[set.setId] === false ? 'primary' : 'secondary'}
+        accessibilityState={{ selected: seen[set.setId] === false }}
+        onPress={() => {
+          mark(set.setId, false);
+          setSeen((prev) => ({ ...prev, [set.setId]: false }));
+          advance();
+        }}
+      />
       <View style={styles.navRow}>
         {index > 0 ? <Button label="Back" variant="ghost" onPress={back} style={styles.navButton} /> : null}
         <Button label="Skip" variant="ghost" onPress={advance} style={[styles.navButton, styles.skip]} />
       </View>
+      {fullListLink(false)}
     </ScrollView>
   );
 }
@@ -419,14 +408,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.secondary,
     textAlign: 'center',
   },
-  caughtRow: {
-    flexDirection: 'row',
-    gap: t.spacing[2],
-    marginTop: t.spacing[3],
-  },
-  caughtButton: {
-    flex: 1,
-  },
   fullList: {
     minHeight: 44,
     justifyContent: 'center',
@@ -446,6 +427,7 @@ const useStyles = makeStyles((t) => ({
   railFill: {
     height: '100%',
     borderRadius: t.radii.pill,
+    backgroundColor: t.colors.accent.aqua,
   },
   navRow: {
     flexDirection: 'row',
