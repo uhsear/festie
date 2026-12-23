@@ -18,4 +18,18 @@ describe('T50 mobile festival share', () => {
     expect(src).toContain('icon="share-outline"');
     expect(src).toContain('flexWrap');
   });
+
+  const card = src.slice(src.indexOf('function FestivalCard'), src.indexOf('function PastFestivalsRow'));
+
+  it('shows no status badge on a card, but still speaks the status', () => {
+    expect(src).not.toMatch(/statusBadge|hideStatus|badge/i);
+    expect(card).toContain('FESTIVAL_STATUS_LABEL[status]');
+  });
+
+  it('keeps Follow and Share inside the card as siblings of its pressable', () => {
+    expect(card).toMatch(/<View\s+style=\{\[styles\.card,/);
+    expect(card.match(/<AppPressable/g)).toHaveLength(1);
+    expect(card.indexOf('</AppPressable>')).toBeLessThan(card.indexOf('<FollowButton'));
+    expect(card.indexOf('</AppPressable>')).toBeLessThan(card.indexOf('<Button'));
+  });
 });
