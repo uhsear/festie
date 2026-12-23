@@ -73,7 +73,7 @@ describe('OfflineStatusChip', () => {
     vi.useRealTimers();
   });
 
-  it('compact: keeps the reminder sentence for screen readers but shows only the button on a phone', () => {
+  it('compact: keeps the reminder sentence for screen readers but shows only the button below sm', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     h.days = [{ date: '2026-11-10' }];
     h.hook.hasMap = false;
@@ -81,7 +81,7 @@ describe('OfflineStatusChip', () => {
     const { getByText } = render(<OfflineStatusChip remind compact />);
     const sentence = getByText('Download the lineup on wifi so it works without signal.');
     expect(sentence.className).toContain('max-sm:sr-only');
-    // The box styling starts at sm, so a phone gets a bare button that fits beside other chips.
+    // The box styling starts at sm, so a narrower screen gets a bare button that fits beside other chips.
     expect(sentence.parentElement!.className).not.toMatch(/(^|\s)(border|bg-bg-secondary|px-3)(\s|$)/);
     vi.useRealTimers();
   });

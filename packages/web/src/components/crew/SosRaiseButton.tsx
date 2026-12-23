@@ -154,7 +154,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           role="status"
           className={
             hint
-              ? 'absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-lg bg-bg-elevated px-3 py-1.5 type-caption text-text-primary shadow-lg'
+              ? 'absolute bottom-full right-0 mb-2 lg:bottom-auto lg:top-full lg:mb-0 lg:mt-2 whitespace-nowrap rounded-lg bg-bg-elevated px-3 py-1.5 type-caption text-text-primary shadow-lg'
               : 'sr-only'
           }
         >
@@ -171,7 +171,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           onPointerLeave={cancelHold}
           onContextMenu={(e) => e.preventDefault()}
           onClick={onTriggerClick}
-          className={`relative flex h-16 w-16 select-none touch-none flex-col items-center justify-center rounded-full bg-accent-coral-strong text-text-on-accent shadow-lg hover:bg-[var(--color-accent-coral-strong-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary${ring}`}
+          className={`relative flex size-14 select-none touch-none flex-col items-center justify-center rounded-full bg-accent-coral-strong text-text-on-accent shadow-lg hover:bg-[var(--color-accent-coral-strong-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary${ring}`}
         >
           <svg className="pointer-events-none absolute inset-0 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
             <circle

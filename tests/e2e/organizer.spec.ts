@@ -101,7 +101,7 @@ test('organizer journey: create, submit, decline, fix, approve and share', async
   await expect(ownerPage.getByText('Announce lineup')).toHaveCount(0);
 
   // 4. A names-only draft can be submitted.
-  await ownerPage.getByRole('button', { name: 'Details', exact: true }).click();
+  await ownerPage.getByRole('tab', { name: 'Details', exact: true }).click();
   await ownerPage.getByRole('button', { name: 'Submit for review' }).click();
   await ownerPage.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(ownerPage.getByText('Sent. Festie usually reviews within 2 working days. We will email you.').first()).toBeVisible();
@@ -109,7 +109,7 @@ test('organizer journey: create, submit, decline, fix, approve and share', async
 
   // 5. The admin declines with a note.
   await page.goto(`${app.baseUrl}/admin?tab=organizations`);
-  await page.getByRole('button', { name: /^Review queue \(1\)/ }).click();
+  await page.getByRole('tab', { name: /^Review queue \(1\)/ }).click();
   await page.getByRole('button', { name: `Decline ${festivalName}` }).click();
   await page.getByRole('dialog').getByRole('textbox').fill('Add the festival days.');
   await page.getByRole('dialog').getByRole('button', { name: 'Decline', exact: true }).click();
@@ -149,11 +149,11 @@ test('organizer journey: create, submit, decline, fix, approve and share', async
   await expectAxeClean(viewerPage, 'in the read-only editor');
   await expect(viewerPage.getByRole('button', { name: /^Save/ })).toHaveCount(0);
   await expect(viewerPage.getByRole('button', { name: 'Submit for review' })).toHaveCount(0);
-  await expect(viewerPage.getByRole('button', { name: 'Import lineup', exact: true })).toHaveCount(0);
+  await expect(viewerPage.getByRole('tab', { name: 'Import lineup', exact: true })).toHaveCount(0);
 
   // 8. The admin approves it. The festival goes live.
   await page.goto(`${app.baseUrl}/admin?tab=organizations`);
-  await page.getByRole('button', { name: /^Review queue \(1\)/ }).click();
+  await page.getByRole('tab', { name: /^Review queue \(1\)/ }).click();
   await expectAxeClean(page, 'on the review queue');
   await page.getByRole('button', { name: `Approve ${festivalName}` }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click();

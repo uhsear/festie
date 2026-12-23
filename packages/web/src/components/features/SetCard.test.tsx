@@ -320,10 +320,12 @@ describe('SetCard', () => {
       expect(screen.getByText('Maybe')).toBeInTheDocument();
     });
 
-    it('disables the priority buttons for an archived festival', () => {
+    it('shows the pick as a label without buttons for an archived festival', () => {
       readOnly.value = true;
+      mockPicks('must');
       render(<SetCard {...defaultProps} showPicks />);
-      expect(screen.getByRole('button', { name: 'Must See: Daft Punk' })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByText('Must See: Daft Punk')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Must See|Want|Maybe/ })).toBeNull();
     });
 
     it('names the priority group after the artist', () => {
@@ -648,6 +650,12 @@ describe('SetCard', () => {
     render(<SetCard {...defaultProps} stageColor="#00ff00" />);
     expect(screen.getByTestId('set-card-rail').style.background).toBe('rgb(0, 255, 0)');
     expect(screen.getByText('Main Stage')).toHaveClass('text-text-primary');
+  });
+
+  it('draws no rail and no rail gutter for an act with no stage', () => {
+    render(<SetCard {...defaultProps} stageName="" />);
+    expect(screen.queryByTestId('set-card-rail')).not.toBeInTheDocument();
+    expect(screen.getByTestId('set-card')).not.toHaveClass('pl-6');
   });
 
   it('leads with the time in tabular numerals, above the stage and the artist', () => {

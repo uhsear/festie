@@ -44,7 +44,14 @@ function buildApp(stores: any) {
     getRequestIp: () => '127.0.0.1',
     clearUserSessionCookie: noop,
     invalidateUserCache: noop,
-    stores,
+    stores: {
+      organizations: { lastOwnerOrganizationNames: async () => [] },
+      crews: { handOverOwnedCrews: async () => [] },
+      refreshTokens: { revokeAll: async () => {} },
+      deviceTokens: { deleteByUser: async () => {} },
+      profiles: { deleteByUserId: async () => [] },
+      ...stores,
+    },
   };
   const app = express();
   app.use(express.json());

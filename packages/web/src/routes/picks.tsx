@@ -264,7 +264,6 @@ function PicksViewInner() {
       <div className="pb-5 max-w-[600px] mx-auto w-full" role="region" aria-label="My picks">
         <OfflineReadinessCard festivalId={currentFestival.id} className="mb-3" />
         <EmptyState
-          ghostRow="picks"
           title="No picks yet"
           description="Tap Must See, Want to See or Maybe on any set to start your plan. Your first pick joins the festival."
           cta={{ label: 'Browse the lineup', onClick: () => navigate({ to: '/cards' }) }}
@@ -477,7 +476,6 @@ function PicksViewInner() {
           />
           <MarkedNoSet />
           <EmptyState
-            ghostRow="picks"
             title="No picks yet"
             description="Browse the lineup and tap the sets you want to see."
             cta={{ label: 'Browse the lineup', onClick: () => navigate({ to: '/cards' }) }}

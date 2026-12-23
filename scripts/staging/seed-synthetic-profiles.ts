@@ -19,35 +19,12 @@
  * before any connection opens. The festival must exist already (load it with the normal tools).
  */
 
-import { Client, Pool, type PoolClient } from 'pg';
+import { Pool, type PoolClient } from 'pg';
+import { assertSeedDatabase } from './seed-demo-festival';
 
 const PRIORITIES = ['must', 'want-to-see', 'maybe'];
-const PRODUCTION_DATABASE = 'festival_planner'; // secret-scan: allow names the guarded production database on purpose
 const ID_PREFIX = 'synth-';
 const BATCH = 500;
-
-/** The database name the way pg reads it, so the guard and the connection cannot disagree. */
-function databaseName(databaseUrl: string): string {
-  try {
-    const { protocol } = new URL(databaseUrl);
-    if (protocol !== 'postgres:' && protocol !== 'postgresql:') return '';
-    return new Client({ connectionString: databaseUrl }).database ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function assertSafeSeedDatabase(databaseUrl: string): void {
-  const name = databaseName(databaseUrl);
-  if (name === PRODUCTION_DATABASE) {
-    throw new Error(`Refusing to seed "${PRODUCTION_DATABASE}": that is the production database. Use a _staging or _test database.`);
-  }
-  if (!/_(?:staging|test)$/.test(name)) {
-    throw new Error(
-      `Refusing to seed database "${name}": the name must end in _staging or _test. Point SEED_DATABASE_URL at a private staging or test database.`,
-    );
-  }
-}
 
 interface Args {
   festival: string;
@@ -165,7 +142,7 @@ async function seed(pool: Pool, { festival, count, picks }: Args) {
 async function main() {
   const databaseUrl = process.env.SEED_DATABASE_URL;
   if (!databaseUrl) throw new Error('Set SEED_DATABASE_URL to a staging or test database.');
-  assertSafeSeedDatabase(databaseUrl);
+  assertSeedDatabase(databaseUrl, ['staging', 'test']);
   const args = readArgs(process.argv.slice(2));
   const pool = new Pool({ connectionString: databaseUrl });
   try {

@@ -4,6 +4,7 @@ import { getStorage } from '../platform/storage';
 import { api } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
 import { INBOX_COPY } from '../constants/inboxCopy';
+import { reuseUnchanged, skipSameState } from './persistUnchanged';
 
 export interface InboxItem {
   id: string;
@@ -31,6 +32,8 @@ interface InboxState {
   loaded: boolean;
   loading: boolean;
   error: string | null;
+  /** User id the rows belong to; it outlives a session that ended without a sign-out. Persisted. */
+  ownerId?: string;
   load: () => Promise<void>;
   markAllSeen: () => Promise<void>;
 }
@@ -74,9 +77,12 @@ export const useInboxStore = create<InboxState>()(
         set({ loading: true, error: null });
         const answer = async () => {
           try {
-            const items = await api.get<InboxItem[]>(`/notifications/history?limit=${INBOX_LIMIT}`);
+            const fetched = await api.get<InboxItem[]>(`/notifications/history?limit=${INBOX_LIMIT}`);
             // A logout while the request was out reset the store; its answer belongs to the account that left.
             if (inFlight !== request || !get().loading) return;
+            // The same rows keep their array, so an unchanged refresh neither renders the list nor writes to disk.
+            const shown = get().items;
+            const items = JSON.stringify(fetched) === JSON.stringify(shown) ? shown : fetched;
             // First load starts from "all seen" so nobody opens to a badge of 50.
             const seenAt = get().seenAt ?? items[0]?.createdAt ?? EPOCH_ISO;
             set({ items, seenAt, loaded: true, loading: false, error: null });
@@ -108,9 +114,32 @@ export const useInboxStore = create<InboxState>()(
     }),
     {
       name: 'festie-inbox',
-      storage: createJSONStorage(() => getStorage()),
+      storage: skipSameState(createJSONStorage(() => getStorage())),
       // Items persist so a cold start without signal still shows what the user already received.
-      partialize: (state) => ({ seenAt: state.seenAt, items: state.items.slice(0, INBOX_LIMIT) }),
+      partialize: reuseUnchanged((state: InboxState) => ({
+        seenAt: state.seenAt,
+        items: state.items.slice(0, INBOX_LIMIT),
+        ownerId: state.ownerId,
+      })),
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<InboxState> | undefined;
+        // Async storage can answer after another account signed in.
+        if (current.ownerId && saved?.ownerId && saved.ownerId !== current.ownerId) return current;
+        return { ...current, ...saved, ownerId: current.ownerId ?? saved?.ownerId };
+      },
     },
   ),
 );
+
+// A claim before async storage answered saved an empty inbox over the blob, so save the restored rows again.
+useInboxStore.persist.onFinishHydration(() => useInboxStore.setState({}));
+
+/** Tie the inbox to the signed-in user; another account's rows and seen marker go first. */
+export function claimInbox(userId: string): void {
+  const { ownerId } = useInboxStore.getState();
+  if (ownerId === userId) return;
+  useInboxStore.setState({
+    ...(ownerId && { items: [], seenAt: null, loaded: false, loading: false, error: null }),
+    ownerId: userId,
+  });
+}

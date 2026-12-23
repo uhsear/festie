@@ -438,6 +438,8 @@ describe('share page: round 4 sparse data and errors', () => {
     assert.ok(none.text.includes('has not picked any sets for'));
     assert.ok(!none.text.includes('0 total picks') && !none.text.includes('Compare with my picks') && !none.text.includes('Add their picks'));
     assert.ok(none.text.includes('Open in the app') && none.text.includes('New to Festie?'));
+    assert.ok(none.text.includes('<a class="ds-cta" href="http://localhost:3000/?ref=share-picks">Plan your own schedule</a>'));
+    assert.ok(!none.text.includes('New to Festie? Plan your own schedule'), 'the old text link does not repeat the button');
   });
 
   test('inlines the theme script and allows it by hash', async () => {

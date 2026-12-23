@@ -35,24 +35,26 @@ export default function FestivalListRow({
   <div
       className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between hover:bg-bg-card/80 transition-colors"
   >
-    <Checkbox
-      label={<span className="sr-only">{`Select ${festival.name}`}</span>}
-      checked={selected}
-      onChange={onToggleSelected}
-      className="mr-3 shrink-0"
-    />
-    <div className="flex-1 min-w-0">
-      <h2 className="text-base font-semibold text-text-primary">
-        {festival.name}
-        {!festival.published && (
-          <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-amber/20 text-accent-amber text-xs font-semibold">
-            {waitingForReview ? 'Waiting for review' : 'Draft'}
-          </span>
-        )}
-      </h2>
-      <p className="text-sm text-text-muted">
-        {festival.location} · {pluralize(festival.stageCount ?? 0, 'stage')} · {pluralize(festival.dayCount ?? 0, 'day')}
-      </p>
+    <div className="flex min-w-0 flex-1 items-start md:items-center">
+      <Checkbox
+        label={<span className="sr-only">{`Select ${festival.name}`}</span>}
+        checked={selected}
+        onChange={onToggleSelected}
+        className="mr-3 shrink-0"
+      />
+      <div className="flex-1 min-w-0">
+        <h2 className="text-base font-semibold text-text-primary">
+          {festival.name}
+          {!festival.published && (
+            <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-amber/20 text-accent-amber text-xs font-semibold">
+              {waitingForReview ? 'Waiting for review' : 'Draft'}
+            </span>
+          )}
+        </h2>
+        <p className="text-sm text-text-muted">
+          {festival.location} · {pluralize(festival.stageCount ?? 0, 'stage')} · {pluralize(festival.dayCount ?? 0, 'day')}
+        </p>
+      </div>
     </div>
     <div className="flex flex-wrap gap-2">
       <button

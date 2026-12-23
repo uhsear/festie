@@ -350,7 +350,7 @@ export const DISCOVER_COPY = {
   banner: {
     title: 'Set times are not out yet',
     // No act has a day yet, so days come before set times.
-    daysTitle: 'Days and set times are not out yet',
+    daysTitle: 'Daily lineup and set times are not out yet',
     joined: "We'll tell you when they are.",
     guest: 'Follow to hear when they are.',
   },
@@ -358,7 +358,7 @@ export const DISCOVER_COPY = {
   scheduleProgress: {
     times: 'Set times',
     days: 'Set times not out yet',
-    lineup: 'Days and set times not out yet',
+    lineup: 'Daily lineup not out yet',
   },
 } as const;
 

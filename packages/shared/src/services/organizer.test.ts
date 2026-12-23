@@ -170,11 +170,19 @@ describe('edit backup (two editors at once)', () => {
 
   it('keeps the form per festival, returns it after a reload and clears it', () => {
     const storage = memory();
-    expect(saveEditBackup(storage, 'f1', { name: 'Mine' }, new Date('2026-11-20T10:00:00Z'))).toBe(true);
-    expect(loadEditBackup(storage, 'f2')).toBeNull();
-    expect(loadEditBackup(storage, 'f1')).toEqual({ savedAt: '2026-11-20T10:00:00.000Z', form: { name: 'Mine' } });
-    clearEditBackup(storage, 'f1');
-    expect(loadEditBackup(storage, 'f1')).toBeNull();
+    expect(saveEditBackup(storage, 'u1', 'f1', { name: 'Mine' }, new Date('2026-11-20T10:00:00Z'))).toBe(true);
+    expect(loadEditBackup(storage, 'u1', 'f2')).toBeNull();
+    expect(loadEditBackup(storage, 'u1', 'f1')).toEqual({ savedAt: '2026-11-20T10:00:00.000Z', form: { name: 'Mine' } });
+    clearEditBackup(storage, 'u1', 'f1');
+    expect(loadEditBackup(storage, 'u1', 'f1')).toBeNull();
+  });
+
+  it('never gives one account the edits of another', () => {
+    const storage = memory();
+    saveEditBackup(storage, 'user-a', 'f1', { name: 'Mine' });
+    expect(loadEditBackup(storage, 'user-b', 'f1')).toBeNull();
+    clearEditBackup(storage, 'user-b', 'f1');
+    expect(loadEditBackup(storage, 'user-a', 'f1')?.form).toEqual({ name: 'Mine' });
   });
 
   it('survives blocked or full storage and a damaged entry', () => {
@@ -189,14 +197,14 @@ describe('edit backup (two editors at once)', () => {
         throw new Error('blocked');
       },
     };
-    expect(saveEditBackup(blocked, 'f1', {})).toBe(false);
-    expect(loadEditBackup(blocked, 'f1')).toBeNull();
-    expect(() => clearEditBackup(blocked, 'f1')).not.toThrow();
+    expect(saveEditBackup(blocked, 'u1', 'f1', {})).toBe(false);
+    expect(loadEditBackup(blocked, 'u1', 'f1')).toBeNull();
+    expect(() => clearEditBackup(blocked, 'u1', 'f1')).not.toThrow();
     const storage = memory();
-    storage.setItem(editBackupKey('f1'), '{not json');
-    expect(loadEditBackup(storage, 'f1')).toBeNull();
-    storage.setItem(editBackupKey('f1'), JSON.stringify({ savedAt: 'x', form: 'text' }));
-    expect(loadEditBackup(storage, 'f1')).toBeNull();
+    storage.setItem(editBackupKey('u1', 'f1'), '{not json');
+    expect(loadEditBackup(storage, 'u1', 'f1')).toBeNull();
+    storage.setItem(editBackupKey('u1', 'f1'), JSON.stringify({ savedAt: 'x', form: 'text' }));
+    expect(loadEditBackup(storage, 'u1', 'f1')).toBeNull();
   });
 });
 

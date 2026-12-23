@@ -198,17 +198,14 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
       <nav
         className={cn(
           'sub-header',
-          // Density: compact (tighter) on <640px, comfortable on desktop. px-6 is the page gutter, so the chrome and the content below share one left edge.
-          'flex items-center px-6 py-2 gap-[var(--space-3)]',
-          'sm:py-3 sm:gap-[var(--space-6)]',
+          // Below sm a 16px gutter and 8px gaps, so the picker and the status pill share row 1 at 320px.
+          'flex items-center px-4 sm:px-6 py-2 gap-2',
+          'sm:gap-x-3 md:py-3',
           // Short landscape phones: tighten the rows so the schedule keeps the height.
           '[@media(max-height:480px)_and_(orientation:landscape)]:py-1 [@media(max-height:480px)_and_(orientation:landscape)]:gap-y-1',
           'bg-[var(--color-bg-chrome)] backdrop-saturate-150 backdrop-blur-sm',
           'border-b border-border flex-wrap shrink-0',
-          // --space-9 never existed in the scale (invalid var -> column-gap
-          // silently dropped); --space-8 (2rem) is the nearest real step.
-          'sm:[column-gap:var(--space-8)]',
-          // md up the rows are planned (see the breaks below), so the gaps tighten to fit.
+          // md up the rows are planned (see the breaks below), with a wider column gap.
           'md:[column-gap:var(--space-4)] md:[row-gap:var(--space-2)]',
           '[backdrop-filter:saturate(150%)_blur(12px)]',
           '[box-shadow:0_1px_0_var(--color-overlay-1)]',
@@ -236,7 +233,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           </span>
         )}
 
-        {onSchedulePath && <ScheduleViewSwitcher className="ml-0 max-md:order-3" />}
+        {onSchedulePath && <ScheduleViewSwitcher className="ml-0 max-sm:order-3" />}
 
         {/* No box of its own: the day rail and the Filters button join the nav's flex lines, so `order` can place each one. */}
         <div className="contents">
@@ -246,7 +243,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               type="button"
               className={cn(
                 // Row 2 from md up, beside Search, so row 1 keeps its width for the day chips; with the view switch below md.
-                'relative order-2 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold min-h-[44px]',
+                'relative max-sm:order-2 md:order-2 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold min-h-[44px]',
                 !hasWideFold && 'md:hidden',
                 'cursor-pointer border-2 border-border text-text-secondary',
                 'transition-[scale] duration-(--duration-med) ease-(--ease-out) press-scale',
@@ -275,7 +272,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         {/* Day tabs */}
         {showDaySkeleton && (
           <div
-            className="day-tabs flex gap-[var(--space-3)] overflow-x-auto scrollbar-hide min-w-0 max-md:order-1 max-md:w-full md:flex-[1_1_auto]"
+            className="day-tabs flex gap-[var(--space-3)] overflow-x-auto scrollbar-hide min-w-0 max-md:order-1 max-sm:w-full sm:flex-[1_1_auto]"
             aria-hidden="true"
           >
             {Array.from({ length: 3 }).map((_, i) => (
@@ -289,11 +286,11 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             className={cn(
               // The time-zone label wraps under the chips on a narrow row instead of being cut off.
               'day-tabs-scroll relative min-w-0 flex flex-wrap items-center gap-x-[var(--space-3)] gap-y-1',
-              // Below md the day rail owns the second chrome row.
-              'max-md:order-1 max-md:w-full',
-              // From md up the rail asks for the width of its whole chip set, so it wraps to a row of its own before a chip is cut,
+              // Below md the day rail owns the second chrome row; below sm it takes the whole of it.
+              'max-md:order-1 max-sm:w-full',
+              // From sm up the rail asks for the width of its whole chip set, so it wraps to a row of its own before a chip is cut,
               // and scrolls (with a fade) only when the set is wider than the nav itself.
-              'md:flex-[1_1_auto]',
+              'sm:flex-[1_1_auto]',
             )}
           >
             <ScrollRow
@@ -387,10 +384,16 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         </div>
 
         {(currentProfile || onSchedulePath) && (
-          <ScheduleStatusLine showFreshness={onSchedulePath && !setTimesPending(sets)} className="max-md:order-4 md:order-3 md:max-xl:order-5" />
+          // Off the schedule views the line only holds the save state, so below md it stays an icon. From sm to md it shares
+          // a line with the day rail, so the icon's width is reserved there.
+          <ScheduleStatusLine
+            showFreshness={onSchedulePath && !setTimesPending(sets)}
+            compact={!onSchedulePath}
+            className={cn(onSchedulePath ? 'max-md:order-4' : 'sm:max-md:min-w-4', 'md:order-3 md:max-lg:order-5')}
+          />
         )}
 
-        {/* md up: a full-width zero-height line between row 1 (picker, status pill, view, day chips, and from xl Group by) and row 2 (Filters, search, My picks, Group by below xl, and from xl the stage chips and status; below xl those two take row 3). A flex line never shrinks below zero, so the two row gaps around it stay. */}
+        {/* md up: a full-width zero-height line between row 1 (picker, status pill, view, day chips, and from lg Group by) and row 2 (Filters, search, My picks, Group by below lg, and from lg the stage chips and status; below lg those two take row 3). A flex line never shrinks below zero, so the two row gaps around it stay. */}
         {/* Only when there is a row 2: festival-only and day-only pages have just the status line there, which sits on row 1. */}
         {!dayOnly && !festivalOnly && (
           <>
@@ -400,11 +403,11 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               className="hidden md:order-1 md:block md:h-0 md:basis-full"
             />
 
-            {/* Below xl the stage chips and the status line take a third row of their own, so a long stage list never runs into the status. */}
+            {/* Below lg the stage chips and the status line take a third row of their own, so a long stage list never runs into the status. */}
             <div
               aria-hidden="true"
               data-testid="subheader-row-break-2"
-              className="hidden md:max-xl:order-3 md:max-xl:block md:max-xl:h-0 md:max-xl:basis-full"
+              className="hidden md:max-lg:order-3 md:max-lg:block md:max-lg:h-0 md:max-lg:basis-full"
             />
           </>
         )}
@@ -457,7 +460,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         )}
 
         {showGroupBy && (
-          <div className="flex items-center gap-2 md:order-2 xl:order-none" role="group" aria-labelledby="cards-group-by">
+          <div className="flex items-center gap-2 md:order-2 lg:order-none" role="group" aria-labelledby="cards-group-by">
             <span id="cards-group-by" className="text-[length:var(--font-size-14)] text-text-secondary">
               Group by
             </span>
@@ -518,7 +521,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
 
         {/* Stage filter chips */}
         {showStageSkeleton && (
-          <div className="stage-filter-scroll relative min-w-0 w-full md:order-2 md:max-xl:order-4 md:w-auto md:flex-[1_1_8rem]" aria-hidden="true">
+          <div className="stage-filter-scroll relative min-w-0 w-full md:order-2 md:max-lg:order-4 md:w-auto md:flex-[1_1_8rem]" aria-hidden="true">
             <div className="filter-stage flex gap-[var(--space-3)] flex-nowrap overflow-x-auto scrollbar-hide">
               {Array.from({ length: 4 }).map((_, i) => (
                 <Skeleton key={i} className="h-[44px] w-[76px] rounded-full shrink-0" />
@@ -531,7 +534,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           <ScrollRow
             label="Filter by stage"
             selectedKey={activeStages.join(',')}
-            className="stage-filter-scroll w-full md:order-2 md:max-xl:order-4 md:w-auto md:flex-[1_1_8rem]"
+            className="stage-filter-scroll w-full md:order-2 md:max-lg:order-4 md:w-auto md:flex-[1_1_8rem]"
             trackClassName="filter-stage flex gap-[var(--space-3)] flex-nowrap"
           >
               <button

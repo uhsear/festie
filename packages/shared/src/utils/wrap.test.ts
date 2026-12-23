@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
-import { artistOf, buildWrapCards, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline } from './wrap';
+import { artistOf, buildWrapCards, historyFacts, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline } from './wrap';
 
 const festival: WrapFestival = {
   id: 'f1',
@@ -151,7 +151,7 @@ describe('buildWrapCards', () => {
       kicker: 'YOUR PLAN',
       headline: '1 set planned',
       sub: '1 must-see · 1 day · 1 stage',
-      rows: [{ primary: 'A', secondary: 'Main' }],
+      rows: [{ primary: 'A', secondary: 'Fri · Main' }],
     });
     expect(cards[1]!.headline).toBe('1 hour of music');
     expect(cards[1]!.stats).toEqual([
@@ -177,6 +177,58 @@ describe('buildWrapCards', () => {
     expect(summary.stats).toContainEqual({ label: 'Stages', value: '1' });
   });
 
+  it('counts summary days over seen sets once any set is marked, keeping the plan card on every day', () => {
+    const daysOf = (caught: Array<boolean | null>) => {
+      const cards = buildWrapCards(wrap({ planned: caught.map((c, i) => planned({ setId: `s${i}`, dayIndex: i, caught: c })) }));
+      expect(cards[0]!.sub).toContain(' 3 days ');
+      return cards.find((c) => c.kind === 'summary')!.stats!.find((s) => s.label === 'Days')!.value;
+    };
+    expect(daysOf([true, false, null])).toBe('1');
+    expect(daysOf([false, false, false])).toBe('0');
+    expect(daysOf([null, null, null])).toBe('3');
+  });
+
+  it('lists an after-midnight set last in its night, on every card built from picks', () => {
+    const night = [
+      planned({ setId: 'closer', priority: 'must', startTime: '00:30', endTime: '01:30', crewAlso: 1 }),
+      planned({ setId: 'opener', priority: 'must', startTime: '14:00', endTime: '15:00', crewAlso: 1 }),
+      planned({ setId: 'next', priority: 'must', dayIndex: 1, startTime: '13:00', endTime: '14:00', crewAlso: 1 }),
+    ];
+    const cards = buildWrapCards(wrap({ planned: night, crew: { id: 'c1', name: 'Squad', memberCount: 2, photoAlbumUrl: null } }));
+    for (const kind of ['plan', 'crew', 'summary']) {
+      expect(cards.find((c) => c.kind === kind)!.rows!.map((r) => r.primary)).toEqual(['OPENER', 'CLOSER', 'NEXT']);
+    }
+  });
+
+  it('names the day on every row when the festival has more than one', () => {
+    const picks = [
+      planned({ setId: 'a', priority: 'must', crewAlso: 1 }),
+      planned({ setId: 'b', priority: 'must', dayIndex: 1, crewAlso: 1 }),
+    ];
+    const top = [rated({ setId: 'a', rating: 5 }), rated({ setId: 'b', rating: 4, dayIndex: 1 })];
+    const crew = { id: 'c1', name: 'Squad', memberCount: 2, photoAlbumUrl: null };
+    const twoDays = { ...festival, days: festival.days.slice(0, 2) };
+    const places = (over: Partial<WrapResponse>) =>
+      buildWrapCards(wrap({ festival: twoDays, crew, ...over })).flatMap((c) => (c.rows ? [[c.kind, ...c.rows.map((r) => r.secondary)]] : []));
+    expect(places({ planned: picks })).toEqual([
+      ['plan', 'Fri · Main', 'Sat · Main'],
+      ['crew', 'Fri · Main', 'Sat · Main'],
+      ['summary', 'Fri · Main', 'Sat · Main'],
+    ]);
+    expect(places({ topSets: top, allRatings: top })).toEqual([
+      ['top', 'Fri · Main', 'Sat · Main'],
+      ['summary', 'Fri · Main', 'Sat · Main'],
+    ]);
+  });
+
+  it('leaves the day off a row at a one-day festival, and when the day is unknown', () => {
+    const secondary = (days: WrapFestival['days'], dayIndex: number | null) =>
+      buildWrapCards(wrap({ festival: { ...festival, days }, planned: [planned({ setId: 'a', priority: 'must', dayIndex })] }))[0]!.rows![0]!.secondary;
+    expect(secondary(festival.days.slice(0, 1), 0)).toBe('Main');
+    expect(secondary(festival.days, null)).toBe('Main');
+    expect(secondary(festival.days, 9)).toBe('Main');
+  });
+
   it('uses plural forms and limits plan rows to 5 must-sees by day then start', () => {
     const sets = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) =>
       planned({ setId: id, priority: 'must', dayIndex: 1 - (i % 2), startTime: `1${i}:00`, endTime: `1${i}:30` }),
@@ -199,7 +251,7 @@ describe('buildWrapCards', () => {
     );
     expect(cards.map((c) => c.kind)).toEqual(['top', 'summary']);
     expect(cards[0]).toMatchObject({ kicker: 'YOUR TOP SETS', headline: 'X', sub: '#1 of 3 sets you rated' });
-    expect(cards[0]!.rows![1]).toEqual({ primary: 'Y', secondary: null, rating: 4, time: '8:00 PM' });
+    expect(cards[0]!.rows![1]).toEqual({ primary: 'Y', secondary: 'Fri', rating: 4, time: '8:00 PM' });
     expect(cards[1]!.headline).toBe('3 hours of music');
     expect(cards[1]!.rows).toHaveLength(2);
   });
@@ -259,8 +311,8 @@ describe('buildWrapCards', () => {
     expect(card.kicker).toBe('YOUR CREW');
     expect(card.headline).toBe('Squad agreed on 2 sets');
     expect(card.rows).toEqual([
-      { primary: 'B', secondary: 'Main', badge: '4 of 5', time: '10:00 PM' },
-      { primary: 'A', secondary: 'Main', badge: '2 of 5', time: '8:00 PM' },
+      { primary: 'B', secondary: 'Fri · Main', badge: '4 of 5', time: '10:00 PM' },
+      { primary: 'A', secondary: 'Fri · Main', badge: '2 of 5', time: '8:00 PM' },
     ]);
   });
 
@@ -397,6 +449,27 @@ describe('added caught sets (caughtExtra)', () => {
   });
 });
 
+describe('historyFacts', () => {
+  const row = {
+    festivalId: 'f1', festivalName: 'Test Fest', startDate: null, endDate: null,
+    totalRated: 3, avgRating: 4.5, stagesVisited: 2, daysAttended: 2, totalHours: 5,
+  };
+
+  it('lists the facts of one festival in order', () => {
+    expect(historyFacts(row)).toEqual(['3 rated', 'avg 4.5 of 5', '2 stages', '2 days', '5.0 hours']);
+  });
+
+  it('uses the singular for one, and leaves out an unknown average', () => {
+    expect(historyFacts({ ...row, totalRated: 1, avgRating: null, stagesVisited: 1, daysAttended: 1, totalHours: 1 })).toEqual([
+      '1 rated', '1 stage', '1 day', '1 hour',
+    ]);
+  });
+
+  it('counts unknown hours as zero', () => {
+    expect(historyFacts({ ...row, totalHours: null })).toContain('0.0 hours');
+  });
+});
+
 describe('sortRatingsForWrap and artistOf', () => {
   const ratedSet = (setId: string, rating: number, startTime: string | null): WrapRatedSet => ({
     setId,
@@ -414,6 +487,11 @@ describe('sortRatingsForWrap and artistOf', () => {
     const input = [ratedSet('late', 5, '22:00'), ratedSet('low', 3, '10:00'), ratedSet('early', 5, '18:00')];
     expect(sortRatingsForWrap(input).map((r) => r.setId)).toEqual(['early', 'late', 'low']);
     expect(input.map((r) => r.setId)).toEqual(['late', 'low', 'early']);
+  });
+
+  it('puts an after-midnight set after the evening ones, and a set with no time first', () => {
+    const input = [ratedSet('closer', 5, '00:30'), ratedSet('tba1', 5, null), ratedSet('opener', 5, '14:00'), ratedSet('tba2', 5, null)];
+    expect(sortRatingsForWrap(input).map((r) => r.setId)).toEqual(['tba1', 'tba2', 'opener', 'closer']);
   });
 
   it('falls back to Unknown artist, never a set id', () => {

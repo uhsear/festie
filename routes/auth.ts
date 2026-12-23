@@ -352,9 +352,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
       // With the platform off there is no /manage to link to, so skip the query and tell the client to hide the tab.
       const organizerPlatform = config.ORGANIZER_PLATFORM_ENABLED === true;
       const [profiles, pendingEmail, organizations] = await Promise.all([
-        depStores.profiles.getByUserId
-          ? depStores.profiles.getByUserId(req.user.userId)
-          : deps.getProfiles().then((all: any[]) => all.filter((p) => p.userId === req.user.userId)),
+        depStores.profiles.getByUserId(req.user.userId),
         depStores.emailTokens.getPendingEmailChange(user.id, user.email ?? null),
         organizerPlatform ? depStores.organizations.listForUser(user.id) : [],
       ]);

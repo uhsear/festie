@@ -7,7 +7,10 @@
 
 import { escapeHtml } from './sanitize';
 import { sanitizeColor } from './public-page';
+import { PRIORITY_LABEL, PRIORITY_LABELS } from '../../packages/shared/src/constants/config';
 import { COPY } from '../../packages/shared/src/constants/copy';
+import { colors as tokenColors } from '../../packages/shared/src/tokens/colors';
+import type { Priority } from '../../packages/shared/src/types/domain';
 import { reminderLeadLabel } from '../../packages/shared/src/utils/picksPlan';
 import { contrastRatioRgb, parseHex } from '../../packages/shared/src/utils/contrast';
 import { getInitials as sharedGetInitials } from '../../packages/shared/src/utils/colors';
@@ -190,11 +193,7 @@ export function pickTimedFestivalSet<T extends Pick<ExportSet, 'dayDate' | 'star
 }
 
 export function getExportPickLabel(priority: string | undefined) {
-  return ({
-    must: 'Must See',
-    'want-to-see': 'Want to See',
-    maybe: 'Maybe',
-  } as Record<string, string>)[priority as string] || 'Saved';
+  return PRIORITY_LABELS[priority as Priority] || 'Saved';
 }
 
 export function getExportPickChipClass(priority: string | undefined) {
@@ -355,9 +354,9 @@ export function buildExportHtml(
     : '';
 
   const categories: [string, string, string][] = [
-    ['must', 'Must See', '#ff3366'],
-    ['want-to-see', 'Want to See', '#00e8d0'],
-    ['maybe', 'Maybe', '#ffb020'],
+    ['must', PRIORITY_LABELS.must, tokenColors.priority.must],
+    ['want-to-see', PRIORITY_LABELS['want-to-see'], tokenColors.priority.want],
+    ['maybe', PRIORITY_LABELS.maybe, tokenColors.priority.maybe],
   ];
 
   const sections = categories
@@ -415,7 +414,7 @@ export function buildExportHtml(
         const stage = stageMap.get(set.stageId);
         const pri = memberPicks[set.id];
         const priClass = pri === 'must' ? 'chip-must' : pri === 'want-to-see' ? 'chip-want' : 'chip-maybe';
-        const priLabel = pri === 'must' ? 'Must' : pri === 'want-to-see' ? 'Want' : 'Maybe';
+        const priLabel = PRIORITY_LABEL[pri as Priority] || PRIORITY_LABEL.maybe;
         const overlap = myPicks[set.id] ? ' (shared)' : '';
         return `<div class="set-row"><span class="time">${escapeHtml(formatSetRangeLabel(set))}</span><span class="artist">${escapeHtml(set.artist)}${overlap}</span>${renderStageChip(stage)}<span class="chip ${priClass}">${escapeHtml(priLabel)}</span></div>`;
       }).join('');

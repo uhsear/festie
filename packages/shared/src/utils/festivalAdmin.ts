@@ -226,8 +226,9 @@ export function countFestivalChanges(
     if (norm(x.label) !== norm(y.label) || norm(x.date) !== norm(y.date)) total++;
   }
 
-  const setsBefore = new Map<string, string>();
-  daysBefore.forEach((d, i) => (d.sets ?? []).forEach((s) => setsBefore.set(s.id, setSignature(s, i))));
+  // Runs on every keystroke, and an edit keeps the objects it did not touch: only a different object or day is signed.
+  const setsBefore = new Map<string, { set: EditableSet; day: number }>();
+  daysBefore.forEach((d, day) => (d.sets ?? []).forEach((s) => setsBefore.set(s.id, { set: s, day })));
   const changedSetIds = new Set<string>();
   const newSetIds = new Set<string>();
   const seen = new Set<string>();
@@ -235,13 +236,13 @@ export function countFestivalChanges(
     (d.sets ?? []).forEach((s) => {
       seen.add(s.id);
       const old = setsBefore.get(s.id);
-      if (old === undefined) newSetIds.add(s.id);
-      else if (old !== setSignature(s, i)) changedSetIds.add(s.id);
+      if (!old) newSetIds.add(s.id);
+      else if ((old.set !== s || old.day !== i) && setSignature(old.set, old.day) !== setSignature(s, i)) changedSetIds.add(s.id);
     }),
   );
   for (const id of setsBefore.keys()) if (!seen.has(id)) total++;
   // The announced lineup counts as one change however many lines moved.
-  if (lineupSignature(a.lineup) !== lineupSignature(after.lineup)) total++;
+  if (a.lineup !== after.lineup && lineupSignature(a.lineup) !== lineupSignature(after.lineup)) total++;
   total += newSetIds.size + changedSetIds.size;
   return { total, changedSetIds, newSetIds };
 }
@@ -290,27 +291,20 @@ export function festivalStatusLine(
   return { state: published ? 'published' : 'draft', chip: published ? 'Published' : 'Draft', edited };
 }
 
-// An organizer has no Archived view, so only an admin can restore a deleted festival.
-const ORGANIZER_RESTORE = 'Festie can restore it if you ask. Contact support.';
+/** The limit of a soft delete, for every delete dialog. The 90 days are in retention_cleanup() (migrations). */
+export const DELETED_FESTIVAL_PURGE = 'After 90 days it is deleted permanently, with its crews, picks and ratings.';
 
 export function describeDeleteImpact(impact: DeleteImpact | null, scope: 'admin' | 'manage' = 'admin'): string {
-  const manage = scope === 'manage';
-  if (!impact) {
-    return manage
-      ? `People who joined this festival lose access. ${ORGANIZER_RESTORE}`
-      : 'People who joined this festival lose access until you restore it from Archived.';
-  }
-  if (impact.profiles === 0 && impact.crews === 0) {
-    return manage
-      ? `Nobody has joined this festival yet. ${ORGANIZER_RESTORE}`
-      : 'Nobody has joined this festival yet. You can restore it later from Archived.';
-  }
+  // An organizer has no Deleted view, so only an admin can restore a deleted festival.
+  const restore =
+    scope === 'manage' ? 'Festie can restore it if you ask. Contact support.' : 'You can restore it from Deleted.';
+  const after = `${restore} ${DELETED_FESTIVAL_PURGE}`;
+  if (!impact) return `People who joined this festival lose access. ${after}`;
+  if (impact.profiles === 0 && impact.crews === 0) return `Nobody has joined this festival yet. ${after}`;
   const p = impact.profiles === 1 ? '1 person' : `${impact.profiles} people`;
   const c =
     impact.crews === 0 ? 'no crews use it' : impact.crews === 1 ? '1 crew uses it' : `${impact.crews} crews use it`;
-  return manage
-    ? `${p} joined this festival and ${c}. They lose access. ${ORGANIZER_RESTORE} Their picks are kept.`
-    : `${p} joined this festival and ${c}. They lose access until you restore it from Archived. Their picks are kept.`;
+  return `${p} joined this festival and ${c}. They lose access. ${after}`;
 }
 
 interface HeldChangeLike {

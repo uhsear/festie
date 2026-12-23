@@ -89,16 +89,16 @@ function Chip({
     <div className={cn('flex flex-wrap items-center gap-2 text-xs tabular-nums', className)}>
       {showReminder ? (
         // Compact (the chip shares a row with other chips): below sm the box and its sentence give way to the button
-        // alone. The sentence stays for screen readers. Standing alone, the sentence is the reminder, so it stays visible.
+        // alone. The sentence stays for screen readers. Below xl it takes two lines, so the button stays in view. Standing alone, the sentence is the reminder, so it stays visible.
         <div
           className={cn(
             'flex items-center gap-x-3 gap-y-1',
             compact
-              ? 'sm:basis-full sm:flex-wrap sm:justify-between sm:rounded-lg sm:border sm:border-border sm:bg-bg-secondary sm:px-3 sm:py-1'
+              ? 'sm:justify-between sm:rounded-lg sm:border sm:border-border sm:bg-bg-secondary sm:px-3 sm:py-1'
               : 'basis-full flex-wrap justify-between rounded-lg border border-border bg-bg-secondary px-3 py-1',
           )}
         >
-          <p className={cn('min-w-0 flex-1 text-sm text-text-secondary', compact && 'max-sm:sr-only')}>{offlineReminderText(hasMap)}</p>
+          <p className={cn('min-w-0 flex-1 text-sm text-text-secondary', compact && 'max-sm:sr-only sm:max-xl:max-w-52')}>{offlineReminderText(hasMap)}</p>
           {button}
         </div>
       ) : (

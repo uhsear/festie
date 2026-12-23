@@ -1,48 +1,39 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// jsdom has no layout, so this pins the contract that decides whether the last row of a page can scroll above the
-// SOS dock: the shell wrapper keeps the dock's band as margin, and nothing may force #main-content taller than the
-// wrapper leaves it (the wrapper clips it, so a taller #main-content hides its own last 60-odd px).
+// jsdom has no layout, so this pins the contract that lets the page area run down to the tab bar: SOS sits in the
+// tab row, nothing reserves room for it, and nothing may force #main-content taller than the wrapper leaves it
+// (the wrapper clips it, so a taller #main-content hides its own last 60-odd px).
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
 const pages = read('src/styles/pages.css');
-const router = read('src/router.tsx');
 const shell = read('src/components/layout/AppShell.tsx');
-
-const routePaths = [...router.matchAll(/^\s*path: '([^']+)',/gm)].map((m) => m[1]!);
-
-// Routes that scroll somewhere other than #main-content, each with the rule that keeps their last row clear.
-const OVERLAY_ROUTES = ['/map'];
-const INNER_SCROLLER_ROUTES = ['/grid', '/timeline'];
-type Model = 'shell' | 'overlay' | 'inner-scroller';
-const modelOf = (path: string): Model =>
-  OVERLAY_ROUTES.includes(path) ? 'overlay' : INNER_SCROLLER_ROUTES.includes(path) ? 'inner-scroller' : 'shell';
 
 function rulesFor(selectorPart: string): string[] {
   return [...pages.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1]!.includes(selectorPart)).map((m) => m[2]!);
 }
 
-describe('every route keeps its last row clear of the SOS dock', () => {
-  it('lists the router routes, including the two that lost clearance before', () => {
-    expect(routePaths.length).toBeGreaterThan(20);
-    expect(routePaths).toEqual(expect.arrayContaining(['/cards', '/picks', '/festival-mode', '/caught', '/grid', '/map']));
+describe('the page area runs down to the tab row', () => {
+  it('reserves no strip for SOS on any route', () => {
+    for (const body of rulesFor('.main-content')) expect(body).not.toMatch(/margin-bottom/);
+    const sources = readdirSync(resolve(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter(
+      (file) => /\.(tsx?|css)$/.test(file) && !/\.test\.tsx?$/.test(file),
+    );
+    expect(sources.length).toBeGreaterThan(100);
+    expect(sources.filter((file) => /--sos-(band|dock)-/.test(read(`src/${file}`)))).toEqual([]);
   });
 
-  it('gives every route a clearance model, and every named exception is a real route', () => {
-    for (const path of [...OVERLAY_ROUTES, ...INNER_SCROLLER_ROUTES]) expect(routePaths).toContain(path);
-    for (const path of routePaths) expect(['shell', 'overlay', 'inner-scroller']).toContain(modelOf(path));
+  it('gives SOS a slot after the tabs in the bottom bar and at the end of the header, hidden while empty', () => {
+    expect(read('src/components/layout/BottomNav.tsx')).toMatch(
+      /<\/nav>\s*(\{\/\*.*\*\/\}\s*)?<div id="sos-slot-bar" className="[^"]*\bshrink-0\b[^"]*\bempty:hidden\b[^"]*" \/>\s*<\/div>/,
+    );
+    expect(read('src/components/layout/Header.tsx')).toMatch(
+      /<div id="sos-slot-top" className="[^"]*\bempty:hidden\b[^"]*" \/>\s*<\/div>\s*<\/header>/,
+    );
   });
 
-  it.each(routePaths)('%s: its scroll model reserves the dock band', (path) => {
-    const model = modelOf(path);
-    if (model === 'shell') {
-      expect(pages).toMatch(/\n\.main-content \{[^}]*margin-bottom: var\(--sos-band-h, 0px\);/);
-    } else if (model === 'inner-scroller') {
-      expect(pages).toMatch(/\.timeline-view \[data-scroll-sentinel\] \{[^}]*padding-bottom: var\(--sos-band-h, 0px\);/);
-    } else {
-      expect(pages).toMatch(/\.main-content:has\(\.map-page\) \{[^}]*margin-bottom: 0;/);
-    }
+  it('ends the grid scroller below the floating Jump to now and zoom controls on a phone', () => {
+    expect(pages).toMatch(/@media \(max-width: 1023px\) \{\s*\.timeline-view \.timeline-scroll \{[^}]*padding-bottom: 3\.25rem;/);
   });
 
   it('never gives #main-content a min-height above zero, so it shrinks to the wrapper', () => {

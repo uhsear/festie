@@ -130,7 +130,7 @@ export default function AdminDashboard() {
           </div>
           {health && (
             <details>
-              <summary className="cursor-pointer text-sm text-text-muted min-h-11 flex items-center">Details</summary>
+              <summary className="cursor-pointer text-sm text-text-muted py-3">Details</summary>
               <p className="text-xs text-text-muted mb-3">This server process. A restart resets these numbers.</p>
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
                 {healthDetailRows(health).map((row) => (

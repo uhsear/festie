@@ -59,6 +59,21 @@ describe('sharing service', () => {
     await resetShareLinks();
     expect(post).toHaveBeenCalledWith('/account/sharing/reset');
   });
+
+  it('status calls in one tick share one request, and a later call starts a new one while the first is pending', async () => {
+    let answerFirst = (_status: unknown) => {};
+    get.mockReturnValueOnce(new Promise((resolve) => { answerFirst = resolve; }));
+    get.mockResolvedValueOnce({ publicSchedule: false });
+    const first = fetchSharingStatus();
+    const sibling = fetchSharingStatus();
+    expect(get).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect((await fetchSharingStatus()).publicSchedule).toBe(false);
+    expect(get).toHaveBeenCalledTimes(2);
+    answerFirst({ publicSchedule: true });
+    expect((await first).publicSchedule).toBe(true);
+    expect((await sibling).publicSchedule).toBe(true);
+  });
 });
 
 describe('shared picks', () => {
