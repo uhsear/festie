@@ -16,9 +16,14 @@ export function setShareText(artistName: string, festivalName?: string | null, s
   return `Catch ${artistName}${fest}${time} 🎶`;
 }
 
-/** Heading of the "who's going" block. `going` counts named picks; `total` is the anonymous count. */
-export function whoGoingTitle(opts: { crewName?: string | null; going: number; total: number }): string {
-  const { crewName, going, total } = opts;
+/** Heading of the "who's going" block. `going` counts named picks; `total` is the anonymous count; `over` is an archived festival. */
+export function whoGoingTitle(opts: { crewName?: string | null; going: number; total: number; over?: boolean }): string {
+  const { crewName, going, total, over } = opts;
+  if (over) {
+    if (crewName) return going > 0 ? `${crewName} (${going} picked it)` : `No one in ${crewName} picked it`;
+    if (going > 0) return `Who picked it (${going})`;
+    return total > 0 ? `${total} picked it` : 'Nobody else picked it';
+  }
   if (crewName) return going > 0 ? `${crewName} (${going} going)` : `No one in ${crewName} going yet`;
   if (going > 0) return `Who's going (${going})`;
   return total > 0 ? `${total} going` : 'Nobody else going yet';
@@ -27,8 +32,9 @@ export function whoGoingTitle(opts: { crewName?: string | null; going: number; t
 /**
  * Sentence under the "who's going" heading when there is no row or note to list, else null.
  * A non-zero `total` with no rows means the picks are anonymous counts, so say how to see who.
+ * Null once the festival is archived: nobody can pick the set any more.
  */
-export function whoGoingEmptyLine(opts: { going: number; notes: number; total: number }): string | null {
-  if (opts.going > 0 || opts.notes > 0) return null;
+export function whoGoingEmptyLine(opts: { going: number; notes: number; total: number; over?: boolean }): string | null {
+  if (opts.over || opts.going > 0 || opts.notes > 0) return null;
   return opts.total > 0 ? 'Join a crew to see who.' : 'When friends pick this set, they show up here.';
 }
