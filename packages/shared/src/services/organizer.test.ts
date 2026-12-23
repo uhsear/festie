@@ -101,7 +101,7 @@ describe('organizerPublicLink', () => {
 
 describe('organizerFestivalDates', () => {
   it('formats the range, and says so when no day is dated', () => {
-    expect(organizerFestivalDates({ startDate: '2026-05-01', endDate: '2026-05-02' })).toBe('May 1 – May 2, 2026');
+    expect(organizerFestivalDates({ startDate: '2026-05-01', endDate: '2026-05-02' })).toBe('May 1–2, 2026');
     expect(organizerFestivalDates({ startDate: '2027-03-06', endDate: '2027-03-06' })).toBe('Mar 6, 2027');
     expect(organizerFestivalDates({ startDate: null, endDate: null })).toBe('Dates not set');
     expect(organizerFestivalDates({})).toBe('Dates not set');
