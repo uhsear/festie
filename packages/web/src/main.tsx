@@ -101,6 +101,19 @@ useAuthStore.subscribe((state) => {
   prevUserId = newId;
 });
 
+// All tabs share one session cookie. After another tab changes the account, this tab would still show the
+// old one while its writes are saved as the new one. Storage events never fire in the tab that wrote.
+window.addEventListener('storage', (event) => {
+  const tabUserId = useAuthStore.getState().user?.id;
+  if (event.key !== 'festie-auth' || !tabUserId) return;
+  try {
+    const savedUserId = event.newValue === null ? undefined : JSON.parse(event.newValue).state.user?.id;
+    if (savedUserId !== tabUserId) window.location.reload();
+  } catch (error) {
+    console.warn('Could not read the account another tab saved:', error);
+  }
+});
+
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 
 root.render(
