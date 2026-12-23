@@ -95,7 +95,7 @@ function SetCard({
   const clearInterest = useInterestClear(undoNotifier);
   const { tap, select, warning } = useHaptics();
   const [saving, setSaving] = useState(false);
-  // Archived festivals are read-only: the pick control stays visible but disabled.
+  // Archived festivals are read-only: a pick shows as a label.
   const readOnly = useFestivalReadOnly();
   const setStatus = useSetStatus(set);
   const move = useSetMove(set);
@@ -399,7 +399,7 @@ function SetCard({
       )}
 
       {/* Footer with the pick control and crew overlap */}
-      <div className={cn('card-footer', 'relative z-[2]', 'flex flex-wrap gap-y-2 items-center justify-between mt-3')}>
+      <div className={cn('card-footer', 'relative z-[2]', 'empty:hidden flex flex-wrap gap-y-2 items-center justify-between mt-3')}>
         {showPicks && dimmed && myPick && (
           // An ended pick is over: the action now is the rating, which lives on the set page.
           <button
@@ -420,7 +420,8 @@ function SetCard({
             artistName={artistName}
             myPick={myPick}
             syncState={pickSync?.state === 'saving' || pickSync?.state === 'queued' ? pickSync.state : null}
-            disabled={saving || readOnly}
+            disabled={saving}
+            readOnly={readOnly}
             onSelect={handlePriorityChange}
           />
         )}
