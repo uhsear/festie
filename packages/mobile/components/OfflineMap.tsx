@@ -1436,8 +1436,10 @@ export default function OfflineMap({
     const { y, height } = e.nativeEvent.layout;
     // A stage's name stands above its point, so it needs that much more room below the card.
     const top = y + height + (place.kind === 'stage' ? 24 : 0);
+    // A meeting point's flag and name hang below its point: about 63 at the largest text, 24 of it already kept clear.
+    const below = place.kind === 'meeting-point' ? ', 40' : '';
     webRef.current?.injectJavaScript(
-      `window.__festieReveal && window.__festieReveal(${longitude}, ${latitude}, ${top}, ${zoom}); true;`,
+      `window.__festieReveal && window.__festieReveal(${longitude}, ${latitude}, ${top}, ${zoom}${below}); true;`,
     );
   };
 

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
+import { shadeForDaylight } from '@festie/shared/utils';
 import { buildMapHtml } from './mapDocument';
 import {
   MAPLIBRE_CSS_SRC,
@@ -327,7 +328,7 @@ describe('map document live markers', () => {
     interface PlaceMarker { getElement: () => StubElement; options: { anchor: string; offset?: number[] } }
 
     /** Runs the document's own renderPins and renderMapData against stub DOM and MapLibre objects. */
-    function loadPlaces() {
+    function loadPlaces(source = html) {
       const markers: PlaceMarker[] = [];
       class Marker {
         constructor(readonly options: { element: StubElement; anchor: string; offset?: number[] }) {}
@@ -339,8 +340,8 @@ describe('map document live markers', () => {
       class LngLatBounds {
         extend() {}
       }
-      const start = html.indexOf('var SELECTED');
-      const code = html.slice(start, html.indexOf('// Zone polygons (Phase 4A).', start));
+      const start = source.indexOf('var SELECTED');
+      const code = source.slice(start, source.indexOf('// Zone polygons (Phase 4A).', start));
       const win = {} as { __festieSetSelected: (kind: string | null, id: string | null) => void };
       const create = () => new StubElement();
       const api = new Function(
@@ -369,6 +370,14 @@ describe('map document live markers', () => {
       expect(stage!.getElement().children[0]!.style.border).toBe('2px solid #ff00aa');
       expect(stage!.getElement().children[1]!.style.background).toBe('#ff00aa');
       expect(point!.options).toMatchObject({ anchor: 'top', offset: [0, 2] });
+    });
+
+    it('darkens the stem on Daylight, where it is the only mark of the exact point', () => {
+      const doc = loadPlaces(buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight'));
+      // The app sends the Stage-theme aqua for a stage without a colour.
+      doc.renderMapData({}, [place('stage', 'main', { color: colors.accent.aqua }), place('stage', 'side')]);
+      const stems = doc.markers.map((m) => m.getElement().children[1]!.style.background);
+      expect(stems).toEqual([shadeForDaylight(colors.accent.aqua), 'var(--festie-aqua)']);
     });
 
     it('shows a meeting-point name as text, never as markup, with the full name for a screen reader', () => {
@@ -536,9 +545,9 @@ describe('map document place taps and camera padding', () => {
     new Function('window', 'map', 'INSET', 'post', code)(win, map, { bottom: 80 }, (msg: unknown) => {
       throw new Error(JSON.stringify(msg));
     });
-    const reveal = (at: number, zoom: number | null = null) => {
+    const reveal = (at: number, zoom: number | null = null, ...below: number[]) => {
       y = at;
-      win.__festieReveal!(-81.4, 28.5, 200, zoom);
+      win.__festieReveal!(-81.4, 28.5, 200, zoom, ...below);
       return moves.splice(0);
     };
     // The clear area runs from 224 to 496, so its middle is 60 below the middle of the map.
@@ -547,6 +556,9 @@ describe('map document place taps and camera padding', () => {
     expect(reveal(223)).toMatchObject([{ center: [-81.4, 28.5], zoom: 15, offset: [0, 60] }]);
     expect(reveal(497)).toHaveLength(1);
     expect(reveal(300, 17)).toMatchObject([{ zoom: 17, offset: [0, 60] }]);
+    // A marker that hangs 40 below its point ends the clear area 40 higher, at 456.
+    expect(reveal(456, null, 40)).toEqual([]);
+    expect(reveal(457, null, 40)).toMatchObject([{ zoom: 15, offset: [0, 40] }]);
     // padding would stay on the map and shift every later move.
     expect(code).not.toContain('padding:');
   });

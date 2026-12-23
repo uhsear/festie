@@ -650,7 +650,7 @@ export function buildMapHtml(
     // color arrive resolved from the RN side (shared amenityGlyph) — no category
     // logic here. All text via textContent — never parsed as HTML.
     var MAPDATA_MARKERS = [];
-    // Daylight basemap: darken the amenity and zone colours (same factor as the
+    // Daylight basemap: darken the stage stem, amenity and zone colours (same factor as the
     // shared shadeForDaylight) so they hold 3:1 on the light ground. Non-hex passes through.
     var DAYLIGHT = ${theme === 'daylight'};
     function shade(c) {
@@ -675,7 +675,7 @@ export function buildMapHtml(
           el.appendChild(tag);
           var stem = document.createElement('span');
           stem.className = 'festie-stage-stem';
-          stem.style.background = p.color || 'var(--festie-aqua)';
+          stem.style.background = shade(p.color) || 'var(--festie-aqua)';
           el.appendChild(stem);
         } else {
           el.className = 'festie-amenity' + (p.amenityType === 'medical' ? ' festie-medical' : '');
@@ -901,11 +901,12 @@ export function buildMapHtml(
 
         // Moves an opened place into the area its card leaves clear: below top, above the tab bar. Without a
         // zoom it moves only a place that is covered. offset, not padding, because padding would persist.
-        window.__festieReveal = function (lng, lat, top, zoom) {
+        // below: extra room for a marker that hangs under its point.
+        window.__festieReveal = function (lng, lat, top, zoom, below) {
           try {
             var height = map.getContainer().clientHeight;
             var clearTop = top + 24;
-            var clearBottom = height - INSET.bottom - 24;
+            var clearBottom = height - INSET.bottom - 24 - (below || 0);
             var y = map.project([lng, lat]).y;
             if (!zoom && y >= clearTop && y <= clearBottom) return;
             map.easeTo({

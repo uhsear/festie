@@ -41,6 +41,7 @@ interface View {
 
 const STAGE: MapPin = { id: 'main', kind: 'stage', label: 'Main', latitude: 28.5, longitude: -81.4 };
 const WATER: MapPin = { id: 'tap', kind: 'amenity', label: 'Water', amenityType: 'water', latitude: 28.6, longitude: -81.3 };
+const MEET: MapPin = { id: 'mp1', kind: 'meeting-point', label: 'Totem', latitude: 28.7, longitude: -81.2 };
 
 function mountMap(initial: Partial<Props> = {}) {
   let props: Props = { docGen: 1, focusPinId: null, sosList: [], ...initial };
@@ -167,6 +168,14 @@ describe('the camera when a card opens', () => {
     // The stage's name stands above its point: 24 more than the card's lower edge.
     expect(map.take()).toEqual(['Reveal(-81.4, 28.5, 236, null)']);
     expect(src).toContain('<View key={cardSeq} style={styles.topSlot} pointerEvents="box-none" onLayout={revealPlace}>');
+  });
+
+  it('keeps room above the tab bar for a meeting point, whose name hangs below its point', () => {
+    const map = mountMap();
+    map.act((v) => v.selectPin(MEET));
+    map.take();
+    map.act((v) => v.revealPlace(layout(200)));
+    expect(map.take()).toEqual(['Reveal(-81.2, 28.7, 212, null, 40)']);
   });
 
   it('opens a stage from another screen with one move at zoom 17, and the next card at the current zoom', () => {
