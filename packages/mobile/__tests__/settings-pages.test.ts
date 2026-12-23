@@ -28,6 +28,11 @@ describe('More tab index and settings pages', () => {
     expect(page).toContain('if (!section || !PAGES[section.id]) return <TabsRedirect href="/(tabs)/account" />;');
   });
 
+  it('the reminders row of the ready card opens the notifications page, not the bare More list', () => {
+    const card = read('components/FestivalReadyCard.tsx');
+    expect(card).toContain("reminders: { pathname: '/(tabs)/account', params: { section: 'notifications' } },");
+  });
+
   it('a signed-out visitor sees no settings page', () => {
     expect(page).toContain('if (!user) return null;');
   });

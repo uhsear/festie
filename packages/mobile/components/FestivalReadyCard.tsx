@@ -3,18 +3,18 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { useFestivalReady } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { FESTIVAL_READY_COPY } from '@festie/shared/constants';
+import { FESTIVAL_READY_COPY, type AccountSectionId } from '@festie/shared/constants';
 import { offlineChipState, type FestivalReadyItem, type FestivalReadyKey } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import AppPressable from './AppPressable';
 
-type Route = '/(tabs)/crew' | '/(tabs)/account' | '/(tabs)/picks';
+type Route = '/(tabs)/crew' | '/(tabs)/picks' | { pathname: '/(tabs)/account'; params: { section: AccountSectionId } };
 
 // `picks` has no destination: the sets are right below the card.
 const DESTINATION: Partial<Record<FestivalReadyKey, Route>> = {
   crew: '/(tabs)/crew',
-  reminders: '/(tabs)/account',
+  reminders: { pathname: '/(tabs)/account', params: { section: 'notifications' } },
   offline: '/(tabs)/picks',
 };
 
