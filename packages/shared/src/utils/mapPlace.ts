@@ -6,10 +6,11 @@
  * web CrewMap and the mobile OfflineMap, so both show the same copy and math.
  */
 
-import { ARRIVED_LABEL, buildPursuit, etaMinutes, formatDistance, haversineMeters, nearestPin } from './geo';
+import { ARRIVED_LABEL, RECENT_FIX_MS, buildPursuit, etaMinutes, formatDistance, haversineMeters, nearestPin } from './geo';
 import type { Coord, Pursuit } from './geo';
 import { humanizeAmenityType } from './mapAuthoring';
 import type { FestivalCamera, MapPin } from './mapPins';
+import type { MeetingPointPrefillSearch } from './meetingPointSearch';
 import type { AmenityType, PeerLocation, SosEntry, Stage } from '../types/domain';
 
 /** Location state shared by web and mobile maps. */
@@ -181,9 +182,6 @@ export function stageCoord(
   return { latitude: s.latitude as number, longitude: s.longitude as number };
 }
 
-/** A fix is recent when it is 5 minutes old or less. */
-export const RECENT_FIX_MS = 300_000;
-
 export function isFixRecent(fixAtMs: number | null | undefined, nowMs: number): boolean {
   return typeof fixAtMs === 'number' && Number.isFinite(fixAtMs) && nowMs - fixAtMs <= RECENT_FIX_MS;
 }
@@ -329,15 +327,6 @@ export function meetingPointPrefill(place: MapPlace): { label: string; location:
   };
 }
 
-/** The /crew search a web place card sends to the Find tab, so the meeting-point form opens with the spot filled in. */
-export interface MeetingPointPrefillSearch {
-  mpLat: number;
-  mpLng: number;
-  mpLabel: string;
-  mpLocation: string;
-  mpStage?: string;
-}
-
 export function meetingPointPrefillSearch(place: MapPlace): MeetingPointPrefillSearch {
   const { label, location, stageReference } = meetingPointPrefill(place);
   return {
@@ -346,33 +335,6 @@ export function meetingPointPrefillSearch(place: MapPlace): MeetingPointPrefillS
     mpLabel: label,
     mpLocation: location,
     ...(stageReference ? { mpStage: stageReference } : {}),
-  };
-}
-
-// A router parses a bare "5" in the URL to a number, so a short stage name arrives as one.
-function searchText(value: unknown, max: number): string {
-  const text = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
-  return typeof text === 'string' ? text.trim().slice(0, max) : '';
-}
-
-function searchCoord(value: unknown, limit: number): number | null {
-  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-  return typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= limit ? n : null;
-}
-
-/** The prefill search, or null unless a finite in-range coordinate pair and a location are present. Lengths follow meetingPointPrefill. */
-export function parseMeetingPointPrefillSearch(search: Record<string, unknown>): MeetingPointPrefillSearch | null {
-  const mpLat = searchCoord(search.mpLat, 90);
-  const mpLng = searchCoord(search.mpLng, 180);
-  const mpLocation = searchText(search.mpLocation, 200);
-  if (mpLat === null || mpLng === null || !mpLocation) return null;
-  const mpStage = searchText(search.mpStage, 100);
-  return {
-    mpLat,
-    mpLng,
-    mpLabel: searchText(search.mpLabel, 100) || `Meet at ${mpLocation}`.slice(0, 100),
-    mpLocation,
-    ...(mpStage ? { mpStage } : {}),
   };
 }
 
@@ -386,11 +348,6 @@ export function placeFromMeetingPointPrefill(prefill: MeetingPointPrefillSearch)
     kindLabel: isStage ? 'Stage' : 'Place',
     coord: { latitude: prefill.mpLat, longitude: prefill.mpLng },
   };
-}
-
-/** A meeting-point id from the URL (`/crew?mp=<id>`), or null when it is not a usable id. */
-export function parseMeetingPointFocusId(value: unknown): string | null {
-  return searchText(value, 100) || null;
 }
 
 /** The pin behind a place-select or an open card, or null when it is no longer mapped. */
