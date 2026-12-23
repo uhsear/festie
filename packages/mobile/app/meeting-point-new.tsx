@@ -110,7 +110,7 @@ export default function MeetingPointNewScreen() {
     <ScrollView
       style={styles.screen}
       // The sheet reaches full height, where the form's last button would sit under the home indicator.
-      contentContainerStyle={{ padding: t.spacing[4], paddingBottom: insets.bottom + t.spacing[4] }}
+      contentContainerStyle={{ width: '100%', maxWidth: 512, alignSelf: 'center', padding: t.spacing[4], paddingBottom: insets.bottom + t.spacing[4] }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
