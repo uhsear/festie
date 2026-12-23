@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, Suspense } from 'react';
+import { useCallback, useEffect, useRef, useState, Suspense } from 'react';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Loader } from 'lucide-react';
 import { useAuthStore, useFestivalModeStore } from '@festie/shared';
+import { SET_SHEET_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useOffline } from '@festie/shared/hooks';
 import Header from './Header';
 import BottomNav from './BottomNav';
@@ -38,6 +40,7 @@ import { prefetchMainRoutes } from '../../router';
 import { cn } from '../../lib/utils';
 import { SocketContext } from '../../lib/socketContext';
 import { useThemeSync } from '../../lib/theme';
+import { useToast } from '../../lib/toastContext';
 import { createLazyMount } from '../../lib/lazyMount';
 
 const authRoutes = ['/login', '/register', '/signup/finish', '/forgot-password', '/reset-password', '/verify-email', '/login/discord', '/discord/signin', '/discord/link'];
@@ -169,10 +172,32 @@ export default function AppShell() {
 
   // Lives here because the set sheet remounts per set. The sheet records and clears it.
   const detailOpenerRef = useRef<HTMLElement | null>(null);
-  const closeDetailPanel = () => {
+  const closeDetailPanel = useCallback(() => {
     setDetailSet(null);
     setDetailAutoSpotify(false);
-  };
+  }, [setDetailSet, setDetailAutoSpotify]);
+
+  // detailSet is the copy taken when the sheet opened; the lineup holds the set as the organizer has it now.
+  const detailId = detailSet?.id;
+  const liveSet = useFestivalDataStore((s) => (detailId ? s.sets.find((x) => x.id === detailId) : undefined));
+  // Read from currentFestival, which changes together with the sets: currentFestivalId changes before they load.
+  const lineupFestivalId = useFestivalDataStore((s) => (s.sets.length > 0 ? s.currentFestival?.id : undefined));
+  const { toast } = useToast();
+  // The open set as last seen in a lineup. Only a set that was there can be removed: one from an API reply may never be.
+  const seenInLineup = useRef<{ setId: string; festivalId: string } | null>(null);
+  useEffect(() => {
+    const seen = seenInLineup.current;
+    if (!detailId) {
+      seenInLineup.current = null;
+    } else if (liveSet) {
+      seenInLineup.current = lineupFestivalId ? { setId: detailId, festivalId: lineupFestivalId } : null;
+    } else if (seen && seen.setId === detailId && seen.festivalId === lineupFestivalId) {
+      seenInLineup.current = null;
+      closeDetailPanel();
+      toast(SET_SHEET_COPY.setLink.gone.message, 'info');
+    }
+  }, [detailId, liveSet, lineupFestivalId, closeDetailPanel, toast]);
+
   // A failed load also closes, so the next tap on a set tries again.
   const DetailPanel = lazyDetailPanel.useLazyMount(detailSet !== null, closeDetailPanel);
   // Fetch the set sheet on idle so the first tap does not wait on the network.
@@ -311,7 +336,7 @@ export default function AppShell() {
         {detailSet && DetailPanel && (
           <DetailPanel
             key={detailSet.id}
-            set={detailSet}
+            set={liveSet ?? detailSet}
             autoOpenSpotify={detailAutoSpotify}
             onClose={closeDetailPanel}
             openerRef={detailOpenerRef}
