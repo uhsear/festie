@@ -10,7 +10,8 @@
 // contract and the ADRs are gitignored in the public repo (see .gitignore, "Internal docs"), so a
 // fresh public checkout has neither: the script reports "skipped" for them and still exits 0.
 //
-// shortcut: event names are found by regex on `.emit('literal'`; a name built at runtime is
+// shortcut: event names are found by regex on literals passed to `.emit` or to the emitter helpers
+// `toCrew`, `toRoom` and `broadcast`; a name built at runtime, or sent through a new helper, is
 // invisible. Upgrade to the TypeScript AST if an emitter ever computes event names.
 
 import fs from 'node:fs';
@@ -35,7 +36,10 @@ const IGNORED_EVENTS = new Map([
 ]);
 
 const SOURCE_EXT = /\.(?:ts|js|mjs|cjs)$/;
-const EMIT_RE = /\.emit\(\s*(['"`])([^'"`$\\]+)\1/g;
+// The name is the first argument of `.emit` and `broadcast`, and the second of `toCrew` and `toRoom`,
+// whose first argument may be an array or a call that holds quotes and commas of its own.
+const EMIT_RE =
+  /(?:\.emit\(|\bbroadcast\(|\b(?:toCrew|toRoom)\((?:\[[^\]]*\]|\([^()]*\)|[^,()[\];])+,)\s*(['"`])([^'"`$\\]+)\1/g;
 const BACKTICK_RE = /`([^`\n]+)`/g;
 const LINK_RE = /\[[^\]\n]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 const NOT_A_PATH_CHARS = /[\s*{}<>$?|()[\]\\=,;'"~]|:\/\/|\.\.\./;
@@ -98,13 +102,13 @@ export function collectEmittedEvents(repoRoot) {
   for (const src of EMIT_SOURCES) {
     for (const file of walk(path.join(repoRoot, src))) {
       if (!SOURCE_EXT.test(file) || /\.d\.ts$|\.test\./.test(file)) continue;
-      fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
-        if (/^\s*(?:\/\/|\*|\/\*)/.test(line)) return;
-        for (const m of line.matchAll(EMIT_RE)) {
-          const where = `${path.relative(repoRoot, file).split(path.sep).join('/')}:${i + 1}`;
-          if (!events.has(m[2])) events.set(m[2], where);
-        }
-      });
+      // Comment lines are blanked, not removed, so line numbers stay true.
+      const code = fs.readFileSync(file, 'utf8').replace(/^[ \t]*(?:\/\/|\*|\/\*).*$/gm, '');
+      for (const m of code.matchAll(EMIT_RE)) {
+        const line = code.slice(0, m.index).split('\n').length;
+        const where = `${path.relative(repoRoot, file).split(path.sep).join('/')}:${line}`;
+        if (!events.has(m[2])) events.set(m[2], where);
+      }
     }
   }
   return events;
