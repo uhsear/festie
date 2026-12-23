@@ -82,9 +82,15 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     textTransform: 'uppercase',
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+  },
   artist: {
     ...typeStyle('display-lg'),
     color: t.colors.text.primary,
+    flexShrink: 1,
   },
   subtitle: {
     ...typeStyle('body'),
@@ -188,8 +194,12 @@ export const useStyles = makeStyles((t) => ({
     marginTop: t.spacing[1],
   },
   sectionLabel: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
+    ...typeStyle('label', 600),
+    color: t.colors.text.primary,
+  },
+  pickLabel: {
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
   },
   priorityRow: {
     flexDirection: 'row',

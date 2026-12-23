@@ -32,16 +32,18 @@ describe('DetailPriorityPicker', () => {
     }
   });
 
-  it('disables every control for an archived festival', () => {
+  it('shows only the chosen pick as a label on an archived festival', () => {
     readOnly.value = true;
     render(<DetailPriorityPicker {...defaultProps} myPick="must" />);
-    const buttons = screen.getAllByRole('button');
-    expect(buttons.length).toBeGreaterThan(3);
-    // The active pick keeps its fill (aria-disabled); every other control is natively disabled.
-    for (const b of buttons) {
-      if (b.getAttribute('aria-pressed') === 'true') expect(b).toHaveAttribute('aria-disabled', 'true');
-      else expect(b).toBeDisabled();
-    }
+    expect(screen.getByText('Must See')).toBeInTheDocument();
+    expect(screen.queryByText('Want to See')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('renders nothing on an archived festival with no pick', () => {
+    readOnly.value = true;
+    const { container } = render(<DetailPriorityPicker {...defaultProps} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('shows no clock when nothing is pending', () => {
