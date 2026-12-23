@@ -31,6 +31,8 @@ vi.mock('../components/account/PasswordSection', () => ({
 vi.mock('../components/account/SignInMethodsSection', () => ({
   default: () => <div data-testid="sign-in-methods" />,
 }));
+const { mockUnregisterPush } = vi.hoisted(() => ({ mockUnregisterPush: vi.fn() }));
+vi.mock('../hooks/usePushNotifications', () => ({ unregisterPushOnSignOut: mockUnregisterPush }));
 vi.mock('../components/account/NotificationSection', () => ({
   default: () => <div data-testid="notification-section" />,
 }));
@@ -315,6 +317,8 @@ describe('AccountPage', () => {
     // Radix hides the page behind the open dialog, so only the confirm button matches.
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+    // The token DELETE needs the session that logout ends.
+    expect(mockUnregisterPush).toHaveBeenCalledBefore(mockLogout);
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' });
   });
 

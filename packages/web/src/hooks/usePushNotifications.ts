@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef, useState } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { api } from '@festie/shared/services/api';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { isStandalone } from './useIOSInstall';
@@ -72,6 +72,50 @@ async function postToken(subscription: PushSubscription): Promise<void> {
   await api.post<void>('/notifications/token', { token, platform: 'web' });
   _currentToken = token; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
 }
+
+/** Not `serviceWorker.ready`, which never settles when no worker is registered. */
+async function currentSubscription(): Promise<PushSubscription | null> {
+  const registration = await navigator.serviceWorker?.getRegistration();
+  return (await registration?.pushManager?.getSubscription()) ?? null;
+}
+
+async function removeSubscription(): Promise<void> {
+  const subscription = await currentSubscription();
+  if (!subscription) return;
+  // Together, so a dead network cannot keep the alerts on in this browser. The server prunes a token it still holds.
+  await Promise.all([
+    api.delete<void>('/notifications/token', { body: { token: JSON.stringify(subscription) } }).catch(() => {}),
+    subscription.unsubscribe(),
+  ]);
+  _currentToken = null;
+}
+
+const SIGN_OUT_WAIT_MS = 3000;
+
+/**
+ * Turn this browser's alerts off when the user signs out. Call it BEFORE logout(), while the session can still
+ * authorize the DELETE. Never throws, and never holds the sign-out longer than SIGN_OUT_WAIT_MS.
+ */
+export async function unregisterPushOnSignOut(): Promise<void> {
+  await Promise.race([
+    removeSubscription().catch((err) => console.error('Could not turn off push at sign-out', err)),
+    new Promise<void>((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS)),
+  ]);
+}
+
+useAuthStore.subscribe((state, prev) => {
+  if (state.user?.id === prev.user?.id) return;
+  // The next sign-in must register again: it links the token to the new session, or takes it over from the last account.
+  _currentToken = null;
+  // A session that only ran out keeps its alerts, SOS included (the server does the same). Only logout() clears the
+  // user in the step that ends its isLoading. It also runs for a removed device, a password reset, a moved email and
+  // account deletion, where the server has already stopped the token.
+  if (!state.user && prev.isLoading && !state.isLoading) {
+    currentSubscription()
+      .then((subscription) => subscription?.unsubscribe())
+      .catch((err) => console.error('Could not turn off push after sign-out', err));
+  }
+});
 
 interface UsePushNotificationsOptions {
   /**
@@ -198,21 +242,7 @@ export function usePushNotifications({ deferKeyUntilGranted = false }: UsePushNo
   }, [isSupported]);
 
   const unregisterToken = useCallback(async (): Promise<void> => {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
-      setSubscribed(false);
-      return;
-    }
-
-    try {
-      await api.delete<void>('/notifications/token', { body: { token: JSON.stringify(subscription) } });
-    } catch {
-      // Swallow — server may have already removed the token
-    }
-
-    await subscription.unsubscribe();
-    _currentToken = null;
+    await removeSubscription();
     setSubscribed(false);
   }, []);
 
@@ -238,7 +268,10 @@ export function usePushNotifications({ deferKeyUntilGranted = false }: UsePushNo
       if (!key) return;
       const registration = await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
-      if (!subscription) return;
+      if (!subscription) {
+        setSubscribed(false);
+        return;
+      }
       const current = subscription.options?.applicationServerKey;
       if (current && bufferToBase64Url(current) !== key.replace(/=+$/, '')) {
         // Subscribed under an older VAPID key: move to the current one.
@@ -254,25 +287,6 @@ export function usePushNotifications({ deferKeyUntilGranted = false }: UsePushNo
       console.error(err);
     });
   }, [isSupported, user]);
-
-  // Clean up on logout. Always drop the browser subscription, even when the
-  // DELETE fails: the session is gone, and a shared computer must stop getting
-  // the last user's pushes. The server prunes the dead token on its next send.
-  const hadUser = useRef(false);
-  useEffect(() => {
-    const loggedOut = !user && hadUser.current;
-    hadUser.current = user !== null;
-    if (!loggedOut || !('serviceWorker' in navigator)) return;
-    (async () => {
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager?.getSubscription();
-      if (!subscription) return;
-      await api.delete<void>('/notifications/token', { body: { token: JSON.stringify(subscription) } }).catch(() => {});
-      await subscription.unsubscribe();
-      _currentToken = null;
-      setSubscribed(false);
-    })().catch(console.error);
-  }, [user]);
 
   return {
     isSupported,

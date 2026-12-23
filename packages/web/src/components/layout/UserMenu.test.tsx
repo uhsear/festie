@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 const { mockNavigate, logout } = vi.hoisted(() => ({ mockNavigate: vi.fn(), logout: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mockNavigate }));
@@ -8,11 +8,15 @@ vi.mock('@festie/shared', async (importOriginal) => ({
   useAuthStore: (selector: (s: { logout: typeof logout }) => unknown) => selector({ logout }),
 }));
 vi.mock('./UserMenuProfileCard', () => ({ default: () => null }));
+const { unregisterPush } = vi.hoisted(() => ({ unregisterPush: vi.fn() }));
+vi.mock('../../hooks/usePushNotifications', () => ({ unregisterPushOnSignOut: unregisterPush }));
 
 import UserMenu from './UserMenu';
 
 describe('UserMenu sign out', () => {
-  it('asks before signing out, like Account > Sign out', async () => {
+  it('asks before signing out, like Account > Sign out, and removes the browser push token first', async () => {
+    let finishCleanup!: () => void;
+    unregisterPush.mockReturnValue(new Promise<void>((resolve) => { finishCleanup = resolve; }));
     render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
     fireEvent.click(screen.getByTestId('profile-badge'));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -20,6 +24,9 @@ describe('UserMenu sign out', () => {
     // The confirm dialog is its own chunk; the first import compiles it, which is slow on a loaded CI runner.
     const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' }).find((b) => dialog.contains(b))!);
+    expect(unregisterPush).toHaveBeenCalledTimes(1);
+    expect(logout).not.toHaveBeenCalled();
+    await act(async () => finishCleanup());
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
