@@ -283,8 +283,7 @@ describe('artist review queue', { skip, concurrency: 1 }, () => {
     assert.equal(merged.rows[0].details_json.reviewId, reviewId);
     assert.equal(merged.rows[0].details_json.via, 'artist-review');
     const decided = await auditRows(`action = 'artist.review.decided' AND target_id = $1`, [reviewId]);
-    // The route's own audit rows store their details as a JSON string.
-    const decidedDetails = JSON.parse(decided[0].details_json);
+    const decidedDetails = decided[0].details_json;
     assert.equal(decidedDetails.loserId, loserId);
     assert.equal(decidedDetails.survivorId, survivorId);
 

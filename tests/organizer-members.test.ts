@@ -292,10 +292,11 @@ describe('the organization on the manage mount', { skip }, () => {
     await o.as(server, users.ownerA.token).put(ORG, { displayName: 'The Venue' });
     assert.equal(await labelOf(users.ownerA.id), 'A teammate at The Venue');
 
-    const rows = (await o.sql(server, "SELECT actor_type, details_json FROM audit_log WHERE action = 'organization.updated' AND organization_id = 'org-a' ORDER BY created_at")).rows;
+    const rows = (await o.sql(server, "SELECT actor_type, details_json, request_id FROM audit_log WHERE action = 'organization.updated' AND organization_id = 'org-a' ORDER BY created_at")).rows;
     assert.equal(rows.length, 3);
     assert.ok(rows.every((r: any) => r.actor_type === 'organizer'));
-    assert.deepEqual(JSON.parse(rows[0].details_json).fields, ['name', 'displayName', 'contactEmail', 'website']);
+    assert.equal(new Set(rows.map((r: any) => r.request_id).filter(Boolean)).size, 3, 'each row names its request');
+    assert.deepEqual(rows[0].details_json.fields, ['name', 'displayName', 'contactEmail', 'website']);
   });
 
   test('the profile rejects bad input, other keys and an empty change; editors, viewers and strangers cannot edit', async () => {
@@ -336,15 +337,15 @@ describe('the organization on the manage mount', { skip }, () => {
     assert.equal(same.status, 200, JSON.stringify(same.body));
     assert.equal(same.body.data.displayName, 'The Venue');
     const sameAudit = (await o.sql(server, "SELECT details_json FROM audit_log WHERE action = 'organization.updated' AND organization_id = 'org-a' ORDER BY created_at DESC LIMIT 1")).rows[0];
-    assert.deepEqual(JSON.parse(sameAudit.details_json), { fields: ['displayName'] }, 'a resent name is not logged as changed');
+    assert.deepEqual(sameAudit.details_json, { fields: ['displayName'] }, 'a resent name is not logged as changed');
 
     const renamed = await o.as(server, adminToken).put(ORG, { name: 'Venue A Official' });
     assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
     assert.equal(await name(), 'Venue A Official');
     const audit = (await o.sql(server, "SELECT actor_type, details_json FROM audit_log WHERE action = 'organization.updated' AND organization_id = 'org-a' ORDER BY created_at DESC LIMIT 1")).rows[0];
     assert.equal(audit.actor_type, 'admin');
-    assert.deepEqual(JSON.parse(audit.details_json).fields, ['name']);
-    assert.deepEqual(JSON.parse(audit.details_json).name, { from: 'Venue A', to: 'Venue A Official' });
+    assert.deepEqual(audit.details_json.fields, ['name']);
+    assert.deepEqual(audit.details_json.name, { from: 'Venue A', to: 'Venue A Official' });
   });
 });
 

@@ -16,7 +16,7 @@
 
 import crypto from 'crypto';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
-import { auditContext } from '../lib/audit-middleware.js';
+import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { CAP_REACHED } from '../lib/response.js';
 import { organizerAudience } from '../lib/organizer-engagement.js';
 import type { RouteDeps } from '../lib/types';
@@ -51,28 +51,10 @@ export function createAdminAnnouncementRoutes(deps: RouteDeps) {
     config,
   } = deps;
 
+  const writeAdminAudit = createAdminAuditWriter({ stores, log, getRequestIp });
   const router = express.Router();
   // festivalAccess sets festivalRole on every request it lets through: 'admin', or the role of a member on /manage.
   const isMember = (req: any) => req.festivalRole !== undefined && req.festivalRole !== 'admin';
-
-  // An audit failure never fails the request; the flag stops the generic middleware writing a second row.
-  async function writeAudit(req: any, res: any, festivalId: string, action: string, details: any) {
-    try {
-      await stores.auditLog.insert({
-        id: crypto.randomUUID(),
-        ...auditContext(req),
-        actorId: req.user?.userId,
-        action,
-        targetType: 'festival',
-        targetId: festivalId,
-        detailsJson: JSON.stringify(details),
-        ip: getRequestIp(req),
-      });
-    } catch (err: any) {
-      log.warn('festival announcement audit write failed', { festivalId, action, error: err?.message });
-    }
-    res.locals.auditWritten = true;
-  }
 
   async function countRecipients(festivalId: string): Promise<number> {
     return (await stores.profiles.userIdsByFestival(festivalId)).length;
@@ -159,15 +141,11 @@ export function createAdminAnnouncementRoutes(deps: RouteDeps) {
           : await stores.announcements.create({ ...row, organizationId: null });
         if (!announcement) return sendError(res, 429, capMessage(), ErrorCodes.RATE_LIMITED, CAP_REACHED);
         const recipients = await countRecipients(festivalId);
-        await writeAudit(req, res, festivalId, AUDIT_ACTIONS.FESTIVAL_ANNOUNCEMENT_SENT, {
-          announcementId: announcement.id,
-          severity,
-          screen,
-          title,
-          scheduled: Boolean(requested),
-          sendAt,
-          recipients,
-          push,
+        await writeAdminAudit(req, res, {
+          action: AUDIT_ACTIONS.FESTIVAL_ANNOUNCEMENT_SENT,
+          targetType: 'festival',
+          targetId: festivalId,
+          details: { announcementId: announcement.id, severity, screen, title, scheduled: Boolean(requested), sendAt, recipients, push },
         });
         if (!requested) {
           announcer.deliverDue().catch((err: any) => log.warn('announcement delivery failed', { error: err.message }));
@@ -194,9 +172,11 @@ export function createAdminAnnouncementRoutes(deps: RouteDeps) {
         if (!announcementId) return sendError(res, 404, 'Announcement not found', ErrorCodes.NOT_FOUND);
         const announcement = await stores.announcements.cancel(festivalId, announcementId);
         if (!announcement) return sendError(res, 404, 'Announcement not found', ErrorCodes.NOT_FOUND);
-        await writeAudit(req, res, festivalId, AUDIT_ACTIONS.FESTIVAL_ANNOUNCEMENT_CANCELLED, {
-          announcementId,
-          wasSent: Boolean(announcement.sentAt),
+        await writeAdminAudit(req, res, {
+          action: AUDIT_ACTIONS.FESTIVAL_ANNOUNCEMENT_CANCELLED,
+          targetType: 'festival',
+          targetId: festivalId,
+          details: { announcementId, wasSent: Boolean(announcement.sentAt) },
         });
         const { createdBy: _createdBy, ...shown } = announcement;
         return sendSuccess(res, { announcement: isMember(req) ? shown : announcement });

@@ -223,6 +223,21 @@ describe('AuditStore', () => {
       assert.equal(pool.queries[0].params[6], '{"a":1}');
     });
 
+    it('keeps a string detailsJson as is, so the column holds an object', async () => {
+      const pool = mockPool([{ rows: [], rowCount: 1 }]);
+      await createAuditStore(pool, mockUtils).insert({ action: 'test', detailsJson: '{"a":1}' });
+
+      assert.equal(pool.queries[0].params[6], '{"a":1}');
+    });
+
+    it('replaces only the escapes that JSONB rejects', async () => {
+      const pool = mockPool([{ rows: [], rowCount: 1 }]);
+      const details = { lone: 'a\ud83d', nul: 'b\u0000', emoji: '\ud83d\ude00', typed: 'c\\ud83d', quote: '"\n' };
+      await createAuditStore(pool, mockUtils).insert({ action: 'test', detailsJson: JSON.stringify(details) });
+
+      assert.deepEqual(JSON.parse(pool.queries[0].params[6]), { ...details, lone: 'a\ufffd', nul: 'b\ufffd' });
+    });
+
     it('uses provided id if present', async () => {
       const pool = mockPool([{ rows: [], rowCount: 1 }]);
       const store = createAuditStore(pool, mockUtils);
