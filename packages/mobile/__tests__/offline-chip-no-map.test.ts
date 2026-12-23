@@ -93,6 +93,14 @@ describe('the saved map after the festival', () => {
   });
 });
 
+describe('an archived festival', () => {
+  it('is passed to the summary by the download hook', () => {
+    expect(read('hooks/useOfflineDownload.ts')).toContain(
+      'summarizeOffline(steps, festivalPhase(currentFestival, days), isFestivalArchived(currentFestival))',
+    );
+  });
+});
+
 describe('OfflineStatusChip online', () => {
   it('starts the download and names the steps not saved yet', () => {
     const { props } = chip('ready', 'idle');
