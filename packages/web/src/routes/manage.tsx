@@ -19,6 +19,7 @@ import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import LoadingState from '../components/ui/LoadingState';
 import { useToast } from '../lib/toastContext';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
+import { cn } from '../lib/utils';
 
 const SECTION_LABEL = { festivals: 'Festivals', team: 'Team', artists: 'Artists', activity: 'Activity' } as const;
 type Section = keyof typeof SECTION_LABEL;
@@ -103,6 +104,8 @@ function ManagePageInner() {
   };
 
   let body: React.ReactNode;
+  // Only an organization has lists and an editor that can use a wide window.
+  let wide = false;
   if (me.isPending) {
     body = <LoadingState label="Loading your organizations…" />;
   } else if (user?.organizerPlatform === false) {
@@ -133,6 +136,7 @@ function ManagePageInner() {
       </>
     );
   } else {
+    wide = true;
     const organizations = me.data.organizations;
     const current = organizations.find((o) => o.id === orgId) ?? organizations[0]!;
     // A refetch can demote the member while Activity is open; the open section follows the tabs they still have.
@@ -181,7 +185,7 @@ function ManagePageInner() {
             />
           </div>
         )}
-        <div {...(editing ? {} : { role: 'tabpanel', id: MANAGE_PANEL_ID, 'aria-labelledby': manageTabId(active as Section) })} className="space-y-4">
+        <div {...(editing ? {} : { role: 'tabpanel', id: MANAGE_PANEL_ID, 'aria-labelledby': manageTabId(active as Section) })} className={cn('space-y-4', !editing && active !== 'festivals' && 'max-w-[45rem]')}>
           {!editing && (
             <h2 className="type-heading text-text-primary">{SECTION_LABEL[active as Section]}</h2>
           )}
@@ -200,7 +204,7 @@ function ManagePageInner() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
+    <div className={cn('mx-auto w-full max-w-3xl space-y-4 px-4 py-6', wide && 'lg:max-w-6xl')}>
       <h1 className="type-heading text-text-primary">Manage your festivals</h1>
       {me.data && !me.data.emailConfirmed && (
         <div role="status" className="flex flex-col gap-2 rounded-xl border border-accent-amber p-3 text-sm text-text-primary sm:flex-row sm:items-center sm:justify-between">
