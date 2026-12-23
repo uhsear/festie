@@ -79,6 +79,7 @@ describe('PublicScheduleSection', () => {
     const open = screen.getByRole('link', { name: /^Open ?\(opens in a new tab\)$/ });
     expect(open).toHaveAttribute('target', '_blank');
     expect(open).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(open).toHaveClass('text-text-primary');
   });
 
   it('names the newest festival from the sharing status', async () => {
