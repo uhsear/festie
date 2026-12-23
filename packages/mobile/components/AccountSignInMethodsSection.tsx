@@ -51,7 +51,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   const [cfgFailed, setCfgFailed] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [discordBusy, setDiscordBusy] = useState(false);
+  const [busyProvider, setBusyProvider] = useState<ProviderName | null>(null);
   const discordOk = useDiscordAvailable();
 
   const loadProviders = useCallback(() => {
@@ -116,7 +116,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   const linkDiscord = async () => {
     setError(null);
     setMessage(null);
-    setDiscordBusy(true);
+    setBusyProvider('discord');
     try {
       const done = await withReauth(discordLink, ask);
       if (done === null) return;
@@ -133,13 +133,14 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
       haptics.warning();
       setError(mapErrorToUserMessage(err, "Couldn't link this account. Try again."));
     } finally {
-      setDiscordBusy(false);
+      setBusyProvider(null);
     }
   };
 
   const unlink = async (provider: ProviderName) => {
     setError(null);
     setMessage(null);
+    setBusyProvider(provider);
     try {
       const done = await withReauth(() => unlinkIdentity(provider), ask);
       if (done === null) return;
@@ -150,6 +151,8 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
     } catch (err) {
       haptics.warning();
       setError(mapErrorToUserMessage(err, "Couldn't unlink this account. Try again."));
+    } finally {
+      setBusyProvider(null);
     }
   };
 
@@ -187,7 +190,8 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
                 variant="secondary"
                 size="sm"
                 onPress={() => confirmUnlink(p)}
-                disabled={unlinkBlocked}
+                loading={busyProvider === p}
+                disabled={unlinkBlocked || busyProvider !== null}
                 accessibilityLabel={`${PROVIDER_COPY.unlink} ${label}`}
                 accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
               />
@@ -212,8 +216,8 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
                 label={DISCORD_MOBILE_COPY.link}
                 variant="secondary"
                 size="sm"
-                loading={discordBusy}
-                disabled={discordBusy}
+                loading={busyProvider === 'discord'}
+                disabled={busyProvider !== null}
                 onPress={() => void linkDiscord()}
                 accessibilityLabel={DISCORD_MOBILE_COPY.link}
               />

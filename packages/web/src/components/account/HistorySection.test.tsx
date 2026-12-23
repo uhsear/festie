@@ -90,6 +90,20 @@ describe('HistorySection', () => {
     expect(row).toHaveAttribute('href', '/wrap?festival=f1');
   });
 
+  it('shows the facts of a festival, with one stage in the singular', async () => {
+    mocks.lifetime = {
+      totals,
+      byFestival: [
+        { festivalId: 'f1', festivalName: 'Coachella', startDate: null, endDate: null, totalRated: 3, avgRating: 4.5, stagesVisited: 1, daysAttended: 2, totalHours: 5 },
+      ],
+      topArtists: [],
+    };
+    renderSection();
+    for (const fact of ['3 rated', 'avg 4.5 of 5', '1 stage', '2 days', '5.0 hours']) {
+      expect(await screen.findByText(fact)).toBeInTheDocument();
+    }
+  });
+
   it('uses hairline rows, with no card chrome', async () => {
     mocks.lifetime = {
       totals,

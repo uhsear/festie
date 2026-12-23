@@ -1,5 +1,5 @@
 import type { Festival, FestivalDay, FestivalSet, Priority } from '../types/domain';
-import type { WrapCaughtSet, WrapCard, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
+import type { LifetimeResponse, WrapCaughtSet, WrapCard, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
 import { ConflictDetected, detectConflicts } from './conflicts';
 import { formatFestivalDateRange, formatTime, pluralize, timeToMinutes } from './format';
 import { festivalStatus, isFestivalOver, resolveFestivalTimeZone } from './festivalTime';
@@ -120,6 +120,18 @@ function hoursValue(hours: number): string {
 /** "1 hour of music", "4.5 hours of music": whole numbers drop the decimal and 1 is singular. */
 function hoursLabel(hours: number): string {
   return `${hoursValue(hours)} ${hours === 1 ? 'hour' : 'hours'} of music`;
+}
+
+/** The facts of one festival in the lifetime history, in display order: "3 rated", "avg 4.5 of 5", "1 stage". */
+export function historyFacts(row: LifetimeResponse['byFestival'][number]): string[] {
+  const hours = (row.totalHours ?? 0).toFixed(1);
+  return [
+    `${row.totalRated} rated`,
+    ...(row.avgRating != null ? [`avg ${row.avgRating.toFixed(1)} of 5`] : []),
+    pluralize(row.stagesVisited, 'stage'),
+    pluralize(row.daysAttended, 'day'),
+    hours === '1.0' ? '1 hour' : `${hours} hours`,
+  ];
 }
 
 export function wrapByline(festival: WrapFestival, username: string | null, showHandle: boolean): string | null {

@@ -45,7 +45,9 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
 
   const [open, setOpen] = useState(false);
   const onFormLayout = useFormShown(open, onFormShown);
-  const [value, setValue] = useState(currentName);
+  // Only the user's edit is state, so a refreshed name shows through an untouched field.
+  const [draft, setDraft] = useState<string | null>(null);
+  const value = draft ?? currentName;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Transient inline confirmation — a quiet "Saved" beats a modal Alert for a
@@ -56,7 +58,7 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
   // affordance: accent border + subtle aqua ring (paired per token note).
 
   const reset = () => {
-    setValue(currentName);
+    setDraft(null);
     setError(null);
     setSaved(false);
   };
@@ -64,7 +66,6 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
   const toggle = () => {
     setOpen((prev) => {
       if (prev) reset();
-      else setValue(currentName);
       return !prev;
     });
   };
@@ -90,6 +91,7 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
     setError(null);
     try {
       await updateDisplayName(trimmed);
+      setDraft(null);
       haptics.success();
       // Stay open: collapsing on a timer would pull the form out from under screen reader focus.
       setSaved(true);
@@ -130,7 +132,7 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
               rowStyle={styles.fieldRow}
               value={value}
               onChangeText={(v) => {
-                setValue(v);
+                setDraft(v);
                 setError(null);
                 setSaved(false);
               }}
@@ -144,7 +146,7 @@ export default function AccountDisplayNameSection({ divider, onFormShown }: Acco
               trailing={
                 value.length > 0 && !submitting ? (
                   <AppPressable
-                    onPress={() => setValue('')}
+                    onPress={() => setDraft('')}
                     borderless
                     accessibilityRole="button"
                     accessibilityLabel="Clear display name"
