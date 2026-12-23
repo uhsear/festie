@@ -3,7 +3,7 @@ import type { Redis } from 'ioredis';
 
 /**
  * Idempotency-Key middleware: caches the JSON response per
- * `${userId||ip}:${method}:${path}:${key}` and replays it for a repeat of the same key within `ttl`. The user id comes
+ * `${userId||ip}:${method}:${path}:${key}` and replays it for a repeat of the same key while the copy is kept (see below). The user id comes
  * from `resolveUserId` (the session), because this runs before any route's
  * userAuth sets req.user; the IP comes from `clientIp` (getRequestIp in the
  * mount), never a forgeable req.ip. A 5xx or 429 is never cached, so a retry
@@ -19,8 +19,8 @@ import type { Redis } from 'ioredis';
  *
  * With a Redis client, completed responses are also stored there, so a retry
  * that lands after a restart or on another process replays instead of
- * re-executing. A 2xx POST stays for CREATE_REPLAY_TTL_MS, any other response
- * for `ttl`. Redis errors fall back to the in-process cache. The in-flight
+ * re-executing. A small 2xx POST reply with a random key stays for
+ * CREATE_REPLAY_TTL_MS, any other response for `ttl`. Redis errors fall back to the in-process cache. The in-flight
  * reservation stays per-process.
  */
 
@@ -29,6 +29,13 @@ import type { Redis } from 'ioredis';
  * must not create a second row. Refusals keep the short `ttl`, so they never block a later retry.
  */
 const CREATE_REPLAY_TTL_MS = 24 * 60 * 60 * 1000;
+/** Larger replies keep the short `ttl`, so one account cannot fill Redis with day-long copies. */
+const CREATE_REPLAY_MAX_CHARS = 8 * 1024;
+/**
+ * The two shapes of the clients' randomId(): a UUID, or time-random in base 36 where there is no crypto. Old app
+ * versions send a fixed key per resource (`rate-<setId>`), and a day-long copy would swallow a real second write.
+ */
+const RANDOM_KEY = /^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-z]{8}-[0-9a-z]{1,8})$/i;
 
 /** The request and response members the idempotency middleware reads, so it runs on a bare double. */
 type IdempotencyRequest = Pick<Request, 'method' | 'headers'> & Partial<Pick<Request, 'ip' | 'baseUrl' | 'path'>>;
@@ -124,8 +131,9 @@ function createIdempotencyMiddleware({
           // A replay must not renew the stored lifetime, or a repeated key would never expire.
           if (!replaying) {
             const created = req.method === 'POST' && record.status >= 200 && record.status < 300;
-            const px = created ? CREATE_REPLAY_TTL_MS : ttl;
-            redis?.set(`idem:${cacheKey}`, JSON.stringify(record), 'PX', px).catch(() => {});
+            const value = JSON.stringify(record);
+            const keepLong = created && RANDOM_KEY.test(String(key)) && value.length <= CREATE_REPLAY_MAX_CHARS;
+            redis?.set(`idem:${cacheKey}`, value, 'PX', keepLong ? CREATE_REPLAY_TTL_MS : ttl).catch(() => {});
           }
           release(record);
           return originalJson(body);

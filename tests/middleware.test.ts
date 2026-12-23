@@ -645,9 +645,35 @@ describe('middleware: idempotency key logic', () => {
       const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
       const res = mkIdemRes();
       res.statusCode = status;
-      middleware({ method, headers: { 'idempotency-key': 'k-px' }, ip: '1.2.3.4' }, res, () => {});
+      middleware({ method, headers: { 'idempotency-key': '5d3a7c1e-8f42-4b6d-9e01-2a3b4c5d6e7f' }, ip: '1.2.3.4' }, res, () => {});
       res.json({ ok: true });
       assert.deepEqual([...redis.ttls.values()], [px]);
+    });
+  }
+
+  it('Redis keeps a create for a day with the key of a phone that has no crypto', () => {
+    const redis = makeFakeRedis();
+    const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
+    const res = mkIdemRes();
+    res.statusCode = 201;
+    const key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    middleware({ method: 'POST', headers: { 'idempotency-key': key }, ip: '1.2.3.4' }, res, () => {});
+    res.json({ id: 'e1' });
+    assert.deepEqual([...redis.ttls.values()], [24 * 60 * MINUTE]);
+  });
+
+  for (const [name, key, body] of [
+    ['a key that is not random, as old app versions send', 'rate-set-1', { ok: true }],
+    ['a large reply', '0b0f6f0e-3c1d-4a55-9a7e-1f2d3c4b5a69', { notes: 'x'.repeat(9 * 1024) }],
+  ] as const) {
+    it(`Redis keeps a create with ${name} only for the short time`, () => {
+      const redis = makeFakeRedis();
+      const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
+      const res = mkIdemRes();
+      res.statusCode = 200;
+      middleware({ method: 'POST', headers: { 'idempotency-key': key }, ip: '1.2.3.4' }, res, () => {});
+      res.json(body);
+      assert.deepEqual([...redis.ttls.values()], [5 * MINUTE]);
     });
   }
 
@@ -655,7 +681,7 @@ describe('middleware: idempotency key logic', () => {
     t.mock.timers.enable({ apis: ['Date'] });
     const redis = makeFakeRedis();
     const { middleware } = createIdempotencyMiddleware({ ttl: 5 * MINUTE, maxEntries: 5000, redis });
-    const req = { method: 'POST', path: '/expenses', headers: { 'idempotency-key': 'k-lost' }, ip: '1.2.3.4' };
+    const req = { method: 'POST', path: '/expenses', headers: { 'idempotency-key': '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d' }, ip: '1.2.3.4' };
     let executions = 0;
     const res1 = mkIdemRes();
     middleware(req, res1, () => { executions += 1; res1.status(201).json({ id: 'e1' }); });
