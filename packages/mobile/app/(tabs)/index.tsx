@@ -45,7 +45,6 @@ import {
   splitCardsByNow,
   getHomeActions,
   festivalTimeLabel,
-  formatDayChip,
   resolveFestivalTimeZone,
   searchOtherDays,
   searchEmptyCopy,
@@ -91,6 +90,7 @@ import LoadErrorState from '../../components/LoadErrorState';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
 import TBASection from '../../components/TBASection';
+import ScheduleDayChips from '../../components/ScheduleDayChips';
 import type { ListRow } from '../../components/schedule/listRow';
 import { useStyles } from '../../components/schedule/styles';
 import ScheduleSkeleton from '../../components/schedule/ScheduleSkeleton';
@@ -411,8 +411,6 @@ export default function TimelineScreen() {
   );
   const selectedDayInfo = days.find((d) => d.index === selectedDay);
   const selectedDayLabel = selectedDayInfo?.label ?? selectedDayInfo?.date;
-  // The day tabs scroll away, so each Cards group header names the day: 'Fri · 5–6 PM'.
-  const dayPrefix = days.length > 1 && selectedDayInfo ? `${formatDayChip(selectedDayInfo).short} · ` : '';
   const otherDayMatches = (
     <OtherDayMatches
       groups={otherDayGroups}
@@ -458,7 +456,7 @@ export default function TimelineScreen() {
         {
           kind: 'groupHeader' as const,
           key: `group-${g.key}`,
-          label: dayPrefix + g.label,
+          label: g.label,
           stageColor:
             groupBy === 'stage' && g.key ? safeStageColor(getStageColor(g.key), t.colors.text.muted) : undefined,
         },
@@ -483,7 +481,6 @@ export default function TimelineScreen() {
       t.colors.text.muted,
       entryCards,
       festivalHasTimedSets,
-      dayPrefix,
     ],
   );
   const rows = useStableValue(nextRows, reuseRows);
@@ -550,6 +547,15 @@ export default function TimelineScreen() {
     listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     timelineScrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
   };
+
+  // The day tabs work from mid-list, so a new day opens at its top. A drawn Timeline keeps its hour.
+  useEffect(() => {
+    hideScrollTop();
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [selectedDay, hideScrollTop]);
+  useEffect(() => {
+    if (!hasTimeline) timelineScrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [selectedDay, hasTimeline]);
 
   const openSet = useCallback((setId: string) => router.push(`/set/${setId}`), [router]);
   const listenSet = useCallback((setId: string) => router.push(`/set/${setId}?listen=1`), [router]);
@@ -864,7 +870,7 @@ export default function TimelineScreen() {
   // Clear-all chip.
   const anyFilterActive = emptyReason !== 'day';
 
-  // Schedule controls (Now & Next, phase actions, day + stage filters).
+  // Schedule controls (Now & Next, phase actions, stage filters).
   // In Cards view these ride in the FlatList's ListHeaderComponent so the WHOLE
   // page scrolls as one — the cards get full height instead of a small window
   // pinned under a tall fixed chrome stack. In Timeline view they stay fixed
@@ -889,10 +895,8 @@ export default function TimelineScreen() {
       genreFilterActive={genreFilterActive}
       groupBy={groupBy}
       hPad={hPad}
-      handleRefresh={handleRefresh}
       hiddenDays={hiddenDays}
       homeActions={homeActions}
-      isLoading={isLoading}
       mineActive={mineActive}
       onlyMine={onlyMine}
       panelOpen={showFilters}
@@ -953,6 +957,8 @@ export default function TimelineScreen() {
         showSearch={showSearch}
         viewMode={viewMode}
       />
+      {/* Outside both scrolling bodies, so the day always shows and changes without a scroll back up. */}
+      <ScheduleDayChips hPad={hPad} />
 
       {/* Schedule body — view-mode specific. In both views the WHOLE page
           scrolls as one: Cards carries the `controls` in the FlatList's

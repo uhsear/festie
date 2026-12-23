@@ -18,6 +18,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
+  type TextProps,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage } from '@festie/shared/types';
@@ -47,6 +48,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useQuickPick } from '../hooks/useQuickPick';
 import { priorityIconName } from '../lib/prioritySymbol';
 import { TAB_ROLE } from '../lib/tabRole';
+import { offsetAtSameHour, type DayGrid } from '../lib/timelineDayOffset';
 import AppPressable from './AppPressable';
 import ClashHatch from './ClashHatch';
 import ClashChip from './ClashChip';
@@ -72,6 +74,7 @@ const DOT_TARGET_H = 44;
 // The least width the strip keeps for the stage name, and the width of the "Stages" heading at normal text size.
 const STAGE_NAME_W = 96;
 const DOTS_HEADING_W = 44;
+const STAGE_DOT_W = 8;
 // From this window width two or three stage columns show at once.
 const MULTI_COLUMN_W = 600;
 
@@ -99,7 +102,7 @@ export interface TimelineViewProps {
   activePage: number;
   setActivePage: Dispatch<SetStateAction<number>>;
   carouselRef: RefObject<FlatList<Stage> | null>;
-  /** Reports the height of the rows above the carousel, for the jump to now. */
+  /** Reports the height of the rows above the carousel, for the jump to now and the hour a day change keeps. */
   onRowsHeight: (height: number) => void;
 }
 
@@ -116,7 +119,7 @@ interface TimelineScrollOptions {
   filtersOpenedByHand: boolean;
 }
 
-/** Where NOW sits on the page, the jump to it, and the automatic jump on each clock tick. */
+/** Where NOW sits on the page, the jump to it, the automatic jump on each clock tick, and the hour a day change keeps. */
 export function useTimelineScroll({
   timeBounds,
   dayDate,
@@ -145,6 +148,34 @@ export function useTimelineScroll({
     userScrolledRef.current = true;
   }, []);
 
+  // The day last drawn, and the page as a day change found it.
+  const drawnRef = useRef<(DayGrid & { dayDate?: string }) | null>(null);
+  const dayChangeRef = useRef<{ y: number; from: DayGrid } | null>(null);
+  const showSameHour = useCallback(
+    (y: number, from: DayGrid, to: DayGrid) => {
+      pageYRef.current = offsetAtSameHour(y, from, to, ROW_HEIGHT / SLOT_MINUTES);
+      scrollRef.current?.scrollTo({ y: pageYRef.current, animated: false });
+    },
+    [scrollRef],
+  );
+  useEffect(() => {
+    const last = drawnRef.current;
+    const drawn = timeBounds && gridOffset !== null ? { dayDate, minMin: timeBounds.minMin, gridOffset } : null;
+    drawnRef.current = drawn;
+    if (!drawn) dayChangeRef.current = null;
+    if (!drawn || !last || last.dayDate === dayDate) return;
+    const y = pageYRef.current;
+    dayChangeRef.current = y > last.gridOffset ? { y, from: last } : null;
+    if (dayChangeRef.current) showSameHour(y, last, drawn);
+  }, [dayDate, timeBounds, gridOffset, showSameHour]);
+  // The new day's rows can be taller or shorter (the how-to line, the clash chip), so its layout sets the final offset.
+  const onRowsHeight = (height: number) => {
+    setRowsH(height);
+    const change = dayChangeRef.current;
+    dayChangeRef.current = null;
+    if (change && timeBounds) showSameHour(change.y, change.from, { minMin: timeBounds.minMin, gridOffset: controlsH + height });
+  };
+
   useEffect(() => {
     if (filtersOpenedByHand) userScrolledRef.current = true;
     if (!autoScroll || nowIndicator === null || gridOffset === null || userScrolledRef.current) return;
@@ -159,7 +190,7 @@ export function useTimelineScroll({
     return () => cancelAnimationFrame(id);
   }, [autoScroll, filtersOpenedByHand, nowIndicator, gridOffset, timeBounds, viewportH, stripH, scrollToNow]);
 
-  return { nowIndicator, scrollToNow, setStripH, setRowsH, onScroll, onScrollBeginDrag };
+  return { nowIndicator, scrollToNow, setStripH, onRowsHeight, onScroll, onScrollBeginDrag };
 }
 
 /** Block top in px. Shared by the block and the clash chip so they cannot drift. */
@@ -185,7 +216,15 @@ interface StageColumnProps {
 }
 
 /** The stage's colour dot and name, in the sticky strip and in the tablet column headers. */
-function StageName({ stage, stageColor }: { stage: Stage; stageColor: string }) {
+function StageName({
+  stage,
+  stageColor,
+  onTextLayout,
+}: {
+  stage: Stage;
+  stageColor: string;
+  onTextLayout?: TextProps['onTextLayout'];
+}) {
   const t = useTokens();
   const styles = useStyles();
   return (
@@ -196,6 +235,7 @@ function StageName({ stage, stageColor }: { stage: Stage; stageColor: string }) 
         numberOfLines={2}
         accessibilityRole="header"
         maxFontSizeMultiplier={MAX_FONT_SCALE}
+        onTextLayout={onTextLayout}
       >
         {stage.name}
       </Text>
@@ -464,6 +504,8 @@ export function TimelineStageStrip({
   const styles = useStyles();
   const { width, fontScale } = useWindowDimensions();
   const reduceMotion = useReduceMotion();
+  // Each stage name's width on one line, as the platform measured it.
+  const [nameWidths, setNameWidths] = useState<{ name: string; w: number }[]>([]);
 
   const jumpToStage = (index: number) => {
     // viewOffset takes the carousel's side padding back out, so the jump lands on a snap point.
@@ -489,9 +531,13 @@ export function TimelineStageStrip({
   const stage = visibleStages[activePage] ?? visibleStages[0];
   if (!stage) return null;
   const stageColor = safeStageColor(getStageColor(stage.id), t.colors.text.muted);
-  // The heading is the first thing to go: the stage's own name must stay readable.
+  // The heading is the first thing to go: the stage's own name must stay readable, on one line.
+  const roomBesideHeading =
+    width - t.spacing[3] * 2 - t.spacing[2] * 2 - visibleStages.length * DOT_TARGET_H - DOTS_HEADING_W * fontScale;
+  const nameWidth = nameWidths.find((n) => n.name === stage.name) ?? { name: '', w: 0 };
   const headingFits =
-    width - t.spacing[3] * 2 - t.spacing[2] * 2 - visibleStages.length * DOT_TARGET_H - DOTS_HEADING_W * fontScale >= STAGE_NAME_W;
+    nameWidth.name === stage.name &&
+    roomBesideHeading >= Math.max(STAGE_NAME_W, STAGE_DOT_W + t.spacing[2] + nameWidth.w);
 
   return (
     <View
@@ -508,6 +554,25 @@ export function TimelineStageStrip({
       {visibleStages.length > 1 ? (
         visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[3] * 2 ? (
           <>
+            {/* Unseen copies of every name, measured up front: a swipe to a stage not measured yet would blink the heading. */}
+            <View
+              style={styles.nameMeasure}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {visibleStages.map((st) => (
+                <StageName
+                  key={st.id}
+                  stage={st}
+                  stageColor={t.colors.text.muted}
+                  onTextLayout={(e) => {
+                    const w = Math.ceil(e.nativeEvent.lines.reduce((w, line) => w + line.width, 0));
+                    setNameWidths((prev) => [...prev.filter((n) => n.name !== st.name), { name: st.name, w }]);
+                  }}
+                />
+              ))}
+            </View>
             {headingFits ? (
               <Text style={styles.dotsHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {COPY.grid.stagesLabel}
@@ -836,6 +901,13 @@ const useStyles = makeStyles((t) => ({
     minWidth: STAGE_NAME_W,
     minHeight: t.spacing[8],
   },
+  nameMeasure: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    opacity: 0,
+  },
   dotsHeading: {
     ...typeStyle('caption', 600),
     color: t.colors.text.secondary,
@@ -891,8 +963,8 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.sticky,
   },
   stageDot: {
-    width: 8,
-    height: 8,
+    width: STAGE_DOT_W,
+    height: STAGE_DOT_W,
     borderRadius: t.radii.pill,
   },
   emptyCue: {

@@ -90,8 +90,8 @@ export default function ScheduleTimelineView({
   const [activePage, setActivePage] = useState(0);
   const carouselRef = useRef<FlatList<Stage>>(null);
   const { searchOpen, filtersOpen, mineActive, stageFilterActive, genreFilterActive } = controls.props;
-  const { nowIndicator, scrollToNow, setStripH, setRowsH, onScroll, onScrollBeginDrag } = useTimelineScroll({
-    timeBounds,
+  const { nowIndicator, scrollToNow, setStripH, onRowsHeight, onScroll, onScrollBeginDrag } = useTimelineScroll({
+    timeBounds: hasTimeline ? timeBounds : null,
     dayDate: days[selectedDay]?.date,
     timeZone: resolveFestivalTimeZone(currentFestival),
     scrollRef: timelineScrollRef,
@@ -157,7 +157,7 @@ export default function ScheduleTimelineView({
               activePage={activePage}
               setActivePage={setActivePage}
               carouselRef={carouselRef}
-              onRowsHeight={setRowsH}
+              onRowsHeight={onRowsHeight}
             />
           </View>
         ) : null}
