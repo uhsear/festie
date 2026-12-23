@@ -129,7 +129,7 @@ DELETE FROM festival_profile_picks
    AND set_id IN ('demo-moonlit-orchard-ninth-floor-collective', 'demo-moonlit-orchard-cobalt-pantry');
 SQL
 xcrun simctl terminate "$UDID" us.festie.app || true
-link festie://cards 'Set priority for Ninth Floor Collective' || rc=1
+link festie://cards 'Pick Ninth Floor Collective' || rc=1
 record beat-1 store-android/beat-1.yaml
 flow store-shot-timeline.yaml || rc=1
 record beat-2 store-android/beat-2.yaml

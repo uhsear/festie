@@ -33,7 +33,7 @@ test.describe('set card pick control, touch at 390 by 844', () => {
   test('sets Must in two taps', async ({ app, page }) => {
     await openSchedule(page, app);
     const card = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
-    await card.getByRole('button', { name: /^Set priority for Alpha/ }).tap();
+    await card.getByRole('button', { name: /^Pick Alpha/ }).tap();
     await card.getByRole('button', { name: /^Must See: Alpha/ }).tap();
     await expect(card.getByRole('button', { name: /^Must See: Alpha.*Change priority/ })).toBeVisible();
     await expect(card.getByRole('button', { name: /^Maybe: Alpha/ })).toHaveCount(0);

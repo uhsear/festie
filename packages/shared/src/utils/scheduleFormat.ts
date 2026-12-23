@@ -142,14 +142,14 @@ function dayHeading(day: Pick<FestivalDay, 'date' | 'label'>): string {
   return chip.date ? `${chip.label}, ${chip.date}` : chip.label;
 }
 
-/** '3:00 PM - 3:55 PM', or the start alone, or '' with no start. Every set row shows this. */
+/** '3:00 PM – 3:55 PM', or the start alone, or '' with no start. Every set row shows this. */
 export function formatSetTimeRange(set: Pick<FestivalSet, 'startTime' | 'endTime'>): string {
   const start = formatTime(set.startTime);
   const end = formatTime(set.endTime);
-  return start && end ? `${start} - ${end}` : start;
+  return start && end ? `${start} – ${end}` : start;
 }
 
-/** 'Saturday, Nov 7 · 3:00 PM - 3:55 PM · In 2h' */
+/** 'Saturday, Nov 7 · 3:00 PM – 3:55 PM · In 2h' */
 export function formatSetWhen(set: FestivalSet, days: FestivalDay[], status: SetStatusResult | null): string {
   const parts: string[] = [];
   const day = typeof set.dayIndex === 'number' ? days[set.dayIndex] : undefined;

@@ -30,9 +30,9 @@ import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 const openCrewTab = (tab: 'find' | 'members' | 'plan') =>
   router.push({ pathname: '/(tabs)/crew', params: { tab } });
 
-// Keeps "3:35 PM" on one line. The " - " still breaks, because at large text the whole range is wider than the row.
+// Keeps "3:35 PM" on one line. The " – " still breaks, because at large text the whole range is wider than the row.
 const unbrokenTimes = (range: string) =>
-  range.split(' - ').map((time) => time.replaceAll(' ', '\u00A0')).join(' - ');
+  range.split(' – ').map((time) => time.replaceAll(' ', '\u00A0')).join(' – ');
 
 export default function CrewPlanScreen() {
   const t = useTokens();
