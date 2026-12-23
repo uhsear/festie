@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -121,20 +122,26 @@ export default function ScheduleControls({
   const t = useTokens();
   const router = useRouter();
   const haptics = useHaptics();
+  // One row until tapped, so the lineup starts on the first screen.
+  const [readyOpen, setReadyOpen] = useState(false);
   // Group by only applies to the Cards list, and only when there is something to group.
   const showGroupBy = viewMode === 'cards' && filteredSets.length > 0;
   const showReadyCard = ready.visible && !searchOpen && !filtersOpen;
   // The card leaves its offline step out while every set waits for a time, and a done step has no button. The chip is
   // then the only download control, and the only place that says a step the card does not count has failed.
-  const cardOffersDownload = showReadyCard && ready.items.some((item) => item.key === 'offline' && !item.done);
+  // A closed card cannot say that a download runs or failed, so it hides the chip only while that is idle.
+  const cardOffersDownload =
+    showReadyCard && ready.items.some((item) => item.key === 'offline' && !item.done) && (readyOpen || 'idle');
   // Tied to ready.visible, not showReadyCard, or the shortcuts would pop in when search or the filters open.
   const showPhaseActions = !ready.visible && homeActions.length > 0 && !!phase && dismissedPhase !== phase;
   const timeline = viewMode === 'timeline';
   // A one-day ticket holder hides days before and during the festival; afterwards it has no use.
-  const showDaysGoing = days.length > 1 && phase !== 'post';
+  // On two days it could only hide one of the two day tabs, and it reads as a second day switcher.
+  const showDaysGoing = days.length > 2 && phase !== 'post';
   // With no picks the filter would blank the lineup, so there is no chip.
   const showMyPicks = !!currentProfile && canFilterMine;
   const queryIsOnlyFilter = !stageFilterActive && !genreFilterActive && !mineActive && !viewAs.target;
+  const resultCount = filteredSets.length + (viewMode === 'cards' ? entryCardCount : 0);
   const statusItems = (
     <>
       <ScheduleStatusLine showSave={!!currentProfile} />
@@ -156,7 +163,14 @@ export default function ScheduleControls({
       leaves a result in view. */}
   {showReadyCard ? (
     <View style={{ paddingHorizontal: hPad, paddingTop: timeline ? t.spacing[1] : 0 }}>
-      <FestivalReadyCard ready={ready} />
+      <FestivalReadyCard
+        ready={ready}
+        open={readyOpen}
+        onToggle={() => {
+          haptics.select();
+          setReadyOpen((open) => !open);
+        }}
+      />
     </View>
   ) : null}
 
@@ -383,11 +397,12 @@ export default function ScheduleControls({
       tap when a filter is hiding most of the lineup. Only shown while a
       filter is actually narrowing the list. In Timeline mode the count spans
       the whole filtered day but only timed sets are plotted, so the TBA
-      count qualifies the number. */}
-  {anyFilterActive ? (
+      count qualifies the number. A search that found nothing has its own
+      message below, so the row stays only if it holds Clear all. */}
+  {anyFilterActive && !(queryIsOnlyFilter && resultCount === 0) ? (
     <ScheduleResultsRow
       summary={scheduleResultsSummary({
-        count: filteredSets.length + (viewMode === 'cards' ? entryCardCount : 0),
+        count: resultCount,
         onlyMine: mineActive,
         activeStageCount: stageFilterActive ? activeStages.length : 0,
         activeGenreCount: genreFilterActive ? activeGenres.length : 0,

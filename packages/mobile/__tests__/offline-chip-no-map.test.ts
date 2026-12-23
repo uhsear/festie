@@ -105,6 +105,43 @@ describe('OfflineStatusChip behind the Festival ready card', () => {
     expect((outer.type as (p: Props) => unknown)(outer.props)).toBeNull();
     expect(h.reminder).toHaveBeenCalledWith('f1', false, true, true);
   });
+
+  it.each<[string, Status, Status, boolean]>([
+    ['offers nothing while no download has started', 'idle', 'idle', false],
+    ['offers nothing while the rest is not saved', 'ready', 'idle', false],
+    ['shows a running download', 'ready', 'syncing', true],
+    ['shows a failed download', 'ready', 'error', true],
+  ])('behind the closed card it %s', (_name, schedule, rest, shown) => {
+    mockDownload(schedule, rest);
+    const outer = OfflineStatusChip({ hidden: 'idle' }) as ReactElement<Props>;
+    expect((outer.type as (p: Props) => unknown)(outer.props) !== null).toBe(shown);
+  });
+});
+
+describe('the Festival ready card', () => {
+  const ready = { visible: true, items: [], progressLabel: '1 of 4 done', hide: vi.fn() };
+  const parts = (open: boolean, onToggle = vi.fn()) =>
+    (FestivalReadyCard({ ready: ready as never, open, onToggle }) as ReactElement<{ children: (ReactElement<Props> | null)[] }>).props.children;
+
+  it('is one button that says the progress once and opens the steps', () => {
+    const onToggle = vi.fn();
+    const [row, ...rest] = parts(false, onToggle);
+    expect(row!.props).toMatchObject({
+      accessibilityRole: 'button',
+      accessibilityState: { expanded: false },
+      accessibilityLabel: 'Festival ready, 1 of 4 done',
+    });
+    expect(rest).toEqual([null, null]);
+    (row!.props.onPress as () => void)();
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the steps and Hide when open', () => {
+    const [row, steps, hide] = parts(true);
+    expect(row!.props.accessibilityState).toEqual({ expanded: true });
+    expect(steps!.type).toBe('View');
+    expect(hide!.props.onPress).toBe(ready.hide);
+  });
 });
 
 describe('the download row of the Festival ready card', () => {
@@ -112,16 +149,18 @@ describe('the download row of the Festival ready card', () => {
   function row(...args: Parameters<typeof mockDownload>) {
     mockDownload(...args);
     const ready = { visible: true, items: [item], doneCount: 0, total: 4, progressLabel: '', hide: vi.fn() };
-    const card = FestivalReadyCard({ ready: ready as never }) as ReactElement<{ children: ReactElement<Props>[] }>;
-    const outer = (card.props.children[2]!.props.children as unknown as ReactElement<Props>[])[0]!;
+    const card = FestivalReadyCard({ ready: ready as never, open: true, onToggle: vi.fn() }) as ReactElement<{ children: ReactElement<Props>[] }>;
+    const outer = (card.props.children[1]!.props.children as unknown as ReactElement<Props>[])[0]!;
     const { props } = (outer.type as (p: Props) => ReactElement<Props>)(outer.props);
-    return { props, caption: props.children.props.caption, chevron: props.children.props.chevron };
+    const { caption, chevron, actionIcon } = props.children.props;
+    return { props, caption, chevron, actionIcon };
   }
 
   it('starts the download in place, with no jump to Picks', () => {
-    const { props, caption, chevron } = row('idle', 'idle');
+    const { props, caption, chevron, actionIcon } = row('idle', 'idle');
     expect(caption).toBe('Keep it.');
     expect(chevron).toBeUndefined();
+    expect(actionIcon).toBe('download-outline');
     expect(props).toMatchObject({ disabled: false, accessibilityLabel: item.a11y });
     h.download.mockClear();
     (props.onPress as () => void)();
@@ -143,8 +182,8 @@ describe('the download row of the Festival ready card', () => {
 
   it('is a plain row once done, so only the chip can say that another step failed', () => {
     const ready = { visible: true, items: [{ ...item, done: true }], doneCount: 1, total: 4, progressLabel: '', hide: vi.fn() };
-    const card = FestivalReadyCard({ ready: ready as never }) as ReactElement<{ children: ReactElement<Props>[] }>;
-    const done = (card.props.children[2]!.props.children as unknown as ReactElement<Props>[])[0]!;
+    const card = FestivalReadyCard({ ready: ready as never, open: true, onToggle: vi.fn() }) as ReactElement<{ children: ReactElement<Props>[] }>;
+    const done = (card.props.children[1]!.props.children as unknown as ReactElement<Props>[])[0]!;
     expect(done.type).toBe('View');
     expect(done.props.onPress).toBeUndefined();
     expect(chip('ready', 'error').text).toBe('Offline download incomplete · Try again');

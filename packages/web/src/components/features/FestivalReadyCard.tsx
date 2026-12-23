@@ -39,19 +39,6 @@ export default function FestivalReadyCard({ ready }: Props) {
           {FESTIVAL_READY_COPY.hide}
         </button>
       </div>
-      <div
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={ready.total}
-        aria-valuenow={ready.doneCount}
-        aria-label={ready.progressLabel}
-        className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--color-overlay-4)]"
-      >
-        <div
-          className="h-full bg-accent-aqua"
-          style={{ width: `${ready.total > 0 ? (ready.doneCount / ready.total) * 100 : 0}%` }}
-        />
-      </div>
       <ul className="mt-2 divide-y divide-[var(--color-overlay-4)]">
         {ready.items.map((item) => {
           const to = item.done ? undefined : DESTINATIONS[item.key];
