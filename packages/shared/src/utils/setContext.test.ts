@@ -27,7 +27,7 @@ describe('buildSetContext', () => {
     const r = ctx(me, sets);
     expect(r.before?.set.id).toBe('prev');
     expect(r.after?.set.id).toBe('next');
-    expect(r.before?.time).toBe('6:00 PM - 7:30 PM');
+    expect(r.before?.time).toBe('6:00 PM – 7:30 PM');
   });
 
   it('has no before for the first set and no after for the last set of a stage', () => {
@@ -54,7 +54,12 @@ describe('buildSetContext', () => {
     expect(ids(ctx(late, sets).overlaps)).toEqual(['o1']);
   });
 
-  it('lists overlaps on other stages only, sorted by start, excluding back-to-back and the same stage', () => {
+  it('ranks a set that starts first but overlaps for 5 minutes last', () => {
+    const sets = [me, mk('early', 'B', 0, '19:00', '20:05'), mk('full', 'C', 0, '20:00', '21:00'), mk('late', 'D', 0, '20:30', '21:30')];
+    expect(ids(ctx(me, sets).overlaps)).toEqual(['full', 'late', 'early']);
+  });
+
+  it('lists overlaps on other stages only, longest overlap first, excluding back-to-back and the same stage', () => {
     const sets = [
       me,
       mk('c', 'C', 0, '20:30', '21:30'),
@@ -64,8 +69,8 @@ describe('buildSetContext', () => {
       mk('sameStage', 'A', 0, '20:30', '21:30'),
     ];
     const r = ctx(me, sets);
-    expect(ids(r.overlaps)).toEqual(['b', 'c']);
-    expect(r.overlaps[1]!.time).toBe('8:30 PM - 9:30 PM');
+    expect(ids(r.overlaps)).toEqual(['c', 'b']);
+    expect(r.overlaps[0]!.time).toBe('8:30 PM – 9:30 PM');
   });
 
   it('hides everything for a TBA set and skips TBA candidates', () => {

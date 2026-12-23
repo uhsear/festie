@@ -7,6 +7,8 @@ describe('T19 mobile schedule guards', () => {
     const src = read('components/SetCardMobile.tsx');
     expect(src).toContain('artistDisplayName(set, b2bSeparator)');
     expect(src).toContain('Listen to');
+    expect(src).toContain('<Ionicons name="play"');
+    expect(src).toMatch(/listenButton: \{[^}]*borderWidth: 1,\s*borderColor: t\.colors\.border\.default/);
   });
 
   it('Schedule orders by time, shows day dates and the shared band', () => {
