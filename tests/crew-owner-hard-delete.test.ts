@@ -6,10 +6,15 @@ import { Pool } from 'pg';
 import { createStores } from '../lib/db/index.js';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 
-const RETENTION_SQL = fs.readFileSync(
-  new URL('../migrations/135_retention_reformed_crew_heir.sql', import.meta.url),
-  'utf8',
-);
+// The newest migration that issues retention_cleanup(), so these tests follow every later re-issue.
+const MIGRATIONS = new URL('../migrations/', import.meta.url);
+const RETENTION_SQL = fs
+  .readdirSync(MIGRATIONS)
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .map((f) => fs.readFileSync(new URL(f, MIGRATIONS), 'utf8'))
+  .filter((sql) => sql.includes('CREATE OR REPLACE FUNCTION retention_cleanup()'))
+  .at(-1)!;
 
 // Real-DB test (skip-gated like the other integration suites): verifies that
 // deleting a user who CREATED a crew transfers ownership to the longest-standing
@@ -26,8 +31,6 @@ describe('GDPR delete — owned-crew ownership handling', { skip }, () => {
     pool = new Pool({ connectionString: TEST_DATABASE_URL });
     stores = createStores(pool);
     // The migration-1xx suites leave their older retention_cleanup() behind on a reused database.
-    // Applied twice because a migration must be safe to run again.
-    await pool.query(RETENTION_SQL);
     await pool.query(RETENTION_SQL);
     // Other suites truncate users, which removes the placeholder migration 116 seeds.
     await pool.query(
