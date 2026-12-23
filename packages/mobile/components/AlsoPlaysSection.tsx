@@ -24,7 +24,7 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
   const stages = useFestivalDataStore((s) => s.stages);
   const { getMyPick, savePick } = usePicks();
   const canPick = useCanPick();
-  // An archived festival is read-only: the chip stays visible but disabled, like the pick buttons above.
+  // An archived festival is read-only: the chip stays visible but disabled.
   const readOnly = useFestivalReadOnly();
   const [savingId, setSavingId] = useState<string | null>(null);
   const myPick = getMyPick(set.id);
@@ -63,7 +63,7 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
               style={styles.rowButton}
               onPress={() => router.replace(`/set/${slot.set.id}`)}
               accessibilityRole="button"
-              accessibilityLabel={`${COPY.alsoPlays.row(slot.when)}${stage ? `, ${stage}` : ''}. Open this set.`}
+              accessibilityLabel={`${COPY.alsoPlays.row(slot.when)}${stage ? `, ${stage}` : ''}${slotPicked ? `, ${COPY.alsoPlays.picked}` : ''}. Open this set.`}
             >
               <View style={styles.rowText}>
                 <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -75,6 +75,11 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
                   </Text>
                 ) : null}
               </View>
+              {slotPicked ? (
+                <Text style={styles.picked} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {COPY.alsoPlays.picked}
+                </Text>
+              ) : null}
               <Ionicons
                 name="chevron-forward"
                 size={t.iconSize.sm}
@@ -99,10 +104,6 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
                   {COPY.alsoPlays.pickToo}
                 </Text>
               </AppPressable>
-            ) : slotPicked ? (
-              <Text style={styles.picked} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {COPY.alsoPlays.picked}
-              </Text>
             ) : null}
           </View>
         );

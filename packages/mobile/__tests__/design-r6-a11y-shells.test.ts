@@ -12,10 +12,10 @@ describe('design r6 mobile a11y shells', () => {
     expect(read('components/DialogShell.tsx')).toContain('onAccessibilityEscape={onClose}');
   });
 
-  it('caps GhostRow text, hides pills at large text and limits the width', () => {
+  it('caps GhostRow text, draws no pills and limits the width', () => {
     const src = read('components/GhostRow.tsx');
-    expect(src.match(/maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/g)?.length).toBe(3);
-    expect(src).toContain('largeText');
+    expect(src.match(/maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/g)?.length).toBe(2);
+    expect(src).not.toContain('pill');
     expect(src).toContain('maxWidth: 320');
   });
 

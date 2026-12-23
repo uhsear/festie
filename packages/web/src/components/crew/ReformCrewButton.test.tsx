@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 vi.mock('lucide-react', () => {
   const Icon = () => <span data-testid="icon" />;
-  return { CalendarPlus: Icon, X: Icon, Loader: Icon };
+  return { Users: Icon, X: Icon, Loader: Icon };
 });
 
 vi.mock('@festie/shared/stores', () => {
@@ -24,12 +24,12 @@ vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), to
 import ReformCrewButton from './ReformCrewButton';
 
 describe('ReformCrewButton dialog', () => {
-  it('opens named "Reform crew" with the target select, and closes on Escape', async () => {
+  it('opens named "Choose a festival" with the target select, and closes on Escape', async () => {
     const user = userEvent.setup();
     render(<ReformCrewButton crewId="crew-1" sourceFestivalId="f-1" crewName="Squad" />);
 
-    await user.click(screen.getByRole('button', { name: /reform this crew for another festival/i }));
-    expect(screen.getByRole('dialog', { name: 'Reform crew' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /take this crew to another festival/i }));
+    expect(screen.getByRole('dialog', { name: 'Choose a festival' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Target festival' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');

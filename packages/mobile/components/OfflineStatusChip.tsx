@@ -8,22 +8,23 @@ import { useOfflinePackReminder } from '../hooks/useOfflinePackReminder';
 import AppPressable from './AppPressable';
 
 /**
- * One-line offline status for a festival surface. "Available offline · synced
+ * One-line offline status for a festival surface. "Available offline · saved
  * 5m ago" when saved, otherwise a button that starts the same download as the
  * My Picks card. Renders nothing for a guest, with no festival, or when the
- * festival is over and nothing was saved. With `remind`, it also schedules the
- * day-before offline reminder; pass it on one surface only.
+ * festival is over or archived. With `remind`, it also schedules the
+ * day-before offline reminder; pass it on one surface only. `hidden` draws
+ * nothing and keeps that reminder, so do not unmount the chip instead.
  */
-export default function OfflineStatusChip({ remind = false }: { remind?: boolean }) {
+export default function OfflineStatusChip({ remind = false, hidden = false }: { remind?: boolean; hidden?: boolean }) {
   const user = useAuthStore((s) => s.user);
   const festivalId = useFestivalDataStore((s) => s.currentFestival?.id ?? null);
   if (!user || !festivalId) return null;
-  return <Chip festivalId={festivalId} remind={remind} />;
+  return <Chip festivalId={festivalId} remind={remind} hidden={hidden} />;
 }
 
 const CHIP_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
 
-function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
+function Chip({ festivalId, remind, hidden }: { festivalId: string; remind: boolean; hidden: boolean }) {
   const t = useTokens();
   const styles = useStyles();
   const { summary, download, isDownloading, hasMap } = useOfflineDownload(festivalId);
@@ -31,7 +32,7 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
   // Only one surface (the festival home) owns the day-before reminder.
   useOfflinePackReminder(festivalId, summary.overall === 'ready', remind, hasMap);
 
-  if (summary.hidden) return null;
+  if (hidden || summary.hidden) return null;
 
   const { overall } = summary;
   // Coral and "incomplete" only when a step failed; unsaved steps are neutral.

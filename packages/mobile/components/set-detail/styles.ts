@@ -25,14 +25,29 @@ export const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Header row above the scroll body: share left, close right. In normal flow,
-  // so it can never overlap the stage pill or the artist photo.
+  // Fixed header above the scroll body: stage, status and the two buttons, then the time.
+  // Side padding matches the scroll content so the pill lines up with the name.
   headerBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: t.spacing[4],
+    paddingHorizontal: t.spacing[5],
     paddingBottom: t.spacing[2],
+    gap: t.spacing[1],
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
+  headerBadges: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    gap: t.spacing[2],
   },
   headerButton: {
     width: MIN_TARGET,
@@ -55,6 +70,12 @@ export const useStyles = makeStyles((t) => ({
     paddingTop: t.spacing[2],
     // paddingBottom is applied at the call site via useListBottomInset (F11) so
     // the last input clears the home indicator on notched iPhones.
+    gap: t.spacing[6],
+  },
+  intro: {
+    gap: t.spacing[2],
+  },
+  pickGroup: {
     gap: t.spacing[3],
   },
   artistRow: {
@@ -98,7 +119,7 @@ export const useStyles = makeStyles((t) => ({
   },
   time: {
     ...typeStyle('body', undefined, { tabular: true }),
-    color: t.colors.text.secondary,
+    color: t.colors.text.primary,
   },
   moved: {
     ...typeStyle('caption'),
@@ -131,23 +152,12 @@ export const useStyles = makeStyles((t) => ({
     flexWrap: 'wrap',
     gap: t.spacing[2],
   },
-  linkButton: {
-    minHeight: MIN_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-  },
-  linkText: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
-  },
   spotifySection: {
     gap: t.spacing[2],
+  },
+  // Keeps the link pill at its own width.
+  spotifyLinkRow: {
+    flexDirection: 'row',
   },
   spotifyButton: {
     flexDirection: 'row',
@@ -191,7 +201,6 @@ export const useStyles = makeStyles((t) => ({
   },
   section: {
     gap: t.spacing[2],
-    marginTop: t.spacing[1],
   },
   sectionLabel: {
     ...typeStyle('label', 600),
@@ -294,7 +303,9 @@ export const useStyles = makeStyles((t) => ({
   crewName: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
-    flex: 1,
+    // Basis auto: a long name sends the priority to the next line instead of breaking letter by letter.
+    flexGrow: 1,
+    flexShrink: 1,
   },
   // F27: non-color priority label beside the colored dot.
   crewPriority: {

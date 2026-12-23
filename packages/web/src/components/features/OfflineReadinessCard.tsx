@@ -3,7 +3,7 @@ import { Check, AlertCircle, ChevronDown, Download, RefreshCw } from 'lucide-rea
 import type { SectionReadiness } from '@festie/shared/stores/offlineReadinessStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
-import { offlineActionLabel, offlineStatusLabel, timeAgo } from '@festie/shared/utils';
+import { offlineActionLabel, offlineCardTitle, timeAgo } from '@festie/shared/utils';
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
 import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import { cn } from '../../lib/utils';
@@ -18,7 +18,7 @@ interface Props {
 // R18: per-step state renderer.
 // pending  -> 8px muted dot
 // active   -> 8px aqua pulsing dot + shimmer placeholder label
-// done     -> aqua check icon + "synced N ago"
+// done     -> aqua check icon + "saved N ago"
 // error    -> coral alert icon + label text + inline retry button
 function StepRow({
   label,
@@ -33,7 +33,7 @@ function StepRow({
   detail?: string;
   onRetry?: () => void;
 }) {
-  // tick forces re-render so "synced N ago" advances from the device clock.
+  // tick forces re-render so "saved N ago" advances from the device clock.
   void tick;
 
   const isPending = section.status === 'idle';
@@ -78,7 +78,7 @@ function StepRow({
         {isPending && <span className="text-text-muted">Not saved</span>}
         {isDone && (
           <span className="text-accent-aqua">
-            {section.syncedAt != null ? `synced ${timeAgo(section.syncedAt)}` : 'ready'}
+            {section.syncedAt != null ? `saved ${timeAgo(section.syncedAt)}` : 'ready'}
           </span>
         )}
         {isActive && (
@@ -130,7 +130,7 @@ function DownloadAnnouncer({ summary }: { summary: ReturnType<typeof useOfflineD
  * per-step checklist collapsed by default. State comes from useOfflineDownload,
  * which adds the web-only map archive to the five store sections.
  *
- * The "synced N ago" labels advance from the device clock via a 30s tick,
+ * The "saved N ago" labels advance from the device clock via a 30s tick,
  * the same offline-honesty pattern as FreshnessChip.
  */
 export default function OfflineReadinessCard({ festivalId, className }: Props) {
@@ -139,7 +139,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
   const offlineMode = useUIStore((s) => s.offlineMode);
   const [expanded, setExpanded] = useState(false);
 
-  // 30s tick so "synced N ago" keeps advancing from the device clock.
+  // 30s tick so "saved N ago" keeps advancing from the device clock.
   const [tick, setTick] = useState(0);
   useVisibleInterval(() => setTick((n) => n + 1), 30_000);
 
@@ -195,7 +195,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
           )}
         </span>
         <span className="flex-1 min-w-0 text-sm leading-tight font-medium text-text-primary">
-          {offlineStatusLabel(summary)}
+          {offlineCardTitle(summary)}
           {sizeNote}
         </span>
         <Button
@@ -221,7 +221,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
         </button>
       </div>
 
-      {/* The visible labels stay out of live regions: "synced N ago" ticks every minute and would be re-announced. */}
+      {/* The visible labels stay out of live regions: "saved N ago" ticks every minute and would be re-announced. */}
       <DownloadAnnouncer key={festivalId} summary={summary} />
       {mapMessage && (
         <p role="alert" className="pb-2 text-xs text-text-danger">

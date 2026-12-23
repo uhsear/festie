@@ -226,13 +226,15 @@ function markOffline(): void {
  * offline (navigator.onLine === false), nor when it came from the service-worker
  * cache (only `/festivals` is runtime-cached StaleWhileRevalidate) — a cold
  * offline start fetches `/festivals` and gets a cached 200, which must not be
- * mistaken for a live connection.
+ * mistaken for a live connection. Nor is a response the server lets a client keep
+ * (`max-age`, e.g. `/auth/providers`): the phone's HTTP cache answers it with no signal.
  */
-function markOnlineAndDrain(path: string): void {
+function markOnlineAndDrain(path: string, response: Response): void {
   try {
     if (useUIStore.getState().offlineMode !== true) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     if (/\/festivals(\/|$|\?)/.test(path)) return;
+    if (/max-age=[1-9]/.test(response.headers.get('cache-control') ?? '')) return;
     useUIStore.getState().setOfflineMode(false);
     const webQueue = getOfflineQueue();
     if (webQueue) {
@@ -443,7 +445,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
 
     // Reachability confirmed (from the network) — recover from a prior
     // false-offline and drain. Guards inside reject cached/offline false 200s.
-    markOnlineAndDrain(path);
+    markOnlineAndDrain(path, response);
     options.onResponse?.(response);
 
     if (asText) return (await response.text()) as T;

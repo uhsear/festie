@@ -13,16 +13,6 @@ export function fmtHour(totalMin: number): string {
   return `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
 }
 
-/** The one-letter form of `fmtHour` for a grid time axis: "9a", "9:30p", or "21:30" on a 24-hour clock. */
-export function fmtAxisHour(totalMin: number): string {
-  if (uses24HourClock()) return clock24(totalMin);
-  const hh = Math.floor(totalMin / 60) % 24;
-  const mm = totalMin % 60;
-  const h = hh % 12 || 12;
-  const suffix = hh < 12 ? 'a' : 'p';
-  return mm === 0 ? `${h}${suffix}` : `${h}:${String(mm).padStart(2, '0')}${suffix}`;
-}
-
 export function fmtShort(t: string): string {
   const [h = 0, m = 0] = t.split(':').map(Number);
   if (uses24HourClock()) return clock24(h * 60 + m);

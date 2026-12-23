@@ -43,7 +43,7 @@ env:
           id: "festival-card-${CREW_FESTIVAL_ID}"
       - extendedWaitUntil:
           visible:
-            text: "Switch|Timeline|Cards"
+            id: "schedule-screen"
           timeout: 90000
 - tapOn:
     text: "More|Sign in"
@@ -84,7 +84,7 @@ env:
           id: "festival-card-${CREW_FESTIVAL_ID}"
       - extendedWaitUntil:
           visible:
-            text: "Timeline|Cards"
+            id: "schedule-screen"
           timeout: 90000
       # ── /map FAB ──
       - openLink: festie:///map
