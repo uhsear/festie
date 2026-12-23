@@ -6,6 +6,7 @@ import { RETRY_LABEL } from '../constants/retryCopy';
 import { getStorage } from '../platform/storage';
 import { OFFLINE_QUEUE_KEY, OFFLINE_FAILED_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from './offlineQueueKeys';
 import { getOfflineQueue, type PendingEntry } from './offlineQueueRegistry';
+import { keepQueuedNote } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
@@ -417,7 +418,7 @@ export function enqueueMutation(
       createdAt: mutation.createdAt ?? createdAtBeforeChildren(queue, mutation.clientId) ?? Date.now(),
     };
     const idx = queue.findIndex((m) => m.clientId === entry.clientId);
-    if (idx >= 0) queue[idx] = entry;
+    if (idx >= 0) queue[idx] = keepQueuedNote(entry, queue[idx]);
     else queue.push(entry);
     await writeQueue(queue);
     return true;
