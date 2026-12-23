@@ -319,6 +319,12 @@ export function selectedViewerFor(festivalId: string): string | null {
   return _lastSelectViewer?.festivalId === festivalId ? _lastSelectViewer.viewer : null;
 }
 
+/** True once another festival is selected, so a late answer for `festivalId` is not wanted. No selection is not a switch. */
+export function hasLeftFestival(festivalId: string): boolean {
+  const { currentFestivalId } = useFestivalDataStore.getState();
+  return currentFestivalId !== null && currentFestivalId !== festivalId;
+}
+
 // A guest has no profile and no account: their pick writes stay on the device.
 function isGuestWrite(get: () => FestivalDataStore): boolean {
   return !get().currentProfile && !useAuthStore.getState().user;
@@ -771,6 +777,10 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     try {
       const savedAtBefore = get().lastSavedAt;
       const { profiles, pickCounts } = await fetchProfiles(festivalId);
+      if (hasLeftFestival(festivalId)) {
+        set({ isLoading: false });
+        return;
+      }
       const userId = useAuthStore.getState().user?.id;
       const serverProfile = userId ? profiles.find((p) => p.userId === userId) || null : null;
       const prevState = get();
@@ -789,6 +799,10 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         _cachedFestivalId: festivalId,
       });
     } catch (err) {
+      if (hasLeftFestival(festivalId)) {
+        set({ isLoading: false });
+        throw err;
+      }
       const message = mapErrorToUserMessage(err, 'Failed to load profiles');
       set({ error: message, isLoading: false, refreshFailed: get().sets.length > 0 });
       throw err;

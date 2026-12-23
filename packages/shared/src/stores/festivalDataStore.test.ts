@@ -576,6 +576,33 @@ describe('festivalDataStore', () => {
       expect(useFestivalDataStore.getState().isLoading).toBe(false);
     });
 
+    it('drops a late answer or failure for a festival the user has left', async () => {
+      const other = { ...mockProfile, id: 'prof-B', festivalId: 'fest-B' };
+      const onB = {
+        currentFestivalId: 'fest-B',
+        currentProfile: other,
+        allProfiles: [other],
+        _cachedFestivalId: 'fest-B',
+        error: null,
+        refreshFailed: false,
+      };
+      useAuthStore.setState({ user: { id: 'user-1', username: 'alice', createdAt: '', updatedAt: '' } });
+
+      useFestivalDataStore.setState({ currentFestivalId: 'fest-1' });
+      vi.mocked(api.get).mockResolvedValueOnce([mockProfile]);
+      const late = useFestivalDataStore.getState().loadProfiles('fest-1');
+      useFestivalDataStore.setState(onB);
+      await late;
+      expect(useFestivalDataStore.getState()).toMatchObject({ ...onB, isLoading: false });
+
+      useFestivalDataStore.setState({ currentFestivalId: 'fest-1', sets: [{ id: 'set-B' } as never] });
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('Server error'));
+      const failed = useFestivalDataStore.getState().loadProfiles('fest-1');
+      useFestivalDataStore.setState(onB);
+      await expect(failed).rejects.toThrow('Server error');
+      expect(useFestivalDataStore.getState()).toMatchObject({ ...onB, isLoading: false });
+    });
+
     it('handles non-Error thrown values', async () => {
       vi.mocked(api.get).mockRejectedValueOnce('string error');
       await expect(useFestivalDataStore.getState().loadProfiles('fest-1')).rejects.toBe('string error');

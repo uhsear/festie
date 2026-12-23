@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useOfflineReadinessStore, collectArtUrls, type DownloadDeps } from './offlineReadinessStore';
 import { useWeatherStore } from './weatherStore';
 import { useAuthStore } from './authStore';
 import { useFestivalDataStore } from './festivalDataStore';
+import { useCrewStore } from './crewStore';
+import { api } from '../services/api';
 import type { FestivalSet } from '../types';
 
 function set(id: string, artists?: { name: string; photo?: string }[]): FestivalSet {
@@ -265,6 +267,182 @@ describe('offlineReadinessStore', () => {
       await useOfflineReadinessStore.getState().downloadForOffline('fest-1', undefined, deps);
       expect(loadWeather).not.toHaveBeenCalled();
       expect(useOfflineReadinessStore.getState().getReadiness('fest-1').weather.status).toBe('ready');
+    });
+  });
+  describe('with the real festival and crew stores', () => {
+    const festivalInitial = useFestivalDataStore.getInitialState();
+    const crewInitial = useCrewStore.getInitialState();
+    let gates: Record<string, Promise<unknown>>;
+    let profileReads: string[];
+
+    /** Holds the answer for `path` until the returned function runs. */
+    function hold(path: string): () => void {
+      let release!: () => void;
+      gates[path] = new Promise<void>((resolve) => (release = resolve));
+      return release;
+    }
+
+    // Only the festival, profile and crew loaders are real.
+    function realDeps(): Partial<DownloadDeps> {
+      const { selectFestival: _f, loadProfiles: _p, selectCrew: _c, ...rest } = mockDeps();
+      return rest;
+    }
+    const download = (crewId?: string, deps = realDeps()) =>
+      useOfflineReadinessStore.getState().downloadForOffline('A', crewId, deps);
+    const readiness = () => useOfflineReadinessStore.getState().getReadiness('A');
+    const signIn = (id: string) => useAuthStore.setState({ user: { id } as never });
+    const loaded = () => {
+      const s = useFestivalDataStore.getState();
+      return [s.currentFestival?.id, s.currentProfile?.id, s._cachedFestivalId, useCrewStore.getState().activeCrew?.id];
+    };
+
+    beforeEach(() => {
+      gates = {};
+      profileReads = [];
+      useFestivalDataStore.setState(festivalInitial, true);
+      useCrewStore.setState(crewInitial, true);
+      signIn('u1');
+      vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+        await gates[path];
+        const id = path.split('/')[2];
+        if (path.startsWith('/festivals/')) {
+          return { id, name: id, stages: [], days: [{ date: '2027-01-01', sets: [] }] } as never;
+        }
+        return (/^\/crews\/[^/]+$/.test(path) ? { id, members: [] } : []) as never;
+      });
+      vi.spyOn(api, 'getEnvelope').mockImplementation(async (path: string) => {
+        profileReads.push(path);
+        await gates[path];
+        const festivalId = path.split('/')[2];
+        return { data: [{ id: `profile-${festivalId}`, userId: 'u1', festivalId, picks: {} }], meta: {} } as never;
+      });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      useFestivalDataStore.setState(festivalInitial, true);
+      useCrewStore.setState(crewInitial, true);
+      useAuthStore.setState({ user: null });
+    });
+
+    it('a festival and crew switch during the schedule step keeps the new festival, crew and old readiness', async () => {
+      await useCrewStore.getState().selectCrew('C1');
+      const before = {
+        schedule: { status: 'ready', syncedAt: 5 },
+        picks: { status: 'error', syncedAt: null },
+        crew: { status: 'idle', syncedAt: null },
+        weather: { status: 'ready', syncedAt: 6 },
+        art: { status: 'idle', syncedAt: null },
+      } as const;
+      useOfflineReadinessStore.setState({ byFestival: { A: before } });
+      const release = hold('/festivals/A');
+      const deps = realDeps();
+      const running = download('C1', deps);
+      expect(readiness().schedule.status).toBe('syncing');
+      await useFestivalDataStore.getState().selectFestival('B');
+      await useCrewStore.getState().selectCrew('C2');
+      release();
+      await running;
+
+      expect(loaded()).toEqual(['B', 'profile-B', 'B', 'C2']);
+      expect(readiness()).toEqual(before);
+      expect(deps.fetchWeather).not.toHaveBeenCalled();
+      expect(deps.prefetchImage).not.toHaveBeenCalled();
+      expect(useOfflineReadinessStore.getState().downloadingFestivalId).toBeNull();
+    });
+
+    it('a festival switch during the later steps keeps the stored schedule ready and restores the rest', async () => {
+      // No profile reached the schedule step, so the picks step reads again and is still out at the switch.
+      useAuthStore.setState({ user: null });
+      const releaseSchedule = hold('/festivals/A');
+      const releaseProfiles = hold('/profiles/A');
+      const deps = { ...realDeps(), selectFestival: async (id: string) => {
+        await useFestivalDataStore.getState().selectFestival(id);
+        signIn('u1');
+      } };
+      const running = download(undefined, deps);
+      releaseSchedule();
+      await vi.waitFor(() => expect(profileReads).toEqual(['/profiles/A']));
+      await useFestivalDataStore.getState().selectFestival('B');
+      releaseProfiles();
+      await running;
+
+      expect(loaded().slice(0, 3)).toEqual(['B', 'profile-B', 'B']);
+      expect(readiness().schedule.status).toBe('ready');
+      expect(readiness().picks).toEqual({ status: 'idle', syncedAt: null });
+    });
+
+    it.each([
+      ['has opened', false],
+      ['is still opening', true],
+    ])('a crew switch keeps the new crew when it %s', async (_name, stillOpening) => {
+      await useCrewStore.getState().selectCrew('C1');
+      const releaseSchedule = hold('/festivals/A');
+      const releaseCrew = stillOpening ? hold('/crews/C2') : () => {};
+      const deps = realDeps();
+      const running = download('C1', deps);
+      const switching = useCrewStore.getState().selectCrew('C2');
+      if (!stillOpening) await switching;
+      releaseSchedule();
+      await running;
+      releaseCrew();
+      await switching;
+
+      expect(useCrewStore.getState().activeCrew?.id).toBe('C2');
+      expect(readiness().crew).toEqual({ status: 'idle', syncedAt: null });
+      expect(readiness().picks.status).toBe('ready');
+      expect(deps.loadPolls).not.toHaveBeenCalled();
+    });
+
+    it('a crew switch while the crew step runs does not mark the old crew ready', async () => {
+      await useCrewStore.getState().selectCrew('C1');
+      const releaseCrew = hold('/crews/C1');
+      const deps = realDeps();
+      const running = download('C1', deps);
+      await vi.waitFor(() => expect(vi.mocked(api.get).mock.calls.filter(([p]) => p === '/crews/C1')).toHaveLength(2));
+      await useCrewStore.getState().selectCrew('C2');
+      releaseCrew();
+      await running;
+
+      expect(useCrewStore.getState().activeCrew?.id).toBe('C2');
+      expect(readiness().crew).toEqual({ status: 'idle', syncedAt: null });
+      expect(deps.loadPolls).not.toHaveBeenCalled();
+    });
+
+    it('reads the profiles once, also when the download runs again', async () => {
+      await useCrewStore.getState().selectCrew('C1');
+      await download('C1');
+      expect(profileReads).toEqual(['/profiles/A']);
+      for (const sec of ['schedule', 'picks', 'crew', 'weather', 'art'] as const) {
+        expect(readiness()[sec].status).toBe('ready');
+      }
+      expect(loaded()).toEqual(['A', 'profile-A', 'A', 'C1']);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await download('C1');
+      expect(profileReads).toHaveLength(2);
+    });
+
+    it('reads the profiles again in the picks step when the first read failed', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.mocked(api.getEnvelope).mockImplementationOnce(async (path: string) => {
+        profileReads.push(path);
+        throw new Error('Server error');
+      });
+      await download();
+      expect(profileReads).toHaveLength(2);
+      expect(readiness().picks.status).toBe('ready');
+      expect(useFestivalDataStore.getState().currentProfile?.id).toBe('profile-A');
+    });
+
+    it('reads the profiles in the picks step when a guest signs in during the schedule step', async () => {
+      useAuthStore.setState({ user: null });
+      const off = useFestivalDataStore.subscribe((s) => {
+        if (s.currentFestival?.id === 'A' && !useAuthStore.getState().user) signIn('u1');
+      });
+      await download();
+      off();
+      expect(profileReads).toEqual(['/profiles/A']);
+      expect(useFestivalDataStore.getState().currentProfile?.id).toBe('profile-A');
     });
   });
   describe('guest sign-in', () => {
