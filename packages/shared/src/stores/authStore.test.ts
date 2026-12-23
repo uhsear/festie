@@ -527,6 +527,16 @@ describe('authStore', () => {
       expect(useAuthStore.getState()).toMatchObject({ user: mockUser, sessionChecked: false });
     });
 
+    it('counts the session as checked when a logout overtakes the check at launch', async () => {
+      useAuthStore.setState({ user: mockUser, sessionChecked: false });
+      vi.mocked(api.get).mockImplementationOnce(async () => {
+        await useAuthStore.getState().logout();
+        throw Object.assign(new Error('auth'), { status: 401 });
+      });
+      await useAuthStore.getState().checkSession();
+      expect(useAuthStore.getState()).toMatchObject({ user: null, sessionChecked: true });
+    });
+
     it('returns false and sets sessionChecked on error', async () => {
       vi.mocked(api.get).mockRejectedValueOnce(new Error('401'));
       const result = await useAuthStore.getState().checkSession();

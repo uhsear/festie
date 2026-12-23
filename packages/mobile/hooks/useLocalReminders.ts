@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Sentry from '@sentry/react-native';
-import { useFestivalDataStore, useNotificationPrefsStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalDataStore, useNotificationPrefsStore } from '@festie/shared/stores';
 import {
   artistDisplayName,
   buildReminderPlan,
@@ -60,6 +60,7 @@ export function useLocalReminders(): void {
   const setRemindersPref = useNotificationPrefsStore((s) => s.prefs.setReminders);
   const mustSeeReminderMinutes = useNotificationPrefsStore((s) => s.prefs.mustSeeReminderMinutes);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
+  const signedIn = useAuthStore((s) => !!s.user);
 
   // Whether permission was granted. The set sheet asks; this hook only reads it.
   const permissionRef = useRef<{ granted: boolean }>({ granted: false });
@@ -69,8 +70,8 @@ export function useLocalReminders(): void {
   // Pull the latest server prefs once so gating reflects the real value even if
   // the user never opened the account screen. Best-effort — defaults to enabled.
   useEffect(() => {
-    loadPrefs().catch(() => {});
-  }, [loadPrefs]);
+    if (signedIn) loadPrefs().catch(() => {});
+  }, [signedIn, loadPrefs]);
 
   useEffect(() => {
     ensureReminderCategory().catch((e) => Sentry.captureException(e));

@@ -331,6 +331,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
   const headers = { ...(options.headers || {}) };
   // Read with the token below: this request belongs to the session that is open now.
   const sessionEnds = _sessionEnds;
+  const sentToken = _bearerToken;
   const sameSession = () => sessionEnds === _sessionEnds;
 
   if (
@@ -378,6 +379,13 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
     clearTimeout(timeoutId);
 
     if (!response.ok) {
+      if (response.status === 401 && !_isRetry && sameSession()) {
+        // The server ends the old session as it renews it, so the session check can fail while the new token is on its way.
+        if (path === '/auth/me') await _refreshPromise?.catch(() => false);
+        // Sent before the stored token was restored, or with one that has been renewed since: that is no verdict
+        // on the session. Renewing again here would end the session under the other requests on the wire.
+        if (_bearerToken && _bearerToken !== sentToken && sameSession()) return apiRequest<T>(path, options, true, startedAt);
+      }
       if (response.status === 401 && _onUnauthorized && !_isRetry && sameSession() && !path.includes('/auth/')) {
         if (!_refreshPromise) {
           _refreshPromise = _onUnauthorized().finally(() => {
