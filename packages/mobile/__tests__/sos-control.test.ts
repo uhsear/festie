@@ -156,7 +156,7 @@ describe('the one SOS control (DP-38)', () => {
   });
 
   describe('what stands beside the button', () => {
-    const row = (sosUserId: string | null, props: { docked?: boolean; children?: string }) => {
+    const row = (sosUserId: string | null, props: { crewId?: null; docked?: boolean; children?: string }) => {
       mocks.state.user = { id: 'me' };
       mocks.state.activeSosList = sosUserId ? [{ crewId: 'c1', userId: sosUserId }] : [];
       return renderToStaticMarkup(createElement(SosControl, { crewId: 'c1', ...props }));
@@ -170,6 +170,10 @@ describe('the one SOS control (DP-38)', () => {
 
     it('stays while your own SOS is live, without the button', () => {
       expect(row('me', { docked: true, children: '[tabs]' })).toBe('[tabs]');
+    });
+
+    it('stands without the button before a crew has loaded', () => {
+      expect(row(null, { crewId: null, docked: true, children: '[tabs]' })).toBe('[tabs]');
     });
 
     it('leaves nothing behind during your own SOS when there is nothing beside the button', () => {

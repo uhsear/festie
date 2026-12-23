@@ -19,6 +19,16 @@ describe('T26 mobile crew layout', () => {
     expect(crew.match(/\{ paddingBottom: listBottomPad \}/g)).toHaveLength(3);
   });
 
+  it('the loading skeleton holds the tabs place in the docked row, not at the top', () => {
+    const loading = read('components/crew/CrewLoadingState.tsx');
+    const row = loading.indexOf('<SosControl docked crewId={null}>');
+    expect(row).toBeGreaterThan(loading.indexOf('<Skeleton height={96} card />'));
+    expect(loading.match(/<Skeleton height=\{44\}/g)).toHaveLength(1);
+    expect(loading.indexOf('<Skeleton height={44}')).toBeGreaterThan(row);
+    // The body takes the slack, so the row stands at the bottom.
+    expect(loading).toContain('style={[styles.crewChrome, styles.flex1, tabletInset]}');
+  });
+
   it('no longer reads map-pin params', () => {
     expect(crew).not.toContain('mpLat');
   });

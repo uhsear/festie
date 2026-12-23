@@ -19,7 +19,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useSosRaise } from '../hooks/useSosRaise';
 import EndFade from './EndFade';
 
-const SOS_CONTROL_SIZE = 64;
+export const SOS_CONTROL_SIZE = 64;
 const SIZE = SOS_CONTROL_SIZE;
 /** Gap between the floating control and the bottom edge of the screen body (the tab bar, or the safe area on stack routes). */
 const BOTTOM_GAP = spacing[5];
@@ -46,7 +46,7 @@ export function useScreenReaderEnabled(): boolean {
 }
 
 interface SosControlProps {
-  /** The crew the SOS goes to. Renders nothing without one, or for a guest. */
+  /** The crew the SOS goes to. Renders no button without one, or for a guest. */
   crewId: string | null | undefined;
   /** Space the screen already gives to a native tab bar that overlays content. Floating form only. */
   bottomInset?: number;
