@@ -348,6 +348,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
           setId={set.setId}
           festivalId={festivalId}
           initial={{ rating: ratedIds[set.setId] ?? null, note: null }}
+          showCaption={false}
           showMemory={false}
           onCleared={() => setRatedIds(({ [set.setId]: _cleared, ...rest }) => rest)}
           onRated={(rating) => {

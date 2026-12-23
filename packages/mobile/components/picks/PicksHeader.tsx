@@ -7,6 +7,7 @@ import RateNightBanner from '../RateNightBanner';
 import LockscreenStaleBanner from '../LockscreenStaleBanner';
 import ClashCards from '../ClashCards';
 import MarkedNoSet from '../MarkedNoSet';
+import EndFade, { useScrollMore } from '../EndFade';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { useStyles } from './styles';
 import type { User } from '@festie/shared/types';
@@ -47,6 +48,7 @@ export default function PicksHeader({
 }: PicksHeaderProps) {
   const styles = useStyles();
   const t = useTokens();
+  const { more, less, scrollProps } = useScrollMore();
   const optionsTinted = optionsOpen || optionsActive;
   return (
 <View>
@@ -54,14 +56,18 @@ export default function PicksHeader({
   {!user ? <GuestPicksBanner pickCount={pickCount} /> : null}
   {summaryRow ? (
     <View style={styles.chipRow}>
-      <ScrollView
-        horizontal
-        style={styles.chipScroll}
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {summaryRow}
-      </ScrollView>
+      <View style={styles.chipScroll}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          {...scrollProps}
+        >
+          {summaryRow}
+        </ScrollView>
+        <EndFade side="left" visible={less} chevron />
+        <EndFade visible={more} chevron />
+      </View>
       {controlsRow ? (
         <AppPressable
           style={[styles.iconControl, optionsTinted && styles.iconControlActive]}

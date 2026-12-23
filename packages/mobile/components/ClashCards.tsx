@@ -452,12 +452,11 @@ const useStyles = makeStyles((t) => ({
   },
   clashActName: {
     ...typeStyle('body'),
-    color: t.colors.text.secondary,
+    color: t.colors.text.primary,
     flexShrink: 1,
   },
   clashActNameKeep: {
     ...typeStyle('body', 700),
-    color: t.colors.text.primary,
   },
   tag: {
     paddingHorizontal: t.spacing[2],

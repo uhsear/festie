@@ -351,7 +351,8 @@ function stageColors(stage: Stage | undefined, theme: LockscreenTheme) {
   return { text: stageText(raw, theme), mark, ink: inkOn(mark) };
 }
 
-const shortStageName = (name: string) => name.split(/\s+/)[0]!.slice(0, 10);
+// A leading article names no stage: "The Grove" must not print as "The".
+const shortStageName = (name: string) => name.replace(/^the\s+(?=\S)/i, '').split(/\s+/)[0]!.slice(0, 10);
 
 function selectItems(input: LockscreenInput, dayIndex: number): Item[] {
   const { sets, picks, mode } = input;
