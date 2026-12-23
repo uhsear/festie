@@ -1,8 +1,17 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { read } from './read-source';
 
 
 describe('crew compare source guards', () => {
+  // On iOS a screen that makes itself a modal after it mounts is remounted, which resets the option: an endless loop.
+  it('no route file sets its own presentation; only a _layout file may', () => {
+    const routes = readdirSync(join(__dirname, '../app'), { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.tsx') && !f.endsWith('_layout.tsx'));
+    expect(routes).toContain('crew-compare.tsx');
+    expect(routes.filter((f) => /\bpresentation:/.test(read(`app/${f}`)))).toEqual([]);
+  });
   it('grid rows grow with the font scale instead of a fixed height', () => {
     const src = read('app/crew-compare.tsx');
     expect(src).toContain('compareRowHeight(useWindowDimensions().fontScale)');
