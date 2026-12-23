@@ -146,5 +146,17 @@ describe('CrewInviteBar', () => {
       renderBar();
       expect(screen.getByRole('status')).toHaveTextContent('Locked. Not taking new members.');
     });
+
+    it('gives the owner the hint for the current state and never the member line', () => {
+      seed(false);
+      const { unmount } = renderBar({ isOwner: true });
+      expect(screen.getByText('Stops new people joining with the invite.')).toBeInTheDocument();
+      expect(screen.queryByText('Locked. Not taking new members.')).toBeNull();
+      unmount();
+      seed(true);
+      renderBar({ isOwner: true });
+      expect(screen.getByText('No one new can join. Turn off to let them in.')).toBeInTheDocument();
+      expect(screen.queryByText('Locked. Not taking new members.')).toBeNull();
+    });
   });
 });

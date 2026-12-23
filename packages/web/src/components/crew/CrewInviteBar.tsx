@@ -156,7 +156,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
             <span className="text-xs text-text-primary">
               {COPY.crewLock.label}
             </span>
-            <p className="text-xs text-text-muted">{COPY.crewLock.hint}</p>
+            <p className="text-xs text-text-muted">{inviteLocked ? COPY.crewLock.hintOn : COPY.crewLock.hintOff}</p>
           </div>
           <Switch
             checked={inviteLocked}
@@ -170,7 +170,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
       {full && <p className="text-xs text-text-secondary">{crewCopy.inviteCrewFull(isOwner)}</p>}
       <div role="status">
         {copiedCode && <span className="sr-only">Invite link copied</span>}
-        {inviteLocked && (
+        {inviteLocked && !isOwner && (
           <p className="text-xs text-text-secondary inline-flex items-center gap-1">
             <Lock className="w-4 h-4" aria-hidden="true" />
             {COPY.crewLock.lockedLine}

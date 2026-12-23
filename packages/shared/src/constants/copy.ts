@@ -41,11 +41,18 @@ export const COPY = {
   },
   crewLock: {
     label: 'Lock crew',
-    hint: "New people can't join with the invite. Unlock to let them in with the same code.",
+    hintOff: 'Stops new people joining with the invite.',
+    hintOn: 'No one new can join. Turn off to let them in.',
     lockedLine: 'Locked. Not taking new members.',
     locked: 'Crew locked',
     unlocked: 'Crew unlocked',
     failed: "Couldn't change the lock. Try again.",
+  },
+  crewReform: {
+    action: 'Take this crew to another festival',
+    busy: 'Starting…',
+    sheetTitle: 'Choose a festival',
+    submit: 'Start crew',
   },
   meetingPoint: {
     one: 'Meeting point', many: 'Meeting points', add: 'New meeting point', edit: 'Edit meeting point',
