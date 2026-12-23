@@ -41,9 +41,10 @@ describe('crew tools design sweep round 5', () => {
   });
 
   it('uses the danger text colour for trash icons (R5-103)', () => {
-    for (const name of ['CrewPacking', 'CrewRides']) {
-      expect(read(`components/${name}.tsx`)).toMatch(/trash-outline"[^>]*color=\{t\.colors\.text\.danger\}/);
-    }
+    expect(read('components/CrewPacking.tsx')).toMatch(/trash-outline"[^>]*color=\{t\.colors\.text\.danger\}/);
+    const rides = read('components/CrewRides.tsx');
+    expect(rides).toMatch(/<RowActions[\s\S]{0,300}?label: 'Remove', destructive: true/);
+    expect(rides).not.toContain('trash-outline');
   });
 
   it('renders ended poll options as plain results, not disabled buttons (R5-101)', () => {

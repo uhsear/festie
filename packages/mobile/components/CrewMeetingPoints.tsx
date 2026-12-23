@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { View, Text, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
@@ -40,6 +40,7 @@ import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
+import RowActions from './RowActions';
 
 // F4: capture the device's current GPS position via expo-location to fill
 // latitude/longitude on create/edit, mirroring the web MeetingPointsTab. Permission
@@ -112,9 +113,8 @@ export default function CrewMeetingPoints({
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const status = useCrewStore((s) => s.sectionStatus.meetingPoints);
   const loadMeetingPoints = useCrewStore((s) => s.loadMeetingPoints);
-  // Up to four 44pt buttons leave the label too little width on a narrow screen or at large text.
-  const { width } = useWindowDimensions();
-  const stackActions = useLargeText() || width < 400;
+  // Three 44pt buttons leave the label too little width at large text.
+  const stackActions = useLargeText();
   const locationRef = useRef<TextInputInstance>(null);
   const createMeetingPoint = useCrewStore((s) => s.createMeetingPoint);
   const updateMeetingPoint = useCrewStore((s) => s.updateMeetingPoint);
@@ -537,28 +537,12 @@ export default function CrewMeetingPoints({
             </AppPressable>
           )}
           {canRemove ? (
-            <>
-              <AppPressable
-                onPress={() => startEdit(point)}
-                disabled={isInFlight(point)}
-                style={styles.iconButton}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit meeting point ${point.label}`}
-              >
-                <Ionicons name="create-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-              </AppPressable>
-              <AppPressable
-                onPress={() => handleRemove(point)}
-                disabled={isInFlight(point)}
-                style={styles.iconButton}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove meeting point ${point.label}`}
-              >
-                <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.text.danger} />
-              </AppPressable>
-            </>
+            <RowActions
+              name={point.label}
+              actions={[{ key: 'edit', label: 'Edit' }, { key: 'remove', label: 'Remove', destructive: true }]}
+              onSelect={(key) => (key === 'edit' ? startEdit(point) : handleRemove(point))}
+              disabled={isInFlight(point)}
+            />
           ) : null}
         </View>
       </View>

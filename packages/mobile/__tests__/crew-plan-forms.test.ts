@@ -109,3 +109,30 @@ describe('meeting point form', () => {
     expect(place).toMatch(/onChangeText=\{\(text\) => \{\s*setLocation\(text\);\s*setStageRef\(''\);\s*\}\}/);
   });
 });
+
+describe('list row actions', () => {
+  const menu = /\{canRemove \? \(\s*<RowActions[\s\S]{0,300}?\{ key: 'edit', label: 'Edit' \}, \{ key: 'remove', label: 'Remove', destructive: true \}/;
+
+  it.each(['components/CrewRides.tsx', 'components/CrewMeetingPoints.tsx'])('%s puts Edit and Remove behind one menu', (file) => {
+    const src = read(file);
+    expect(src).toMatch(menu);
+    expect(src).not.toContain('trash-outline');
+    expect(src).not.toContain('create-outline');
+    expect(between(src, '<RowActions', '/>')).toMatch(/disabled=\{isInFlight\(\w+\)\}/);
+  });
+
+  it('keeps compass and directions on a meeting point row, stacked only at large text', () => {
+    const src = read('components/CrewMeetingPoints.tsx');
+    expect(src).toContain('name="compass-outline"');
+    expect(src).toContain('name="navigate-outline"');
+    expect(src).toContain('const stackActions = useLargeText();');
+  });
+
+  it('removes a packing item from the rename row, before the blur can save and close it', () => {
+    const src = read('components/CrewPacking.tsx');
+    const editRow = between(src, '<View style={styles.editRow}>', ') : readOnly ? (');
+    expect(editRow).toMatch(/\{canRemove \? \(\s*<AppPressable[\s\S]*?onPressIn=\{\(\) => \{\s*cancelEditRef\.current = true;\s*\}\}\s*onPress=\{\(\) => \{\s*setEditingId\(null\);\s*handleDelete\(item\);\s*\}\}[\s\S]*?name="trash-outline"/);
+    expect(src.match(/name="trash-outline"/g)).toHaveLength(1);
+    expect(src).toContain('onLongPress: () => confirmDelete(item)');
+  });
+});
