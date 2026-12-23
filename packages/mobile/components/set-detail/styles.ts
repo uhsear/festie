@@ -303,7 +303,9 @@ export const useStyles = makeStyles((t) => ({
   crewName: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
-    flex: 1,
+    // Basis auto: a long name sends the priority to the next line instead of breaking letter by letter.
+    flexGrow: 1,
+    flexShrink: 1,
   },
   // F27: non-color priority label beside the colored dot.
   crewPriority: {
