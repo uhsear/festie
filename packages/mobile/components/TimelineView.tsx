@@ -833,6 +833,7 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: STAGE_NAME_W,
+    minWidth: STAGE_NAME_W,
     minHeight: t.spacing[8],
   },
   dotsHeading: {

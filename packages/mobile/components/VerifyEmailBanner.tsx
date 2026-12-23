@@ -116,6 +116,8 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 200,
+    // The basis alone does not wrap the row: the text shrank to a thin column instead.
+    minWidth: 200,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
