@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@festie/shared/stores/authStore';
-import { fetchSharingStatus, resetShareLinks, type SharingStatus } from '@festie/shared/services/sharing';
+import { resetShareLinks } from '@festie/shared/services/sharing';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { ACCOUNT_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import { buildPublicScheduleUrl } from '@festie/shared/utils';
 import { Globe, ExternalLink } from 'lucide-react';
 import { useToast } from '../../lib/toastContext';
+import { SHARING_STATUS_KEY } from '../../hooks/useDiscordSharing';
+import { useSharingStatus } from '../../hooks/useSharingStatus';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Switch from '../ui/Switch';
@@ -15,40 +18,18 @@ import { Card } from '../ui/Card';
 /** Opt-in switch for the public schedule page (off by default), plus the reset for every share link. */
 export default function PublicScheduleSection() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const setPublicSchedule = useAuthStore((s) => s.setPublicSchedule);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [status, setStatus] = useState<SharingStatus | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const [statusFailed, setStatusFailed] = useState(false);
-  const [statusTry, setStatusTry] = useState(0);
 
   const on = user?.publicSchedule === true;
 
-  // Runs on mount and after each toggle (the toggle changes `on`).
-  useEffect(() => {
-    if (!on) {
-      setStatus(null);
-      setStatusFailed(false);
-      return;
-    }
-    setStatusFailed(false);
-    let cancelled = false;
-    fetchSharingStatus()
-      .then((s) => {
-        if (!cancelled) setStatus(s);
-      })
-      .catch((err) => {
-        console.error('Could not load sharing status', err);
-        if (!cancelled) setStatusFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [on, statusTry]);
+  const { status, failed: statusFailed, refetch: refetchStatus } = useSharingStatus(on);
 
   if (!user) return null;
   const url = buildPublicScheduleUrl(user.username, window.location.origin);
@@ -58,6 +39,7 @@ export default function PublicScheduleSection() {
     setSaving(true);
     try {
       await setPublicSchedule(next);
+      void queryClient.invalidateQueries({ queryKey: SHARING_STATUS_KEY });
       toast(next ? ACCOUNT_COPY.publicScheduleOn : ACCOUNT_COPY.publicScheduleOff, 'success');
     } catch (err) {
       toast(mapErrorToUserMessage(err, PRIVACY_COPY.publicPage.updateFailed), 'error');
@@ -152,12 +134,13 @@ export default function PublicScheduleSection() {
               <p role="alert" className="text-xs text-text-danger">
                 {ACCOUNT_COPY.publicFestivalFailed}
               </p>
-              <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => setStatusTry((n) => n + 1)}>
+              <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void refetchStatus()}>
                 {ACCOUNT_COPY.tryAgain}
               </Button>
             </div>
           )}
-          {status && (
+          {/* An answer from before the page was turned on names no festival. */}
+          {status?.publicSchedule && (
             <p className="text-xs text-text-muted" data-testid="public-schedule-festival">
               {festivalName ? PRIVACY_COPY.publicPage.showsFestival(festivalName) : PRIVACY_COPY.publicPage.noFestival}
             </p>

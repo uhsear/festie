@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
@@ -14,7 +14,7 @@ import type { ProviderCredentialBody, ProviderName } from '@festie/shared/types'
 import { useToast } from '../../lib/toastContext';
 import { useIdentities } from '../../hooks/useIdentities';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
-import { useDiscordSharing } from '../../hooks/useDiscordSharing';
+import { SHARING_STATUS_KEY, useDiscordSharing } from '../../hooks/useDiscordSharing';
 import { startDiscordLink } from '../../lib/discord';
 import ProviderButtons from '../auth/ProviderButtons';
 import Button from '../ui/Button';
@@ -29,6 +29,7 @@ const SHARING_LOAD_FAILED = "Couldn't load this setting.";
 /** Lists Password, Google, Apple and Discord with Link or Unlink, and lets a provider-only user set a password. */
 export default function SignInMethodsSection() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const { data, refetch, isError } = useIdentities();
@@ -108,8 +109,11 @@ export default function SignInMethodsSection() {
     }
   };
 
-  const unlink = (provider: ProviderName) =>
-    run(() => unlinkIdentity(provider), PROVIDER_COPY.unlinked(PROVIDER_COPY.providerLabel[provider]));
+  const unlink = async (provider: ProviderName) => {
+    const ok = await run(() => unlinkIdentity(provider), PROVIDER_COPY.unlinked(PROVIDER_COPY.providerLabel[provider]));
+    // The server also turns Discord sharing off when Discord is unlinked.
+    if (ok && provider === 'discord') void queryClient.invalidateQueries({ queryKey: SHARING_STATUS_KEY });
+  };
 
   const submitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
