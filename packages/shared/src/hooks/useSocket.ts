@@ -23,6 +23,7 @@ export function useSocket(festivalId?: string): UseSocketReturn {
   // that has since joined C.
   const joinedFestivalIdRef = useRef<string | null>(null);
   const userToken = useAuthStore((state) => state.userToken);
+  const cookieRenewals = useAuthStore((state) => state.cookieRenewals);
   const setConnected = useUIStore((state) => state.setConnected);
   const currentFestivalId = useFestivalStore((state) => state.currentFestivalId);
   // The server rejects crew realtime for signed-in non-members; join only once a profile exists.
@@ -122,7 +123,7 @@ export function useSocket(festivalId?: string): UseSocketReturn {
       cancelled = true;
       teardown?.();
     };
-  }, [userToken, festivalId, currentFestivalId, canJoin, setConnected]);
+  }, [userToken, cookieRenewals, festivalId, currentFestivalId, canJoin, setConnected]);
 
   return {
     socket: liveSocket,

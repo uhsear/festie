@@ -5,6 +5,7 @@ import { useFestivalStore } from '../stores/festivalStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
+import { api } from '../services/api';
 
 const createSocket = vi.fn();
 vi.mock('../services/socket', () => ({
@@ -118,6 +119,37 @@ describe('useSocket', () => {
     useUIStore.setState({ connected: true } as never);
     renderHook(() => useSocket());
     expect(useUIStore.getState().connected).toBe(false);
+  });
+
+  it.each([
+    ['a cookie-mode password change, which leaves the token alone', {}],
+    ['a bearer password change, once, from the new token', { token: 't2' }],
+  ])('opens a new socket after %s', async (_name, answer) => {
+    useAuthStore.setState({ userToken: null } as never);
+    const { unmount } = renderHook(() => useSocket('fest-1'));
+    await socketCreated();
+    const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ success: true, ...answer });
+    await act(() => useAuthStore.getState().changePassword({ currentPassword: 'o', newPassword: 'n', confirmPassword: 'n' }));
+    await socketCreated(2);
+    await flush();
+    expect(createSocket).toHaveBeenCalledTimes(2);
+    expect(createSocket.mock.results[0]!.value.disconnect).toHaveBeenCalledTimes(1);
+    unmount();
+    post.mockRestore();
+    useAuthStore.setState({ userToken: null } as never);
+  });
+
+  it('keeps the socket when the password change fails', async () => {
+    const { unmount } = renderHook(() => useSocket('fest-1'));
+    await socketCreated();
+    const post = vi.spyOn(api, 'post').mockRejectedValueOnce(new Error('Wrong password'));
+    await act(() =>
+      useAuthStore.getState().changePassword({ currentPassword: 'o', newPassword: 'n', confirmPassword: 'n' }).catch(() => {}),
+    );
+    await flush();
+    expect(createSocket).toHaveBeenCalledTimes(1);
+    unmount();
+    post.mockRestore();
   });
 
   it('leaves no socket when it unmounts before the socket module has loaded', async () => {
