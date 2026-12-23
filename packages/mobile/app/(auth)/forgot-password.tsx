@@ -19,7 +19,6 @@ import { isValidEmail } from '@festie/shared/utils';
 import AppPressable from '../../components/AppPressable';
 import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
-import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -176,7 +175,6 @@ export default function ForgotPasswordScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <BrandMark />
         <BrandWordmark />
         <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.tagline}</Text>
         <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">

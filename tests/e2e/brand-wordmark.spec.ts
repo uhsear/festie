@@ -15,11 +15,11 @@ test('header wordmark has one height at 380, 480 and 1440 px', async ({ page }) 
   expect(new Set(heights).size).toBe(1);
 });
 
-// Review of #634: on phones the header hides the mark so the whole wordmark fits beside the
-// right-hand controls. A new header button that clips the name back to "FES" fails here.
+// Review of #634: on phones the whole wordmark fits beside the right-hand controls. A new header
+// button that clips the name back to "FES" fails here. The flag is in the name, so no mark sits beside it.
 async function expectWholeWordmark(page: Page) {
   const header = page.locator('header');
-  await expect(header.getByTestId('brand-mark')).toBeHidden();
+  await expect(header.getByTestId('brand-mark')).toHaveCount(0);
   const word = await header.getByTestId('brand-wordmark').locator('svg').boundingBox();
   const left = await header.locator('> div').first().boundingBox();
   expect(word).not.toBeNull();
@@ -27,7 +27,8 @@ async function expectWholeWordmark(page: Page) {
   expect(word!.x + word!.width).toBeLessThanOrEqual(left!.x + left!.width + 0.5);
 }
 
-for (const width of [360, 375, 390]) {
+// 389 px is the narrowest width that shows the Now & Next label, so it leaves the name the least room.
+for (const width of [320, 360, 375, 389, 390]) {
   test(`guest header shows the whole wordmark without the mark at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(new URL('/', BASE_URL).toString());

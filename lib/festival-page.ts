@@ -397,7 +397,7 @@ ${PAGE_STYLE}
 <body>
   <div class="fp-container">
     <header class="fp-header">
-      ${brandLinkHtml('horizontal', '/')}
+      ${brandLinkHtml('name', '/')}
       <h1>${escapeHtml(name)}</h1>
 ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
   archived
@@ -442,7 +442,7 @@ ${PAGE_STYLE}
 </head>
 <body>
   <main class="fp-container fp-error">
-    ${brandLinkHtml('horizontal', '/')}
+    ${brandLinkHtml('name', '/')}
     <h1>${escapeHtml(title)}</h1>
     <p>${messageHtml}</p>
     <a class="fp-link" href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a>

@@ -11,7 +11,7 @@
 <title>__TITLE__ · Festie</title>
 <style>
 /* design-css:begin */
-:root{color-scheme:dark;--ds-bg:#0a0a0a;--ds-card:rgba(26, 26, 26, 0.65);--ds-border:rgba(255, 255, 255, 0.06);--ds-text:#eaeaf2;--ds-text-secondary:#9999bb;--ds-text-muted:#8787a8;--ds-trail-mid:#9999bb;--ds-trail-old:#6c6c90;--ds-danger:#f87171;--ds-accent:#00e8d0;--ds-accent-ink:#0a0a0a;}
+:root{color-scheme:dark;--ds-bg:#0a0a0a;--ds-card:rgba(26, 26, 26, 0.65);--ds-border:rgba(255, 255, 255, 0.06);--ds-text:#eaeaf2;--ds-text-secondary:#9999bb;--ds-text-muted:#8787a8;--ds-name-flag:#00e8d0;--ds-danger:#f87171;--ds-accent:#00e8d0;--ds-accent-ink:#0a0a0a;}
 @font-face { font-family: 'Clash Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/clash-display/clash-display-700.woff2') format('woff2'); }
 @font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-vietnamese.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
 @font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/space-grotesk/space-grotesk-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
@@ -19,8 +19,8 @@
 .ds-lockup { display: inline-flex; align-items: center; color: var(--ds-text); text-decoration: none; }
 .ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
 .ds-lockup svg.ds-brand-mark, svg.ds-brand-mark { width: 2rem; height: 2rem; }
-.ds-lockup svg.ds-brand-horizontal { width: 9.6rem; height: auto; aspect-ratio: 480 / 140; }
-.ds-lockup svg.ds-brand-stacked { width: 7.5rem; height: auto; aspect-ratio: 465 / 430; }
+.ds-lockup svg.ds-brand-name { width: 10.8rem; height: auto; aspect-ratio: 541.3 / 143; }
+.ds-lockup svg.ds-brand-display { width: 14rem; height: auto; aspect-ratio: 532.7 / 195.5; }
 /* design-css:end */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:var(--ds-bg);--bg2:#0e0e1a;--bg3:rgba(20,20,38,.65);--border:rgba(255,255,255,.06);--border-light:rgba(255,255,255,.1);--text:var(--ds-text);--text2:var(--ds-text-muted);--accent-coral:#ff3366;--accent-aqua:#00e8d0;--accent-amber:#ffb020;--accent-green:#39ff14}
@@ -79,7 +79,7 @@ h2.section-title{font-family:'Clash Display',sans-serif;font-size:14px;font-weig
 </head>
 <body>
 <div class="brand"><!-- design-mark:begin -->
-<svg class="ds-brand ds-brand-mark" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Festie" viewBox="0 0 512 512"><path fill="var(--ds-trail-old)" fill-rule="evenodd" d="M320 224H352V288H320ZM128 352H192V416H128Z"/><path fill="var(--ds-trail-mid)" fill-rule="evenodd" d="M128 224H192V320H128Z"/><path fill="var(--ds-text)" fill-rule="evenodd" d="M128 192V176A80 80 0 0 1 208 96H384V160H208A16 16 0 0 0 192 176V192Z"/><path fill="var(--ds-accent)" fill-rule="evenodd" d="M220 256A36 36 0 1 0 292 256A36 36 0 1 0 220 256Z"/></svg>
+<svg class="ds-brand ds-brand-mark" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Festie" viewBox="0 0 512 512"><path fill="var(--ds-accent)" d="M126.2 53.2L186.1 53.2C192.1 53.2 196.8 58.5 196 64.5L191.5 99.3C190.9 103.6 195.3 106.8 199.2 105C230 91.1 249.9 88.2 280.9 88.2C325.6 88.2 347.8 122.2 392.5 122.2C420.3 122.2 439.8 115.6 466.5 98.2C473.7 93.2 483.5 99.2 482.4 107.8L473.9 172.9C473.5 175.6 472 178.2 469.8 179.8C431.6 206.9 409 214.2 373.5 214.2C328.9 214.2 306.6 180.2 261.9 180.2C231.6 180.2 212.6 184.8 180.9 199.9C179.2 200.7 178.1 202.4 177.8 204.2L173.3 239.3C172.7 243.6 177.1 246.8 181 244.9C207.4 232.8 225 228.2 251.7 228.2C289.3 228.2 309.6 254.9 344.2 259.5C349.8 259.9 353.9 264.9 353.2 270.5L344.6 336.8C343.9 342.1 339.2 346 333.9 345.7C296.4 341.6 274.7 314.2 234.5 314.2C208 314.2 191.1 320.6 163.5 333.9C161.8 334.7 160.6 336.3 160.4 338.2L144.5 460.5C143.9 465.5 139.6 469.2 134.6 469.2L74.8 469.2C68.7 469.2 64.1 463.9 64.8 457.9L116.3 61.9C117 57 121.2 53.2 126.2 53.2Z"/></svg>
 <!-- design-mark:end --></div>
 <h1>__TITLE__</h1>
 <div class="subtitle">__SUBTITLE__</div>

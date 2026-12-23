@@ -15,7 +15,6 @@ import { AUTH_COPY, COPY } from '@festie/shared/constants';
 import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
 import AppPressable from '../../components/AppPressable';
-import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
 import InviteCard from '../../components/InviteCard';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
@@ -171,8 +170,7 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Only the wordmark fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
-        <BrandMark />
+        {/* Only the name fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
         <BrandWordmark reveal />
         <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
           {AUTH_COPY.signInTitle}

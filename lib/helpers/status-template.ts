@@ -111,7 +111,7 @@ export function renderStatusPage(data: any) {
 <body>
   <div class="container">
     <header>
-      ${brandLinkHtml('horizontal')}
+      ${brandLinkHtml('name')}
       <h1>Festie Admin Status</h1>
       <div class="timestamp">${new Date().toISOString()}</div>
     </header>

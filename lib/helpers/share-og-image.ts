@@ -5,7 +5,7 @@
  * Link-preview images (og:image) for the public share and festival pages: 1200x630
  * SVGs that routes/share.ts and routes/pages.ts convert to PNG with sharp.
  *
- * The lockup is drawn from the shared brand paths (packages/shared/src/brand). Festival names, dates
+ * The Festie name is drawn from the shared brand paths (packages/shared/src/brand). Festival names, dates
  * and artist names are live text in the fonts bundled under assets/og-fonts (Noto Sans, Noto Sans SC,
  * Noto Emoji), so Latin, CJK and emoji draw the same on every host. Lines are measured with sharp
  * and shrunk to fit the margins.
@@ -15,7 +15,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { escapeHtml } from './sanitize.js';
-import { festieLockupHorizontalLayers } from '../../packages/shared/src/brand/festieLockup';
+import { festieNameArt } from '../../packages/shared/src/brand/festieMark';
 import { colors } from '../../packages/shared/src/tokens/colors';
 import { posterBand } from '../../packages/shared/src/utils/festivalTint';
 import { festivalStartMinutes } from '../time-zone.js';
@@ -104,16 +104,9 @@ async function text(x: number, y: number, size: number, fill: string, value: str
   return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${FONT_FAMILY}" font-size="${fitted}" font-weight="${weight}" fill="${fill}">${escapeHtml(value)}</text>`;
 }
 
-/** Horizontal lockup (the Trail F mark, then "ESTIE") from the shared path data, drawn `height` px tall. */
-const lockup = (x: number, y: number, height: number) =>
-  `<g transform="translate(${x} ${y}) scale(${height / 140})">` +
-  festieLockupHorizontalLayers(colors)
-    .map(
-      (layer) =>
-        `<g transform="${layer.transform}">${layer.parts.map((p) => `<path fill="${p.fill}" fill-rule="evenodd" d="${p.d}"/>`).join('')}</g>`,
-    )
-    .join('') +
-  '</g>';
+/** The one-line Festie name from the shared path data, with capitals 40 px tall. */
+const brandName = (x: number, y: number) =>
+  `<g transform="translate(${x} ${y}) scale(0.4)">${festieNameArt(colors).parts.map((p) => `<path fill="${p.fill}" d="${p.d}"/>`).join('')}</g>`;
 
 /** Flat stage ground. The brand has no glow, ray or gradient, so every card starts from this frame. */
 const frame = () => `<rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="${colors.bg.primary}"/>`;
@@ -133,7 +126,7 @@ export async function buildShareOgSvg(input: ShareOgInput): Promise<string> {
   const festivalName = truncate(input.festivalName, 32);
   const userLine = `${truncate(input.username, 24)}'s picks`;
   const lines = [
-    lockup(MARGIN, 52, 56),
+    brandName(MARGIN, 52),
     `<rect x="0" y="0" width="8" height="${OG_HEIGHT}" fill="${colors.accent.aqua}"/>`,
     await text(MARGIN, 172, 54, colors.text.primary, festivalName, 700),
     await text(MARGIN, 220, 30, colors.text.secondary, userLine, 400),
@@ -180,7 +173,7 @@ export async function buildFestivalOgSvg(input: FestivalOgInput): Promise<string
   const festivalName = truncate(input.festivalName, 32);
   const lines = [
     `<rect x="0" y="0" width="${OG_WIDTH}" height="${BAND_HEIGHT}" fill="${posterBand(input.festivalName).colour}"/>`,
-    lockup(MARGIN, 76, 56),
+    brandName(MARGIN, 76),
     await text(MARGIN, 280, headlineSize(festivalName), colors.text.primary, festivalName, 700),
   ];
   // Aqua marks a live festival; an ended one reads in the secondary colour and says so below.

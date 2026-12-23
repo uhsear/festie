@@ -225,7 +225,7 @@ async function composeFeatureGraphic(page, graphic, outDir) {
   const result = await page.evaluate((params) => window.render(params), {
     ...graphic,
     minutes: overlapMinutes(graphic.sets),
-    lockupSvg: readFileSync(join(ROOT, 'docs/brand/lockup-horizontal.svg'), 'utf8'),
+    lockupSvg: readFileSync(join(ROOT, 'docs/brand/name.svg'), 'utf8'),
   });
   if (!result.fontLoaded) throw new Error('Space Grotesk did not load; check packages/web/public/fonts/space-grotesk');
   const problems = featureProblems(result.boxes);

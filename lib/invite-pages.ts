@@ -142,7 +142,7 @@ export function renderInviteJoinPage({
 <body>
   <main>
     <div class="iv">
-      ${brandLinkHtml('stacked', '/')}
+      ${brandLinkHtml('display', '/')}
       <div class="iv-crew">${faces}<span class="iv-state">${escapeHtml(stateLine)}</span></div>
       <h1>${escapeHtml(festivalName || crewName)}</h1>
 ${lines}${action}${saveLink}${newHint}
@@ -195,7 +195,7 @@ export function renderInviteErrorPage(message: string) {
 <body>
   <main>
     <div class="iv">
-      ${brandLinkHtml('stacked', '/')}
+      ${brandLinkHtml('display', '/')}
       <h1>This invite doesn't work</h1>
       <p>${escapeHtml(message)}</p>
       <a href="${escapeHtml('/')}" class="ds-cta">Open Festie</a>

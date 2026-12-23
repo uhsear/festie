@@ -488,7 +488,7 @@ ${brandCss}
 </style></head>
 <body>
 <main class="card">
-  ${brandLinkHtml('horizontal')}
+  ${brandLinkHtml('name')}
   <div class="icon" aria-hidden="true">${icon}</div>
   <h1>${title}</h1>
   <p>${escapeHtml(message)}</p>
