@@ -691,6 +691,71 @@ describe('crews routes', { concurrency: 1, skip }, () => {
       await pool.end();
     }
   });
+
+  for (const how of ['leaves', 'is kicked'] as const) {
+    test(`POST /:crewId/reform again keeps out a member who ${how}, and still adds a newcomer`, async () => {
+      const server = await startServer();
+      servers.push(server);
+      const owner = await createMember(server, 'again-owner');
+      const gone = await createMember(server, 'again-gone');
+      const late = await createMember(server, 'again-late');
+      const sourceCrew = await createCrew(server, owner.token, 'Again Source');
+
+      const targetFestivalId = `fest-${RUN_TAG}-again`;
+      const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+      const joinTarget = (userId: string) =>
+        pool.query(
+          'INSERT INTO festival_profiles (id, festival_id, user_id, name, created_at, updated_at) VALUES ($1, $2, $3, $4, NOW(), NOW())',
+          [`profile-${RUN_TAG}-again-${userId}`, targetFestivalId, userId, 'again'],
+        );
+      const reform = async () => {
+        const res = await server.request
+          .post(`/api/v1/crews/${sourceCrew.id}/reform`)
+          .set('x-user-token', owner.token)
+          .set(TRUSTED_MUTATION_HEADER, '1')
+          .send({ targetFestivalId })
+          .expect(200);
+        return res.body.data;
+      };
+      try {
+        await pool.query(
+          'INSERT INTO festivals (id, name, location, created_at, updated_at) VALUES ($1, $2, $3, NOW(), NOW())',
+          [targetFestivalId, 'Again Target', 'Test Grounds'],
+        );
+        await joinTarget(owner.id);
+        await joinTarget(gone.id);
+        for (const u of [gone, late]) {
+          await pool.query(
+            "INSERT INTO crew_members (crew_id, user_id, role, joined_at) VALUES ($1, $2, 'member', NOW())",
+            [sourceCrew.id, u.id],
+          );
+        }
+
+        const first = await reform();
+        assert.deepEqual(first.reform.autoAdded, [gone.id]);
+        assert.deepEqual(first.reform.invited, [late.id]);
+
+        await server.request
+          .delete(`/api/v1/crews/${first.id}/${how === 'leaves' ? 'leave' : `members/${gone.id}`}`)
+          .set('x-user-token', how === 'leaves' ? gone.token : owner.token)
+          .set(TRUSTED_MUTATION_HEADER, '1')
+          .expect(200);
+        await joinTarget(late.id);
+
+        const second = await reform();
+        assert.equal(second.id, first.id);
+        assert.deepEqual(second.reform, { autoAdded: [late.id], invited: [], skippedFull: [] });
+
+        // Without a profile there they would move to the invite list, which sends the invite link.
+        await pool.query('DELETE FROM festival_profiles WHERE festival_id = $1 AND user_id = $2', [targetFestivalId, gone.id]);
+        const third = await reform();
+        assert.deepEqual(third.reform, { autoAdded: [], invited: [], skippedFull: [] });
+        assert.ok(!third.members.some((m: any) => m.userId === gone.id));
+      } finally {
+        await pool.end();
+      }
+    });
+  }
 });
 
 // Mock-based: no database needed, so this block runs even when the DB suite above is skipped.

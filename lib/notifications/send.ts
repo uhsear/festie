@@ -12,6 +12,7 @@ import {
   enforcePayloadLimits,
   truncate,
   postToWebhookRetry,
+  type NotificationType,
 } from './payload.js';
 import { loadConfig as _loadSendConfig } from '../config.js';
 import { withRetry } from '../helpers.js';
@@ -245,15 +246,15 @@ const CRITICAL_CHANNEL: Record<string, { channelId: string; category: string }> 
 };
 
 /**
- * DC7: Non-critical type → Android channel mapping.
+ * DC7: type → Android channel mapping. Every type must name its channel.
  * crew_* types route to the 'crew' channel (DEFAULT importance) so users can
  * silence crew pings without losing their 'set-reminders' (HIGH) channel.
  * schedule_change gets its own HIGH 'schedule' channel; marketing-style nudges
  * (lineup, set times, wrap, rating) share the quieter 'news' channel so they
- * can be silenced without losing schedule changes. Anything else falls back
- * to 'updates' (the default in buildFcmMessage).
+ * can be silenced without losing schedule changes.
  */
-const TYPE_CHANNEL_MAP: Record<string, string> = {
+const TYPE_CHANNEL_MAP: Record<NotificationType, string> = {
+  crew_sos: 'sos',
   crew_update: 'crew',
   crew_reformed: 'crew',
   crew_meeting_point: 'crew',
@@ -1028,10 +1029,9 @@ export function createSendService({
     if (await blockedBetween(userId, actorId, isCritical)) return { sent: 0, reason: 'blocked' };
 
     const { safeTitle, safeBody, safeData } = enforcePayloadLimits(title, body, data);
-    // DC7: critical types override channel; non-critical types may have a per-type
-    // channel (e.g. crew_* → 'crew'); everything else falls back to 'updates'.
+    // DC7: critical types override channel; every other type has its own in TYPE_CHANNEL_MAP.
     const { channelId: criticalChannelId, category = 'CREW_UPDATE' } = CRITICAL_CHANNEL[type] || {};
-    const channelId = criticalChannelId ?? TYPE_CHANNEL_MAP[type] ?? 'updates';
+    const channelId = criticalChannelId ?? TYPE_CHANNEL_MAP[type as NotificationType];
     const prefs = await stores.notificationPrefs.get(userId);
     const prefKey = PREF_MAP[type];
     // Safety-critical types (crew_sos) bypass the per-type opt-out and the DND
@@ -1329,7 +1329,7 @@ export function createSendService({
 
     const { safeTitle, safeBody, safeData } = enforcePayloadLimits(title, body, data);
     const prefKey = PREF_MAP[type];
-    const channelId = TYPE_CHANNEL_MAP[type] ?? 'updates';
+    const channelId = TYPE_CHANNEL_MAP[type as NotificationType];
     const apns = getApns();
 
     // No push provider: still write the inbox rows, then stop before the device step.

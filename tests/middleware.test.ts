@@ -13,7 +13,7 @@ import request from 'supertest';
 //   - CORS logic (real configureMiddleware registration, via makeMiddlewareApp)
 //   - JSON body parser error handling
 //   - Idempotency key logic (real createIdempotencyMiddleware export)
-//   - In-flight request tracking
+//   - Per-endpoint latency metrics (real configureMiddleware registration, via makeMiddlewareApp)
 //   - Request timeout (real configureMiddleware registration, via makeMiddlewareApp)
 // We also test the tracing middleware that configureMiddleware uses.
 
@@ -671,6 +671,38 @@ describe('middleware: idempotency key logic', () => {
     assert.equal(res2.replayed, null);
   });
 
+  it('a 429 is not cached, so the retry of a queued write runs', async () => {
+    const redis = makeFakeRedis();
+    const { middleware, cache } = createIdempotencyMiddleware({ ttl: 5 * 60 * 1000, maxEntries: 5000, redis });
+    const req = { method: 'POST', headers: { 'idempotency-key': 'k-429' }, ip: '1.2.3.4' };
+    let executions = 0;
+    const res1 = mkIdemRes();
+    middleware(req, res1, () => { executions += 1; res1.status(429).json({ error: 'slow down' }); });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(res1.statusCode, 429);
+    assert.equal(cache.size, 0);
+    assert.equal(redis.strings.size, 0);
+    const res2 = mkIdemRes();
+    middleware(req, res2, () => { executions += 1; res2.json({ ok: true }); });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(executions, 2);
+    assert.deepEqual(res2.body, { ok: true });
+    assert.equal(res2.replayed, null);
+  });
+
+  it('a 408 stays cached, because its handler may still commit', () => {
+    const { middleware } = makeIdem();
+    const req = { method: 'POST', headers: { 'idempotency-key': 'k-408' }, ip: '1.2.3.4' };
+    let executions = 0;
+    const res1 = mkIdemRes();
+    middleware(req, res1, () => { executions += 1; res1.status(408).json({ error: 'timeout' }); });
+    const res2 = mkIdemRes();
+    middleware(req, res2, () => { executions += 1; });
+    assert.equal(executions, 1);
+    assert.equal(res2.statusCode, 408);
+    assert.equal(res2.replayed, 'true');
+  });
+
   it('a waiting duplicate of a 500 runs itself', async () => {
     const { middleware } = makeIdem();
     const req = { method: 'POST', headers: { 'idempotency-key': 'k-500-dup' }, ip: '1.2.3.4' };
@@ -857,47 +889,23 @@ describe('middleware: idempotency key logic', () => {
   });
 });
 
-// ── In-flight request tracking ──────────────────────────────────────────
+describe('middleware: per-endpoint latency', () => {
+  it('records a matched route by its pattern and never keys by an unmatched path', async () => {
+    const metrics: any = { totalRequests: 0, totalDuration: 0, requestCount: 0, totalErrors: 0, statusCodes: {}, endpointLatency: {} };
+    const { app } = makeMiddlewareApp({ ctx: { state: { metrics, timers: [] } } });
+    app.get('/api/v1/things/:id', (_req: any, res: any) => res.json({ ok: true }));
+    app.use('/api', (_req: any, res: any) => sendError(res, 404, 'Not found', ErrorCodes.NOT_FOUND));
 
-describe('middleware: in-flight request tracking', () => {
-  it('increments and decrements on finish', () => {
-    const inFlightRequests = { count: 0 };
-    const listeners: Record<string, any> = {};
-    const middleware = (req: any, res: any, next: any) => {
-      inFlightRequests.count += 1;
-      const dec = () => { if (--inFlightRequests.count < 0) inFlightRequests.count = 0; };
-      res.on('finish', dec);
-      next();
-    };
+    for (let i = 0; i < 5; i += 1) await request(app).get(`/api/v1/z${i}`).expect(404);
+    assert.deepEqual(metrics.endpointLatency, {});
+    // The unmatched requests still count in the totals.
+    assert.equal(metrics.totalRequests, 5);
+    assert.equal(metrics.statusCodes['4xx'], 5);
 
-    const res = {
-      on(event: string, fn: any) { listeners[event] = fn; },
-    };
-    middleware({}, res, () => {});
-    assert.equal(inFlightRequests.count, 1);
-    listeners.finish();
-    assert.equal(inFlightRequests.count, 0);
-  });
-
-  it('count never goes below zero', () => {
-    const inFlightRequests = { count: 0 };
-    const listeners: Record<string, any[]> = {};
-    const middleware = (req: any, res: any, next: any) => {
-      inFlightRequests.count += 1;
-      const dec = () => { if (--inFlightRequests.count < 0) inFlightRequests.count = 0; };
-      res.on('finish', dec);
-      res.on('close', dec);
-      next();
-    };
-
-    const res = {
-      on(event: string, fn: any) { listeners[event] = listeners[event] || []; listeners[event].push(fn); },
-    };
-    middleware({}, res, () => {});
-    // Simulate both finish and close firing (real world scenario)
-    listeners.finish![0]();
-    listeners.close![0]();
-    assert.equal(inFlightRequests.count, 0);
+    await request(app).get('/api/v1/things/a').expect(200);
+    await request(app).get('/api/v1/things/b').expect(200);
+    assert.deepEqual(Object.keys(metrics.endpointLatency), ['GET /api/v1/things/:id']);
+    assert.equal(metrics.endpointLatency['GET /api/v1/things/:id'].count, 2);
   });
 });
 

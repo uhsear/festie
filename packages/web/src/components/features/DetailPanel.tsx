@@ -27,7 +27,7 @@ import { useDetailPanelData } from './useDetailPanelData';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useSetStatus } from '../../hooks/useSetStatus';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { useReturnFocus } from '../../hooks/useReturnFocus';
+import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
 import { useToast } from '../../lib/toastContext';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { Flag, MapPin, Share2, X } from 'lucide-react';
@@ -42,13 +42,15 @@ interface DetailPanelProps {
   set: FestivalSet;
   onClose: () => void;
   autoOpenSpotify?: boolean;
+  /** Holds the control that opened the sheet, so it survives the remount when the user switches sets. */
+  openerRef?: React.RefObject<HTMLElement | null>;
 }
 
 // Share and Close float over the sheet corner; IconButton owns the 44px target, label and focus ring.
 const overlayButtonClass =
   'transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
 
-export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: DetailPanelProps) {
+export default function DetailPanel({ set, onClose, autoOpenSpotify = false, openerRef }: DetailPanelProps) {
   const theme = useUIStore((s) => s.theme);
   const isLg = useMediaQuery('(min-width: 1024px)');
   // A landscape phone's half-height sheet hides the pick buttons, so open it full height.
@@ -141,9 +143,10 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
 
   const panelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
-  // Vaul has no Trigger here. Return focus to the opener, or to the set's grid cell if it is gone.
-  const returnFocus = useReturnFocus(() =>
-    document.querySelector<HTMLElement>(`[data-set-id="${CSS.escape(set.id)}"] [data-open]`),
+  // Vaul has no Trigger here. Return focus to the opener, then the set's grid cell, then the main region.
+  const returnFocus = useReturnFocus(
+    () => document.querySelector<HTMLElement>(`[data-set-id="${CSS.escape(set.id)}"] [data-open]`) ?? mainRegion(),
+    openerRef,
   );
 
   // Share the set's own page (festie.us/set/<id>). Where the browser has no share
@@ -291,7 +294,11 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
             const target = hadOpener ? closeBtnRef.current : closeBtnRef.current?.closest<HTMLElement>('[data-focus-sink]');
             target?.focus();
           }}
-          onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+          onCloseAutoFocus={(e: Event) => {
+            // Runs after the unmount. A set still in the store means a switch: the new panel owns the focus and the opener.
+            if (useUIStore.getState().detailSet) e.preventDefault();
+            else returnFocus.onCloseAutoFocus(e);
+          }}
         >
           <button
             type="button"

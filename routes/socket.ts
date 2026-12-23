@@ -55,7 +55,7 @@ import type { LocationPeerStoppedReason } from '../packages/shared/src/types/soc
 import type { AppConfig } from '../lib/config.js';
 import { crewDeltaRoom, type SocketEmitter } from '../lib/emitter.js';
 import type { createLogger } from '../lib/logger.js';
-import { presenceDeltaRoom, resetCrewMembershipCache } from '../lib/presence.js';
+import { leaveCrewRooms, presenceDeltaRoom, resetCrewMembershipCache } from '../lib/presence.js';
 import type { createPresenceManager, PresenceIo, RealtimeSocket } from '../lib/presence.js';
 import type { AppState, RouteDeps, Stores } from '../lib/types/app-context.js';
 
@@ -93,7 +93,6 @@ interface SocketHandlerDeps
   resolveSocketToken: (socket: RealtimeSocket, explicitToken: string | null | undefined, cookieName: string) => string | null;
   validateUserSession: (token: string | null) => Promise<SocketSession | null>;
   getFestivalById: (id: string) => Promise<unknown>;
-  getUserFestivalProfile: (userId: string, festivalId: string) => Promise<{ id: string } | null>;
   emitter: SocketEmitter;
   stores: Stores;
   consumeSocketRateLimit: (key: string, limit: number) => boolean;
@@ -199,7 +198,6 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     resolveSocketToken,
     validateUserSession,
     getFestivalById,
-    getUserFestivalProfile,
     emitter,
     stores,
     removeSocketPresence,
@@ -285,10 +283,13 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     if (!(await getFestivalById(festivalId))) {
       return { ok: false, error: 'Festival not found', code: 'FESTIVAL_NOT_FOUND' };
     }
-    const profile = await getUserFestivalProfile(session.userId, festivalId);
+    const profile = await stores.profiles.readByUserAndFestival(session.userId, festivalId);
     if (!profile) {
       return { ok: false, error: 'Not a member of this festival', code: 'NOT_A_MEMBER' };
     }
+    // A socket that dropped during a lookup above already ran its disconnect cleanup, so presence set
+    // from here on would never be removed. Keep this after the last await.
+    if (socket.disconnected) return { ok: false, error: 'Disconnected', code: 'DISCONNECTED' };
 
     // Leave only the PREVIOUS festival room (leaveFestivalRealtime does the
     // socket.leave). Do NOT blanket-leave every room: this socket may also be in
@@ -433,8 +434,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // Leave previous crew room if any
         const prevCrewId = socket.data?.crewId;
         if (prevCrewId && prevCrewId !== crewId) {
-          socket.leave(`crew:${prevCrewId}`);
-          socket.leave(crewDeltaRoom(prevCrewId));
+          leaveCrewRooms(socket, prevCrewId);
         }
 
         socket.join(`crew:${crewId}`);
@@ -477,8 +477,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // If this socket was sharing live GPS to the crew it's leaving, tear that down too (L2).
         if (socket.data?.sharingCrewId === crewId) endShare(socket, crewId, session.userId, 'left');
 
-        socket.leave(`crew:${crewId}`);
-        socket.leave(crewDeltaRoom(crewId));
+        leaveCrewRooms(socket, crewId);
         if (socket.data?.crewId === crewId) delete socket.data.crewId;
         // Reset the streaming-path membership cache so a future re-join re-checks.
         resetCrewMembershipCache(socket.data);
@@ -547,6 +546,13 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // Members this sharer blocked get none of their positions. emitter.clearBlockCache drops it on a block change.
         socket.data.blockedRooms = await blockedRoomsOf(session.userId);
         /* eslint-enable require-atomic-updates */
+
+        // The disconnect cleanup may have run before the slot and stamp above existed. Keep this after the last await.
+        if (socket.disconnected) {
+          delete socket.data.sharingCrewId;
+          void unregisterSharingSocket(redis, session.userId, socket.id);
+          return respond({ ok: false, error: 'DISCONNECTED', code: 'DISCONNECTED' });
+        }
 
         // If a first fix is included, broadcast it immediately so peers see the
         // sharer without waiting for the first periodic update tick.
@@ -634,8 +640,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
           const stillMember = await stores.crews.getMember(crewId, userId);
           if (!stillMember) {
             endShare(socket, crewId, userId, 'kicked');
-            socket.leave('crew:' + crewId);
-            socket.leave(crewDeltaRoom(crewId));
+            leaveCrewRooms(socket, crewId);
             if (socket.data?.crewId === crewId) delete socket.data.crewId;
             socket.emit('error', { message: 'No longer a member of this crew', code: 'NOT_A_MEMBER' });
             return;

@@ -159,14 +159,8 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   const clientId = options.clientId ?? (method === 'POST' ? `POST:${path}:${randomId()}` : `${method}:${path}`);
   const label = options.offlineLabel ?? describeMutation(method, path, options.body);
   const body = options.body;
-  // PUT/PATCH/DELETE clientIds are per-resource, so two different offline edits share one
-  // clientId. Key each queued version separately: the server caches a key for 5 min and would
-  // replay the first edit's response for the second, silently dropping it. Retries of the
-  // same queued version keep this key, so duplicate replays still dedup. A bare UUID: the server
-  // ignores keys over 128 characters, and crew-scoped clientIds alone reach ~100.
-  const idempotencyKey =
-    Object.entries(options.headers || {}).find(([k]) => k.toLowerCase() === 'idempotency-key')?.[1] ??
-    (method === 'POST' ? undefined : randomId());
+  // apiRequest set this key for the call, so each queued version has its own and its replays dedup.
+  const idempotencyKey = Object.entries(options.headers || {}).find(([k]) => k.toLowerCase() === 'idempotency-key')?.[1];
 
   // Web PWA: hand off to the IndexedDB-backed bridge so the web + RN paths share
   // one durable queue surface per platform.
@@ -308,14 +302,16 @@ export { isApiClientError, parseRetryAfterMs, mapErrorToUserMessage, isResetLink
 async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = false, startedAt = Date.now()): Promise<T> {
   const method = String(options.method || 'GET').toUpperCase();
 
-  // Fix the clientId and a per-call Idempotency-Key before the first send, so a
-  // POST that timed out but reached the server is re-queued under the SAME key
-  // and the replay dedups instead of creating it twice. The key is random, not the
-  // clientId: a deterministic clientId (join code, settle amount) would make the
-  // server replay a cached result for a legitimate repeat within its TTL.
-  // POST only: PUT/PATCH/DELETE clientIds are per-resource, not per-intent.
-  if (!_isRetry && !options._bypassOfflineQueue && method === 'POST' && isOfflineEligible(path)) {
-    const clientId = options.clientId ?? `POST:${path}:${randomId()}`;
+  // Fix a per-call Idempotency-Key before the first send, so a write that timed out
+  // but reached the server is re-queued under the SAME key. The replay then dedups
+  // instead of creating a POST twice, or putting an old PUT/PATCH/DELETE back over a
+  // newer change from another device. The key is random, not the clientId: a
+  // deterministic clientId (join code, settle amount, one per resource) would make the
+  // server replay a cached result for a different write within its TTL. A bare UUID:
+  // the server ignores keys over 128 characters, and crew-scoped clientIds alone reach ~100.
+  // Only POST gets a generated clientId: on the other verbs a set clientId means "whole value" (dropReplacedWrites).
+  if (!_isRetry && !options._bypassOfflineQueue && isMutatingMethod(method) && isOfflineEligible(path)) {
+    const clientId = options.clientId ?? (method === 'POST' ? `POST:${path}:${randomId()}` : undefined);
     const headers = options.headers || {};
     const hasKey = Object.keys(headers).some((k) => k.toLowerCase() === 'idempotency-key');
     options = { ...options, clientId, headers: hasKey ? headers : { ...headers, 'Idempotency-Key': randomId() } };

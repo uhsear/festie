@@ -8,16 +8,21 @@ import { readFileSync } from 'node:fs';
 import { describe, test, mock } from 'node:test';
 
 import { BATTERY_LOW_PCT, noteBatteryLevel } from '../lib/battery-low.js';
+import { createSocketEmitter } from '../lib/emitter.js';
 import { MAX_SHARE_WINDOW_MS } from '../lib/live-location-cache.js';
 import { makeFakeRedis } from './_fake-redis.js';
+import { makeIo } from './_make-io.js';
 
 const NOW = Date.parse('2026-11-02T21:00:00.000Z');
 const KEY = 'loc:battlow:crew-1:user-1';
 
-function makeDeps(redis: any = makeFakeRedis()) {
+function makeDeps(redis: any = makeFakeRedis(), blocked: string[] = []) {
   return {
     redis,
-    stores: { activity: { log: mock.fn(async () => 'act-1') } },
+    stores: {
+      activity: { log: mock.fn(async () => 'act-1') },
+      moderation: { blockedIds: mock.fn(async (_blockerId: string) => blocked) },
+    },
     emitter: { crewActivityLogged: mock.fn(() => {}) },
     log: { warn: mock.fn(() => {}) },
   };
@@ -53,6 +58,33 @@ describe('noteBatteryLevel', () => {
     assert.equal(await noteBatteryLevel(deps, fix(10), NOW), true);
     assert.deepEqual(rows(deps), [{ crewId: 'crew-1', userId: 'user-1', type: 'battery-low', detail: '10%' }]);
     assert.equal(deps.emitter.crewActivityLogged.mock.calls.length, 1);
+  });
+
+  test('the live line skips the sockets of members the sharer blocked and never names them', async () => {
+    const io = makeIo();
+    const deps = { ...makeDeps(makeFakeRedis(), ['user-2']), emitter: createSocketEmitter({ io } as any) };
+    await noteBatteryLevel(deps, fix(10), NOW);
+    assert.deepEqual(deps.stores.moderation.blockedIds.mock.calls[0]?.arguments, ['user-1']);
+    assert.deepEqual(io._except.mock.calls.map((c) => c.arguments), [[['user:user-2']]]);
+    const item = { id: 'act-1', crewId: 'crew-1', userId: 'user-1', type: 'battery-low', detail: '10%' };
+    assert.deepEqual(io._emit.mock.calls.map((c) => c.arguments), [['crew:activity', { _v: 1, crewId: 'crew-1', item }]]);
+  });
+
+  test('a fix that posts nothing reads no block list', async () => {
+    const deps = makeDeps();
+    await noteBatteryLevel(deps, fix(11), NOW);
+    await noteBatteryLevel(deps, fix(10), NOW);
+    await noteBatteryLevel(deps, fix(9), NOW);
+    assert.equal(deps.stores.moderation.blockedIds.mock.calls.length, 1);
+  });
+
+  test('a failed block lookup sends no live line', async () => {
+    const deps = makeDeps();
+    deps.stores.moderation.blockedIds = mock.fn(async (_blockerId: string) => {
+      throw new Error('db down');
+    });
+    assert.equal(await noteBatteryLevel(deps, fix(10), NOW), false);
+    assert.equal(deps.emitter.crewActivityLogged.mock.calls.length, 0);
   });
 
   test('a later 8% fix in the same window posts nothing', async () => {

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, test, mock } from 'node:test';
 
-import { createCheckinScheduler, startCheckin } from '../lib/checkin.js';
+import { createCheckinScheduler, getCheckin, startCheckin } from '../lib/checkin.js';
 import { makeFakeRedis } from './_fake-redis.js';
 
 const NOW = Date.parse('2026-07-11T22:00:00.000Z');
@@ -204,6 +204,26 @@ describe('lib/checkin — scheduler tick', () => {
     assert.equal(redis.zsets.get('checkin:due').get('crew-1|user-1'), later);
     assert.equal(redis.zsets.get('checkin:warn').get('crew-1|user-1'), later - 5 * 60_000);
     assert.ok(redis.strings.has('checkin:crew-1:user-1'));
+  });
+
+  test('a timer restarted while the missed one raises is kept and fires later', async () => {
+    const redis = makeFakeRedis();
+    await start(redis);
+    const dueAt = NOW + 10 * 60_000;
+    const restart = { crewId: 'crew-1', userId: 'user-1', username: 'maya', minutes: 30, now: dueAt };
+    const raise = mock.fn(async () => {
+      if (raise.mock.callCount() === 0) await startCheckin(redis, restart);
+      return { activityId: 'a-1', raisedAt: '' };
+    });
+    const { scheduler } = makeScheduler(redis, { raise });
+
+    await scheduler.tick(dueAt);
+    assert.equal(raise.mock.callCount(), 1);
+    assert.deepEqual(await getCheckin(redis, 'crew-1', 'user-1'), { dueAt: dueAt + 30 * 60_000, minutes: 30 });
+
+    await scheduler.tick(dueAt + 30 * 60_000);
+    assert.equal(raise.mock.callCount(), 2);
+    assert.equal(await getCheckin(redis, 'crew-1', 'user-1'), null);
   });
 
   test('with no Redis, tick returns at once', async () => {

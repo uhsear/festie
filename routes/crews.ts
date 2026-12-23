@@ -346,7 +346,8 @@ export default function createCrewRoutes(deps: RouteDeps) {
   //   • everyone else → invited via the returned link, never silently added
   // Idempotent: if a crew already reformed FROM this source INTO this target by
   // this requester exists, we return it (and top up any newly-eligible
-  // auto-adds) instead of creating a duplicate. The guarantee is the DB's, not
+  // auto-adds, never someone who left it or was removed) instead of creating a
+  // duplicate. The guarantee is the DB's, not
   // the read's: crews_reform_idem_uidx (migration 061) is UNIQUE on
   // (created_by, festival_id, reformed_from), so a concurrent/retried request
   // that the read below can't yet see loses on the index and is re-read, never
@@ -456,8 +457,15 @@ export default function createCrewRoutes(deps: RouteDeps) {
         const existingNewMembers = await stores.crews.getMembers(newCrew.id);
         const existingMemberUserIds = existingNewMembers.map((m: any) => m.userId);
         const memberCap = newCrew.maxMembers || DEFAULT_CREW_MAX_MEMBERS;
+        // Whoever left the reformed crew or was removed from it stays out: not re-added, not sent the invite.
+        // They can still join with the invite link.
+        const { rows: goneRows } = await pool.query(
+          'SELECT DISTINCT user_id AS "userId" FROM crew_activity WHERE crew_id = $1 AND type = ANY($2)',
+          [newCrew.id, ['member-left', 'member-kicked']],
+        );
+        const goneUserIds = new Set(goneRows.map((r: any) => r.userId));
         const { toAutoAdd, toInvite } = planReformRoster(
-          sourceMembers,
+          sourceMembers.filter((m: any) => !goneUserIds.has(m.userId)),
           req.user.userId,
           targetProfileUserIds,
           existingMemberUserIds,

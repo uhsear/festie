@@ -104,8 +104,14 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <View style={styles.rowIcon}>
-          <Ionicons name="globe-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+        <View style={styles.switchIcon}>
+          <Ionicons
+            name="globe-outline"
+            size={t.iconSize.md}
+            color={t.colors.text.secondary}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{PRIVACY_COPY.publicPage.label}</Text>
@@ -166,7 +172,13 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
       ) : null}
       <View style={styles.row}>
         <View style={styles.rowIcon}>
-          <Ionicons name="refresh-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+          <Ionicons
+            name="refresh-outline"
+            size={t.iconSize.md}
+            color={t.colors.text.secondary}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{RESET_LABEL}</Text>
@@ -203,6 +215,14 @@ const useStyles = makeStyles((t) => ({
     minHeight: 52,
   },
   rowIcon: { width: 22, alignItems: 'center' },
+  // Level with the title, not centred on title plus hint.
+  switchIcon: {
+    width: 24,
+    height: typeStyle('body').lineHeight,
+    alignSelf: 'flex-start',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   rowBody: { flex: 1, gap: 2 },
   rowTitle: { ...typeStyle('body'), color: t.colors.text.primary },
   rowHint: { ...typeStyle('caption'), color: t.colors.text.secondary },

@@ -1985,6 +1985,19 @@ describe('routes/notifications.js', () => {
     assert.ok(deps.stores.deviceTokens.unregister.mock.calls.length > 0);
   });
 
+  test('POST /token at cap keeps every device when the token is already registered', async () => {
+    const deps = makeDeps();
+    const existingTokens = Array.from({ length: 10 }, (_, i) => ({ token: `known-device-token-${i}`, userId: 'user-1' }));
+    deps.stores.deviceTokens.listByUser = mock.fn(async () => existingTokens);
+    const { default: createNotificationRoutes } = await import('../routes/notifications.js');
+    const router = createNotificationRoutes(deps);
+    const app = buildApp(router);
+
+    await request(app).post('/token').send({ token: existingTokens[3]!.token, platform: 'android' }).expect(200);
+    assert.equal(deps.stores.deviceTokens.unregister.mock.calls.length, 0);
+    assert.equal(deps.stores.deviceTokens.register.mock.calls.length, 1);
+  });
+
   test('POST /token handles UNIQUE constraint gracefully', async () => {
     const deps = makeDeps();
     deps.stores.deviceTokens.register = mock.fn(async () => {

@@ -24,7 +24,7 @@ beforeEach(() => {
   useAuthStore.setState({ user: null, userToken: null });
   useFestivalDataStore.setState({
     currentFestivalId: 'f1',
-    currentFestival: null,
+    currentFestival: { id: 'f1' } as never,
     currentProfile: null,
     allProfiles: [],
     sets: [{ id: 's1' }, { id: 's2' }] as never,
@@ -134,6 +134,31 @@ describe('mergeGuestPicks', () => {
     expect(store().guestInterests).toEqual({});
     hydrated.mockRestore();
     onFinish.mockRestore();
+    vi.mocked(api.post).mockReset();
+    vi.mocked(api.put).mockReset();
+    vi.mocked(api.get).mockReset();
+  });
+
+  it('checks picks and marks against their own festival while a switch to it is still loading', async () => {
+    useFestivalDataStore.setState({
+      currentFestivalId: 'f2',
+      currentFestival: { id: 'f1', lineup: [{ id: 'e1', name: 'Act' }] } as never,
+      guestPicks: { f2: { x1: 'must' } },
+      guestInterests: { f2: { e2: { state: 'open' } } },
+    });
+    vi.mocked(api.post).mockResolvedValue({ ...profile(), festivalId: 'f2' });
+    vi.mocked(api.put).mockResolvedValue({});
+    vi.mocked(api.get).mockImplementation(async (path) =>
+      path === '/festivals/f2' ? { days: [{ sets: [{ id: 'x1' }] }], lineup: [{ id: 'e2', name: 'Other act' }] } : [],
+    );
+    await store().mergeGuestPicks();
+    const bodies = vi.mocked(api.put).mock.calls.map(([, body]) => body);
+    expect(bodies).toEqual([
+      { pickDeltas: { x1: 'must' }, legacyPicks: { x1: 'must' } },
+      { interestAdd: ['e2'] },
+    ]);
+    expect(store().guestPicks).toEqual({});
+    expect(store().guestInterests).toEqual({});
     vi.mocked(api.post).mockReset();
     vi.mocked(api.put).mockReset();
     vi.mocked(api.get).mockReset();

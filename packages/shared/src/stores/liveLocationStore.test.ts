@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { useLiveLocationStore } from './liveLocationStore';
 import { LIVE_LOCATION } from '../constants/config';
 import type { PeerLocation, SosEntry } from '../types/domain';
@@ -461,6 +461,54 @@ describe('liveLocationStore', () => {
 
       expect(useLiveLocationStore.getState().activeSosList).toHaveLength(1);
       warn.mockRestore();
+    });
+
+    describe('when the server cannot read its SOS list (503)', () => {
+      const unavailable = Object.assign(new Error('down'), { name: 'ApiClientError', status: 503 });
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        useLiveLocationStore.setState({ crewId: 'crew-1' });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+        vi.mocked(console.warn).mockRestore();
+      });
+
+      it('asks once more after a delay and shows the SOS', async () => {
+        get.mockRejectedValueOnce(unavailable).mockResolvedValueOnce({ sos: [makeSos()] });
+        await useLiveLocationStore.getState().loadActiveSos('crew-1');
+        expect(get).toHaveBeenCalledTimes(1);
+
+        await vi.runAllTimersAsync();
+
+        expect(get).toHaveBeenCalledTimes(2);
+        expect(useLiveLocationStore.getState().activeSosList).toHaveLength(1);
+      });
+
+      it('stops after one retry', async () => {
+        get.mockRejectedValueOnce(unavailable).mockRejectedValueOnce(unavailable);
+        await useLiveLocationStore.getState().loadActiveSos('crew-1');
+        await vi.runAllTimersAsync();
+        expect(get).toHaveBeenCalledTimes(2);
+      });
+
+      it('shares one retry between loads that fail together', async () => {
+        get.mockRejectedValueOnce(unavailable).mockRejectedValueOnce(unavailable).mockResolvedValueOnce({ sos: [] });
+        const { loadActiveSos } = useLiveLocationStore.getState();
+        await Promise.all([loadActiveSos('crew-1'), loadActiveSos('crew-1')]);
+        await vi.runAllTimersAsync();
+        expect(get).toHaveBeenCalledTimes(3);
+      });
+
+      it('does not retry after a crew switch', async () => {
+        get.mockRejectedValueOnce(unavailable);
+        await useLiveLocationStore.getState().loadActiveSos('crew-1');
+        useLiveLocationStore.setState({ crewId: 'crew-2' });
+        await vi.runAllTimersAsync();
+        expect(get).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

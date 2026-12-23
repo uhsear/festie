@@ -6,8 +6,9 @@ import type { Redis } from 'ioredis';
  * `${userId||ip}:${method}:${path}:${key}` and replays it for a repeat of the same key within `ttl`. The user id comes
  * from `resolveUserId` (the session), because this runs before any route's
  * userAuth sets req.user; the IP comes from `clientIp` (getRequestIp in the
- * mount), never a forgeable req.ip. A 5xx is never cached, so a retry of a
- * passing server error re-executes.
+ * mount), never a forgeable req.ip. A 5xx or 429 is never cached, so a retry
+ * of a passing server error or rate limit re-executes. A 408 is cached: the
+ * timed-out handler may still commit, so a retry must not run it twice.
  *
  * The cache slot is RESERVED synchronously, before next(). That reservation is
  * the whole point: the response body is only known at res.json time — i.e. after
@@ -100,7 +101,7 @@ function createIdempotencyMiddleware({
 
         const originalJson = res.json.bind(res);
         res.json = (body: unknown) => {
-          if (res.statusCode >= 500) {
+          if (res.statusCode >= 500 || res.statusCode === 429) {
             if (cache.get(cacheKey) === reservation) cache.delete(cacheKey);
             release(null);
             return originalJson(body);

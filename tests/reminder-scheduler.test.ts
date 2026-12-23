@@ -468,6 +468,26 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
       await scheduler.tick();
       assert.equal(notifyFn.mock.calls.length, 1);
     });
+
+    it('sends a reminder that fell due during the restart once, unless the previous process logged it', async () => {
+      const boot = Math.ceil(Date.now() / 60_000) * 60_000;
+      for (const [loggedRows, expected] of [
+        [[], 1],
+        [[{ userId: 'user-1', setId: 'set-1', fireAtMs: String(boot + 60_000), firedAt: new Date(boot) }], 0],
+      ] as const) {
+        mock.timers.enable({ apis: ['Date'], now: boot });
+        try {
+          const { scheduler, notifyFn } = setup(async () => ({ rows: loggedRows })); // due at boot + 60 s
+          for (const firstTicks of [65_000, 80_000]) {
+            mock.timers.setTime(boot + firstTicks);
+            await scheduler.tick();
+          }
+          assert.equal(notifyFn.mock.calls.length, expected);
+        } finally {
+          mock.timers.reset();
+        }
+      }
+    });
   });
 
   describe('set_reminders opt-out', () => {
