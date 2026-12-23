@@ -21,13 +21,13 @@ import AppPressable from '../components/AppPressable';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { RATING_IONICON } from '../lib/ratingIcon';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
-import { TAB_ROLE } from '../lib/tabRole';
 import { decideOpenOnCrew, hasCrewWrap } from '../lib/wrapTab';
 import { useSharedValue, withTiming, Easing, useDerivedValue, runOnJS } from 'react-native-reanimated';
 import EmptyState from '../components/EmptyState';
 import Button from '../components/Button';
 import LoadErrorState from '../components/LoadErrorState';
 import SectionLabel from '../components/SectionLabel';
+import SegmentedControl from '../components/SegmentedControl';
 import { Skeleton } from '../components/Skeleton';
 import { ArtistNameButton } from '../components/ArtistName';
 import CrewWrapPoster, { type CrewWrapData } from '../components/CrewWrapPoster';
@@ -194,30 +194,17 @@ export default function WrapScreen() {
 
   // One fixed position above both views, so a switch keeps the tab (and screen-reader focus) where it is.
   const tabBarEl = (
-    <View style={styles.tabBar} accessibilityRole="tablist">
-      <AppPressable
-        style={[styles.tab, shownTab === 'me' && styles.tabActive]}
-        onPress={() => selectTab('me')}
-        accessibilityRole={TAB_ROLE}
-        accessibilityState={{ selected: shownTab === 'me' }}
-      >
-        <Text style={[styles.tabText, shownTab === 'me' && styles.tabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {WRAP_TAB_LABELS.me}
-        </Text>
-      </AppPressable>
-      <AppPressable
-        style={[styles.tab, shownTab === 'crew' && styles.tabActive]}
-        onPress={() => selectTab('crew')}
-        accessibilityRole={TAB_ROLE}
-        accessibilityState={{ selected: shownTab === 'crew' }}
-      >
-        <Text
-          style={[styles.tabText, shownTab === 'crew' && styles.tabTextActive]}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-        >
-          {WRAP_TAB_LABELS.crew}
-        </Text>
-      </AppPressable>
+    <View style={styles.tabBar}>
+      <SegmentedControl
+        options={[
+          { value: 'me', label: WRAP_TAB_LABELS.me },
+          { value: 'crew', label: WRAP_TAB_LABELS.crew },
+        ]}
+        value={shownTab}
+        onChange={selectTab}
+        accessibilityLabel="Festival Wrap"
+        showHeading={false}
+      />
     </View>
   );
 
@@ -1194,34 +1181,8 @@ const useStyles = makeStyles((t) => ({
   },
   posterInset: { marginHorizontal: t.spacing[4] },
   tabBar: {
-    flexDirection: 'row',
-    gap: t.spacing[1],
     margin: t.spacing[4],
     marginBottom: 0,
-    padding: t.spacing[1],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.sm,
-  },
-  tabActive: {
-    // Aqua selection (F13) to match the SegmentedControl/plan-share active tab.
-    backgroundColor: t.colors.accent.aqua,
-  },
-  tabText: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
-  },
-  tabTextActive: {
-    color: t.colors.text.onLightAccent,
   },
   crewFestival: {
     ...typeStyle('caption'),

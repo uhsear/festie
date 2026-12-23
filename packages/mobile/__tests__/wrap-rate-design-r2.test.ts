@@ -23,8 +23,10 @@ describe('wrap and rate design sweep round 2 source guards', () => {
   });
 
   it('tabs are 44pt, sit in a tablist and use the shared labels', () => {
-    expect(wrap).toContain('accessibilityRole="tablist"');
-    expect(wrap).toMatch(/  tab: \{[^}]*minHeight: 44,/);
+    const control = read('components/SegmentedControl.tsx');
+    expect(wrap).toMatch(/<SegmentedControl\s+options=\{\[[\s\S]*?value=\{shownTab\}\s+onChange=\{selectTab\}/);
+    expect(control).toContain('accessibilityRole="tablist"');
+    expect(control).toMatch(/  segment: \{[^}]*minHeight: 44,/);
     expect(wrap).toContain('WRAP_TAB_LABELS.me');
     expect(wrap).toContain('WRAP_TAB_LABELS.crew');
   });
@@ -63,6 +65,6 @@ describe('wrap and rate design sweep round 2 source guards', () => {
     expect(rate).toContain('AccessibilityInfo.setAccessibilityFocus(node)');
     expect(rate).toContain('<Button label="Skip"');
     expect(rate).not.toContain('label="Next"');
-    expect(rate).toContain('No ended picks at ${data.festival.name} yet');
+    expect(rate).toContain('Nothing to rate at ${data.festival.name} yet');
   });
 });
