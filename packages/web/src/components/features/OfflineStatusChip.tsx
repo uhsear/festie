@@ -88,17 +88,17 @@ function Chip({
   return (
     <div className={cn('flex flex-wrap items-center gap-2 text-xs tabular-nums', className)}>
       {showReminder ? (
-        // Compact (the chip shares a row with other chips): below sm the box and its sentence give way to the button
+        // Compact (the chip shares a row with other chips): below xl the box and its sentence give way to the button
         // alone. The sentence stays for screen readers. Standing alone, the sentence is the reminder, so it stays visible.
         <div
           className={cn(
             'flex items-center gap-x-3 gap-y-1',
             compact
-              ? 'sm:basis-full sm:flex-wrap sm:justify-between sm:rounded-lg sm:border sm:border-border sm:bg-bg-secondary sm:px-3 sm:py-1'
+              ? 'xl:flex-wrap xl:justify-between xl:rounded-lg xl:border xl:border-border xl:bg-bg-secondary xl:px-3 xl:py-1'
               : 'basis-full flex-wrap justify-between rounded-lg border border-border bg-bg-secondary px-3 py-1',
           )}
         >
-          <p className={cn('min-w-0 flex-1 text-sm text-text-secondary', compact && 'max-sm:sr-only')}>{offlineReminderText(hasMap)}</p>
+          <p className={cn('min-w-0 flex-1 text-sm text-text-secondary', compact && 'max-xl:sr-only')}>{offlineReminderText(hasMap)}</p>
           {button}
         </div>
       ) : (
@@ -111,7 +111,7 @@ function Chip({
 /**
  * One-line offline status for a screen header. Renders nothing for guests or a hidden summary.
  * With `remind`, it also shows the day-before offline banner; pass it on the festival home only. With `compact`, the banner
- * shrinks to its button below sm so the chip can share a row.
+ * shrinks to its button below xl so the chip can share a row.
  */
 export default function OfflineStatusChip({
   className,

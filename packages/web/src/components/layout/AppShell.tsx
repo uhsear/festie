@@ -10,7 +10,6 @@ import { useOffline } from '@festie/shared/hooks';
 import Header from './Header';
 import BottomNav from './BottomNav';
 import SubHeader from './SubHeader';
-import { isSchedulePath } from './ScheduleViewSwitcher';
 import { FESTIVAL_MODE_PATH, SUB_HEADER_MODE } from './sections';
 import PageTransition from './PageTransition';
 import RouteAnnouncer from './RouteAnnouncer';
@@ -18,7 +17,6 @@ import GuestFooter from './GuestFooter';
 import Button from '../ui/Button';
 import OfflineBanner from '../features/OfflineBanner';
 import UpdatePrompt from '../features/UpdatePrompt';
-import NowNextStrip from '../features/NowNextStrip';
 import FestivalDayBanner from '../features/FestivalDayBanner';
 import SosBanner from '../features/SosBanner';
 import SosDock from './SosDock';
@@ -305,8 +303,6 @@ export default function AppShell() {
           {(subHeaderMode || location.pathname === FESTIVAL_MODE_PATH) && (
             <SubHeader dayOnly={subHeaderMode === 'day'} festivalOnly={subHeaderMode === 'festival'} />
           )}
-          {/* The grid has its own now line and Jump to now, and cannot spare the height. */}
-          {isSchedulePath(location.pathname) && location.pathname !== '/grid' && <NowNextStrip />}
 
           <main
             id="main-content"

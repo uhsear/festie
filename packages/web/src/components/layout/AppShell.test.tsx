@@ -95,7 +95,6 @@ vi.mock('../features/ArtistSheetHost', () => {
 vi.mock('../features/FestivalDayBanner', () => ({ default: () => null }));
 vi.mock('../features/ArchivedBanner', () => ({ default: () => null }));
 vi.mock('../features/SosBanner', () => ({ default: () => <div data-testid="sos-banner" /> }));
-vi.mock('../features/NowNextStrip', () => ({ default: () => <div data-testid="now-strip" /> }));
 vi.mock('./SosDock', () => ({ default: () => <div data-testid="sos-dock" /> }));
 vi.mock('../features/Onboarding', () => ({ default: () => <div data-testid="onboarding" /> }));
 vi.mock('../crew/LiveLocationSharing', () => ({ default: () => <div data-testid="live-location" /> }));
@@ -383,15 +382,6 @@ describe('AppShell', () => {
       expect(screen.queryByRole('contentinfo', { name: 'Legal and help' })).not.toBeInTheDocument();
       r.unmount();
     }
-  });
-
-  it('shows the Now strip on the cards but not on the grid, which has its own now line', () => {
-    const cards = render(<AppShell />);
-    expect(screen.getByTestId('now-strip')).toBeInTheDocument();
-    cards.unmount();
-    mockPathname = '/grid';
-    render(<AppShell />);
-    expect(screen.queryByTestId('now-strip')).not.toBeInTheDocument();
   });
 
   it('prefetches the main tabs for a signed-in user only', () => {

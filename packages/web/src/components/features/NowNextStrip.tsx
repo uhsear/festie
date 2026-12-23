@@ -65,12 +65,12 @@ export default function NowNextStrip() {
     : 0;
 
   return (
-    <section aria-label="Now and next" className="px-6 pt-3">
+    <section aria-label="Now and next" className="flex-[1_1_340px] min-w-0">
       <div
         key={focus.set.id}
         data-testid="now-next-strip"
         className={cn(
-          'fm-card-enter motion-reduce:animate-none relative flex w-full max-w-[1440px] mx-auto min-h-14 items-center gap-3 overflow-hidden rounded-xl border border-border-default bg-bg-card px-4 text-left',
+          'fm-card-enter motion-reduce:animate-none relative flex w-full min-h-14 items-center gap-3 overflow-hidden rounded-xl border border-border-default bg-bg-card px-4 text-left',
           isNow && 'pb-4 border-l-[3px] border-l-live-fill',
         )}
       >
@@ -81,8 +81,8 @@ export default function NowNextStrip() {
         <span
           className={
             isNow
-              ? 'inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.04em] text-live-text'
-              : 'text-xs font-semibold uppercase tracking-[0.04em] text-text-secondary'
+              ? 'inline-flex sm:shrink-0 sm:whitespace-nowrap items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.04em] text-live-text'
+              : 'sm:shrink-0 sm:whitespace-nowrap text-xs font-semibold uppercase tracking-[0.04em] text-text-secondary'
           }
         >
           {isNow && <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-live-fill" />}
@@ -94,7 +94,7 @@ export default function NowNextStrip() {
           </span>
           {(stage || moreLabel) && (
             <span className="flex flex-wrap items-baseline gap-x-2 text-text-secondary">
-              <span className="min-w-0 truncate">{stage}</span>
+              <span className="min-w-0 line-clamp-2 break-words">{stage}</span>
               {moreLabel && (
                 <span data-testid="now-next-more" className="shrink-0 text-xs font-semibold text-live-text">
                   {moreLabel}
