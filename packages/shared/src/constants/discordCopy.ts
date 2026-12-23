@@ -22,6 +22,8 @@ export const DISCORD_COPY = {
   deny: "Don't allow",
   shareRowLabel: 'Share my picks in Discord',
   shareRowHelp: SHARE_BODY,
+  /** Only for a switch that is already on: turning it on records consent to the full text. */
+  shareRowShort: 'People in the party favors Discord server can post and see a comparison of your picks.',
   shareSaveFailed: "Couldn't save that. Try again.",
   connecting: 'Taking you to Discord…',
   signingIn: 'Signing you in with Discord…',

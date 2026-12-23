@@ -23,8 +23,20 @@ export function deviceTitle(d: SignedInDevice): string {
   return d.device ?? ACCOUNT_COPY.unknownDevice;
 }
 
+/** "Dec 20", with the year when it is not this year; null for an invalid date. */
+function signInDate(iso: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });
+}
+
+/** The line under a device name. The sign-in date separates devices with the same name and the same last activity. */
 export function deviceSubtitle(d: SignedInDevice): string {
-  return d.current ? ACCOUNT_COPY.thisDevice : ACCOUNT_COPY.lastActive(timeAgo(Date.parse(d.lastAccess)));
+  if (d.current) return ACCOUNT_COPY.thisDevice;
+  const ago = timeAgo(Date.parse(d.lastAccess));
+  const signedIn = signInDate(d.createdAt);
+  return signedIn ? `Signed in ${signedIn}, last active ${ago}` : ACCOUNT_COPY.lastActive(ago);
 }
 
 export function useSignedInDevices(enabled = true) {

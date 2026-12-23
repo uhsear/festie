@@ -11,10 +11,13 @@ import Button from './Button';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 
+/** Other devices shown before "Show all". */
+const OTHER_ROWS = 3;
+
 /**
  * Signed-in devices for the Account screen. The list loads only when the card
  * opens (GET /auth/sessions); each other device can be signed out, or all of
- * them at once (DELETE /auth/sessions).
+ * them at once (DELETE /auth/sessions). Both ask first.
  */
 export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const t = useTokens();
@@ -22,6 +25,7 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
   const styles = useStyles();
   const haptics = useHaptics();
   const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   // The device being signed out; its button stays disabled so a double tap sends one DELETE.
   const [signingOutId, setSigningOutId] = useState<string | null>(null);
@@ -49,6 +53,13 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
     }
   };
 
+  const confirmSignOut = (d: SignedInDevice) => {
+    Alert.alert(`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}?`, deviceSubtitle(d), [
+      { text: 'Cancel', style: 'cancel' },
+      { text: ACCOUNT_COPY.signOutDevice, style: 'destructive', onPress: () => void run(() => signOut(d.id), ACCOUNT_COPY.signedOutDevice(deviceTitle(d)), d.id) },
+    ], { cancelable: true });
+  };
+
   const confirmSignOutOthers = () => {
     Alert.alert(ACCOUNT_COPY.signOutOthersTitle, ACCOUNT_COPY.signOutOthersBody, [
       { text: 'Cancel', style: 'cancel' },
@@ -67,17 +78,19 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
       {!d.current ? (
         <Button
           label={ACCOUNT_COPY.signOutDevice}
-          variant="secondary"
+          variant="dangerOutline"
           size="sm"
           disabled={offlineMode || signingOutId !== null}
           loading={signingOutId === d.id}
-          onPress={() => void run(() => signOut(d.id), ACCOUNT_COPY.signedOutDevice(deviceTitle(d)), d.id)}
-          accessibilityLabel={`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}`}
+          onPress={() => confirmSignOut(d)}
+          accessibilityLabel={`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}, ${deviceSubtitle(d)}`}
           accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
         />
       ) : null}
     </View>
   );
+
+  const others = devices.filter((d) => !d.current);
 
   return (
     <View style={styles.card}>
@@ -93,14 +106,20 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
         accessibilityHint={ACCOUNT_COPY.devicesHint}
         accessibilityState={{ expanded: open }}
       >
-        <View style={styles.rowIcon}>
+        <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="phone-portrait-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{ACCOUNT_COPY.devicesTitle}</Text>
           <Text style={styles.rowHint}>{ACCOUNT_COPY.devicesHint}</Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
+        <Ionicons
+          name={open ? 'chevron-up' : 'chevron-forward'}
+          size={t.iconSize.action}
+          color={t.colors.text.placeholder}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
       </AppPressable>
 
       {open ? (
@@ -116,16 +135,15 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
                     onPress={() => void reload()}
                     accessibilityRole="button"
                     accessibilityLabel={ACCOUNT_COPY.devicesRetryA11y}
-                    style={styles.othersButton}
+                    style={styles.textButton}
                   >
                     <Text style={styles.link}>{ACCOUNT_COPY.tryAgain}</Text>
                   </AppPressable>
                 </View>
               ) : null}
               {/* A failed reload keeps the devices already on screen; only a first load with no list shows the error alone. */}
-              {devices.map(renderRow)}
-              {devices.length === 1 ? <Text style={styles.rowHint}>{ACCOUNT_COPY.onlyThisDevice}</Text> : null}
-              {devices.length > 1 ? (
+              {devices.filter((d) => d.current).map(renderRow)}
+              {others.length > 0 ? (
                 <Button
                   label={ACCOUNT_COPY.signOutOthers}
                   variant="dangerOutline"
@@ -135,6 +153,18 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
                   accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
                 />
               ) : null}
+              {(showAll ? others : others.slice(0, OTHER_ROWS)).map(renderRow)}
+              {others.length > OTHER_ROWS ? (
+                <AppPressable
+                  style={styles.textButton}
+                  onPress={() => setShowAll((v) => !v)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showAll }}
+                >
+                  <Text style={styles.link}>{showAll ? 'Show fewer' : `Show all (${others.length})`}</Text>
+                </AppPressable>
+              ) : null}
+              {devices.length > 0 && others.length === 0 ? <Text style={styles.rowHint}>{ACCOUNT_COPY.onlyThisDevice}</Text> : null}
             </>
           )}
           {actionError ? <LiveText style={styles.error}>{actionError}</LiveText> : null}
@@ -146,7 +176,7 @@ export default function AccountDevicesSection({ refreshSignal = 0 }: { refreshSi
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -209,8 +239,9 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.accent.aqua,
   },
-  othersButton: {
+  textButton: {
     minHeight: 44,
     justifyContent: 'center',
+    alignSelf: 'flex-start',
   },
 }));

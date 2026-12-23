@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { useUIStore } from '@festie/shared/stores';
-import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import {
@@ -20,17 +19,17 @@ import ProviderButtons from './ProviderButtons';
 import { useReauthPrompt } from './admin';
 import { discordLink } from '../lib/discordAuth';
 import { notifyDiscordSharingChanged, requestDiscordConsent } from '../lib/discordConsent';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useDiscordAvailable } from '../hooks/useDiscordAvailable';
 
 const ROW_PROVIDERS: ProviderName[] = ['google', 'apple', 'discord'];
 
 /**
- * Sign-in methods for the Account screen: Password, Google, Apple and Discord, each with Link or Unlink.
- * Mirrors the web SignInMethodsSection. Link and unlink need a recent auth, so both run through
- * withReauth. The server refuses to remove the last method; the button is disabled to match.
- * Set password lives in AccountPasswordSection.
+ * Sign-in methods for the Account screen: Google, Apple and Discord, each with Link or Unlink.
+ * Link and unlink need a recent auth, so both run through withReauth. The server refuses to remove
+ * the last method; the button is disabled to match. The password has its own row in
+ * AccountPasswordSection, but it still counts as a method here.
  */
 interface AccountSignInMethodsSectionProps {
   /** The Account screen's shared copy; null while loading. A failed load shows a retry row. */
@@ -44,7 +43,6 @@ interface AccountSignInMethodsSectionProps {
 }
 
 export default function AccountSignInMethodsSection({ identities: state, loadFailed, onRetry, onChanged }: AccountSignInMethodsSectionProps) {
-  const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
   const offlineMode = useUIStore((s) => s.offlineMode);
@@ -79,6 +77,12 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
   const offered = availableProviders(cfg, platform);
   const methodCount = (state.hasPassword ? 1 : 0) + state.identities.length;
+  // Unconfigured providers show nothing, and Apple is never offered for linking on Android.
+  // A linked Apple row stays, with Unlink only.
+  const rows = ROW_PROVIDERS.filter(
+    (p) => state.identities.some((i) => i.provider === p) || (offered.includes(p) && (p !== 'discord' || discordOk)),
+  );
+  if (rows.length === 0 && !message && !error) return null;
 
   const link = async (provider: ProviderName, body: ProviderCredentialBody) => {
     setError(null);
@@ -150,19 +154,9 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
       <Text style={styles.title} accessibilityRole="header">
         {PROVIDER_COPY.methodsTitle}
       </Text>
-      <View style={styles.row}>
-        <View style={styles.rowIcon}>
-          <Ionicons name="key-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
-        </View>
-        <Text style={styles.rowTitle}>{PROVIDER_COPY.password}</Text>
-        <Text style={styles.rowHint}>{state.hasPassword ? PROVIDER_COPY.passwordIsSet : PROVIDER_COPY.passwordNotSet}</Text>
-      </View>
-      {ROW_PROVIDERS.map((p) => {
+      {rows.map((p) => {
         const identity = state.identities.find((i) => i.provider === p);
         const label = PROVIDER_COPY.providerLabel[p];
-        // Unconfigured providers show nothing, and Apple is never offered for linking on Android.
-        // A linked Apple row stays, with Unlink only.
-        if (!identity && (!offered.includes(p) || (p === 'discord' && !discordOk))) return null;
         if (identity) {
           const onlyMethod = methodCount <= 1;
           const unlinkBlocked = onlyMethod || offlineMode;
@@ -187,26 +181,29 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
             </View>
           );
         }
+        if (!offlineMode && p !== 'discord') {
+          return (
+            <View key={p} style={styles.linkRow}>
+              <ProviderButtons mode="link" name={label} only={[p]} onCredential={link} />
+            </View>
+          );
+        }
         return (
-          <View key={p} style={styles.linkRow}>
-            <Text style={styles.rowTitle}>{label}</Text>
-            {offlineMode ? (
-              <Text style={styles.rowHint}>{ACCOUNT_COPY.offlineHint}</Text>
-            ) : p === 'discord' ? (
-              <>
-                <Text style={styles.rowHint}>{DISCORD_MOBILE_COPY.roleNotice}</Text>
-                <Button
-                  label={DISCORD_MOBILE_COPY.link}
-                  variant="utility"
-                  icon="logo-discord"
-                  loading={discordBusy}
-                  disabled={discordBusy}
-                  onPress={() => void linkDiscord()}
-                  accessibilityLabel={DISCORD_MOBILE_COPY.link}
-                />
-              </>
-            ) : (
-              <ProviderButtons mode="link" only={[p]} onCredential={link} />
+          <View key={p} style={styles.row}>
+            <View style={styles.rowBody}>
+              <Text style={styles.rowTitle}>{label}</Text>
+              <Text style={styles.rowHint}>{offlineMode ? ACCOUNT_COPY.offlineHint : DISCORD_MOBILE_COPY.roleNotice}</Text>
+            </View>
+            {offlineMode ? null : (
+              <Button
+                label={DISCORD_MOBILE_COPY.link}
+                variant="secondary"
+                size="sm"
+                loading={discordBusy}
+                disabled={discordBusy}
+                onPress={() => void linkDiscord()}
+                accessibilityLabel={DISCORD_MOBILE_COPY.link}
+              />
             )}
           </View>
         );
@@ -225,7 +222,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -246,14 +243,11 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
+    paddingVertical: t.spacing[1],
     minHeight: 56,
   },
-  linkRow: {
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[2],
-  },
-  rowIcon: { width: 24, alignItems: 'center' },
+  // ProviderButtons draws the row itself, so its error can use the full width below.
+  linkRow: { paddingHorizontal: t.spacing[4] },
   rowBody: { flex: 1, gap: t.spacing[1] },
   rowTitle: { ...typeStyle('body'), color: t.colors.text.primary },
   rowHint: { ...typeStyle('caption'), color: t.colors.text.secondary },

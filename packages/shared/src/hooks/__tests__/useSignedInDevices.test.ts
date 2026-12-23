@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useSignedInDevices, deviceSubtitle, deviceTitle } from '../useSignedInDevices';
 import { api } from '../../services/api';
@@ -64,9 +64,26 @@ describe('useSignedInDevices', () => {
     expect(result.current.devices).toEqual([]);
   });
 
-  it('titles and subtitles', () => {
-    expect(deviceSubtitle(rows[2]!)).toBe('This device');
-    expect(deviceSubtitle(rows[0]!)).toMatch(/^Last active \d+d ago$/);
-    expect(deviceTitle(rows[1]!)).toBe(ACCOUNT_COPY.unknownDevice);
+  describe('titles and subtitles', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-20T19:00:00Z'));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('names the device, its sign-in date and its last activity', () => {
+      expect(deviceSubtitle(rows[2]!)).toBe('This device');
+      expect(deviceSubtitle(rows[0]!)).toMatch(/^Signed in (Sep 30|Oct 1), last active \d+d ago$/);
+      expect(deviceTitle(rows[1]!)).toBe(ACCOUNT_COPY.unknownDevice);
+    });
+
+    it('adds the year when the sign-in was not this year', () => {
+      const old = { ...rows[0]!, createdAt: '2025-06-15T12:00:00Z' };
+      expect(deviceSubtitle(old)).toMatch(/^Signed in Jun 15, 2025, last active \d+d ago$/);
+    });
+
+    it('falls back to the last activity when the sign-in date is invalid', () => {
+      expect(deviceSubtitle({ ...rows[0]!, createdAt: '' })).toMatch(/^Last active \d+d ago$/);
+    });
   });
 });

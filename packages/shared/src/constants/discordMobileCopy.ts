@@ -6,6 +6,8 @@ export const DISCORD_MOBILE_COPY = {
   link: 'Link Discord',
   sharingTitle: 'Share my picks in Discord',
   sharingHelp: DISCORD_COPY.shareRowHelp,
+  sharingShort: DISCORD_COPY.shareRowShort,
+  sharingDetails: 'Details',
   sharingFailed: "Couldn't change this setting. Try again.",
   sharingLoadFailed: "Couldn't load this setting.",
   unavailable: 'Discord sign-in is not available right now.',
