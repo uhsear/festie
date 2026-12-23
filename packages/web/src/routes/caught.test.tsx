@@ -159,7 +159,7 @@ describe('CaughtPage', () => {
     await screen.findByRole('button', { name: 'Saw it, Artist A' });
     // Artist B is already marked seen, Artist A is not.
     expect(screen.getAllByText('rate-five')).toHaveLength(1);
-    expect(screen.getAllByText('Tap to rate this set')).toHaveLength(1);
+    expect(screen.getAllByText('Tap Saw it to rate a set')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Saw it, Artist A' }));
     const scales = screen.getAllByText('rate-five');
     expect(scales).toHaveLength(2);

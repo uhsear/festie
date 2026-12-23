@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, randomId } from './api';
 import type { CrewMeetingPoint } from '../types';
 
 /** Timed points that expired in the last 12 hours (the "Past" group). */
@@ -30,8 +30,11 @@ export async function fetchMeetingPoints(crewId: string): Promise<CrewMeetingPoi
 export const createMeetingPoint = (crewId: string, payload: MeetingPointPayload) =>
   api.post(meetingPointsPath(crewId), payload);
 
-export const updateMeetingPoint = (crewId: string, id: string, payload: Partial<MeetingPointPayload>) =>
-  api.put(`${meetingPointsPath(crewId)}/${encodeURIComponent(id)}`, payload);
+export function updateMeetingPoint(crewId: string, id: string, payload: Partial<MeetingPointPayload>) {
+  const path = `${meetingPointsPath(crewId)}/${encodeURIComponent(id)}`;
+  // The body is a partial patch: under a shared per-point id a second offline edit would replace the first.
+  return api.put(path, payload, { clientId: `PUT:${path}:${randomId()}` });
+}
 
 export const deleteMeetingPoint = (crewId: string, id: string) =>
   api.delete(`${meetingPointsPath(crewId)}/${encodeURIComponent(id)}`);

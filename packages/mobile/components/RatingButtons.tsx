@@ -233,7 +233,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
                 accessibilityElementsHidden
                 importantForAccessibility="no"
               >
-                {active ? r.label : ''}
+                {active || !compact ? r.label : ''}
               </Text>
             </View>
           );
@@ -348,7 +348,8 @@ const useStyles = makeStyles((t) => ({
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: t.spacing[2],
   },
   rowLoading: {
@@ -412,14 +413,15 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.danger,
   },
   option: {
-    flex: 1,
-    maxWidth: 56,
+    width: 56,
+    flexShrink: 1,
+    minWidth: 44,
     alignItems: 'center',
     gap: t.spacing[1],
   },
   optionLabel: {
     ...typeStyle('caption'),
-    color: t.colors.text.primary,
+    color: t.colors.text.secondary,
     textAlign: 'center',
     minHeight: 16,
   },

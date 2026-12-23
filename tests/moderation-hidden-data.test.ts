@@ -8,6 +8,8 @@ import { createActivityStore } from '../lib/db/stores/activity';
 import createPollsStore from '../lib/db/stores/polls';
 import { createCrewRidesStore } from '../lib/db/stores/crews-rides';
 import { createCrewPackingStore } from '../lib/db/stores/crews-packing';
+import createCrewsStore from '../lib/db/stores/crews';
+import { createRatingsStore } from '../lib/db/stores/ratings';
 import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
 
 describe('blocked users are hidden from the blocker only', { skip }, () => {
@@ -22,6 +24,8 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
   let polls: ReturnType<typeof createPollsStore>;
   let rides: ReturnType<typeof createCrewRidesStore>;
   let packing: ReturnType<typeof createCrewPackingStore>;
+  let crews: ReturnType<typeof createCrewsStore>['crews'];
+  let ratings: ReturnType<typeof createRatingsStore>;
 
   before(async () => {
     await ensureTestSchema(TEST_DATABASE_URL!);
@@ -32,10 +36,14 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
     polls = createPollsStore(pool, {});
     rides = createCrewRidesStore(pool);
     packing = createCrewPackingStore(pool);
+    crews = createCrewsStore(pool, {}).crews;
+    ratings = createRatingsStore(pool);
     for (const id of [a, b, c]) {
       await pool.query(`INSERT INTO users (id, username, password_hash, created_at) VALUES ($1::text, $1::text, 'x', NOW())`, [id]);
     }
     await pool.query(`INSERT INTO festivals (id, name) VALUES ($1, 'Hidden Fest')`, [festId]);
+    await pool.query(`INSERT INTO festival_stages (festival_id, id, name) VALUES ($1, 'main', 'Main')`, [festId]);
+    await pool.query(`INSERT INTO festival_sets (id, festival_id, day_index, artist, stage_id) VALUES ($1, $2, 0, 'Alpha', 'main')`, [`${run}set`, festId]);
     await pool.query(`INSERT INTO crews (id, festival_id, name, created_by) VALUES ($1, $2, 'Crew', $3)`, [crewId, festId, a]);
     await pool.query(`INSERT INTO crew_members (crew_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'member'), ($1, $4, 'member')`, [crewId, a, b, c]);
     for (const id of [a, b, c]) {
@@ -44,6 +52,8 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
       await polls.create({ crewId, createdBy: id, question: `q-${id}`, options: ['x', 'y'], closesAt: null });
       await rides.create({ id: `${id}-ride`, crewId, createdBy: id, driver: id });
       await packing.create({ id: `${id}-item`, crewId, createdBy: id, label: id });
+      await pool.query(`INSERT INTO festival_profiles (id, festival_id, user_id, picks_json) VALUES ($1, $2, $3, $4)`, [`${id}-profile`, festId, id, { [`${run}set`]: 'must' }]);
+      await ratings.upsert(id, `${run}set`, 5);
     }
     await moderation.block(a, b);
   });
@@ -54,6 +64,9 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
     }
     await pool.query('DELETE FROM user_blocks WHERE blocker_id = ANY($1)', [[a, b, c]]);
     await pool.query('DELETE FROM crews WHERE id = $1', [crewId]);
+    for (const table of ['festival_profiles', 'festival_sets', 'festival_stages']) {
+      await pool.query(`DELETE FROM ${table} WHERE festival_id = $1`, [festId]);
+    }
     await pool.query('DELETE FROM festivals WHERE id = $1', [festId]);
     await pool.query('DELETE FROM users WHERE id = ANY($1)', [[a, b, c]]);
     await pool.end();
@@ -66,10 +79,12 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
       polls: (await polls.listByCrew(crewId, viewer)).map((r: any) => r.created_by).sort(),
       rides: (await rides.listByCrew(crewId, viewer)).map((r: any) => r.created_by).sort(),
       packing: (await packing.listByCrew(crewId, viewer)).map((r: any) => r.created_by).sort(),
+      overlap: (await crews.getCrewPickOverlap(festId, crewId, viewer)).map((r: any) => r.userId).sort(),
+      ratings: (await ratings.getCrewRatings(crewId, festId, { viewerId: viewer })).items.map((r: any) => r.userId).sort(),
     };
   }
 
-  test('the blocker no longer sees the blocked user in any of the five lists', async () => {
+  test('the blocker no longer sees the blocked user in any of the lists', async () => {
     const seen = await authorsFor(a);
     for (const list of Object.values(seen)) assert.deepEqual(list, [a, c]);
   });

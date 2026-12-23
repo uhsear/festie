@@ -282,21 +282,20 @@ export function registerFestivalLifecycleRoutes(
         const festivalId = festival.id;
         const hardDelete = (req.validatedQuery as Query).hard === 'true';
 
-        // H1: on hard delete, evict crew-room sockets BEFORE the cascade, while
-        // listByFestival can still resolve the crews. Soft delete keeps the crews
-        // (still readable and joinable) for restore, so their rooms stay intact.
-        // removeFestivalSockets below only clears the festival-presence room.
-        if (hardDelete || !stores.festivals?.softDelete) await evictFestivalCrewRooms(festivalId);
-
-        if (!hardDelete && stores.festivals?.softDelete) {
-          // Soft-delete: mark as deleted, preserve data for potential restore
-          await stores.festivals.softDelete(festivalId);
-        } else {
+        if (hardDelete) {
+          // H1: on hard delete, evict crew-room sockets BEFORE the cascade, while
+          // listByFestival can still resolve the crews. Soft delete keeps the crews
+          // (still readable and joinable) for restore, so their rooms stay intact.
+          // removeFestivalSockets below only clears the festival-presence room.
+          await evictFestivalCrewRooms(festivalId);
           // Hard delete: permanently remove all data (including crew children)
           // inside a single transaction. Migration 031 changed all festival FKs
           // from CASCADE to RESTRICT, so hardDelete deletes child rows
           // explicitly in dependency order.
           await stores.festivals.hardDelete(festivalId);
+        } else {
+          // Soft-delete: mark as deleted, preserve data for potential restore
+          await stores.festivals.softDelete(festivalId);
         }
         invalidateFestivalCache();
 

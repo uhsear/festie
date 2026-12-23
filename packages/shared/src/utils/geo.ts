@@ -19,6 +19,12 @@ export interface Coord {
   longitude: number;
 }
 
+/**
+ * A fix is recent when it is 5 minutes old or less.
+ * It lives here, not in mapPlace.ts, because every web page loads this file and only the map needs that one.
+ */
+export const RECENT_FIX_MS = 300_000;
+
 const EARTH_RADIUS_M = 6_371_000; // mean Earth radius in metres
 
 function toRad(deg: number): number {

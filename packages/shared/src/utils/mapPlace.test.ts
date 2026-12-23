@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amenitiesToDraw,
+  amenityChipTypes,
+  mapPlaceRef,
+  nextAmenityType,
   geoStateFromErrorCode,
   locationPromptCopy,
   nearestMissingCopy,
@@ -23,10 +27,9 @@ import {
   farFromFestivalCopy,
   placeWalkLine,
   meetingPointPrefillSearch,
-  parseMeetingPointPrefillSearch,
   placeFromMeetingPointPrefill,
-  parseMeetingPointFocusId,
 } from './mapPlace';
+import { parseMeetingPointFocusId, parseMeetingPointPrefillSearch } from './meetingPointSearch';
 import { buildPursuit } from './geo';
 import type { MapPin } from './mapPins';
 import type { PeerLocation, SosEntry } from '../types/domain';
@@ -57,7 +60,7 @@ describe('nearestMissingCopy', () => {
   it('matches the table', () => {
     expect(nearestMissingCopy('medical')).toBe('No medical tent is mapped. Ask any staff member.');
     expect(nearestMissingCopy('water')).toBe('No water point is mapped. Ask any staff member.');
-    expect(nearestMissingCopy('toilet')).toBe('No toilets are mapped. Ask any staff member.');
+    expect(nearestMissingCopy('toilet')).toBe('No restrooms are mapped. Ask any staff member.');
     expect(nearestMissingCopy('food')).toBe('None is mapped. Ask any staff member.');
   });
 });
@@ -87,6 +90,63 @@ describe('placeShareText', () => {
         coord: { latitude: 28.5383355, longitude: -81.3792365 },
       }),
     ).toBe('Mainstage (Stage): https://maps.google.com/?q=28.538336,-81.379237');
+  });
+
+  it('leaves out the bracket when the kind repeats the name', () => {
+    const restroom: MapPin = { id: 't', kind: 'amenity', label: 'Restrooms', amenityType: 'toilet', latitude: 1, longitude: 2 };
+    expect(placeShareText(placeFromPin(restroom))).toBe('Restrooms: https://maps.google.com/?q=1.000000,2.000000');
+    expect(placeShareText(placeFromPin({ ...restroom, label: 'North block' }))).toMatch(/^North block \(Restrooms\): /);
+  });
+});
+
+describe('amenity chips', () => {
+  const pin = (id: string, amenityType: MapPin['amenityType']): MapPin => ({
+    id,
+    kind: 'amenity',
+    label: id,
+    amenityType,
+    latitude: 1,
+    longitude: 2,
+  });
+  const pins = [pin('c', 'charging'), pin('f', 'food'), pin('w', 'water'), pin('m', 'medical'), pin('f:2', 'food')];
+  const ids = (drawn: MapPin[]) => drawn.map((p) => p.id);
+
+  it('lists the three Nearest types first, then only the mapped types', () => {
+    expect(amenityChipTypes(pins, { readOnly: false })).toEqual(['medical', 'water', 'toilet', 'food', 'charging']);
+    expect(amenityChipTypes(pins, { readOnly: true })).toEqual(['medical', 'water', 'food', 'charging']);
+    expect(amenityChipTypes([], { readOnly: false })).toEqual([]);
+  });
+
+  it('always draws first aid, with nothing or anything chosen', () => {
+    expect(ids(amenitiesToDraw(pins, { chosen: null, all: false }))).toEqual(['m']);
+    expect(ids(amenitiesToDraw(pins, { chosen: 'food', all: false }))).toEqual(['f', 'm', 'f:2']);
+  });
+
+  it('keeps the pin of an open card or a route, and draws every pin for an editor', () => {
+    expect(ids(amenitiesToDraw(pins, { chosen: null, keepId: 'f:2', all: false }))).toEqual(['m', 'f:2']);
+    expect(amenitiesToDraw(pins, { chosen: null, all: true })).toEqual(pins);
+  });
+
+  it('clears on a second tap only when no route or location request is active', () => {
+    expect(nextAmenityType(null, 'food', false)).toBe('food');
+    expect(nextAmenityType('food', 'water', false)).toBe('water');
+    expect(nextAmenityType('water', 'water', false)).toBeNull();
+    expect(nextAmenityType('water', 'water', true)).toBe('water');
+  });
+});
+
+describe('mapPlaceRef', () => {
+  const card = placeFromPin({ id: 'a1', kind: 'amenity', label: 'Tap', amenityType: 'water', latitude: 1, longitude: 2 });
+  it('prefers the open card over the way bar', () => {
+    expect(mapPlaceRef(card, 'amenity:other')).toEqual({ kind: 'amenity', id: 'a1' });
+  });
+  it('reads the way bar ids, and an id may hold a colon', () => {
+    expect(mapPlaceRef(null, 'amenity:a:1')).toEqual({ kind: 'amenity', id: 'a:1' });
+    expect(mapPlaceRef(null, placeTargetId({ ...card, kind: 'meeting-point', id: 'm:1' }))).toEqual({ kind: 'meeting-point', id: 'm:1' });
+    expect(mapPlaceRef(null, 'place:stage:s1')).toEqual({ kind: 'stage', id: 's1' });
+  });
+  it('is null for a peer, an SOS or no target', () => {
+    for (const id of ['peer:u1', 'sos:u1', '', null, undefined]) expect(mapPlaceRef(null, id)).toBeNull();
   });
 });
 
@@ -386,5 +446,6 @@ describe('MAP_COPY map labels', () => {
   });
   it('names the nearest-amenity control in lower case', () => {
     expect(MAP_COPY.nearestWayLabel('Water')).toBe('Show the way to the nearest water');
+    expect(MAP_COPY.nearestWayLabel('Restrooms')).toBe('Show the way to the nearest restroom');
   });
 });

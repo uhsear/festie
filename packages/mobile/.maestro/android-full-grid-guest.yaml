@@ -1,6 +1,6 @@
-# DP-34: the Lineup tab reaches the pushed Grid route through the "Full grid" action, since
-# Grid is no longer a segment of the Cards/Timeline switcher. Guest flow, no sign-in.
-# Pick a festival with timed sets: the action is hidden for a festival without them.
+# The Lineup tab reaches the pushed Grid route through the switcher's Grid segment, and Back
+# returns to the view that was selected. Guest flow, no sign-in.
+# Pick a festival with timed sets: the segment is left out for a festival without them.
 appId: us.festie.app
 tags:
   - smoke
@@ -30,16 +30,14 @@ env:
     id: "festival-card-${FESTIVAL_ID}"
 - extendedWaitUntil:
     visible:
-      id: "full-grid-action"
+      id: "segment-grid"
     timeout: 150000
-- assertNotVisible:
-    id: "segment-grid"
 - takeScreenshot: full-grid-01-lineup
 - tapOn:
-    id: "full-grid-action"
+    id: "segment-grid"
 - extendedWaitUntil:
     notVisible:
-      id: "full-grid-action"
+      id: "segment-grid"
     timeout: 30000
 - assertNotVisible:
     id: "segment-cards"
@@ -47,5 +45,5 @@ env:
 - back
 - extendedWaitUntil:
     visible:
-      id: "full-grid-action"
+      id: "segment-grid"
     timeout: 30000

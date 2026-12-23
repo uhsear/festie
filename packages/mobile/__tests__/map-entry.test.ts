@@ -7,7 +7,12 @@ describe('T49 mobile map entry', () => {
   it('map tab focuses a stage and gates "Set as meeting point" on crew layers', () => {
     const src = read('app/(tabs)/map.tsx');
     expect(src).toContain('focusStage');
-    expect(src).toContain('onSetMeetingPoint={crewLayers ?');
+    expect(src).toContain('onSetMeetingPoint={canAddPoint ?');
+  });
+  it('offers no map edit without crew layers or on a past festival', () => {
+    const src = read('app/(tabs)/map.tsx');
+    expect(src).toContain('const canAddPoint = crewLayers && !readOnly;');
+    expect(src).toContain('onMapPress={canAddPoint ? handleMapPress : undefined}');
   });
   it('meeting-point-new reads the prefill params', () => {
     expect(read('app/meeting-point-new.tsx')).toContain('stageReference');

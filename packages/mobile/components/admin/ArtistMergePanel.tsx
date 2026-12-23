@@ -211,13 +211,13 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
             <AppPressable
               onPress={() => setConfirming(true)}
               disabled={busy}
-              style={[styles.dangerBtn, busy ? styles.btnDisabled : null]}
+              style={[styles.dangerBtn, busy ? styles.dangerBtnDisabled : null]}
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel="Merge"
               accessibilityState={{ busy, disabled: busy }}
             >
-              <Text style={styles.dangerBtnText}>{busy ? 'Merging…' : 'Merge'}</Text>
+              <Text style={[styles.dangerBtnText, busy ? styles.dangerBtnTextDisabled : null]}>{busy ? 'Merging…' : 'Merge'}</Text>
             </AppPressable>
             <AppPressable
               onPress={() => {
@@ -294,5 +294,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   dangerBtnText: { ...typeStyle('caption', 600), color: t.colors.text.onAccent },
+  dangerBtnDisabled: { backgroundColor: t.colors.bg.disabled },
+  dangerBtnTextDisabled: { color: t.colors.text.disabled },
   btnDisabled: { opacity: 0.5 },
 }));

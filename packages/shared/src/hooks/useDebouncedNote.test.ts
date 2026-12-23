@@ -122,6 +122,56 @@ describe('useDebouncedNote', () => {
     expect(result.current.value).toBe('mid-typing');
   });
 
+  it('follows a newer stored note while the field is untouched, and again after its own save', async () => {
+    const { result, rerender } = renderHook((props: UseDebouncedNoteArgs) => useDebouncedNote(props), {
+      initialProps: base,
+    });
+    rerender({ ...base, initialValue: 'from another device' });
+    expect(result.current.value).toBe('from another device');
+    expect(saveNote).not.toHaveBeenCalled();
+
+    act(() => result.current.setValue('mine'));
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    rerender({ ...base, initialValue: 'mine' });
+    rerender({ ...base, initialValue: 'edited elsewhere' });
+    expect(result.current.value).toBe('edited elsewhere');
+    expect(result.current.status).toBe('saved');
+  });
+
+  it('keeps the typed text for Try again when a failed save rolls the stored note back', async () => {
+    saveNote.mockRejectedValueOnce(new Error('500'));
+    const { result, rerender } = renderHook((props: UseDebouncedNoteArgs) => useDebouncedNote(props), {
+      initialProps: base,
+    });
+    act(() => result.current.setValue('keep me'));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    rerender({ ...base, initialValue: 'keep me' });
+    await act(async () => {});
+    rerender({ ...base, initialValue: 'old' });
+    expect(result.current.status).toBe('failed');
+    expect(result.current.value).toBe('keep me');
+  });
+
+  it('keeps text typed while an earlier save was in flight when that save succeeds', async () => {
+    let resolve!: () => void;
+    saveNote.mockImplementationOnce(() => new Promise<void>((r) => (resolve = r)));
+    const { result, rerender } = renderHook((props: UseDebouncedNoteArgs) => useDebouncedNote(props), {
+      initialProps: base,
+    });
+    act(() => result.current.setValue('a'));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    act(() => result.current.setValue('ab'));
+    await act(async () => resolve());
+    rerender({ ...base, initialValue: 'a' });
+    expect(result.current.value).toBe('ab');
+  });
+
   it('re-seeds on a new note key and saves the pending text under the old key', () => {
     const { result, rerender } = renderHook((props: UseDebouncedNoteArgs) => useDebouncedNote(props), {
       initialProps: base,

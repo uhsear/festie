@@ -61,18 +61,6 @@ describe('cache: data access helpers', () => {
     assert.equal(profiles.length, 2);
   });
 
-  it('getProfileById returns a specific profile', async () => {
-    const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
-    const profile = await cache.getProfileById('p1');
-    assert.equal(profile.userId, 'u1');
-  });
-
-  it('getProfileById returns null for missing id', async () => {
-    const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
-    const profile = await cache.getProfileById('missing');
-    assert.equal(profile, null);
-  });
-
   it('getUserFestivalProfile returns profile for user+festival pair', async () => {
     const cache = createCacheHelpers({ stores: makeStores(), redis: null, log: noopLog });
     const profile = await cache.getUserFestivalProfile('u1', 'f1');

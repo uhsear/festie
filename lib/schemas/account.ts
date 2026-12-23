@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { identifier, password } from './primitives';
 import { blockedNameMsg, isAllowedName } from '../helpers/name-filter';
 import { authorizationCode, idToken, oauthNonce, providerName } from './auth';
+import { allowedReminderMinutes } from './profile';
 
 // ════════════════════════════════════════════════════════════════════════════════
 // Admin Schemas
@@ -58,10 +59,7 @@ export const notificationPrefsSchema = z
     crewMoney: z.boolean().optional(),
     crewRides: z.boolean().optional(),
     crewNudges: z.boolean().optional(),
-    mustSeeReminderMinutes: z
-      .union([z.literal(5), z.literal(10), z.literal(15), z.literal(30), z.literal(60)])
-      .nullable()
-      .optional(),
+    mustSeeReminderMinutes: allowedReminderMinutes.nullable().optional(),
     dndStart: dndTime.optional(),
     dndEnd: dndTime.optional(),
     dndTimeZone: z.string().max(64).refine(isIanaTimeZone, { message: 'Invalid IANA time zone' }).nullable().optional(),

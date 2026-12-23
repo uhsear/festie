@@ -40,6 +40,7 @@ function makeDeps(overrides: any = {}, configOverrides: any = {}) {
         getById: async (id: string) => (id === 'p1' || id === 'p2' ? { id, userId: id === 'p1' ? 'user-1' : 'user-2', festivalId: 'f1', name: 'Mine', picks: { s1: 'must' }, notes: {} } : null),
       },
       crews: { listByUserAndFestival: async () => [], getMembersForCrews: async () => new Map() },
+      moderation: { blockedIds: async () => [] },
     },
     ...overrides,
   };
@@ -92,16 +93,26 @@ describe('crew scoping when the exporter shares a crew', () => {
     listByUserAndFestival: async () => [{ id: 'c1' }],
     getMembersForCrews: async () => new Map([['c1', [{ userId: 'user-1' }, { userId: 'user-2' }]]]),
   };
+  const moderation = { blockedIds: async () => [] as string[] };
+
+  test('leaves out a crewmate the exporter blocked', async () => {
+    const blockedIds = mock.fn(async (_blockerId: string) => ['user-2']);
+    const stores = { crews, moderation: { blockedIds }, profiles: { getById: async () => profiles[0], getByFestival: async () => profiles } };
+    const res = await request(await appFor(makeDeps({ stores }))).get('/export/f1/p1').expect(200);
+    assert.ok(!res.text.includes('CrewmateName'));
+    assert.ok(res.text.includes('DJ Test'), "the exporter's own picks still render");
+    assert.deepEqual(blockedIds.mock.calls[0]!.arguments, ['user-1']);
+  });
 
   test('includes crewmates and drops strangers (festival-wide store)', async () => {
-    const stores = { crews, profiles: { getById: async () => profiles[0], getByFestival: async () => profiles } };
+    const stores = { crews, moderation, profiles: { getById: async () => profiles[0], getByFestival: async () => profiles } };
     const res = await request(await appFor(makeDeps({ stores }))).get('/export/f1/p1').expect(200);
     assert.ok(res.text.includes('CrewmateName'));
     assert.ok(!res.text.includes('StrangerName'));
   });
 
   test('falls back to getProfiles, still limited to this festival and these crewmates', async () => {
-    const stores = { crews, profiles: { getById: async () => profiles[0] } };
+    const stores = { crews, moderation, profiles: { getById: async () => profiles[0] } };
     const res = await request(await appFor(makeDeps({ stores, getProfiles: async () => profiles }))).get('/export/f1/p1').expect(200);
     assert.ok(res.text.includes('CrewmateName'));
     assert.ok(!res.text.includes('StrangerName'));

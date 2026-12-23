@@ -49,6 +49,7 @@ server.ts ─── orchestrator
 | `config.ts` | Centralized env vars with typed readers (`readInt`, `readBool`, `readList`) and defaults |
 | `schemas.ts` | Shared Zod schemas and normalization helpers. Newer domains keep their schemas in `lib/schemas/` (account, auth, bot, crew, festival, oauth-discord and more) |
 | `rate-limiting.ts` | Multi-tier rate limiting: in-memory (single process) or Redis-backed (shared across processes) |
+| `sos-state.ts` | Active SOS entries and their "seen by" lists in Redis, per crew and raiser |
 | `planner-db-pg.ts` | PostgreSQL connection pool, migration runner, store factory |
 | `redis.ts` | Redis client, rate limiter, presence store, cache invalidation bus, circuit breaker |
 | `middleware.ts` | Express middleware composition (Helmet, CORS, compression, body parsing, metrics, rate limits) |

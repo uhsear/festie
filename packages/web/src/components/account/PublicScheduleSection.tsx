@@ -10,7 +10,7 @@ import { Globe, ExternalLink } from 'lucide-react';
 import { useToast } from '../../lib/toastContext';
 import { SHARING_STATUS_KEY } from '../../hooks/useDiscordSharing';
 import { useSharingStatus } from '../../hooks/useSharingStatus';
-import Button from '../ui/Button';
+import Button, { buttonClasses } from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
@@ -117,7 +117,7 @@ export default function PublicScheduleSection() {
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center rounded-full border border-accent-aqua/70 px-3 py-1.5 min-h-11 gap-2 text-sm font-semibold text-text-secondary hover:border-accent-aqua hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+              className={buttonClasses({ variant: 'secondary', size: 'sm' })}
             >
               Open
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

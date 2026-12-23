@@ -47,7 +47,7 @@ async function dropCopies() {
 }
 
 // Copies inherit the template's rows. A serial run clears leftovers through a later file's truncate,
-// but here every copy starts from the template, so empty it the way truncateAllTables does.
+// but here every copy starts from the template, so empty the tables truncateAllTables does.
 async function emptyTemplate() {
   const client = new pg.Client({ connectionString: url });
   await client.connect();

@@ -88,7 +88,7 @@ function ActionButton({ label, onPress, danger = false, secondary = false, disab
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
     >
-      <Text style={secondary ? styles.buttonSecondaryText : danger ? styles.buttonDangerText : styles.buttonPrimaryText}>{label}</Text>
+      <Text style={[secondary ? styles.buttonSecondaryText : danger ? styles.buttonDangerText : styles.buttonPrimaryText, disabled && styles.disabledText]}>{label}</Text>
     </AppPressable>
   );
 }
@@ -804,7 +804,8 @@ const useStyles = makeStyles((t) => ({
   buttonSecondaryText: { ...typeStyle('label', 600), color: t.colors.text.primary },
   buttonDanger: { backgroundColor: t.colors.accent.coralStrong },
   buttonDangerText: { ...typeStyle('label', 600), color: t.colors.text.onAccent },
-  disabled: { opacity: 0.5 },
+  disabled: { backgroundColor: t.colors.bg.disabled },
+  disabledText: { color: t.colors.text.disabled },
   notice: {
     gap: t.spacing[1],
     padding: t.spacing[3],

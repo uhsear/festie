@@ -18,6 +18,21 @@ describe('design sweep r3: Now & Next', () => {
     expect(screen).toContain(") : after ? null : crewStatus === 'loading' ? (");
   });
 
+  it('shows the clock only when the festival zone differs from the phone, and never after the festival', () => {
+    expect(screen).toMatch(/\{timeLabel && !after \? \(\s*<View style=\{\[styles\.clockWrap/);
+    expect(screen.match(/styles\.clock\}/g)).toHaveLength(1);
+  });
+
+  it('keeps only the low power chip in the header after the festival', () => {
+    expect(screen).toMatch(
+      /\{after \? \(\s*<LowPowerIndicator \/>\s*\) : \(\s*<View style=\{styles\.metaRow\}>\s*<FreshnessChip surface="schedule" \/>\s*\{user && hasScheduleToSave \? <OfflineStatusChip \/> : null\}\s*<LowPowerIndicator \/>/,
+    );
+  });
+
+  it('keeps the Daylight switch after the festival only for a guest who turned Daylight on', () => {
+    expect(screen).toContain("{after && (user || theme !== 'daylight') ? null : <DaylightToggle />}");
+  });
+
   it('caps Dynamic Type on the lead roles', () => {
     for (const role of ['display-xl', 'display-lg', 'heading', 'title']) {
       expect(surface).toContain(`typeScaleCap('${role}')`);

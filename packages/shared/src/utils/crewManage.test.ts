@@ -12,6 +12,7 @@ import {
   memberAvatarUrl,
   absoluteAvatarUrl,
   memberCountLabel,
+  mergeFestivals,
   openPollState,
   ownedCrewsForDeletion,
 } from './crewManage';
@@ -107,6 +108,20 @@ describe('groupCrewsByFestival', () => {
 
   it('returns no groups for no crews', () => {
     expect(groupCrewsByFestival([], festivals, 'cur', NOW)).toEqual([]);
+  });
+});
+
+describe('mergeFestivals', () => {
+  it('keeps the first of each id and skips a missing current festival', () => {
+    const out = mergeFestivals([current, upcoming], [past, { ...current, name: 'Stale' }], null);
+    expect(out.map((f) => f.id)).toEqual(['cur', 'up', 'past']);
+    expect(out[0]).toBe(current);
+    expect(mergeFestivals([], [], past)).toEqual([past]);
+  });
+
+  it('gives an archived crew its own past group beside an upcoming one', () => {
+    const groups = groupCrewsByFestival([crew('a', 'past'), crew('b', 'up')], mergeFestivals([upcoming], [], past), 'past', NOW);
+    expect(groups.map((g) => [g.label, g.status])).toEqual([['Ultra 2027', 'upcoming'], ['Lost Lands 2026', 'past']]);
   });
 });
 
