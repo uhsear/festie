@@ -38,22 +38,28 @@ import SpotifyAttribution from '../features/SpotifyAttribution';
 import FestivalPicker from './FestivalPicker';
 import ScheduleViewSwitcher, { isSchedulePath } from './ScheduleViewSwitcher';
 import ScheduleResultsRow from './ScheduleResultsRow';
-
-const FESTIVAL_MODE_PATH = '/festival-mode';
-
-// Routes that carry the festival/day/stage controls. Anything else (admin, 404)
-// gets no schedule chrome; AppShell already hides it on account/crew; /festival-mode gets a title only.
-const SUB_HEADER_PATHS = ['/', '/cards', '/timeline', '/grid', '/picks', '/wrap', '/compare', '/crew-plan', '/map', '/caught', '/rate'];
+import { FESTIVAL_MODE_PATH, SUB_HEADER_MODE } from './sections';
 
 interface SubHeaderProps {
-  /** Show only day tabs (no stage chips or search). Used on /picks and /compare. */
+  /** Show only day tabs (no stage chips or search): the `day` routes in SUB_HEADER_MODE. */
   dayOnly: boolean;
-  /** Show only festival selector (no day tabs, stage chips, or search). Used on /wrap. */
+  /** Show only festival selector (no day tabs, stage chips, or search): the `festival` routes in SUB_HEADER_MODE. */
   festivalOnly: boolean;
 }
 
 const PicksIcon = CONCEPT_ICON.picks;
 const NO_GENRES: string[] = [];
+
+const filterChip = (active: boolean, extra?: string) =>
+  cn(
+    'inline-flex items-center justify-center rounded-full px-3 py-2 text-xs font-semibold',
+    'min-h-[44px] min-w-[44px] cursor-pointer border-2 transition-[border-color,background-color,color] duration-(--duration-med)',
+    'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
+    active
+      ? 'border-accent-aqua bg-[var(--color-aqua-a08)] text-accent-aqua'
+      : 'border-border text-text-secondary hover:text-text-primary',
+    extra,
+  );
 
 export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const theme = useUIStore((s) => s.theme);
@@ -186,7 +192,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
     );
   }
 
-  if (!SUB_HEADER_PATHS.includes(pathname)) return null;
+  if (!SUB_HEADER_MODE[pathname]) return null;
 
   return (
     <div>
@@ -540,14 +546,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                   selectHaptic();
                   setActiveStages([]);
                 }}
-                className={cn(
-                  'inline-flex items-center justify-center rounded-full px-3 py-2 text-xs font-semibold',
-                  'min-h-[44px] min-w-[44px] cursor-pointer border-2 transition-[border-color,background-color,color] duration-(--duration-med)',
-                  'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-                  activeStages.length === 0
-                    ? 'border-accent-aqua bg-[var(--color-aqua-a08)] text-accent-aqua'
-                    : 'border-border text-text-secondary hover:text-text-primary',
-                )}
+                className={filterChip(activeStages.length === 0)}
               >
                 All stages
               </button>
@@ -597,14 +596,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                   selectHaptic();
                   setActiveGenres([]);
                 }}
-                className={cn(
-                  'inline-flex shrink-0 items-center justify-center rounded-full px-3 py-2 text-xs font-semibold whitespace-nowrap',
-                  'min-h-[44px] min-w-[44px] cursor-pointer border-2 transition-[border-color,background-color,color] duration-(--duration-med)',
-                  'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-                  activeGenres.length === 0
-                    ? 'border-accent-aqua bg-[var(--color-aqua-a08)] text-accent-aqua'
-                    : 'border-border text-text-secondary hover:text-text-primary',
-                )}
+                className={filterChip(activeGenres.length === 0, 'shrink-0 whitespace-nowrap')}
               >
                 {DISCOVER_COPY.genres.clear}
               </button>
@@ -619,14 +611,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                       selectHaptic();
                       setActiveGenres(toggleGenreFilter(activeGenres, genre));
                     }}
-                    className={cn(
-                      'inline-flex shrink-0 items-center justify-center rounded-full px-3 py-2 text-xs font-semibold whitespace-nowrap',
-                      'min-h-[44px] min-w-[44px] cursor-pointer border-2 transition-[border-color,background-color,color] duration-(--duration-med)',
-                      'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-                      isActive
-                        ? 'border-accent-aqua bg-[var(--color-aqua-a08)] text-accent-aqua'
-                        : 'border-border text-text-secondary hover:text-text-primary',
-                    )}
+                    className={filterChip(isActive, 'shrink-0 whitespace-nowrap')}
                   >
                     {genreChipLabel(genre)}
                   </button>
@@ -658,14 +643,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                     selectHaptic();
                     setHiddenDays(toggleHiddenDay(hiddenDays, days.length, i));
                   }}
-                  className={cn(
-                    'inline-flex items-center justify-center rounded-full px-3 py-2 text-xs font-semibold',
-                    'min-h-[44px] min-w-[44px] cursor-pointer border-2 transition-[border-color,background-color,color] duration-(--duration-med)',
-                    'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-                    shown
-                      ? 'border-accent-aqua bg-[var(--color-aqua-a08)] text-accent-aqua'
-                      : 'border-border text-text-secondary hover:text-text-primary',
-                  )}
+                  className={filterChip(shown)}
                 >
                   {day.label || day.date}
                 </button>
