@@ -127,7 +127,9 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
     setTable(parsed.rows);
     setLines(parsed.lines);
     applyHeader(looksLikeHeader(parsed.rows[0] ?? []), parsed.rows);
-    if (parsed.errors.length) toast(parsed.errors.join(' '), 'error');
+    // A badly quoted file gives hundreds of errors, too many for a toast. The first one usually causes the rest.
+    const [firstError, ...moreErrors] = parsed.errors;
+    if (firstError) toast(moreErrors.length ? `${firstError} (and ${moreErrors.length} more)` : firstError, 'error');
     setStep('map');
   };
 

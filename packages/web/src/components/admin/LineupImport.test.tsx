@@ -387,6 +387,14 @@ describe('LineupImport P6', () => {
     expect(useToast().toast).toHaveBeenCalledWith('Line 3: Quoted field unterminated', 'error');
   });
 
+  it('keeps the toast short when many lines are badly quoted', async () => {
+    renderSource(['artist,day', ...Array.from({ length: 100 }, (_, i) => `"Act ${i}" x,"Friday"`)].join('\n'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next: match columns' }));
+    const message = vi.mocked(useToast().toast).mock.lastCall![0];
+    expect(message).toMatch(/^Line 2: .+ \(and \d+ more\)$/);
+    expect(message.length).toBeLessThan(120);
+  });
+
   it('turns Update on by default when the file has a set id column', async () => {
     api.preview.mockResolvedValue(plan([planRow()], { changed: 1 }));
     renderSource('set_id,artist,day,start\ns1,Alok,Friday,21:00\n');
