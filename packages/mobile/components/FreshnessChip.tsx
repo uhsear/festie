@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { useCrewStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { formatFreshnessLabel, signalGlows, signalStateFor } from '@festie/shared/utils';
+import { formatFreshnessLabel, signalGlows, signalIsNotable, signalStateFor } from '@festie/shared/utils';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 
 type Surface = 'crew' | 'schedule';
@@ -13,6 +13,12 @@ interface FreshnessChipProps {
    *  - `schedule` → festivalDataStore._festivalCachedAt (schedule surfaces)
    */
   surface: Surface;
+  /** Render nothing while the data is fresh, the phone is online and nothing is queued. */
+  hideWhenFresh?: boolean;
+  /** Render nothing unless the data is stale, the phone is offline or a change is queued. */
+  onlyWhenNotable?: boolean;
+  /** With `onlyWhenNotable`: the festival is archived, so old data is not worth a chip. */
+  frozen?: boolean;
 }
 
 /**
@@ -26,7 +32,7 @@ interface FreshnessChipProps {
  *
  * Renders nothing until the surface has been cached at least once.
  */
-export default function FreshnessChip({ surface }: FreshnessChipProps) {
+export default function FreshnessChip({ surface, hideWhenFresh = false, onlyWhenNotable = false, frozen = false }: FreshnessChipProps) {
   const t = useTokens();
   const styles = useStyles();
 
@@ -52,6 +58,9 @@ export default function FreshnessChip({ surface }: FreshnessChipProps) {
   // shape: filled with a glow (live), dimmed hollow ring (aging), dashed ring (stale), dotted ring
   // (offline). Stale and offline lose the glow.
   const signal = signalStateFor(cachedAt, offlineMode);
+  // 'live' already means online: offline mode reads as 'offline'.
+  if (hideWhenFresh && signal === 'live' && pendingSync === 0) return null;
+  if (onlyWhenNotable && !signalIsNotable(signal, pendingSync, frozen)) return null;
   const confidenceColor = t.colors.confidence[signal === 'offline' ? 'stale' : signal];
   const dotShape = signalGlows(signal)
     ? { backgroundColor: confidenceColor }

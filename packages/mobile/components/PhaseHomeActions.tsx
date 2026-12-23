@@ -19,7 +19,7 @@ const TARGETS: Record<Exclude<HomeActionKey, 'first-pick'>, ActionTarget> = {
   crew: { icon: 'people', href: '/(tabs)/crew' },
   find: { icon: CONCEPT_IONICON.find, href: '/(tabs)/map', danger: true },
   wrap: { icon: CONCEPT_IONICON.wrap, href: '/wrap' },
-  settle: { icon: 'wallet-outline', href: '/(tabs)/crew' },
+  settle: { icon: 'wallet-outline', href: '/(tabs)/crew?tab=money' },
 };
 
 const COMPACT_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
@@ -28,10 +28,8 @@ interface PhaseHomeActionsProps {
   actions: HomeAction[];
   /** When set, a close button hides the band for this festival and phase. */
   onDismiss?: () => void;
-  /** Slim variant for the schedule status line: no band margin, small chips with hit slop. */
+  /** Slim variant for the schedule status line: bare small chips with hit slop, laid out by the caller's row. */
   compact?: boolean;
-  /** With `compact`, return the chips bare so the caller's row lays them out (no wrapping wrapper). */
-  inline?: boolean;
 }
 
 /**
@@ -41,7 +39,7 @@ interface PhaseHomeActionsProps {
  * not empty. Tab destinations are not repeated here: the tab bar already
  * carries them. A `hint` renders as a plain chip, not a button.
  */
-export default function PhaseHomeActions({ actions, onDismiss, compact, inline }: PhaseHomeActionsProps) {
+export default function PhaseHomeActions({ actions, onDismiss, compact }: PhaseHomeActionsProps) {
   const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
@@ -100,13 +98,8 @@ export default function PhaseHomeActions({ actions, onDismiss, compact, inline }
     </>
   );
 
-  // The compact chips wrap inside the status line row, so none is ever cut at the screen edge.
-  if (compact && inline) return content;
-  return compact ? (
-    <View style={styles.wrapCompact}>
-      <View style={styles.rowCompact}>{content}</View>
-    </View>
-  ) : (
+  if (compact) return content;
+  return (
     <View style={styles.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {content}
@@ -122,19 +115,7 @@ const useStyles = makeStyles((t) => ({
     marginTop: t.spacing[3],
     paddingBottom: t.spacing[2],
   },
-  // Status-line slot: the chips sit beside the status chips when they fit and wrap whole
-  // to the next line when they do not. The compact chips are 32 pt tall; hitSlop restores
-  // the 44 pt target.
-  rowCompact: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.spacing[2],
-    alignItems: 'center',
-  },
-  wrapCompact: {
-    flexShrink: 1,
-    minWidth: 0,
-  },
+  // The compact chips are 32 pt tall; hitSlop restores the 44 pt target.
   chipCompact: {
     flexDirection: 'row',
     alignItems: 'center',

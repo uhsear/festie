@@ -13,6 +13,7 @@ import request from 'supertest';
 import createBotRoutes from '../routes/bot';
 import { DISCORD_CONSENT_VERSION } from '../packages/shared/src/constants/discordCopy';
 import { schemas, validateQuery } from '../lib/schemas';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 import type { TestServer } from './_boot-server';
 import { pollAuditRows } from './_audit-rows';
@@ -34,9 +35,9 @@ function stubApp(
     validateQuery,
     schemas,
     setNoStore: (res: any) => res.set('Cache-Control', 'no-store'),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', FORBIDDEN: 'FORBIDDEN', AUTH_REQUIRED: 'AUTH_REQUIRED', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     stores: {
       identities: { listDiscordLinks: async () => [{ discordId: '111111111111111111', sharePicks: true }] },
       ...stores,

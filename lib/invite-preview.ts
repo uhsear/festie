@@ -88,25 +88,24 @@ export async function loadInvitePreview(
   };
 }
 
-/**
- * "Nov 6 – Nov 8, 2026". Same rule as formatFestivalDateRange in
- * packages/shared/src/utils/format.ts, which the backend must not import. The
- * dates are calendar days, so they are formatted in UTC to stay on the same day.
- */
-export function formatInviteDateRange(startDate: string | null, endDate: string | null): string | null {
-  if (!startDate || !endDate) return null;
-  const start = new Date(`${startDate}T00:00:00Z`);
-  const end = new Date(`${endDate}T00:00:00Z`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
-  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' };
-  const withYear = { ...opts, year: 'numeric' } as const;
-  if (startDate === endDate) return start.toLocaleDateString('en-US', withYear);
-  // Only a range that crosses a year shows the year on both ends.
-  const startOpts = start.getUTCFullYear() === end.getUTCFullYear() ? opts : withYear;
-  return `${start.toLocaleDateString('en-US', startOpts)} – ${end.toLocaleDateString('en-US', withYear)}`;
-}
+export { formatFestivalDateRange as formatInviteDateRange } from '../packages/shared/src/utils/format';
 
 const MS_PER_DAY = 86_400_000;
+
+// Building an Intl formatter is slow, so each is built once. The zones come from resolveFestivalTimeZone,
+// which only returns valid ones.
+const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
+const dayKeyFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** `YYYY-MM-DD` of `now` in the zone. */
+function dayKeyIn(now: Date, timeZone: string): string {
+  let format = dayKeyFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', { timeZone });
+    dayKeyFormats.set(timeZone, format);
+  }
+  return format.format(now);
+}
 
 /**
  * "Fri in 9 days", "Fri tomorrow", "Happening now" or "Ended"; null without dates. The phase
@@ -129,9 +128,9 @@ export function inviteCountdown(
   if (phase === 'past') return 'Ended';
   if (phase === 'ongoing') return FESTIVAL_STATUS_LABEL.ongoing;
   const zone = resolveFestivalTimeZone({ timeZone });
-  const today = Date.parse(`${now.toLocaleDateString('en-CA', { timeZone: zone ?? 'UTC' })}T00:00:00Z`);
+  const today = Date.parse(`${dayKeyIn(now, zone ?? 'UTC')}T00:00:00Z`);
   const days = Math.round((start.getTime() - today) / MS_PER_DAY);
   if (days <= 0) return 'Starts today';
-  const weekday = start.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+  const weekday = weekdayFormat.format(start);
   return days === 1 ? `${weekday} tomorrow` : `${weekday} in ${days} days`;
 }

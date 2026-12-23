@@ -18,6 +18,7 @@ import createAccountRoutes from '../routes/account.js';
 import createFestivalsRoutes from '../routes/festivals.js';
 import { FestivalChangedError } from '../lib/db/stores/festivals.js';
 import { schemas as realSchemas } from '../lib/schemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 // ── Shared mock helpers ────────────────────────────────────────────────
 
@@ -98,30 +99,9 @@ function makeMockDeps(overrides: any = {}) {
     fetchRevocationSockets: mock.fn(async () => []),
     createOpaqueId: mock.fn(() => 'opaque-123'),
     serializePublicUser: mock.fn((u: any) => ({ id: u.id, username: u.username })),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, msg: any, code: any, details: any = null) =>
-      res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR', ...details } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      NOT_FOUND: 'NOT_FOUND',
-      ALREADY_EXISTS: 'ALREADY_EXISTS',
-      SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
-      MAX_LIMIT_REACHED: 'MAX_LIMIT_REACHED',
-      UNAUTHORIZED: 'UNAUTHORIZED',
-      SERVER_ERROR: 'SERVER_ERROR',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-      AUTH_REQUIRED: 'AUTH_REQUIRED',
-      MISSING_FIELD: 'MISSING_FIELD',
-      INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
-      PASSWORD_INCORRECT: 'PASSWORD_INCORRECT',
-      RATE_LIMITED: 'RATE_LIMITED',
-      TOKEN_EXPIRED: 'TOKEN_EXPIRED',
-      ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
-      REAUTH_REQUIRED: 'REAUTH_REQUIRED',
-      CONFIRM_REMOVALS: 'CONFIRM_REMOVALS',
-      FESTIVAL_CHANGED: 'FESTIVAL_CHANGED',
-      PUBLISH_BLOCKED: 'PUBLISH_BLOCKED',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: () => (_req: any, _res: any, next: any) => next(),
     io: { to: () => ({ emit: () => {} }), sockets: { sockets: new Map() } },
     DUMMY_PASSWORD_HASH: 'dummy-hash',
@@ -2426,8 +2406,6 @@ describe('routes/festivals.js — PUT /:id save guards', () => {
     const insertFn = mock.fn(async () => {});
     const deps = makeMockDeps({
       getFestivalById: mock.fn(async () => stored),
-      sendError: (res: any, status: any, message: any, code: any, details: any) =>
-        res.status(status).json({ data: null, error: { message, status, code, ...(details || {}) } }),
       stores: {
         festivals: { update: updateFn },
         auditLog: { insert: insertFn },

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useNowIndicator } from './useNowIndicator';
+import { useNow } from './useSetStatus';
 import type { TimeBounds } from './useTimelineFilters';
 
 // Festival zone is UTC with two days, so every case is independent of the host TZ.
@@ -83,7 +84,7 @@ describe('useNowIndicator', () => {
     expect(result.current.nowIndicator).toBe(100);
   });
 
-  it('updates nowIndicator every 30 seconds', () => {
+  it('updates nowIndicator every 60 seconds', () => {
     // Start at 12:00 (720 min), bounds 600..960 => (720-600)/(960-600)*100 = 33.33%
     vi.setSystemTime(at(12, 0));
     const bounds = makeBounds(600, 960);
@@ -92,16 +93,25 @@ describe('useNowIndicator', () => {
     const initial = result.current.nowIndicator;
     expect(initial).toBeCloseTo(33.33, 1);
 
-    // Advance 30 seconds + shift system time by 1 minute to see a change
+    // Advance 60 seconds + shift system time by 1 minute to see a change
     vi.setSystemTime(at(12, 1));
     act(() => {
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime(60_000);
     });
 
     const updated = result.current.nowIndicator;
-    // Fake timers also advance the clock 30 s: 721.5 min => (721.5-600)/(960-600)*100 = 33.75%
-    expect(updated).toBeCloseTo(33.75, 1);
+    // Fake timers also advance the clock 60 s: 722 min => (722-600)/(960-600)*100 = 33.89%
+    expect(updated).toBeCloseTo(33.89, 2);
     expect(updated).not.toBe(initial);
+  });
+
+  it('starts no timer of its own when the shared clock already runs', () => {
+    const clock = renderHook(() => useNow());
+    const timers = vi.getTimerCount();
+    const indicator = renderHook(() => useNowIndicator(makeBounds(600, 960), 0));
+    expect(vi.getTimerCount()).toBe(timers);
+    indicator.unmount();
+    clock.unmount();
   });
 
   it('provides a gridRef', () => {

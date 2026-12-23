@@ -124,7 +124,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
           <ul className="space-y-1 text-sm text-text-secondary">
             {festivals.map((f) => (
               <li key={`${f.festivalId}-${f.joinedAt}`}>
-                {f.festivalName ?? 'Archived festival'} · {pluralize(f.picks, 'pick', 'picks')}
+                {f.festivalName ?? 'Archived festival'} · {pluralize(f.picks, 'pick')}
                 {f.profileName ? ` · as ${f.profileName}` : ''}
               </li>
             ))}
@@ -141,7 +141,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
             {crews.map((c) => (
               <li key={c.id}>
                 {c.name} · {c.festivalName ?? 'Archived festival'} · {c.role === 'owner' ? 'Owner' : 'Member'} ·{' '}
-                {pluralize(c.memberCount, 'member', 'members')}
+                {pluralize(c.memberCount, 'member')}
               </li>
             ))}
           </ul>

@@ -79,7 +79,7 @@ export default function ConfirmDialog({
             accessibilityLabel={busy ? 'Working' : confirmLabel}
             accessibilityState={{ disabled: busy, busy }}
           >
-            <Text style={destructive ? styles.confirmDangerLabel : styles.confirmPrimaryLabel}>
+            <Text style={[destructive ? styles.confirmDangerLabel : styles.confirmPrimaryLabel, busy && styles.busyLabel]}>
               {busy ? 'Working…' : confirmLabel}
             </Text>
           </AppPressable>
@@ -94,6 +94,7 @@ const useStyles = makeStyles((t) => {
   return {
     ...base,
     card: { ...base.card, maxHeight: '85%' },
-    busy: { opacity: 0.6 },
+    busy: { backgroundColor: t.colors.bg.disabled },
+    busyLabel: { color: t.colors.text.disabled },
   };
 });

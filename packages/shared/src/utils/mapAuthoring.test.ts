@@ -80,6 +80,9 @@ describe('humanizeAmenityType', () => {
   it('upper-cases atm', () => {
     expect(humanizeAmenityType('atm')).toBe('ATM');
   });
+  it('calls a toilet Restrooms', () => {
+    expect(humanizeAmenityType('toilet')).toBe('Restrooms');
+  });
   it('falls back to Amenity for empty', () => {
     expect(humanizeAmenityType('')).toBe('Amenity');
   });
@@ -96,7 +99,8 @@ describe('buildAmenityFeature', () => {
   });
   it('trims the label and falls back to the humanized type when blank', () => {
     const f = buildAmenityFeature({ latitude: 1, longitude: 2 }, 'toilet', '   ', 'id');
-    expect(f?.properties.label).toBe('Toilet');
+    expect(f?.properties.label).toBe('Restrooms');
+    expect(f?.properties.amenityType).toBe('toilet');
     const g = buildAmenityFeature({ latitude: 1, longitude: 2 }, 'food', '  Pizza  ', 'id');
     expect(g?.properties.label).toBe('Pizza');
   });

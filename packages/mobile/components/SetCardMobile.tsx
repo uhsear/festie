@@ -372,7 +372,7 @@ function SetCardMobileImpl({
 
       <AppPressable style={styles.bodyTop} onPress={onPress} accessibilityRole="button" accessibilityLabel={a11yBody} testID={`set-card-${set.id}`}>
         <View style={styles.timeRow}>
-          <Text style={[styles.time, dimmed && styles.dimmedText]}>{timeLabel}</Text>
+          <Text style={[styles.time, dimmed && styles.dimmedText]} maxFontSizeMultiplier={typeScaleCap('title')}>{timeLabel}</Text>
           {lateNight ? (
             <Text style={styles.reminderText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {COPY.scheduleLabels.lateNight}

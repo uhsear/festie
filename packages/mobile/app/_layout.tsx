@@ -635,6 +635,9 @@ function AuthGate() {
               // if unifying chrome elevation, converge on bg.secondary/bg.elevated.
               headerStyle: { backgroundColor: colors.bg.secondary },
               headerTintColor: colors.text.primary,
+              // Colours the iOS glass behind the header buttons. Unset, it is always light, because the app
+              // sets no navigation theme.
+              headerUserInterfaceStyle: theme === 'daylight' ? 'light' : 'dark',
               // headerTitleStyle cannot set fontFamily on Android (the native
               // header ignores it), so a raw fontWeight here would trigger
               // synthetic bold and clip trailing glyphs. Use the HeaderTitle

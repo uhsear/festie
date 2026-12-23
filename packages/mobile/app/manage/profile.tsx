@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import {
   fetchManageOrganization,
+  isOrgOwner,
   profileErrors,
   profileFormFrom,
   profilePatch,
@@ -30,7 +31,7 @@ const SCREEN_OPTIONS = { title: COPY.title, headerShown: true } as const;
 function ProfileForm({ organization, onSaved }: { organization: ManageOrganizationDetail; onSaved: () => Promise<void> }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const canEdit = organization.role === 'owner' && organization.status !== 'suspended';
+  const canEdit = isOrgOwner(organization.role) && organization.status !== 'suspended';
   const nameLocked = organization.verified;
   const server = profileFormFrom(organization);
   const [name, setName] = useState(server.name);
@@ -107,33 +108,43 @@ function ProfileForm({ organization, onSaved }: { organization: ManageOrganizati
 
   return (
     <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-      <TextField label={COPY.name} value={name} onChangeText={setName} editable={!nameLocked} maxLength={80} error={shown('name')} autoCapitalize="words" />
-      {nameLocked ? <Text style={styles.meta}>{COPY.nameLockedHint}</Text> : null}
-      <TextField label={COPY.displayName} value={displayName} onChangeText={setDisplayName} maxLength={80} error={shown('displayName')} accessibilityHint={COPY.displayNameHint} />
-      <Text style={styles.meta}>{COPY.displayNameHint}</Text>
-      <TextField
-        label={COPY.contactEmail}
-        value={contactEmail}
-        onChangeText={setContactEmail}
-        maxLength={254}
-        error={shown('contactEmail')}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        accessibilityHint={COPY.contactEmailHint}
-      />
-      <Text style={styles.meta}>{COPY.contactEmailHint}</Text>
-      <TextField
-        label={COPY.website}
-        value={website}
-        onChangeText={setWebsite}
-        maxLength={2048}
-        error={shown('website')}
-        placeholder="https://"
-        keyboardType="url"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+      <View style={styles.field}>
+        <TextField label={COPY.name} value={name} onChangeText={setName} editable={!nameLocked} maxLength={80} error={shown('name')} autoCapitalize="words" style={styles.input} />
+        {nameLocked ? <Text style={styles.meta}>{COPY.nameLockedHint}</Text> : null}
+      </View>
+      <View style={styles.field}>
+        <TextField label={COPY.displayName} value={displayName} onChangeText={setDisplayName} maxLength={80} error={shown('displayName')} accessibilityHint={COPY.displayNameHint} style={styles.input} />
+        <Text style={styles.meta}>{COPY.displayNameHint}</Text>
+      </View>
+      <View style={styles.field}>
+        <TextField
+          label={COPY.contactEmail}
+          value={contactEmail}
+          onChangeText={setContactEmail}
+          maxLength={254}
+          error={shown('contactEmail')}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityHint={COPY.contactEmailHint}
+          style={styles.input}
+        />
+        <Text style={styles.meta}>{COPY.contactEmailHint}</Text>
+      </View>
+      <View style={styles.field}>
+        <TextField
+          label={COPY.website}
+          value={website}
+          onChangeText={setWebsite}
+          maxLength={2048}
+          error={shown('website')}
+          placeholder="https://"
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={styles.input}
+        />
+      </View>
       {changedElsewhere ? (
         <View accessibilityRole="alert" style={styles.card}>
           <Text style={styles.body}>{COPY.changedElsewhere}</Text>
@@ -189,7 +200,9 @@ export default function ManageProfileScreen() {
 
 const useStyles = makeStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.colors.bg.primary },
-  scroll: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: t.spacing[4], gap: t.spacing[2] },
+  scroll: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: t.spacing[4], gap: t.spacing[4] },
+  field: { gap: t.spacing[1] },
+  input: { marginBottom: 0 },
   card: { borderWidth: 1, borderColor: t.colors.border.default, borderRadius: 12, padding: t.spacing[3], gap: t.spacing[1] },
   body: { ...typeStyle('body'), color: t.colors.text.primary },
   meta: { ...typeStyle('caption'), color: t.colors.text.muted },

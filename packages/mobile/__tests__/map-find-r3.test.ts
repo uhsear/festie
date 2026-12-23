@@ -5,6 +5,7 @@ import { read } from './read-source';
 const map = read('components/OfflineMap.tsx');
 const card = read('components/MapPlaceCard.tsx');
 const live = read('components/CrewLiveLocation.tsx');
+const banner = read('components/LiveShareBanner.tsx');
 
 describe('R3 map and find-friend', () => {
   it('announces the place card when a marker tap opens it', () => {
@@ -27,10 +28,10 @@ describe('R3 map and find-friend', () => {
   });
 
   it('keeps the live-share countdown out of an alert role', () => {
-    expect(live).not.toContain('accessibilityRole="alert"');
+    for (const src of [live, banner]) expect(src).not.toContain('accessibilityRole="alert"');
   });
 
   it('uses AppPressable, not TouchableOpacity, for the map controls', () => {
-    for (const src of [map, card, live]) expect(src).not.toContain('TouchableOpacity');
+    for (const src of [map, card, live, banner]) expect(src).not.toContain('TouchableOpacity');
   });
 });

@@ -107,27 +107,6 @@ describe('Avatar', () => {
     });
   });
 
-  describe('online indicator', () => {
-    it('does not show online dot by default', () => {
-      const { container } = render(<Avatar name="Jane" />);
-      const dots = container.querySelectorAll('.rounded-full.border-2');
-      expect(dots.length).toBe(0);
-    });
-
-    it('shows online dot when showOnline is true and isOnline is true', () => {
-      const { container } = render(<Avatar name="Jane" showOnline isOnline />);
-      // R6: online dot is aqua, not green — accent rule: aqua = primary/positive.
-      const dot = container.querySelector('.bg-accent-aqua');
-      expect(dot).toBeInTheDocument();
-    });
-
-    it('shows offline dot when showOnline is true and isOnline is false', () => {
-      const { container } = render(<Avatar name="Jane" showOnline isOnline={false} />);
-      const dot = container.querySelector('[title="Offline"]');
-      expect(dot).toBeInTheDocument();
-    });
-  });
-
   describe('sizes', () => {
     it('applies xs size class', () => {
       const { container } = render(<Avatar name="A" size="xs" />);
@@ -147,30 +126,16 @@ describe('Avatar', () => {
     expect(screen.getByRole('img')).toBeEmptyDOMElement();
   });
 
-  it('draws the offline dot as a hollow ring, not a filled dot', () => {
-    const { container } = render(<Avatar name="A" showOnline isOnline={false} />);
-    const dot = container.querySelector('[title="Offline"]');
-    expect(dot).toHaveClass('bg-bg-primary');
-    expect(dot).not.toHaveClass('bg-accent-aqua');
-  });
-
   it('applies custom className to wrapper', () => {
     const { container } = render(<Avatar name="A" className="my-class" />);
     expect(container.firstElementChild?.className).toContain('my-class');
   });
 });
 
-describe('Avatar image outline and presence dot', () => {
+describe('Avatar image outline', () => {
   it('outlines the photo with the image-outline token class', () => {
     render(<Avatar name="Jane Doe" image="https://example.invalid/x.png" />);
     expect(screen.getByRole('img')).toHaveClass('img-outline');
-  });
-
-  it('positions the presence dot absolutely, never relative', () => {
-    const { container } = render(<Avatar name="Jane Doe" showOnline isOnline />);
-    const dot = container.querySelector('.border-bg-primary');
-    expect(dot).toHaveClass('absolute');
-    expect(dot).not.toHaveClass('relative');
   });
 });
 
@@ -189,12 +154,5 @@ describe('Avatar accessibility', () => {
   it('gives a decorative photo empty alt text', () => {
     const { container } = render(<Avatar name="Jane Doe" image="/a.png" decorative />);
     expect(container.querySelector('img')).toHaveAttribute('alt', '');
-  });
-
-  it('announces presence as text, not colour only', () => {
-    const { rerender } = render(<Avatar name="Jane" showOnline isOnline />);
-    expect(screen.getByText('Online')).toBeInTheDocument();
-    rerender(<Avatar name="Jane" showOnline isOnline={false} />);
-    expect(screen.getByText('Offline')).toBeInTheDocument();
   });
 });

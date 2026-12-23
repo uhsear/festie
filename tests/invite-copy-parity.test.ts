@@ -11,8 +11,8 @@ import { describe, it } from 'node:test';
 import 'tsx/cjs';
 
 import { INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
-// The backend does not depend on @festie/shared, so it keeps its own copy of the
-// locked-crew message. This test is the drift guard, imported by relative path.
+// The invite page takes the locked-crew message from shared, but the route handlers
+// still hold their own copies. This test is their drift guard.
 import { inviteStatusMessage } from '../packages/shared/src/utils/invite.js';
 
 describe('locked-crew copy parity (backend and shared)', () => {

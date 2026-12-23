@@ -4,6 +4,7 @@ import { getStorage } from '../platform/storage';
 import { api } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
 import { isValidTimeZone } from '../utils/festivalTime';
+import { REMINDER_LEAD_MINUTES, type ReminderLead } from '../utils/reminderDelivery';
 
 /**
  * Per-user notification preferences, backed by GET/PUT /notifications/prefs.
@@ -30,7 +31,7 @@ interface NotificationPreferences {
   /** "Looking for you" nudges from a crewmate. */
   crewNudges: boolean;
   /** Lead minutes for reminders on every Must-see pick; null = off. */
-  mustSeeReminderMinutes: 5 | 10 | 15 | 30 | 60 | null;
+  mustSeeReminderMinutes: ReminderLead | null;
   dndStart: string | null;
   dndEnd: string | null;
   /** IANA zone the quiet-hours window is read in; null = server clock. */
@@ -60,10 +61,8 @@ function toBool(v: unknown, dflt: boolean): boolean {
   return v === true || v === 1 || v === '1';
 }
 
-const MUST_SEE_MINUTES = [5, 10, 15, 30, 60] as const;
-
-function toMustSeeMinutes(v: unknown): NotificationPreferences['mustSeeReminderMinutes'] {
-  return (MUST_SEE_MINUTES as readonly unknown[]).includes(v) ? (v as (typeof MUST_SEE_MINUTES)[number]) : null;
+function toMustSeeMinutes(v: unknown): ReminderLead | null {
+  return (REMINDER_LEAD_MINUTES as readonly unknown[]).includes(v) ? (v as ReminderLead) : null;
 }
 
 function normalize(raw: Record<string, unknown> | null | undefined): NotificationPreferences {

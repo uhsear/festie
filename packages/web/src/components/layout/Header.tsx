@@ -55,7 +55,7 @@ export default function Header() {
 
   // Availability mirrors the captured install prompt so the button hides where
   // it would no-op (Firefox/Safari, or after a successful install).
-  const [installAvailable, setInstallAvailable] = useInstallPrompt(trackInstallShown);
+  const [installAvailable, promptInstall] = useInstallPrompt(trackInstallShown);
 
   return (
     <header
@@ -134,17 +134,8 @@ export default function Header() {
                 </svg>
               }
               onClick={async () => {
-                const evt = window.__festieInstallPrompt;
-                if (!evt) return;
-                try {
-                  await evt.prompt();
-                  const choice = await evt.userChoice;
-                  postInstallEvent(choice.outcome === 'accepted' ? 'accepted' : 'dismissed');
-                } catch {
-                  /* user dismissed or prompt already consumed */
-                }
-                window.__festieInstallPrompt = null; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
-                setInstallAvailable(false);
+                const outcome = await promptInstall();
+                if (outcome) postInstallEvent(outcome);
               }}
             >
               {' Install App'}

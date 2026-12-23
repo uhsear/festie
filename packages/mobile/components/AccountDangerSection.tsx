@@ -1,15 +1,15 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Text, Alert,AccessibilityInfo, findNodeHandle, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useAuthStore,
-  useCrewStore,
   useUIStore,
   ACCOUNT_DELETION_EXPLAINER,
   accountDeletionNotice,
 } from '@festie/shared/stores';
+import { useAccountDeletion } from '@festie/shared/hooks';
 import type { CrewMember } from '@festie/shared/types';
-import { crewCopy, ownedCrewsForDeletion, type OwnedCrewHandover } from '@festie/shared/utils';
+import { crewCopy } from '@festie/shared/utils';
 import { exportErrorMessage, mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
 import { useReauthPrompt } from './admin';
@@ -58,9 +58,6 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
   const styles = useStyles();
   const haptics = useHaptics();
   const deleteAccount = useAuthStore((s) => s.deleteAccount);
-  const user = useAuthStore((s) => s.user);
-  const crews = useCrewStore((s) => s.crews);
-  const loadCrews = useCrewStore((s) => s.loadCrews);
   const offlineMode = useUIStore((s) => s.offlineMode);
 
   const { ask, reauthDialog } = useReauthPrompt();
@@ -70,32 +67,15 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [crewsFailed, setCrewsFailed] = useState(false);
-  const [crewsLoading, setCrewsLoading] = useState(false);
+  const { crewsFailed, crewsLoading, crewsBlocked, fetchCrews, handover, soloCount, ownerFor, chooseOwner, crewHandover } =
+    useAccountDeletion(open);
   const calloutTitleRef = useRef<HostInstance | null>(null);
   const openedAnnounced = useRef(false);
-  // crewId -> chosen new owner; a crew with no entry uses its default (first joiner).
-  const [chosenOwners, setChosenOwners] = useState<Record<string, string>>({});
-
-  const { handover, soloCount } = useMemo(
-    () => (user ? ownedCrewsForDeletion(crews, user.id) : { handover: [], soloCount: 0 }),
-    [crews, user],
-  );
-  const ownerFor = (h: OwnedCrewHandover) => chosenOwners[h.crew.id] ?? h.defaultOwnerId;
   const memberLabel = (m: CrewMember) => m.name || m.username || 'Member';
 
   const reset = () => {
     setPassword('');
     setError(null);
-    setChosenOwners({});
-  };
-
-  const fetchCrews = () => {
-    setCrewsFailed(false);
-    setCrewsLoading(true);
-    loadCrews()
-      .catch(() => setCrewsFailed(true))
-      .finally(() => setCrewsLoading(false));
   };
 
   const toggle = () => {
@@ -103,8 +83,6 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
       if (!prev) {
         haptics.warning();
         openedAnnounced.current = false;
-        setCrewsFailed(false);
-        if (crews.length === 0) fetchCrews();
       } else reset();
       return !prev;
     });
@@ -119,8 +97,6 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
     if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
   };
 
-  // Without the crew list an owner would delete with no choice of who takes over.
-  const crewsBlocked = crewsFailed || crewsLoading;
   const submitBlocked = submitting || offlineMode || identitiesStatus === 'loading' || crewsBlocked;
 
   const confirmDelete = () => {
@@ -163,7 +139,6 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
     setSubmitting(true);
     setError(null);
     try {
-      const crewHandover = handover.map((h) => ({ crewId: h.crew.id, newOwnerId: ownerFor(h) }));
       // A provider-only account sends no password; the server needs a recent provider re-auth instead.
       const outcome = hasPassword
         ? await deleteAccount(password, crewHandover)
@@ -220,7 +195,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
                   label={crewCopy.newOwnerFor(h.crew.name)}
                   value={ownerFor(h)}
                   options={h.candidates.map((m) => ({ label: memberLabel(m), value: m.userId }))}
-                  onSelect={(id) => setChosenOwners((prev) => ({ ...prev, [h.crew.id]: id }))}
+                  onSelect={(id) => chooseOwner(h.crew.id, id)}
                   editable={!submitting}
                 />
               ))}

@@ -19,7 +19,7 @@ const pickDeltasMap = z
   .refine((d) => Object.keys(d).length > 0, { message: 'pickDeltas needs at least one set' })
   .optional();
 const notesMap = z.record(z.string().max(100), shortText).optional();
-const allowedReminderMinutes = z.union(
+export const allowedReminderMinutes = z.union(
   REMINDER_MINUTE_VALUES.map((m) => z.literal(m)) as [z.ZodLiteral<number>, ...z.ZodLiteral<number>[]],
 );
 const remindersMap = z.record(z.string().max(100), allowedReminderMinutes).optional();

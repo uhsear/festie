@@ -114,12 +114,12 @@ export default function ZonesSection({
             <AppPressable
               onPress={finishZone}
               disabled={draftVertices.length < 3}
-              style={[styles.zoneBtnPrimary, draftVertices.length < 3 ? styles.btnDisabled : null]}
+              style={[styles.zoneBtnPrimary, draftVertices.length < 3 ? styles.zoneBtnPrimaryDisabled : null]}
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel="Finish zone"
             >
-              <Text style={styles.zoneBtnPrimaryText}>Finish</Text>
+              <Text style={[styles.zoneBtnPrimaryText, draftVertices.length < 3 ? styles.zoneBtnPrimaryTextDisabled : null]}>Finish</Text>
             </AppPressable>
             <AppPressable
               onPress={cancelZone}

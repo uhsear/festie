@@ -51,6 +51,17 @@ describe('organizer Artists screen on mobile (R4-291)', () => {
     expect(screen).not.toContain('ArtistMergePanel');
   });
 
+  it('scrolls to each result note and speaks it, because the buttons sit far below it', () => {
+    expect(screen).toContain('const scrollRef = useNoticeScroll<ScrollViewInstance>(note);');
+    expect(screen).toMatch(/<ScrollView\s+ref=\{scrollRef\}/);
+    expect(screen).toContain('accessibilityLiveRegion="polite"');
+  });
+
+  it('spins only the button whose action runs and disables the other one', () => {
+    expect(screen).toContain("loading={busy === 'save'} disabled={busy === 'create'}");
+    expect(screen).toContain("loading={busy === 'create'} disabled={busy === 'save' || !canWrite || !newName.trim()}");
+  });
+
   it('keeps its words in the shared copy file and matches the web wording', () => {
     expect(screen).toContain("from '@festie/shared/constants/manageArtistsCopy'");
     expect(COPY.nameError).toBe('Enter the artist name.');

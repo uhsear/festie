@@ -21,6 +21,7 @@ import {
   visibleNotificationRows,
   type NotificationBoolKey,
   type NotificationTypeRow,
+  type ReminderLead,
 } from '@festie/shared/utils';
 import { Skeleton } from './Skeleton';
 import { ModalSelect } from './admin/AdminFields';
@@ -310,7 +311,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
             value={String(prefs.mustSeeReminderMinutes ?? 'off')}
             options={MUST_SEE_REMINDER_OPTIONS.map((v) => ({ label: mustSeeOptionLabel(v), value: String(v ?? 'off') }))}
             onSelect={(v) =>
-              set({ mustSeeReminderMinutes: v === 'off' ? null : (Number(v) as 5 | 10 | 15 | 30 | 60) })
+              set({ mustSeeReminderMinutes: v === 'off' ? null : (Number(v) as ReminderLead) })
             }
             hint={NOTIFICATION_TOPIC_COPY.mustSeeHint}
             editable={!offlineMode}

@@ -4,6 +4,7 @@ import {
   isValidQuietWindow,
   describeScheduleNotice,
   formatReminderLead,
+  MUST_SEE_REMINDER_OPTIONS,
   mustSeeOptionLabel,
   NOTIFICATION_TYPE_ROWS,
   QUIET_HOURS_PRESETS,
@@ -79,6 +80,7 @@ describe('notificationSettings', () => {
   });
 
   it('labels must-see options', () => {
+    expect(MUST_SEE_REMINDER_OPTIONS).toEqual([null, 5, 10, 15, 30, 60]);
     expect(mustSeeOptionLabel(null)).toBe('Off');
     expect(mustSeeOptionLabel(15)).toBe('15 min before');
     expect(mustSeeOptionLabel(60)).toBe('1 hour before');

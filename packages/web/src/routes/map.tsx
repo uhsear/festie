@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@festie/shared';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
-import { useFestivalCrew } from '@festie/shared/hooks';
+import { useFestivalCrew, useFestivalReadOnly } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { Map as MapIcon } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
@@ -46,6 +46,8 @@ function MapViewInner() {
   const { crew: mapCrew, otherFestivalName, status: crewStatus } = useFestivalCrew();
   const crewId = user && mapCrew ? mapCrew.id : '';
   const hasCrew = crewId !== '';
+  const readOnly = useFestivalReadOnly();
+  const canAddPoint = hasCrew && !readOnly;
   // Until the crew answers, the rows that depend on it hold their place so the map does not move when they arrive.
   const crewPending = !!user && crewStatus === 'loading';
 
@@ -120,9 +122,7 @@ function MapViewInner() {
     <div className="map-page flex h-full min-h-0 flex-col gap-2 px-4 pt-2 pb-4 [&:has(.empty-state)>a]:self-center">
       <div className="min-w-0">
         {pageHeading}
-        {(hasCrew ? mapCrew?.name : currentFestival.name) && (
-          <p className="truncate text-sm text-text-secondary">{hasCrew ? mapCrew?.name : currentFestival.name}</p>
-        )}
+        <p className="truncate text-sm text-text-secondary">{currentFestival.name}</p>
       </div>
       {/* So a user offline can see how stale the shown pins are, as on mobile. Guests get the offline chip too. The crew chip comes last: it arrives late and would push the offline chip aside. */}
       <div className="flex flex-wrap items-center gap-2">
@@ -146,12 +146,12 @@ function MapViewInner() {
           festival={mapFestival}
           focusPinId={focusStage ?? null}
           onFocusHandled={() => navigate({ to: '/map', search: {}, replace: true })}
-          onSetMeetingPoint={hasCrew ? setMeetingPointAt : undefined}
+          onSetMeetingPoint={canAddPoint ? setMeetingPointAt : undefined}
           fill
         />
       </Suspense>
       {/* Points are saved on the Meet tab; the full-page map hands over the place and stays read-only. */}
-      {hasCrew && (
+      {canAddPoint && (
         <Link
           to="/crew"
           search={{ tab: 'find' }}
@@ -160,7 +160,7 @@ function MapViewInner() {
           Add a meeting point
         </Link>
       )}
-      {crewPending && <div aria-hidden="true" className="min-h-11 shrink-0" />}
+      {crewPending && !readOnly && <div aria-hidden="true" className="min-h-11 shrink-0" />}
       {hasCrew && pointsFailed && points.length > 0 && (
         <p className="text-sm text-text-muted">{COPY.meetingPoint.showingSaved}</p>
       )}

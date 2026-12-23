@@ -51,7 +51,7 @@ export default function SetReportSheet({ visible, festivalId, setId, setName, on
   };
 
   return (
-    <SheetShell visible={visible} onClose={onClose} backdropLabel="Cancel" maxHeight="90%" keyboardAvoiding>
+    <SheetShell visible={visible} onClose={onClose} backdropLabel="Close" maxHeight="90%" keyboardAvoiding>
       <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {MODERATION_COPY.reportSetTitle}
       </Text>
@@ -99,7 +99,6 @@ export default function SetReportSheet({ visible, festivalId, setId, setName, on
         </AppPressable>
       </ScrollView>
       <Button label={MODERATION_COPY.submitReport} onPress={() => void send()} disabled={!reason || busy} loading={busy} />
-      <Button label="Cancel" variant="ghost" onPress={onClose} />
     </SheetShell>
   );
 }

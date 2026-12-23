@@ -3,7 +3,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import CompareSummary from './CompareSummary';
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to, className }: { children: React.ReactNode; to: string; className?: string }) => (
+    <a href={to} className={className}>{children}</a>
+  ),
 }));
 
 const columns = [
@@ -41,6 +43,7 @@ describe('CompareSummary', () => {
     expect(screen.getByText(/6:00 PM – 7:00 PM · 1 h/)).toBeInTheDocument();
     expect(screen.getByText(/8:00 PM – 9:30 PM · 1 h 30 min/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add meeting point' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add meeting point' })).toHaveClass('text-text-primary');
   });
 
   it('hides the free-together strip when there are no slots', () => {

@@ -5,6 +5,7 @@ import { read } from './read-source';
 const map = read('components/OfflineMap.tsx');
 const find = read('components/crew/CrewFindTab.tsx');
 const live = read('components/CrewLiveLocation.tsx');
+const banner = read('components/LiveShareBanner.tsx');
 const compass = read('components/MeetingPointCompass.tsx');
 const compassScreen = read('app/compass.tsx');
 const doc = read('lib/mapDocument.ts');
@@ -54,8 +55,15 @@ describe('R4 map and find-friend', () => {
   });
 
   it('wraps the live-share banner and caps its text', () => {
-    expect(live).toContain("flexWrap: 'wrap'");
-    expect(live).toContain('<Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>');
+    expect(banner).toContain("flexWrap: 'wrap'");
+    expect(banner).toContain('<Text style={styles.bannerText} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>');
+  });
+
+  it('shows the one live-share banner on the Map and Crew tabs, announced by the crew card only', () => {
+    for (const src of [live, read('app/(tabs)/map.tsx')]) expect(src).toContain('<LiveShareBanner />');
+    expect(banner).toContain('LIVE_SHARE_COPY.lockedOffSub');
+    expect(live).toContain('announceForAccessibility(bannerTitle)');
+    for (const src of [banner, read('app/(tabs)/map.tsx')]) expect(src).not.toContain('announceForAccessibility');
   });
 
   it('keeps map stage and zone labels at the 12px caption floor', () => {

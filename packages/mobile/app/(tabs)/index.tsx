@@ -943,7 +943,6 @@ export default function TimelineScreen() {
           toggle is on or they carry active state, reclaiming vertical space. */}
       <ScheduleViewSwitcher
         timesNotOut={!festivalHasTimedSets}
-        festivalHasTimedSets={festivalHasTimedSets}
         filtersActive={filtersActive}
         filtersOpen={filtersOpen}
         hPad={hPad}

@@ -5,10 +5,13 @@ import { read } from './read-source';
 describe('design r5 account cluster', () => {
   it('delete waits for the crew list (R5-182, R5-183) and offers Cancel (R5-184)', () => {
     const src = read('components/AccountDangerSection.tsx');
-    expect(src).toContain('const crewsBlocked = crewsFailed || crewsLoading;');
+    // The crew load and blocking rules live in the shared hook; useAccountDeletion.test.ts runs them.
+    const hook = read('../shared/src/hooks/useAccountDeletion.ts');
+    expect(hook).toContain('const crewsBlocked = crewsFailed || crewsLoading;');
+    expect(hook).toContain('.finally(() => setCrewsLoading(false))');
+    expect(src).toMatch(/crewsBlocked,[^;]*\} =\s+useAccountDeletion\(open\);/);
     expect(src).toMatch(/const confirmDelete = \(\) => \{\s+if \(crewsBlocked\) return;/);
     expect(src).toMatch(/const handleDelete = async \(\) => \{\s+if \(crewsBlocked\) return;/);
-    expect(src).toContain('.finally(() => setCrewsLoading(false))');
     expect(src).toContain('ACCOUNT_COPY.deleteCancel');
     expect(src).toContain('onOpened?.()');
     expect(src).toContain('setAccessibilityFocus');

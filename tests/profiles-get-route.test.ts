@@ -8,6 +8,7 @@ import express from 'express';
 import request from 'supertest';
 import createProfilesRoutes from '../routes/profiles.js';
 import { serializeProfileForViewer } from '../lib/helpers/export-utils.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 const own = {
   id: 'p-own', festivalId: 'f1', userId: 'u-own', name: 'Own', createdAt: '2026-01-01T00:00:00.000Z',
@@ -41,9 +42,9 @@ function buildApp(stores: any, extra: Record<string, unknown> = {}) {
     getProfiles: async () => [own, mate, stranger],
     getUserMap: async () => users,
     serializeProfileForViewer,
-    sendSuccess: (res: any, data: any, meta: any) => res.json({ data, meta }),
-    sendError: (res: any, status: number, message: string) => res.status(status).json({ error: message }),
-    ErrorCodes: {},
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     rateLimit: pass,
     schemas: {},
     validate: pass,
@@ -83,7 +84,7 @@ describe('GET /profiles/:festivalId response body', () => {
       res.text,
       '{"data":[{"id":"p-own","festivalId":"f1","name":"Own","avatarUrl":null,"picks":{"s1":"must","s2":"maybe"},"createdAt":"2026-01-01T00:00:00.000Z","userId":"u-own","notes":{"s1":"front left"},"reminders":{"s1":15},"interests":{}},' +
       '{"id":"p-mate","festivalId":"f1","name":"Mate","avatarUrl":null,"picks":{"s1":"maybe"},"createdAt":"2026-01-02T00:00:00.000Z","userId":"u-mate"}],' +
-      '"meta":{"pickCounts":{"s1":2,"s3":1}}}',
+      '"error":null,"meta":{"pickCounts":{"s1":2,"s3":1}}}',
     );
   });
 
@@ -106,7 +107,7 @@ describe('GET /profiles/:festivalId response body', () => {
     assert.equal(
       res.text,
       '{"data":[{"id":"p-mate","festivalId":"f1","name":"Mate","avatarUrl":null,"picks":{"s1":"maybe"},"createdAt":"2026-01-02T00:00:00.000Z","userId":"u-mate"}],' +
-      '"meta":{"pagination":{"hasMore":false,"nextCursor":null,"pageSize":5,"total":1},"pickCounts":{"s1":2}}}',
+      '"error":null,"meta":{"pagination":{"hasMore":false,"nextCursor":null,"pageSize":5,"total":1},"pickCounts":{"s1":2}}}',
     );
   });
 
@@ -130,7 +131,7 @@ describe('GET /profiles/:festivalId response body', () => {
     };
     const app = buildApp(stores, { getUserFestivalProfile: async () => null });
     const res = await request(app).get('/profiles/f1');
-    assert.equal(res.text, '{"data":[],"meta":{"pickCounts":{}}}');
+    assert.equal(res.text, '{"data":[],"error":null,"meta":{"pickCounts":{}}}');
     assert.equal(stores.profiles.listPicksByFestival.mock.callCount(), 0);
     assert.equal(stores.profiles.pickCountsByFestival.mock.callCount(), 0);
   });

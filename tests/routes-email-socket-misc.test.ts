@@ -5,6 +5,7 @@ import express from 'express';
 import request from 'supertest';
 import { ioEmitter } from './_io-emitter';
 import createFestivalsStore from '../lib/db/stores/festivals.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // Shared mock factory
@@ -54,24 +55,9 @@ function baseDeps(overrides: any = {}) {
       ANDROID_CERT_FINGERPRINTS: 'AA:BB:CC:DD',
     },
     log: makeLog(),
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: any, msg: any, code: any) =>
-      res.status(status).json({ data: null, error: { message: msg, status, code: code || 'ERROR' } }),
-    ErrorCodes: {
-      INVALID_INPUT: 'INVALID_INPUT',
-      NOT_FOUND: 'NOT_FOUND',
-      UNAUTHORIZED: 'UNAUTHORIZED',
-      SERVER_ERROR: 'SERVER_ERROR',
-      INTERNAL_ERROR: 'INTERNAL_ERROR',
-      FORBIDDEN: 'FORBIDDEN',
-      ALREADY_EXISTS: 'ALREADY_EXISTS',
-      PASSWORD_INCORRECT: 'PASSWORD_INCORRECT',
-      RATE_LIMITED: 'RATE_LIMITED',
-      VALIDATION_ERROR: 'VALIDATION_ERROR',
-      CONFLICT: 'CONFLICT',
-      SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
-      TOKEN_EXPIRED: 'TOKEN_EXPIRED',
-    },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     userAuth: (req: any, _res: any, next: any) => {
       req.user = { userId: 'user-1' };
       next();
@@ -1786,6 +1772,18 @@ describe('routes/ratings', () => {
 
     const res = await request(app).get('/crew/crew-1/festival/fest-1').expect(200);
     assert.ok(Array.isArray(res.body.data.ratings));
+  });
+
+  test('crew ratings and crew wrap pass the viewer, so the store can leave out members they blocked', async () => {
+    const deps = buildRatingDeps();
+    deps.stores.ratings.getCrewWrap = mock.fn(async () => ({ members: [] }));
+    deps.stores.expenses = { getByCrew: async () => [], getCurrency: async () => 'USD' };
+    const app = await mountRatings(deps);
+
+    await request(app).get('/crew/crew-1/festival/fest-1').expect(200);
+    await request(app).get('/crew-wrap/crew-1/fest-1').expect(200);
+    assert.equal(deps.stores.ratings.getCrewRatings.mock.calls[0].arguments[2].viewerId, 'user-1');
+    assert.equal(deps.stores.ratings.getCrewWrap.mock.calls[0].arguments[2].viewerId, 'user-1');
   });
 
   test('GET /wrap/:festivalId — returns wrap stats', async () => {

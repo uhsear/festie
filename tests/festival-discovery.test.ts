@@ -12,6 +12,7 @@ import request from 'supertest';
 import { createFestivalDiscoveryRoutes } from '../routes/festival-discovery';
 import { schemas } from '../lib/schemas';
 import { CO_PICK_MIN_USERS } from '../lib/constants';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response';
 
 function validateParams(schema: any) {
   return (req: any, res: any, next: any) => {
@@ -55,10 +56,9 @@ function build({
     },
     schemas,
     validateParams,
-    sendSuccess: (res: any, data: any) => res.json({ success: true, data }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ success: false, error: message, code }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     stores: {
       pool,
       follows: {
@@ -119,8 +119,8 @@ describe('festival follows routes', () => {
     const { app } = build({ publishedFestivals: new Set() });
     const res = await request(app).put('/api/v1/festivals/draft-1/follow').set('x-test-user', 'u1');
     assert.equal(res.status, 404);
-    assert.equal(res.body.error, 'Festival not found');
-    assert.equal(res.body.code, 'NOT_FOUND');
+    assert.equal(res.body.error.message, 'Festival not found');
+    assert.equal(res.body.error.code, 'NOT_FOUND');
   });
 
   test('DELETE does not check the festival, so a deleted festival can be unfollowed', async () => {
@@ -148,7 +148,7 @@ describe('festival follows routes', () => {
     const { app } = build({ failStore: true });
     const res = await request(app).get('/api/v1/festivals/follows').set('x-test-user', 'u1');
     assert.equal(res.status, 500);
-    assert.equal(res.body.code, 'INTERNAL_ERROR');
+    assert.equal(res.body.error.code, 'INTERNAL_ERROR');
   });
 
   test('rate limits match the contract', () => {
@@ -187,8 +187,8 @@ describe('also-picked route', () => {
     const { app, calls } = build();
     const res = await request(app).get('/api/v1/festivals/f2/sets/s1/also-picked');
     assert.equal(res.status, 404);
-    assert.equal(res.body.error, 'Set not found');
-    assert.equal(res.body.code, 'NOT_FOUND');
+    assert.equal(res.body.error.message, 'Set not found');
+    assert.equal(res.body.error.code, 'NOT_FOUND');
     assert.equal(calls.alsoPicked.length, 0);
   });
 

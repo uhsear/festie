@@ -9,7 +9,7 @@
  * throttle stay in the route, so a missed check-in is never rate-limited.
  */
 
-import { clearSosSeen, markSosActive } from './rate-limiting.js';
+import { clearSosSeen, markSosActive } from './sos-state.js';
 import { appLink } from './notifications/links.js';
 
 /** Round a coordinate to ~4 decimals (~11m) — coarse enough for privacy, precise enough to find someone. */

@@ -2,9 +2,13 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useCrewRealtime } from './useCrewRealtime';
+import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
+import { useLiveLocationStore } from '../stores/liveLocationStore';
+import { useModerationStore } from '../stores/moderationStore';
 import type { Socket } from '../services/socket';
 import type { CrewRealtimeSink } from '../realtime/crewRealtimeSink';
+import type { PeerLocation } from '../types';
 
 function makeFakeSocket(connected: boolean) {
   const handlers: Record<string, (data?: unknown) => void> = {};
@@ -165,6 +169,121 @@ describe('useCrewRealtime crew room join', () => {
       useCrewStore.setState({ activeCrew: { id: 'c2' } as never });
     });
     expect(fake.socket.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c2', profileDelta: true }, expect.any(Function));
+  });
+});
+
+describe('useCrewRealtime live-location snapshot', () => {
+  type Ack = (res?: unknown) => void;
+  const T1 = '2026-06-01T20:00:00.000Z';
+  const T2 = '2026-06-01T20:00:10.000Z';
+  const peer = (userId: string, serverAt = T1, crewId = 'c1') => ({
+    _v: 1, crewId, userId, username: userId, lat: 1, lng: 2, capturedAt: serverAt, serverAt,
+  });
+
+  function mount() {
+    const fake = makeFakeSocket(true);
+    const live = useLiveLocationStore.getState();
+    const sink = {
+      onLocationPeerUpdate: vi.fn((_crewId: string, p: PeerLocation) => live.applyPeerUpdate(p)),
+      onLocationPeerStopped: vi.fn((_crewId: string, userId: string) => live.removePeer(userId)),
+    } as unknown as CrewRealtimeSink;
+    let crewId = 'c1';
+    const { unmount } = renderHook(() => useCrewRealtime({ socket: fake.socket, getActiveCrewId: () => crewId, sink }));
+    const calls = (event: string) => vi.mocked(fake.socket.emit).mock.calls.filter((c) => c[0] === event);
+    const ack = (event: string, res?: unknown) => (calls(event).at(-1)?.[2] as Ack)(res);
+    return { fire: fake.fire, sink, unmount, calls, ack, switchCrew: (id: string) => void (crewId = id) };
+  }
+  const shown = () => Object.keys(useLiveLocationStore.getState().peers);
+
+  beforeEach(() => useLiveLocationStore.getState().reset());
+  afterEach(() => {
+    useLiveLocationStore.getState().reset();
+    useModerationStore.setState({ blockedUserIds: [] });
+    useAuthStore.setState({ user: null });
+  });
+
+  it('asks for the snapshot once the room join succeeds and shows each peer', () => {
+    const { ack, calls } = mount();
+    expect(calls('location:sync')).toHaveLength(0);
+    ack('join:crew', { ok: true, crewId: 'c1' });
+    expect(calls('location:sync')).toEqual([['location:sync', { _v: 1, crewId: 'c1' }, expect.any(Function)]]);
+    ack('location:sync', { ok: true, peers: [peer('u1'), peer('u2')] });
+    expect(shown()).toEqual(['u1', 'u2']);
+  });
+
+  it('asks again after a reconnect', () => {
+    const { fire, ack, calls } = mount();
+    fire('connect');
+    ack('join:crew', { ok: true, crewId: 'c1' });
+    expect(calls('location:sync')).toHaveLength(1);
+  });
+
+  it('never replaces a live fix that is equal or newer, and replaces an older one', () => {
+    const { fire, ack, sink } = mount();
+    ack('join:crew', { ok: true });
+    fire('location:peer-update', peer('newer', T2));
+    fire('location:peer-update', peer('equal', T1));
+    fire('location:peer-update', peer('older', T1));
+    vi.mocked(sink.onLocationPeerUpdate).mockClear();
+    ack('location:sync', { ok: true, peers: [peer('newer', T1), peer('equal', T1), peer('older', T2)] });
+    expect(vi.mocked(sink.onLocationPeerUpdate).mock.calls.map(([, p]) => p.userId)).toEqual(['older']);
+    expect(useLiveLocationStore.getState().peers.newer?.serverAt).toBe(T2);
+  });
+
+  it('skips a blocked peer, the user, and a peer of another crew', () => {
+    useModerationStore.setState({ blockedUserIds: ['bad'] });
+    const { ack } = mount();
+    useAuthStore.setState({ user: { id: 'me' } as never });
+    ack('join:crew', { ok: true });
+    ack('location:sync', { ok: true, peers: [peer('bad'), peer('me'), peer('other', T1, 'c9'), peer('ok')] });
+    expect(shown()).toEqual(['ok']);
+  });
+
+  it('skips a peer who stopped sharing while the request was pending', () => {
+    const { fire, ack } = mount();
+    // A stop before the request does not count: the server had already dropped that position.
+    fire('location:peer-stopped', { _v: 1, crewId: 'c1', userId: 'back', reason: 'stop' });
+    ack('join:crew', { ok: true });
+    fire('location:peer-stopped', { _v: 1, crewId: 'c1', userId: 'gone', reason: 'stop' });
+    ack('location:sync', { ok: true, peers: [peer('gone'), peer('back')] });
+    expect(shown()).toEqual(['back']);
+  });
+
+  it.each([[undefined], [{}], [{ ok: false, code: 'NOT_A_MEMBER' }]])('sends no request after a failed join (%j)', (res) => {
+    const { ack, calls } = mount();
+    ack('join:crew', res);
+    expect(calls('location:sync')).toHaveLength(0);
+  });
+
+  it.each([[undefined], [{}], [{ ok: true }], [{ ok: false, code: 'RATE_LIMITED', peers: [] }]])(
+    'accepts an answer without peers and does not retry (%j)',
+    (res) => {
+      const { ack, calls } = mount();
+      ack('join:crew', { ok: true });
+      ack('location:sync', res);
+      expect(shown()).toEqual([]);
+      expect(calls('location:sync')).toHaveLength(1);
+    },
+  );
+
+  it('ignores a join answer that arrives after unmount or after a crew switch', () => {
+    const first = mount();
+    first.unmount();
+    first.ack('join:crew', { ok: true });
+    expect(first.calls('location:sync')).toHaveLength(0);
+
+    const second = mount();
+    second.switchCrew('c2');
+    second.ack('join:crew', { ok: true });
+    expect(second.calls('location:sync')).toHaveLength(0);
+  });
+
+  it('ignores a snapshot that arrives after unmount', () => {
+    const { ack, unmount } = mount();
+    ack('join:crew', { ok: true });
+    unmount();
+    ack('location:sync', { ok: true, peers: [peer('u1')] });
+    expect(shown()).toEqual([]);
   });
 });
 

@@ -7,12 +7,14 @@
  * One middleware, mounted once on /api/v1 before every router. A write (anything but GET, HEAD, OPTIONS) that
  * targets an archived festival answers 409 FESTIVAL_ARCHIVED, whichever router would have served it. The festival
  * is found from the path (a festival, crew, profile or set id) or from the body (a crew create or a profile join,
- * which carry a festival id; a crew join, which carries an invite code). A platform admin passes, so an admin can
- * still edit and unarchive.
+ * which carry a festival id; a crew join, which carries an invite code). A crew reform is checked by its target
+ * festival, because it only reads the source crew. A platform admin passes, so an admin can still edit and unarchive.
  *
  * To cover a new festival-scoped write route, make sure its path or body is matched in `lookupFor`.
  * Live location over Socket.IO is ephemeral, not stored, and is not covered.
  */
+
+import { sanitizeIdentifier } from './helpers/sanitize';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -52,7 +54,9 @@ export function lookupFor(method: string, path: string, body: any): Lookup | nul
     if (!match[1]) return method === 'POST' ? make(BY_FESTIVAL, body?.festivalId) : null;
     const segment = decoded(match[1]);
     if (segment?.toLowerCase() === 'join') return make(BY_INVITE, typeof body?.inviteCode === 'string' ? body.inviteCode.toUpperCase().trim() : null);
-    return make(BY_CREW, segment);
+    // Normalized the way the route does it, so both see the same festival. Without a usable target, check the source crew.
+    const target = method === 'POST' && /^\/crews\/[^/]+\/reform\/?$/i.test(path) ? sanitizeIdentifier(body?.targetFestivalId, 100) : null;
+    return target ? make(BY_FESTIVAL, target) : make(BY_CREW, segment);
   }
   match = /^\/profiles(?:\/([^/]+))?\/?$/i.exec(path);
   if (match) return match[1] ? makeFromPath(BY_PROFILE, match[1]) : make(BY_FESTIVAL, body?.festivalId);

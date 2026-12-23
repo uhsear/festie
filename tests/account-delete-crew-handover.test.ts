@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 import createAccountRoutes from '../routes/account.js';
 import { createStores } from '../lib/db/index.js';
 import { accountDeleteSchema } from '../lib/schemas.js';
+import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
 
 // DELETE /account hands every crew the account owns to another member before it
@@ -33,10 +34,9 @@ function buildApp(stores: any) {
       next();
     },
     schemas: {},
-    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
-    sendError: (res: any, status: number, message: string, code: string) =>
-      res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INVALID_INPUT: 'INVALID_INPUT', INTERNAL_ERROR: 'INTERNAL_ERROR', LAST_ORG_OWNER: 'LAST_ORG_OWNER' },
+    sendSuccess,
+    sendError,
+    ErrorCodes,
     getUserById: async () => ({ id: 'owner-a', username: 'owner-a', passwordHash: 'h', deletedAt: null }),
     verifyPassword: async () => true,
     invalidateUserSessions: async () => {},

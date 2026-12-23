@@ -82,7 +82,7 @@ import { api } from '@festie/shared/services/api';
 import { usePicks } from '@festie/shared/hooks';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 
-// useSetStatus is overloaded; pin the single-set overload so mockReturnValue takes one result.
+// SetCard does not read festivalLive, so the mocks return plain getSetStatus results without it.
 const setStatusMock = vi.mocked(useSetStatus) as unknown as Mock<(set: FestivalSet) => SetStatusResult>;
 
 // The component reads only these three members of usePicks.
