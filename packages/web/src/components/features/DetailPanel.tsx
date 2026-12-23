@@ -438,7 +438,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               onViewAs={handleViewAs}
             />
 
-            {currentProfile && (
+            {currentProfile && (!readOnly || crew.value) && (
               <DetailNotesSection
                 crewNote={crew.value}
                 onCrewChange={crew.setValue}

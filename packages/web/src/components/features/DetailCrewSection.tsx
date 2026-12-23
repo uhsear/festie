@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { getAvatarColor, getInitials, viewAsButtonLabel, whoGoingEmptyLine } from '@festie/shared/utils';
 import { PRIORITY_LABELS, SET_SHEET_COPY } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
@@ -38,7 +39,7 @@ const priColors: Record<string, string> = {
 
 export default function DetailCrewSection({ title, others, crewNotes, total, canViewAs, onViewAs }: Props) {
   const [showAll, setShowAll] = useState(false);
-  const emptyLine = whoGoingEmptyLine({ going: others.length, notes: crewNotes.length, total });
+  const emptyLine = whoGoingEmptyLine({ going: others.length, notes: crewNotes.length, total, over: useFestivalReadOnly() });
   const shown = showAll ? others : others.slice(0, COLLAPSED_ROWS);
   return (
     <div className="mb-6">
