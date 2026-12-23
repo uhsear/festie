@@ -16,6 +16,9 @@ import {
   splitDraft,
   storedPayer,
   formerPayerLabel,
+  isDefaultSplit,
+  isSoloExpense,
+  isSplitOpen,
   toggleSplitMember,
   startUneven,
   splitEvenly,
@@ -48,6 +51,9 @@ import {
   plannedExpenses as selectPlannedExpenses,
   sumExpenseAmounts,
   visibleExpenses as selectVisibleExpenses,
+  EXPENSE_VIEW_LABELS,
+  payerSummary,
+  splitSummary,
   nonZeroBalances as selectNonZeroBalances,
   myBalance as selectMyBalance,
   myPayments as selectMyPayments,
@@ -65,6 +71,7 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
+import RowActions from './RowActions';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 
@@ -106,6 +113,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
 
   const readOnly = useFestivalReadOnly();
   const memberIds = members.map((m) => m.userId);
+  const meFirst = [
+    ...members.filter((m) => m.userId === currentUserId),
+    ...members.filter((m) => m.userId !== currentUserId),
+  ];
   const [showForm, setShowForm] = useState(false);
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
@@ -120,6 +131,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   // Editing someone else's row: only the payer, the adder or the owner may move who paid.
   const payerLocked =
     !!editing && editing.paid_by !== currentUserId && editing.created_by !== currentUserId && !isOwner;
+  // The rows the user opened. A split that cannot be saved also shows without this (see splitOpen).
+  const [payerOpened, setPayerOpened] = useState(false);
+  const [splitOpened, setSplitOpened] = useState(false);
   const daysIndex = useCrewDaysIndex();
   const dayCount = useFestivalStore((s) => s.days.length);
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -149,8 +163,22 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     setPlanned(false);
     setSplit(splitDraft(memberIds));
     setPaidBy(currentUserId);
+    setPayerOpened(false);
+    setSplitOpened(false);
     setEditing(null);
     setShowForm(false);
+  };
+
+  // A form that starts on other values than "I paid, everyone splits" shows them.
+  const openChangedRows = (payer: string | null, from: Pick<typeof split, 'splitWith' | 'uneven'>) => {
+    setPayerOpened(payer !== currentUserId);
+    setSplitOpened(!isDefaultSplit(memberIds, from));
+  };
+
+  // Opens the row too: one that shows only because of a problem would close under the finger that fixes it.
+  const changeSplit = (next: (s: typeof split) => typeof split) => {
+    setSplitOpened(true);
+    setSplit(next);
   };
 
   const startEdit = (e: CrewExpense) => {
@@ -164,6 +192,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     setPlanned(e.planned === true);
     setSplit(splitDraft(memberIds, e));
     setPaidBy(storedPayer(memberIds, e));
+    // The stored split, so one that holds a former member opens as well.
+    openChangedRows(e.paid_by, { ...splitDraft(memberIds, e), splitWith: e.split_with });
     setShowForm(true);
   };
 
@@ -174,7 +204,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const plannedExpenses = selectPlannedExpenses(expenses);
   const totalSpent = sumExpenseAmounts(actualExpenses);
   const totalPlanned = sumExpenseAmounts(plannedExpenses);
-  const visibleExpenses = selectVisibleExpenses(expenses, view);
+  // Without a planned row the three filters list the same rows, so there is nothing to choose.
+  const hasPlanned = plannedExpenses.length > 0;
+  const shownView = hasPlanned ? view : 'actual';
+  const visibleExpenses = selectVisibleExpenses(expenses, shownView);
   const payments = settlementPayments(expenses);
   const nameOf = (userId: string) => {
     const m = members.find((x) => x.userId === userId);
@@ -191,6 +224,13 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const totalCents = toCents(amount);
   const { shares, assigned, error: shareProblem } = checkSplit(split, totalCents, currency);
   const removedNames = split.removed.map((id) => nameOf(id) ?? 'Crewmate');
+  const payerOpen = payerOpened && !payerLocked;
+  const splitOpen = isSplitOpen(splitOpened, splitWith, shareProblem);
+  // Hidden rows must hold "I paid, for me", or a form that cannot be saved would not show why.
+  const solo =
+    isSoloExpense(memberIds, currentUserId, editing) && paidBy === currentUserId && isDefaultSplit(memberIds, split);
+  const payerText = payerSummary(paidBy, currentUserId, paidBy ? nameOf(paidBy) : formerPayer);
+  const splitText = splitSummary(memberIds, split);
   // Inline-validation message: amount typed but not one the server accepts.
   // (decimal-pad can still surface '-', '..', or trailing dots on some devices.)
   const amountError = expenseAmountError(amount, currency);
@@ -219,6 +259,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         setPlanned(snapshot.planned);
         setSplit(snapshot.split);
         setPaidBy(snapshot.paidBy);
+        openChangedRows(snapshot.paidBy, snapshot.split);
         setShowForm(true);
       });
   };
@@ -457,138 +498,179 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               );
             })}
           </View>
-          <Text style={styles.splitLabel}>Paid by</Text>
-          <View style={styles.chipGrid}>
-            {formerPayer ? (
+          {solo ? null : (
+            <>
               <AppPressable
-                style={[styles.chip, !paidBy && styles.chipActive]}
-                onPress={() => setPaidBy(null)}
+                style={[styles.currencyRow, styles.formRow]}
+                onPress={() => setPayerOpened(!payerOpen)}
                 disabled={payerLocked}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityState={{ selected: !paidBy, disabled: payerLocked }}
-                accessibilityLabel={`Paid by ${formerPayer}`}
+                accessibilityState={payerLocked ? { disabled: true } : { expanded: payerOpen }}
+                accessibilityLabel={payerText}
               >
-                <Text style={[styles.chipText, !paidBy && styles.chipTextActive]}>{formerPayer}</Text>
-              </AppPressable>
-            ) : null}
-            {[
-              ...members.filter((m) => m.userId === currentUserId),
-              ...members.filter((m) => m.userId !== currentUserId),
-            ].map((m) => {
-              const active = paidBy === m.userId;
-              return (
-                <AppPressable
-                  key={m.userId}
-                  style={[styles.chip, active && styles.chipActive]}
-                  onPress={() => setPaidBy(m.userId)}
-                  disabled={payerLocked}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active, disabled: payerLocked }}
-                  accessibilityLabel={`Paid by ${m.userId === currentUserId ? 'you' : (nameOf(m.userId) ?? 'crewmate')}`}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                    {m.userId === currentUserId ? 'You' : (nameOf(m.userId) ?? 'Crewmate')}
-                  </Text>
-                </AppPressable>
-              );
-            })}
-          </View>
-          {payerLocked ? (
-            <Text style={styles.splitHint}>
-              Only the payer, the person who added this, or the crew owner can change who paid.
-            </Text>
-          ) : null}
-          <Text style={styles.splitLabel}>Split between</Text>
-          <View style={styles.chipGrid}>
-            {members.map((m) => {
-              const active = splitWith.includes(m.userId);
-              return (
-                <AppPressable
-                  key={m.userId}
-                  style={[styles.chip, active && styles.chipActive]}
-                  onPress={() => setSplit((s) => toggleSplitMember(s, m.userId))}
-                  activeOpacity={0.8}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: active }}
-                  accessibilityLabel={`Split with ${nameOf(m.userId) ?? 'crewmate'}`}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{nameOf(m.userId) ?? 'Crewmate'}</Text>
-                </AppPressable>
-              );
-            })}
-          </View>
-          {splitWith.length === 0 ? (
-            <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {crewFormCopy.expense.splitEmpty}
-            </Text>
-          ) : null}
-          {!uneven && splitWith.length > 0 && amt > 0 ? (
-            <Text style={[styles.splitHint, styles.tabularNums]}>
-              {formatCents(evenShares(totalCents, splitWith)[0]?.cents ?? 0, currency)} each × {splitWith.length}
-            </Text>
-          ) : null}
-          {uneven ? (
-            <>
-              {splitWith.map((uid) => (
-                <View key={uid} style={styles.shareRow}>
-                  <Text style={styles.shareName} numberOfLines={2}>
-                    {uid === currentUserId ? 'You' : (nameOf(uid) ?? 'Crewmate')}
-                  </Text>
-                  <TextField
-                    style={[styles.fieldFlush, styles.shareInput]}
-                    placeholder="0.00"
-                    value={shareText[uid] ?? ''}
-                    onChangeText={(next) =>
-                      setSplit((s) => ({ ...s, shareText: { ...s.shareText, [uid]: sanitizeAmountInput(next) } }))
-                    }
-                    keyboardType="decimal-pad"
-                    accessibilityLabel={`Amount for ${uid === currentUserId ? 'you' : (nameOf(uid) ?? 'crewmate')}`}
+                <Text style={styles.ledgerName}>{payerText}</Text>
+                {payerLocked ? null : (
+                  <Ionicons
+                    name={payerOpen ? 'chevron-up' : 'chevron-down'}
+                    size={t.iconSize.xs}
+                    color={t.colors.text.secondary}
                   />
+                )}
+              </AppPressable>
+              {payerOpen ? (
+                <View style={styles.chipGrid}>
+                  {formerPayer ? (
+                    <AppPressable
+                      style={[styles.chip, !paidBy && styles.chipActive]}
+                      onPress={() => setPaidBy(null)}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: !paidBy }}
+                      accessibilityLabel={`Paid by ${formerPayer}`}
+                    >
+                      <Text style={[styles.chipText, !paidBy && styles.chipTextActive]}>{formerPayer}</Text>
+                    </AppPressable>
+                  ) : null}
+                  {meFirst.map((m) => {
+                    const active = paidBy === m.userId;
+                    return (
+                      <AppPressable
+                        key={m.userId}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => setPaidBy(m.userId)}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Paid by ${m.userId === currentUserId ? 'you' : (nameOf(m.userId) ?? 'crewmate')}`}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {m.userId === currentUserId ? 'You' : (nameOf(m.userId) ?? 'Crewmate')}
+                        </Text>
+                      </AppPressable>
+                    );
+                  })}
                 </View>
-              ))}
-              {amt > 0 ? (
-                <Text
-                  style={[styles.splitHint, styles.tabularNums]}
-                  accessibilityRole={assigned === totalCents ? undefined : 'alert'}
-                  accessibilityLiveRegion="polite"
-                >
-                  {assigned === totalCents
-                    ? `Adds up to ${formatCents(assigned, currency)}`
-                    : `Left to assign: ${formatCents(totalCents - assigned, currency)}`}
+              ) : null}
+              {payerLocked ? (
+                <Text style={styles.splitHint}>
+                  Only the payer, the person who added this, or the crew owner can change who paid.
                 </Text>
               ) : null}
-              {shareProblem ? (
-                <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                  {shareProblem}
-                </Text>
+              <AppPressable
+                style={[styles.currencyRow, styles.formRow]}
+                onPress={() => setSplitOpened(!splitOpen)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: splitOpen }}
+                accessibilityLabel={splitText}
+              >
+                <Text style={styles.ledgerName}>{splitText}</Text>
+                <Ionicons
+                  name={splitOpen ? 'chevron-up' : 'chevron-down'}
+                  size={t.iconSize.xs}
+                  color={t.colors.text.secondary}
+                />
+              </AppPressable>
+              {splitOpen ? (
+                <>
+                  <View style={styles.chipGrid}>
+                    {meFirst.map((m) => {
+                      const active = splitWith.includes(m.userId);
+                      return (
+                        <AppPressable
+                          key={m.userId}
+                          style={[styles.chip, active && styles.chipActive]}
+                          onPress={() => changeSplit((s) => toggleSplitMember(s, m.userId))}
+                          activeOpacity={0.8}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: active }}
+                          accessibilityLabel={`Split with ${m.userId === currentUserId ? 'you' : (nameOf(m.userId) ?? 'crewmate')}`}
+                        >
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {m.userId === currentUserId ? 'You' : (nameOf(m.userId) ?? 'Crewmate')}
+                          </Text>
+                        </AppPressable>
+                      );
+                    })}
+                  </View>
+                  {splitWith.length === 0 ? (
+                    <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                      {crewFormCopy.expense.splitEmpty}
+                    </Text>
+                  ) : null}
+                  {uneven ? (
+                    <>
+                      {splitWith.map((uid) => (
+                        <View key={uid} style={styles.shareRow}>
+                          <Text style={styles.shareName} numberOfLines={2}>
+                            {uid === currentUserId ? 'You' : (nameOf(uid) ?? 'Crewmate')}
+                          </Text>
+                          <TextField
+                            style={[styles.fieldFlush, styles.shareInput]}
+                            placeholder="0.00"
+                            value={shareText[uid] ?? ''}
+                            onChangeText={(next) =>
+                              changeSplit((s) => ({
+                                ...s,
+                                shareText: { ...s.shareText, [uid]: sanitizeAmountInput(next) },
+                              }))
+                            }
+                            keyboardType="decimal-pad"
+                            accessibilityLabel={`Amount for ${uid === currentUserId ? 'you' : (nameOf(uid) ?? 'crewmate')}`}
+                          />
+                        </View>
+                      ))}
+                      {amt > 0 ? (
+                        <Text
+                          style={[styles.splitHint, styles.tabularNums]}
+                          accessibilityRole={assigned === totalCents ? undefined : 'alert'}
+                          accessibilityLiveRegion="polite"
+                        >
+                          {assigned === totalCents
+                            ? `Adds up to ${formatCents(assigned, currency)}`
+                            : `Left to assign: ${formatCents(totalCents - assigned, currency)}`}
+                        </Text>
+                      ) : null}
+                      {shareProblem ? (
+                        <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                          {shareProblem}
+                        </Text>
+                      ) : null}
+                      {canSplitByDays(split, totalCents, daysIndex, dayCount) ? (
+                        <AppPressable
+                          style={styles.textButton}
+                          onPress={() => changeSplit((s) => splitByDays(s, totalCents, daysIndex, dayCount))}
+                          activeOpacity={0.8}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.textButtonText}>By days attending</Text>
+                        </AppPressable>
+                      ) : null}
+                      {removedNames.length > 0 ? (
+                        <Text style={styles.splitHint} accessibilityLiveRegion="polite">
+                          {memberSummary(removedNames)} not there any day, so not in this split.
+                        </Text>
+                      ) : null}
+                    </>
+                  ) : null}
+                  <AppPressable
+                    style={styles.textButton}
+                    onPress={() => changeSplit((s) => (s.uneven ? splitEvenly(s) : startUneven(s, totalCents)))}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.textButtonText}>{uneven ? 'Split evenly' : 'Split unevenly'}</Text>
+                  </AppPressable>
+                </>
               ) : null}
-              {canSplitByDays(split, totalCents, daysIndex, dayCount) ? (
-                <AppPressable
-                  style={styles.textButton}
-                  onPress={() => setSplit((s) => splitByDays(s, totalCents, daysIndex, dayCount))}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.textButtonText}>By days attending</Text>
-                </AppPressable>
-              ) : null}
-              {removedNames.length > 0 ? (
-                <Text style={styles.splitHint} accessibilityLiveRegion="polite">
-                  {memberSummary(removedNames)} not there any day, so not in this split.
+              {!uneven && splitWith.length > 0 && amt > 0 ? (
+                <Text style={[styles.splitHint, styles.tabularNums]}>
+                  {formatCents(evenShares(totalCents, splitWith)[0]?.cents ?? 0, currency)} each × {splitWith.length}
                 </Text>
               ) : null}
             </>
-          ) : null}
-          <AppPressable
-            style={styles.textButton}
-            onPress={() => setSplit((s) => (s.uneven ? splitEvenly(s) : startUneven(s, totalCents)))}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-          >
-            <Text style={styles.textButtonText}>{uneven ? 'Split evenly' : 'Split unevenly'}</Text>
-          </AppPressable>
+          )}
           {/* Planned = budget/forecast row. Excluded from balances + settle-up. */}
           <AppPressable
             style={styles.plannedToggle}
@@ -725,10 +807,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         </View>
       ) : null}
 
-      {expenses.length > 0 ? (
+      {hasPlanned ? (
         <View style={styles.filterRow}>
           {(['actual', 'planned', 'all'] as const).map((v) => {
-            const active = view === v;
+            const active = shownView === v;
             return (
               <AppPressable
                 key={v}
@@ -740,7 +822,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`${v.charAt(0).toUpperCase() + v.slice(1)}, show ${v} expenses`}
+                accessibilityLabel={`${EXPENSE_VIEW_LABELS[v]}, show ${EXPENSE_VIEW_LABELS[v].toLowerCase()} expenses`}
               >
                 <Text
                   style={[styles.filterTabText, active && styles.filterTabTextActive]}
@@ -748,7 +830,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   adjustsFontSizeToFit
                   minimumFontScale={0.85}
                 >
-                  {v.charAt(0).toUpperCase() + v.slice(1)}
+                  {EXPENSE_VIEW_LABELS[v]}
                 </Text>
               </AppPressable>
             );
@@ -938,11 +1020,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           message={`Add the first one, for example: Gas, ${formatAmount(60, currency)}, split 4 ways.`}
         />
       ) : visibleExpenses.length === 0 ? (
-        <Text style={styles.empty}>
-          {view === 'planned'
-            ? 'No planned expenses. Add a planned expense to start a budget for this trip.'
-            : 'No actual expenses. Nothing has been spent yet.'}
-        </Text>
+        <Text style={styles.empty}>Nothing spent yet.</Text>
       ) : (
         visibleExpenses.map((e, idx) => {
           const cat = expenseCategoryFor(e.category);
@@ -960,8 +1038,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           const statusLine = paymentStatusLine(e, members, currentUserId);
           // R20 swipe-to-delete fallback: react-native-gesture-handler is absent
           // from the mobile deps, so the whole row is long-pressable (= delete
-          // affordance) rather than a Gesture.Pan swipe. The trash button stays the
-          // always-visible primary affordance; rows have no tap action, so
+          // affordance) rather than a Gesture.Pan swipe. The "..." menu is the
+          // always-visible way to remove a row; rows have no tap action, so
           // onLongPress can't collide with a row tap. Pressed coral dim is the
           // feedback (no transform/spring — reduce-motion-safe by construction).
           const RowContainer = canRemove ? Pressable : View;
@@ -990,7 +1068,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.expenseMeta} numberOfLines={1}>
+                  <Text style={styles.expenseMeta} numberOfLines={2}>
                     {e.planned ? 'planned' : `${e.paid_by === currentUserId ? 'You' : nameOf(e.paid_by) || e.paid_by_name || 'Someone'} paid`} · split{' '}
                     {e.split_with.length} {e.split_with.length === 1 ? 'way' : 'ways'}
                   </Text>
@@ -1001,7 +1079,17 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 </View>
                 <View style={[styles.expenseTail, largeText && styles.expenseTailWrapped]}>
                 <Text style={[styles.expenseAmount, styles.tabularNums]}>{formatAmount(e.amount, currency)}</Text>
-                {canEdit ? (
+                {canRemove ? (
+                  <RowActions
+                    name={e.description}
+                    actions={[
+                      ...(canEdit ? [{ key: 'edit', label: 'Edit' }] : []),
+                      { key: 'remove', label: 'Remove', destructive: true },
+                    ]}
+                    onSelect={(key) => (key === 'edit' ? startEdit(e) : handleRemove(e))}
+                    disabled={isInFlight(e)}
+                  />
+                ) : canEdit ? (
                   <AppPressable
                     onPress={() => startEdit(e)}
                     disabled={isInFlight(e)}
@@ -1013,18 +1101,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     <Ionicons name="pencil-outline" size={t.iconSize.action} color={t.colors.text.secondary} />
                   </AppPressable>
                 ) : null}
-                {canRemove ? (
-                  <AppPressable
-                    onPress={() => handleRemove(e)}
-                    disabled={isInFlight(e)}
-                    style={styles.iconButton}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove expense ${e.description}`}
-                  >
-                    <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.text.danger} />
-                  </AppPressable>
-                ) : null}
                 </View>
               </RowContainer>
             </Animated.View>
@@ -1032,7 +1108,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         })
       )}
 
-      {view !== 'planned' && payments.length > 0 ? (
+      {shownView !== 'planned' && payments.length > 0 ? (
         <View style={styles.ledger}>
           <Text style={styles.ledgerLabel} accessibilityRole="header">Payments</Text>
           <Text style={styles.splitHint}>Settle-up payments. Not counted in Total spent.</Text>
@@ -1226,6 +1302,8 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     minHeight: t.minTarget,
   },
+  // Adds to the form's gap: two full-width targets in a row need more room than two fields.
+  formRow: { marginTop: t.spacing[1] },
   shareRow: {
     flexDirection: 'row',
     alignItems: 'center',
