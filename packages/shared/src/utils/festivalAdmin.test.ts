@@ -123,17 +123,19 @@ describe('festivalStatusLine', () => {
 describe('describeDeleteImpact', () => {
   it('covers singular, plural, zero and null', () => {
     expect(describeDeleteImpact({ profiles: 1, crews: 1, picks: 4 })).toBe(
-      '1 person joined this festival and 1 crew uses it. They lose access until you restore it from Archived. Their picks are kept.',
+      '1 person joined this festival and 1 crew uses it. They lose access. You can restore it from Deleted. After 90 days it is deleted permanently, with its crews, picks and ratings.',
     );
     expect(describeDeleteImpact({ profiles: 5, crews: 2, picks: 0 })).toContain('5 people joined this festival and 2 crews use it.');
     expect(describeDeleteImpact({ profiles: 3, crews: 0, picks: 0 })).toContain('3 people joined this festival and no crews use it.');
     expect(describeDeleteImpact({ profiles: 0, crews: 0, picks: 0 })).toBe(
-      'Nobody has joined this festival yet. You can restore it later from Archived.',
+      'Nobody has joined this festival yet. You can restore it from Deleted. After 90 days it is deleted permanently, with its crews, picks and ratings.',
     );
-    expect(describeDeleteImpact(null)).toBe('People who joined this festival lose access until you restore it from Archived.');
+    expect(describeDeleteImpact(null)).toBe(
+      'People who joined this festival lose access. You can restore it from Deleted. After 90 days it is deleted permanently, with its crews, picks and ratings.',
+    );
   });
 
-  it('tells an organizer that only Festie can restore, never pointing at Archived', () => {
+  it('tells an organizer that only Festie can restore, never pointing at the admin Deleted view', () => {
     const texts = [
       describeDeleteImpact(null, 'manage'),
       describeDeleteImpact({ profiles: 0, crews: 0, picks: 0 }, 'manage'),
@@ -141,7 +143,9 @@ describe('describeDeleteImpact', () => {
     ];
     for (const t of texts) {
       expect(t).toContain('Festie can restore it if you ask. Contact support.');
+      expect(t).toContain('After 90 days it is deleted permanently');
       expect(t).not.toContain('Archived');
+      expect(t).not.toContain('from Deleted');
     }
   });
 });

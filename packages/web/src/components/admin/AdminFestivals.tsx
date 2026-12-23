@@ -328,7 +328,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       setArchivedState('loaded');
     } catch (err: unknown) {
       setArchivedState('error');
-      toastError(err, "Couldn't load archived festivals. Try again.");
+      toastError(err, "Couldn't load deleted festivals. Try again.");
     }
   };
 
@@ -508,7 +508,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       await refreshAdmin();
     } catch (err: unknown) {
       setConfirmArchive(false);
-      toastError(err, "Couldn't archive festivals. Try again.");
+      toastError(err, "Couldn't delete festivals. Try again.");
     } finally {
       setArchiveBusy(false);
     }
@@ -939,7 +939,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             onClick={() => showView('archived')}
             className={toggleClass(listView === 'archived')}
           >
-            Archived
+            Deleted
           </button>
         </div>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row">
@@ -963,19 +963,19 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
 
         {listView === 'archived' &&
           (archivedState === 'loading' ? (
-            <LoadingState label="Loading archived festivals…" />
+            <LoadingState label="Loading deleted festivals…" />
           ) : archivedState === 'error' ? (
             <EmptyState
               illustration="loadError"
-              title="Couldn't load archived festivals"
+              title="Couldn't load deleted festivals"
               description="Check your connection, then try again."
               cta={{ label: RETRY_LABEL, onClick: () => void loadArchived() }}
             />
           ) : filteredArchived.length === 0 ? (
             <EmptyState
               icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
-              title={archived.length === 0 ? 'No archived festivals.' : 'No archived festivals match your search.'}
-              description="Deleted festivals appear here so you can restore them."
+              title={archived.length === 0 ? 'No deleted festivals.' : 'No deleted festivals match your search.'}
+              description="Deleted festivals stay here for 90 days so you can restore them."
             />
           ) : (
             <div className="space-y-3">
@@ -1018,7 +1018,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         {listView === 'live' && (
           <SelectionBar
             count={selected.size}
-            actionLabel="Archive"
+            actionLabel="Delete"
             onAction={() => setConfirmArchive(true)}
             onClear={() => {
               setSelected(new Set());
@@ -1055,7 +1055,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         onOpenChange={(o) => !o && setConfirmArchive(false)}
         title={bulkConfirmCopy('archive', selected.size).title}
         description={bulkConfirmCopy('archive', selected.size).message}
-        confirmLabel="Archive"
+        confirmLabel={bulkConfirmCopy('archive', selected.size).confirmLabel}
         destructive
         busy={archiveBusy}
         onConfirm={doArchive}
