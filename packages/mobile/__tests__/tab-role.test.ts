@@ -15,6 +15,7 @@ const SITES = [
   'app/wrap.tsx',
   'app/plan-share.tsx',
   'app/admin/audit.tsx',
+  'app/manage/index.tsx',
 ];
 
 afterEach(() => {
@@ -38,8 +39,7 @@ describe('tab controls', () => {
     const offenders = [...tsxUnder('app'), ...tsxUnder('components')].filter((file) =>
       /accessibilityRole=\{?\s*['"]tab['"]/.test(read(file)),
     );
-    // The organization switcher keeps its literal: organizer-home-r8.test.ts pins it.
-    expect(offenders).toEqual(['app/manage/index.tsx']);
+    expect(offenders).toEqual([]);
   });
 
   it.each(SITES)('%s uses TAB_ROLE and still says which one is selected', (file) => {
