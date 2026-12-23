@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { typeRoles } from '@festie/shared/tokens';
 import { fitCompareColumns } from '../lib/compareColumns';
 import { read } from './read-source';
 
@@ -17,6 +18,13 @@ describe('crew compare source guards', () => {
     const src = read('app/crew-compare.tsx');
     expect(src).toContain('compareRowHeight(useWindowDimensions().fontScale)');
     expect(src).not.toMatch(/height: ROW_H,/);
+  });
+  it.each([1, 1.4])('a row fits three name lines plus the time, picked and stage lines at font scale %f', (scale) => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toContain('return Math.ceil(ROW_H * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));');
+    const rowH = Number(src.match(/const ROW_H = (\d+);/)?.[1]);
+    const line = (role: 'label' | 'caption') => Math.round(typeRoles[role].size * typeRoles[role].lineHeight) * scale;
+    expect(Math.ceil(rowH * scale)).toBeGreaterThanOrEqual(3 * line('label') + 3 * line('caption') + 3 * 2);
   });
   it('every pull-to-refresh spinner has a themed background', () => {
     const files = ['crew-compare', 'admin/analytics', 'admin/audit', 'admin/crews', 'admin/index',

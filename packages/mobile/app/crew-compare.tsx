@@ -40,13 +40,12 @@ const ROW_HEADER_W = 128;
 const CELL_W = 76;
 // Equal heights keep the pinned set column and the scrolling pick cells aligned
 // row for row (they render in two separate views). The row grows with the
-// system font scale (capped at MAX_FONT_SCALE) so two lines of artist name plus
+// system font scale (capped at MAX_FONT_SCALE) so three lines of artist name plus
 // the time, picked-count and stage lines never spill into the next row.
 const HEADER_H = 64;
-const ROW_H = 112;
-const ROW_H_PER_SCALE = 100;
+const ROW_H = 120;
 function compareRowHeight(fontScale: number): number {
-  return Math.max(ROW_H, Math.ceil(ROW_H_PER_SCALE * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE)));
+  return Math.ceil(ROW_H * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 }
 
 function memberPickSummary(columns: { profileId: string; name: string; isMe: boolean }[], picks: Record<string, Priority | undefined>): string {
@@ -425,7 +424,7 @@ export default function CrewCompareScreen() {
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
                     <View style={styles.rowHeaderText}>
-                      <Text style={styles.setArtist} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      <Text style={styles.setArtist} numberOfLines={3}maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
                       </Text>
                       <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
