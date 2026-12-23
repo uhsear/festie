@@ -18,9 +18,8 @@ import LoadingState from '../ui/LoadingState';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
-import { pluralize } from '@festie/shared/utils/format';
+import { localShortDate, pluralize } from '@festie/shared/utils/format';
 import { adminKeys } from './adminQueries';
-import { smallButton } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -38,11 +37,6 @@ type Action =
 
 const HELD_LINES_SHOWN = 5;
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
-
-const day = (iso: string) => {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-};
 
 /** The festivals that wait for a decision, and the attendee alerts that an organizer's save held (plan-v3 6.2, 7). */
 export default function AdminReviewQueue({ section, queue }: Props) {
@@ -142,18 +136,18 @@ export default function AdminReviewQueue({ section, queue }: Props) {
                   <p className="min-w-0 break-words text-base font-semibold text-text-primary">{r.name}</p>
                   <p className="text-xs text-text-muted">
                     {r.organizationName ?? 'No organization'}
-                    {r.verified ? ' (verified)' : ''}. Sent {day(r.requestedAt)}.
+                    {r.verified ? ' (verified)' : ''}. Sent {localShortDate(r.requestedAt)}.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={smallButton} aria-label={`Preview ${r.name}`} onClick={() => setAdminSearch({ tab: 'festivals', preview: r.festivalId })}>
+                    <Button size="sm" variant="secondary" aria-label={`Preview ${r.name}`} onClick={() => setAdminSearch({ tab: 'festivals', preview: r.festivalId })}>
                       Preview
-                    </button>
-                    <button type="button" className={smallButton} aria-label={`Approve ${r.name}`} disabled={busy} onClick={() => setAction({ kind: 'approve', request: r })}>
+                    </Button>
+                    <Button size="sm" aria-label={`Approve ${r.name}`} disabled={busy} onClick={() => setAction({ kind: 'approve', request: r })}>
                       Approve
-                    </button>
-                    <button type="button" className={smallButton} aria-label={`Decline ${r.name}`} disabled={busy} onClick={() => setAction({ kind: 'decline', request: r })}>
+                    </Button>
+                    <Button size="sm" variant="secondary" aria-label={`Decline ${r.name}`} disabled={busy} onClick={() => setAction({ kind: 'decline', request: r })}>
                       Decline
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -176,12 +170,12 @@ export default function AdminReviewQueue({ section, queue }: Props) {
                       {edit.name}: {auditActionLabel(edit.action)}
                     </p>
                     <p className="text-xs text-text-muted">
-                      {edit.organizationName ?? 'No organization'}. {day(edit.createdAt)}.
+                      {edit.organizationName ?? 'No organization'}. {localShortDate(edit.createdAt)}.
                     </p>
                   </div>
-                  <button type="button" className={smallButton} aria-label={`Open ${edit.name}`} onClick={() => setAdminSearch({ tab: 'festivals', festival: edit.festivalId })}>
+                  <Button size="sm" variant="secondary" aria-label={`Open ${edit.name}`} onClick={() => setAdminSearch({ tab: 'festivals', festival: edit.festivalId })}>
                     Open
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -214,12 +208,12 @@ export default function AdminReviewQueue({ section, queue }: Props) {
                     </ul>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={smallButton} aria-label={`Send the alerts for ${h.name}`} disabled={busy} onClick={() => setAction({ kind: 'release', held: h })}>
+                    <Button size="sm" aria-label={`Send the alerts for ${h.name}`} disabled={busy} onClick={() => setAction({ kind: 'release', held: h })}>
                       Send alert
-                    </button>
-                    <button type="button" className={smallButton} aria-label={`Discard the alerts for ${h.name}`} disabled={busy} onClick={() => setAction({ kind: 'discard', held: h })}>
+                    </Button>
+                    <Button size="sm" variant="secondary" aria-label={`Discard the alerts for ${h.name}`} disabled={busy} onClick={() => setAction({ kind: 'discard', held: h })}>
                       Discard
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}

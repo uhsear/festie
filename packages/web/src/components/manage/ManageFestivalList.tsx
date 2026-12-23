@@ -10,6 +10,7 @@ import {
   type ManageFestival,
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
+import { localShortDate } from '@festie/shared/utils/format';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import { INPUT_CLASS } from '../admin/adminStyles';
@@ -36,11 +37,6 @@ const CHIP_CLASS = {
 // Live first, then waiting for review, changes requested and drafts; the newest edit leads within a group.
 const STATE_ORDER = { live: 0, review: 1, changes: 2, draft: 3 } as const;
 const SEARCH_FROM = 8;
-
-const editedOn = (iso: string) => {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-};
 
 /** The status sentence that adds to the chip: none for a live festival (the link says it), only the date for a review. */
 const statusLine = (state: keyof typeof STATE_ORDER, text: string) =>
@@ -105,9 +101,9 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
           <span className={cn('px-2 py-0.5 rounded-full text-xs font-semibold', CHIP_CLASS[status.state])}>{status.chip}</span>
         </div>
         <p className="text-sm text-text-muted">{organizerFestivalDates(festival)}</p>
-        {(festival.location || editedOn(festival.updatedAt)) && (
+        {(festival.location || localShortDate(festival.updatedAt)) && (
           <p className="text-sm text-text-muted">
-            {[festival.location, editedOn(festival.updatedAt) && `Edited ${editedOn(festival.updatedAt)}`].filter(Boolean).join(' · ')}
+            {[festival.location, localShortDate(festival.updatedAt) && `Edited ${localShortDate(festival.updatedAt)}`].filter(Boolean).join(' · ')}
           </p>
         )}
         {statusLine(status.state, status.text) && <p className="text-sm text-text-secondary">{statusLine(status.state, status.text)}</p>}
