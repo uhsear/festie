@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useCrewStore } from '../stores/crewStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useFestivalUIStore } from '../stores/festivalUIStore';
+import { useModerationStore } from '../stores/moderationStore';
 import type { Priority, Profile } from '../types/domain';
 import { viewAsTarget } from '../utils/scheduleFilters';
 
@@ -11,6 +12,16 @@ export interface UseViewAsReturn {
   canView: (profileId: string) => boolean;
   start: (profileId: string) => void;
   clear: () => void;
+}
+
+/** Active crew members I have not blocked: a block hides their picks at once. */
+function useViewableUserIds(): Set<string> {
+  const crewMembers = useCrewStore((s) => s.crewMembers);
+  const blockedUserIds = useModerationStore((s) => s.blockedUserIds);
+  return useMemo(() => {
+    const blocked = new Set(blockedUserIds);
+    return new Set(crewMembers.map((m) => m.userId).filter((id) => !blocked.has(id)));
+  }, [crewMembers, blockedUserIds]);
 }
 
 /**
@@ -23,9 +34,7 @@ export function useViewAs(): UseViewAsReturn {
   const setViewAs = useFestivalUIStore((s) => s.setViewAs);
   const allProfiles = useFestivalDataStore((s) => s.allProfiles);
   const myProfileId = useFestivalDataStore((s) => s.currentProfile?.id);
-  const crewMembers = useCrewStore((s) => s.crewMembers);
-
-  const crewUserIds = useMemo(() => new Set(crewMembers.map((m) => m.userId)), [crewMembers]);
+  const crewUserIds = useViewableUserIds();
 
   const target = useMemo(
     () => (viewAsProfileId === myProfileId ? null : viewAsTarget(allProfiles, viewAsProfileId, crewUserIds)),
@@ -59,13 +68,10 @@ export function useViewAsTarget(): UseViewAsReturn['target'] {
   const viewAsProfileId = useFestivalUIStore((s) => s.viewAsProfileId);
   const allProfiles = useFestivalDataStore((s) => (viewAsProfileId ? s.allProfiles : NO_PROFILES));
   const myProfileId = useFestivalDataStore((s) => s.currentProfile?.id);
-  const crewMembers = useCrewStore((s) => s.crewMembers);
+  const crewUserIds = useViewableUserIds();
 
   return useMemo(
-    () =>
-      viewAsProfileId === myProfileId
-        ? null
-        : viewAsTarget(allProfiles, viewAsProfileId, new Set(crewMembers.map((m) => m.userId))),
-    [allProfiles, viewAsProfileId, myProfileId, crewMembers],
+    () => (viewAsProfileId === myProfileId ? null : viewAsTarget(allProfiles, viewAsProfileId, crewUserIds)),
+    [allProfiles, viewAsProfileId, myProfileId, crewUserIds],
   );
 }
