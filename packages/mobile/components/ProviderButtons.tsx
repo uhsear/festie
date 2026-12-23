@@ -63,6 +63,11 @@ const useStyles = makeStyles((t) => ({
   unavailable: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
   retry: { alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
   retryText: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
+  linkRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: t.spacing[3], minHeight: 56, paddingVertical: t.spacing[1] },
+  linkBody: { flex: 1, gap: t.spacing[1] },
+  linkName: { ...typeStyle('body'), color: t.colors.text.primary },
+  linkHint: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  linkApple: { marginBottom: t.spacing[2] },
 }));
 
 interface Props {
@@ -71,11 +76,13 @@ interface Props {
   onCredential?: (provider: ProviderName, body: ProviderCredentialBody) => Promise<void>;
   /** Limit the buttons to these providers (reauth lists only the linked ones). */
   only?: ProviderName[];
+  /** link: the provider's name, which turns the one button into a settings row. */
+  name?: string;
 }
 
 type AppleModule = NonNullable<Awaited<ReturnType<typeof loadAppleAuthentication>>>;
 
-export default function ProviderButtons({ mode, onCredential, only }: Props) {
+export default function ProviderButtons({ mode, onCredential, only, name }: Props) {
   const styles = useStyles();
   const t = useTokens();
   const daylight = useUIStore((s) => s.theme) === 'daylight';
@@ -137,9 +144,18 @@ export default function ProviderButtons({ mode, onCredential, only }: Props) {
       </View>
     );
   }
+  const nameText = (
+    <View style={styles.linkBody}>
+      <Text style={styles.linkName}>{name}</Text>
+      <Text style={styles.linkHint}>{PROVIDER_COPY.notLinked}</Text>
+    </View>
+  );
+  const nameRow = name ? <View style={styles.linkRow}>{nameText}</View> : null;
+  if (!loaded) return nameRow;
   if (loadFailed) {
     return (
       <View>
+        {nameRow}
         <Text style={styles.unavailable} accessibilityRole="alert" accessibilityLiveRegion="polite">
           {PROVIDER_COPY.loadFailed}
         </Text>
@@ -209,11 +225,13 @@ export default function ProviderButtons({ mode, onCredential, only }: Props) {
   };
 
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.divider}>{PROVIDER_COPY.divider}</Text>
+    <View style={name ? undefined : styles.wrap}>
+      {mode === 'signin' ? <Text style={styles.divider}>{PROVIDER_COPY.divider}</Text> : null}
+      {/* Apple's button keeps its full width, so the name goes above it. */}
+      {providers.includes('apple') ? nameRow : null}
       {providers.map((p) =>
         p === 'apple' && apple ? (
-          <View key={p} style={busy ? styles.appleBusy : undefined} pointerEvents={busy ? 'none' : 'auto'}>
+          <View key={p} style={[busy && styles.appleBusy, name ? styles.linkApple : null]} pointerEvents={busy ? 'none' : 'auto'}>
           <apple.AppleAuthenticationButton
             buttonType={apple.AppleAuthenticationButtonType.CONTINUE}
             // Apple's guidance: a white button on the dark stage theme, a black one on daylight.
@@ -243,6 +261,19 @@ export default function ProviderButtons({ mode, onCredential, only }: Props) {
             onPress={() => void runDiscord()}
             accessibilityLabel={DISCORD_MOBILE_COPY.continue}
           />
+        ) : name ? (
+          <View key={p} style={styles.linkRow}>
+            {nameText}
+            <Button
+              label={PROVIDER_COPY.link}
+              variant="secondary"
+              size="sm"
+              loading={busyProvider === 'google'}
+              disabled={busy}
+              onPress={() => void run('google')}
+              accessibilityLabel={googleLabel}
+            />
+          </View>
         ) : (
           <Button
             key={p}
