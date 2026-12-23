@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { test, expect, DEFAULT_PASSWORD, FIXTURE_NOW, signIn } from './fixtures.js';
+import { test, expect, FIXTURE_NOW, joinFestivalViaApi, registerViaApi, signIn } from './fixtures.js';
 
 const viewports = [
   { name: 'iphone-se', width: 320, height: 568 },
@@ -41,25 +41,9 @@ async function gotoSchedule(
 }
 
 async function createJoinedUser(page: Page, app: { baseUrl: string }) {
-  const headers = { 'content-type': 'application/json', 'x-festie-request': '1' };
   const username = `responsive_${Date.now()}`;
-  const register = await page.context().request.post(`${app.baseUrl}/api/v1/auth/register`, {
-    headers,
-    data: {
-      username,
-      password: DEFAULT_PASSWORD,
-      confirmPassword: DEFAULT_PASSWORD,
-      dateOfBirth: '1995-01-01',
-      tosAccepted: true, email: `${username}@example.com`,
-    },
-  });
-  expect(register.ok(), `registration failed (${register.status()})`).toBe(true);
-
-  const join = await page.context().request.post(`${app.baseUrl}/api/v1/profiles`, {
-    headers,
-    data: { festivalId: 'fest-1' },
-  });
-  expect(join.ok(), `festival join failed (${join.status()})`).toBe(true);
+  await registerViaApi(page.context(), app, username);
+  await joinFestivalViaApi(page.context(), app, 'fest-1');
 
   // The registration cookie would make /login redirect a signed-in user away, so
   // signIn clears it and signs in through the form. This exercises the same
