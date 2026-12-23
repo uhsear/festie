@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { CrewPoll } from '../types';
+import type { CreateCrewPollRequest, CrewPoll, PollSetRef } from '../types';
 
 const pollsPath = (crewId: string) => `/crews/${encodeURIComponent(crewId)}/polls`;
 
@@ -12,10 +12,13 @@ export async function fetchCrewPolls(crewId: string): Promise<CrewPoll[]> {
   }));
 }
 
-export const createCrewPoll = (
-  crewId: string,
-  payload: { question: string; options: string[]; closesAt?: string; multiAnswer: boolean },
-) => api.post(pollsPath(crewId), payload);
+export interface CreateCrewPollPayload extends CreateCrewPollRequest {
+  multiAnswer: boolean;
+  /** Schedule polls only: the lineup set behind each option, index-aligned with `options`. */
+  setRefs?: PollSetRef[];
+}
+
+export const createCrewPoll = (crewId: string, payload: CreateCrewPollPayload) => api.post(pollsPath(crewId), payload);
 
 export const voteCrewPoll = (crewId: string, pollId: string, optionIndexes: number[]) =>
   api.post(`${pollsPath(crewId)}/${encodeURIComponent(pollId)}/vote`, { optionIndexes });
