@@ -5,6 +5,7 @@ import { COPY } from '@festie/shared/constants';
 import { identityLabel } from '@festie/shared/utils';
 import Avatar from '../ui/Avatar';
 import { createLazyMount } from '../../lib/lazyMount';
+import { unregisterPushOnSignOut } from '../../hooks/usePushNotifications';
 import UserMenuPanel from './UserMenuPanel';
 import UserMenuProfileCard from './UserMenuProfileCard';
 import UserMenuAccountSection from './UserMenuAccountSection';
@@ -37,6 +38,7 @@ export default function UserMenu({ user }: UserMenuProps) {
 
   const handleLogout = async () => {
     try {
+      await unregisterPushOnSignOut();
       await logout();
     } catch (e) {
       console.error('Logout failed:', e);

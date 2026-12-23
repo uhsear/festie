@@ -25,6 +25,7 @@ import DangerZone from '../components/account/DangerZone';
 import LowPowerToggle from '../components/features/LowPowerToggle';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
+import { unregisterPushOnSignOut } from '../hooks/usePushNotifications';
 
 /** The id a URL hash names. A malformed escape such as #%E0%A4%A keeps the raw hash; no element matches it. */
 function decodeHash(hash: string): string {
@@ -96,6 +97,7 @@ function AccountPageInner() {
   const handleSignOut = async () => {
     setConfirmSignOut(false);
     try {
+      await unregisterPushOnSignOut();
       await logout();
     } catch (e) {
       console.error('Logout failed:', e);
