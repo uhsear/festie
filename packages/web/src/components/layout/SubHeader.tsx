@@ -4,6 +4,7 @@ import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestival } from '@festie/shared/hooks';
 import {
+  festivalPhase,
   festivalStatus,
   hasAnyPickOrMark,
   toggleGenreFilter,
@@ -25,7 +26,7 @@ import { getStageBadgeStyle } from '../ui/StageBadge';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useNow } from '../../hooks/useSetStatus';
 import { Filter, X } from 'lucide-react';
-import { DISCOVER_COPY, FESTIVAL_STATUS_LABEL, genreChipLabel } from '@festie/shared/constants';
+import { COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, genreChipLabel } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { cn } from '../../lib/utils';
 import CountBadge from '../ui/CountBadge';
@@ -136,12 +137,13 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const showDayTabs = !festivalOnly && currentFestival && days.length > 0;
   const showStageFilter = !dayOnly && !festivalOnly && currentFestival && stages.length > 0;
   const showSearch = !dayOnly && !festivalOnly;
+  // With no picks the filter would blank the lineup, so there is no chip.
+  const canFilterMine = hasAnyPickOrMark(currentProfile?.picks, currentProfile?.interests);
   // Only the Lineup views filter by picks: /picks lists only picks, and /compare, /wrap and /crew-plan ignore the filter.
-  const showMyPicks = !festivalOnly && !!currentFestival && !!currentProfile && onSchedulePath;
+  const showMyPicks = !festivalOnly && !!currentFestival && canFilterMine && onSchedulePath;
   // Profile still loading for a signed-in user: hold the My picks chip's place so it does not pop in.
   const showMyPicksSkeleton =
     !festivalOnly && !!currentFestival && !!user && !currentProfile && isLoading && onSchedulePath;
-  const canFilterMine = hasAnyPickOrMark(currentProfile?.picks, currentProfile?.interests);
   // Until the festival list answers and one is picked. A finished load with no festival, or a failed one, is not pending.
   const festivalPending = !currentFestival && !loadError && (!festivalsLoaded || festivals.length > 0);
   // CLS: while the festival is pending, reserve the day-tab and
@@ -160,9 +162,9 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   // Group by only changes the Cards view, so only that view lists it.
   const showGroupBy = pathname === '/' || pathname === '/cards';
   // From md up the stage chips stay in view; only genres and Days I'm going fold behind Filters, so the schedule keeps the screen.
-  const showDaysGoing = onSchedulePath && days.length > 1;
+  const showDaysGoing = onSchedulePath && days.length > 1 && festivalPhase(currentFestival, days, new Date(nowMs)) !== 'post';
   const hasWideFold = showGenreFilter || showDaysGoing;
-  const filterCount = Number(activeStages.length > 0) + Number(activeGenres.length > 0) + Number(onlyMine) + Number(searchQuery !== '');
+  const filterCount = Number(activeStages.length > 0) + Number(activeGenres.length > 0) + Number(onlyMine && canFilterMine) +Number(searchQuery !== '');
   const currentStatus = currentFestival ? festivalStatus(currentFestival, days) : null;
 
   // Now & Next carries no controls: the festival name is its page title, so the lead object owns the surface.
@@ -492,26 +494,22 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           <button
             type="button"
             onClick={() => {
-              if (!canFilterMine) return;
               selectHaptic();
               setOnlyMine(!onlyMine);
             }}
-            aria-pressed={canFilterMine && onlyMine}
-            aria-disabled={!canFilterMine || undefined}
-            aria-label={canFilterMine ? 'Show only my picks' : undefined}
+            aria-pressed={onlyMine}
+            aria-label="Show only my picks"
             className={cn(
               'inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold min-h-[44px] md:order-2',
-              'border-2 transition-[border-color,background-color,color] duration-(--duration-med)',
+              'cursor-pointer border-2 transition-[border-color,background-color,color] duration-(--duration-med)',
               'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-              !canFilterMine
-                ? 'cursor-not-allowed border-border text-text-muted opacity-60'
-                : onlyMine
-                  ? 'cursor-pointer border-accent-aqua bg-[var(--color-aqua-a08)] text-accent-aqua'
-                  : 'cursor-pointer border-border text-text-secondary hover:text-text-primary',
+              onlyMine
+                ? 'border-accent-aqua bg-[var(--color-aqua-a08)] text-accent-aqua'
+                : 'border-border text-text-secondary hover:text-text-primary',
             )}
           >
             <PicksIcon className="w-4 h-4" aria-hidden="true" />
-            {canFilterMine ? 'My picks' : 'Pick a set first'}
+            My picks
           </button>
         )}
 
@@ -625,10 +623,10 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         {showDaysGoing && (
           <div
             role="group"
-            aria-label="Days I'm going"
+            aria-label={COPY.schedule.daysGoing}
             className={cn('flex items-center gap-[var(--space-3)] flex-wrap w-full md:order-6', !filtersOpen && 'md:hidden')}
           >
-            <span className="type-caption text-text-muted">Days I'm going</span>
+            <span className="type-caption text-text-muted">{COPY.schedule.daysGoing}</span>
             {days.map((day, i) => {
               const shown = !hiddenDays.includes(i);
               const onlyVisible = shown && visibleDays.length === 1;

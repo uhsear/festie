@@ -74,20 +74,6 @@ export const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[1],
     borderRadius: t.radii.default,
   },
-  // Push action to the Grid route: label plus chevron so it reads as navigation, not a view.
-  fullGridButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 0,
-    minHeight: 44,
-    marginBottom: t.spacing[1],
-    paddingLeft: t.spacing[2],
-    gap: t.spacing[1],
-  },
-  fullGridText: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
-  },
   toggleButtonActive: {
     backgroundColor: t.colors.aquaAlpha[12],
   },
@@ -123,25 +109,24 @@ export const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     padding: 0,
   },
-  // One slim status line: freshness and save chips, then the phase shortcuts, then the
-  // Timeline refresh button. The shortcuts scroll sideways inside their own slot.
-  freshnessRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: t.spacing[2],
-    rowGap: t.spacing[1],
-    paddingTop: t.spacing[2],
+  // One slim status line that scrolls sideways. The 6 pt padding keeps the chips' hit slop inside
+  // the row and the matching negative margin gives the height back, so an empty line takes none.
+  // zIndex keeps the lower hit slop above the day chips that overlap it.
+  statusLine: {
+    marginVertical: -6,
+    zIndex: 1,
   },
-  // Timeline status line: one row that scrolls sideways. flexGrow 0 keeps the row at the
-  // chips' own height inside the page ScrollView.
+  statusHidden: {
+    display: 'none',
+  },
+  // flexGrow 0 keeps the row at the chips' own height inside the page ScrollView.
   statusScroll: {
     flexGrow: 0,
   },
   statusScrollContent: {
     alignItems: 'center',
     gap: t.spacing[2],
-    paddingTop: t.spacing[2],
+    paddingVertical: 6,
   },
   // 32 pt like the chips beside it; the caller's hitSlop restores the 44 pt target.
   compactRefreshButton: {
@@ -226,12 +211,6 @@ export const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.aquaAlpha[12],
     borderColor: t.colors.aquaAlpha[70],
   },
-  // Inert "Pick a set first" chip: recessed background + lighter border, with a
-  // muted label, so it reads as unavailable without relying on opacity.
-  filterChipMuted: {
-    backgroundColor: t.colors.bg.primary,
-    borderColor: t.colors.border.light,
-  },
   filterChipText: {
     ...typeStyle('label'),
     color: t.colors.text.secondary,
@@ -239,9 +218,6 @@ export const useStyles = makeStyles((t) => ({
   // Companion text style for the outlined-tinted chip variant (My picks).
   filterChipTextTinted: {
     color: t.colors.accent.aqua,
-  },
-  filterChipTextMuted: {
-    color: t.colors.text.muted,
   },
   daysGoingLabel: {
     ...typeStyle('caption'),

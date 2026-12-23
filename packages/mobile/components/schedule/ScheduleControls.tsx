@@ -143,36 +143,39 @@ export default function ScheduleControls({
   const showGroupBy = viewMode === 'cards' && filteredSets.length > 0;
   const showPhaseActions = !ready.visible && homeActions.length > 0 && !!phase && dismissedPhase !== phase;
   const timeline = viewMode === 'timeline';
+  // A one-day ticket holder hides days before and during the festival; afterwards it has no use.
+  const showDaysGoing = days.length > 1 && phase !== 'post';
+  // With no picks the filter would blank the lineup, so there is no chip.
+  const showMyPicks = !!currentProfile && canFilterMine;
   const statusItems = (
     <>
-      <ScheduleStatusLine showSave={!!currentProfile} />
-      {/* Cards and fallback views support pull-to-refresh. Timeline owns both
-          scroll axes, so it needs this compact manual action. It sits here, not
-          in the header, so the festival title keeps its room. */}
-      {timeline ? (
-        <AppPressable
-          style={styles.compactRefreshButton}
-          onPress={handleRefresh}
-          disabled={isLoading}
-          hitSlop={COMPACT_HIT_SLOP}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel={COPY.grid.refreshSchedule}
-          accessibilityState={{ busy: isLoading }}
-        >
-          {isLoading ? (
-            <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-          ) : (
-            <Ionicons name="refresh" size={t.iconSize.action} color={t.colors.accent.aqua} />
-          )}
-        </AppPressable>
-      ) : null}
-      {/* In Cards the phase shortcuts and the offline chip wrap with the status chips, so a chip
-          that does not fit beside them drops to the next line whole instead of being clipped. */}
+      <ScheduleStatusLine showSave={!!currentProfile}>
+        {/* Cards and fallback views support pull-to-refresh. Timeline owns both
+            scroll axes, so it needs this compact manual action. It sits here, not
+            in the header, so the festival title keeps its room. */}
+        {timeline ? (
+          <AppPressable
+            style={styles.compactRefreshButton}
+            onPress={handleRefresh}
+            disabled={isLoading}
+            hitSlop={COMPACT_HIT_SLOP}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={COPY.grid.refreshSchedule}
+            accessibilityState={{ busy: isLoading }}
+          >
+            {isLoading ? (
+              <ActivityIndicator size="small" color={t.colors.accent.aqua} />
+            ) : (
+              <Ionicons name="refresh" size={t.iconSize.action} color={t.colors.accent.aqua} />
+            )}
+          </AppPressable>
+        ) : null}
+      </ScheduleStatusLine>
       {showPhaseActions && phase ? (
-        <PhaseHomeActions compact inline={timeline} actions={homeActions} onDismiss={() => dismissPhaseBand(phase)} />
+        <PhaseHomeActions compact actions={homeActions} onDismiss={() => dismissPhaseBand(phase)} />
       ) : null}
-      {user ? <OfflineStatusChip remind /> : null}
+      {user && phase !== 'post' ? <OfflineStatusChip remind /> : null}
     </>
   );
   return (
@@ -182,8 +185,10 @@ export default function ScheduleControls({
       (first pick, crew), so the two are never shown together. It is
       first-run guidance, so it is not gated on the filters.
       Otherwise the next-step shortcuts from shared getHomeActions ride in the
-      status line below (see PhaseHomeActions). */}
-  {ready.visible ? (
+      status line below (see PhaseHomeActions).
+      While search is open only the field, the day chips and the results show, so the keyboard
+      leaves a result in view. Each hidden block keeps its own slot, so the field is not remounted. */}
+  {ready.visible && !searchOpen ? (
     <View style={{ paddingHorizontal: hPad }}>
       <FestivalReadyCard ready={ready} />
     </View>
@@ -194,7 +199,7 @@ export default function ScheduleControls({
       when there's no current/upcoming pick. */}
   {/* Cards only: the Timeline carries its own up-next line and now line, and the header's
       Now pill opens the full surface, so the strip would only push the timeline down. */}
-  {viewMode === 'cards' ? (
+  {viewMode === 'cards' && !searchOpen ? (
     <View style={{ paddingHorizontal: hPad }}>
       <NowNextStrip onPress={() => router.push('/festival-mode')} />
     </View>
@@ -202,11 +207,11 @@ export default function ScheduleControls({
 
   {/* F19 — offline-honest freshness for the flagship schedule surface,
       matching the crew tab's chip. Driven by festivalDataStore's
-      _festivalCachedAt; renders nothing until the schedule is cached once.
-      Timeline keeps the status chip, refresh, phase shortcuts and offline chip on one
-      scrolling line (the right edge fades) so the day tabs and the timeline start in the
-      upper half of the screen. Cards wrap them, because its page scrolls as one list. */}
-  {viewMode === 'timeline' ? (
+      _festivalCachedAt; it shows only once the data is no longer fresh.
+      Both views keep the status chips, phase shortcuts and offline chip on one scrolling
+      line (the edges fade) so the day tabs and the lineup start high on the screen.
+      Search hides the line without unmounting it: the offline chip owns a reminder. */}
+  <View style={searchOpen ? styles.statusHidden : styles.statusLine}>
     <FadeScrollRow
       style={styles.statusScroll}
       contentContainerStyle={[styles.statusScrollContent, { paddingHorizontal: hPad }]}
@@ -214,9 +219,7 @@ export default function ScheduleControls({
     >
       {statusItems}
     </FadeScrollRow>
-  ) : (
-    <View style={[styles.freshnessRow, { paddingHorizontal: hPad }]}>{statusItems}</View>
-  )}
+  </View>
 
   {/* DC1 — search and the stage / my-picks + phase-action setup chrome are
       folded behind the search/filter toggles in the control row above; only
@@ -254,36 +257,31 @@ export default function ScheduleControls({
 
   {/* Day selector */}
   <ScheduleDayChips hPad={hPad} />
-  {days.length > 1 && zoneLabel ? (
+  {!searchOpen && days.length > 1 && zoneLabel ? (
     <Text style={[styles.zoneLabel, { paddingHorizontal: hPad }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
       {zoneLabel}
     </Text>
   ) : null}
 
-  {/* Stage + my-picks filters, then the days the person attends — folded
+  {/* Stage + my-picks filters, Group by, then the days the person attends — folded
       behind the filter toggle (DC1). */}
-  {filtersOpen && (currentProfile || stages.length > 1 || days.length > 1 || genreChips.length > 0 || showGroupBy) ? (
+  {filtersOpen && (showMyPicks || stages.length > 1 || showDaysGoing || genreChips.length > 0 || showGroupBy) ? (
     <View style={styles.filterRow}>
-      {currentProfile || stages.length > 1 || genreChips.length > 0 ? (
+      {showMyPicks || stages.length > 1 || genreChips.length > 0 ? (
         // Fade plus chevron on each side with hidden chips, on iOS and Android alike.
         <FadeScrollRow contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}>
-          {currentProfile ? (
+          {showMyPicks ? (
             // R3 single-accent-fill-per-screen: the SegmentedControl already
             // holds the solid-aqua primary fill. The My picks chip uses the
             // outlined/tinted secondary variant (aqua border + aqua text on
             // transparent bg) so two solid aqua fills never appear together.
-            // With no picks it is muted and inert so it can never blank the lineup.
             <AppPressable
-              style={[
-                styles.filterChip,
-                !canFilterMine && styles.filterChipMuted,
-                mineActive && styles.filterChipActiveTinted,
-              ]}
-              onPress={canFilterMine ? () => setOnlyMine(!onlyMine) : undefined}
-              activeOpacity={canFilterMine ? 0.7 : 1}
+              style={[styles.filterChip, mineActive && styles.filterChipActiveTinted]}
+              onPress={() => setOnlyMine(!onlyMine)}
+              activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityState={canFilterMine ? { selected: onlyMine } : { disabled: true, selected: false }}
-              accessibilityLabel={canFilterMine ? COPY.picks.filterA11y : undefined}
+              accessibilityState={{ selected: onlyMine }}
+              accessibilityLabel={COPY.picks.filterA11y}
             >
               <Ionicons
                 name={CONCEPT_IONICON.picks}
@@ -291,14 +289,10 @@ export default function ScheduleControls({
                 color={mineActive ? t.colors.accent.aqua : t.colors.text.muted}
               />
               <Text
-                style={[
-                  styles.filterChipText,
-                  !canFilterMine && styles.filterChipTextMuted,
-                  mineActive && styles.filterChipTextTinted,
-                ]}
+                style={[styles.filterChipText, mineActive && styles.filterChipTextTinted]}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
               >
-                {canFilterMine ? COPY.schedule.myPicks : COPY.schedule.pickFirst}
+                {COPY.schedule.myPicks}
               </Text>
             </AppPressable>
           ) : null}
@@ -368,7 +362,23 @@ export default function ScheduleControls({
           ) : null}
         </FadeScrollRow>
       ) : null}
-      {days.length > 1 ? (
+      {showGroupBy ? (
+        <View style={[styles.groupByRow, { paddingHorizontal: hPad }]}>
+          <Text style={styles.groupByLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {COPY.schedule.groupBy}
+          </Text>
+          <View style={styles.switcherFlex}>
+            <SegmentedControl
+              options={GROUP_BY_OPTIONS}
+              value={groupBy}
+              onChange={setScheduleGroupBy}
+              accessibilityLabel={COPY.schedule.groupBySets}
+              showHeading={false}
+            />
+          </View>
+        </View>
+      ) : null}
+      {showDaysGoing ? (
         <>
           <Text style={[styles.daysGoingLabel, { paddingHorizontal: hPad }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {COPY.schedule.daysGoing}
@@ -403,22 +413,6 @@ export default function ScheduleControls({
             })}
           </FadeScrollRow>
         </>
-      ) : null}
-      {showGroupBy ? (
-        <View style={[styles.groupByRow, { paddingHorizontal: hPad }]}>
-          <Text style={styles.groupByLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {COPY.schedule.groupBy}
-          </Text>
-          <View style={styles.switcherFlex}>
-            <SegmentedControl
-              options={GROUP_BY_OPTIONS}
-              value={groupBy}
-              onChange={setScheduleGroupBy}
-              accessibilityLabel={COPY.schedule.groupBySets}
-              showHeading={false}
-            />
-          </View>
-        </View>
       ) : null}
     </View>
   ) : null}
