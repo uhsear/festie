@@ -301,6 +301,31 @@ describe('PUT /crews/:crewId/expenses/:expenseId', () => {
     assert.equal(res.body.error.message, 'splitWith includes users who are not crew members');
   });
 
+  test('a former member already in the stored split may stay, a new outsider may not', async () => {
+    const deps = buildDeps({ expense: { ...FOOD, split_with: ['user-a', 'user-b', 'user-gone'] } });
+    const app = await mount(deps);
+    const splitWith = ['user-a', 'user-b', 'user-gone'];
+    const shares = splitWith.map((userId) => ({ userId, cents: 1500 }));
+
+    await request(app)
+      .put('/crews/crew-1/expenses/exp-1')
+      .send({ ...edit, splitWith, shares })
+      .expect(200);
+
+    const [, data] = calls(deps.stores.expenses.update)[0];
+    assert.deepEqual(data.splitWith, splitWith);
+    assert.deepEqual(data.splitAmounts, { 'user-a': 1500, 'user-b': 1500, 'user-gone': 1500 });
+
+    await request(app)
+      .put('/crews/crew-1/expenses/exp-1')
+      .send({ ...edit, splitWith: [...splitWith, 'stranger'] })
+      .expect(400);
+    await request(app)
+      .post('/crews/crew-1/expenses')
+      .send({ ...edit, splitWith })
+      .expect(400);
+  });
+
   test('a member who neither paid nor added it cannot change who paid', async () => {
     const deps = buildDeps({ expense: FOOD });
     const app = await mount(deps);

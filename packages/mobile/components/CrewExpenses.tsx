@@ -16,6 +16,7 @@ import {
   splitDraft,
   storedPayer,
   formerPayerLabel,
+  formerSplitMembers,
   isDefaultSplit,
   isSoloExpense,
   isSplitOpen,
@@ -200,8 +201,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     setPlanned(e.planned === true);
     setSplit(splitDraft(memberIds, e));
     setPaidBy(storedPayer(memberIds, e));
-    // The stored split, so one that holds a former member opens as well.
-    openChangedRows(e.paid_by, { ...splitDraft(memberIds, e), splitWith: e.split_with });
+    openChangedRows(e.paid_by, splitDraft(memberIds, e));
     setShowForm(true);
   };
 
@@ -221,6 +221,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     const m = members.find((x) => x.userId === userId);
     return m ? m.name || m.username || undefined : undefined;
   };
+  const formerSplit = editing ? formerSplitMembers(memberIds, editing) : [];
+  const splitNameOf = (userId: string) => nameOf(userId) ?? formerSplit.find((m) => m.userId === userId)?.name;
   const nonZeroBalances = selectNonZeroBalances(balances);
   // My net position from the netted plan, one actionable line per crew member:
   //   myPayments — "You owe {toName} ${amt}" (settle-able by me)
@@ -231,7 +233,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const amt = Number(amount);
   const totalCents = toCents(amount);
   const { shares, assigned, error: shareProblem } = checkSplit(split, totalCents, currency);
-  const removedNames = split.removed.map((id) => nameOf(id) ?? 'Crewmate');
+  const removedNames = split.removed.map((id) => splitNameOf(id) ?? 'Crewmate');
   const payerOpen = payerOpened && !payerLocked;
   const splitOpen = isSplitOpen(splitOpened, splitWith, shareProblem);
   // Hidden rows must hold "I paid, for me", or a form that cannot be saved would not show why.
@@ -603,7 +605,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               {splitOpen ? (
                 <>
                   <View style={styles.chipGrid}>
-                    {meFirst.map((m) => {
+                    {[...meFirst, ...formerSplit].map((m) => {
                       const active = splitWith.includes(m.userId);
                       return (
                         <AppPressable
@@ -613,10 +615,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                           activeOpacity={0.8}
                           accessibilityRole="checkbox"
                           accessibilityState={{ checked: active }}
-                          accessibilityLabel={`Split with ${m.userId === currentUserId ? 'you' : (nameOf(m.userId) ?? 'crewmate')}`}
+                          accessibilityLabel={`Split with ${m.userId === currentUserId ? 'you' : (splitNameOf(m.userId) ?? 'crewmate')}`}
                         >
                           <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                            {m.userId === currentUserId ? 'You' : (nameOf(m.userId) ?? 'Crewmate')}
+                            {m.userId === currentUserId ? 'You' : (splitNameOf(m.userId) ?? 'Crewmate')}
                           </Text>
                         </AppPressable>
                       );
@@ -632,7 +634,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                       {splitWith.map((uid) => (
                         <View key={uid} style={styles.shareRow}>
                           <Text style={styles.shareName} numberOfLines={2}>
-                            {uid === currentUserId ? 'You' : (nameOf(uid) ?? 'Crewmate')}
+                            {uid === currentUserId ? 'You' : (splitNameOf(uid) ?? 'Crewmate')}
                           </Text>
                           <TextField
                             style={[styles.fieldFlush, styles.shareInput]}
@@ -645,7 +647,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                               }))
                             }
                             keyboardType="decimal-pad"
-                            accessibilityLabel={`Amount for ${uid === currentUserId ? 'you' : (nameOf(uid) ?? 'crewmate')}`}
+                            accessibilityLabel={`Amount for ${uid === currentUserId ? 'you' : (splitNameOf(uid) ?? 'crewmate')}`}
                           />
                         </View>
                       ))}

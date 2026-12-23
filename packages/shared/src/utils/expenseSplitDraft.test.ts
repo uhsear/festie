@@ -4,6 +4,7 @@ import {
   canSplitByDays,
   checkSplit,
   formerPayerLabel,
+  formerSplitMembers,
   isDefaultSplit,
   isSoloExpense,
   isSplitOpen,
@@ -30,13 +31,18 @@ describe('splitDraft', () => {
     expect(splitDraft(ids)).toEqual({ splitWith: ids, uneven: false, shareText: {}, removed: [] });
   });
 
-  it('loads a row: drops former members and prefills the stored shares', () => {
-    expect(splitDraft(ids, { split_with: ['a', 'gone', 'b'], split_amounts: { a: 4000, b: 2005 } })).toEqual({
-      splitWith: ['a', 'b'],
+  it('loads a row: keeps former members and prefills the stored shares', () => {
+    const draft = splitDraft(ids, {
+      split_with: ['a', 'gone', 'b'],
+      split_amounts: { a: 4000, gone: 1000, b: 2005 },
+    });
+    expect(draft).toEqual({
+      splitWith: ['a', 'gone', 'b'],
       uneven: true,
-      shareText: { a: '40.00', b: '20.05' },
+      shareText: { a: '40.00', gone: '10.00', b: '20.05' },
       removed: [],
     });
+    expect(checkSplit(draft, 7005).error).toBeNull();
   });
 
   it('loads a row with no stored shares as an even split', () => {
@@ -56,6 +62,17 @@ describe('the payer of a stored expense', () => {
     expect(storedPayer(ids, { paid_by: 'gone' })).toBeNull();
     expect(formerPayerLabel(ids, { paid_by: 'gone', paid_by_name: 'Bob' })).toBe('Bob (left the crew)');
     expect(formerPayerLabel(ids, { paid_by: 'gone', paid_by_name: '' })).toBe('A former member (left the crew)');
+  });
+});
+
+describe('formerSplitMembers', () => {
+  it('lists who left the crew, by name only when they also paid', () => {
+    const expense = { paid_by: 'gone', paid_by_name: 'Bob', split_with: ['a', 'gone', 'left'] };
+    expect(formerSplitMembers(ids, expense)).toEqual([
+      { userId: 'gone', name: 'Bob (left the crew)' },
+      { userId: 'left', name: 'A former member (left the crew)' },
+    ]);
+    expect(formerSplitMembers(ids, { ...expense, split_with: ['a', 'b'] })).toEqual([]);
   });
 });
 

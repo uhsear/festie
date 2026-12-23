@@ -29,8 +29,8 @@ export function splitDraft(
 ): SplitDraft {
   const stored = Object.entries(expense?.split_amounts ?? {});
   return {
-    // Former members cannot be picked or removed in the form and the server rejects them, so drop them here.
-    splitWith: expense ? expense.split_with.filter((id) => memberIds.includes(id)) : memberIds,
+    // Former members stay: dropping one who had settled up would bring their debt back.
+    splitWith: expense ? expense.split_with : memberIds,
     uneven: stored.length > 0,
     shareText: shareTextOf(stored.map(([userId, cents]) => ({ userId, cents }))),
     removed: [],
@@ -52,6 +52,20 @@ export function formerPayerLabel(
 ): string | null {
   if (storedPayer(memberIds, expense)) return null;
   return `${expense.paid_by_name || 'A former member'} (left the crew)`;
+}
+
+/** The people in a stored split who left the crew, to list after the members. Only a payer's name is still known. */
+export function formerSplitMembers(
+  memberIds: string[],
+  expense: Pick<CrewExpense, 'paid_by' | 'paid_by_name' | 'split_with'>,
+): { userId: string; name: string }[] {
+  return expense.split_with.flatMap((userId) => {
+    const name = formerPayerLabel(memberIds, {
+      paid_by: userId,
+      paid_by_name: userId === expense.paid_by ? expense.paid_by_name : '',
+    });
+    return name ? [{ userId, name }] : [];
+  });
 }
 
 /** True while the split is what a new expense starts with: everyone in the crew, evenly. */
