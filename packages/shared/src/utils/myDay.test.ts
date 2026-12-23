@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
 import {
   buildMyDay,
+  buildMyDayByDay,
   buildPlanList,
   dayPartForHour,
   dayPartTitle,
@@ -10,7 +11,8 @@ import {
   type BuildMyDayInput,
   type MyDayItem,
 } from './myDay';
-import { buildPickConflicts } from './pickConflicts';
+import { buildFestivalPickConflicts, buildPickConflicts } from './pickConflicts';
+import { filterPickMap } from './picksPlan';
 import type { CrewMeetingPoint, FestivalDay, FestivalSet, Priority } from '../types/domain';
 
 const DAYS: FestivalDay[] = [
@@ -195,6 +197,41 @@ describe('buildMyDay', () => {
     expect(items.map((i) => (i.kind === 'set' ? i.clashLabel : null))).toEqual([
       'Clashes with B (30 min)',
       'Clashes with A (30 min)',
+    ]);
+  });
+});
+
+describe('buildMyDayByDay', () => {
+  it('lists each pick on its own day only and skips days with nothing to show', () => {
+    const sets = [
+      makeSet('timed', '12:00', '13:00'),
+      makeSet('tba', '', ''),
+      makeSet('noDay', '12:00', '13:00', { dayIndex: undefined }),
+      makeSet('sun', '12:00', '13:00', { dayIndex: 1 }),
+    ];
+    const byDay = (myPicks: Record<string, Priority>) =>
+      buildMyDayByDay({ sets, myPicks, days: DAYS, timeZone: TZ }).map(({ dayIndex, label, myDay: d }) => ({
+        dayIndex,
+        label,
+        timed: keys(d.sections.flatMap((s) => s.items)),
+        unscheduled: d.unscheduled.map((s) => s.id),
+        pickCount: d.pickCount,
+      }));
+    expect(byDay(pickAll(sets))).toEqual([
+      { dayIndex: 0, label: 'Saturday', timed: ['set:timed'], unscheduled: ['tba'], pickCount: 2 },
+      { dayIndex: 1, label: '2026-06-14', timed: ['set:sun'], unscheduled: [], pickCount: 1 },
+    ]);
+    expect(byDay({ sun: 'must', noDay: 'must' }).map((d) => d.dayIndex)).toEqual([1]);
+  });
+
+  it('keeps the clash label when the Must See filter hides the other set', () => {
+    const sets = [makeSet('a', '20:00', '21:00'), makeSet('b', '20:30', '21:30')];
+    const picks: Record<string, Priority> = { a: 'must', b: 'maybe' };
+    const conflictGroups = buildFestivalPickConflicts({ sets, myPicks: picks, days: DAYS, timeZone: TZ });
+    const visible = filterPickMap({ sets, picks, stages: [], filter: 'must', search: '', clashIds: new Set() });
+    const [day] = buildMyDayByDay({ sets, myPicks: visible, days: DAYS, timeZone: TZ, conflictGroups });
+    expect(day!.myDay.sections.flatMap((s) => s.items)).toMatchObject([
+      { key: 'set:a', clashLabel: 'Clashes with B (30 min)' },
     ]);
   });
 });

@@ -8,7 +8,7 @@ import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useActiveCrew, usePicksPlan } from '@festie/shared/hooks';
 import type { Priority } from '@festie/shared/types';
 import { COPY } from '@festie/shared/constants';
-import { festivalLoadState, buildClashMarks, buildPickConflicts, buildMyDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, resolveFestivalTimeZone } from '@festie/shared/utils';
+import { festivalLoadState, buildClashMarks, buildMyDayByDay, buildPlanList, filterPickMap, filterPlanListItems, isSetScheduled, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder } from '@festie/shared/utils';
 import PriorityIcon from '../components/ui/PriorityIcon';
 import ClashHatch from '../components/ui/ClashHatch';
@@ -154,36 +154,27 @@ function PicksViewInner() {
   const reminderItems = useMemo(() => buildPlanList('reminders', planInput), [planInput]);
   const noteItems = useMemo(() => buildPlanList('notes', planInput), [planInput]);
 
-  // One MyDay per festival day, like mobile: buildMyDay lists picks with no known day as
-  // unscheduled on every day, so keep each day's own and list the dayless picks once.
+  // One MyDay per festival day, like mobile, then the picks on no known day once.
   const myDayGroups = useMemo(() => {
     if (view !== 'myday') return null;
     // The focus filter and search narrow My day the same way they narrow All picks.
     const picks = filterPickMap({ sets, picks: myPicks ?? undefined, stages, filter: effectiveFilter, search, clashIds });
-    const groups: Array<{ key: string; label: string | null; myDay: MyDay }> = [];
-    days.forEach((day, dayIndex) => {
-      const dayGroups = buildPickConflicts({ sets, myPicks: picks, selectedDay: dayIndex, days, timeZone, stages });
-      const myDay = buildMyDay({
-        sets,
-        myPicks: picks,
-        dayIndex,
-        days,
-        timeZone,
-        stages,
-        meetingPoints,
-        conflictGroups: dayGroups,
-        b2bSeparator: currentFestival?.b2bSeparator,
-      });
-      const unscheduled = myDay.unscheduled.filter((s) => s.dayIndex === dayIndex);
-      if (myDay.sections.length === 0 && unscheduled.length === 0) return;
-      groups.push({ key: `day-${dayIndex}`, label: day.label || day.date, myDay: { ...myDay, unscheduled } });
-    });
+    const groups: Array<{ key: string; label: string | null; myDay: MyDay }> = buildMyDayByDay({
+      sets,
+      myPicks: picks,
+      days,
+      timeZone,
+      stages,
+      meetingPoints,
+      conflictGroups,
+      b2bSeparator: currentFestival?.b2bSeparator,
+    }).map(({ dayIndex, label, myDay }) => ({ key: `day-${dayIndex}`, label, myDay }));
     const noDay = sets.filter((s) => picks[s.id] && !isSetScheduled(s, days));
     if (noDay.length > 0) {
       groups.push({ key: 'no-day', label: null, myDay: { sections: [], unscheduled: noDay, pickCount: noDay.length } });
     }
     return groups;
-  }, [view, sets, myPicks, days, timeZone, stages, meetingPoints, currentFestival?.b2bSeparator, effectiveFilter, search, clashIds]);
+  }, [view, sets, myPicks, days, timeZone, stages, meetingPoints, conflictGroups, currentFestival?.b2bSeparator, effectiveFilter, search, clashIds]);
 
   // Share needs an account (the link is a server page). The calendar file and the image draw from the
   // picks on this device, so a guest gets those and a Share button that asks them to sign in.

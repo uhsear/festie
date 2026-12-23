@@ -135,6 +135,23 @@ describe('buildPicksRows', () => {
     expect(ordered('headliners')).toEqual(['set:s0100', 'set:s2330', 'set:s2200']);
   });
 
+  it('resolves each set time once per comparator, also for a set with no time', () => {
+    let dateReads = 0;
+    const countingDay = {
+      ...DAYS[0]!,
+      get date() {
+        dateReads += 1;
+        return DAYS[0]!.date;
+      },
+    };
+    const sets = ['19:00', '', '14:00', '01:00', '', '22:00', '16:00', '12:00'].map((startTime, i) =>
+      makeSet({ id: `s${i}`, startTime, endTime: '' }),
+    );
+    const sorted = [...sets].sort(comparePicksByTime([countingDay]));
+    expect(sorted.map((s) => s.id)).toEqual(['s7', 's2', 's6', 's0', 's5', 's3', 's1', 's4']);
+    expect(dateReads).toBe(sets.length);
+  });
+
   it('set rows carry their priority', () => {
     const set = rows().find((r) => r.kind === 'set' && r.set.id === 'c');
     expect(set).toMatchObject({ priority: 'want-to-see' });
