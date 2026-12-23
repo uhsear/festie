@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFestivalStore, useModerationStore } from '@festie/shared/stores';
-import { MODERATION_COPY } from '@festie/shared/constants';
+import { COPY, MODERATION_COPY } from '@festie/shared/constants';
 import {
   formatInviteExpiry,
   crewCopy,
@@ -141,6 +141,28 @@ export default function CrewMembersTab({
     if (TextInput.State.currentlyFocusedInput()) listRef.current?.scrollToEnd();
   });
   const [safetyMember, setSafetyMember] = useState<{ userId: string; name: string } | null>(null);
+  const newCrewLabel = reformBusy ? COPY.crewReform.busy : COPY.crewReform.action;
+  // First row on an ended festival, where it is the one next step; under Manage otherwise.
+  const newCrewRow = (
+    <AppPressable
+      testID="crew-action-reform"
+      style={[styles.overlapToggle, readOnly && styles.overlapTogglePrimary]}
+      onPress={() => handleReform(crew.id, crew.festivalId)}
+      disabled={reformBusy}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={newCrewLabel}
+      accessibilityHint="Starts a new crew for another festival"
+    >
+      <Ionicons name="people-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+      <Text style={readOnly ? styles.overlapTogglePrimaryText : styles.overlapToggleText}>{newCrewLabel}</Text>
+      {reformBusy ? (
+        <ActivityIndicator size="small" color={t.colors.accent.aqua} />
+      ) : (
+        <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+      )}
+    </AppPressable>
+  );
   return (
     <>
     <FlatList
@@ -166,7 +188,7 @@ export default function CrewMembersTab({
         return (
           <View>
             <View style={[styles.memberRow, largeText && styles.memberRowWrap]}>
-              <Avatar name={displayName} image={memberAvatarUrl(item, FESTIE_ORIGIN)} size="md" />
+              <Avatar name={displayName} image={memberAvatarUrl(item, FESTIE_ORIGIN)} size="md" decorative />
               <View style={styles.memberInfo}>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[1] }}>
                   <Text style={[styles.memberName, { flexShrink: 1 }]} numberOfLines={2}>
@@ -216,9 +238,10 @@ export default function CrewMembersTab({
       ListHeaderComponent={
         <View style={styles.membersHeader}>
           {staleNote}
-          {crew.inviteCode ? (
+          {readOnly ? newCrewRow : null}
+          {!readOnly && crew.inviteCode ? (
             <View style={styles.inviteBar}>
-              <Ionicons name="key-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+              <Ionicons name="key-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
               <Text style={styles.inviteLabel} maxFontSizeMultiplier={MAX_FONT_SCALE} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>Invite code</Text>
               <Text style={styles.inviteCode} testID="crew-invite-code" maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLabel={`Invite code ${crew.inviteCode}`}>
                 {crew.inviteCode}
@@ -253,7 +276,7 @@ export default function CrewMembersTab({
                   <Ionicons name="qr-code-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                   <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>QR code</Text>
                 </AppPressable>
-                {isOwner && !readOnly ? (
+                {isOwner ? (
                   <AppPressable
                     testID="crew-action-regenerate-invite"
                     onPress={() => handleRegenerate(crew.id)}
@@ -281,7 +304,7 @@ export default function CrewMembersTab({
               <CrewLockRow crewId={crew.id} isOwner={isOwner} />
             </View>
           ) : null}
-          {crewFestival ? (
+          {!readOnly && crewFestival ? (
             <CrewMyDays crewId={crew.id} myUserId={user.id} days={festivalDays} />
           ) : null}
         </View>
@@ -290,42 +313,23 @@ export default function CrewMembersTab({
         <EmptyState
           icon="person-outline"
           title="No members yet"
-          message="Share your invite code to bring friends in."
+          message={readOnly ? undefined : 'Share your invite code to bring friends in.'}
           action={
-            crew.inviteCode
+            !readOnly && crew.inviteCode
               ? { label: 'Share invite', onPress: () => handleShareInvite(crew.inviteCode!, crew.name) }
               : undefined
           }
         />
       }
       ListFooterComponent={
+        <>{readOnly ? null : (
         <View style={styles.tabFooter}>
           <SectionLabel>Manage</SectionLabel>
 
-          {/* Reform this crew for another festival (M3). */}
-          <AppPressable
-            testID="crew-action-reform"
-            style={styles.overlapToggle}
-            onPress={() => handleReform(crew.id, crew.festivalId)}
-            disabled={reformBusy}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={reformBusy ? 'Reforming…' : 'Reform for another festival'}
-            accessibilityHint="Starts a new crew for another festival"
-          >
-            <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-            <Text style={styles.overlapToggleText}>
-              {reformBusy ? 'Reforming…' : 'Reform for another festival'}
-            </Text>
-            {reformBusy ? (
-              <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-            ) : (
-              <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-            )}
-          </AppPressable>
+          {newCrewRow}
 
           {/* Owner-only crew totem editor (rally marker: emoji + name). */}
-          {isOwner && !readOnly ? (
+          {isOwner ? (
             totemEditOpen ? (
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Crew totem</Text>
@@ -383,10 +387,10 @@ export default function CrewMembersTab({
               </AppPressable>
             )
           ) : null}
-          {isOwner && !readOnly && !totemEditOpen ? <Text style={styles.formHint}>{crewCopy.totemExplainer}</Text> : null}
+          {isOwner && !totemEditOpen ? <Text style={styles.formHint}>{crewCopy.totemExplainer}</Text> : null}
 
           {/* Rename (owner). */}
-          {isOwner && !readOnly ? (
+          {isOwner ? (
             renameOpen ? (
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Crew name</Text>
@@ -435,7 +439,7 @@ export default function CrewMembersTab({
           ) : null}
 
           {/* Force-add by username (admin-gated server-side). Shown to admins only. */}
-          {user.isAdmin && !readOnly ? (
+          {user.isAdmin ? (
             forceAddOpen ? (
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Username</Text>
@@ -486,7 +490,6 @@ export default function CrewMembersTab({
             )
           ) : null}
 
-          {readOnly ? null : (
           <View style={styles.footerActions}>
             <AppPressable
               testID="crew-action-leave"
@@ -502,8 +505,7 @@ export default function CrewMembersTab({
               <Text style={styles.dangerButtonText}>Leave crew</Text>
             </AppPressable>
           </View>
-          )}
-          {isOwner && !readOnly ? (
+          {isOwner ? (
             <View style={styles.footerActions}>
               <AppPressable
                 testID="crew-action-delete"
@@ -521,6 +523,7 @@ export default function CrewMembersTab({
           ) : null}
           {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
         </View>
+        )}</>
       }
     />
     {safetyMember ? (
