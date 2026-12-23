@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   api,
   ApiClientError,
@@ -315,6 +315,66 @@ describe('api service', () => {
       expect(err).toBe(refreshErr);
       expect(classifyReplayFailure(err, {})).toBe(outcome);
       expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    describe('when the token changed after the request went out', () => {
+      const unauthorized = () => jsonResponse({ error: { message: 'Unauthorized' } }, 401);
+      const sent = () => mockFetch.mock.calls.map(([url, init]) => [String(url).split('/api/v1').pop(), init!.headers.Authorization]);
+      const renew = vi.fn(async () => {
+        await api.post('/auth/refresh', {});
+        setAuthToken('new');
+        return true;
+      });
+      beforeEach(() => {
+        renew.mockClear();
+        configureApi({ authMode: 'bearer', onUnauthorized: renew });
+      });
+      afterEach(() => clearAuthToken());
+
+      it('sends a request that left before the stored token was restored again, without a renewal', async () => {
+        mockFetch.mockImplementationOnce(async () => {
+          setAuthToken('stored');
+          return unauthorized();
+        });
+        mockFetch.mockResolvedValueOnce(jsonResponse({ data: 'ok', error: null }));
+        expect(await api.get('/early')).toBe('ok');
+        expect(renew).not.toHaveBeenCalled();
+        expect(sent()).toEqual([['/early', undefined], ['/early', 'Bearer stored']]);
+      });
+
+      it('keeps the session when a renewal overtakes the session check', async () => {
+        setAuthToken('old');
+        let answerMe!: (r: unknown) => void;
+        let answerRefresh!: (r: unknown) => void;
+        mockFetch.mockImplementation((url: string, init: { headers: Record<string, string> }) => {
+          if (url.endsWith('/auth/refresh')) return new Promise((r) => (answerRefresh = r));
+          if (init.headers.Authorization === 'Bearer new') return Promise.resolve(jsonResponse({ data: 'ok', error: null }));
+          if (url.endsWith('/auth/me')) return new Promise((r) => (answerMe = r));
+          return Promise.resolve(unauthorized());
+        });
+        const me = api.get('/auth/me');
+        const other = api.get('/other');
+        await vi.waitFor(() => expect(answerRefresh).toBeTypeOf('function'));
+        // The server has already ended the old session, but its answer to the renewal is still on the way.
+        answerMe(unauthorized());
+        await Promise.resolve();
+        answerRefresh(jsonResponse({ data: { token: 'new' }, error: null }));
+        expect(await Promise.all([me, other])).toEqual(['ok', 'ok']);
+        expect(renew).toHaveBeenCalledOnce();
+      });
+
+      it('does not send it again when the token is the same or the session ended', async () => {
+        setAuthToken('old');
+        mockFetch.mockResolvedValueOnce(unauthorized());
+        await expect(api.get('/auth/me')).rejects.toMatchObject({ status: 401 });
+        mockFetch.mockImplementationOnce(async () => {
+          clearAuthToken();
+          setAuthToken('someone-else');
+          return unauthorized();
+        });
+        await expect(api.get('/auth/me')).rejects.toMatchObject({ status: 401 });
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+      });
     });
 
     it('does not retry on auth routes', async () => {

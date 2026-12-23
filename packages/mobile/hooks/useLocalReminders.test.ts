@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
   schedule: vi.fn(),
   cancel: vi.fn(),
   report: vi.fn(),
+  loadPrefs: vi.fn(async () => {}),
+  auth: { user: { id: 'u1' } as { id: string } | null },
   festival: {} as Record<string, unknown>,
   prefs: { setReminders: true, mustSeeReminderMinutes: null as number | null },
 }));
@@ -51,10 +53,10 @@ vi.mock('expo-notifications', () => ({
 vi.mock('@sentry/react-native', () => ({ captureException: vi.fn() }));
 vi.mock('./useMobilePush', () => ({ reportLocalRemindersFestival: h.report }));
 vi.mock('@festie/shared/stores', () => ({
+  useAuthStore: (sel: (s: unknown) => unknown) => sel(h.auth),
   useFestivalDataStore: (sel: (s: unknown) => unknown) => sel(h.festival),
-  useNotificationPrefsStore: (sel: (s: unknown) => unknown) => sel({ prefs: h.prefs, loadPrefs }),
+  useNotificationPrefsStore: (sel: (s: unknown) => unknown) => sel({ prefs: h.prefs, loadPrefs: h.loadPrefs }),
 }));
-const loadPrefs = async () => {};
 
 const { useLocalReminders: runHook } = await import('./useLocalReminders');
 
@@ -152,5 +154,15 @@ describe('useLocalReminders native calls', () => {
     expect(h.onPhone.size).toBe(0);
     await render({}, { setReminders: true });
     expect(h.onPhone.size).toBe(2);
+  });
+
+  it('asks for the notification settings only once someone is signed in', async () => {
+    h.auth.user = null;
+    h.loadPrefs.mockClear();
+    await render();
+    expect(h.loadPrefs).not.toHaveBeenCalled();
+    h.auth.user = { id: 'u1' };
+    await render();
+    expect(h.loadPrefs).toHaveBeenCalledOnce();
   });
 });
