@@ -21,6 +21,7 @@
  */
 
 import type { Router } from 'express';
+import { resetPasswordForRecovery } from '../lib/auth/password-recovery';
 import { hashSessionToken, mintEmailToken } from '../lib/crypto-auth';
 import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rate-limiting';
 import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
@@ -36,7 +37,6 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     express,
     config,
     log,
-    hashPassword,
     checkPasswordPolicy,
     invalidateUserSessions,
     disconnectUserSockets,
@@ -404,21 +404,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
           return sendError(res, 404, 'User not found', ErrorCodes.NOT_FOUND);
         }
 
-        await stores.users.update(targetUserId, { passwordHash: await hashPassword(newPassword) });
-        invalidateUserCache();
-        if (stores.loginFailures) await stores.loginFailures.reset(targetUserId);
-        await invalidateUserSessions(targetUserId);
-        // Revoke long-lived refresh tokens so a held token chain cannot
-        // mint new sessions after the password reset (H2).
-        if (stores.refreshTokens) await stores.refreshTokens.revokeAll(targetUserId);
-        // A recovery reset must also kill any pending email-change link: the
-        // user reaching for /forgot-password is exactly the user whose session
-        // may already have requested a change to an attacker's address.
-        await stores.emailTokens.invalidatePendingEmailChanges(targetUserId, user.email ?? null);
-        // Retire every other outstanding reset link too, e.g. a "This wasn't me"
-        // link alongside a forgot-password one: either could reset again.
-        await stores.emailTokens.invalidateResetTokens(targetUserId);
-        await disconnectUserSockets(targetUserId, io);
+        await resetPasswordForRecovery(user, newPassword, deps);
 
         const auditLog = createAuditLog('user_reset_password', 'user', {
           userId: targetUserId,
