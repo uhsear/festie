@@ -133,7 +133,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
     const html = renderInviteJoinPage(defaultArgs);
     assert.ok(
       html.includes(
-        'og:description" content="EDC Orlando · Nov 6 – Nov 8, 2026 · Crew of 6 · 2 spots left. Plan your sets together on Festie.">',
+        'og:description" content="EDC Orlando · Nov 6–8, 2026 · Crew of 6 · 2 spots left. Plan your sets together on Festie.">',
       ),
     );
   });
@@ -163,7 +163,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
       'Crew of 6 · 2 spots left',
       '<h1>EDC Orlando</h1>',
       'Fri in 9 days',
-      'Nov 6 – Nov 8, 2026',
+      'Nov 6–8, 2026',
       'Led by Dana',
       '>Join Test Crew</a>',
       'New to Festie? You can create an account after you choose Join.',
