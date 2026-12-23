@@ -11,6 +11,7 @@ import { useDiscordAvailable } from '../../hooks/useDiscordAvailable';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 import Button from '../Button';
 import DialogShell from '../DialogShell';
+import LiveText from '../LiveText';
 import ProviderButtons from '../ProviderButtons';
 import { LabeledTextInput } from './AdminFields';
 import { dialogStyles } from './dialogStyles';
@@ -149,9 +150,9 @@ function ProviderReauthDialog({
             />
           ) : null}
           {discordError ? (
-            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            <LiveText style={styles.error} accessibilityLiveRegion="assertive">
               {discordError}
-            </Text>
+            </LiveText>
           ) : null}
         </>
       ) : (

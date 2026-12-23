@@ -42,3 +42,34 @@ describe('account messages reach VoiceOver', () => {
     }
   });
 });
+
+describe('organizer, sign-in and crew messages reach VoiceOver', () => {
+  it.each([
+    ['app/discord/[action].tsx', '<LiveText style={styles.error} accessibilityLiveRegion="assertive">'],
+    ['components/admin/ReauthDialog.tsx', '<LiveText style={styles.error} accessibilityLiveRegion="assertive">'],
+    ['components/CrewActivity.tsx', /<LiveText style=\{styles\.empty\}>\s*Couldn&apos;t load older activity/],
+    ['components/OfflineReadinessCard.tsx', '<LiveText style={styles.notice}>'],
+    ['app/manage/index.tsx', "<LiveText kind={resendNote.error ? 'error' : 'status'} style={styles.body}>"],
+  ])('%s announces through LiveText', (file, expected) => {
+    expect(read(file)).toMatch(expected);
+  });
+
+  it('profile speaks the first field error on every failed save, and the changed-elsewhere card', () => {
+    const src = read('app/manage/profile.tsx');
+    expect(src).toContain('useAnnounceIos(tried ? Object.values(errors).find(Boolean) : null, attempt);');
+    expect(src).toContain('useAnnounceIos(changedElsewhere ? COPY.changedElsewhere : null);');
+    expect(src).toContain('setAttempt((n) => n + 1);');
+    expect(src.indexOf('useAnnounceIos(changedElsewhere')).toBeLessThan(src.indexOf('if (!canEdit)'));
+  });
+
+  it('team speaks the invite email error on every failed add', () => {
+    const src = read('app/manage/team.tsx');
+    expect(src).toContain('useAnnounceIos(emailInvalid ? COPY.emailInvalid : null, attempt);');
+    expect(src).toContain('setAttempt((n) => n + 1);');
+    expect(src.indexOf('useAnnounceIos(emailInvalid')).toBeLessThan(src.indexOf('if (loadError)'));
+  });
+
+  it('SMS handoff speaks its result', () => {
+    expect(read('components/SmsHandoff.tsx')).toContain('useAnnounceIos(status?.text);');
+  });
+});

@@ -6,6 +6,7 @@ import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy'
 import { useAuthStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage, withReauth } from '@festie/shared/services';
 import Button from '../../components/Button';
+import LiveText from '../../components/LiveText';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { useReauthPrompt } from '../../components/admin';
 import { discordLink, discordLogin, discordStartBlock } from '../../lib/discordAuth';
@@ -100,9 +101,9 @@ export default function DiscordActionScreen() {
       ) : null}
       {error ? (
         <>
-          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          <LiveText style={styles.error} accessibilityLiveRegion="assertive">
             {error}
-          </Text>
+          </LiveText>
           <Button label={DISCORD_MOBILE_COPY.goHome} variant="secondary" onPress={() => router.replace('/')} />
         </>
       ) : null}

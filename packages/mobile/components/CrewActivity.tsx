@@ -23,6 +23,7 @@ import { markActivityFeedMounted } from '../lib/activityFeedMounted';
 import { festivalForCrew } from '../lib/crewFestival';
 import Button from './Button';
 import AppPressable from './AppPressable';
+import LiveText from './LiveText';
 import { Skeleton } from './Skeleton';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
@@ -273,9 +274,9 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
       {(expanded || !hasMore) && activityNextCursor ? (
         <>
           {olderState === 'error' ? (
-            <Text style={styles.empty} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <LiveText style={styles.empty}>
               Couldn&apos;t load older activity. Try again.
-            </Text>
+            </LiveText>
           ) : null}
           <Button
             label="Show older"

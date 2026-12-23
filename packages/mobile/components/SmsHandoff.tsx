@@ -12,6 +12,7 @@ import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useNow } from '../hooks/useNow';
+import { useAnnounceIos } from '../hooks/useAnnounce';
 import Button from './Button';
 import EmptyState from './EmptyState';
 
@@ -43,6 +44,7 @@ export default function SmsHandoff() {
 
   const [available, setAvailable] = useState<boolean | null>(null);
   const [status, setStatus] = useState<{ text: string; failed: boolean } | null>(null);
+  useAnnounceIos(status?.text);
 
   useEffect(() => {
     let active = true;
