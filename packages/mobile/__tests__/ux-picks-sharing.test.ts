@@ -49,14 +49,14 @@ describe('picks and sharing UX source guards', () => {
     expect(src).toContain('isSharedPicksRetryable(err)');
   });
 
-  it('crew-compare: a failed refresh keeps the grid, guests get Sign in, names take two lines', () => {
+  it('crew-compare: a failed refresh keeps the grid, guests get Sign in, names take three lines', () => {
     const src = read('app/crew-compare.tsx');
     expect(src).toContain('if (error && rows.length === 0)');
     expect(read('../shared/src/hooks/useCrewCompare.ts')).toContain(
       "setError(mapErrorToUserMessage(err, \"Couldn't load crew picks.\"))",
     );
     expect(src).toContain("label: COPY.auth.signIn, onPress: () => router.push('/(auth)/login')");
-    expect(src).toMatch(/styles\.setArtist\} numberOfLines=\{2\}/);
+    expect(src).toMatch(/styles\.setArtist\} numberOfLines=\{3\}/);
   });
 
   it('clash surfaces: mapped errors and two-line Keep buttons', () => {

@@ -76,7 +76,6 @@ beforeEach(() => {
     ],
     rows: [{ set: SET, picks: { p1: undefined, p2: 'must' }, pickers: 1, topPriority: 'must', mine: undefined }],
     freeTogether: [],
-    split: [],
     together: [],
     notThere: [],
     timeZone: 'UTC',
@@ -224,9 +223,9 @@ describe('CompareView', () => {
     expect(mocks.selectFestival).toHaveBeenCalledWith('f2');
   });
 
-  it('names crew, festival and members in the header and renders artists', () => {
+  it('names crew and festival in the header, with no member count, and renders artists', () => {
     render(<CompareView />);
-    expect(screen.getByText(/Sam Crew · Forbidden Kingdom · 2 members/)).toBeInTheDocument();
+    expect(screen.getByText('Sam Crew · Forbidden Kingdom')).toBeInTheDocument();
     expect(screen.getByText('Daft Punk')).toBeInTheDocument();
   });
 

@@ -73,7 +73,7 @@ function CompareViewInner() {
   const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
   const crewError = useCrewStore((s) => s.error);
   const ready = status === 'ready';
-  const { columns, rows, freeTogether, split, together, notThere, timeZone, alone, loading, error, refresh } = useCrewCompare(
+  const { columns, rows, freeTogether, together, notThere, timeZone, alone, loading, error, refresh } = useCrewCompare(
     sort,
     ready,
   );
@@ -218,7 +218,7 @@ function CompareViewInner() {
       <header className="pb-2 max-w-6xl mx-auto">
         <h1 className="text-xl font-display font-bold text-text-primary">Compare schedules</h1>
         <p className="text-sm text-text-secondary mt-1">
-          {crew.name} {'·'} {festivalName} {'·'} {columns.length} {columns.length === 1 ? 'member' : 'members'}
+          {crew.name} {'·'} {festivalName}
         </p>
       </header>
 
@@ -227,7 +227,6 @@ function CompareViewInner() {
         <CompareSummary
           columns={columns}
           freeTogether={freeTogether}
-          split={split}
           together={together}
           timeZone={timeZone}
         />

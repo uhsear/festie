@@ -7,6 +7,7 @@ import {
   Text,
   ScrollView,
   RefreshControl,
+  StyleSheet,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,34 +16,36 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewCompare, useFestival, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy, pluralize } from '@festie/shared/utils';
+import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
 import { COPY, PRIORITY_LABEL, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { useHaptics } from '../hooks/useHaptics';
+import { fitCompareColumns } from '../lib/compareColumns';
 import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from '../components/AppPressable';
 import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
+import EndFade from '../components/EndFade';
 import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
 import CrewSuggestionStrip from '../components/CrewSuggestionStrip';
 import CrewCompareSummary from '../components/CrewCompareSummary';
 import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 
-const ROW_HEADER_W = 168;
+const ROW_HEADER_W = 128;
+// The narrowest pick cell; cells grow to fill the width with whole columns.
 const CELL_W = 76;
 // Equal heights keep the pinned set column and the scrolling pick cells aligned
 // row for row (they render in two separate views). The row grows with the
-// system font scale (capped at MAX_FONT_SCALE) so two lines of artist name plus
+// system font scale (capped at MAX_FONT_SCALE) so three lines of artist name plus
 // the time, picked-count and stage lines never spill into the next row.
 const HEADER_H = 64;
-const ROW_H = 112;
-const ROW_H_PER_SCALE = 100;
+const ROW_H = 120;
 function compareRowHeight(fontScale: number): number {
-  return Math.max(ROW_H, Math.ceil(ROW_H_PER_SCALE * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE)));
+  return Math.ceil(ROW_H * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 }
 
 function memberPickSummary(columns: { profileId: string; name: string; isMe: boolean }[], picks: Record<string, Priority | undefined>): string {
@@ -58,9 +61,10 @@ export default function CrewCompareScreen() {
   const router = useRouter();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
-  // Pick cells widen with the user's font scale (capped like the text) so a pill never spills into its neighbour.
-  const { fontScale } = useWindowDimensions();
-  const cellW = Math.round(CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
+  // The set column and pick cells widen with the user's font scale (capped like the text) so a pill never spills into its neighbour.
+  const { fontScale, width } = useWindowDimensions();
+  const rowHeaderW = Math.round(ROW_HEADER_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
+  const minCellW = Math.round(CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 
   const user = useAuthStore((s) => s.user);
   const { status, crew: activeCrew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
@@ -77,8 +81,10 @@ export default function CrewCompareScreen() {
   const readOnly = useFestivalReadOnly();
   const [sort, setSort] = useState<'time' | 'mix'>('time');
   // The hook reloads the profiles the grid reads once the crew and festival have settled.
-  const { columns, rows, freeTogether, split, together, notThere, timeZone, alone, loading, refreshing, error, refresh } =
+  const { columns, rows, freeTogether, together, notThere, timeZone, alone, loading, refreshing, error, refresh } =
     useCrewCompare(sort, ready);
+  const { cellW, visible } = fitCompareColumns(width - 2 * t.spacing[4] - rowHeaderW, minCellW, columns.length);
+  const maxScrollX = (columns.length - visible) * cellW;
   const { savePick } = usePicks();
   const { getDays, getStageColor, getStageName } = useFestival();
 
@@ -269,19 +275,18 @@ export default function CrewCompareScreen() {
     );
   }
 
-  // Lives inside the vertical ScrollView so an open 'Free times and splits' card or large text scrolls away instead of squeezing the grid.
+  // Lives inside the vertical ScrollView so an open summary card or large text scrolls away instead of squeezing the grid.
   // The grid pins the day chips with its column header, so only the empty-day list header carries them.
   const renderListHeader = (withDayChips: boolean) => (
     <>
       <Text style={styles.crewLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {`${activeCrew.name} · ${festivalName} · ${pluralize(columns.length, 'member')}`}
+        {`${activeCrew.name} · ${festivalName}`}
       </Text>
       <View style={styles.topWrap}>
         <CrewSuggestionStrip title="Your crew is seeing, you're missing" />
         <CrewCompareSummary
           columns={columns}
           freeTogether={freeTogether}
-          split={split}
           together={together}
           timeZone={timeZone}
         />
@@ -330,7 +335,7 @@ export default function CrewCompareScreen() {
             {dayChips}
             <View style={styles.stickyHeader}>
               <AppPressable
-                style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad]}
+                style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad, { width: rowHeaderW }]}
                 onPress={() => setSort(sort === 'time' ? 'mix' : 'time')}
                 activeOpacity={0.7}
                 accessibilityRole="button"
@@ -347,13 +352,49 @@ export default function CrewCompareScreen() {
                   {columns.map((col) => (
                     <View key={col.profileId} style={[styles.colHeader, { width: cellW }]}>
                       <Avatar name={col.name} size="xs" />
-                      <Text style={styles.colHeaderText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      <Text
+                        style={[styles.colHeaderText, { maxWidth: cellW - 8 }]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={MAX_FONT_SCALE}
+                      >
                         {col.isMe ? 'You' : col.name}
                       </Text>
                     </View>
                   ))}
                 </Animated.View>
               </View>
+              {/* Both fades sit outside the clip: half of each lies over the corner cell's empty end or the right margin, so the first and last names stay readable. */}
+              {maxScrollX > 0 ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      left: t.spacing[4] + rowHeaderW - t.spacing[8] / 2,
+                      opacity: scrollX.interpolate({ inputRange: [0, cellW], outputRange: [0, 1], extrapolate: 'clamp' }),
+                    },
+                  ]}
+                >
+                  <EndFade side="left" visible chevron bottom={t.spacing[2]} />
+                </Animated.View>
+              ) : null}
+              {maxScrollX > 0 ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      opacity: scrollX.interpolate({
+                        inputRange: [maxScrollX - cellW, maxScrollX],
+                        outputRange: [1, 0],
+                        extrapolate: 'clamp',
+                      }),
+                    },
+                  ]}
+                >
+                  <EndFade visible chevron bottom={t.spacing[2]} />
+                </Animated.View>
+              ) : null}
             </View>
           </View>
           <View style={styles.gridWrap}>
@@ -373,7 +414,7 @@ export default function CrewCompareScreen() {
                 return (
                   <AppPressable
                     key={set.id}
-                    style={[styles.rowHeaderCell, styles.gridRowHeight, { height: rowHeight }]}
+                    style={[styles.rowHeaderCell, styles.gridRowHeight, { width: rowHeaderW, height: rowHeight }]}
                     onPress={() => router.push(`/set/${set.id}`)}
                     activeOpacity={0.7}
                     accessibilityRole="button"
@@ -383,7 +424,7 @@ export default function CrewCompareScreen() {
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
                     <View style={styles.rowHeaderText}>
-                      <Text style={styles.setArtist} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      <Text style={styles.setArtist} numberOfLines={3} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
                       </Text>
                       <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -409,7 +450,9 @@ export default function CrewCompareScreen() {
             <Animated.ScrollView
               horizontal
               showsHorizontalScrollIndicator
-              contentContainerStyle={styles.gridScroll}
+              style={styles.gridScroll}
+              snapToInterval={cellW}
+              decelerationRate="fast"
               scrollEventThrottle={16}
               onScroll={onGridScroll}
             >
@@ -436,6 +479,8 @@ export default function CrewCompareScreen() {
                           </AppPressable>
                         );
                       }
+                      // The row label already names every pick; your own cell stays a stop because Add hands focus to it.
+                      const spoken = !!p && col.isMe;
                       return (
                         <View
                           key={col.profileId}
@@ -445,14 +490,11 @@ export default function CrewCompareScreen() {
                             else pickCellRefs.current.delete(key);
                           }}
                           style={[styles.cell, { width: cellW }]}
-                          // Empty cells are not swipe stops: the row label counts picks.
-                          accessible={!!p}
-                          importantForAccessibility={p ? 'yes' : 'no-hide-descendants'}
-                          accessibilityElementsHidden={!p}
-                          // Preserve the table relation (member × set → pick) for
-                          // screen readers; without a label the cell reads as empty.
+                          accessible={spoken}
+                          importantForAccessibility={spoken ? 'yes' : 'no-hide-descendants'}
+                          accessibilityElementsHidden={!spoken}
                           accessibilityLabel={
-                            p
+                            spoken
                               ? `${col.name}: ${PRIORITY_SYMBOLS[p].label} for ${artistDisplayName(set, currentFestival?.b2bSeparator)}`
                               : undefined
                           }
@@ -509,7 +551,8 @@ function Wrapper({ children }: { children: React.ReactNode }) {
   const styles = useStyles();
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'Compare schedules', headerShown: true }} />
+      {/* iOS 26 pops on a right swipe anywhere, which would steal the grid's sideways scroll. The edge swipe still goes back. */}
+      <Stack.Screen options={{ title: 'Compare schedules', headerShown: true, fullScreenGestureEnabled: false }} />
       {children}
     </View>
   );
@@ -593,8 +636,9 @@ const useStyles = makeStyles((t) => ({
     paddingLeft: t.spacing[4],
     backgroundColor: t.colors.bg.primary,
   },
+  // The margin sits outside the scroll, so the last offset is a whole number of columns.
   gridScroll: {
-    paddingRight: t.spacing[4],
+    marginRight: t.spacing[4],
   },
   stickyBlock: {
     backgroundColor: t.colors.bg.primary,
@@ -602,12 +646,16 @@ const useStyles = makeStyles((t) => ({
   stickyHeader: {
     flexDirection: 'row',
     backgroundColor: t.colors.bg.primary,
+    paddingBottom: t.spacing[2],
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.border.default,
   },
   cornerPad: {
     marginLeft: t.spacing[4],
   },
   headerClip: {
     flex: 1,
+    marginRight: t.spacing[4],
     overflow: 'hidden',
   },
   headerRow: {
@@ -629,21 +677,18 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   colHeader: {
-    width: CELL_W,
     alignItems: 'center',
     gap: t.spacing[1],
   },
   colHeaderText: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
-    maxWidth: CELL_W - 8,
   },
   gridRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   rowHeaderCell: {
-    width: ROW_HEADER_W,
     paddingRight: t.spacing[3],
   },
   rowHeaderText: {
@@ -665,7 +710,6 @@ const useStyles = makeStyles((t) => ({
     fontVariant: ['tabular-nums'],
   },
   cell: {
-    width: CELL_W,
     alignItems: 'center',
     justifyContent: 'center',
   },

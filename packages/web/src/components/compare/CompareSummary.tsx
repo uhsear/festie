@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router';
 import {
   fmtZonedClock,
   formatGapLength,
-  type CrewSplit,
   type CrewTogether,
   type FreeSlot,
 } from '@festie/shared/utils';
@@ -13,7 +12,6 @@ import { buttonClasses } from '../ui/Button';
 interface CompareSummaryProps {
   columns: Array<{ profileId: string; name: string; isMe: boolean; color: string }>;
   freeTogether: FreeSlot[];
-  split: CrewSplit[];
   together: CrewTogether[];
   timeZone: string | undefined;
 }
@@ -43,9 +41,9 @@ function Limited<T>({ items, label, children }: { items: T[]; label: string; chi
 
 /**
  * Colour key for the compare columns, the gaps where nobody in the crew has a
- * pick, where the crew splits up, and the sets they see together.
+ * pick, and the sets they see together.
  */
-export default function CompareSummary({ columns, freeTogether, split, together, timeZone }: CompareSummaryProps) {
+export default function CompareSummary({ columns, freeTogether, together, timeZone }: CompareSummaryProps) {
   const names = (ids: string[]) =>
     ids
       .map((id) => columns.find((c) => c.profileId === id))
@@ -93,33 +91,6 @@ export default function CompareSummary({ columns, freeTogether, split, together,
           >
             Add meeting point
           </Link>
-        </div>
-      )}
-
-      {split.length > 0 && (
-        <div>
-          <h2 className="text-sm font-bold text-text-primary">Split</h2>
-          <p className="text-xs text-text-muted mt-0.5">The crew picked different sets at the same time.</p>
-          <Limited items={split} label="splits">
-            {(shown) => (
-              <ul className="mt-2 space-y-2">
-                {shown.map((s) => (
-                  <li key={s.startMs} className="text-xs text-text-secondary">
-                    <span className="font-semibold text-text-primary">
-                      {fmtZonedClock(s.startMs, timeZone)} – {fmtZonedClock(s.endMs, timeZone)}
-                    </span>
-                    <ul className="mt-0.5">
-                      {s.sides.map((side) => (
-                        <li key={side.set.id}>
-                          <ArtistName set={side.set} />: {names(side.memberIds)}
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Limited>
         </div>
       )}
 
