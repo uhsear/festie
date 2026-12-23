@@ -49,7 +49,7 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[2],
   },
   screenLine: {
-    ...typeStyle('label', 600),
+    ...typeStyle('title'),
     color: t.colors.text.primary,
     textAlign: 'center',
     marginBottom: t.spacing[8],

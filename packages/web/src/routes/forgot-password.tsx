@@ -3,6 +3,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { useAuth } from '@festie/shared';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { AUTH_COPY } from '@festie/shared/constants';
+import { isValidEmail } from '@festie/shared/utils';
 import AuthLayout from '../components/auth/AuthLayout';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -54,7 +55,7 @@ function ForgotPasswordPageInner() {
   const validate = () => {
     const message = !email
       ? AUTH_COPY.forgotEmailRequired
-      : !/^\S+@\S+\.[a-zA-Z]{2,}$/.test(email)
+      : !isValidEmail(email)
         ? AUTH_COPY.forgotEmailInvalid
         : '';
     if (!message) return true;

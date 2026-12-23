@@ -25,7 +25,7 @@ type Outcome =
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
   icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
-  title: { ...typeStyle('label', 600), color: t.colors.text.primary, textAlign: 'center', marginBottom: t.spacing[2] },
+  title: { ...typeStyle('title'), color: t.colors.text.primary, textAlign: 'center', marginBottom: t.spacing[2] },
   body: { ...typeStyle('body'), color: t.colors.text.secondary, textAlign: 'center', marginBottom: t.spacing[6] },
 }));
 

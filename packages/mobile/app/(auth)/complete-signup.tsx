@@ -200,7 +200,8 @@ export default function CompleteSignupScreen() {
         </Text>
         <TextField
           style={styles.inputReadOnly}
-          value={payload.email ?? PROVIDER_COPY.privateRelay}
+          // Discord sends no email when it is unverified or absent; "Hidden by Apple" would be wrong there.
+          value={payload.email ?? (isDiscordSignup(payload) ? '' : PROVIDER_COPY.privateRelay)}
           editable={false}
           accessibilityLabel={AUTH_COPY.emailLabel}
           accessibilityState={{ disabled: true }}
@@ -208,6 +209,10 @@ export default function CompleteSignupScreen() {
         {payload.email ? (
           <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {DISCORD_MOBILE_COPY.finishEmailNotice}
+          </Text>
+        ) : isDiscordSignup(payload) ? (
+          <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {DISCORD_MOBILE_COPY.finishNoEmail}
           </Text>
         ) : null}
 

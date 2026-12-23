@@ -60,7 +60,7 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[2],
   },
   screenLine: {
-    ...typeStyle('label', 600),
+    ...typeStyle('title'),
     color: t.colors.text.primary,
     textAlign: 'center',
     marginBottom: t.spacing[8],
@@ -370,7 +370,7 @@ export default function RegisterScreen() {
           accessibilityRole="button"
           accessibilityLabel={AUTH_COPY.browseAsGuest}
         >
-          <Text style={styles.linkText}>{AUTH_COPY.browseAsGuest}</Text>
+          <Text style={styles.linkTextAccent}>{AUTH_COPY.browseAsGuest}</Text>
         </AppPressable>
         <GuestLegalFooter />
       </ScrollView>

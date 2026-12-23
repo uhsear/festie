@@ -33,5 +33,6 @@ export const DISCORD_COPY = {
   goHome: 'Go to Festie',
   backToSignIn: 'Back to sign in',
   finishEmailNotice: 'Festie will email this address about your account. You can change it later in More.',
-  popupDone: 'Discord confirmed. You can close this window.',
+  finishNoEmail: 'No verified email on your Discord account. Add one in More.',
+  popupDone:'Discord confirmed. You can close this window.',
 } as const;

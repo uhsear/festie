@@ -37,7 +37,7 @@ const useStyles = makeStyles((t) => ({
   icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
   title: {
     // Same heading style as the other auth screens; the brand block above carries the wordmark.
-    ...typeStyle('label', 600),
+    ...typeStyle('title'),
     color: t.colors.text.primary,
     textAlign: 'center',
     marginBottom: t.spacing[1],
