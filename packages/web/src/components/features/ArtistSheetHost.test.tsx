@@ -53,6 +53,15 @@ describe('ArtistSheetHost', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('says so when nothing is known about an artist, and only then', async () => {
+    const empty = 'No links or genres for this artist yet.';
+    useArtistSheetStore.setState({ isOpen: true, target: { title: 'Ada', artists: [{ name: 'Ada' }] } });
+    render(<ArtistSheetHost />);
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    act(() => useArtistSheetStore.setState({ target: { title: 'Bea', artists: [{ name: 'Bea', genres: ['house'] }] } }));
+    expect(screen.queryByText(empty)).not.toBeInTheDocument();
+  });
+
   it('shows the artist name under a billed name that differs, and no second Spotify link', async () => {
     const spotify = 'https://open.spotify.com/artist/abc123';
     useArtistSheetStore.setState({

@@ -7,7 +7,7 @@ import { useInterestClear } from '@festie/shared/hooks/usePickClear';
 import type { Artist, Priority } from '@festie/shared/types';
 import { artistLinkEntries, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
-import { genreChipLabel } from '@festie/shared/constants';
+import { COPY, genreChipLabel } from '@festie/shared/constants';
 import Avatar from '../ui/Avatar';
 import Sheet from '../ui/Sheet';
 import SpotifyAttribution from './SpotifyAttribution';
@@ -60,11 +60,14 @@ function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
   return <SetPickControl artistName={name} myPick={priority} onSelect={select} disabled={readOnly} />;
 }
 
-/** One artist's genres, Spotify logo row and links. */
+/** One artist's genres, Spotify logo row and links, or one line that says there are none. */
 function ArtistDetails({ artist }: { artist: Artist }) {
   const attribution = spotifyAttributionFor([artist]);
   // The logo row already opens the artist's Spotify page.
   const links = artistLinkEntries(artist.links).filter((link) => link.url !== attribution?.href);
+  if (!artist.photo && !artist.genres?.length && !attribution && links.length === 0) {
+    return <span className="text-sm text-text-secondary">{COPY.artistSheet.empty}</span>;
+  }
   return (
     <>
       {artist.genres && artist.genres.length > 0 && (
