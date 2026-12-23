@@ -43,11 +43,24 @@ describe('ArtistSheetHost', () => {
     // Still in the tree, content intact: the exit animation is playing.
     expect(useArtistSheetStore.getState().isOpen).toBe(false);
     expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed');
-    expect(screen.getByText('Ada Lovelace', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ada Lovelace' })).toBeInTheDocument();
     await waitFor(() => {
       finishExit();
       expect(screen.getByRole('button', { name: 'Ada' })).toHaveFocus();
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows the artist name under a billed name that differs, and no second Spotify link', async () => {
+    const spotify = 'https://open.spotify.com/artist/abc123';
+    useArtistSheetStore.setState({
+      isOpen: true,
+      target: { title: 'Ada (Live)', artists: [{ name: 'Ada', genres: ['house'], links: { spotify } }] },
+    });
+    render(<ArtistSheetHost />);
+    expect(await screen.findByRole('heading', { name: 'Ada (Live)' })).toBeInTheDocument();
+    expect(screen.getByText('Ada', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Listen on Spotify' })).toHaveAttribute('href', spotify);
+    expect(screen.queryByRole('link', { name: 'Ada on Spotify' })).not.toBeInTheDocument();
   });
 });
