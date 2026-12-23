@@ -25,7 +25,6 @@ import { useCrewStore, useFestivalModeStore, useFestivalStore, useLiveLocationSt
 import { LIVE_SHARE_COPY, LOW_POWER_COPY } from '@festie/shared/constants';
 import { useShareExplainer } from '@festie/shared/hooks';
 import {
-  formatCountdown,
   fmtZonedClock,
   liveShareEndedText,
   liveShareOptions,
@@ -35,6 +34,7 @@ import {
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppSwitch from './AppSwitch';
 import Button from './Button';
+import LiveShareBanner from './LiveShareBanner';
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
 import { BACKGROUND_SHARE_AVAILABLE } from '../lib/backgroundShare';
@@ -51,7 +51,6 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
   const shareIntent = useLiveLocationStore((s) => s.shareIntent);
   const shareEndedReason = useLiveLocationStore((s) => s.shareEndedReason);
   const beginShare = useLiveLocationStore((s) => s.beginShare);
-  const setSharePaused = useLiveLocationStore((s) => s.setSharePaused);
   const endShare = useLiveLocationStore((s) => s.endShare);
   const clearShareEnded = useLiveLocationStore((s) => s.clearShareEnded);
   // Low power ends any share at once (useLiveShareSession), so the switch stays off while it is on.
@@ -198,19 +197,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
     [clearShareEnded, disableSharing, haptics],
   );
 
-  const togglePause = useCallback(() => {
-    setSharePaused(!paused);
-    haptics.tap();
-  }, [setSharePaused, paused, haptics]);
-
-  const expiresMs = sharing ? Date.parse(shareIntent.expiresAt) : NaN;
-  const sub = Number.isFinite(expiresMs)
-    ? (paused ? LIVE_SHARE_COPY.pausedSub : LIVE_SHARE_COPY.sharingSub)(
-        formatCountdown(expiresMs - now),
-        fmtZonedClock(expiresMs, timeZone),
-      )
-    : null;
-  // Announce the title on start, pause and resume only. The countdown below it ticks every 30 s and stays silent.
+  // Announce the title on start, pause and resume only. The banner's countdown ticks every 30 s and stays silent.
   const bannerTitle = paused ? LIVE_SHARE_COPY.pausedTitle : LIVE_SHARE_COPY.sharingTitle;
   useEffect(() => {
     if (sharing) void AccessibilityInfo.announceForAccessibility(bannerTitle);
@@ -222,11 +209,6 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
     if (chooserOpen) void AccessibilityInfo.announceForAccessibility(chooserTitle);
   }, [chooserOpen, chooserTitle]);
 
-  const lockedSub = sharing
-    ? shareIntent.background
-      ? LIVE_SHARE_COPY.lockedOnSub
-      : LIVE_SHARE_COPY.lockedOffSub
-    : null;
   const notice =
     shareEndedReason === 'background' || shareEndedReason === 'low-power' ? liveShareEndedText(shareEndedReason) : null;
 
@@ -360,36 +342,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
         </View>
       ) : null}
 
-      {sharing ? (
-        <View style={styles.banner}>
-          <View style={[styles.bannerDot, paused && styles.bannerDotPaused]} />
-          <View style={styles.bannerBody}>
-            <Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{bannerTitle}</Text>
-            {sub ? <Text style={styles.bannerSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{sub}</Text> : null}
-            {lockedSub ? <Text style={styles.bannerSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{lockedSub}</Text> : null}
-          </View>
-          <AppPressable
-            onPress={togglePause}
-            style={styles.stopButton}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={paused ? LIVE_SHARE_COPY.resumeA11y : LIVE_SHARE_COPY.pauseA11y}
-          >
-            <Text style={styles.stopButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {paused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}
-            </Text>
-          </AppPressable>
-          <AppPressable
-            onPress={disableSharing}
-            style={styles.stopButton}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={LIVE_SHARE_COPY.stopA11y}
-          >
-            <Text style={styles.stopButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{LIVE_SHARE_COPY.stop}</Text>
-          </AppPressable>
-        </View>
-      ) : null}
+      {sharing ? <LiveShareBanner /> : null}
     </View>
   );
 }
@@ -424,42 +377,6 @@ const useStyles = makeStyles((t) => ({
   },
   rowSub: {
     ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  banner: {
-    flexDirection: 'row',
-    // The buttons drop under the text when the text column would get narrower than its basis.
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.aquaAlpha[12],
-  },
-  bannerDot: {
-    width: 10,
-    height: 10,
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.accent.aqua,
-  },
-  bannerDotPaused: {
-    backgroundColor: t.colors.text.muted,
-  },
-  bannerBody: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 160,
-    gap: 2,
-  },
-  bannerText: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-  },
-  bannerSub: {
-    ...typeStyle('caption', undefined, { tabular: true }),
     color: t.colors.text.secondary,
   },
   notice: {
@@ -534,20 +451,5 @@ const useStyles = makeStyles((t) => ({
   chooserCancelText: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  stopButton: {
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    minHeight: 44,
-    minWidth: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-  },
-  stopButtonText: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
   },
 }));

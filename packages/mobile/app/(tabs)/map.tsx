@@ -5,8 +5,8 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
-import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION, LIVE_SHARE_COPY } from '@festie/shared/constants';
-import { extractSiteplan, festivalLoadState, fmtZonedClock, hasOfflineBasemap, formatCountdown, isPeerStale, mapCrewHintCopy, resolveFestivalTimeZone } from '@festie/shared/utils';
+import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION } from '@festie/shared/constants';
+import { extractSiteplan, festivalLoadState, hasOfflineBasemap, isPeerStale, mapCrewHintCopy } from '@festie/shared/utils';
 import { useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -17,6 +17,7 @@ import SosControl from '../../components/SosControl';
 import FreshnessChip from '../../components/FreshnessChip';
 import OfflineStatusChip from '../../components/OfflineStatusChip';
 import Button from '../../components/Button';
+import LiveShareBanner from '../../components/LiveShareBanner';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -119,10 +120,7 @@ function MapScreen() {
     : otherFestivalName
       ? { label: 'Open Lineup', href: SCHEDULE_HREF }
       : { label: 'Open Crew', href: '/(tabs)/crew' };
-  const shareIntent = useLiveLocationStore((s) => s.shareIntent);
-  const sharingHere = !!shareIntent && shareIntent.crewId === activeCrew?.id;
-  const sharePaused = sharingHere && shareIntent.paused;
-  const shareExpiresMs = sharingHere ? Date.parse(shareIntent.expiresAt) : NaN;
+  const shareCrewId = useLiveLocationStore((s) => s.shareIntent?.crewId);
   const hasLivePeer = peers.some((p) => p.userId !== user?.id && !isPeerStale(p.serverAt, now, LIVE_LOCATION.STALE_MS));
   const compassButton = crewLayers && (hasCompassPoint || hasLivePeer) ? (
     <AppPressable
@@ -173,41 +171,9 @@ function MapScreen() {
         <LowPowerIndicator />
       </View>
       {/* Sharing is app-wide, so say so here too and let the user pause or stop without leaving the map. */}
-      {sharingHere ? (
-        <View style={styles.shareBar} testID="map-sharing-bar">
-          <View style={styles.shareText}>
-            <Text
-              style={styles.shareTitle}
-              accessibilityRole="header"
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-            >
-              {sharePaused ? LIVE_SHARE_COPY.pausedTitle : LIVE_SHARE_COPY.sharingTitle}
-            </Text>
-            {Number.isFinite(shareExpiresMs) ? (
-              <Text style={styles.crewHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {(sharePaused ? LIVE_SHARE_COPY.pausedSub : LIVE_SHARE_COPY.sharingSub)(
-                  formatCountdown(shareExpiresMs - now),
-                  fmtZonedClock(shareExpiresMs, resolveFestivalTimeZone(currentFestival)),
-                )}
-              </Text>
-            ) : null}
-          </View>
-          <Button
-            label={sharePaused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}
-            accessibilityLabel={sharePaused ? LIVE_SHARE_COPY.resumeA11y : LIVE_SHARE_COPY.pauseA11y}
-            size="sm"
-            variant="secondary"
-            onPress={() => useLiveLocationStore.getState().setSharePaused(!sharePaused)}
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-          />
-          <Button
-            label={LIVE_SHARE_COPY.stop}
-            accessibilityLabel={LIVE_SHARE_COPY.stopA11y}
-            size="sm"
-            variant="secondary"
-            onPress={() => useLiveLocationStore.getState().endShare('user')}
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-          />
+      {activeCrew && shareCrewId === activeCrew.id ? (
+        <View style={styles.sharingWrap} testID="map-sharing-bar">
+          <LiveShareBanner />
         </View>
       ) : null}
       {!crewLayers ? (
@@ -258,21 +224,9 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[2],
   },
-  shareBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: t.spacing[2],
+  sharingWrap: {
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[2],
-  },
-  shareText: {
-    flex: 1,
-    minWidth: 140,
-  },
-  shareTitle: {
-    ...typeStyle('caption', 600),
-    color: t.colors.text.primary,
   },
   crewHintBlock: {
     alignItems: 'flex-start',
