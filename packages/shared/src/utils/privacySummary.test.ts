@@ -111,4 +111,38 @@ describe('buildPrivacySummary', () => {
     expect(row(r, 'statusLocation').value).toBe(C.statusLocation.checking);
     expect(buildPrivacySummary(input()).statusKnown).toBe(true);
   });
+
+  const shorts = (r: ReturnType<typeof buildPrivacySummary>) =>
+    Object.fromEntries(r.rows.map((x) => [x.key, x.short]));
+
+  it('gives a short word to real off and none rows only', () => {
+    expect(shorts(buildPrivacySummary(input({ discordSharing: false })))).toEqual({
+      publicPage: 'Off',
+      picksLinks: undefined,
+      paymentHandles: 'None',
+      liveLocation: 'Off',
+      statusLocation: 'None',
+      discordPicks: 'Off',
+      profile: undefined,
+    });
+  });
+
+  it('keeps the full sentence on every row when everything is shared', () => {
+    const r = buildPrivacySummary(
+      input({
+        user: { publicSchedule: true, venmoHandle: 'v' },
+        shareIntent: { crewId: 'c1', expiresAt: 'X', paused: true },
+        statusLocations: [loc('A', 'Y')],
+        discordSharing: true,
+      }),
+    );
+    expect(r.rows.filter((x) => x.short !== undefined)).toEqual([]);
+  });
+
+  it('never shortens the status location while it is unknown or only the open crew is known', () => {
+    for (const over of [{ statusLoading: true }, { statusFailed: true }, {}]) {
+      const r = buildPrivacySummary(input({ statusLocations: null, ...over }));
+      expect(row(r, 'statusLocation').short).toBeUndefined();
+    }
+  });
 });

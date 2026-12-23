@@ -8,11 +8,13 @@ import { fetchLifetime, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import type { LifetimeResponse } from '@festie/shared/types';
 import { festivalPhase, formatDateSpan } from '@festie/shared/utils';
+import { RATING_LABEL } from '@festie/shared/constants';
+import { RATING_IONICON } from '../lib/ratingIcon';
 import { Skeleton } from './Skeleton';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import LoadErrorState from './LoadErrorState';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { ArtistNameButton } from './ArtistName';
 
@@ -33,6 +35,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
   // Theme tokens keep the top-three ring visible on Daylight (fixed pastels were 1.5:1).
   const medal = [t.colors.accent.amber, t.colors.text.secondary, t.colors.text.muted] as const;
   const reduceMotion = useReduceMotion();
+  const largeText = useLargeText();
   const router = useRouter();
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const festivalDays = useFestivalDataStore((s) => s.days);
@@ -73,25 +76,14 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
   // but data is already populated, so we must NOT flash the loaded card back to
   // a skeleton — render the stale data until the fresh fetch resolves.
   if (loading && !data) {
-    // Skeleton mirrors the loaded layout (stat grid + timeline) so the card
-    // doesn't pop in height when the data lands — calmer than a bare spinner.
+    // Only the timeline card: one festival has no stat tiles, so drawing them here would make it jump.
     return (
-      <View style={styles.wrap}>
-        <View style={styles.statGrid}>
-          {[0, 1, 2, 3].map((i) => (
-            <View key={i} style={styles.stat}>
-              <Skeleton width={48} height={10} radius={t.radii.xs} />
-              <Skeleton width={36} height={20} radius={t.radii.xs} />
-            </View>
-          ))}
-        </View>
-        <View style={styles.card}>
-          <Skeleton width={140} height={12} radius={t.radii.xs} />
-          <View style={{ height: t.spacing[2] }} />
-          <Skeleton width="100%" height={14} radius={t.radii.xs} />
-          <View style={{ height: t.spacing[2] }} />
-          <Skeleton width="80%" height={12} radius={t.radii.xs} />
-        </View>
+      <View style={styles.card}>
+        <Skeleton width={140} height={12} radius={t.radii.xs} />
+        <View style={{ height: t.spacing[2] }} />
+        <Skeleton width="100%" height={14} radius={t.radii.xs} />
+        <View style={{ height: t.spacing[2] }} />
+        <Skeleton width="80%" height={12} radius={t.radii.xs} />
       </View>
     );
   }
@@ -118,7 +110,14 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
     seenMost.length > 0 ? (
       <View style={styles.card}>
         <View style={styles.cardHead}>
-          <Ionicons name="repeat-outline" size={t.iconSize.compact} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
+          <Ionicons
+            name="repeat-outline"
+            size={t.iconSize.compact}
+            color={t.colors.text.secondary}
+            style={styles.cardHeadIcon}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
           <Text style={styles.cardLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             Artists you&apos;ve seen most
           </Text>
@@ -138,7 +137,13 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
     const empty = (
       <View style={[styles.card, styles.centered]}>
         <View style={styles.emptyIcon}>
-          <Ionicons name="time-outline" size={t.iconSize.lg} color={t.colors.accent.aqua} />
+          <Ionicons
+            name="time-outline"
+            size={t.iconSize.lg}
+            color={t.colors.accent.aqua}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         </View>
         <Text style={styles.emptyTitle}>No history yet</Text>
         <Text style={styles.emptyText}>Rate sets at a festival and your year-over-year timeline builds here.</Text>
@@ -162,27 +167,44 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
   }
 
   const Wrapper = reduceMotion ? View : Animated.View;
-  const avg = totals.avgRating != null ? totals.avgRating.toFixed(1) : '—';
+  const avg = totals.avgRating != null ? `${totals.avgRating.toFixed(1)} of 5` : '—';
 
   return (
     <Wrapper entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)} style={styles.wrap}>
-      {/* Lifetime totals */}
-      <View style={styles.statGrid}>
-        <Stat icon="musical-notes-outline" label="Festivals" value={String(totals.festivalsAttended)} />
-        <Stat icon="flame-outline" label="Sets rated" value={String(totals.totalRated)} />
-        <Stat icon="flame" label="Avg rating" value={avg} accent />
-        <Stat icon="time-outline" label="Hours" value={(totals.totalHours ?? 0).toFixed(1)} />
-      </View>
+      {/* Lifetime totals. With one festival they only repeat its timeline row. */}
+      {byFestival.length > 1 ? (
+        <View style={styles.statGrid}>
+          <Stat icon="musical-notes-outline" label="Festivals" value={String(totals.festivalsAttended)} />
+          <Stat icon="checkmark-circle-outline" label="Sets rated" value={String(totals.totalRated)} />
+          <Stat label="Avg rating" value={avg} accent />
+          <Stat icon="time-outline" label="Hours" value={(totals.totalHours ?? 0).toFixed(1)} />
+        </View>
+      ) : null}
 
       {/* Per-festival timeline */}
       {byFestival.length > 0 ? (
         <View style={styles.card}>
           <View style={styles.cardHead}>
-            <Ionicons name="calendar-outline" size={t.iconSize.compact} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
+            <Ionicons
+              name="calendar-outline"
+              size={t.iconSize.compact}
+              color={t.colors.text.secondary}
+              style={styles.cardHeadIcon}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
             <Text style={styles.cardLabel}>Your festival timeline</Text>
           </View>
           {byFestival.map((f, i) => {
             const span = formatDateSpan(f.startDate, f.endDate);
+            const hours = (f.totalHours ?? 0).toFixed(1);
+            const facts = [
+              `${f.totalRated} rated`,
+              f.avgRating != null ? `${f.avgRating.toFixed(1)} of 5` : null,
+              `${f.stagesVisited} ${f.stagesVisited === 1 ? 'stage' : 'stages'}`,
+              `${f.daysAttended} ${f.daysAttended === 1 ? 'day' : 'days'}`,
+              hours === '1.0' ? '1 hour' : `${hours} hours`,
+            ];
             return (
               <AppPressable
                 key={f.festivalId}
@@ -190,21 +212,24 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
                 onPress={() => router.push({ pathname: '/wrap', params: { festival: f.festivalId } })}
                 activeOpacity={0.8}
                 accessibilityRole="link"
-                accessibilityLabel={`Open your ${f.festivalName || f.festivalId} wrap`}
+                accessibilityLabel={`Open your ${f.festivalName || f.festivalId} wrap. ${facts.filter(Boolean).join(', ')}`}
               >
-                <View style={styles.festHead}>
-                  <Text style={styles.festName} numberOfLines={1}>
-                    {f.festivalName || f.festivalId}
-                  </Text>
-                  {span ? <Text style={styles.festDate}>{span}</Text> : null}
+                <View style={styles.festBody}>
+                  <View style={styles.festHead}>
+                    <Text style={styles.festName} numberOfLines={1}>
+                      {f.festivalName || f.festivalId}
+                    </Text>
+                    {span ? <Text style={styles.festDate}>{span}</Text> : null}
+                  </View>
+                  <Text style={styles.festFacts}>{facts.filter(Boolean).join(' · ')}</Text>
                 </View>
-                <View style={styles.festChips}>
-                  <MetaChip icon="flame" text={`${f.totalRated} rated`} />
-                  {f.avgRating != null ? <MetaChip icon="flame" text={`${f.avgRating.toFixed(1)} avg`} /> : null}
-                  <MetaChip icon="location-outline" text={`${f.stagesVisited} ${f.stagesVisited === 1 ? 'stage' : 'stages'}`} />
-                  <MetaChip icon="sunny-outline" text={`${f.daysAttended} ${f.daysAttended === 1 ? 'day' : 'days'}`} />
-                  <MetaChip icon="time-outline" text={`${(f.totalHours ?? 0).toFixed(1)}h`} />
-                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={t.iconSize.sm}
+                  color={t.colors.text.muted}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
               </AppPressable>
             );
           })}
@@ -215,23 +240,45 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
       {topArtists.length > 0 ? (
         <View style={styles.card}>
           <View style={styles.cardHead}>
-            <Ionicons name="trophy-outline" size={t.iconSize.compact} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
+            <Ionicons
+              name="trophy-outline"
+              size={t.iconSize.compact}
+              color={t.colors.text.secondary}
+              style={styles.cardHeadIcon}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
             <Text style={styles.cardLabel}>Your all-time top artists</Text>
           </View>
-          {topArtists.map((a, i) => (
-            <View key={a.artist} style={[styles.artistRow, i === topArtists.length - 1 && styles.lastRow]}>
-              <View style={[styles.rank, i < 3 && { borderColor: medal[i] }]}>
-                <Text style={styles.rankText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{i + 1}</Text>
-              </View>
-              <ArtistNameButton name={a.artist} textStyle={styles.artistName} numberOfLines={2} />
+          {topArtists.map((a, i) => {
+            const rating = (
               <View style={styles.artistMetaWrap}>
-                <Ionicons name="flame" size={t.iconSize.xs} color={t.colors.accent.amber} />
+                <Ionicons
+                  name={RATING_IONICON[a.bestRating] ?? 'trophy'}
+                  size={t.iconSize.xs}
+                  color={t.colors.text.secondary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
                 <Text style={styles.artistMeta}>
-                  {a.bestRating} · {a.timesRated}×
+                  {RATING_LABEL[a.bestRating] ?? `${a.bestRating}/5`}
+                  {a.timesRated > 1 ? ` · rated ${a.timesRated} times` : ''}
                 </Text>
               </View>
-            </View>
-          ))}
+            );
+            return (
+              <View key={a.artist} style={[styles.artistRow, i === topArtists.length - 1 && styles.lastRow]}>
+                <View style={[styles.rank, i < 3 && { borderColor: medal[i] }]}>
+                  <Text style={styles.rankText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{i + 1}</Text>
+                </View>
+                <View style={styles.artistCell}>
+                  <ArtistNameButton name={a.artist} textStyle={styles.artistName} numberOfLines={2} />
+                  {largeText ? rating : null}
+                </View>
+                {largeText ? null : rating}
+              </View>
+            );
+          })}
         </View>
       ) : null}
 
@@ -246,7 +293,7 @@ function Stat({
   value,
   accent,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon?: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
   accent?: boolean;
@@ -256,12 +303,16 @@ function Stat({
   return (
     <View style={styles.stat}>
       <View style={styles.statHead}>
-        <Ionicons
-          name={icon}
-          size={t.iconSize.xs}
-          color={accent ? t.colors.accent.aqua : t.colors.text.secondary}
-          style={styles.statIcon}
-        />
+        {icon ? (
+          <Ionicons
+            name={icon}
+            size={t.iconSize.xs}
+            color={accent ? t.colors.accent.aqua : t.colors.text.secondary}
+            style={styles.statIcon}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        ) : null}
         <Text style={styles.statLabel} numberOfLines={1}>
           {label}
         </Text>
@@ -271,25 +322,12 @@ function Stat({
   );
 }
 
-function MetaChip({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
-  const t = useTokens();
-  const styles = useStyles();
-  return (
-    <View style={styles.metaChip}>
-      <Ionicons name={icon} size={t.iconSize.xs} color={t.colors.text.secondary} style={styles.metaChipIcon} />
-      <Text style={styles.metaChipText} numberOfLines={1}>
-        {text}
-      </Text>
-    </View>
-  );
-}
-
 const useStyles = makeStyles((t) => ({
   wrap: {
     gap: t.spacing[3],
   },
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -321,7 +359,7 @@ const useStyles = makeStyles((t) => ({
   stat: {
     flexGrow: 1,
     flexBasis: '47%',
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -353,6 +391,12 @@ const useStyles = makeStyles((t) => ({
     borderBottomColor: t.colors.border.default,
     paddingBottom: t.spacing[3],
     paddingTop: t.spacing[1],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+  },
+  festBody: {
+    flex: 1,
     gap: t.spacing[2],
   },
   lastRow: {
@@ -371,23 +415,7 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
-  festChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.spacing[1],
-  },
-  metaChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: t.colors.bg.primary,
-    borderRadius: t.radii.sm,
-    paddingHorizontal: t.spacing[2],
-    paddingVertical: 3,
-  },
-  metaChipIcon: {
-    marginRight: 4,
-  },
-  metaChipText: {
+  festFacts: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
@@ -411,6 +439,9 @@ const useStyles = makeStyles((t) => ({
   rankText: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+  },
+  artistCell: {
+    flex: 1,
   },
   artistName: {
     ...typeStyle('body'),

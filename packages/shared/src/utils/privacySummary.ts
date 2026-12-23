@@ -15,6 +15,8 @@ interface PrivacyRow {
   label: string;
   value: string;
   active: boolean;
+  /** One word for a row that is really off or empty. `value` still holds the whole sentence. */
+  short?: string;
 }
 
 export function buildPrivacySummary(input: {
@@ -89,6 +91,7 @@ export function buildPrivacySummary(input: {
       label: C.publicPage.label,
       value: publicOn ? C.publicPage.on : C.publicPage.off,
       active: publicOn,
+      short: publicOn ? undefined : C.shortOff,
     },
     { key: 'picksLinks', label: C.picksLinks.label, value: C.picksLinks.value, active: false },
     {
@@ -96,9 +99,23 @@ export function buildPrivacySummary(input: {
       label: C.paymentHandles.label,
       value: handles.length ? C.paymentHandles.some(handles.join(' · ')) : C.paymentHandles.none,
       active: handles.length > 0,
+      short: handles.length ? undefined : C.shortNone,
     },
-    { key: 'liveLocation', label: C.liveLocation.label, value: liveValue, active: liveOn },
-    { key: 'statusLocation', label: C.statusLocation.label, value: statusValue, active: statusOn },
+    {
+      key: 'liveLocation',
+      label: C.liveLocation.label,
+      value: liveValue,
+      active: liveOn,
+      short: liveOn ? undefined : C.shortOff,
+    },
+    {
+      key: 'statusLocation',
+      label: C.statusLocation.label,
+      value: statusValue,
+      active: statusOn,
+      // Only the server can say no crew has it: the local fallback sees the open crew alone.
+      short: statusLocations?.length === 0 ? C.shortNone : undefined,
+    },
     ...(input.discordSharing === undefined
       ? []
       : [
@@ -107,6 +124,7 @@ export function buildPrivacySummary(input: {
             label: DISCORD_COPY.shareRowLabel,
             value: discordOn ? C.discordPicks.on : C.discordPicks.off,
             active: discordOn,
+            short: discordOn ? undefined : C.shortOff,
           },
         ]),
     { key: 'profile', label: C.profile.label, value: C.profile.value, active: false },

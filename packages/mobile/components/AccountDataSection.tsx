@@ -50,7 +50,13 @@ export default function AccountDataSection() {
         accessibilityState={{ disabled, busy }}
       >
         <View style={styles.rowIcon}>
-          <Ionicons name="download-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+          <Ionicons
+            name="download-outline"
+            size={t.iconSize.md}
+            color={t.colors.text.secondary}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{DATA_COPY.title}</Text>
@@ -59,7 +65,13 @@ export default function AccountDataSection() {
         {busy ? (
           <ActivityIndicator size="small" color={t.colors.accent.aqua} />
         ) : (
-          <Ionicons name="share-outline" size={t.iconSize.action} color={t.colors.text.placeholder} />
+          <Ionicons
+            name="share-outline"
+            size={t.iconSize.action}
+            color={t.colors.text.placeholder}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         )}
       </AppPressable>
     </View>
@@ -68,7 +80,7 @@ export default function AccountDataSection() {
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,

@@ -25,10 +25,10 @@ export const PRIVACY_COPY = {
   },
   picksLinks: {
     label: 'Links you sent from Share picks',
-    value: "Anyone with one can see that festival's picks. Reset them below.",
+    value: "Anyone with one can see that festival's picks. Stop them with Reset my share links.",
   },
   paymentHandles: {
-    label: 'Payment handles',
+    label: 'How crew pays you',
     some: (list: string) => `Your crews see ${list}.`,
     none: 'None added.',
   },
@@ -56,7 +56,8 @@ export const PRIVACY_COPY = {
     value: 'Your crews see them. Your public page shows them when it is on.',
   },
   noFriendGraph: 'Festie has no friends list and never suggests people to you. Only your crews see your crew data.',
-  freeOffline: 'Festie is free, offline mode included.',
+  shortOff: 'Off',
+  shortNone: 'None',
   stopButton: 'Stop all sharing',
   stopHintNone: 'Nothing is shared right now.',
   checkFailed: "Couldn't check what you share. Try again.",
@@ -73,7 +74,7 @@ export const PRIVACY_COPY = {
 
 export const DATA_COPY = {
   title: 'Download my data',
-  hint: 'A JSON file with everything Festie holds about you: account, picks, crews, ratings, expenses, votes, packing, rides and meet-ups. You can download it once a day.',
+  hint: 'Everything Festie holds about you, in one file. Once a day.',
   button: 'Download my data',
   busy: 'Preparing your file…',
   done: 'Your data is downloaded.',

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { ACCOUNT_COPY, MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { fetchSharingStatus, stopAllSharing } from '@festie/shared/services';
@@ -9,7 +8,6 @@ import type { SharingStatus } from '@festie/shared/services';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useModerationStore, useUIStore } from '@festie/shared/stores';
 import { buildPrivacySummary } from '@festie/shared/utils';
 import Button from './Button';
-import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -27,7 +25,6 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
-  const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const userId = user?.id;
   const sharingVersion = useDiscordSharingVersion();
@@ -164,7 +161,13 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Ionicons name="shield-checkmark-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+        <Ionicons
+          name="shield-checkmark-outline"
+          size={t.iconSize.md}
+          color={t.colors.text.secondary}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
         <Text style={styles.title} accessibilityRole="header">
           {PRIVACY_COPY.title}
         </Text>
@@ -172,14 +175,20 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
       {summary.rows.map((row) => (
         <View key={row.key} style={styles.item} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
           <View style={styles.dotSlot}>{row.active ? <View style={styles.dot} /> : null}</View>
-          <View style={styles.itemBody}>
-            <Text style={styles.label}>{row.label}</Text>
-            <Text style={styles.value}>{row.value}</Text>
-          </View>
+          {row.short ? (
+            <View style={styles.shortBody}>
+              <Text style={[styles.label, styles.shortLabel]}>{row.label}</Text>
+              <Text style={styles.value}>{row.short}</Text>
+            </View>
+          ) : (
+            <View style={styles.itemBody}>
+              <Text style={styles.label}>{row.label}</Text>
+              <Text style={styles.value}>{row.value}</Text>
+            </View>
+          )}
         </View>
       ))}
       <Text style={styles.guarantee}>{PRIVACY_COPY.noFriendGraph}</Text>
-      <Text style={styles.guarantee}>{PRIVACY_COPY.freeOffline}</Text>
       {statusFailed ? (
         <View style={styles.checkFailed}>
           <LiveText style={styles.checkFailedText}>{PRIVACY_COPY.checkFailed}</LiveText>
@@ -233,23 +242,13 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
           </View>
         );
       })}
-      <AppPressable
-        style={styles.policy}
-        onPress={() => router.push('/privacy')}
-        activeOpacity={0.7}
-        accessibilityRole="link"
-        accessibilityLabel={PRIVACY_COPY.policyLink}
-      >
-        <Ionicons name="document-text-outline" size={t.iconSize.action} color={t.colors.text.secondary} />
-        <Text style={styles.policyText}>{PRIVACY_COPY.policyLink}</Text>
-      </AppPressable>
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -273,6 +272,8 @@ const useStyles = makeStyles((t) => ({
   dotSlot: { width: 20, alignItems: 'center', paddingTop: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.accent.aqua },
   itemBody: { flex: 1, gap: 2 },
+  shortBody: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[3] },
+  shortLabel: { flex: 1 },
   label: { ...typeStyle('body'), color: t.colors.text.primary },
   value: { ...typeStyle('caption'), color: t.colors.text.secondary },
   checkFailed: {
@@ -303,12 +304,4 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
   },
   blockedName: { ...typeStyle('caption'), color: t.colors.text.secondary, flex: 1 },
-  policy: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-    minHeight: 44,
-    paddingHorizontal: t.spacing[4],
-  },
-  policyText: { ...typeStyle('body'), color: t.colors.text.secondary },
 }));
