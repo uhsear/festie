@@ -140,7 +140,7 @@ export default function ProviderButtons({ mode, onCredential, only, next, onDisc
     return (
       <div className="relative z-[1] mt-4 w-full max-w-[360px] text-left">
         <p role="alert" className="text-[length:var(--font-size-14)] text-text-secondary">{PROVIDER_COPY.loadFailed}</p>
-        <Button variant="secondary" fullWidth className="mt-2" onClick={() => void refetch()}>
+        <Button type="button" variant="secondary" fullWidth className="mt-2" onClick={() => void refetch()}>
           {PROVIDER_COPY.tryAgain}
         </Button>
       </div>
