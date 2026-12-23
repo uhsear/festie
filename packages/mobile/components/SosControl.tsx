@@ -28,7 +28,7 @@ const RING_R = 29;
 const RING_LENGTH = 2 * Math.PI * RING_R;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-function useScreenReaderEnabled(): boolean {
+export function useScreenReaderEnabled(): boolean {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let mounted = true;
