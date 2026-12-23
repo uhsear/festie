@@ -194,7 +194,10 @@ export function viewAsTarget(
   return { profileId: profile.id, name: profile.name?.trim() || 'Crew member', picks: profile.picks ?? {} };
 }
 
-export const viewAsButtonLabel = (name: string): string => `View as ${name}`;
+/** The button's visible text where the row already shows the name; the spoken label is `viewAsButtonLabel`. */
+export const VIEW_AS_LABEL = 'View as';
+
+export const viewAsButtonLabel = (name: string): string => `${VIEW_AS_LABEL} ${name}`;
 export const viewAsPicksLabel = (name: string): string => `${name}'s picks`;
 
 /**

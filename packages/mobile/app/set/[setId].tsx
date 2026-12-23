@@ -56,6 +56,7 @@ import {
   MAP_COPY,
   stageCoord,
   viewAsButtonLabel,
+  VIEW_AS_LABEL,
   whoGoingEmptyLine,
   setDetailStageName,
   nativeSharePayload,
@@ -299,19 +300,20 @@ export default function SetDetailScreen() {
   const artistLinks = useMemo(() => (set ? getSetLinks(set) : []), [set]);
   const isB2B = (set?.artists?.length ?? 0) > 1;
 
-  // Conflicts: other picked sets whose times overlap this one (web parity).
-  const conflicts = useMemo(() => (set ? clashingSets(sets, myPicks, set.id) : []), [sets, myPicks, set]);
+  // Conflicts: other picked sets whose times overlap this one (web parity). None to settle once the festival is archived.
+  const conflicts = useMemo(() => (set && !readOnly ? clashingSets(sets, myPicks, set.id) : []), [sets, myPicks, set, readOnly]);
 
   // Crew / who's going.
   const { activeCrew, others, crewNotes } = useSetCrew(set ?? null);
 
   // Non-crew picks arrive only as an anonymous count, so the fallback shows the number without names.
   const othersTotal = set ? getPickCount(set.id) : 0;
-  const whoTitle = whoGoingTitle({ crewName: activeCrew?.name, going: others.length, total: othersTotal });
+  const whoTitle = whoGoingTitle({ crewName: activeCrew?.name, going: others.length, total: othersTotal, over: readOnly });
   const whoEmptyLine = whoGoingEmptyLine({
     going: others.length,
     notes: crewNotes.length,
     total: activeCrew ? 0 : othersTotal,
+    over: readOnly,
   });
 
   // ---- Notes (debounced save; flushed on unmount so closing the sheet keeps the text). ----
@@ -931,8 +933,9 @@ export default function SetDetailScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={viewAsButtonLabel(o.name)}
                   >
+                    {/* The row already names the person; repeating a long name here left the row no room for it. */}
                     <Text style={styles.viewAsText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      {viewAsButtonLabel(o.name)}
+                      {VIEW_AS_LABEL}
                     </Text>
                   </AppPressable>
                 ) : null}
@@ -962,7 +965,7 @@ export default function SetDetailScreen() {
         </View>
 
         {/* Crew note */}
-        {currentProfile ? (
+        {currentProfile && (!readOnly || crew.value) ? (
           <View style={styles.section}>
             <Text style={styles.sectionLabel} accessibilityRole="header">
               Crew note (your crew sees this)
