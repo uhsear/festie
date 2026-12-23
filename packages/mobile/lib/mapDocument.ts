@@ -39,6 +39,7 @@
 import { colors, colorsDaylight, durationSpatial, spacing } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
 import { DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { inkOnFill } from './inkOnFill';
 import { safeJsonForScript } from './webviewBridge';
 import {
   MAPLIBRE_CSS_SRC,
@@ -89,6 +90,7 @@ function documentBrand(theme: ThemePreference) {
     coral: c.accent.coral,
     coralStrong: c.accent.coralStrong,
     aqua: c.accent.aqua,
+    aquaInk: inkOnFill(c.accent.aqua, c.text.onAccent, c.text.onLightAccent),
     self: c.map.self,
     ink: c.text.onAccent,
     fallback: c.stage.fallback,
@@ -233,19 +235,20 @@ export function buildMapHtml(
   <script id="mlgl-main" type="text/plain">${MAPLIBRE_JS_SRC}</script>
   <style>
     :root {
-      --festie-coral: ${brand.coral}; --festie-aqua: ${brand.aqua}; --festie-self: ${brand.self}; --festie-self-ring: ${withAlpha(brand.self, 0.25)};
+      --festie-aqua: ${brand.aqua}; --festie-self: ${brand.self}; --festie-self-ring: ${withAlpha(brand.self, 0.25)};
       --festie-ink: ${brand.ink}; --festie-fallback: ${brand.fallback};
     }
     html, body, #map { margin: 0; padding: 0; height: 100%; width: 100%; background: ${ui.bg}; }
+    /* Meeting point: a square flag with its name below it, so a stage's name above the same point stays clear. */
     .festie-marker {
-      width: 18px; height: 18px; border-radius: 50%;
-      background: var(--festie-coral); border: 2px solid var(--festie-ink);
-      box-shadow: 0 0 8px ${withAlpha(brand.coral, 0.6)};
-      /* Rank, not add order, decides overlap: places, meeting point 1, peer 2, self 3, SOS 4. */
-      z-index: 1;
+      width: 26px; height: 26px; border-radius: 8px;
+      background: var(--festie-aqua); color: ${brand.aquaInk}; border: 2px solid var(--festie-ink);
+      display: flex; align-items: center; justify-content: center;
+      /* Rank, not add order, decides overlap: amenity 0, stage 1, chosen place 2, meeting point 3, peer 4, self 5, SOS 6. */
+      z-index: 3;
     }
-    /* Live peer: aqua avatar disc with the member's initials + a pulsing ring,
-       visually distinct from the coral meeting-point pins. */
+    /* Live peer: round aqua avatar disc with the member's initials + a pulsing ring,
+       distinct from the square meeting-point flags. */
     .festie-peer {
       width: 26px; height: 26px; border-radius: 50%;
       background: var(--festie-aqua); color: ${ui.bg}; border: 2px solid var(--festie-ink);
@@ -253,7 +256,7 @@ export function buildMapHtml(
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 4px ${withAlpha(brand.aqua, 0.25)};
       animation: festiePulse 2s ease-out infinite;
-      z-index: 2;
+      z-index: 4;
     }
     /* Stale peer (Snap Map-style): desaturated, no pulse, "last seen N ago" chip
        so an out-of-date dot can't be mistaken for a live one. */
@@ -282,7 +285,7 @@ export function buildMapHtml(
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 6px ${withAlpha(brand.coral, 0.35)};
       animation: festiePulse 1.2s ease-out infinite;
-      z-index: 4;
+      z-index: 6;
     }
     @keyframes festiePulse {
       0% { box-shadow: 0 0 0 0 ${withAlpha(brand.aqua, 0.45)}; }
@@ -293,37 +296,54 @@ export function buildMapHtml(
     @media (prefers-reduced-motion: reduce) {
       .festie-peer, .festie-sos { animation: none; }
     }
-    /* Festival map data (Phase C). Stage = small brand-colored dot + always-on
-       label tag; amenity = larger disc carrying the category glyph. Both visually
-       distinct from the coral meeting dots + aqua peer discs. Color is set inline
-       per-marker from the shared amenityGlyph/stage-color source on the RN side. */
+    /* Festival map data (Phase C). Stage = a signpost: name pill on a stem whose foot
+       is the exact point; amenity = a small disc carrying the category glyph. Color is
+       set inline per-marker from the shared amenityGlyph/stage-color source on the RN side. */
     .festie-stage {
-      width: 14px; height: 14px; border-radius: 50%;
-      border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
+      display: flex; flex-direction: column; align-items: center;
+      z-index: 1;
     }
-    .festie-stage-tag {
-      position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
-      white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
+    .festie-marker-tag, .festie-stage-tag {
+      white-space: nowrap; max-width: ${px(140)}; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.82)}; color: ${ui.text};
       font: 700 ${px(12)}/1.4 -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px;
     }
+    .festie-marker-tag {
+      position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%);
+      border: 1px solid var(--festie-aqua);
+    }
+    .festie-stage-stem { width: 2px; height: 14px; }
     .festie-amenity {
       display: flex; align-items: center; justify-content: center;
-      width: 24px; height: 24px; border-radius: 50%;
+      width: 20px; height: 20px; border-radius: 50%;
       border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
-      font-size: ${px(13)}; line-height: 1;
+      font-size: 12px; line-height: 1;
     }
-    /* A 44px invisible tap target around each small marker, as on web (the markers are 14-30px). */
+    /* First aid stays the largest disc, the only one with room for a glyph that grows with the text. */
+    .festie-medical { width: 24px; height: 24px; font-size: ${px(13)}; }
+    /* The chosen place: a ring, never a scale, because MapLibre positions the marker with transform. */
+    .festie-amenity.festie-selected, .festie-marker.festie-selected, .festie-selected .festie-stage-tag {
+      box-shadow: 0 0 0 2px var(--festie-ink), 0 0 0 5px var(--festie-aqua);
+    }
+    .festie-amenity.festie-selected, .festie-stage.festie-selected { z-index: 2; }
+    /* A 44px invisible tap target around each small marker, as on web. A stage's covers its whole signpost. */
     .festie-marker::after, .festie-peer::after, .festie-sos::after, .festie-stage::after, .festie-amenity::after {
       content: ''; position: absolute; top: 50%; left: 50%;
-      width: 44px; height: 44px; transform: translate(-50%, -50%);
+      width: 44px; height: 44px; min-width: 100%; min-height: 100%; transform: translate(-50%, -50%);
     }
     /* Zoom buttons: 44px touch targets (maplibre ships 29px). */
     .maplibregl-ctrl-group button { width: 44px; height: 44px; }
     .maplibregl-ctrl-group { display: none; }
     .festie-zoom-buttons .maplibregl-ctrl-group { display: block; }
     ${zoomChrome}
+    /* Keeps the tab bar's labels on the theme ground. It is drawn after the markers, so rank 1 covers the plan,
+       stages and amenities; the chosen place, people, SOS and the credit rank above it. */
+    .festie-fade #map::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none;
+      height: calc(var(--festie-bottom-inset, 0px) + 32px);
+      background: linear-gradient(transparent, ${withAlpha(ui.bg, 0.85)});
+    }
     /* The credit ends level with the bottom of SOS; the zoom buttons sit above it. */
     .maplibregl-ctrl-bottom-left { left: ${spacing[4]}px; bottom: calc(var(--festie-bottom-inset, 0px) + ${spacing[5]}px); }
     .maplibregl-ctrl-bottom-left .maplibregl-ctrl { margin: ${spacing[3]}px 0 0; }
@@ -335,7 +355,7 @@ export function buildMapHtml(
        with the zone color. The polygon fill itself is a GL layer beneath every
        marker. Non-interactive. */
     .festie-zone-label {
-      white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; max-width: ${px(140)}; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.7)}; color: ${ui.text};
       font: 700 ${px(12)}/1.3 -apple-system, system-ui, sans-serif;
       letter-spacing: 0.02em; text-transform: uppercase;
@@ -357,7 +377,7 @@ export function buildMapHtml(
       background: var(--festie-self); border: 3px solid var(--festie-ink);
       box-shadow: 0 0 0 6px var(--festie-self-ring);
       pointer-events: none;
-      z-index: 3; /* above stage and amenity markers, which are re-added after it */
+      z-index: 5; /* above stage and amenity markers, which are re-added after it */
     }
   </style>
 </head>
@@ -459,10 +479,39 @@ export function buildMapHtml(
       }
     }
 
+    // The place the open card or the way bar is about, as 'kind:id'. Kept here because renderPins and
+    // renderMapData rebuild every element, which would drop the ring.
+    var SELECTED = null;
+    function markSelected() {
+      PIN_MARKERS.concat(MAPDATA_MARKERS).forEach(function (m) {
+        m.getElement().classList.toggle('festie-selected', m.festiePlace === SELECTED);
+      });
+    }
+    window.__festieSetSelected = function (kind, id) {
+      SELECTED = kind ? kind + ':' + id : null;
+      markSelected();
+    };
+
     // Meeting-point markers. renderPins is now called repeatedly (pins are pushed
     // in after load via __festieSetPins), so we track + remove the previous batch
     // to avoid stacking duplicates on re-push.
     var PIN_MARKERS = [];
+    function flagIcon() {
+      var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '16');
+      svg.setAttribute('height', '16');
+      svg.setAttribute('aria-hidden', 'true');
+      var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M6 21V4h13l-4 4.5 4 4.5H6');
+      path.setAttribute('fill', 'currentColor');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '2.5');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(path);
+      return svg;
+    }
     function renderPins(map, pins) {
       PIN_MARKERS.forEach(function (m) { try { m.remove(); } catch (e) {} });
       PIN_MARKERS = [];
@@ -470,8 +519,13 @@ export function buildMapHtml(
       pins.forEach(function (p) {
         var el = document.createElement('div');
         el.className = 'festie-marker';
-        // a11y: expose marker label to screen readers + automation (the marker
-        // is otherwise a bare styled div with no accessible name).
+        el.appendChild(flagIcon());
+        // A crew wrote this name: textContent only, never parsed as HTML.
+        var tag = document.createElement('span');
+        tag.className = 'festie-marker-tag';
+        tag.textContent = p.label;
+        el.appendChild(tag);
+        // a11y: the full name, because the visible one can be cut.
         var aLabel = p.label + (p.sublabel ? ' - ' + p.sublabel : '');
         el.setAttribute('role', 'button');
         el.setAttribute('aria-label', aLabel);
@@ -485,9 +539,10 @@ export function buildMapHtml(
             post({ type: 'place-select', id: pin.id, kind: 'meeting-point' });
           });
         })(p);
-        var marker = new maplibregl.Marker({ element: el })
+        var marker = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 2] })
           .setLngLat([p.longitude, p.latitude])
           .addTo(map);
+        marker.festiePlace = 'meeting-point:' + p.id;
         PIN_MARKERS.push(marker);
         if (!bounds) {
           bounds = new maplibregl.LngLatBounds([p.longitude, p.latitude], [p.longitude, p.latitude]);
@@ -495,6 +550,7 @@ export function buildMapHtml(
           bounds.extend([p.longitude, p.latitude]);
         }
       });
+      markSelected();
       if (bounds && pins.length > 1 && !FRAMED_PINS) {
         FRAMED_PINS = true;
         fitTo(map, bounds, 16, 0);
@@ -594,7 +650,7 @@ export function buildMapHtml(
     // color arrive resolved from the RN side (shared amenityGlyph) — no category
     // logic here. All text via textContent — never parsed as HTML.
     var MAPDATA_MARKERS = [];
-    // Daylight basemap: darken the amenity and zone colours (same factor as the
+    // Daylight basemap: darken the stage stem, amenity and zone colours (same factor as the
     // shared shadeForDaylight) so they hold 3:1 on the light ground. Non-hex passes through.
     var DAYLIGHT = ${theme === 'daylight'};
     function shade(c) {
@@ -611,14 +667,18 @@ export function buildMapHtml(
         var el = document.createElement('div');
         if (p.kind === 'stage') {
           el.className = 'festie-stage';
-          el.style.background = p.color || 'var(--festie-aqua)';
           var tag = document.createElement('span');
           tag.className = 'festie-stage-tag';
-          tag.style.border = '1px solid ' + (p.color || '${ui.chipBorder}');
+          // RN sends aqua for a stage without a colour, so these fallbacks are only a guard.
+          tag.style.border = '2px solid ' + (shade(p.color) || '${ui.chipBorder}');
           tag.textContent = p.label;
           el.appendChild(tag);
+          var stem = document.createElement('span');
+          stem.className = 'festie-stage-stem';
+          stem.style.background = shade(p.color) || 'var(--festie-aqua)';
+          el.appendChild(stem);
         } else {
-          el.className = 'festie-amenity';
+          el.className = 'festie-amenity' + (p.amenityType === 'medical' ? ' festie-medical' : '');
           el.style.background = shade(p.color) || 'var(--festie-fallback)';
           el.textContent = p.glyph || '';
         }
@@ -633,11 +693,13 @@ export function buildMapHtml(
             post({ type: 'place-select', id: pin.id, kind: pin.kind === 'stage' ? 'stage' : 'amenity' });
           });
         })(p);
-        var marker = new maplibregl.Marker({ element: el })
+        var marker = new maplibregl.Marker({ element: el, anchor: p.kind === 'stage' ? 'bottom' : 'center' })
           .setLngLat([p.longitude, p.latitude])
           .addTo(map);
+        marker.festiePlace = (p.kind === 'stage' ? 'stage:' : 'amenity:') + p.id;
         MAPDATA_MARKERS.push(marker);
       });
+      markSelected();
     }
 
     // Zone polygons (Phase 4A). A single GeoJSON source + a fill + outline layer
@@ -716,8 +778,10 @@ export function buildMapHtml(
           if (map.getLayer(LAYER)) map.setPaintProperty(LAYER, 'raster-opacity', opacity);
         } else {
           map.addSource(SRC, { type: 'image', url: payload.url, coordinates: payload.coordinates });
-          var layer = { id: LAYER, type: 'raster', source: SRC,
-            paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } };
+          var paint = { 'raster-opacity': opacity, 'raster-fade-duration': 0 };
+          // A printed plan at full brightness drowns the markers on the dark map.
+          if (!DAYLIGHT) { paint['raster-brightness-max'] = 0.7; paint['raster-saturation'] = -0.25; }
+          var layer = { id: LAYER, type: 'raster', source: SRC, paint: paint };
           // Keep the site plan UNDER zones: insert before the zones fill if it's
           // already added; otherwise append (zones added later go on top anyway).
           if (map.getLayer('festie-zones-fill')) map.addLayer(layer, 'festie-zones-fill');
@@ -835,10 +899,30 @@ export function buildMapHtml(
           } catch (err) { post({ type: 'error', reason: 'flyto' }); }
         };
 
+        // Moves an opened place into the area its card leaves clear: below top, above the tab bar. Without a
+        // zoom it moves only a place that is covered. offset, not padding, because padding would persist.
+        // below: extra room for a marker that hangs under its point.
+        window.__festieReveal = function (lng, lat, top, zoom, below) {
+          try {
+            var height = map.getContainer().clientHeight;
+            var clearTop = top + 24;
+            var clearBottom = height - INSET.bottom - 24 - (below || 0);
+            var y = map.project([lng, lat]).y;
+            if (!zoom && y >= clearTop && y <= clearBottom) return;
+            map.easeTo({
+              center: [lng, lat],
+              zoom: zoom || map.getZoom(),
+              offset: [0, (clearTop + clearBottom - height) / 2],
+              duration: ${durationSpatial.slow}
+            });
+          } catch (err) { post({ type: 'error', reason: 'flyto' }); }
+        };
+
         // Sent before the first fit and on every change. Never a buildMapHtml input: that would reload the page.
         window.__festieSetInset = function (bottom, stackHeight, stackWidth) {
           INSET = { bottom: bottom, stackHeight: stackHeight, stackWidth: stackWidth };
           document.documentElement.style.setProperty('--festie-bottom-inset', bottom + 'px');
+          document.body.classList.toggle('festie-fade', bottom > 0);
         };
         window.__festieSetZoomButtons = function (on) {
           document.body.classList.toggle('festie-zoom-buttons', !!on);
