@@ -50,6 +50,7 @@ import {
   searchOtherDays,
   searchEmptyCopy,
   searchHiddenByFilters,
+  dayHasTimedSets,
   dayTimesNotOut,
   gridTimesOff,
   groupScheduleSets,
@@ -279,7 +280,7 @@ export default function TimelineScreen() {
   // Does this festival have any timed sets at all? A festival whose lineup is
   // published without set times (everything TBA) renders nothing in the
   // Timeline/Grid views — Cards is the only useful view for it.
-  const festivalHasTimedSets = useMemo(() => allSets.some((s) => s.startTime && s.endTime), [allSets]);
+  const festivalHasTimedSets = useMemo(() => dayHasTimedSets(allSets), [allSets]);
 
   // Shared /cards and /timeline links carry an explicit mobile view request. It
   // is stored once the UI store has restored this festival's remembered choices

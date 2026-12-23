@@ -357,7 +357,7 @@ export function setTimesPending(sets: readonly FestivalSet[] | null | undefined)
   return !!sets && sets.length > 0 && sets.every((s) => !s.startTime);
 }
 
-/** True when any set on the day has a start and end time, whatever the filters hide. */
+/** True when any set in the list (a day's or the whole festival's) has a start and end time, whatever the filters hide. */
 export function dayHasTimedSets(daySets: readonly FestivalSet[]): boolean {
   return daySets.some((s) => !!s.startTime && !!s.endTime);
 }
