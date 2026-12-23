@@ -65,16 +65,29 @@ describe('crew compare source guards', () => {
   it('crew-compare no longer refreshes through loadOverlap', () => {
     expect(read('app/crew-compare.tsx')).not.toContain('loadOverlap(');
   });
-  it('CrewCompareSummary has the free-together strip and the colour key', () => {
+  it('CrewCompareSummary has the free-together strip and no colour key', () => {
     const src = read('components/CrewCompareSummary.tsx');
-    expect(src).toContain('Free together');
-    expect(src).toContain('Crew colour key');
+    expect(src).toContain('Everyone free');
+    expect(src).not.toContain('Crew colour key');
   });
   it('CrewCompareSummary shows the split and together lists', () => {
     const src = read('components/CrewCompareSummary.tsx');
-    expect(src).toContain('Split');
-    expect(src).toContain('Together');
+    expect(src).toContain('Crew splits up');
+    expect(src).toContain('Sets together');
     expect(read('app/crew-compare.tsx')).toContain('split={split}');
+  });
+  it('the three lists sit behind one closed row', () => {
+    const src = read('components/CrewCompareSummary.tsx');
+    expect(src).toContain('Free times and splits');
+    expect(src).toContain('const [open, setOpen] = useState(false);\n  const router');
+    expect(src).toContain("name={open ? 'chevron-up' : 'chevron-down'}");
+  });
+  it('an archived festival offers no Add and no meeting point', () => {
+    const screen = read('app/crew-compare.tsx');
+    expect(screen).toContain('!p && col.isMe && !readOnly');
+    expect(screen.indexOf('useFestivalReadOnly()')).toBeGreaterThan(-1);
+    expect(screen.indexOf('useFestivalReadOnly()')).toBeLessThan(screen.indexOf('if (!user)'));
+    expect(read('components/CrewCompareSummary.tsx')).toMatch(/\{readOnly \? null : \(\s*<Button\s+label="Add meeting point"/);
   });
   it('CrewSuggestionStrip takes a title', () => {
     expect(read('components/CrewSuggestionStrip.tsx')).toContain('title');
@@ -87,8 +100,12 @@ describe('crew compare design sweep round 2', () => {
     const scroll = src.slice(src.indexOf('<ScrollView\n          style={styles.flex1}'));
     expect(scroll.slice(0, 700)).toContain('{renderListHeader(false)}');
   });
-  it('labels the sort chips and caps every grid text at the font scale', () => {
-    expect(src).toContain('Sort by\n');
+  it('puts the sort control in the corner cell, names both orders and caps every grid text at the font scale', () => {
+    const corner = src.slice(src.indexOf('styles.cornerCell'), src.indexOf('styles.headerClip'));
+    expect(corner).toContain("sort === 'time' ? 'By time' : 'Most picked'");
+    expect(corner).toContain("setSort(sort === 'time' ? 'mix' : 'time')");
+    expect(corner).toContain("`Sort sets, ${sort === 'time' ? 'by time' : 'most picked'}`");
+    expect(corner).toContain('accessibilityHint="Switches the order."');
     expect(src).not.toMatch(/<Text style=\{styles\.(colHeaderText|cornerText|dash)\}>/);
   });
   it('announces Add with its priority and keeps empty cells out of the swipe order', () => {
@@ -100,7 +117,7 @@ describe('crew compare design sweep round 2', () => {
     expect(src).toContain('<View style={styles.stickyBlock}>');
     expect(src).toContain("[name, timeRange, stageName].filter(Boolean).join(', ')");
     expect(src).toContain("'TBA'");
-    expect(src).toContain("flexWrap: 'wrap'");
+    expect(src).toContain('<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysContent}>');
   });
 });
 
@@ -123,10 +140,11 @@ describe('crew compare design round 3', () => {
 
 describe('crew compare design sweep round 4', () => {
   const src = read('app/crew-compare.tsx');
-  it('shows the crew line, a member colour dot and a sideways hint', () => {
+  it('shows the crew line, with no member colours and no sideways hint', () => {
     expect(src).toContain("pluralize(columns.length, 'member')");
-    expect(src).toContain('styles.cellDot');
-    expect(src).toContain('columns.length > 2');
+    expect(src).not.toContain('cellDot');
+    expect(src).not.toContain('colBar');
+    expect(src).not.toContain('Swipe the grid');
   });
   it('wraps friend-picks banner buttons and uses the corrected stage colour for the badge border', () => {
     const fp = read('app/friend-picks.tsx');

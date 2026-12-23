@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
-import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
+import { useFestivalCrew, useCrewCompare, useFestival, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy, pluralize } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
@@ -74,6 +74,7 @@ export default function CrewCompareScreen() {
 
   const festivalId = currentFestival?.id;
   const ready = status === 'ready';
+  const readOnly = useFestivalReadOnly();
   const [sort, setSort] = useState<'time' | 'mix'>('time');
   // The hook reloads the profiles the grid reads once the crew and festival have settled.
   const { columns, rows, freeTogether, split, together, notThere, timeZone, alone, loading, refreshing, error, refresh } =
@@ -286,51 +287,12 @@ export default function CrewCompareScreen() {
         />
       </View>
 
-      {/* Day selector + sort */}
       {withDayChips ? dayChips : null}
       {notThere.length > 0 ? (
         <Text style={styles.notThere} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {`Not there ${days.find((d) => d.index === selectedDay)?.label ?? days.find((d) => d.index === selectedDay)?.date ?? 'this day'}: ${memberSummary(notThere.map((c) => c.name))}`}
         </Text>
       ) : null}
-      {columns.length > 2 ? (
-        <Text style={styles.notThere} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          Swipe the grid sideways for more members.
-        </Text>
-      ) : null}
-      <View style={styles.sortRow} accessibilityRole="radiogroup">
-        <Text style={styles.sortLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          Sort by
-        </Text>
-        {(
-          [
-            ['time', 'Time'],
-            ['mix', 'Most picked'],
-          ] as const
-        ).map(([key, label]) => {
-          const active = sort === key;
-          return (
-            <AppPressable
-              key={key}
-              style={styles.dayChip}
-              onPress={() => setSort(key)}
-              activeOpacity={0.7}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: active }}
-            >
-              <View style={[styles.dayChipBg, active && styles.dayChipBgActive]} pointerEvents="none" />
-              <Text
-                style={[styles.dayText, active && styles.dayTextActive]}
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                textBreakStrategy="simple"
-              >
-                {label}
-              </Text>
-            </AppPressable>
-          );
-        })}
-      </View>
-
     </>
   );
 
@@ -367,11 +329,19 @@ export default function CrewCompareScreen() {
           <View style={styles.stickyBlock}>
             {dayChips}
             <View style={styles.stickyHeader}>
-              <View style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad]}>
+              <AppPressable
+                style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad]}
+                onPress={() => setSort(sort === 'time' ? 'mix' : 'time')}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Sort sets, ${sort === 'time' ? 'by time' : 'most picked'}`}
+                accessibilityHint="Switches the order."
+              >
+                <Ionicons name="swap-vertical" size={t.iconSize.sm} color={t.colors.text.primary} />
                 <Text style={styles.cornerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  Set
+                  {sort === 'time' ? 'By time' : 'Most picked'}
                 </Text>
-              </View>
+              </AppPressable>
               <View style={styles.headerClip}>
                 <Animated.View style={[styles.headerRow, { transform: [{ translateX: Animated.multiply(scrollX, -1) }] }]}>
                   {columns.map((col) => (
@@ -380,7 +350,6 @@ export default function CrewCompareScreen() {
                       <Text style={styles.colHeaderText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {col.isMe ? 'You' : col.name}
                       </Text>
-                      <View style={[styles.colBar, { backgroundColor: col.color }]} />
                     </View>
                   ))}
                 </Animated.View>
@@ -449,7 +418,7 @@ export default function CrewCompareScreen() {
                   <View key={set.id} style={[styles.gridRow, styles.gridRowHeight, { height: rowHeight }]}>
                     {columns.map((col) => {
                       const p = picks[col.profileId];
-                      if (!p && col.isMe) {
+                      if (!p && col.isMe && !readOnly) {
                         const artist = artistDisplayName(set, currentFestival?.b2bSeparator);
                         return (
                           <AppPressable
@@ -517,10 +486,6 @@ export default function CrewCompareScreen() {
                                 {PRIORITY_LABEL[p]}
                               </Text>
                             </View>
-                          ) : null}
-                          {p ? (
-                            // The header row scrolls away in long lists, so each pick carries its member colour.
-                            <View style={[styles.cellDot, { backgroundColor: col.color }]} />
                           ) : (
                             <Text style={styles.dash} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                               —
@@ -566,10 +531,6 @@ const useStyles = makeStyles((t) => ({
   },
   growFill: {
     flexGrow: 1,
-  },
-  sortLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
   },
   daysWrap: {
     paddingVertical: t.spacing[3],
@@ -617,20 +578,6 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingTop: t.spacing[2],
   },
-  sortRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: t.spacing[2],
-    alignItems: 'center',
-    paddingHorizontal: t.spacing[4],
-    gap: t.spacing[2],
-    paddingBottom: t.spacing[2],
-  },
-  colBar: {
-    height: 3,
-    width: CELL_W - 24,
-    borderRadius: 2,
-  },
   addCell: {
     gap: 2,
   },
@@ -669,16 +616,17 @@ const useStyles = makeStyles((t) => ({
     height: HEADER_H,
   },
   cornerCell: {
-    justifyContent: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: t.spacing[1],
     height: HEADER_H,
   },
   gridRowHeight: {
     justifyContent: 'center',
   },
   cornerText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    textTransform: 'uppercase',
+    ...typeStyle('caption', 700),
+    color: t.colors.text.primary,
   },
   colHeader: {
     width: CELL_W,
@@ -700,11 +648,6 @@ const useStyles = makeStyles((t) => ({
   },
   rowHeaderText: {
     gap: 2,
-  },
-  cellDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
   crewLine: {
     ...typeStyle('caption'),
