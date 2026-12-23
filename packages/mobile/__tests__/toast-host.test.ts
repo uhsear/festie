@@ -36,6 +36,15 @@ describe('t3 toast host source guards', () => {
     expect(src).toContain('useListBottomInset(');
   });
 
+  // Tapping SOS shows "Hold to send SOS": over the button, the toast would block the hold it asks for.
+  it('Toaster sits above the SOS button on every screen that has one', () => {
+    const src = read('components/Toaster.tsx');
+    expect(src).toContain("const SOS_SCREENS = ['(tabs)/crew', '(tabs)/map', 'festival-mode'];");
+    expect(src).toContain("SOS_SCREENS.includes(useSegments().join('/')) ? SOS_CLEARANCE : 0");
+    const withSos = ['app/(tabs)/crew.tsx', 'app/(tabs)/map.tsx', 'app/festival-mode.tsx'];
+    for (const screen of withSos) expect(read(screen)).toContain('<SosControl');
+  });
+
   // An empty FullWindowOverlay is a full-screen native window that iOS 18 accessibility (VoiceOver, XCUITest/Maestro) treats as the whole screen, so the app tree below it goes empty.
   it('Toaster mounts the iOS overlay only while a toast is visible', () => {
     const src = read('components/Toaster.tsx');

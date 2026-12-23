@@ -22,7 +22,7 @@ import { useNow } from '../hooks/useNow';
 import { useLastKnownFix } from '../hooks/useLastKnownFix';
 import { setReturnTo } from '../lib/returnTo';
 import { safeStageColor } from '../lib/stageColor';
-import SosControl, { SOS_CONTROL_CLEARANCE } from '../components/SosControl';
+import SosControl from '../components/SosControl';
 import EmptyState from '../components/EmptyState';
 import LoadErrorState from '../components/LoadErrorState';
 import { Skeleton } from '../components/Skeleton';
@@ -114,6 +114,7 @@ export default function FestivalModeScreen() {
   // While sets are live the hero cards are compact, so the next set follows them straight away instead of sitting below the crew.
   const liveNow = selection.current.length > 0;
   const crewId = crew?.id;
+  const sosRow = !!currentFestival && !after && !!crewId;
   const { balance, balanceLoad } = useWrapUpBalance(crewId, after, user?.id);
   const moneyOwed = balance !== null && Math.abs(balance) > 0.01;
 
@@ -154,7 +155,7 @@ export default function FestivalModeScreen() {
   );
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, sosRow && { paddingBottom: insets.bottom }]}>
       <Stack.Screen options={{ title: COPY.nowNext.name, headerShown: true }} />
       {!currentFestival && loadState === 'error' ? (
         <LoadErrorState
@@ -184,7 +185,7 @@ export default function FestivalModeScreen() {
           }
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: crewId && !after ? insets.bottom + SOS_CONTROL_CLEARANCE : Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
+            { paddingBottom: sosRow ? t.spacing[4] : Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
           ]}
         >
           <View style={styles.header}>
@@ -298,7 +299,7 @@ export default function FestivalModeScreen() {
           {after && (user || theme !== 'daylight') ? null : <DaylightToggle />}
         </ScrollView>
       )}
-      {currentFestival && !after ? <SosControl crewId={crewId} bottomInset={insets.bottom} /> : null}
+      {sosRow ? <SosControl docked crewId={crewId} /> : null}
     </View>
   );
 }
