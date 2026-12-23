@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { typeRoles } from '@festie/shared/tokens';
-import { fitCompareColumns } from '../lib/compareColumns';
+import { fitCompareColumns, isWideCompare, nextRowHeights } from '../lib/compareColumns';
 import { read } from './read-source';
 
 
@@ -38,10 +38,27 @@ describe('crew compare source guards', () => {
     // two 2 dp gaps, 2 dp above and below, the 1 dp hairline
     expect(Math.ceil(constant('WIDE_ROW_H') * scale)).toBeGreaterThanOrEqual(2 * (line('label') + line('caption')) * scale + 4 + 4 + 1);
   });
-  it('widens the set column only from 600 dp and only when every member still fits', () => {
+  it.each([
+    ['narrow row', 'ROW_H', 1, 95],
+    ['narrow row', 'ROW_H', 1.4, 133],
+    ['wide row', 'WIDE_ROW_H', 1.4, 118],
+  ])('keeps the %s (%s) short at font scale %f: at most %i dp', (_row, name, scale, max) => {
+    expect(Math.ceil(constant(name) * scale)).toBeLessThanOrEqual(max);
+  });
+  it.each([
+    // width, font scale, member columns -> wide set column
+    [673, 1.4, 4, false],
+    [673, 1, 6, false],
+    [800, 1.4, 2, true],
+    [599, 1, 2, false],
+    [600, 1, 2, true],
+  ])('at %i dp, font scale %f, %i columns the wide set column is %s', (width, scale, count, wide) => {
+    expect(isWideCompare(width, width - 32, count, Math.round(76 * scale), Math.round(240 * scale))).toBe(wide);
+  });
+  it('the screen takes the wide set column from that rule', () => {
     const src = read('app/crew-compare.tsx');
-    expect(src).toContain('const twoPane = width >= 600;');
-    expect(src).toContain('twoPane && width - 2 * t.spacing[4] - columns.length * minCellW >= wideHeaderW');
+    expect(src).toContain('const twoPane = width >= TWO_PANE_W;');
+    expect(src).toContain('isWideCompare(width, width - 2 * t.spacing[4], columns.length, minCellW, wideHeaderW)');
   });
   it('every pull-to-refresh spinner has a themed background', () => {
     const files = ['crew-compare', 'admin/analytics', 'admin/audit', 'admin/crews', 'admin/index',
@@ -131,6 +148,23 @@ describe('crew compare source guards', () => {
   });
   it('CrewSuggestionStrip takes a title', () => {
     expect(read('components/CrewSuggestionStrip.tsx')).toContain('title');
+  });
+});
+
+describe('crew compare measured rows', () => {
+  const none: Record<string, number> = {};
+  it('ignores a row at the minimum or less than 1 dp over it', () => {
+    expect(nextRowHeights(none, 'a', 93, 93)).toBe(none);
+    expect(nextRowHeights(none, 'a', 93.9, 93)).toBe(none);
+  });
+  it('stores a taller row unrounded, and only once', () => {
+    const stored = nextRowHeights(none, 'a', 110.4, 93);
+    expect(stored).toEqual({ a: 110.4 });
+    expect(nextRowHeights(stored, 'a', 110.4, 93)).toBe(stored);
+    expect(nextRowHeights(none, 'a', 94, 93)).toEqual({ a: 94 });
+  });
+  it('drops the entry of a row that returns to the minimum and keeps the others', () => {
+    expect(nextRowHeights({ a: 110, b: 120 }, 'a', 93, 93)).toEqual({ b: 120 });
   });
 });
 

@@ -23,7 +23,7 @@ import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTo
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { useHaptics } from '../hooks/useHaptics';
-import { fitCompareColumns } from '../lib/compareColumns';
+import { fitCompareColumns, isWideCompare, nextRowHeights, TWO_PANE_W } from '../lib/compareColumns';
 import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from '../components/AppPressable';
 import Avatar from '../components/Avatar';
@@ -66,7 +66,7 @@ export default function CrewCompareScreen() {
   // The set column and pick cells widen with the user's font scale (capped like the text) so a pill never spills into its neighbour.
   const { fontScale, width } = useWindowDimensions();
   const textScale = Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE);
-  const twoPane = width >= 600;
+  const twoPane = width >= TWO_PANE_W;
   // The avatar and its gap, plus one caption line.
   const headerH = Math.ceil(30 + 18 * textScale);
   const minCellW = Math.round(CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
@@ -88,9 +88,8 @@ export default function CrewCompareScreen() {
   // The hook reloads the profiles the grid reads once the crew and festival have settled.
   const { columns, rows, freeTogether, together, notThere, timeZone, alone, loading, refreshing, error, refresh } =
     useCrewCompare(sort, ready);
-  // The wide set column must never push a member column off screen.
   const wideHeaderW = Math.round(WIDE_ROW_HEADER_W * textScale);
-  const wide = twoPane && width - 2 * t.spacing[4] - columns.length * minCellW >= wideHeaderW;
+  const wide = isWideCompare(width, width - 2 * t.spacing[4], columns.length, minCellW, wideHeaderW);
   const rowHeaderW = wide ? wideHeaderW : Math.round(ROW_HEADER_W * textScale);
   const rowHeight = wide ? Math.ceil(WIDE_ROW_H * textScale) : narrowRowHeight;
   const { cellW, visible } = fitCompareColumns(width - 2 * t.spacing[4] - rowHeaderW, minCellW, columns.length);
@@ -120,15 +119,7 @@ export default function CrewCompareScreen() {
   // Only rows taller than the minimum are stored, so the others never re-render the grid.
   const [heights, setHeights] = useState<Record<string, number>>({});
   const measureRow = (setId: string, height: number) =>
-    setHeights((prev) => {
-      // Android rounds a minimum-height row to whole pixels, so less than 1 dp over is not a taller row.
-      const tall = height - rowHeight >= 1 ? height : undefined;
-      if (prev[setId] === tall) return prev;
-      const next = { ...prev };
-      if (tall === undefined) delete next[setId];
-      else next[setId] = tall;
-      return next;
-    });
+    setHeights((prev) => nextRowHeights(prev, setId, height, rowHeight));
 
   // A failed refresh keeps a grid that already loaded; only an empty grid gets the full-screen error.
   useEffect(() => {
