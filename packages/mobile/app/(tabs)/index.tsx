@@ -6,7 +6,6 @@ import {
   RefreshControl,
   BackHandler,
   AppState,
-  Platform,
   useWindowDimensions,
   type ListRenderItem,
   type ScrollViewInstance,
@@ -15,7 +14,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useFestivalDataStore,
   useFestivalStore,
@@ -60,7 +58,7 @@ import {
 } from '@festie/shared/utils';
 import type { FestivalSet, LineupEntry, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import { useListBottomInset } from '../../hooks/useListBottomInset';
+import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
 import { safeStageColor } from '../../lib/stageColor';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -90,7 +88,6 @@ import ScheduleTimelineView from '../../components/schedule/ScheduleTimelineView
 import { EntryRow, SetRow } from '../../components/schedule/CardRows';
 
 const SLOT_MINUTES = 15;
-const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
 
 export default function TimelineScreen() {
   const t = useTokens();
@@ -103,7 +100,6 @@ export default function TimelineScreen() {
   const requestedViewMode: 'cards' | 'timeline' | null =
     requestedView === 'cards' || requestedView === 'timeline' ? requestedView : null;
   const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   // Timeline view: the page scrolls as one, like Cards. These sizes let the
   // timeline fill the whole viewport once the controls scroll away.
   const [timelineViewportH, setTimelineViewportH] = useState(0);
@@ -115,12 +111,12 @@ export default function TimelineScreen() {
   // sidebars, so we widen the gutter and cap the content column — when the
   // window is wider than maxContentWidth the extra space is split evenly,
   // centering the content instead of stretching it edge-to-edge.
-  // NativeTabs floats above screen content on iOS, so shrink the scroll viewport
-  // by its chrome + home-indicator height. Keep the normal 24pt list-end cushion
+  // NativeTabs floats above screen content on iOS, so end the scroll viewport at
+  // the top of the bar. Keep the normal 24pt list-end cushion
   // inside that viewport; padding alone still lets rows paint under the tab bar.
   // Android's Material tab bar already lays the body out above itself.
   const listBottomPad = useListBottomInset({ includeSafeArea: false });
-  const scheduleViewportBottomInset = Platform.OS === 'ios' ? IOS_NATIVE_TAB_BAR_HEIGHT + insets.bottom : 0;
+  const scheduleViewportBottomInset = useTabBarInset();
   const isTablet = width >= 700;
   const maxContentWidth = 760;
   const hPad = useMemo(() => {
