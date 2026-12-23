@@ -332,10 +332,19 @@ export const CHECKIN_DURATIONS = [
   { minutes: 120, label: '2 hours' },
 ] as const;
 
+// The chip says "2 hours", but the sentence needs "a 2 hour timer".
+const startTimerLabel = (duration: string) => `Start a ${duration.replace(/s$/, '')} timer`;
+
 export const CHECKIN_COPY = {
   title: 'Check-in timer',
   idleBody:
     "Walking somewhere alone? Start a timer. If you don't check in on time, your crew gets an SOS with your last location.",
+  startHeading: 'Start a timer',
+  startA11y: startTimerLabel,
+  confirmTitle: (duration: string) => `${startTimerLabel(duration)}?`,
+  confirmBody: "If you don't check in on time, your crew gets an SOS with your last location.",
+  confirmStart: 'Start',
+  confirmCancel: 'Cancel',
   activeTitle: (clock: string) => `Check in by ${clock}`,
   activeBody: (countdown: string) => `${countdown} left. Tap I'm OK when you get there, or your crew gets an SOS.`,
   ok: "I'm OK",

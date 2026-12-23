@@ -7,7 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useFestivalStore, useFestivalModeStore, useLiveLocationStore } from '@festie/shared/stores';
+import { useCrewStore, useFestivalStore, useFestivalModeStore, useLiveLocationStore } from '@festie/shared/stores';
 import { LOW_POWER_COPY } from '@festie/shared/constants';
 import type { Crew, Festival, User } from '@festie/shared/types';
 import { useTokens } from '../../hooks/useTokens';
@@ -62,6 +62,8 @@ export default function CrewFindTab({
   const t = useTokens();
   const reduceMotion = useReduceMotion();
   const sharingHere = useLiveLocationStore((s) => s.shareIntent?.crewId === crew.id);
+  // Exactly one, not "at most one": a list that has not loaded must not hide the check-in card.
+  const solo = useCrewStore((s) => (s.crewMembers.length ? s.crewMembers : crew.members)?.length === 1);
   const [pointsEmpty, setPointsEmpty] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const meetingPointsY = useRef(0);
@@ -83,7 +85,7 @@ export default function CrewFindTab({
       <CrewSos crewId={crew.id} currentUserId={user.id} />
       <CrewFacesRow />
       {inviteCard}
-      <CrewCheckIn crewId={crew.id} />
+      <CrewCheckIn crewId={crew.id} solo={solo} />
 
       {pointsEmpty && !crew.homeBaseLocation ? null : <SectionLabel>Meeting points</SectionLabel>}
       <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner && !readOnly} />
