@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { read } from './read-source';
+
+const members = read('components/crew/CrewMembersTab.tsx');
+const lock = read('components/CrewLockRow.tsx');
+const header = members.slice(members.indexOf('ListHeaderComponent'), members.indexOf('ListEmptyComponent'));
+const empty = members.slice(members.indexOf('ListEmptyComponent'), members.indexOf('ListFooterComponent'));
+const footer = members.slice(members.indexOf('ListFooterComponent'));
+
+describe('crew Members tab on an ended festival', () => {
+  it('gates the invite bar, Your days and the empty-state invite on readOnly', () => {
+    expect(header).toContain('{!readOnly && crew.inviteCode ? (');
+    expect(header).toContain('{!readOnly && crewFestival ? (');
+    expect(empty).toContain("message={readOnly ? undefined : 'Share your invite code to bring friends in.'}");
+    expect(empty).toMatch(/action=\{\s*!readOnly && crew\.inviteCode\s*\?/);
+  });
+
+  it('puts the new-crew row first when read-only, else under Manage', () => {
+    expect(header).toContain('{readOnly ? newCrewRow : null}');
+    expect(header.indexOf('{staleNote}')).toBeLessThan(header.indexOf('{readOnly ? newCrewRow : null}'));
+    expect(footer).toMatch(/^ListFooterComponent=\{\s*<>\{readOnly \? null : \(/);
+    expect(footer.indexOf('{newCrewRow}')).toBeGreaterThan(footer.indexOf('>Manage</SectionLabel>'));
+    expect(members.match(/testID="crew-action-reform"/g)).toHaveLength(1);
+    expect(members).toContain('[styles.overlapToggle, readOnly && styles.overlapTogglePrimary]');
+  });
+
+  it('keeps the avatar and key icon away from screen readers', () => {
+    expect(members).toMatch(/<Avatar [^>]*\bdecorative \/>/);
+    expect(members).toMatch(/name="key-outline"[^>]*importantForAccessibility="no-hide-descendants"/);
+  });
+});
+
+describe('crew lock hint', () => {
+  it('follows the switch in the text and the accessibility hint', () => {
+    expect(lock).toContain('const hint = locked ? COPY.crewLock.hintOn : COPY.crewLock.hintOff;');
+    expect(lock).toContain('accessibilityHint={hint}');
+    expect(lock).toMatch(/\{hint\}\s*<\/Text>/);
+  });
+});

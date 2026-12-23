@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { read } from './read-source';
 
-const wrap = read('app/wrap.tsx');
+const find = read('components/crew/CrewFindTab.tsx');
 
-describe('crew wrap album field on Android', () => {
+describe('crew album field on Android', () => {
   it('lifts the album-link field above the keyboard with useKeyboardScrollInset', () => {
-    expect(wrap).toContain("import { useKeyboardScrollInset } from '../hooks/useKeyboardScrollInset'");
-    expect(wrap).toContain('const keyboardInset = useKeyboardScrollInset(scrollRef)');
-    expect(wrap).toMatch(/paddingBottom: Math\.max\([^\n]*\) \+ keyboardInset/);
+    expect(find).toContain("import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset'");
+    expect(find).toContain('const keyboardInset = useKeyboardScrollInset(scrollRef)');
+    expect(find).toContain('<View style={{ height: keyboardInset }} />');
+  });
+
+  it('the wrap has no album form, only the open button', () => {
+    expect(read('app/wrap.tsx')).not.toContain('CrewPhotoLink');
   });
 });
