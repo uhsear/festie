@@ -291,7 +291,6 @@ export const ARCHIVE_COPY = {
   banner: 'This festival has ended',
   bannerDetail: 'You can look back at the lineup, picks and Wrap. Nothing here can be changed.',
   pickerSection: 'Past festivals',
-  pickerSectionHint: 'Older festivals, kept for good',
   pickerBack: 'Back to festivals',
   searchPast: 'Search past festivals',
   pickerEmpty: 'No past festivals yet.',

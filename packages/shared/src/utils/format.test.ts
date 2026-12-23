@@ -21,6 +21,7 @@ import {
   artistLinkEntries,
   isSafeExternalUrl,
   formatFestivalDateRange,
+  festivalVenue,
 } from './format';
 import { formatDate } from './analyticsNormalize';
 import type { FestivalSet } from '../types/domain';
@@ -409,6 +410,14 @@ describe('formatDateSpan', () => {
   });
   it('returns null when both ends are missing', () => {
     expect(formatDateSpan(null, null)).toBeNull();
+  });
+});
+
+describe('festivalVenue', () => {
+  it('keeps the text before the first separator, or the whole text without one', () => {
+    expect(festivalVenue('Tinker Field · 1610 W Church St · Orlando')).toBe('Tinker Field');
+    expect(festivalVenue('Orlando, FL')).toBe('Orlando, FL');
+    expect(festivalVenue(' · Orlando')).toBe(' · Orlando');
   });
 });
 

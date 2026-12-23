@@ -61,6 +61,11 @@ export function formatDateSpan(start: string | null | undefined, end: string | n
   return a || b;
 }
 
+/** The venue of a festival location: "Tinker Field · 1610 W Church St, Orlando" gives "Tinker Field". Without a " · " it is the whole text. */
+export function festivalVenue(location: string): string {
+  return location.split(' · ')[0] || location;
+}
+
 const hourCycles = new Map<string, boolean>();
 
 /**
