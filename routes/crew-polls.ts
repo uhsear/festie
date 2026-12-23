@@ -222,7 +222,6 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
           crewNotify?.toUsers({
             crewId,
             userIds,
-            kind: 'poll',
             actorId: userId,
             text: `${req.user.username} is waiting for your vote: ${truncate(poll.question, 80)}`,
           }),

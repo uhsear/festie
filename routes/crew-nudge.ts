@@ -113,7 +113,6 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
         void crewNotify?.toUsers({
           crewId,
           userIds: [toId],
-          kind: 'member',
           type: 'crew_nudge',
           actorId: fromId,
           text: `${req.user.username || 'A crewmate'} is looking for you.`,
