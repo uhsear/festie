@@ -376,7 +376,7 @@ describe('SetCard', () => {
     it('shows one control and no trio until it is tapped', () => {
       touch();
       render(<SetCard {...defaultProps} />);
-      expect(screen.getByRole('button', { name: 'Set priority for Daft Punk' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('button', { name: 'Pick Daft Punk' })).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByLabelText('Must See: Daft Punk')).not.toBeInTheDocument();
     });
 
@@ -385,7 +385,7 @@ describe('SetCard', () => {
       const savePick = vi.fn();
       vi.mocked(usePicks).mockReturnValue({ getMyPick: vi.fn(() => null), savePick, getMyNote: vi.fn(() => '') } as unknown as ReturnType<typeof usePicks>);
       render(<SetCard {...defaultProps} />);
-      await userEvent.click(screen.getByRole('button', { name: 'Set priority for Daft Punk' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Pick Daft Punk' }));
       await userEvent.click(screen.getByLabelText('Must See: Daft Punk'));
       expect(savePick).toHaveBeenCalledWith('fest-1', 'set-1', 'must');
       expect(screen.queryByLabelText('Must See: Daft Punk')).not.toBeInTheDocument();
@@ -402,9 +402,9 @@ describe('SetCard', () => {
     it('collapses on Escape', async () => {
       touch();
       render(<SetCard {...defaultProps} />);
-      await userEvent.click(screen.getByRole('button', { name: 'Set priority for Daft Punk' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Pick Daft Punk' }));
       await userEvent.keyboard('{Escape}');
-      expect(screen.getByRole('button', { name: 'Set priority for Daft Punk' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Pick Daft Punk' })).toHaveFocus();
     });
   });
 

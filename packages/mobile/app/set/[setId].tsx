@@ -605,6 +605,7 @@ export default function SetDetailScreen() {
           <View style={styles.artistText}>
             <Text
               style={styles.artist}
+              testID="set-sheet-artist"
               accessibilityRole="header"
               maxFontSizeMultiplier={typeScaleCap('display-lg')}
               // The nested name presses are not focusable by VoiceOver or TalkBack, so offer each as an action.
