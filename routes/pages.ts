@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { hashSessionToken } from '../lib/crypto-auth';
 import { festivalDateRange, festivalEnded, renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage, spaWarmList } from '../lib/festival-page.js';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
-import { renderInviteJoinPage, renderInviteErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
+import { renderInviteJoinPage, renderInviteErrorPage, renderInviteLoadErrorPage, renderInviteIcs,INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
 import { actsDayCoverage } from '../lib/lineup.js';
 import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script.js';
@@ -63,7 +63,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     } catch (error: any) {
       log.error('crew invite page failed', { error: error.message });
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(500).send(renderInviteErrorPage(INVITE_ERROR_MESSAGES.failed));
+      return res.status(500).send(renderInviteLoadErrorPage());
     }
   });
 
