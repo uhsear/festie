@@ -160,6 +160,16 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     return userIds.filter((uid) => !seen.has(uid));
   }
 
+  /** Festival load for the hourly sweeps: a failed read is null, because the next sweep tries again. The admin alerts let it throw. */
+  async function loadFestival(festivalId: string, label: string): Promise<any> {
+    try {
+      return await stores?.festivals?.getById?.(festivalId);
+    } catch (err: any) {
+      log?.warn?.(`${label}: festival load failed`, { festivalId, error: err?.message });
+      return null;
+    }
+  }
+
   // ── wrap_ready ──────────────────────────────────────────────────────────
   //
   // Fires when a festival is over. Reuses the SAME isFestivalOver logic that
@@ -170,12 +180,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     if (!festivalId) return { sent: 0, reason: 'no_festival' };
 
     // Load the festival + its days to gate on isFestivalOver (same as wrap.tsx).
-    let festival: any = null;
-    try {
-      festival = await stores?.festivals?.getById?.(festivalId);
-    } catch (err: any) {
-      log?.warn?.('sendWrapReady: festival load failed', { festivalId, error: err?.message });
-    }
+    const festival = await loadFestival(festivalId, 'sendWrapReady');
     if (!festival) return { sent: 0, reason: 'festival_not_found' };
     if (!isFestivalOver(festival.days, festival.timeZone)) {
       log?.debug?.('sendWrapReady: festival not over yet — skipping', { festivalId });
@@ -209,17 +214,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
 
     // Email (best-effort; degrades when RESEND_API_KEY unset). Gets the full list, not
     // `fresh`: its own '#email' dedup must decide, so a failed email retries after push logged.
-    const emailSent = await emailFanout(attendeeIds, 'wrap_ready', eventKey, async (user) =>
-      sendWrapReadyEmail({
-        to: user.email,
-        userId: user.id,
-        username: user.username,
-        festivalName,
-        festivalId,
-        config,
-        log,
-        redis,
-      }),
+    const emailSent = await emailFanout(attendeeIds, 'wrap_ready', eventKey, (recipient) =>
+      sendWrapReadyEmail({ ...recipient, festivalName, festivalId }),
     );
 
     log?.info?.('sendWrapReady: done', { festivalId, attendees: attendeeIds.length, pushSent, emailSent });
@@ -235,12 +231,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
   async function sendRatePrompt(festivalId: string, nowMs = Date.now()) {
     if (!festivalId) return { sent: 0, reason: 'no_festival' };
 
-    let festival: any = null;
-    try {
-      festival = await stores?.festivals?.getById?.(festivalId);
-    } catch (err: any) {
-      log?.warn?.('sendRatePrompt: festival load failed', { festivalId, error: err?.message });
-    }
+    const festival = await loadFestival(festivalId, 'sendRatePrompt');
     if (!festival) return { sent: 0, reason: 'festival_not_found' };
 
     const dayIndex = findRatePromptDay(festival.days, festival.timeZone, nowMs);
@@ -450,8 +441,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     // An organizer's drop is push and inbox only: no email goes to attendees on an organization's behalf.
     const emailSent = organizationId
       ? 0
-      : await alertEmailFanout(followerIds, 'lineup_drop', eventKey, async (user) =>
-          sendLineupDropEmail({ to: user.email, userId: user.id, username: user.username, festivalName, festivalId, hasTimes, config, log, redis }),
+      : await alertEmailFanout(followerIds, 'lineup_drop', eventKey, (recipient) =>
+          sendLineupDropEmail({ ...recipient, festivalName, festivalId, hasTimes }),
         );
     throwIfPushFailed('sendLineupDrop', errors);
 
@@ -561,8 +552,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
       body: 'See who plays which day. Set times come later.',
       data: { festivalId, eventKey, deepLink },
     }));
-    const emailSent = await alertEmailFanout(userIds, 'days_out', eventKey, async (user) =>
-      sendDaysOutEmail({ to: user.email, userId: user.id, username: user.username, festivalName, festivalId, config, log, redis }),
+    const emailSent = await alertEmailFanout(userIds, 'days_out', eventKey, (recipient) =>
+      sendDaysOutEmail({ ...recipient, festivalName, festivalId }),
     );
     throwIfPushFailed('sendDaysOut', errors);
 
@@ -652,19 +643,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     }));
     // No postal address, no email (CAN-SPAM). The push and the inbox row do not depend on it.
     const emailSent = hasPostalAddress()
-      ? await alertEmailFanout(userIds, 'set_times_out', eventKey, async (user) =>
-          sendSetTimesOutEmail({
-            to: user.email,
-            userId: user.id,
-            username: user.username,
-            festivalName,
-            festivalId,
-            dayLabels,
-            note,
-            config,
-            log,
-            redis,
-          }),
+      ? await alertEmailFanout(userIds, 'set_times_out', eventKey, (recipient) =>
+          sendSetTimesOutEmail({ ...recipient, festivalName, festivalId, dayLabels, note }),
         )
       : 0;
     // Before the stamp: a stamped date can never be sent again.
@@ -715,18 +695,8 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
       data: { crewId: newCrewId, eventKey, deepLink: reformDeepLink },
     }));
 
-    const emailSent = await emailFanout(invited, 'crew_reformed', eventKey, async (user) =>
-      sendCrewReformEmail({
-        to: user.email,
-        userId: user.id,
-        username: user.username,
-        crewName,
-        festivalName,
-        inviteUrl,
-        config,
-        log,
-        redis,
-      }),
+    const emailSent = await emailFanout(invited, 'crew_reformed', eventKey, (recipient) =>
+      sendCrewReformEmail({ ...recipient, crewName, festivalName, inviteUrl }),
     );
 
     log?.info?.('sendCrewReformed: done', { newCrewId, invited: invited.length, pushSent, emailSent });
@@ -826,7 +796,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     userIds: string[],
     type: string,
     eventKey: string,
-    sendFn: (user: any) => Promise<boolean>,
+    sendFn: (recipient: object) => Promise<boolean>,
     { limit = Infinity, noPushFirst = false, budgetLeft }: { limit?: number; noPushFirst?: boolean; budgetLeft?: () => Promise<number> } = {},
   ): Promise<number> {
     // CAN-SPAM: every email sent from here is marketing mail, and lib/email.ts refuses it without a postal address.
@@ -841,7 +811,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
       const user = users.get(uid);
       let ok: boolean;
       try {
-        ok = await sendFn(user);
+        ok = await sendFn({ to: user.email, userId: user.id, username: user.username, config, log, redis });
       } catch (err: any) {
         failed += 1;
         log?.warn?.('reengagement: email send failed', { userId: uid, type, error: err?.message });
@@ -911,7 +881,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     userIds: string[],
     type: string,
     eventKey: string,
-    sendFn: (user: any) => Promise<boolean>,
+    sendFn: (recipient: object) => Promise<boolean>,
   ): Promise<number> {
     if (!hasPostalAddress()) return 0;
     return emailFanout(userIds, type, eventKey, sendFn, {

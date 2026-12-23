@@ -426,6 +426,13 @@ describe('createReengagementTriggers.sendWrapReady', () => {
     assert.equal(sends.length, 0);
   });
 
+  it('a throwing festival load sends nothing and does not reject: the next hourly sweep tries again', async () => {
+    const { triggers, sends } = build({ festivalThrows: true });
+    assert.equal((await triggers.sendWrapReady('f1')).reason, 'festival_not_found');
+    assert.equal((await triggers.sendRatePrompt('f1')).reason, 'festival_not_found');
+    assert.equal(sends.length, 0);
+  });
+
   it('not_over: a far-future last day short-circuits', async () => {
     const { triggers, sends } = build({
       festival: { name: 'FK', days: [{ date: FUTURE }] },
@@ -1275,6 +1282,66 @@ describe('createReengagementTriggers days_out', () => {
     const { triggers } = build();
     assert.deepEqual((await triggers.resolveFollowersAndProfileHolders('fest-1')).sort(), ['f1', 'f2', 'p1']);
   });
+});
+
+// =====================================================================
+// Every re-engagement email gets the same recipient fields: address, user id
+// (it signs the unsubscribe link), username, and redis for the shared dedupe.
+// =====================================================================
+describe('re-engagement email recipient', () => {
+  const festival = (date: string) => ({
+    name: 'Coast',
+    publishedAt: '2026-11-01T00:00:00.000Z',
+    days: [{ dayIndex: 0, label: 'Fri', date, sets: [{ id: 's1', artist: 'Solo', artists: [{ name: 'Solo' }] }] }],
+    lineup: [],
+  });
+  const SENDERS: Array<[string, string, (t: any) => Promise<any>]> = [
+    ['Coast: your Wrap is ready', '2000-01-01', (t) => t.sendWrapReady('fest-1')],
+    ['Coast lineup is out', '2999-01-01', (t) => t.sendLineupDrop('fest-1')],
+    ['Coast days are out', '2999-01-01', (t) => t.sendDaysOut('fest-1')],
+    ['Coast: Fri set times are out', '2999-01-01', (t) => t.sendTimeRelease('fest-1', 'times:fest-1:key')],
+    ['Goblins reformed for Coast', '2999-01-01', (t) =>
+      t.sendCrewReformed({ newCrewId: 'c1', crewName: 'Goblins', festivalName: 'Coast', invitedUserIds: ['u1'], inviteUrl: 'https://festie.test/join/A' })],
+  ];
+
+  for (const [subject, date, send] of SENDERS) {
+    it(`"${subject}" carries the address, username, unsubscribe link and redis dedupe`, async () => {
+      const mails: any[] = [];
+      const redisKeys: string[] = [];
+      const fetchMock = mock.method(globalThis, 'fetch', async (_url: any, init: any) => {
+        mails.push(JSON.parse(init.body));
+        return new Response(JSON.stringify({ id: 'e1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      });
+      const user = { id: 'u1', email: 'u1@example.com', emailVerifiedAt: '2026-01-01T00:00:00.000Z', username: 'Robin' };
+      const pool = {
+        query: async (sql: string) => {
+          if (sql.includes('AS "hasTimes"')) return { rows: [{ name: 'Coast', hasTimes: false }] };
+          if (sql.includes('regexp_replace')) return { rows: [] };
+          if (sql.includes('festival_follows')) return { rows: [{ userId: 'u1' }] };
+          if (sql.includes('FROM festival_time_releases')) return { rows: [{ date, note: null }] };
+          return { rows: [] };
+        },
+      };
+      const stores = {
+        festivals: { getById: async () => festival(date) },
+        profiles: { userIdsByFestival: async () => ['u1'] },
+        users: { getByIds: async () => new Map([['u1', user]]) },
+      };
+      const redis = { exists: async () => 0, set: async (key: string) => void redisKeys.push(key) };
+      const cfg = { ...config, RESEND_API_KEY: 're_test', EMAIL_POSTAL_ADDRESS: '1 Main St, Town' };
+      try {
+        await send(createReengagementTriggers({ stores, config: cfg, log, pool, redis }));
+      } finally {
+        fetchMock.mock.restore();
+      }
+      assert.equal(mails.length, 1);
+      assert.deepEqual(mails[0].to, ['u1@example.com']);
+      assert.equal(mails[0].subject, subject);
+      assert.match(mails[0].text, /^Hey Robin,/);
+      assert.match(mails[0].headers['List-Unsubscribe'], /token=u1\./);
+      assert.equal(redisKeys.length, 1);
+    });
+  }
 });
 
 // =====================================================================
