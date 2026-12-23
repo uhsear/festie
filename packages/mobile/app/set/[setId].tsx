@@ -43,7 +43,7 @@ import {
   artistSubtitle,
   artistNameSegments,
   getSetLinks,
-  platformLabel,
+  artistLinkEntries,
   isSafeExternalUrl,
   clashingSets,
   hasSetStarted,
@@ -81,6 +81,7 @@ import { useNow } from '../../hooks/useNow';
 import Button from '../../components/Button';
 import TextField from '../../components/TextField';
 import SpotifyAttribution from '../../components/SpotifyAttribution';
+import ArtistLinkPill from '../../components/ArtistLinkPill';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -546,25 +547,78 @@ export default function SetDetailScreen() {
     ) : null;
   const ended = status?.status === 'past';
 
+  const showPick = canPick && (!readOnly || myPick);
+  // The lower link would only repeat the one under the Spotify logo.
+  const showSpotifyLink =
+    spotifyStatus !== 'loading' && (spotifyStatus !== 'ready' || spotifyOpen) && spotifyAttribution?.href !== spotifyArtist?.url;
+  // Music links first, as on the artist sheet. Listen owns this set's Spotify link.
+  const linkGroups = artistLinks
+    .map((entry) => ({
+      name: entry.name,
+      links: artistLinkEntries(entry.links).filter((link) => !(link.key === 'spotify' && link.url === spotifyArtist?.url)),
+    }))
+    .filter((group) => group.links.length > 0);
+  // Built once: a read-only sheet shows it directly, a live one behind the reminder expander.
+  const privateNote = (
+    <>
+      <Text style={styles.sectionLabel} accessibilityRole="header">
+        Your note
+      </Text>
+      <TextField
+        style={[styles.noteInput, readOnly && styles.noteInputLocked, { marginBottom: 0 }]}
+        editable={!readOnly}
+        maxLength={NOTE_MAX_LENGTH}
+        value={personal.value}
+        onChangeText={personal.setValue}
+        placeholder='Private note, e.g. "meet at the rail"'
+        multiline
+        accessibilityLabel="Your note"
+        accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
+      />
+      <NoteStatus status={personal.status} onRetry={readOnly ? undefined : personal.retry} noteLabel="personal" />
+    </>
+  );
+
   return (
     <View style={styles.container} accessibilityViewIsModal testID="set-sheet">
       <ArtistSheetHost inSetSheet />
       {/* Faux drag handle removed — the native formSheet (SDK 56) renders a real
-          grabber (sheetGrabberVisible). Share and close sit in their own header
-          row, not floating over the content: absolutely positioned, they covered
-          the stage pill (iOS adds the sheet's top inset) and the artist photo. */}
+          grabber (sheetGrabberVisible). Stage, time, share and close sit in a
+          fixed header, not floating over the content, so where and when stay on
+          screen while the sheet scrolls. */}
       <View style={[styles.headerBar, { paddingTop: topInset }]}>
-        <AppPressable
-          style={styles.headerButton}
-          onPress={handleShare}
-          borderless
-          accessibilityRole="button"
-          accessibilityLabel="Share set"
-          hitSlop={8}
-        >
-          <Ionicons name="share-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
-        </AppPressable>
-        <CloseButton onPress={dismiss} />
+        <View style={styles.headerRow}>
+          <View style={styles.headerBadges}>
+            <View style={[styles.stagePill, { backgroundColor: stageColor + '25' }]}>
+              <Text style={[styles.stageText, { color: stageTextColor }]}>
+                {stageName}
+              </Text>
+            </View>
+            {badgeStatus ? (
+              <LiveBadge status={badgeStatus.status} label={badgeStatus.label} />
+            ) : null}
+          </View>
+          <View style={styles.headerButtons}>
+            <AppPressable
+              style={styles.headerButton}
+              onPress={handleShare}
+              borderless
+              accessibilityRole="button"
+              accessibilityLabel="Share set"
+              hitSlop={8}
+            >
+              <Ionicons name="share-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+            </AppPressable>
+            <CloseButton onPress={dismiss} />
+          </View>
+        </View>
+        {/* Its own line: beside the buttons a time would break in the middle. */}
+        <Text style={styles.time}>{whenLine}</Text>
+        {move ? (
+          <Text style={styles.moved} accessibilityLabel={move.a11y}>
+            {move.line}
+          </Text>
+        ) : null}
       </View>
 
       {/* F1/F15: keyboard avoidance for the note inputs.
@@ -581,180 +635,169 @@ export default function SetDetailScreen() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        {/* Stage pill and the live / countdown badge */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.spacing[2] }}>
-          <View style={[styles.stagePill, { backgroundColor: stageColor + '25' }]}>
-            <Text style={[styles.stageText, { color: stageTextColor }]}>
-              {stageName}
-            </Text>
-          </View>
-          {badgeStatus ? (
-            <LiveBadge status={badgeStatus.status} label={badgeStatus.label} />
-          ) : null}
-        </View>
-
-        {/* Artist header: small avatar beside the name keeps the pick buttons in the half-height detent. */}
-        <View style={styles.artistRow}>
-          {artistPhoto && !largeText ? (
-            <Image
-              source={{ uri: artistPhotoSrc }}
-              style={styles.artistAvatar}
-              resizeMode="cover"
-              onError={() => artistPhotoSrc !== artistPhoto && setFullArtistPhoto(artistPhoto)}
-              accessibilityIgnoresInvertColors
-            />
-          ) : null}
-          <View style={styles.artistText}>
-            <View style={styles.titleRow}>
-              <Text
-                style={styles.artist}
-                testID="set-sheet-artist"
-                accessibilityRole="header"
-                maxFontSizeMultiplier={typeScaleCap('display-lg')}
-                // The nested name presses are not focusable by VoiceOver or TalkBack, so offer each as an action.
-                {...artistOpenActions(set, b2bSeparator)}
-              >
-                <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
-              </Text>
-              {/* Opens the name beside it. Screen readers use the name's own actions, so it is hidden from them. */}
-              <AppPressable
-                onPress={() => {
-                  const last = artistNameSegments(set, b2bSeparator).at(-1);
-                  if (last) useArtistSheetStore.getState().open(last.target);
-                }}
-                hitSlop={{ top: 12, bottom: 12, left: 4, right: 12 }}
-                accessible={false}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} />
-              </AppPressable>
-            </View>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          </View>
-        </View>
-        {spotifyAttribution ? <SpotifyAttribution href={spotifyAttribution.href} /> : null}
-        {/* The time leads, as on web, so the clash card below never names a time before the sheet does. */}
-        <Text style={styles.time}>{whenLine}</Text>
-        {move ? (
-          <Text style={styles.moved} accessibilityLabel={move.a11y}>
-            {move.line}
-          </Text>
-        ) : null}
-        {readOnly ? (
-          <Text style={styles.statusText} accessibilityLiveRegion="polite">
-            {SET_SHEET_COPY.readOnlyNote}
-          </Text>
-        ) : null}
-        {ended ? ratingBlock : null}
-        {/* Priority picker: guests pick on this device */}
-        {canPick && (!readOnly || myPick) ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel} accessibilityRole="header">
-              Your pick
-            </Text>
-            <View style={styles.priorityRow}>
-              {PRIORITY_BUTTONS.map((option) => {
-                const active = myPick === option.value;
-                const accent = priorityColor(t, option.value);
-                if (readOnly) {
-                  return active ? (
-                    <View key={option.value} style={styles.statusRow} accessible accessibilityLabel={option.label}>
-                      <Ionicons name={option.icon} size={t.iconSize.sm} color={accent} />
-                      <Text style={styles.pickLabel}>{option.label}</Text>
-                    </View>
-                  ) : null;
-                }
-                const pending = pickSync?.state === 'saving' || pickSync?.state === 'queued';
-                const isMust = option.value === 'must';
-                // Filled coral is reserved for SOS: an active must pick is a coral outline with a filled coral glyph.
-                const activeStyle = active
-                  ? isMust
-                    ? { borderColor: accent }
-                    : { backgroundColor: accent, borderColor: accent }
-                  : null;
-                const activeInk = isMust ? t.colors.text.primary : t.colors.text.onLightAccent;
-                const disabled = priorityBusy;
-                return (
-                  <PressableScale
-                    key={option.value}
-                    style={[styles.priorityButton, activeStyle, disabled && !active && styles.controlLocked]}
-                    onPress={() => handlePriority(active ? null : option.value)}
-                    disabled={disabled}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active, disabled, busy: priorityBusy && !active }}
-                    accessibilityLabel={
-                      active && pending
-                        ? `${option.label}, ${pickSync?.state === 'queued' ? 'waiting to sync' : 'saving'}`
-                        : option.label
-                    }
-                  >
-                    <Ionicons
-                      name={option.icon}
-                      size={t.iconSize.sm}
-                      color={active ? (isMust ? accent : t.colors.text.onLightAccent) : t.colors.text.muted}
-                    />
-                    {active && pending ? (
-                      <Ionicons name="time-outline" size={t.iconSize.compact} color={activeInk} />
-                    ) : null}
-                    <Text
-                      style={[
-                        styles.priorityText,
-                        active && { color: activeInk },
-                        disabled && !active && styles.controlLockedText,
-                      ]}
-                      maxFontSizeMultiplier={MAX_FONT_SCALE}
-                      textBreakStrategy="simple"
-                    >
-                      {option.short + ' '}
-                    </Text>
-                  </PressableScale>
-                );
-              })}
-            </View>
-            {myPick && !readOnly ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                label="Remove pick"
-                disabled={priorityBusy}
-                onPress={() => handlePriority(null)}
+        <View style={styles.intro}>
+          {/* Artist header: small avatar beside the name keeps the pick buttons in the half-height detent. */}
+          <View style={styles.artistRow}>
+            {artistPhoto && !largeText ? (
+              <Image
+                source={{ uri: artistPhotoSrc }}
+                style={styles.artistAvatar}
+                resizeMode="cover"
+                onError={() => artistPhotoSrc !== artistPhoto && setFullArtistPhoto(artistPhoto)}
+                accessibilityIgnoresInvertColors
               />
             ) : null}
-            {!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (
-              <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                <Text style={retryingPick ? styles.statusWarn : styles.statusFailed}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
-                <AppPressable
-                  style={styles.statusAction}
-                  onPress={handleRetryPick}
-                  disabled={retryingPick}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${RETRY_LABEL}: save your pick`}
+            <View style={styles.artistText}>
+              <View style={styles.titleRow}>
+                <Text
+                  style={styles.artist}
+                  testID="set-sheet-artist"
+                  accessibilityRole="header"
+                  maxFontSizeMultiplier={typeScaleCap('display-lg')}
+                  // The nested name presses are not focusable by VoiceOver or TalkBack, so offer each as an action.
+                  {...artistOpenActions(set, b2bSeparator)}
                 >
-                  <Text style={styles.statusActionText}>{SET_SHEET_COPY.status.retry}</Text>
+                  <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
+                </Text>
+                {/* Opens the name beside it. Screen readers use the name's own actions, so it is hidden from them. */}
+                <AppPressable
+                  onPress={() => {
+                    const last = artistNameSegments(set, b2bSeparator).at(-1);
+                    if (last) useArtistSheetStore.getState().open(last.target);
+                  }}
+                  hitSlop={{ top: 12, bottom: 12, left: 4, right: 12 }}
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} />
                 </AppPressable>
               </View>
+              {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+            </View>
+          </View>
+          {spotifyAttribution ? <SpotifyAttribution href={spotifyAttribution.href} /> : null}
+          {/* Only for something of the user's own that is locked; otherwise the Ended badge says enough. */}
+          {readOnly && ((canPick && myPick) || personal.value) ? (
+            <Text style={styles.statusText} accessibilityLiveRegion="polite">
+              {SET_SHEET_COPY.readOnlyNote}
+            </Text>
+          ) : null}
+        </View>
+        {ended ? ratingBlock : null}
+        {/* The clash belongs to the pick, so the two share one block. */}
+        {showPick || conflicts.length > 0 ? (
+          <View style={styles.pickGroup}>
+            {/* Priority picker: guests pick on this device */}
+            {showPick ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel} accessibilityRole="header">
+                  Your pick
+                </Text>
+                <View style={styles.priorityRow}>
+                  {PRIORITY_BUTTONS.map((option) => {
+                    const active = myPick === option.value;
+                    const accent = priorityColor(t, option.value);
+                    if (readOnly) {
+                      return active ? (
+                        <View key={option.value} style={styles.statusRow} accessible accessibilityLabel={option.label}>
+                          <Ionicons name={option.icon} size={t.iconSize.sm} color={accent} />
+                          <Text style={styles.pickLabel}>{option.label}</Text>
+                        </View>
+                      ) : null;
+                    }
+                    const pending = pickSync?.state === 'saving' || pickSync?.state === 'queued';
+                    const isMust = option.value === 'must';
+                    // Filled coral is reserved for SOS: an active must pick is a coral outline with a filled coral glyph.
+                    const activeStyle = active
+                      ? isMust
+                        ? { borderColor: accent }
+                        : { backgroundColor: accent, borderColor: accent }
+                      : null;
+                    const activeInk = isMust ? t.colors.text.primary : t.colors.text.onLightAccent;
+                    const disabled = priorityBusy;
+                    return (
+                      <PressableScale
+                        key={option.value}
+                        style={[styles.priorityButton, activeStyle, disabled && !active && styles.controlLocked]}
+                        onPress={() => handlePriority(active ? null : option.value)}
+                        disabled={disabled}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active, disabled, busy: priorityBusy && !active }}
+                        accessibilityLabel={
+                          active && pending
+                            ? `${option.label}, ${pickSync?.state === 'queued' ? 'waiting to sync' : 'saving'}`
+                            : option.label
+                        }
+                      >
+                        <Ionicons
+                          name={option.icon}
+                          size={t.iconSize.sm}
+                          color={active ? (isMust ? accent : t.colors.text.onLightAccent) : t.colors.text.muted}
+                        />
+                        {active && pending ? (
+                          <Ionicons name="time-outline" size={t.iconSize.compact} color={activeInk} />
+                        ) : null}
+                        <Text
+                          style={[
+                            styles.priorityText,
+                            active && { color: activeInk },
+                            disabled && !active && styles.controlLockedText,
+                          ]}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          textBreakStrategy="simple"
+                        >
+                          {option.short + ' '}
+                        </Text>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+                {myPick && !readOnly ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    label="Remove pick"
+                    disabled={priorityBusy}
+                    onPress={() => handlePriority(null)}
+                  />
+                ) : null}
+                {!readOnly && (pickSync?.state === 'failed' || retryingPick) ? (
+                  <View style={styles.statusRow} accessibilityLiveRegion="polite">
+                    <Text style={retryingPick ? styles.statusWarn : styles.statusFailed}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
+                    <AppPressable
+                      style={styles.statusAction}
+                      onPress={handleRetryPick}
+                      disabled={retryingPick}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${RETRY_LABEL}: save your pick`}
+                    >
+                      <Text style={styles.statusActionText}>{SET_SHEET_COPY.status.retry}</Text>
+                    </AppPressable>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            {/* Single conflict card (DC3 Option A). ClashPrompt IS the merged
+                  card — it names both acts and offers per-pair Keep/Switch actions
+                  ("Keep {other}" clears the current pick = a Switch). The passive
+                  "N scheduling conflicts" box that used to sit below was the
+                  duplicate coral surface and has been removed. ClashPrompt also keeps a
+                  quiet "Clashes with" line after "Keep both". */}
+            {conflicts.length > 0 ? (
+              <ClashPrompt
+                currentSet={set}
+                conflicts={conflicts}
+                b2bSeparator={b2bSeparator}
+                days={days}
+                timeZone={timeZone}
+                stages={stages}
+                getPriority={getMyPick}
+                onClear={handleClashClear}
+                readOnly={readOnly}
+              />
             ) : null}
           </View>
-        ) : null}
-        {/* Single conflict card (DC3 Option A). ClashPrompt IS the merged
-              card — it names both acts and offers per-pair Keep/Switch actions
-              ("Keep {other}" clears the current pick = a Switch). The passive
-              "N scheduling conflicts" box that used to sit below was the
-              duplicate coral surface and has been removed. ClashPrompt also keeps a
-              quiet "Clashes with" line after "Keep both". */}
-        {conflicts.length > 0 ? (
-          <ClashPrompt
-            currentSet={set}
-            conflicts={conflicts}
-            b2bSeparator={b2bSeparator}
-            days={days}
-            timeZone={timeZone}
-            stages={stages}
-            getPriority={getMyPick}
-            onClear={handleClashClear}
-            readOnly={readOnly}
-          />
         ) : null}
         {!ended ? ratingBlock : null}
 
@@ -780,7 +823,7 @@ export default function SetDetailScreen() {
         ) : null}
 
         {/* Listen: one Spotify entry point. The links row skips this artist's Spotify link. */}
-        {spotifyArtist ? (
+        {spotifyArtist && (spotifyStatus !== 'none' || showSpotifyLink) ? (
           <View style={styles.spotifySection}>
             {spotifyStatus === 'ready' || spotifyStatus === 'loading' ? (
               <AppPressable
@@ -847,16 +890,14 @@ export default function SetDetailScreen() {
                 />
               </View>
             ) : null}
-            {spotifyStatus !== 'loading' && (spotifyStatus !== 'ready' || spotifyOpen) ? (
-              <AppPressable
-                style={styles.linkButton}
-                onPress={() => openLink(spotifyArtist.url)}
-                accessibilityRole="link"
-                accessibilityLabel={SPOTIFY_LINK_COPY.a11y(spotifyArtist.name)}
-              >
-                <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-                <Text style={styles.linkText}>{SPOTIFY_LINK_COPY.open}</Text>
-              </AppPressable>
+            {showSpotifyLink ? (
+              <View style={styles.spotifyLinkRow}>
+                <ArtistLinkPill
+                  label={SPOTIFY_LINK_COPY.open}
+                  onPress={() => openLink(spotifyArtist.url)}
+                  accessibilityLabel={SPOTIFY_LINK_COPY.a11y(spotifyArtist.name)}
+                />
+              </View>
             ) : null}
           </View>
         ) : null}
@@ -942,14 +983,16 @@ export default function SetDetailScreen() {
 
         {/* Reminder and note / guest sign-in prompt */}
         {user && currentProfile ? (
-          <>
+          readOnly ? (
+            personal.value ? <View style={styles.section}>{privateNote}</View> : null
+          ) : (
             <View style={styles.section}>
               <AppPressable
                 style={styles.panelButton}
                 onPress={() => setNoteOpen((v) => !v)}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: noteOpen }}
-                accessibilityLabel={`Reminder and note: ${reminderSummary}`}
+                accessibilityLabel={canRemind ? `Reminder and note: ${reminderSummary}` : reminderSummary}
               >
                 {/* An ended or untimed set offers only a note, and a bell would promise a reminder. */}
                 <Ionicons
@@ -1073,36 +1116,20 @@ export default function SetDetailScreen() {
                       ) : null}
                     </>
                   ) : null}
-                  <Text style={styles.sectionLabel} accessibilityRole="header">
-                    Your note
-                  </Text>
-                  <TextField
-                    style={[styles.noteInput, readOnly && styles.noteInputLocked, { marginBottom: 0 }]}
-                    editable={!readOnly}
-                    maxLength={NOTE_MAX_LENGTH}
-                    value={personal.value}
-                    onChangeText={personal.setValue}
-                    placeholder='Private note, e.g. "meet at the rail"'
-                    multiline
-                    accessibilityLabel="Your note"
-                    accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
-                  />
-                  <NoteStatus status={personal.status} onRetry={readOnly ? undefined : personal.retry} noteLabel="personal" />
+                  {privateNote}
                 </>
               ) : null}
             </View>
-          </>
-        ) : user ? (
+          )
+        ) : readOnly ? null : user ? (
           <View style={styles.joinBox}>
             <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.joinForNotes}</Text>
-            {readOnly ? null : (
-              <Button
-                label={SET_SHEET_COPY.join.cta}
-                loading={joining}
-                loadingLabel={SET_SHEET_COPY.join.busy}
-                onPress={handleJoin}
-              />
-            )}
+            <Button
+              label={SET_SHEET_COPY.join.cta}
+              loading={joining}
+              loadingLabel={SET_SHEET_COPY.join.busy}
+              onPress={handleJoin}
+            />
           </View>
         ) : (
           <View style={styles.joinBox}>
@@ -1128,33 +1155,23 @@ export default function SetDetailScreen() {
         ) : null}
 
         {/* Artist links */}
-        {artistLinks.length > 0 ? (
+        {linkGroups.length > 0 ? (
           <View style={styles.section}>
-            {artistLinks.map((entry, i) => {
-              const visible = Object.entries(entry.links).filter(
-                ([key, url]) => !(key === 'spotify' && url === spotifyArtist?.url),
-              );
-              if (visible.length === 0) return null;
-              return (
-                <View key={`${entry.name}-${i}`}>
-                  {isB2B ? <ArtistNameButton name={entry.name} textStyle={styles.sectionLabel} /> : null}
-                  <View style={styles.linkRow}>
-                    {visible.map(([key, url]) => (
-                      <AppPressable
-                        key={key}
-                        style={styles.linkButton}
-                        onPress={() => openLink(url)}
-                        accessibilityRole="link"
-                        accessibilityLabel={`Open ${entry.name} on ${platformLabel(key)}`}
-                      >
-                        <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-                        <Text style={styles.linkText}>{platformLabel(key)}</Text>
-                      </AppPressable>
-                    ))}
-                  </View>
+            {linkGroups.map((group, i) => (
+              <View key={`${group.name}-${i}`}>
+                {isB2B ? <ArtistNameButton name={group.name} textStyle={styles.sectionLabel} /> : null}
+                <View style={styles.linkRow}>
+                  {group.links.map((link) => (
+                    <ArtistLinkPill
+                      key={link.key}
+                      label={link.label}
+                      onPress={() => openLink(link.url)}
+                      accessibilityLabel={`Open ${group.name} on ${link.label}`}
+                    />
+                  ))}
                 </View>
-              );
-            })}
+              </View>
+            ))}
           </View>
         ) : null}
 
