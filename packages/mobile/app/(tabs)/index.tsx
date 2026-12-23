@@ -183,7 +183,7 @@ export default function TimelineScreen() {
   const clearInterest = useInterestClear(undoNotifier);
   const lineupNowMs = useNow(60_000);
   const announced = useAnnouncedLineup(lineupNowMs);
-  // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
+  // Acts with no set yet render as the same set card, without stage or time, in a last group.
   const entryCards = useUnscheduledCards(announced);
   const myMarks = useMyInterests();
   const setInterestPriority = useFestivalStore((s) => s.setInterestPriority);
