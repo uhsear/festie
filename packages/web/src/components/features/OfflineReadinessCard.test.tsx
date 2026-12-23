@@ -170,7 +170,32 @@ describe('OfflineReadinessCard', () => {
     expect(say({ schedule: { status: 'syncing', syncedAt: null } })).toBe('Offline download started');
     expect(say({ schedule: ready, weather: { status: 'error', syncedAt: null } })).toBe('Offline download failed');
     expect(say({ schedule: ready })).toBe('');
+    expect(say({ schedule: { status: 'syncing', syncedAt: null } })).toBe('Offline download started');
     expect(say({ schedule: ready, picks: ready, crew: ready, weather: ready, art: ready })).toBe('Offline download complete');
+  });
+
+  it('announces a result only for a download it saw run, for that festival', () => {
+    const saved = { schedule: ready, picks: ready, crew: ready, weather: ready, art: ready };
+    const syncing: Sec = { status: 'syncing', syncedAt: null };
+    setState(saved, { map: idle });
+    const { rerender } = render(<OfflineReadinessCard festivalId="fest-1" />);
+    const say = (festivalId: string, map: Sec) => {
+      setState(saved, { map });
+      rerender(<OfflineReadinessCard festivalId={festivalId} />);
+      return screen.getByRole('status').textContent;
+    };
+    // The saved map is read from the cache after the first render, so this is not a finished download.
+    expect(say('fest-1', ready)).toBe('');
+    expect(say('fest-1', syncing)).toBe('Offline download started');
+    expect(say('fest-1', ready)).toBe('Offline download complete');
+    expect(say('fest-2', idle)).toBe('');
+    expect(say('fest-2', ready)).toBe('');
+  });
+
+  it('stays silent about a failure stored before it mounted', () => {
+    setState({ schedule: ready, weather: { status: 'error', syncedAt: null } });
+    render(<OfflineReadinessCard festivalId="fest-1" />);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   describe('hidden tab', () => {

@@ -107,6 +107,24 @@ function StepRow({
   );
 }
 
+// The map's saved state loads after the first render, so a result counts as news only once a download has run here.
+function DownloadAnnouncer({ summary }: { summary: ReturnType<typeof useOfflineDownload>['summary'] }) {
+  const isSyncing = summary.overall === 'syncing';
+  const [sawDownload, setSawDownload] = useState(isSyncing);
+  if (isSyncing && !sawDownload) setSawDownload(true);
+
+  let announcement = '';
+  if (isSyncing) announcement = 'Offline download started';
+  else if (sawDownload && summary.overall === 'ready') announcement = 'Offline download complete';
+  else if (sawDownload && summary.hasError) announcement = 'Offline download failed';
+
+  return (
+    <p role="status" className="sr-only">
+      {announcement}
+    </p>
+  );
+}
+
 /**
  * Offline download card. One header row (status, action, chevron) with the
  * per-step checklist collapsed by default. State comes from useOfflineDownload,
@@ -146,14 +164,6 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
 
   if (summary.hidden) return null;
 
-  const announcement =
-    summary.overall === 'syncing'
-      ? 'Offline download started'
-      : summary.overall === 'ready'
-        ? 'Offline download complete'
-        : summary.hasError
-          ? 'Offline download failed'
-          : '';
   const handleDownload = () => void download();
   const mapMb = mapBytes != null ? ` The map is ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB.` : '';
   // The size is visible in the header, before the details open, so people can decide before they download.
@@ -212,9 +222,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
       </div>
 
       {/* The visible labels stay out of live regions: "synced N ago" ticks every minute and would be re-announced. */}
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
+      <DownloadAnnouncer key={festivalId} summary={summary} />
       {mapMessage && (
         <p role="alert" className="pb-2 text-xs text-text-danger">
           {mapMessage}
