@@ -19,7 +19,7 @@ export interface SetContextEntry {
 export interface SetContext {
   before: SetContextEntry | null;
   after: SetContextEntry | null;
-  /** Sets on other stages that overlap this one, earliest start first. */
+  /** Sets on other stages that overlap this one, longest overlap first. */
   overlaps: SetContextEntry[];
 }
 
@@ -37,7 +37,7 @@ export function buildSetContext(set: FestivalSet, sets: readonly FestivalSet[], 
 
   let before: { s: FestivalSet; startMs: number } | null = null;
   let after: { s: FestivalSet; startMs: number } | null = null;
-  const overlaps: Array<{ s: FestivalSet; startMs: number }> = [];
+  const overlaps: Array<{ s: FestivalSet; startMs: number; overlapMs: number }> = [];
 
   for (const s of sets) {
     if (s.id === set.id || s.festivalId !== set.festivalId) continue;
@@ -49,11 +49,11 @@ export function buildSetContext(set: FestivalSet, sets: readonly FestivalSet[], 
       if (b.startMs < mine.startMs && (!before || b.startMs > before.startMs)) before = { s, startMs: b.startMs };
       if (b.startMs > mine.startMs && (!after || b.startMs < after.startMs)) after = { s, startMs: b.startMs };
     } else if (b.startMs < mine.endMs && mine.startMs < b.endMs) {
-      overlaps.push({ s, startMs: b.startMs });
+      overlaps.push({ s, startMs: b.startMs, overlapMs: Math.min(b.endMs, mine.endMs) - Math.max(b.startMs, mine.startMs) });
     }
   }
 
-  overlaps.sort((a, b) => a.startMs - b.startMs || (a.s.id < b.s.id ? -1 : 1));
+  overlaps.sort((a, b) => b.overlapMs - a.overlapMs || a.startMs - b.startMs || (a.s.id < b.s.id ? -1 : 1));
   return {
     before: before && entry(before.s),
     after: after && entry(after.s),
