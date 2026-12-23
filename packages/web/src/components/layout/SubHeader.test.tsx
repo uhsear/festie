@@ -731,7 +731,7 @@ describe('SubHeader desktop row plan', () => {
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     const rail = dayRail();
     // Basis auto: the rail wraps to a row of its own before it clips, and scrolls only when the set is wider than the nav.
-    expect(rail.className).toContain('md:flex-[1_1_auto]');
+    expect(rail.className).toContain('sm:flex-[1_1_auto]');
     expect(rail.className).not.toContain('8rem');
     // Equal grid cells sized to the widest chip; below md a row that fits stretches across the rail.
     const grid = screen.getByRole('group', { name: 'Festival days' }).querySelector('.day-chip-grid')!;
@@ -800,14 +800,16 @@ describe('SubHeader phone path', () => {
     expect(screen.getByTestId('schedule-status-line')).toHaveClass('max-md:order-4');
   });
 
-  it('keeps the status line on the pill row off the schedule views, as an icon below sm', () => {
+  it('keeps the status line on the pill row off the schedule views, as an icon below md with its width reserved from sm', () => {
     mockPathname = '/compare';
     onTestFinished(() => {
       mockPathname = '/cards';
     });
     render(<SubHeader dayOnly={true} festivalOnly={false} />);
     expect(screen.getByTestId('schedule-status-line').className).not.toContain('max-md:order');
-    expect(screen.getByText('Saved')).toHaveClass('max-sm:sr-only');
+    expect(screen.getByText('Saved')).toHaveClass('max-md:sr-only');
+    // From sm to md the status shares a line with the day rail, so idle and saving must take the same width.
+    expect(screen.getByTestId('schedule-status-line')).toHaveClass('sm:max-md:min-w-4');
   });
 
   it('leaves the phone fold alone: the filters stay folded and the stage chips stay full width', () => {

@@ -290,7 +290,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               'max-md:order-1 max-sm:w-full',
               // From sm up the rail asks for the width of its whole chip set, so it wraps to a row of its own before a chip is cut,
               // and scrolls (with a fade) only when the set is wider than the nav itself.
-              'sm:flex-[1_1_auto] md:flex-[1_1_auto]',
+              'sm:flex-[1_1_auto]',
             )}
           >
             <ScrollRow
@@ -384,11 +384,12 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         </div>
 
         {(currentProfile || onSchedulePath) && (
-          // Off the schedule views the line only holds the save state, so on phones it stays small and ends the pill row.
+          // Off the schedule views the line only holds the save state, so below md it stays an icon. From sm to md it shares
+          // a line with the day rail, so the icon's width is reserved there.
           <ScheduleStatusLine
             showFreshness={onSchedulePath && !setTimesPending(sets)}
             compact={!onSchedulePath}
-            className={cn(onSchedulePath && 'max-md:order-4', 'md:order-3 md:max-lg:order-5')}
+            className={cn(onSchedulePath ? 'max-md:order-4' : 'sm:max-md:min-w-4', 'md:order-3 md:max-lg:order-5')}
           />
         )}
 
