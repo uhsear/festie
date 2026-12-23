@@ -58,10 +58,10 @@ export interface NowNextSelection {
   lineupEmpty: boolean;
 }
 
-// A logical festival day runs 06:00 to 06:00 the next morning, because sets
-// before 6 AM belong to the previous day (CONTEXT.md).
-
-/** Index of the logical festival day that contains `nowMs`, or null. */
+/**
+ * Index of the logical festival day that contains `nowMs`, or null. A logical day runs 06:00 to 06:00
+ * the next morning, because sets before 6 AM belong to the previous day (CONTEXT.md).
+ */
 export function logicalDayIndexAt(days: ReadonlyArray<Pick<FestivalDay, 'date'>>, nowMs: number, timeZone?: string): number | null {
   for (let i = 0; i < days.length; i++) {
     const date = days[i]?.date;
