@@ -6,7 +6,7 @@ import type { FestivalDay, FestivalSet, Priority, Profile } from '../types';
 import { PRIORITY_WEIGHT } from '../utils/crewNudges';
 import { assignCrewColors, buildCrewMix, crewProfilesFor, findFreeTogether, type FreeSlot } from '../utils/crewPlan';
 import { resolveFestivalTimeZone } from '../utils/festivalTime';
-import { buildCrewSplits, type CrewSplit, type CrewTogether } from '../utils/pickConflicts';
+import { buildCrewTogether, type CrewTogether } from '../utils/pickConflicts';
 import { isAttending } from '../utils/crewDays';
 import { byStartTime } from '../utils/scheduleFormat';
 import { useCrewDaysIndex } from './useCrewDaysIndex';
@@ -32,8 +32,7 @@ interface CrewCompare {
   columns: CrewCompareColumn[];
   rows: CrewCompareRow[];
   freeTogether: FreeSlot[];
-  /** Where members split up and which sets they see together; both empty for a crew of one. */
-  split: CrewSplit[];
+  /** Sets that members see together; empty for a crew of one. */
   together: CrewTogether[];
   /** Others who said Not going on the selected day, in member order. */
   notThere: CrewCompareColumn[];
@@ -164,8 +163,8 @@ export function useCrewCompare(sort: 'time' | 'mix', ready = false): CrewCompare
     [sets, days, dayProfiles, selectedDay, timeZone],
   );
 
-  const { split, together } = useMemo(
-    () => buildCrewSplits({ sets, days, profiles: dayProfiles, dayIndex: selectedDay, timeZone }),
+  const together = useMemo(
+    () => buildCrewTogether({ sets, days, profiles: dayProfiles, dayIndex: selectedDay, timeZone }),
     [sets, days, dayProfiles, selectedDay, timeZone],
   );
 
@@ -174,5 +173,5 @@ export function useCrewCompare(sort: 'time' | 'mix', ready = false): CrewCompare
   const loading = noCrewmates && refreshing;
   const alone = noCrewmates && !refreshing && !error;
 
-  return { columns, rows, freeTogether, split, together, notThere, timeZone, alone, loading, refreshing, error, refresh };
+  return { columns, rows, freeTogether, together, notThere, timeZone, alone, loading, refreshing, error, refresh };
 }

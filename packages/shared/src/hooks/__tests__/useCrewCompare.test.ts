@@ -5,7 +5,7 @@ import { useCrewStore } from '../../stores/crewStore';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
 import { useFestivalUIStore } from '../../stores/festivalUIStore';
 import { findFreeTogether } from '../../utils/crewPlan';
-import { buildCrewSplits } from '../../utils/pickConflicts';
+import { buildCrewTogether } from '../../utils/pickConflicts';
 
 vi.mock('../../services/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -171,8 +171,8 @@ describe('useCrewCompare', () => {
     expect(result.current.rows.find((r) => r.set.id === 'early')?.pickers).toBe(1);
   });
 
-  describe('split, together and free slots', () => {
-    // Day 0: bo's "clash" overlaps "late", so bo splits from the crew. Day 1: bo's "other-day" fills 13:00-14:00.
+  describe('together and free slots', () => {
+    // Day 0: bo's "clash" overlaps "late", so "late" is not a together set. Day 1: bo's "other-day" fills 13:00-14:00.
     const daySets = [
       set('early', 0, '13:00', '14:00'),
       set('late', 0, '16:00', '17:00'),
@@ -185,10 +185,7 @@ describe('useCrewCompare', () => {
     const bo = profile('bo', { early: 'maybe', late: 'must', clash: 'must', 'other-day': 'must' });
     const cy = profile('cy', { late: 'want-to-see', 'd1-end': 'want-to-see' });
     const days = [{ date: '2026-09-04' }, { date: '2026-09-05' }];
-    const memberIdsOf = (c: ReturnType<typeof useCrewCompare>) => [
-      ...c.split.flatMap((s) => s.sides.flatMap((side) => side.memberIds)),
-      ...c.together.flatMap((t) => t.memberIds),
-    ];
+    const memberIdsOf = (c: ReturnType<typeof useCrewCompare>) => c.together.flatMap((t) => t.memberIds);
     const run = (day: number) => {
       useFestivalUIStore.setState({ selectedDay: day });
       return renderHook(() => useCrewCompare('time')).result.current;
@@ -211,9 +208,8 @@ describe('useCrewCompare', () => {
       const baseline = run(0);
       const full = { sets: daySets as never, days: days as never, profiles: [me, bo, cy] as never, dayIndex: 0 };
       expect(baseline.notThere).toEqual([]);
-      expect({ split: baseline.split, together: baseline.together }).toEqual(buildCrewSplits(full));
+      expect(baseline.together).toEqual(buildCrewTogether(full));
       expect(baseline.freeTogether).toEqual(findFreeTogether({ ...full, nowMs: Date.now() }));
-      expect(baseline.split).toHaveLength(1);
       expect(memberIdsOf(baseline)).toContain('bo');
 
       // Answers that keep everyone there change nothing at all.
@@ -227,7 +223,7 @@ describe('useCrewCompare', () => {
       expect({ ...run(0), refresh: baseline.refresh }).toEqual(baseline);
     });
 
-    it('leaves a member who said no out of split, together and free slots on that day only', () => {
+    it('leaves a member who said no out of together and free slots on that day only', () => {
       const before0 = run(0);
       const before1 = run(1);
       expect(before0.freeTogether.map((f) => f.minutes)).toEqual([120, 150]);
@@ -235,7 +231,6 @@ describe('useCrewCompare', () => {
 
       useCrewStore.setState({ crewDays: [{ userId: 'bo', dayIndex: 0, answer: 'no' }] });
       const day0 = run(0);
-      expect(day0.split).toEqual([]);
       expect(day0.together.map((t) => [t.set.id, t.memberIds])).toEqual([['late', ['me', 'cy']]]);
       expect(memberIdsOf(day0)).not.toContain('bo');
       // Without bo's "clash", the evening gap starts when "late" ends.

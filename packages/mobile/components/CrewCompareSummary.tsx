@@ -3,9 +3,9 @@ import { View, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  artistDisplayName,
   fmtZonedClock,
   formatGapLength,
-  type CrewSplit,
   type CrewTogether,
   type FreeSlot,
 } from '@festie/shared/utils';
@@ -13,12 +13,11 @@ import { useFestivalReadOnly, type CrewCompareColumn } from '@festie/shared/hook
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
 import Button from './Button';
-import { ArtistNameRuns } from './ArtistName';
+import { artistOpenActions } from './ArtistName';
 
 interface Props {
   columns: CrewCompareColumn[];
   freeTogether: FreeSlot[];
-  split: CrewSplit[];
   together: CrewTogether[];
   timeZone: string | undefined;
 }
@@ -47,9 +46,9 @@ function Limited<T>({ items, label, children }: { items: T[]; label: string; chi
 
 /**
  * One closed row above Compare's grid. Open, it lists the times when nobody in
- * the crew has a pick, where the crew splits up and the sets it can share.
+ * the crew has a pick and the sets it can share.
  */
-export default function CrewCompareSummary({ columns, freeTogether, split, together, timeZone }: Props) {
+export default function CrewCompareSummary({ columns, freeTogether, together, timeZone }: Props) {
   const styles = useStyles();
   const t = useTokens();
   const [open, setOpen] = useState(false);
@@ -61,7 +60,9 @@ export default function CrewCompareSummary({ columns, freeTogether, split, toget
       .map((c) => (c?.isMe ? 'You' : (c?.name ?? 'Crew member')))
       .join(', ');
 
-  if (freeTogether.length === 0 && split.length === 0 && together.length === 0) return null;
+  if (freeTogether.length === 0 && together.length === 0) return null;
+  const heading =
+    together.length === 0 ? 'Free times' : freeTogether.length === 0 ? 'Sets together' : 'Free times and sets together';
 
   return (
     <View style={styles.card}>
@@ -70,10 +71,11 @@ export default function CrewCompareSummary({ columns, freeTogether, split, toget
         onPress={() => setOpen(!open)}
         activeOpacity={0.7}
         accessibilityRole="button"
+        accessibilityLabel={heading}
         accessibilityState={{ expanded: open }}
       >
         <Text style={styles.heading} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          Free times and splits
+          {heading}
         </Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.secondary} />
       </AppPressable>
@@ -105,30 +107,6 @@ export default function CrewCompareSummary({ columns, freeTogether, split, toget
               )}
             </View>
           ) : null}
-          {split.length > 0 ? (
-            <View style={styles.section}>
-              <Text style={styles.heading} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-                Crew splits up
-              </Text>
-              <Limited items={split} label="splits">
-                {(shown) =>
-                  shown.map((s) => (
-                    <View key={s.startMs}>
-                      <Text style={styles.rowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                        {`${fmtZonedClock(s.startMs, timeZone)} – ${fmtZonedClock(s.endMs, timeZone)}`}
-                      </Text>
-                      {s.sides.map((side) => (
-                        <Text key={side.set.id} style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                          <ArtistNameRuns set={side.set} />
-                          {`: ${names(side.memberIds)}`}
-                        </Text>
-                      ))}
-                    </View>
-                  ))
-                }
-              </Limited>
-            </View>
-          ) : null}
           {together.length > 0 ? (
             <View style={styles.section}>
               <Text style={styles.heading} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
@@ -137,10 +115,19 @@ export default function CrewCompareSummary({ columns, freeTogether, split, toget
               <Limited items={together} label="sets">
                 {(shown) =>
                   shown.map((item) => (
-                    <Text key={item.set.id} style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      <ArtistNameRuns set={item.set} />
-                      {` · ${fmtZonedClock(item.startMs, timeZone)} · ${names(item.memberIds)}`}
-                    </Text>
+                    <AppPressable
+                      key={item.set.id}
+                      style={styles.togetherRow}
+                      onPress={() => router.push(`/set/${item.set.id}`)}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityHint="Opens the set."
+                      {...artistOpenActions(item.set)}
+                    >
+                      <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                        {`${artistDisplayName(item.set)} · ${fmtZonedClock(item.startMs, timeZone)} · ${names(item.memberIds)}`}
+                      </Text>
+                    </AppPressable>
                   ))
                 }
               </Limited>
@@ -186,9 +173,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label', 700),
     color: t.colors.text.primary,
   },
-  rowTitle: {
-    ...typeStyle('caption', 700),
-    color: t.colors.text.primary,
+  togetherRow: {
+    alignSelf: 'stretch',
+    minHeight: 44,
+    justifyContent: 'center',
   },
   chips: {
     flexDirection: 'row',

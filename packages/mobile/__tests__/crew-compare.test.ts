@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { fitCompareColumns } from '../lib/compareColumns';
 import { read } from './read-source';
 
 
@@ -51,8 +52,18 @@ describe('crew compare source guards', () => {
     expect(src).toContain('compareAloneCopy(');
     expect(src.slice(src.indexOf('if (alone)'))).toContain('{dayChips}');
   });
-  it('pick cells are accessible units', () => {
-    expect(read('app/crew-compare.tsx')).toMatch(/style=\{\[styles\.cell, \{ width: cellW \}\]\}[\s\S]{0,160}accessible=\{!!p\}/);
+  it('only your own pick cell is an accessible unit; the row label names every pick', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toContain('const spoken = !!p && col.isMe;');
+    expect(src).toMatch(/style=\{\[styles\.cell, \{ width: cellW \}\]\}[\s\S]{0,200}accessible=\{spoken\}/);
+    expect(src).toContain('accessibilityElementsHidden={!spoken}');
+    expect(src).toMatch(/accessibilityLabel=\{`[^`]*\$\{memberPickSummary\(columns, picks\)\}`\}/);
+  });
+  // iOS 26 pops a screen on a right swipe anywhere, which competes with the sideways scroll.
+  it('a right swipe on the grid scrolls it; the edge swipe stays', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toMatch(/<Stack\.Screen options=\{\{[^}]*fullScreenGestureEnabled: false[^}]*\}\}/);
+    expect(src).not.toContain('gestureEnabled: false');
   });
   it('the crew full notice shows in the members invite bar and the join consent line hides when full', () => {
     expect(read('components/crew/CrewMembersTab.tsx')).toContain('crewCopy.inviteCrewFull(isOwner)');
@@ -70,15 +81,18 @@ describe('crew compare source guards', () => {
     expect(src).toContain('Everyone free');
     expect(src).not.toContain('Crew colour key');
   });
-  it('CrewCompareSummary shows the split and together lists', () => {
+  it('CrewCompareSummary shows the together list as rows that open the set, and no split list', () => {
     const src = read('components/CrewCompareSummary.tsx');
-    expect(src).toContain('Crew splits up');
     expect(src).toContain('Sets together');
-    expect(read('app/crew-compare.tsx')).toContain('split={split}');
+    expect(src).toContain('router.push(`/set/${item.set.id}`)');
+    expect(src).toMatch(/togetherRow: \{[^}]*minHeight: 44/);
+    expect(src).not.toMatch(/split/i);
+    expect(read('app/crew-compare.tsx')).toContain('together={together}');
   });
-  it('the three lists sit behind one closed row', () => {
+  it('the two lists sit behind one closed row that names only what is inside', () => {
     const src = read('components/CrewCompareSummary.tsx');
-    expect(src).toContain('Free times and splits');
+    expect(src).toContain('Free times and sets together');
+    expect(src).toContain('accessibilityLabel={heading}');
     expect(src).toContain('const [open, setOpen] = useState(false);\n  const router');
     expect(src).toContain("name={open ? 'chevron-up' : 'chevron-down'}");
     expect(src).toMatch(/\{open \? \(\s*<View style=\{styles\.body\}>/);
@@ -112,7 +126,7 @@ describe('crew compare design sweep round 2', () => {
   it('announces Add with its priority and keeps empty cells out of the swipe order', () => {
     expect(src).toContain("Added ${artist} as ${priority ? PRIORITY_SYMBOLS[priority].label : 'a pick'}");
     expect(src).toContain('Add ${artist} as ${PRIORITY_SYMBOLS[topPriority].label}');
-    expect(src).toContain('accessible={!!p}');
+    expect(src).toContain('accessible={spoken}');
   });
   it('pins the day chips with the column header and describes the whole row to screen readers', () => {
     expect(src).toContain('<View style={styles.stickyBlock}>');
@@ -142,7 +156,8 @@ describe('crew compare design round 3', () => {
 describe('crew compare design sweep round 4', () => {
   const src = read('app/crew-compare.tsx');
   it('shows the crew line, with no member colours and no sideways hint', () => {
-    expect(src).toContain("pluralize(columns.length, 'member')");
+    // No member count: the columns hold only the selected day's members.
+    expect(src).toContain('{`${activeCrew.name} · ${festivalName}`}');
     expect(src).not.toContain('cellDot');
     expect(src).not.toContain('colBar');
     expect(src).not.toContain('Swipe the grid');
@@ -173,6 +188,26 @@ describe('crew compare design sweep round 5', () => {
   it('scales the cell width with the font scale and keeps pill text on one line', () => {
     expect(src).toContain('CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE)');
     expect(src).toMatch(/styles\.pillText[\s\S]{0,120}numberOfLines=\{1\}/);
+  });
+  it('scrolls by whole columns and marks hidden ones in the header only', () => {
+    expect(src).toContain('snapToInterval={cellW}');
+    const header = src.slice(src.indexOf('styles.headerClip'), src.indexOf('styles.gridWrap'));
+    expect(header.match(/<EndFade/g)).toHaveLength(2);
+    expect(src.match(/<EndFade/g)).toHaveLength(2);
+  });
+  it.each([
+    // width, font scale, columns -> cell width, whole columns
+    [360, 1, 6, 100, 2],
+    [393, 1, 6, 233 / 3, 3],
+    [430, 1.118, 6, 85, 3],
+    [430, 1, 2, 135, 2],
+    [320, 1.4, 6, 109, 1],
+  ])('fits whole columns at %i pt, font scale %f, %i columns', (width, scale, count, cellW, visible) => {
+    const available = width - 32 - Math.round(128 * scale);
+    const fit = fitCompareColumns(available, Math.round(76 * scale), count);
+    expect(fit.visible).toBe(visible);
+    expect(fit.cellW).toBeCloseTo(cellW);
+    expect(fit.cellW * fit.visible).toBeCloseTo(available);
   });
   it('caps the summary lists behind an expandable disclosure', () => {
     const summary = read('components/CrewCompareSummary.tsx');
