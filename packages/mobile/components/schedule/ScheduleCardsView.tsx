@@ -96,7 +96,7 @@ export default function ScheduleCardsView({
         // Perf for big lineups: cap the initial + per-batch render window so a
         // 200-set day paints fast and scrolls without a long first frame.
         initialNumToRender={8}
-        maxToRenderPerBatch={8}
+        maxToRenderPerBatch={4}
         windowSize={11}
         onScroll={(e) => {
           onEdgeScroll(e);
