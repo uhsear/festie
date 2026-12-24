@@ -12,6 +12,11 @@ describe('t47 tab badges and inbox refresh', () => {
   it('never shows an empty badge on Android, where it covers the icon', () => {
     expect(read('app/(tabs)/_layout.tsx')).toContain("{badge.label || (Platform.OS === 'android' ? '1' : undefined)}");
   });
+  it('renders no badge at all when nothing is new, because the router ignores hidden on a badge with text', () => {
+    const src = read('app/(tabs)/_layout.tsx');
+    expect(src).toMatch(/\{key === 'crew' && badge\.label !== null && \(\s*<NativeTabs\.Trigger\.Badge>/);
+    expect(src.match(/<NativeTabs\.Trigger\.Badge\b/g)).toHaveLength(1);
+  });
   it('crew screen marks the badge seen', () => {
     expect(read('app/(tabs)/crew.tsx')).toContain('markCrewBadgeSeen');
   });
