@@ -7,7 +7,7 @@ import { read } from './read-source';
 describe('Spotify attribution on mobile', () => {
   const component = read('components/SpotifyAttribution.tsx');
 
-  it('ships the official full logo, white and black, as unmodified PNGs', () => {
+  it('ships the official full logo, white and black, as PNGs that are scaled down only', () => {
     for (const name of ['Spotify_Full_Logo_RGB_White.png', 'Spotify_Full_Logo_RGB_Black.png']) {
       const file = join(__dirname, '..', 'assets', 'spotify', name);
       expect(existsSync(file)).toBe(true);

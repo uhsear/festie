@@ -103,14 +103,13 @@ export const FESTIE_RUNTIME_CACHING: RuntimeCachingRule[] = [
     },
   },
   {
-    // F5: CacheFirst for artist/album art (Spotify CDNs + our app art
-    // host). These are immutable, content-addressed PUBLIC images — once
-    // cached they render offline on set cards / detail panels. Bounded to
-    // ~300 entries so the cache can't grow unbounded on a big lineup.
+    // F5: CacheFirst for artist/album art (Spotify CDNs). These are immutable,
+    // content-addressed PUBLIC images — once cached they render offline on set
+    // cards / detail panels. Bounded to ~300 entries so the cache can't grow
+    // unbounded on a big lineup.
     urlPattern: ({ url }: { url: URL }) =>
       /(^|\.)scdn\.co$/.test(url.hostname) ||
-      /(^|\.)spotifycdn\.com$/.test(url.hostname) ||
-      url.hostname === 'art.festie.us',
+      /(^|\.)spotifycdn\.com$/.test(url.hostname),
     handler: 'CacheFirst',
     options: {
       cacheName: 'art-cache',

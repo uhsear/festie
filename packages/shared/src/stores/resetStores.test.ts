@@ -202,6 +202,12 @@ describe('resetAllStores', () => {
     expect(inbox.loaded).toBe(false);
   });
 
+  it('forgets the verification link send', () => {
+    useUIStore.setState({ verificationSent: { email: 'a@b.co', at: 1 } });
+    resetAllStores();
+    expect(useUIStore.getState().verificationSent).toBeNull();
+  });
+
   it('clears the ratings cache', () => {
     const spy = vi.spyOn(ratings, 'clearRatingsCache');
     resetAllStores();

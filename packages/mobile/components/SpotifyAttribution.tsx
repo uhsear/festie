@@ -9,7 +9,7 @@ import {
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 
-// The official Spotify full logo (icon and wordmark), unmodified, from developer.spotify.com/documentation/design.
+// The official Spotify full logo (icon and wordmark), scaled down only, from developer.spotify.com/documentation/design.
 const LOGO_WHITE = require('../assets/spotify/Spotify_Full_Logo_RGB_White.png');
 const LOGO_BLACK = require('../assets/spotify/Spotify_Full_Logo_RGB_Black.png');
 const LOGO_WIDTH = Math.max(SPOTIFY_MIN_LOGO_WIDTH_PX, 80);

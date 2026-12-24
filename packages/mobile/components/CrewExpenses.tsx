@@ -82,6 +82,7 @@ import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 import CrewColumns from './crew/CrewColumns';
 import { useStyles as useCrewStyles } from './crew/styles';
+import { crewFormStyles } from './crew/formStyles';
 
 interface CrewExpensesProps {
   crewId: string;
@@ -1225,9 +1226,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading, 
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    gap: t.spacing[3],
-  },
+  ...crewFormStyles(t),
   statsGrid: {
     flexDirection: 'row',
     gap: t.spacing[2],
@@ -1488,24 +1487,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
-  formBox: {
-    gap: t.spacing[2],
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  formHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  formTitle: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
-  },
-  fieldFlush: { marginBottom: 0 },
   chipGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1546,15 +1527,7 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.danger,
   },
-  iconButton: {
-    padding: t.spacing[1],
-    // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (16-18px)
-    // icon-only controls — padding alone can't reach it.
-    minWidth: t.minTarget,
-    minHeight: t.minTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  iconButton: { ...crewFormStyles(t).iconButton, minWidth: t.minTarget, minHeight: t.minTarget },
   empty: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,

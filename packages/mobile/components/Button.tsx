@@ -2,7 +2,6 @@ import { ActivityIndicator, Text, type GestureResponderEvent, type StyleProp, ty
 import { Ionicons } from '@expo/vector-icons';
 import type { ButtonVariant as SharedButtonVariant } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import { inkOnFill } from '../lib/inkOnFill';
 import AppPressable, { type AppPressableProps } from './AppPressable';
 
 /**
@@ -71,7 +70,6 @@ export default function Button({
 
   const isDisabled = disabled || loading;
   const iconColor = isDisabled ? t.colors.text.disabled : ICON_COLOR[variant](t);
-  const primaryInkColor = primaryInk(t);
 
   return (
     <AppPressable
@@ -97,7 +95,6 @@ export default function Button({
         style={[
           styles.label,
           VARIANT_TEXT[variant](styles),
-          variant === 'primary' && { color: primaryInkColor },
           isDisabled && styles.labelDisabled,
           loading && styles.loadingLabel,
         ]}
@@ -134,11 +131,8 @@ const VARIANT_TEXT: Record<ButtonVariant, (s: Styles) => Styles[keyof Styles]> =
   dangerOutline: (s) => s.labelDangerOutline,
 };
 
-// Aqua is a light fill on Stage and a dark one on Daylight; pick the ink that clears AA on it.
-const primaryInk = (t: Tokens) => inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent);
-
 const ICON_COLOR: Record<ButtonVariant, (t: Tokens) => string> = {
-  primary: (t) => primaryInk(t),
+  primary: (t) => t.colors.text.onLightAccent,
   secondary: (t) => t.colors.text.primary,
   ghost: (t) => t.colors.text.secondary,
   danger: (t) => t.colors.text.onAccent,

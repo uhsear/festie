@@ -7,7 +7,7 @@
 /**
  * Font families. Web and React Native now share one display face, Clash Display:
  *   - `display` ('Clash Display') is the display face on React Native (mobile),
- *     mapped to the bundled ClashDisplay-{Regular,Medium,Semibold,Bold} OTFs in
+ *     mapped to the bundled ClashDisplay-{Medium,Semibold,Bold} OTFs in
  *     `useTokens.ts`. The shared `typeRoles` below reference it.
  *   - `displayWeb` ('Clash Display' plus a metric-matched fallback) is what the
  *     WEB renders. The web SPA does NOT consume these tokens for the display

@@ -1,12 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { read } from './read-source';
 
-const INK = 'inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent)';
-
 describe('mobile contrast design sweep round 3 source guards', () => {
   // Save image draws its aqua fill through the shared Button, so the ink is checked there.
-  it.each(['components/Button.tsx', 'components/ClashCards.tsx', 'components/CrewCheckIn.tsx'])('%s picks ink for the aqua fill', (file) => {
-    expect(read(file)).toContain(INK);
+  // text.onLightAccent clears AA on the aqua fill in both themes (shared contrast.test.ts).
+  it.each([
+    ['components/Button.tsx', 'primary: (t) => t.colors.text.onLightAccent,'],
+    ['components/Button.tsx', 'labelPrimary: {\n    color: t.colors.text.onLightAccent,'],
+    ['components/ClashCards.tsx', 'inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent)'],
+    ['components/CrewCheckIn.tsx', "okText: { ...typeStyle('label', 700), color: t.colors.text.onLightAccent }"],
+    ['components/CrewCheckIn.tsx', '<ActivityIndicator size="small" color={t.colors.text.onLightAccent} />'],
+  ])('%s puts readable ink on the aqua fill: %s', (file, ink) => {
+    expect(read(file).replaceAll('\r\n', '\n')).toContain(ink);
   });
 
   it.each(['app/picks-image.tsx', 'components/ClashCards.tsx', 'components/CrewCheckIn.tsx'])('%s never pairs the aqua fill with raw onAccent', (file) => {

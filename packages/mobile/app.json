@@ -275,7 +275,6 @@
         "expo-font",
         {
           "fonts": [
-            "./assets/fonts/clash-display/ClashDisplay-Regular.otf",
             "./assets/fonts/clash-display/ClashDisplay-Medium.otf",
             "./assets/fonts/clash-display/ClashDisplay-Semibold.otf",
             "./assets/fonts/clash-display/ClashDisplay-Bold.otf",

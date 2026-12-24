@@ -45,7 +45,6 @@ vi.mock('../hooks/useTokens', () => ({
 }));
 vi.mock('../hooks/useHaptics', () => ({ useHaptics: () => ({ success: () => {} }) }));
 vi.mock('../hooks/useNow', () => ({ useNow: () => 0 }));
-vi.mock('../lib/inkOnFill', () => ({ inkOnFill: () => '' }));
 
 type Props = { accessibilityLabel?: string; onPress?: () => void };
 

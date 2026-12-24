@@ -8,9 +8,9 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 /**
- * Picks whichever of two ink colours reads better on a solid fill. The aqua
- * fill is light on Stage (dark ink wins) and dark on Daylight (white ink wins),
- * so a hard-coded `text.onLightAccent` fails AA on Daylight.
+ * Picks whichever of two ink colours reads better on a solid fill. Use it for a
+ * fill that is only known at run time, such as a stage colour. The aqua fill does
+ * not need it: `text.onLightAccent` clears AA there in both themes.
  */
 export function inkOnFill(fill: string, inkA: string, inkB: string): string {
   return contrastRatio(inkA, fill) >= contrastRatio(inkB, fill) ? inkA : inkB;

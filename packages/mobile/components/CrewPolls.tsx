@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { View, Text, type TextInputInstance, Alert, AccessibilityInfo, Platform } from 'react-native';
+import { View, Text, type TextInputInstance, Alert, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import type { CrewPoll, FestivalDay, FestivalSet, Stage } from '@festie/shared/types';
@@ -43,6 +43,7 @@ import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewPollCard from './CrewPollCard';
 import { useStyles as useCrewStyles } from './crew/styles';
+import { crewFormStyles } from './crew/formStyles';
 import { festivalForCrew } from '../lib/crewFestival';
 
 const EMPTY_SETS: FestivalSet[] = [];
@@ -698,29 +699,10 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading, onF
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    gap: t.spacing[3],
-  },
+  ...crewFormStyles(t),
   capText: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  formBox: {
-    gap: t.spacing[2],
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  formHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  formTitle: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
   },
   optionsLabel: {
     ...typeStyle('caption'),
@@ -734,14 +716,12 @@ const useStyles = makeStyles((t) => ({
   optionInput: {
     flex: 1,
   },
-  // TextField adds a bottom margin for stacked forms; these fields sit under their own labels.
-  fieldFlush: { marginBottom: 0 },
   addOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
     paddingVertical: t.spacing[1],
-    minHeight: Platform.OS === 'android' ? 48 : 44,
+    minHeight: t.minTarget,
   },
   slotRow: {
     flexDirection: 'row',
@@ -794,7 +774,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[1],
     paddingVertical: t.spacing[1],
-    minHeight: Platform.OS === 'android' ? 48 : 44,
+    minHeight: t.minTarget,
   },
   changeSlotText: {
     ...typeStyle('caption'),
@@ -815,15 +795,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.aqua,
   },
   // Primary aqua CTAs migrated to components/Button (F8).
-  iconButton: {
-    padding: t.spacing[1],
-    // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (16-18px)
-    // icon-only controls — padding alone can't reach it.
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   empty: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,

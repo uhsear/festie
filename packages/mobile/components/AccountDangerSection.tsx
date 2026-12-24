@@ -15,6 +15,7 @@ import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
 import { useReauthPrompt } from './admin';
 import { ModalSelect } from './admin/AdminFields';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { accountSectionStyles } from './account/styles';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
@@ -276,6 +277,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
 }
 
 const useStyles = makeStyles((t) => ({
+  ...accountSectionStyles(t),
   card: {
     backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
@@ -288,40 +290,8 @@ const useStyles = makeStyles((t) => ({
   cardOpen: {
     borderColor: t.colors.ring.coral,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
-  },
-  rowBody: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
   dangerText: {
     color: t.colors.text.danger,
-  },
-  form: {
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[4],
-    gap: t.spacing[3],
-    borderTopWidth: 1,
-    borderTopColor: t.colors.border.default,
-    paddingTop: t.spacing[3],
   },
   callout: {
     flexDirection: 'row',

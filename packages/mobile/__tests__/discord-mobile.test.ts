@@ -122,6 +122,12 @@ describe('Discord on mobile', () => {
     expect(read('components/admin/ReauthDialog.tsx')).not.toMatch(/filter\(\(p\) => p !== 'discord'\)\s*,\s*Platform/);
   });
 
+  it('the reauth dialog clears an old Discord error during the opening render, before LiveText can announce it', () => {
+    const src = read('components/admin/ReauthDialog.tsx');
+    expect(src).toMatch(/if \(linked !== prevLinked\) \{\s*setPrevLinked\(linked\);\s*if \(linked\) setDiscordError\(null\);\s*\}/);
+    expect(src).not.toContain('useEffect');
+  });
+
   it('Stop all sharing refreshes the Discord sharing row', () => {
     const src = read('components/AccountPrivacySection.tsx');
     expect(src.indexOf('notifyDiscordSharingChanged()')).toBeGreaterThan(src.indexOf('await stopAllSharing()'));

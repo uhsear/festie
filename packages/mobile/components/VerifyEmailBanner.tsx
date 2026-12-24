@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { mapErrorToUserMessage } from '@festie/shared/services';
+import { useResendVerification, useVerificationSent } from '@festie/shared/hooks';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { shouldShowVerifyEmailBanner } from '@festie/shared/utils';
@@ -22,12 +22,10 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const user = useAuthStore((st) => st.user);
-  const resendVerification = useAuthStore((st) => st.resendVerification);
   const dismissed = useUIStore((st) => st.verifyBannerDismissed);
   const dismiss = useUIStore((st) => st.dismissVerifyBanner);
-  const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
+  const { busy, sent: sentHere, error, resend } = useResendVerification();
+  const { sent, cooldown } = useVerificationSent();
 
   const active = shouldShowVerifyEmailBanner(user, dismissed);
   // A layout effect, so the header below takes or gives back the top inset in the same frame.
@@ -36,26 +34,14 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);
 
-  const message = error || (sent && user?.email ? ACCOUNT_COPY.verifyBannerSent(user.email) : '');
-  // accessibilityLiveRegion is Android-only, so iOS needs an explicit announcement.
+  const message = error || (sentHere && user?.email ? ACCOUNT_COPY.verifyBannerSent(user.email) : '');
+  // accessibilityLiveRegion is Android-only, so iOS needs an explicit announcement. Only for a send made here:
+  // the More card announces its own.
   useEffect(() => {
     if (Platform.OS === 'ios' && message) AccessibilityInfo.announceForAccessibility(message);
   }, [message]);
 
   if (!active || !user?.email) return null;
-
-  const resend = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      await resendVerification();
-      setSent(true);
-    } catch (err) {
-      setError(mapErrorToUserMessage(err, ACCOUNT_COPY.emailSendFailed));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   // Idle is the short title on one row; the sent and error messages are long and need the room.
   const idle = !error && !sent;
@@ -82,12 +68,14 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
         <AppPressable
           style={s.action}
           onPress={() => void resend()}
-          disabled={busy}
+          // Pressable copies `disabled` into the accessibility state, so the cooldown reads as disabled too.
+          disabled={busy || cooldown > 0}
           accessibilityRole="button"
-          accessibilityLabel={error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
+          accessibilityLabel={busy ? ACCOUNT_COPY.verifySending : error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
           accessibilityState={{ disabled: busy, busy }}
+          accessibilityValue={cooldown > 0 ? { text: ACCOUNT_COPY.verifyCooldownA11y(cooldown) } : undefined}
         >
-          <Text style={[s.actionText, busy && { color: t.colors.text.disabled }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text style={[s.actionText, (busy || cooldown > 0) && { color: t.colors.text.disabled }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {busy ? ACCOUNT_COPY.verifySending : error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
           </Text>
         </AppPressable>
@@ -116,7 +104,7 @@ const useStyles = makeStyles((t) => ({
     borderBottomWidth: 2,
     borderColor: t.colors.accent.amber,
   },
-  // 200 wide holds the message in three lines. With less room, the buttons drop to a row under it.
+  // With less than 200 for the message, the buttons drop to a row under it.
   message: {
     flexGrow: 1,
     flexShrink: 1,
@@ -136,7 +124,7 @@ const useStyles = makeStyles((t) => ({
   },
   text: {
     flex: 1,
-    ...typeStyle('body'),
+    ...typeStyle('label', 400),
     color: t.colors.text.secondary,
   },
   textIdle: {

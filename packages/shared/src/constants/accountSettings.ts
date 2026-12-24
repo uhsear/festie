@@ -52,7 +52,7 @@ export const ACCOUNT_COPY = {
   verifyResendLink: 'Resend link',
   verifySendA11y: 'Send link to confirm your email',
   verifyResendA11y: 'Resend link to confirm your email',
-  verifySending: 'Sending',
+  verifySending: 'Sending…',
   verifyCooldownA11y: (seconds: number) => `Available again in ${seconds} seconds`,
   verifyCardTitle: 'Verify your email',
   verifyCardSent: 'Sent. Check your inbox and spam for the link.',

@@ -4,7 +4,6 @@ import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { spring } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import { inkOnFill } from '../lib/inkOnFill';
 import { TAB_ROLE } from '../lib/tabRole';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
@@ -91,8 +90,6 @@ function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>)
   const s = useStyles();
   const t = useTokens();
   const { width } = useWindowDimensions();
-  // Aqua is dark on Daylight, so the selected ink must flip to white there.
-  const activeInk = inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent);
   return (
     <PressableScale
       testID={`segment-${option.value}`}
@@ -104,7 +101,7 @@ function Segment<T extends string>({ option, active, onPress }: SegmentProps<T>)
       accessibilityLabel={option.a11yLabel ?? option.label}
     >
       <Text
-        style={[s.label, active && { color: activeInk }]}
+        style={[s.label, active && { color: t.colors.text.onLightAccent }]}
         // A capped scale, not shrink-to-fit: on iOS shrink-to-fit made "Timeline" about 8 pt at XL text.
         maxFontSizeMultiplier={width < NARROW_W ? SEGMENT_FONT_SCALE_NARROW : SEGMENT_FONT_SCALE}
         textBreakStrategy="simple"

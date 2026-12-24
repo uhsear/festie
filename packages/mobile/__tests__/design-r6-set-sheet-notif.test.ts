@@ -12,11 +12,12 @@ describe('design sweep r6: set sheet (mobile)', () => {
   });
 
   it('sheet, clash and also-plays targets use the 48dp Android floor', () => {
-    expect(styles).toContain("Platform.OS === 'android' ? 48 : 44");
+    expect(read('hooks/useTokens.ts')).toContain("Platform.OS === 'android' ? 48 : 44");
+    expect(styles).toContain('t.minTarget');
     expect(styles).not.toMatch(/(minHeight|minWidth|width|height): 44/);
     for (const f of ['components/ClashPrompt.tsx', 'components/AlsoPlaysSection.tsx']) {
       const src = read(f);
-      expect(src).toContain('MIN_TARGET');
+      expect(src).toContain('t.minTarget');
       expect(src).not.toContain('minHeight: 44');
     }
   });

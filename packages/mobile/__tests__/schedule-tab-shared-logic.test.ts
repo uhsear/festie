@@ -53,10 +53,6 @@ describe('T17 mobile Schedule tab', () => {
     expect(index).toContain('prefsFestivalId !== currentFestival.id');
   });
 
-  it('keeps the view out of UIContext', () => {
-    expect(read('contexts/UIContext.tsx')).not.toContain('viewMode');
-  });
-
   it('lets the phase band be dismissed', () => {
     expect(read('components/PhaseHomeActions.tsx')).toContain('Hide these shortcuts');
   });

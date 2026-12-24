@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = [
-  ...['Regular', 'Medium', 'Semibold', 'Bold'].map((w) => `packages/mobile/assets/fonts/clash-display/ClashDisplay-${w}.otf`),
+  ...['Medium', 'Semibold', 'Bold'].map((w) => `packages/mobile/assets/fonts/clash-display/ClashDisplay-${w}.otf`),
   'packages/mobile/assets/fonts/clash-display/FFL.txt',
   ...[400, 500, 600, 700].map((w) => `packages/web/public/fonts/clash-display/clash-display-${w}.woff2`),
 ];

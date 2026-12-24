@@ -28,7 +28,6 @@ import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { UIProvider } from '../contexts/UIContext';
 import { HeaderTopInsetProvider, TopBannerProvider, insetsUnderBars } from '../contexts/TopBannerContext';
 import OfflineBanner from '../components/OfflineBanner';
 import Toaster from '../components/Toaster';
@@ -330,7 +329,6 @@ function AuthGate() {
   // this load only covers a binary without the embedded files. Weight-specific cuts
   // mirror the role→weight map in useTokens.ts.
   const [fontsLoaded, fontError] = useFonts({
-    'ClashDisplay-Regular': require('../assets/fonts/clash-display/ClashDisplay-Regular.otf'),
     'ClashDisplay-Medium': require('../assets/fonts/clash-display/ClashDisplay-Medium.otf'),
     'ClashDisplay-Semibold': require('../assets/fonts/clash-display/ClashDisplay-Semibold.otf'),
     'ClashDisplay-Bold': require('../assets/fonts/clash-display/ClashDisplay-Bold.otf'),
@@ -598,7 +596,7 @@ function AuthGate() {
           <AnnouncementBanner padTop={!bannerActive && !sosActive} onActiveChange={setAnnouncementActive} />
           {/* One non-urgent bar at a time: the announcement wins, and an active SOS hides the nudge as on web. */}
           {!announcementActive && !sosActive && (
-            <VerifyEmailBanner padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
+            <VerifyEmailBanner key={user?.id} padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
           )}
           <ArchivedBanner
             padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive}
@@ -747,11 +745,9 @@ const styles = StyleSheet.create({
 function RootLayout() {
   return (
     <SafeAreaProvider>
-      <UIProvider>
-        <TopBannerProvider>
-          <AuthGate />
-        </TopBannerProvider>
-      </UIProvider>
+      <TopBannerProvider>
+        <AuthGate />
+      </TopBannerProvider>
     </SafeAreaProvider>
   );
 }

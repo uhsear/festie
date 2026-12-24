@@ -125,10 +125,10 @@ export default function DangerZone() {
                 <h4 className="text-sm font-semibold text-text-primary">{crewCopy.deleteOwnedTitle}</h4>
                 <p className="text-sm text-text-muted">{crewCopy.deleteOwnedBody}</p>
                 {handover.map((h) => (
-                  <label key={h.crew.id} className="block text-sm text-text-secondary">
+                  <label key={h.crew.id} className="block text-sm font-medium text-text-primary">
                     {crewCopy.newOwnerFor(h.crew.name)}
                     <Select
-                      className="mt-1 block px-2"
+                      className="mt-1 block px-2 font-normal"
                       value={ownerFor(h)}
                       onChange={(e) => chooseOwner(h.crew.id, e.target.value)}
                     >

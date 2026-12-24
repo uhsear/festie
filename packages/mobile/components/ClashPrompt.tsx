@@ -11,7 +11,6 @@ import { duration as motionDuration } from '@festie/shared/tokens';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import ArtistName from './ArtistName';
-import { MIN_TARGET } from './set-detail/styles';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
 interface Props {
@@ -285,7 +284,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
-    minHeight: MIN_TARGET,
+    minHeight: t.minTarget,
     borderRadius: t.radii.pill,
     borderWidth: 1,
     borderColor: t.colors.accent.aqua,
@@ -304,7 +303,7 @@ const useStyles = makeStyles((t) => ({
   dismissButton: {
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
-    minHeight: MIN_TARGET,
+    minHeight: t.minTarget,
     justifyContent: 'center',
     borderRadius: t.radii.pill,
   },

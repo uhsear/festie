@@ -64,6 +64,32 @@ describe('verify banner error state and toast role', () => {
     // label sets no fontFamily, so it cannot sit on top of body: the two never merge.
     expect(src).toContain('idle ? s.textIdle : s.text,');
   });
+  it('sets the long messages at 14pt, and an announcement title is never smaller than its body', () => {
+    expect(read('components/VerifyEmailBanner.tsx')).toMatch(/ {2}text: \{\s+flex: 1,\s+\.\.\.typeStyle\('label', 400\)/);
+    const announcement = read('components/AnnouncementBanner.tsx');
+    expect(announcement).toMatch(/ {2}kicker: \{\s+\.\.\.typeStyle\('caption', 600\)/);
+    expect(announcement).toMatch(/ {2}title: \{\s+\.\.\.typeStyle\('label', 700\)/);
+    expect(announcement).toMatch(/ {2}text: \{\s+\.\.\.typeStyle\('label', 400\)/);
+  });
+  it('shares one send record with the More card, and both wait out its cooldown', () => {
+    const banner = read('components/VerifyEmailBanner.tsx');
+    const card = read('components/AccountEmailVerifySection.tsx');
+    for (const src of [banner, card]) expect(src).toContain('const { sent, cooldown } = useVerificationSent();');
+    expect(banner).toContain('disabled={busy || cooldown > 0}');
+    expect(card).toContain('const disabled = submitting || cooldown > 0 || offlineMode;');
+  });
+  it('takes the failure from the shared hook in both, so a send from one clears the error of the other', () => {
+    for (const file of ['components/VerifyEmailBanner.tsx', 'components/AccountEmailVerifySection.tsx']) {
+      expect(read(file)).toMatch(/error, resend \} = useResendVerification\(/);
+      expect(read(file)).not.toContain('setError');
+    }
+  });
+  it('speaks the sending state, not only shows it', () => {
+    expect(read('components/VerifyEmailBanner.tsx').match(/busy \? ACCOUNT_COPY\.verifySending/g)).toHaveLength(2);
+  });
+  it('remounts per account, so a sent or failed state never shows to the next user', () => {
+    expect(read('app/_layout.tsx')).toContain('<VerifyEmailBanner key={user?.id} ');
+  });
   it('gives the toast message a button role', () => {
     const toast = read('components/Toaster.tsx');
     expect(toast).toContain('accessibilityLabel={`${toast.message}. Dismiss`}');

@@ -12,6 +12,7 @@ import TextField from './TextField';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useFormShown } from '../hooks/useFormShown';
 import { useHaptics } from '../hooks/useHaptics';
+import { accountSectionStyles } from './account/styles';
 
 type Handles = Record<'venmo' | 'cashapp' | 'paypal', string>;
 
@@ -245,33 +246,10 @@ function PrefixField({
 }
 
 const useStyles = makeStyles((t) => ({
+  ...accountSectionStyles(t),
   divider: {
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
-  },
-  rowBody: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
   },
   countPill: {
     minWidth: 22,
@@ -285,14 +263,6 @@ const useStyles = makeStyles((t) => ({
   countText: {
     ...typeStyle('caption'),
     color: t.colors.accent.aqua,
-  },
-  form: {
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[4],
-    gap: t.spacing[3],
-    borderTopWidth: 1,
-    borderTopColor: t.colors.border.default,
-    paddingTop: t.spacing[3],
   },
   formIntro: {
     ...typeStyle('caption'),
@@ -330,18 +300,6 @@ const useStyles = makeStyles((t) => ({
   error: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,
-  },
-  savedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: -t.spacing[1],
-  },
-  savedIcon: {
-    marginRight: 4,
-  },
-  savedText: {
-    ...typeStyle('caption'),
-    color: t.colors.status.verified,
   },
   // Submit CTA layout only — fill/ink/disabled live in components/Button (F8).
   submit: {

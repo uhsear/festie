@@ -43,6 +43,7 @@ import CrewSyncMarker from './CrewSyncMarker';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
 import TextField from './TextField';
 import RowActions from './RowActions';
+import { crewFormStyles } from './crew/formStyles';
 
 // F4: capture the device's current GPS position via expo-location to fill
 // latitude/longitude on create/edit, mirroring the web MeetingPointsTab. Permission
@@ -861,26 +862,7 @@ export default function CrewMeetingPoints({
 }
 
 const useStyles = makeStyles((t) => ({
-  container: {
-    gap: t.spacing[3],
-  },
-  formBox: {
-    gap: t.spacing[2],
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  formHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  formTitle: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flex: 1,
-  },
+  ...crewFormStyles(t),
   typeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -925,7 +907,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.primary,
   },
-  fieldFlush: { marginBottom: 0 },
   captureRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -955,10 +936,6 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     gap: 2,
   },
-  fieldLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
   toggleTitle: {
     ...typeStyle('label'),
     color: t.colors.text.primary,
@@ -973,15 +950,6 @@ const useStyles = makeStyles((t) => ({
   timeFieldText: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
-  },
-  iconButton: {
-    padding: t.spacing[1],
-    // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (16-18px)
-    // icon-only controls — padding alone can't reach it.
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   rowActions: {
     flexDirection: 'row',

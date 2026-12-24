@@ -53,12 +53,13 @@ describe('ScheduleStatusLine', () => {
     expect(live[0]).not.toHaveTextContent('Updated');
   });
 
-  it('keeps the offline-ready note and the pending-sync state while offline', () => {
+  it('shows the offline age and the pending-sync state while offline', () => {
     mockStatus = { kind: 'offline', label: 'Offline, will sync' };
     mockCachedAt = Date.now();
     mockOffline = true;
     render(<ScheduleStatusLine showFreshness />);
-    expect(screen.getByTestId('schedule-status-line')).toHaveTextContent('<1m · Offline-ready');
+    expect(screen.getByTestId('schedule-status-line')).toHaveTextContent('<1m');
+    expect(screen.getByTestId('schedule-status-line')).not.toHaveTextContent('Offline-ready');
     expect(screen.getByTestId('last-synced-badge')).toHaveAttribute('data-signal', 'offline');
     // Screen readers get the whole sentence as text, a mouse user gets it as the tooltip; the numeral is visual only.
     const sentence = within(screen.getByTestId('signal-age')).getByText('Updated just now');

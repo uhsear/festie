@@ -7,7 +7,6 @@ import { clearSetRating, fetchFestivalRatings, mapErrorToUserMessage, rateSet } 
 import { RATING_SCALE_DATA, ratingCaption } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
-import { inkOnFill } from '../lib/inkOnFill';
 import PressableScale from './PressableScale';
 import SetRatingSummary from './SetRatingSummary';
 
@@ -69,8 +68,6 @@ const MEMORY_MAX = 140;
 export default function RatingButtons({ setId, festivalId, onRated, onCleared, showMemory = true, initial, compact = false, showCaption = true, name, showHeading = true }: RatingButtonsProps) {
   const styles = useStyles();
   const t = useTokens();
-  // Aqua is dark on Daylight, so the ink on the selected step flips to white there.
-  const activeInk = inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent);
   const haptics = useHaptics();
   const [current, setCurrent] = useState<number | null>(initial?.rating ?? null);
   const [busy, setBusy] = useState(false);
@@ -222,7 +219,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
                 accessibilityState={{ checked: active, selected: active, disabled: busy || !loaded }}
                 accessibilityLabel={`${r.label} (${r.n} of 5)`}
               >
-                <Ionicons name={r.icon} size={t.iconSize.lg} color={active ? activeInk : filled ? t.colors.accent.aqua : t.colors.text.secondary} />
+                <Ionicons name={r.icon} size={t.iconSize.lg} color={active ? t.colors.text.onLightAccent : filled ? t.colors.accent.aqua : t.colors.text.secondary} />
               </PressableScale>
               <Text
                 style={[styles.optionLabel, active && styles.captionActive]}

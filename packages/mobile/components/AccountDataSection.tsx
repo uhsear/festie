@@ -4,7 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
 import { exportErrorMessage } from '@festie/shared/services';
 import { useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, useTokens } from '../hooks/useTokens';
+import { accountSectionStyles } from './account/styles';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
 import { shareAccountExport } from '../lib/exportData';
@@ -112,39 +113,10 @@ function DeleteMapRow({ festivalId, festivalName }: { festivalId: string; festiv
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 56,
-  },
+  ...accountSectionStyles(t),
+  card: { ...accountSectionStyles(t).card, backgroundColor: t.colors.bg.secondary },
   rowDivider: {
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
-  },
-  rowIcon: {
-    width: 24,
-    alignItems: 'center',
-  },
-  rowBody: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  rowTitle: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  rowHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
   },
 }));

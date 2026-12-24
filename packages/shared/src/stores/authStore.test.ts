@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAuthStore, accountDeletionNotice } from './authStore';
+import { useUIStore } from './uiStore';
 import { api, setAuthToken, clearAuthToken, getAuthToken } from '../services/api';
 import { configureSecureStorage } from '../platform/storage';
 import type { User } from '../types/domain';
@@ -353,6 +354,23 @@ describe('authStore', () => {
       vi.mocked(api.post).mockRejectedValueOnce(new Error('nope'));
       await expect(useAuthStore.getState().resetPassword(req)).rejects.toThrow('nope');
       expect(useAuthStore.getState().error).toBeNull();
+    });
+  });
+
+  describe('resendVerification', () => {
+    beforeEach(() => {
+      useUIStore.setState({ verificationSent: null });
+      useAuthStore.setState({ user: mockUser });
+    });
+    it('records the address and time of a send, so every control sees it', async () => {
+      vi.mocked(api.post).mockResolvedValueOnce(undefined);
+      await useAuthStore.getState().resendVerification();
+      expect(useUIStore.getState().verificationSent).toEqual({ email: 'alice@test.com', at: expect.any(Number) });
+    });
+    it('records nothing when the send fails', async () => {
+      vi.mocked(api.post).mockRejectedValueOnce(new Error('nope'));
+      await expect(useAuthStore.getState().resendVerification()).rejects.toThrow('nope');
+      expect(useUIStore.getState().verificationSent).toBeNull();
     });
   });
 

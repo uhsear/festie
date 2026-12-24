@@ -55,3 +55,4 @@ export * from './useCrewOverlapStatus';
 export * from './useRealtimeSync';
 export * from './useSocketDownCue';
 export * from './useAccountDeletion';
+export * from './useResendVerification';
