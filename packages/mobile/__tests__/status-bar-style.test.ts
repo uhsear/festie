@@ -11,7 +11,8 @@ const ui = vi.hoisted(() => ({
   failedSync: [] as { clientId: string }[],
   connected: true,
 }));
-const run = vi.hoisted(() => ({ socketDown: false, syncingLong: false, cleanups: [] as (() => void)[] }));
+const festival = vi.hoisted(() => ({ currentFestivalId: 'f', currentProfile: { id: 'p' } as { id: string } | null }));
+const run = vi.hoisted(() => ({ socketDown: false, socketExpected: false, syncingLong: false, cleanups: [] as (() => void)[] }));
 
 // The harness has no renderer, so the component is called once as a function and its effects run at once.
 vi.mock('react', () => {
@@ -41,12 +42,15 @@ vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('@sentry/react-native', () => ({ captureException: () => {} }));
 vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (select: (s: unknown) => unknown) => select({ userToken: 't' }),
-  useFestivalDataStore: (select: (s: unknown) => unknown) => select({ currentFestivalId: 'f' }),
+  useFestivalDataStore: (select: (s: typeof festival) => unknown) => select(festival),
   useUIStore: (select: (s: typeof ui) => unknown) => select(ui),
 }));
 vi.mock('@festie/shared/services/offlineQueue', () => ({}));
 vi.mock('@festie/shared/hooks/useSocketDownCue', () => ({
-  useSocketDownCue: () => run.socketDown,
+  useSocketDownCue: (expected: boolean) => {
+    run.socketExpected = expected;
+    return run.socketDown;
+  },
   SOCKET_DOWN_COPY: 'Live updates paused',
 }));
 vi.mock('../hooks/useSyncingLong', () => ({ useSyncingLong: () => run.syncingLong }));
@@ -81,6 +85,7 @@ function report(state: Partial<typeof ui> & { socketDown?: boolean; syncingLong?
 
 beforeEach(() => {
   Object.assign(ui, { offlineMode: false, pendingSync: 0, failedSync: [], connected: true });
+  festival.currentProfile = { id: 'p' };
   run.cleanups = [];
 });
 
@@ -96,6 +101,14 @@ describe('OfflineBanner reports whether its bar is filled', () => {
     ['the failed bar while offline', { failedSync: failed, offlineMode: true }, [true, true]],
   ])('%s', (_name, state, expected) => {
     expect(report(state).reported).toEqual(expected);
+  });
+
+  it('waits for live updates only with a profile in the festival, because the server refuses anyone else', () => {
+    report({ connected: false });
+    expect(run.socketExpected).toBe(true);
+    festival.currentProfile = null;
+    report({ connected: false });
+    expect(run.socketExpected).toBe(false);
   });
 
   it('draws the neutral row in the first 2 s of a sync, with no Sync now', () => {

@@ -500,8 +500,8 @@ describe('crew switch on a kept socket', () => {
   });
 });
 
-// Creating or joining a crew is what gives a new user the festival profile that join:festival needs.
-describe('a crew opens after the festival join failed', () => {
+// A first pick, or creating or joining a crew, gives a new user the festival profile that join:festival needs.
+describe('a crew opens or a profile appears after the festival join failed', () => {
   /** Keeps every listener per event, because the store sync and the crew hook share this socket. */
   class SharedSocket extends FakeSocket {
     connected = true;
@@ -527,6 +527,8 @@ describe('a crew opens after the festival join failed', () => {
   }
 
   const openCrew = (id: string | null) => act(() => useCrewStore.setState({ activeCrew: id && { id } } as never));
+  const setProfile = (id: string | null) =>
+    act(() => useFestivalDataStore.setState({ currentProfile: id && { id, festivalId: 'f1' } } as never));
   const mountShared = (joinFestival = true) => {
     const shared = new SharedSocket();
     const s = shared as unknown as Socket;
@@ -542,6 +544,54 @@ describe('a crew opens after the festival join failed', () => {
   beforeEach(() => {
     useLiveLocationStore.setState({ loadActiveSos: vi.fn().mockResolvedValue(undefined) });
     useCrewStore.setState({ activeCrew: null });
+    useFestivalDataStore.setState({ currentProfile: null });
+  });
+  afterEach(() => useFestivalDataStore.setState({ currentProfile: null }));
+
+  it('reconnects a dropped socket when a first pick makes the profile, with no crew open', () => {
+    const shared = mountShared();
+    shared.ackJoin(false);
+    shared.serverDrop();
+    setProfile('p1');
+    expect(shared.connect).toHaveBeenCalledTimes(1);
+    shared.fire('connect');
+    expect(shared.joins()).toHaveLength(2);
+  });
+
+  it('joins again on the live socket when the profile appears before or after the refusal', () => {
+    const before = mountShared();
+    setProfile('p1');
+    expect(before.joins()).toHaveLength(1);
+    before.ackJoin(false);
+    before.ackJoin(false);
+    expect(before.joins()).toHaveLength(2);
+
+    setProfile(null);
+    const after = mountShared();
+    after.ackJoin(false);
+    setProfile('p1');
+    expect(after.joins()).toHaveLength(2);
+    expect(after.connect).not.toHaveBeenCalled();
+  });
+
+  it('tries again when the real profile replaces the placeholder of an offline join', () => {
+    const shared = mountShared();
+    setProfile('placeholder');
+    shared.ackJoin(false);
+    shared.ackJoin(false);
+    shared.serverDrop();
+    setProfile('p1');
+    expect(shared.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not join again when a joined user gets a new copy of the same profile', () => {
+    const shared = mountShared();
+    setProfile('p1');
+    shared.ackJoin(true);
+    shared.serverDrop();
+    setProfile('p1');
+    expect(shared.joins()).toHaveLength(1);
+    expect(shared.connect).not.toHaveBeenCalled();
   });
 
   it('reconnects a socket the server dropped, then joins the festival and crew rooms', () => {

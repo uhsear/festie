@@ -187,6 +187,11 @@ describe('map document live markers', () => {
     children: StubElement[] = [];
     textContent = '';
     hidden = false;
+    /** Its place on the screen, for the tests that need one. */
+    box = { left: 0, right: 0, top: 0, bottom: 0 };
+    getBoundingClientRect() {
+      return this.box;
+    }
     click = () => {};
     classList = {
       add: (c: string) => void this.classes.add(c),
@@ -532,6 +537,68 @@ describe('map document live markers', () => {
       expect(html).toMatch(/\.festie-stage \{[^}]*z-index: 0;/);
     });
 
+    describe('a stage name under a disc', () => {
+      const box = (left: number, top: number, w: number, h: number) => ({ left, right: left + w, top, bottom: top + h });
+      const disc = (left: number, top: number) => box(left, top, 24, 24);
+      const NAME = box(100, 200, 90, 20);
+      /** One stage per name box and one first aid per disc box; returns the stems' own heights ('' is the plain 14px). */
+      function stems(names: ReturnType<typeof box>[], discs: ReturnType<typeof box>[], keepAll = false) {
+        const doc = loadPlaces();
+        doc.renderMapData({}, [
+          ...names.map((_, i) => place('stage', `s${i}`)),
+          ...discs.map((_, i) => place('amenity', `a${i}`, { amenityType: 'medical' })),
+        ], keepAll);
+        const els = doc.markers.map((m) => m.getElement());
+        const run = (at: ReturnType<typeof box>[]) => {
+          els.forEach((el, i) => ((i < names.length ? el.children[0]! : el).box = at[i]!));
+          doc.zoomTo(1e6);
+          return els.slice(0, names.length).map((el) => el.children[1]!.style.height ?? '');
+        };
+        return { heights: run([...names, ...discs]), run, els };
+      }
+
+      it('gets a longer stem that ends 2px above the disc, and the plain stem again once the zoom clears it', () => {
+        // The name's bottom is at 220 and must rise to 208.
+        const { heights, run } = stems([NAME], [disc(110, 210)]);
+        expect(heights).toEqual(['26px']);
+        expect(run([NAME, disc(300, 210)])).toEqual(['']);
+        expect(html).toContain('.festie-stage-stem { width: 2px; height: 14px; }');
+      });
+
+      it('takes taps only on its tag while raised, and so does a plain stage whose stem it stands beside', () => {
+        // The raised name stands at 188 to 208. The second name ends at 186, so its stem runs past the raised one.
+        const names = [NAME, box(150, 166, 90, 20), box(300, 166, 90, 20)];
+        const { heights, run, els } = stems(names, [disc(110, 210)]);
+        const tagOnly = () => els.slice(0, 3).map((el) => el.classes.has('festie-tag-only'));
+        expect(heights).toEqual(['26px', '', '']);
+        expect(tagOnly()).toEqual([true, true, false]);
+        run([...names, disc(300, 210)]);
+        expect(tagOnly()).toEqual([false, false, false]);
+        expect(html).toContain('.festie-tag-only { pointer-events: none; }');
+        expect(html).toContain('.festie-tag-only .festie-stage-tag { pointer-events: auto; }');
+      });
+
+      it('rises over a second disc and over a name that was raised before it', () => {
+        // Over the first disc to 208, then over the second to 183.
+        expect(stems([NAME], [disc(110, 210), disc(150, 185)]).heights).toEqual(['51px']);
+        // The lower name rises to 208 - 20 = 188, so the one above it must end at 186.
+        expect(stems([box(100, 180, 90, 20), NAME], [disc(110, 210)]).heights).toEqual(['28px', '26px']);
+      });
+
+      it('stays down for a touch that hides no letters, a rise over 64px and one past the top of the map', () => {
+        expect(stems([NAME], [disc(110, 214)]).heights).toEqual(['']);
+        expect(stems([NAME], [disc(184, 200)]).heights).toEqual(['']);
+        expect(stems([NAME], [disc(110, 200), disc(110, 176), disc(110, 152)]).heights).toEqual(['']);
+        expect(stems([box(100, 8, 90, 20)], [disc(110, 18)]).heights).toEqual(['']);
+        // Large text can start the northernmost name a little above the edge; it must not go further out of sight.
+        expect(stems([box(100, -2, 90, 20)], [disc(110, 8)]).heights).toEqual(['']);
+      });
+
+      it('changes nothing in the organizer editor, where names rank above the discs', () => {
+        expect(stems([NAME], [disc(110, 210)], true).heights).toEqual(['']);
+      });
+    });
+
     describe('amenity discs that would sit on each other', () => {
       const wc = (id: string, dLng: number, amenityType = 'toilet') =>
         place('amenity', id, { amenityType, longitude: -81.4 + dLng });
@@ -547,6 +614,8 @@ describe('map document live markers', () => {
         doc.zoomTo(1e5);
         expect(doc.shown()).toEqual(['main', 'side', 'a']);
         expect(html).toContain("map.on('zoomend', thinAmenities);");
+        // A pan gives a name at the top edge the room to rise.
+        expect(html).toContain("map.on('moveend', thinAmenities);");
       });
 
       it('gives the spot to the chosen place and hands it back when the card closes', () => {
@@ -845,6 +914,8 @@ describe('map document place taps and camera padding', () => {
   it('lifts the credit over the tab bar and shows zoom buttons only on request, in the theme colours', () => {
     // The right edge stops 8 px before the button column, so the open credit wraps instead of running under SOS.
     expect(html).toContain('.maplibregl-ctrl-bottom-left { left: 16px; right: calc(var(--festie-stack-width, 0px) + 8px); bottom: calc(var(--festie-bottom-inset, 0px) + 8px); }');
+    // On two lines the (i) button stays where the finger was.
+    expect(html).toContain('.maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib-button { top: auto; bottom: 0; }');
     expect(html).toContain("setProperty('--festie-bottom-inset', bottom + 'px')");
     expect(html).toContain("setProperty('--festie-stack-width', stackWidth + 'px')");
     expect(html).toContain('.maplibregl-ctrl-group { display: none; }');
