@@ -238,7 +238,7 @@ export default function FriendPicksScreen() {
   const banner = !user ? (
     <View style={styles.banner}>
       <Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {signInTo(add === '1' ? 'add these picks' : 'compare these picks with yours')}
+        {signInTo(add === '1' && !readOnly ? 'add these picks' : 'compare these picks with yours')}
       </Text>
       <View style={styles.bannerActions}>
         <Button label={COPY.auth.signIn} size="sm" onPress={() => goAuth('/(auth)/login')} />

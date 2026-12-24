@@ -709,7 +709,7 @@ describe('festival page: round 4 server-page fixes', () => {
   it('drops a set below its time when large text leaves no room beside it, and lets the logo shrink', () => {
     const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' });
     assert.match(html, /\.fp-set \{ display: flex; flex-wrap: wrap;/);
-    assert.match(html, /\.fp-set-time \+ div \{ flex: 1 1 7rem; min-width: 0; overflow-wrap: anywhere; \}/);
+    assert.match(html, /\.fp-set-time \+ div \{ flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; \}/);
     assert.match(html, /ds-brand-name \{ width: 10\.8rem; max-width: calc\(100% \+ 0\.8rem\);/);
   });
 

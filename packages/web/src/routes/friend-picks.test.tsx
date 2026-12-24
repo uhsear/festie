@@ -216,6 +216,18 @@ describe('FriendPicksView', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it('asks a guest from an add link only to compare once the festival is over', async () => {
+    authUser.value = null;
+    ended.value = true;
+    hash.value = 'add';
+    onTestFinished(() => {
+      hash.value = '';
+    });
+    renderView();
+    await screen.findByText('Sign in to compare these picks with yours.');
+    expect(screen.queryByText('Sign in to add these picks.')).toBeNull();
+  });
+
   it('still compares on an archived festival, with nothing to tick or add', async () => {
     readOnly.value = true;
     const { container } = renderView();
