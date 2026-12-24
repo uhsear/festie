@@ -14,6 +14,10 @@ export const LINEUP_STATUS_LABEL: Record<LineupImportRowStatus, string> = {
   error: 'Error',
 };
 
+/** The preview line about stored sets that the file leaves out. */
+export const missingFromFileNote = (count: number): string =>
+  `${pluralize(count, 'set')} in this festival ${count === 1 ? 'is' : 'are'} not in your file. ${count === 1 ? 'It stays as it is' : 'They stay as they are'}.`;
+
 export interface LineupImportRow {
   row: number;
   /** An exported set_id: the server matches it before artist and day. */

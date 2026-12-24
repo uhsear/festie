@@ -6,6 +6,7 @@ import {
   shiftSetTimes,
   countFestivalChanges,
   describeVersionDifferences,
+  festivalRequiredErrors,
   festivalStatusLine,
   describeDeleteImpact,
   describeHeldChange,
@@ -25,6 +26,17 @@ const set = (id: string, over: Partial<EditableSet> = {}): EditableSet => ({
   startTime: '20:00',
   endTime: '21:00',
   ...over,
+});
+
+describe('festivalRequiredErrors', () => {
+  it('names each field a save needs, and counts spaces as empty', () => {
+    expect(festivalRequiredErrors({ name: ' ', timeZone: null })).toEqual({
+      name: 'Festival name is required.',
+      location: 'Location is required.',
+      timeZone: "Choose the festival's time zone.",
+    });
+    expect(festivalRequiredErrors({ name: 'Fest', location: 'Here', timeZone: 'UTC' })).toEqual({ name: null, location: null, timeZone: null });
+  });
 });
 
 describe('sortLineup', () => {
@@ -199,7 +211,26 @@ describe('describeVersionDifferences', () => {
 
   it('still reports a change that keeps every count the same', () => {
     const mine = { ...base, days: [{ ...base.days[0]!, sets: [set('s1', { artist: 'Renamed' })] }] };
-    expect(describeVersionDifferences(base, mine)).toEqual(['1 detail differs inside the stages, days or sets.']);
+    expect(describeVersionDifferences(base, mine)).toEqual(['"s1" (Fri, Main), artist: theirs "s1", yours "Renamed".']);
+  });
+
+  it('lists set changes next to a name change, and swapped sets by name', () => {
+    const mine = { ...base, name: 'Fest 2', days: [{ ...base.days[0]!, sets: [set('s1', { startTime: '20:30' })] }] };
+    expect(describeVersionDifferences(base, mine)).toEqual([
+      'Name: theirs "Fest", yours "Fest 2".',
+      '"s1" (Fri, Main), start: theirs "8:00 PM", yours "8:30 PM".',
+    ]);
+    expect(describeVersionDifferences(base, { ...base, days: [{ ...base.days[0]!, sets: [set('s2')] }] })).toEqual([
+      '"s2" (Fri, Main) is only in your version.',
+      '"s1" (Fri, Main) is only in their version.',
+    ]);
+  });
+
+  it('names five changed sets, then counts the rest', () => {
+    const many = (artist: string) => ({ ...base, days: [{ ...base.days[0]!, sets: Array.from({ length: 8 }, (_, i) => set(`s${i}`, { artist: `${artist} ${i}` })) }] });
+    const lines = describeVersionDifferences(many('Old'), many('New'));
+    expect(lines).toHaveLength(6);
+    expect(lines[5]).toBe('And 3 more differences.');
   });
 });
 

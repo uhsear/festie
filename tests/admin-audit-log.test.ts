@@ -196,6 +196,21 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
       assert.equal(renamedRows.length, 1);
       const renameDetails = typeof renamedRows[0].details_json === 'string' ? JSON.parse(renamedRows[0].details_json) : renamedRows[0].details_json;
       assert.deepEqual(renameDetails.changes, { name: [`aud-${RUN_ID} Fest`, `aud-${RUN_ID} Fest 2026`] });
+
+      // 8. A refused save and a refused import store only the festival id; the list shows the name, also once deleted.
+      await authed(api.put(`/api/v1/admin/festivals/${festId}`)).send({ name: '' }).expect(400);
+      await authed(api.post(`/api/v1/admin/festivals/${festId}/import-lineup`)).send({}).expect(400);
+      await pollAuditRows(() =>
+        withPool((pool) => pool.query("SELECT 1 FROM audit_log WHERE target_id = $1 AND target_type = 'import-lineup'", [festId])),
+      );
+      const setDeleted = (sql: string) => withPool((pool) => pool.query(`UPDATE festivals SET deleted_at = ${sql} WHERE id = $1`, [festId]));
+      await setDeleted('NOW()');
+      const listed = await authed(api.get(`/api/v1/admin/audit?actor=${encodeURIComponent(ADMIN)}&limit=200`)).expect(200);
+      const labels = Object.fromEntries(
+        listed.body.data.filter((e: any) => e.targetId === festId && e.status === 'failure').map((e: any) => [e.targetType, e.targetLabel]),
+      );
+      assert.deepEqual(labels, { festivals: `aud-${RUN_ID} Fest 2026`, 'import-lineup': `aud-${RUN_ID} Fest 2026` });
+      await setDeleted('NULL');
       await authed(api.delete(`/api/v1/admin/festivals/${festId}?hard=true`)).expect(200);
     } finally {
       await planner.close();

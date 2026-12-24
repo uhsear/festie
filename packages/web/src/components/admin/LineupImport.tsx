@@ -9,12 +9,14 @@ import {
   groupPlanRows,
   importBlocked,
   looksLikeHeader,
+  missingFromFileNote,
   parseLineupTable,
   parseNameList,
   planSummary,
   toImportRows,
   withArtistChoice,
   updateOffBanner,
+  LINEUP_IMPORT_FIELDS,
   LINEUP_STATUS_LABEL,
   type LineupColumnMapping,
   type LineupImportCommitResult,
@@ -293,24 +295,23 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
       {r.warnings.map((w) => (
         <p key={w} className="text-text-muted">{w}</p>
       ))}
-      {r.errors.map((e) =>
-        e.code === 'needs_choice' ? (
-          <p key={`${e.field}-${e.message}`} className="text-text-danger">{e.message}</p>
-        ) : (
-          <div key={`${e.field}-${e.message}`} className="space-y-1">
-            <p className="text-text-danger">{e.message}</p>
-            {e.field !== 'row' && source && (
-              <input
-                className={inputClass}
-                aria-label={`Row ${r.row} ${e.field}`}
-                list={e.field === 'day' ? 'lineup-import-days' : e.field === 'stage' ? 'lineup-import-stages' : undefined}
-                value={source[e.field] ?? ''}
-                onChange={(ev) => editCell(r.row, e.field as LineupImportField, ev.target.value)}
-              />
-            )}
-          </div>
-        ),
-      )}
+      {r.errors.map((e) => (
+        <p key={`${e.field}-${e.message}`} className="text-text-danger">{e.message}</p>
+      ))}
+      {/* One input per cell: a set that overlaps several others has several messages for one start time. */}
+      {source &&
+        LINEUP_IMPORT_FIELDS.filter(({ field }) => r.errors.some((e) => e.field === field && e.code !== 'needs_choice')).map(({ field, label }) => (
+          <label key={field} className="block text-xs text-text-muted">
+            {label}
+            <input
+              className={`${inputClass} mt-1`}
+              aria-label={`Row ${r.row} ${field}`}
+              list={field === 'day' ? 'lineup-import-days' : field === 'stage' ? 'lineup-import-stages' : undefined}
+              value={source[field] ?? ''}
+              onChange={(ev) => editCell(r.row, field, ev.target.value)}
+            />
+          </label>
+        ))}
       {(r.resolutions ?? []).map((x, i) =>
         x.outcome === 'needs_choice' ? (
           <label key={`${x.name}-${i}`} className="block text-sm text-text-primary">
@@ -509,7 +510,7 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
         {p.missingFromFile.length > 0 && (
           <details className="text-sm text-text-muted">
             <summary>
-              {p.missingFromFile.length} sets in this festival are not in your file. They stay as they are.
+              {missingFromFileNote(p.missingFromFile.length)}
             </summary>
             <ul className="mt-2 space-y-1">
               {p.missingFromFile.map((m) => (
