@@ -176,10 +176,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       if (intent) sink.onPollClosed(intent.crewId, intent.pollId);
     };
 
-    const handleExpensesChanged = (
-      data: CrewExpensePayload | CrewExpenseDeletedPayload | CrewExpenseUpdatedPayload,
-      addedId?: string,
-    ) => {
+    const handleExpensesChanged = (data: { crewId: string }, addedId?: string) => {
       const crewId = routeCrewScoped(data, getActiveCrewId());
       if (!crewId) return;
       const key = `crew-expenses:${crewId}`;
@@ -209,6 +206,12 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       schedule(`crew-rides:${crewId}`, () => {
         sink.onRidesChanged(crewId);
       });
+    };
+
+    // The server frees the member's ride seat and splits their expense share again, with no ride or expense event.
+    const handleMemberRemoved = (data: { crewId: string; userId: string }) => {
+      handleRidesChanged(data);
+      handleExpensesChanged(data);
     };
 
     const handleActivityLogged = (data: CrewActivityPayload) => {
@@ -299,6 +302,8 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     socket.on('crew:ride-created', handleRidesChanged);
     socket.on('crew:ride-updated', handleRidesChanged);
     socket.on('crew:ride-deleted', handleRidesChanged);
+    socket.on('crew:member-left', handleMemberRemoved);
+    socket.on('crew:member-kicked', handleMemberRemoved);
     socket.on('crew:activity', handleActivityLogged);
     socket.on('location:peer-update', handleLocationPeerUpdate);
     socket.on('location:peer-stopped', handleLocationPeerStopped);
@@ -376,6 +381,8 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       socket.off('crew:ride-created', handleRidesChanged);
       socket.off('crew:ride-updated', handleRidesChanged);
       socket.off('crew:ride-deleted', handleRidesChanged);
+      socket.off('crew:member-left', handleMemberRemoved);
+      socket.off('crew:member-kicked', handleMemberRemoved);
       socket.off('crew:activity', handleActivityLogged);
       socket.off('location:peer-update', handleLocationPeerUpdate);
       socket.off('location:peer-stopped', handleLocationPeerStopped);

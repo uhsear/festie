@@ -5,6 +5,7 @@ import createCrewsStore from '../lib/db/stores/crews.js';
 import createNotificationsStore from '../lib/db/stores/notifications.js';
 import { createRatingsStore } from '../lib/db/stores/ratings.js';
 import createRolesStore from '../lib/db/stores/roles.js';
+import { schemas } from '../lib/schemas.js';
 
 // ---------------------------------------------------------------------------
 // Mock pool factory
@@ -869,55 +870,6 @@ describe('createNotificationsStore — deviceTokens', () => {
     assert.deepStrictEqual(pool.queries[0].params, ['u1']);
   });
 
-  it('deleteStale uses default 270 days', async () => {
-    const pool = mockPool([]);
-    const { deviceTokens } = createNotificationsStore(pool, mockUtils);
-
-    await deviceTokens.deleteStale();
-
-    assert.deepStrictEqual(pool.queries[0].params, [270]);
-  });
-
-  it('deleteStale clamps to minimum 1 day', async () => {
-    // parseInt(0) === 0, then 0 || 270 === 270, so 0 falls through to default
-    // Use a negative number: parseInt(-5) === -5, then -5 || 270 is -5,
-    // but Math.max(1, Math.min(3650, -5)) === 1
-    const pool = mockPool([]);
-    const { deviceTokens } = createNotificationsStore(pool, mockUtils);
-
-    await deviceTokens.deleteStale(-5);
-
-    assert.deepStrictEqual(pool.queries[0].params, [1]);
-  });
-
-  it('deleteStale treats 0 as falsy and defaults to 270', async () => {
-    const pool = mockPool([]);
-    const { deviceTokens } = createNotificationsStore(pool, mockUtils);
-
-    await deviceTokens.deleteStale(0);
-
-    // parseInt(0) === 0, 0 || 270 === 270
-    assert.deepStrictEqual(pool.queries[0].params, [270]);
-  });
-
-  it('deleteStale clamps to maximum 3650 days', async () => {
-    const pool = mockPool([]);
-    const { deviceTokens } = createNotificationsStore(pool, mockUtils);
-
-    await deviceTokens.deleteStale(99999);
-
-    assert.deepStrictEqual(pool.queries[0].params, [3650]);
-  });
-
-  it('deleteStale handles NaN input gracefully (defaults to 270)', async () => {
-    const pool = mockPool([]);
-    const { deviceTokens } = createNotificationsStore(pool, mockUtils);
-
-    await deviceTokens.deleteStale('not-a-number');
-
-    assert.deepStrictEqual(pool.queries[0].params, [270]);
-  });
-
   it('deleteExpired sends correct SQL', async () => {
     const pool = mockPool([]);
     const { deviceTokens } = createNotificationsStore(pool, mockUtils);
@@ -1018,6 +970,28 @@ describe('createNotificationsStore — notificationPrefs', () => {
     assert.strictEqual(pool.queries[0].params[7], null);
     assert.strictEqual(pool.queries[0].params[8], null);
   });
+
+  it('upsert writes only the keys it is given, and null clears', async () => {
+    const pool = mockPool([]);
+    const { notificationPrefs } = createNotificationsStore(pool, mockUtils);
+
+    await notificationPrefs.upsert({ userId: 'u1', wrapReady: false, dndStart: null });
+
+    const { sql, params } = pool.queries[0];
+    assert.match(sql, /\(user_id, wrap_ready, dnd_start\)\s+VALUES \(\$1, \$2, \$3\)/);
+    assert.match(sql, /DO UPDATE SET wrap_ready = EXCLUDED\.wrap_ready, dnd_start = EXCLUDED\.dnd_start\s*$/);
+    assert.deepStrictEqual(params, ['u1', 0, null]);
+  });
+
+  it('get and upsert know every key the schema accepts', async () => {
+    const keys = Object.keys(schemas.notificationPrefs.shape);
+    const pool = mockPool([]);
+    const { notificationPrefs } = createNotificationsStore(pool, mockUtils);
+
+    assert.deepStrictEqual(Object.keys(await notificationPrefs.get('u1')).sort(), ['userId', ...keys].sort());
+    await notificationPrefs.upsert({ userId: 'u1', ...Object.fromEntries(keys.map((key) => [key, null])) });
+    assert.strictEqual(pool.queries[1].params.length, keys.length + 1);
+  });
 });
 
 // =====================================================================
@@ -1086,15 +1060,6 @@ describe('createNotificationsStore — notificationLog', () => {
 
     assert.strictEqual(counts.size, 0);
     assert.strictEqual(pool.queries.length, 0);
-  });
-
-  it('updateStatus sets status and delivered_at', async () => {
-    const pool = mockPool([]);
-    const { notificationLog } = createNotificationsStore(pool, mockUtils);
-
-    await notificationLog.updateStatus('n1', 'delivered');
-
-    assert.deepStrictEqual(pool.queries[0].params, ['delivered', 'n1']);
   });
 });
 

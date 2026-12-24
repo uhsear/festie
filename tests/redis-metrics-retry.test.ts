@@ -141,7 +141,6 @@ import {
   createRedisRateLimiter,
   createRedisPresenceStore,
   createCacheInvalidationBus,
-  createRedisCircuitBreaker,
   redisRateCheck,
 } from '../lib/redis.js';
 
@@ -524,91 +523,6 @@ describe('redis.js', () => {
       });
       messageHandler!('cache:invalidate:festivals', String(Date.now()));
       assert.ok(festivalsCalled);
-    });
-  });
-
-  // ── Circuit Breaker (lines 211-271) ────────────────────────────────────────
-
-  describe('createRedisCircuitBreaker', () => {
-    it('returns null when redis is null', () => {
-      assert.equal(createRedisCircuitBreaker(null), null);
-    });
-
-    it('exec returns result on success', async () => {
-      const redis = makeMockRedis();
-      const cb = createRedisCircuitBreaker(redis, { maxFailures: 3, log: makeLog() })!;
-      const result = await cb.exec(() => Promise.resolve('ok'));
-      assert.equal(result, 'ok');
-    });
-
-    it('exec returns fallback on error', async () => {
-      const redis = makeMockRedis();
-      const cb = createRedisCircuitBreaker(redis, { maxFailures: 3, log: makeLog() })!;
-      const result = await cb.exec(() => Promise.reject(new Error('fail')), 'default');
-      assert.equal(result, 'default');
-    });
-
-    it('opens circuit after maxFailures consecutive errors', async () => {
-      const redis = makeMockRedis();
-      const log = makeLog();
-      const cb = createRedisCircuitBreaker(redis, { maxFailures: 2, resetTimeMs: 60000, log })!;
-      await cb.exec(() => Promise.reject(new Error('e1')));
-      await cb.exec(() => Promise.reject(new Error('e2')));
-      assert.ok(cb.isOpen());
-      assert.ok(log.warn.mock.callCount() > 0);
-    });
-
-    it('returns fallback immediately when circuit is open', async () => {
-      const redis = makeMockRedis();
-      const cb = createRedisCircuitBreaker(redis, { maxFailures: 1, resetTimeMs: 60000, log: makeLog() })!;
-      await cb.exec(() => Promise.reject(new Error('fail')));
-      let fnCalled = false;
-      const result = await cb.exec(() => {
-        fnCalled = true;
-        return Promise.resolve('x');
-      }, 'fallback');
-      assert.equal(result, 'fallback');
-      assert.equal(fnCalled, false);
-    });
-
-    it('half-open: resets circuit after resetTimeMs', async () => {
-      const redis = makeMockRedis();
-      const log = makeLog();
-      const cb = createRedisCircuitBreaker(redis, { maxFailures: 1, resetTimeMs: 60000, log })!;
-      await cb.exec(() => Promise.reject(new Error('fail')));
-      assert.ok(cb.isOpen());
-    });
-
-    it('closes circuit after successful probe', async () => {
-      const redis = makeMockRedis();
-      const log = makeLog();
-      const cb = createRedisCircuitBreaker(redis, { maxFailures: 1, resetTimeMs: 1, log })!;
-      await cb.exec(() => Promise.reject(new Error('fail')));
-      // resetTimeMs is 1ms — yield event loop so the timer expires
-      await new Promise((r) => setImmediate(r));
-      const result = await cb.exec(() => Promise.resolve('recovered'));
-      assert.equal(result, 'recovered');
-      const state = cb.getState();
-      assert.equal(state.failures, 0);
-      assert.equal(state.circuitOpen, false);
-    });
-
-    it('getState returns current state', async () => {
-      const redis = makeMockRedis();
-      const cb = createRedisCircuitBreaker(redis, { maxFailures: 5, log: makeLog() })!;
-      const state = cb.getState();
-      assert.equal(state.failures, 0);
-      assert.equal(state.circuitOpen, false);
-      assert.equal(state.lastFailure, 0);
-    });
-
-    it('recordSuccess resets failures when circuit was not open', async () => {
-      const redis = makeMockRedis();
-      const cb = createRedisCircuitBreaker(redis, { maxFailures: 5, log: makeLog() })!;
-      await cb.exec(() => Promise.reject(new Error('one')));
-      assert.equal(cb.getState().failures, 1);
-      await cb.exec(() => Promise.resolve('ok'));
-      assert.equal(cb.getState().failures, 0);
     });
   });
 

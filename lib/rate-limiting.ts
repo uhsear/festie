@@ -634,12 +634,6 @@ function _createSocketEventLimiter(name: string, max: number, windowMs: number) 
   };
 }
 
-const SOCKET_EVENT_WINDOW_MS = 10_000;
-const PICK_SET_LIMIT = _createSocketEventLimiter('pick-set', 30, SOCKET_EVENT_WINDOW_MS);
-const NOTE_ADD_LIMIT = _createSocketEventLimiter('note-add', 20, SOCKET_EVENT_WINDOW_MS);
-const STATUS_UPDATE_LIMIT = _createSocketEventLimiter('status-update', 30, SOCKET_EVENT_WINDOW_MS);
-const PRESENCE_UPDATE_LIMIT = _createSocketEventLimiter('presence-update', 60, SOCKET_EVENT_WINDOW_MS);
-
 // Live Location: a sharing client publishes a fix roughly every 5s (publisher
 // throttle in @festie/shared). Cap at 12/min/user (~1 per 5s) so a misbehaving
 // or spoofed client can't flood the crew room. Window 60s, keyed by userId.
@@ -656,28 +650,13 @@ const SOS_RAISE_LIMIT = _createSocketEventLimiter('sos-raise', 1, 120_000);
 // so raise/clear loops cannot spam crew pushes.
 const SOS_RAISE_MIN_GAP = _createSocketEventLimiter('sos-raise-gap', 1, 15_000);
 
-const socketEventLimits = {
-  PICK_SET_LIMIT,
-  NOTE_ADD_LIMIT,
-  STATUS_UPDATE_LIMIT,
-  PRESENCE_UPDATE_LIMIT,
-  LOCATION_UPDATE_LIMIT,
-  SOS_RAISE_LIMIT,
-  SOS_RAISE_MIN_GAP,
-};
-
 export {
   createRateLimiters,
   createPasswordResetRateLimit,
   createEmailWindowLimit,
   createAdminWriteRateLimit,
-  // Socket event limiters (named exports for convenience + object export for bulk wiring)
-  PICK_SET_LIMIT,
-  NOTE_ADD_LIMIT,
-  STATUS_UPDATE_LIMIT,
-  PRESENCE_UPDATE_LIMIT,
+  // Socket event limiters
   LOCATION_UPDATE_LIMIT,
   SOS_RAISE_LIMIT,
   SOS_RAISE_MIN_GAP,
-  socketEventLimits,
 };

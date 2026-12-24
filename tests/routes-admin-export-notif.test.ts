@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, test, mock, beforeEach } from 'node:test';
 import express from 'express';
 import path from 'path';
+import { Pool } from 'pg';
 import request from 'supertest';
 import { fileURLToPath } from 'url';
 import createFestivalsStore from '../lib/db/stores/festivals.js';
+import createNotificationsStore from '../lib/db/stores/notifications.js';
 import { createAnalyticsStore } from '../lib/db/stores/analytics.js';
 import createUsersStore from '../lib/db/stores/users.js';
+import { schemas, validate } from '../lib/schemas.js';
+import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -152,7 +156,6 @@ function makeDeps(overrides: any = {}) {
     buildAvatarUrl: () => null,
     encodeContentDispositionFilename: (f: any) => encodeURIComponent(f),
     exportContentSecurityPolicy: "default-src 'self'",
-    validatePasswordStrength: (p: any) => p && p.length >= 8 && p.length <= 100,
     // admin reset-password gates on checkPasswordPolicy (destructured from deps);
     // default to "acceptable" and let the weak-password test override it.
     checkPasswordPolicy: (p: any) =>
@@ -1879,7 +1882,8 @@ describe('routes/export.js', () => {
 describe('routes/notifications.js', () => {
   async function buildNotifApp(overrides: any = {}) {
     const { default: createNotificationRoutes } = await import('../routes/notifications.js');
-    const deps = makeDeps(overrides);
+    // The real middleware and schemas: they reject bad bodies, not the handlers.
+    const deps = makeDeps({ validate, schemas, ...overrides });
     const router = createNotificationRoutes(deps);
     return { app: buildApp(router), deps };
   }
@@ -1949,9 +1953,7 @@ describe('routes/notifications.js', () => {
   });
 
   test('POST /token returns 400 for a 129-character localRemindersFestivalId', async () => {
-    // The shared harness stubs validate(); this case runs the real middleware and schema.
-    const { validate, schemas } = await import('../lib/schemas.js');
-    const { app, deps } = await buildNotifApp({ validate, schemas: { ...makeDeps().schemas, pushToken: schemas.pushToken } });
+    const { app, deps } = await buildNotifApp();
     const res = await request(app)
       .post('/token')
       .send({ token: 'a'.repeat(30), platform: 'android', localRemindersFestivalId: 'f'.repeat(129) })
@@ -2120,6 +2122,41 @@ describe('routes/notifications.js', () => {
     assert.ok(deps.stores.notificationPrefs.upsert.mock.calls.length > 0);
   });
 
+  test('two overlapping PUT /prefs both keep their change (database)', { skip }, async () => {
+    await ensureTestSchema(TEST_DATABASE_URL!);
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    const { notificationPrefs } = createNotificationsStore(pool, {});
+    // Each request's first read waits for the other's, so a read-and-merge save would write back stale values.
+    let reads = 0;
+    let bothRead = () => {};
+    const barrier = new Promise<void>((resolve) => { bothRead = resolve; });
+    const { app, deps } = await buildNotifApp();
+    deps.stores.notificationPrefs = {
+      upsert: notificationPrefs.upsert,
+      get: async (userId: string) => {
+        const prefs = await notificationPrefs.get(userId);
+        if (++reads === 2) bothRead();
+        await barrier;
+        return prefs;
+      },
+    };
+    await pool.query("INSERT INTO users (id, username, created_at) VALUES ('user-1', 'prefs-race', NOW())");
+    try {
+      await Promise.all([
+        request(app).put('/prefs').send({ crewUpdates: false }).expect(200),
+        request(app).put('/prefs').send({ wrapReady: false }).expect(200),
+      ]);
+      const saved = await notificationPrefs.get('user-1');
+      assert.equal(saved.crewUpdates, 0);
+      assert.equal(saved.wrapReady, 0);
+      assert.equal(saved.setReminders, 1, 'a first save leaves the other switches opted in');
+    } finally {
+      await pool.query("DELETE FROM notification_preferences WHERE user_id = 'user-1'");
+      await pool.query("DELETE FROM users WHERE id = 'user-1'");
+      await pool.end();
+    }
+  });
+
   test('PUT /prefs rejects unknown fields', async () => {
     const { app } = await buildNotifApp();
     const res = await request(app).put('/prefs').send({ unknownField: true }).expect(400);
@@ -2151,10 +2188,10 @@ describe('routes/notifications.js', () => {
     assert.equal(res.body.error, null);
   });
 
-  test('PUT /prefs allows empty string dndStart/dndEnd to clear', async () => {
+  test('PUT /prefs rejects empty string dndStart/dndEnd; only null clears', async () => {
     const { app } = await buildNotifApp();
-    const res = await request(app).put('/prefs').send({ dndStart: '', dndEnd: '' }).expect(200);
-    assert.equal(res.body.error, null);
+    const res = await request(app).put('/prefs').send({ dndStart: '', dndEnd: '' }).expect(400);
+    assert.equal(res.body.data, null);
   });
 
   test('PUT /prefs accepts valid HH:MM dndStart', async () => {

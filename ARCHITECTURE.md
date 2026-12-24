@@ -51,7 +51,7 @@ server.ts ─── orchestrator
 | `rate-limiting.ts` | Multi-tier rate limiting: in-memory (single process) or Redis-backed (shared across processes) |
 | `sos-state.ts` | Active SOS entries and their "seen by" lists in Redis, per crew and raiser |
 | `planner-db-pg.ts` | PostgreSQL connection pool, migration runner, store factory |
-| `redis.ts` | Redis client, rate limiter, presence store, cache invalidation bus, circuit breaker |
+| `redis.ts` | Redis client, rate limiter, presence store, cache invalidation bus |
 | `middleware.ts` | Express middleware composition (Helmet, CORS, compression, body parsing, metrics, rate limits) |
 | `metrics.ts` | Prometheus metrics (prom-client) collection and endpoint |
 | `shutdown.ts` | Graceful shutdown (drain requests, close DB/Redis, clear timers) |

@@ -638,6 +638,13 @@ export default function createAccountRoutes(deps: RouteDeps) {
         const handedOver: Array<{ crewId: string; newOwnerId: string }> = [];
         // Also collected across attempts: a retry does not get back rows the first attempt deleted.
         const removedProfiles: Array<{ id: string; festivalId: string }> = [];
+        // Only the announcement below needs the crews, so a failed read must not block the deletion.
+        let crewIds: string[] = [];
+        try {
+          crewIds = (await stores.crews.listByUser(req.user.userId)).map((crew: { id: string }) => crew.id);
+        } catch (err) {
+          log.warn('account:soft-delete crew read failed', { error: (err as Error).message, userId: req.user.userId });
+        }
         const performSoftDelete = async () => {
           handedOver.push(...(await stores.crews.handOverOwnedCrews(req.user.userId, crewHandover ?? [])));
           await stores.users.update(req.user.userId, { deletedAt: new Date().toISOString() });
@@ -664,6 +671,14 @@ export default function createAccountRoutes(deps: RouteDeps) {
           } catch (err) {
             // The account is already deleted, so a failed announcement must not answer 500.
             log.warn('account:soft-delete announce failed', { error: (err as Error).message, profileId: profile.id });
+          }
+        }
+        // Clients re-read the crew on this event, so they also get the new owner of a handed-over crew.
+        for (const crewId of crewIds) {
+          try {
+            emitter.toCrew(crewId, 'crew:member-left', { crewId, userId: req.user.userId, username: currentUser.username });
+          } catch (err) {
+            log.warn('account:soft-delete announce failed', { error: (err as Error).message, crewId });
           }
         }
 

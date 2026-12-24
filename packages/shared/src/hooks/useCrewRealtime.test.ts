@@ -287,6 +287,42 @@ describe('useCrewRealtime live-location snapshot', () => {
   });
 });
 
+describe('useCrewRealtime member removal', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function mount() {
+    const fake = makeFakeSocket(true);
+    const sink = { onRidesChanged: vi.fn(), onExpensesChanged: vi.fn() } as unknown as CrewRealtimeSink;
+    renderHook(() => useCrewRealtime({ socket: fake.socket, getActiveCrewId: () => 'c1', sink }));
+    return { fire: fake.fire, sink };
+  }
+  const settle = () => act(() => void vi.advanceTimersByTime(300));
+
+  it.each(['crew:member-left', 'crew:member-kicked'])('%s reloads the rides and expenses of the open crew once', (event) => {
+    const { fire, sink } = mount();
+    fire(event, { crewId: 'c9', userId: 'u2' });
+    settle();
+    expect(sink.onRidesChanged).not.toHaveBeenCalled();
+    expect(sink.onExpensesChanged).not.toHaveBeenCalled();
+
+    fire(event, { crewId: 'c1', userId: 'u2' });
+    settle();
+    expect(vi.mocked(sink.onRidesChanged).mock.calls).toEqual([['c1']]);
+    expect(vi.mocked(sink.onExpensesChanged).mock.calls).toEqual([['c1', undefined]]);
+  });
+
+  it.each([
+    ['before', ['crew:expense-added', 'crew:member-left']],
+    ['after', ['crew:member-left', 'crew:expense-added']],
+  ])('an expense added just %s a removal does not vouch for the reload', (_when, events) => {
+    const { fire, sink } = mount();
+    for (const event of events) fire(event, { crewId: 'c1', userId: 'u2', expense: { id: 'e1' } });
+    settle();
+    expect(vi.mocked(sink.onExpensesChanged).mock.calls).toEqual([['c1', undefined]]);
+  });
+});
+
 describe('useCrewRealtime photo album', () => {
   it('applies a crew:photo-album-updated event to the open crew', () => {
     useCrewStore.setState({ activeCrew: { id: 'c1', photoAlbumUrl: null } as never, crews: [] });

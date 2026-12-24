@@ -172,7 +172,6 @@ describe('routes/email-auth', () => {
     return baseDeps({
       hashPassword: mock.fn(async () => 'hashed-pw'),
       verifyPassword: mock.fn(async () => true),
-      validatePasswordStrength: mock.fn(() => true),
       // email-auth reset-password gates on checkPasswordPolicy (destructured from
       // deps); default to "acceptable" and let the weak-password test override.
       checkPasswordPolicy: mock.fn(() => null),

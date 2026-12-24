@@ -8,7 +8,6 @@ import {
   parseCookies,
   escapeHtml,
   sanitizeLogMeta,
-  getLogSafeRequestInfo,
   encodeContentDispositionFilename,
   createAuditLog,
   redactInviteCodePath,
@@ -18,7 +17,6 @@ import {
   validateTime,
   validateColor,
   validateUsername,
-  validatePasswordStrength,
 } from '../lib/helpers/validation.js';
 
 import {
@@ -175,41 +173,6 @@ describe('helpers/sanitize: sanitizeLogMeta', () => {
   it('preserves non-sensitive fields', () => {
     const result = sanitizeLogMeta({ method: 'GET', path: '/api/test', status: 200 });
     assert.deepEqual(result, { method: 'GET', path: '/api/test', status: 200 });
-  });
-});
-
-describe('helpers/sanitize: getLogSafeRequestInfo', () => {
-  it('excludes authorization header', () => {
-    const req = {
-      method: 'GET', path: '/api/test', ip: '127.0.0.1',
-      headers: { authorization: 'Bearer token', 'content-type': 'application/json' },
-    };
-    const result = getLogSafeRequestInfo(req);
-    assert.ok(!('authorization' in result.headers));
-    assert.equal(result.headers['content-type'], 'application/json');
-  });
-
-  it('excludes cookie header', () => {
-    const req = {
-      method: 'POST', path: '/login', ip: '10.0.0.1', // secret-scan: allow test address in a documentation range
-      headers: { cookie: 'session=abc', host: 'example.com' },
-    };
-    const result = getLogSafeRequestInfo(req);
-    assert.ok(!('cookie' in result.headers));
-    assert.equal(result.headers.host, 'example.com');
-  });
-
-  it('includes method, path, ip', () => {
-    const req = { method: 'DELETE', path: '/api/users/1', ip: '1.2.3.4', headers: {} };
-    const result = getLogSafeRequestInfo(req);
-    assert.equal(result.method, 'DELETE');
-    assert.equal(result.path, '/api/users/1');
-    assert.equal(result.ip, '1.2.3.4');
-  });
-
-  it('redacts an invite code from the path', () => {
-    const req = { method: 'GET', path: '/api/v1/crews/join-preview/SECRET1', ip: '1.2.3.4', headers: {} };
-    assert.equal(getLogSafeRequestInfo(req).path, '/api/v1/crews/join-preview/:code');
   });
 });
 

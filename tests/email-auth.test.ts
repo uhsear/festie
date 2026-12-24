@@ -708,6 +708,40 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     assert.deepEqual([row.lineup_drops, row.crew_reformed, row.wrap_ready], [0, 0, 0]);
   });
 
+  test('an unsubscribe that overlaps a preference save keeps the change that save made', async () => {
+    const { server, userId } = await setup(`unsub-race-${Date.now()}`);
+    const token = unsubscribeToken(userId, SECRET);
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await pool.query('INSERT INTO notification_preferences (user_id) VALUES ($1)', [userId]);
+      const save = await pool.connect();
+      try {
+        await save.query('BEGIN');
+        await save.query('UPDATE notification_preferences SET set_reminders = 0 WHERE user_id = $1', [userId]);
+        const { rows: [{ pid }] } = await save.query('SELECT pg_backend_pid() AS pid');
+        const unsubscribe = server.request.post(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`).then((res) => res);
+        // Commit only once the unsubscribe waits on the save's row lock, so the test cannot pass without the overlap.
+        const deadline = Date.now() + 10_000;
+        let waiting = 0;
+        while (waiting === 0) {
+          assert.ok(Date.now() < deadline, 'the unsubscribe never waited on the preference save');
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          const res = await pool.query('SELECT count(*)::int AS n FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid]);
+          waiting = res.rows[0].n;
+        }
+        await save.query('COMMIT');
+        assert.equal((await unsubscribe).status, 200);
+      } finally {
+        save.release();
+      }
+    } finally {
+      await pool.end();
+    }
+    const row = await prefs(userId);
+    assert.deepEqual([row.lineup_drops, row.crew_reformed, row.wrap_ready], [0, 0, 0]);
+    assert.equal(row.set_reminders, 0, 'the overlapping save is not undone');
+  });
+
   test('a forged, foreign-secret or unknown-user token is refused and changes nothing', async () => {
     const { server, userId } = await setup(`unsub-bad-${Date.now()}`);
     const bad = [

@@ -33,16 +33,6 @@ export function validateUsername(value: any) {
 }
 
 /**
- * Validate password strength: 8-100 chars (length-only; kept for callers that
- * just need the boolean. New code should prefer checkPasswordPolicy, which also
- * screens common/breached passwords and identity reuse).
- */
-export function validatePasswordStrength(value: any) {
-  if (typeof value !== 'string') return false;
-  return value.length >= 8 && value.length <= 100;
-}
-
-/**
  * The most common / breached passwords (lowercased). NIST 800-63B recommends
  * screening against a known-bad list instead of composition rules. This is a
  * focused, bundled top-list (no network dependency); a HIBP k-anonymity check

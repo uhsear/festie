@@ -78,6 +78,7 @@ function makeService({ users, providerMs = 20, incrementMany = true, insertMany 
   const insertManyCalls: any[][] = [];
   const singleIncrements: string[] = [];
   const unregistered: string[] = [];
+  const queued: { userId: string; sendFn: () => Promise<unknown> }[] = [];
   const log = quietLog();
   const tokenRows = Object.entries(users).flatMap(([userId, platforms]) =>
     platforms.map((platform, i) => ({ userId, token: token(`${userId}-${platform}-${i}`), platform })),
@@ -110,7 +111,7 @@ function makeService({ users, providerMs = 20, incrementMany = true, insertMany 
     },
   };
   const messaging = {
-    send: async () => t.run(providerMs, 'id'),
+    send: mock.fn(async (_message: any) => t.run(providerMs, 'id')),
     sendEach: mock.fn(async (batch: any[]) => t.run(providerMs, { responses: batch.map(() => ({ success: true })) })),
   };
   const apnsProvider = { send: mock.fn(async () => t.run(providerMs, { sent: true, stale: false })) };
@@ -120,12 +121,12 @@ function makeService({ users, providerMs = 20, incrementMany = true, insertMany 
     config: { PUBLIC_ORIGIN: 'https://festie.example', APNS_KEY_PATH: 'x', APNS_KEY_ID: 'x', APNS_TEAM_ID: 'x', APNS_BUNDLE_ID: 'x' } as any,
     log,
     messaging,
-    retryQueue: { enqueue() {} },
+    retryQueue: { enqueue: (entry) => void queued.push(entry) },
     apnsProvider: apnsProvider as any,
     webPush: webPush as any,
     promMetrics: { pushSendHistogram: { observe: (labels: any, seconds: number) => void observed.push([labels, seconds]) } },
   });
-  return { svc, t, logged, insertManyCalls, observed, increments, singleIncrements, unregistered, log, messaging, apnsProvider, webPush };
+  return { svc, t, stores, queued, logged, insertManyCalls, observed, increments, singleIncrements, unregistered, log, messaging, apnsProvider, webPush };
 }
 
 describe('send service: sendToOfflineUsers fan-out', () => {
@@ -189,6 +190,77 @@ describe('send service: sendToOfflineUsers fan-out', () => {
     assert.equal(insertManyCalls.length, 2);
     assert.equal(logged.filter((r) => r.platform === 'inbox').length, 60, 'every inbox row still lands');
     assert.equal(logged.length, 120, 'and every device row');
+  });
+
+  const fcmRows = (logged: any[]) =>
+    logged.filter((r) => r.platform === 'android').map((r) => [r.userId, r.status, r.errorMessage]);
+
+  it('queues each Android failure that can pass and logs one row per Android device', async () => {
+    const { svc, messaging, queued, logged } = makeService({
+      users: { ok: ['android'], down: ['android'], slow: ['android'], gone: ['android'], bad: ['android'] },
+      insertMany: true,
+      providerMs: 1,
+    });
+    const codes = [null, 'messaging/server-unavailable', 'app/network-timeout', 'messaging/registration-token-not-registered', 'messaging/invalid-argument'];
+    messaging.sendEach.mock.mockImplementation(async (batch: any[]) => ({
+      responses: batch.map((_, i) => (codes[i] ? { success: false, error: { code: codes[i], message: `failed: ${codes[i]}` } } : { success: true })),
+    }));
+    assert.equal((await svc.sendToOfflineUsers(announce)).sent, 1);
+    assert.deepEqual(queued.map((entry) => entry.userId), ['down', 'slow']);
+    assert.deepEqual(fcmRows(logged), [
+      ['ok', 'sent', null],
+      ['down', 'failed', 'failed: messaging/server-unavailable'],
+      ['slow', 'failed', 'failed: app/network-timeout'],
+      ['gone', 'failed', 'failed: messaging/registration-token-not-registered'],
+      ['bad', 'failed', 'failed: messaging/invalid-argument'],
+    ]);
+    await queued[0]!.sendFn();
+    assert.deepEqual(
+      messaging.send.mock.calls[0]!.arguments[0],
+      messaging.sendEach.mock.calls[0]!.arguments[0][1],
+      'the retry sends the same message to the same device',
+    );
+  });
+
+  it('queues every Android device when the whole FCM batch throws', async () => {
+    const { svc, messaging, queued, logged } = makeService({ users: { a1: ['android'], a2: ['android'] }, insertMany: true, providerMs: 1 });
+    messaging.sendEach.mock.mockImplementation(async () => {
+      throw new Error('socket hang up');
+    });
+    assert.equal((await svc.sendToOfflineUsers(announce)).sent, 0);
+    assert.deepEqual(queued.map((entry) => entry.userId), ['a1', 'a2']);
+    assert.deepEqual(fcmRows(logged), [['a1', 'failed', 'socket hang up'], ['a2', 'failed', 'socket hang up']]);
+  });
+
+  it('costs 7 store calls for 200 Android users, not 7 for each user', async () => {
+    const audience = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`u${i}`, ['android']]));
+    const { svc, stores } = makeService({ users: audience, insertMany: true, providerMs: 1 });
+    stores.notificationLog.countRecentPushes = async () => new Map();
+    let calls = 0;
+    for (const store of Object.values<any>(stores)) {
+      for (const [name, fn] of Object.entries<any>(store)) store[name] = (...args: any[]) => ((calls += 1), fn(...args));
+    }
+    const push = { festivalId: 'f1', type: 'lineup_drop', title: 't', body: 'b', data: { festivalId: 'f1' } };
+    assert.equal((await svc.sendToOfflineUsers({ ...push, userIds: Object.keys(audience) })).sent, 200);
+    assert.equal(calls, 7);
+  });
+
+  it('queues an iOS failure that can pass, as a single send does', async () => {
+    const { svc, apnsProvider, queued } = makeService({ users: { i1: ['ios'], i2: ['ios'] }, providerMs: 1 });
+    const results = [{ sent: false, stale: false, error: 'HTTP 503', retryable: true }, { sent: false, stale: true, error: 'Unregistered' }];
+    apnsProvider.send.mock.mockImplementation(async () => results.shift() as any);
+    await svc.sendToOfflineUsers(announce);
+    assert.deepEqual(queued.map((entry) => entry.userId), ['i1']);
+  });
+
+  it('writes no inbox row when the token read fails, so a caller that dedups on the rows can send again', async () => {
+    const { svc, stores, logged } = makeService({ users: { a1: ['android'] }, insertMany: true });
+    stores.deviceTokens.listByUsers = async () => {
+      throw new Error('db down');
+    };
+    await assert.rejects(svc.sendToOfflineUsers(announce), /db down/);
+    await sleep(5);
+    assert.deepEqual(logged, []);
   });
 
   it('logs the batch duration', async () => {

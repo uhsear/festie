@@ -142,7 +142,7 @@ describe('Integration: festival series', { skip, concurrency: 1 }, () => {
     const triggers = createReengagementTriggers({
       stores: {
         users: { getByIds: async () => new Map() },
-        notificationLog: { existsForEvent: async () => false, existsForEvents: async () => new Set<string>() },
+        notificationLog: { existsForEvents: async () => new Set<string>() },
       },
       config: { PUBLIC_ORIGIN: 'https://festie.test', RESEND_API_KEY: '' },
       log: { info() {}, warn() {}, debug() {}, error() {} },

@@ -7,7 +7,6 @@ import {
   createRedisRateLimiter,
   createRedisPresenceStore,
   createCacheInvalidationBus,
-  createRedisCircuitBreaker,
   redisRateCheck,
   redisRetryDelay,
   shouldReconnectOnError,
@@ -396,78 +395,6 @@ describe('redis: createCacheInvalidationBus', () => {
   });
 });
 
-// ─── createRedisCircuitBreaker ───────────────────────────────────────────────
-
-describe('redis: createRedisCircuitBreaker', () => {
-  it('returns null when redis is null', () => {
-    assert.equal(createRedisCircuitBreaker(null), null);
-  });
-
-  it('exec passes through on success', async () => {
-    const redis = fakeRedis();
-    const cb = createRedisCircuitBreaker(redis, { maxFailures: 3, resetTimeMs: 100 })!;
-    const result = await cb.exec(() => Promise.resolve(42));
-    assert.equal(result, 42);
-  });
-
-  it('exec returns fallback on failure', async () => {
-    const redis = fakeRedis();
-    const cb = createRedisCircuitBreaker(redis, { maxFailures: 3, resetTimeMs: 100 })!;
-    const result = await cb.exec(() => Promise.reject(new Error('fail')), 'default');
-    assert.equal(result, 'default');
-  });
-
-  it('circuit opens after maxFailures consecutive errors', async () => {
-    const redis = fakeRedis();
-    const log = { info() {}, warn() {}, error() {} };
-    const cb = createRedisCircuitBreaker(redis, { maxFailures: 2, resetTimeMs: 50000, log })!;
-    await cb.exec(() => Promise.reject(new Error('e1')), null);
-    await cb.exec(() => Promise.reject(new Error('e2')), null);
-    assert.equal(cb.isOpen(), true);
-    assert.equal(cb.getState().circuitOpen, true);
-    assert.equal(cb.getState().failures, 2);
-  });
-
-  it('open circuit returns fallback without calling fn', async () => {
-    const redis = fakeRedis();
-    const cb = createRedisCircuitBreaker(redis, { maxFailures: 1, resetTimeMs: 50000 })!;
-    await cb.exec(() => Promise.reject(new Error('fail')), null);
-    let fnCalled = false;
-    const result = await cb.exec(() => {
-      fnCalled = true;
-      return Promise.resolve('hi');
-    }, 'fallback');
-    assert.equal(fnCalled, false);
-    assert.equal(result, 'fallback');
-  });
-
-  it('circuit resets after resetTimeMs', async () => {
-    const redis = fakeRedis();
-    const log = { info() {}, warn() {} };
-    // resetTimeMs must be comfortably larger than the time it takes to reach the
-    // first isOpen() assertion — with resetTimeMs:1 a slow CI runner can let >1ms
-    // elapse so the breaker auto-resets before we check it (flaky). 50ms gives a
-    // wide margin for "still open", and the wait below (100ms) reliably exceeds it.
-    const cb = createRedisCircuitBreaker(redis, { maxFailures: 1, resetTimeMs: 50, log })!;
-    await cb.exec(() => Promise.reject(new Error('fail')), null);
-    assert.equal(cb.isOpen(), true);
-    // Wait past resetTimeMs for the auto-reset (half-open probe).
-    await new Promise((r) => setTimeout(r, 100));
-    assert.equal(cb.isOpen(), false);
-  });
-
-  it('successful exec after open resets failure count', async () => {
-    const redis = fakeRedis();
-    const log = { info() {}, warn() {} };
-    const cb = createRedisCircuitBreaker(redis, { maxFailures: 1, resetTimeMs: 50, log })!;
-    await cb.exec(() => Promise.reject(new Error('fail')), null);
-    await new Promise((r) => setTimeout(r, 100));
-    await cb.exec(() => Promise.resolve('ok'));
-    assert.equal(cb.getState().failures, 0);
-    assert.equal(cb.getState().circuitOpen, false);
-  });
-});
-
 // ─── redisRateCheck ──────────────────────────────────────────────────────────
 
 describe('redis: redisRateCheck', () => {
@@ -768,8 +695,8 @@ describe('redis: createRedisClient', () => {
   });
 
   it('bounds every command with a positive timeout so callers cannot hang', () => {
-    // The fail-open catches in createRedisRateLimiter / redisRateCheck /
-    // createRedisCircuitBreaker are only reachable if commands actually settle.
+    // The fail-open catches in createRedisRateLimiter / redisRateCheck
+    // are only reachable if commands actually settle.
     assert.equal(typeof COMMAND_TIMEOUT_MS, 'number');
     assert.ok(COMMAND_TIMEOUT_MS > 0 && COMMAND_TIMEOUT_MS <= 5000);
   });

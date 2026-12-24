@@ -335,10 +335,10 @@ describe('time-release routes', { skip, concurrency: 1 }, () => {
         log: { info() {}, warn() {}, debug() {}, error() {} },
         notificationService: {
           isConfigured: true,
-          send: async () => {
+          sendToOfflineUsers: async ({ userIds }: any) => {
             started();
             await gate;
-            return { sent: 1 };
+            return { sent: userIds.length };
           },
         },
         pool: dbProxy,

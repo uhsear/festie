@@ -26,13 +26,14 @@
 //   - per-type opt-out (PREF_MAP → notification_preferences columns) gates push
 //     (checked in send.ts) and email (checked in emailFanout);
 //   - DND-respecting (isInDndWindow, checked in send.ts);
-//   - deduped once-per-event-per-user via notification_log.existsForEvent on a
+//   - deduped once-per-event-per-user via notification_log.existsForEvents on a
 //     stable `eventKey` we stash in the notification data (data_json.eventKey).
 //
-// FAN-OUT: all four triggers push to EVERY eligible (deduped, pref/DND-passing)
-// recipient via `pushFanout` — bounded-concurrency chunks (25 at a time) so a
-// large prior-year/attendee fan-out neither drops the tail nor stampedes the
-// push provider. Email is best-effort and degrades when RESEND_API_KEY is unset.
+// FAN-OUT: every trigger pushes to EVERY eligible (deduped, pref/DND-passing)
+// recipient in chunks, so a large audience neither drops the tail nor stampedes
+// the push provider. An alert that reads the same for everyone goes through
+// `pushBatches`; crew_reformed and rate_prompt go user by user via `pushFanout`.
+// Email is best-effort and degrades when RESEND_API_KEY is unset.
 
 import crypto from 'crypto';
 import {
@@ -49,6 +50,10 @@ import { festivalEndMs } from '../festival-archive.js';
 import { zonedWallTimeToMs } from '../time-zone.js';
 import { appLink, appOrigin } from './links.js';
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, truncate } from './payload.js';
+import type { Stores } from '../types/app-context.js';
+
+/** Test doubles implement only the store methods a case touches. */
+type Loose<T> = { [K in keyof T]?: Partial<T[K]> };
 
 /**
  * True once the festival's last night has ended (see `festivalEndMs`). `days` is
@@ -64,6 +69,9 @@ export function isFestivalOver(days: Array<{ date?: string | null }> | null | un
 
 /** Re-engagement emails a day across all types: the mail provider's free plan allows 100, and the rest is kept for account mail. */
 export const EMAIL_DAILY_BUDGET = 90;
+
+/** sendToOfflineUsers caps one call at 200 users. */
+const PUSH_CHUNK = 200;
 
 /** Morning window (festival-local hours) in which the rate prompt for the previous day may fire. */
 const RATE_PROMPT_START_HOUR = 10;
@@ -130,7 +138,15 @@ export function timeReleaseCopy(
  * @param deps.pool    Optional pg Pool override (defaults to stores.pool) — handy for tests.
  * @param deps.redis   Optional ioredis client; makes the email dedupe cluster-safe (per-process without it).
  */
-export function createReengagementTriggers({ stores, config, log, notificationService, pool, redis }: any) {
+export function createReengagementTriggers({
+  stores: looseStores,
+  config,
+  log,
+  notificationService,
+  pool,
+  redis,
+}: { stores: Loose<Stores>; [dep: string]: any }) {
+  const stores = looseStores as Stores;
   const db = pool || stores?.pool;
   const notify = notificationService || {};
 
@@ -139,13 +155,11 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
    * using a single existsForEvents query (no N+1). Intentionally does NOT
    * fail-open — if the dedup read throws it PROPAGATES so the BullMQ worker marks
    * the job failed and retries later (safe: retries are idempotent), rather than
-   * re-blasting every recipient on a transient DB blip. Falls back to "all
-   * fresh" only when the store doesn't expose existsForEvents at all.
+   * re-blasting every recipient on a transient DB blip.
    */
   async function filterFresh(userIds: string[], type: string, eventKey: string): Promise<string[]> {
     if (!userIds.length) return [];
-    if (!stores?.notificationLog?.existsForEvents) return [...userIds];
-    const seen: Set<string> = await stores.notificationLog.existsForEvents(userIds, type, eventKey);
+    const seen = await stores.notificationLog.existsForEvents(userIds, type, eventKey);
     return userIds.filter((uid) => !seen.has(uid));
   }
 
@@ -163,7 +177,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
   //
   // Fires when a festival is over. Reuses the SAME isFestivalOver logic that
   // gates wrap.tsx. Idempotent: deduped per user on eventKey `wrap:<festivalId>`.
-  // The push goes through sendToOfflineUsers (capped + pref/DND-filtered); email
+  // The push goes through sendToOfflineUsers (pref/DND-filtered); email
   // is best-effort to attendees with an address.
   async function sendWrapReady(festivalId: string) {
     if (!festivalId) return { sent: 0, reason: 'no_festival' };
@@ -194,12 +208,12 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
 
     // Push to ALL fresh attendees in bounded chunks (no MAX_PUSH_BATCH drop).
     const deepLink = `${appOrigin(config)}/wrap?festival=${encodeURIComponent(festivalId)}`;
-    const { sent: pushSent } = await pushFanout(fresh, () => ({
+    const { sent: pushSent } = await pushBatches(fresh, {
       type: 'wrap_ready',
       title: festival.name ? `${festival.name}: your Wrap is ready` : 'Your Wrap is ready',
       body: 'Relive your top sets and crew superlatives.',
       data: { festivalId, eventKey, deepLink },
-    }));
+    });
 
     // Email (best-effort; degrades when RESEND_API_KEY unset). Gets the full list, not
     // `fresh`: its own '#email' dedup must decide, so a failed email retries after push logged.
@@ -417,15 +431,14 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     if (followerIds.length + priorEditionIds.length === 0) return { sent: 0, reason: 'no_recipients' };
     const eventKey = `lineup:${festivalId}`;
 
-    // Neither list has joined the new festival, so we push per-user (each respects pref + DND) over
-    // ALL of them in bounded chunks instead of dropping the tail past MAX_PUSH_BATCH.
+    // Neither list has joined the new festival, so the recipients are passed by id.
     const deepLink = appLink(config, '/?festival=' + encodeURIComponent(festivalId));
-    const { sent: pushSent, errors } = await pushFanout(fresh, () => ({
+    const { sent: pushSent, errors } = await pushBatches(fresh, {
       type: 'lineup_drop',
       title: hasTimes ? `${festivalName} lineup just dropped` : `${festivalName} lineup is out`,
       body: hasTimes ? 'Start picking your sets.' : "See who is playing. We'll tell you when set times are out.",
       data: { festivalId, eventKey, deepLink },
-    }));
+    });
 
     // An organizer's drop is push and inbox only: no email goes to attendees on an organization's behalf.
     const emailSent = organizationId
@@ -535,12 +548,12 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const eventKey = `days:${festivalId}`;
 
     const deepLink = appLink(config, '/?festival=' + encodeURIComponent(festivalId));
-    const { sent: pushSent, errors } = await pushFanout(fresh, () => ({
+    const { sent: pushSent, errors } = await pushBatches(fresh, {
       type: 'days_out',
       title: `${festivalName || 'Your festival'} days are out`,
       body: 'See who plays which day. Set times come later.',
       data: { festivalId, eventKey, deepLink },
-    }));
+    });
     const emailSent = await alertEmailFanout(userIds, 'days_out', eventKey, (recipient) =>
       sendDaysOutEmail({ ...recipient, festivalName, festivalId }),
     );
@@ -624,12 +637,12 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const userIds = await resolveFollowersAndProfileHolders(festivalId);
     const fresh = await filterFresh(userIds, 'set_times_out', eventKey);
     const deepLink = appLink(config, '/?festival=' + encodeURIComponent(festivalId));
-    const { sent: pushSent, errors } = await pushFanout(fresh, () => ({
+    const { sent: pushSent, errors } = await pushBatches(fresh, {
       type: 'set_times_out',
       title,
       body,
       data: { festivalId, eventKey, deepLink },
-    }));
+    });
     // No postal address, no email (CAN-SPAM). The push and the inbox row do not depend on it.
     const emailSent = hasPostalAddress()
       ? await alertEmailFanout(userIds, 'set_times_out', eventKey, (recipient) =>
@@ -695,14 +708,45 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
   // ── shared helpers ────────────────────────────────────────────────────────
 
   /**
+   * Push one payload to EVERY user in `userIds`, PUSH_CHUNK users per sendToOfflineUsers call (it applies pref,
+   * DND and budget per user). A chunk that throws does not stop the later ones: its users have no inbox row, so
+   * a rerun reaches them. Returns the number of pushes delivered, and the error of each chunk that threw.
+   */
+  async function pushBatches(
+    userIds: string[],
+    payload: { type: string; title: string; body: string; data: { festivalId: string; eventKey: string; deepLink: string } },
+  ): Promise<{ sent: number; errors: any[] }> {
+    const errors: any[] = [];
+    let sent = 0;
+    if (typeof notify.sendToOfflineUsers !== 'function') return { sent, errors };
+    const { festivalId } = payload.data;
+    for (let i = 0; i < userIds.length; i += PUSH_CHUNK) {
+      const chunk = userIds.slice(i, i + PUSH_CHUNK);
+      try {
+        // Web push uses threadId as the tag, so without one a second festival's push replaces the first.
+        const r = await notify.sendToOfflineUsers({
+          festivalId,
+          userIds: chunk,
+          threadId: `${payload.type}-${festivalId}`,
+          ...payload,
+        });
+        sent += r?.sent || 0;
+      } catch (err: any) {
+        log?.warn?.('pushBatches: chunk failed', { type: payload.type, users: chunk.length, error: err?.message });
+        errors.push(err);
+      }
+    }
+    return { sent, errors };
+  }
+
+  /**
    * Push to EVERY user in `userIds` via per-user `notify.send` (each respects
    * pref + DND), in bounded-concurrency chunks so a large fan-out neither drops
-   * the tail (the old MAX_PUSH_BATCH cap) nor stampedes the push provider.
-   * Returns the total number of pushes delivered, and the error of each send that threw.
+   * the tail nor stampedes the push provider. For a payload that differs per user
+   * or has no festival. Returns the total number of pushes delivered.
    */
-  async function pushFanout(userIds: string[], buildPayload: (uid: string) => any): Promise<{ sent: number; errors: any[] }> {
-    const errors: any[] = [];
-    if (!userIds.length || typeof notify.send !== 'function') return { sent: 0, errors };
+  async function pushFanout(userIds: string[], buildPayload: (uid: string) => any): Promise<{ sent: number }> {
+    if (!userIds.length || typeof notify.send !== 'function') return { sent: 0 };
     const CHUNK = 25;
     let sent = 0;
     for (let i = 0; i < userIds.length; i += CHUNK) {
@@ -721,14 +765,13 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
             return r?.sent || 0;
           } catch (err: any) {
             log?.debug?.('pushFanout: send failed', { userId: uid, error: err?.message });
-            errors.push(err);
             return 0;
           }
         }),
       );
       sent += results.reduce((a: number, b: number) => a + b, 0);
     }
-    return { sent, errors };
+    return { sent };
   }
 
   /**
@@ -855,7 +898,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
   const hasPostalAddress = () => !!String(config?.EMAIL_POSTAL_ADDRESS ?? '').trim();
 
   async function emailBudgetLeft(): Promise<number> {
-    const used = (await stores?.notificationLog?.countEmailsSince?.(24)) ?? 0;
+    const used = await stores.notificationLog.countEmailsSince(24);
     return Math.max(0, EMAIL_DAILY_BUDGET - used);
   }
 

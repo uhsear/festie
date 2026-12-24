@@ -176,3 +176,28 @@ describe('createInterestConversion coalescing', () => {
     assert.equal(runs, 3, 'a later call after the burst starts a fresh run');
   });
 });
+
+describe('createInterestConversion announce', () => {
+  test('120 changed profiles cost three profile reads, and each one still there gets one event', async () => {
+    const ids = Array.from({ length: 120 }, (_, i) => `p${i}`);
+    const reads: string[][] = [];
+    const events: any[] = [];
+    const stores = {
+      profiles: {
+        // p7 was deleted after the conversion, so the store leaves it out.
+        getByIds: async (chunk: string[]) => {
+          reads.push(chunk);
+          return chunk.filter((id) => id !== 'p7').map((id) => ({ id, userId: `user-${id}` }));
+        },
+      },
+      users: { getByIds: async (userIds: string[]) => new Map(userIds.map((id) => [id, { id }])) },
+    };
+    const emitter = { profileUpdated: (event: any) => void events.push(event) };
+    const warn = (message: string, meta: any) => assert.fail(`${message}: ${meta?.error}`);
+    const { announce } = createInterestConversion({ pool: {}, stores, emitter, log: { warn }, config: {} });
+    await announce(ids);
+    assert.deepEqual(reads.map((chunk) => chunk.length), [50, 50, 20]);
+    assert.deepEqual(events.map((e) => e.profile.id), ids.filter((id) => id !== 'p7'));
+    assert.ok(events.every((e) => e.user.id === `user-${e.profile.id}` && e.changedFields.interests === true));
+  });
+});

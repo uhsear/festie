@@ -143,22 +143,6 @@ export function sanitizeLogMeta(obj: any): any {
   return sanitized;
 }
 
-export function getLogSafeRequestInfo(req: any) {
-  const sensitiveHeaders = new Set(['authorization', 'cookie', 'x-api-key', 'x-access-token']);
-  const safeHeaders: Record<string, any> = {};
-  for (const [key, value] of Object.entries(req.headers || {})) {
-    if (!sensitiveHeaders.has(key.toLowerCase())) {
-      safeHeaders[key] = value;
-    }
-  }
-  return {
-    method: req.method,
-    path: redactInviteCodePath(req.path),
-    ip: req.ip,
-    headers: safeHeaders,
-  };
-}
-
 /** Keeps only http(s) link values, so a stored javascript: or data: URL never reaches a link sink. */
 export function sanitizeLinkRecord(links: any): Record<string, string> {
   if (!links || typeof links !== 'object') return {};

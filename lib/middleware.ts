@@ -219,8 +219,9 @@ function configureMiddleware(app: Application, ctx: AppContext) {
   app.use(enforceAllowedOrigin);
 
   // ── JSON body parser ──────────────────────────────────────────────────
+  const parseJson = express.json({ limit: config.JSON_LIMIT, strict: true });
   app.use((req: Request, res: Response, next: NextFunction) => {
-    express.json({ limit: config.JSON_LIMIT, strict: true })(req, res, (err?: Error & { type?: string }) => {
+    parseJson(req, res, (err?: Error & { type?: string }) => {
       if (err) {
         if (err.type === 'entity.parse.failed') {
           return sendError(res, 400, 'Invalid JSON in request body', ErrorCodes.INVALID_INPUT);

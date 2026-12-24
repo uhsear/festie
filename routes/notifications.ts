@@ -5,21 +5,6 @@ import { parsePageParams } from '../lib/pagination.js';
 import { createWebPushSender, parseWebPushSubscription } from '../lib/notifications/webpush.js';
 import type { RouteDeps } from '../lib/types';
 
-// The core categories, the M3 re-engagement opt-outs and the finer crew types.
-const BOOLEAN_PREF_KEYS = [
-  'crewUpdates',
-  'setReminders',
-  'scheduleChanges',
-  'lineupDrops',
-  'crewReformed',
-  'wrapReady',
-  'crewMeetingPoints',
-  'crewPolls',
-  'crewMoney',
-  'crewRides',
-  'crewNudges',
-] as const;
-
 export default function createNotificationRoutes(deps: RouteDeps) {
   const {
     express,
@@ -43,11 +28,6 @@ export default function createNotificationRoutes(deps: RouteDeps) {
   const router = express.Router();
   const rl = (max: any, name: any) => rateLimit(max, name);
 
-  // ── Validation helpers ──────────────────────────────────────────────
-  const ALLOWED_PLATFORMS = new Set(['web', 'ios', 'android']);
-  const DND_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-  const TOKEN_MIN_LENGTH = 20;
-  const TOKEN_MAX_LENGTH = 4096;
   const DEVICE_NAME_MAX = 60;
   const MAX_TOKENS_PER_USER = 10;
   const webPush = createWebPushSender(config, log);
@@ -67,14 +47,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
   router.post('/token', userAuth, rl(5, 'notif-token-reg'), validate(schemas.pushToken), async (req: any, res: any) => {
     try {
       const { token, platform, deviceName, localRemindersFestivalId, localRemindersCoversUntil, linkSession } = req.validatedBody;
-      if (!token || typeof token !== 'string' || token.length < TOKEN_MIN_LENGTH || token.length > TOKEN_MAX_LENGTH) {
-        return sendError(res, 400, 'Invalid push token', ErrorCodes.INVALID_INPUT);
-      }
       if (!token.trim()) return sendError(res, 400, 'Invalid push token (empty)', ErrorCodes.INVALID_INPUT);
-      const cleanPlatform = String(platform || 'web').toLowerCase();
-      if (!ALLOWED_PLATFORMS.has(cleanPlatform)) {
-        return sendError(res, 400, 'Invalid platform (web, ios, android)', ErrorCodes.INVALID_INPUT);
-      }
       const cleanDeviceName = deviceName ? sanitizeString(String(deviceName), DEVICE_NAME_MAX) : null;
 
       // Basic token format validation — reject obviously invalid tokens
@@ -83,7 +56,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         return sendError(res, 400, 'Token contains invalid characters', ErrorCodes.INVALID_INPUT);
       }
       // A web token is a PushSubscription the server will POST to: allowlisted hosts only.
-      if (cleanPlatform === 'web' && !parseWebPushSubscription(token)) {
+      if (platform === 'web' && !parseWebPushSubscription(token)) {
         return sendError(
           res,
           400,
@@ -112,15 +85,15 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         id,
         userId: req.user.userId,
         token,
-        platform: cleanPlatform,
+        platform,
         deviceName: cleanDeviceName,
         localRemindersFestivalId: localRemindersFestivalId ?? null,
         localRemindersCoversUntil: localRemindersCoversUntil ?? null,
         localRemindersPresent: localRemindersFestivalId !== undefined,
-        sessionToken: linkSession || cleanPlatform === 'web' ? hashSessionToken(req.userToken) : null,
+        sessionToken: linkSession || platform === 'web' ? hashSessionToken(req.userToken) : null,
       });
       if (registered === false) return sendError(res, 400, 'Invalid push token', ErrorCodes.INVALID_INPUT);
-      log.info('device token registered', { userId: req.user.userId, platform: cleanPlatform, ip: getRequestIp(req) });
+      log.info('device token registered', { userId: req.user.userId, platform, ip: getRequestIp(req) });
       return sendSuccess(res, { success: true, id });
     } catch (error: any) {
       if (error.message && error.message.includes('UNIQUE')) {
@@ -141,9 +114,6 @@ export default function createNotificationRoutes(deps: RouteDeps) {
     async (req: any, res: any) => {
       try {
         const { token } = req.validatedBody;
-        if (!token || typeof token !== 'string') {
-          return sendError(res, 400, 'Token required', ErrorCodes.MISSING_FIELD);
-        }
         // unregister already scopes by userId — only deletes tokens owned by this user
         await stores.deviceTokens.unregister(token, req.user.userId);
         log.info('device token unregistered', { userId: req.user.userId, ip: getRequestIp(req) });
@@ -203,78 +173,12 @@ export default function createNotificationRoutes(deps: RouteDeps) {
   // ── PUT|PATCH /prefs — update notification preferences ──────────────
   async function updatePrefs(req: any, res: any) {
     try {
-      const body = req.validatedBody;
-      // Reject requests with unknown fields to prevent abuse
-      const allowedKeys = new Set<string>([
-        ...BOOLEAN_PREF_KEYS,
-        'mustSeeReminderMinutes',
-        'dndStart',
-        'dndEnd',
-        'dndTimeZone',
-      ]);
-      const bodyKeys = Object.keys(body);
-      if (bodyKeys.some((key) => !allowedKeys.has(key))) {
-        return sendError(res, 400, 'Invalid preference fields', ErrorCodes.INVALID_INPUT);
-      }
-      const update: any = {};
-
-      for (const key of BOOLEAN_PREF_KEYS) {
-        if (body[key] !== undefined) {
-          update[key] = body[key] ? 1 : 0;
-        }
-      }
-
-      // Lead minutes (5/10/15/30/60) are already validated by schemas.notificationPrefs; null turns it off.
-      if (body.mustSeeReminderMinutes !== undefined) {
-        update.mustSeeReminderMinutes = body.mustSeeReminderMinutes ?? null;
-      }
-
-      // DND window: Simple HH:MM format prevents notifications during sleep/quiet hours
-      if (body.dndStart !== undefined) {
-        if (body.dndStart === null || body.dndStart === '') {
-          update.dndStart = null;
-        } else if (DND_TIME_RE.test(body.dndStart)) {
-          update.dndStart = body.dndStart;
-        } else {
-          return sendError(res, 400, 'dndStart must be HH:MM (24h)', ErrorCodes.INVALID_INPUT);
-        }
-      }
-      if (body.dndEnd !== undefined) {
-        if (body.dndEnd === null || body.dndEnd === '') {
-          update.dndEnd = null;
-        } else if (DND_TIME_RE.test(body.dndEnd)) {
-          update.dndEnd = body.dndEnd;
-        } else {
-          return sendError(res, 400, 'dndEnd must be HH:MM (24h)', ErrorCodes.INVALID_INPUT);
-        }
-      }
-
-      // Zone is already IANA-validated by schemas.notificationPrefs.
-      if (body.dndTimeZone !== undefined) {
-        update.dndTimeZone = body.dndTimeZone || null;
-      }
-
-      if (Object.keys(update).length === 0) {
+      // schemas.notificationPrefs is strict and checks every value; only an empty body still gets here.
+      const patch = req.validatedBody;
+      if (Object.keys(patch).length === 0) {
         return sendError(res, 400, 'No valid preference fields provided', ErrorCodes.INVALID_INPUT);
       }
-
-      // Merge with existing prefs since upsert does full INSERT OR REPLACE
-      const current = (await stores.notificationPrefs.get(req.user.userId)) || {};
-      const booleans: any = {};
-      for (const key of BOOLEAN_PREF_KEYS) {
-        booleans[key] = update[key] !== undefined ? update[key] : (current[key] ?? true);
-      }
-      await stores.notificationPrefs.upsert({
-        userId: req.user.userId,
-        ...booleans,
-        mustSeeReminderMinutes:
-          update.mustSeeReminderMinutes !== undefined
-            ? update.mustSeeReminderMinutes
-            : (current.mustSeeReminderMinutes ?? null),
-        dndStart: update.dndStart !== undefined ? update.dndStart : (current.dndStart ?? null),
-        dndEnd: update.dndEnd !== undefined ? update.dndEnd : (current.dndEnd ?? null),
-        dndTimeZone: update.dndTimeZone !== undefined ? update.dndTimeZone : (current.dndTimeZone ?? null),
-      });
+      await stores.notificationPrefs.upsert({ ...patch, userId: req.user.userId });
       const prefs = await stores.notificationPrefs.get(req.user.userId);
       log.info('notification prefs updated', { userId: req.user.userId, ip: getRequestIp(req) });
       return sendSuccess(res, prefs);

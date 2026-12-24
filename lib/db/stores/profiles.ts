@@ -345,6 +345,18 @@ export default function createProfilesStore(pool: Pool, utils: any) {
       return mapProfileRow(rows[0]);
     },
 
+    /** The profiles that still exist, in no fixed order. */
+    async getByIds(profileIds: string[]) {
+      const { rows } = await pool.query(
+        `
+        SELECT ${PROFILE_SELECT}
+        FROM festival_profiles fp WHERE fp.id = ANY($1) AND fp.deleted_at IS NULL
+      `,
+        [profileIds],
+      );
+      return rows.map(mapProfileRow);
+    },
+
     async update(
       profileId: string,
       fields: any,

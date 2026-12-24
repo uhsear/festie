@@ -85,4 +85,24 @@ describe('notifications/send: postToWebhookRetry payload (finding #8 — no PII/
     assert.equal(capturedBody.payload.body, undefined);
     assert.equal(capturedBody.payload.type, 'crew_sos');
   });
+
+  it('a transient failure in a batch send -> one webhook call per device, with only { type }', async (t) => {
+    const { createSendService } = await import('../lib/notifications/send.js');
+    const payloads: any[] = [];
+    t.mock.method(https, 'request', (_opts: any, _cb: any) => ({
+      on() {},
+      end: (body: any) => void payloads.push(JSON.parse(body).payload),
+    }));
+    const stores = makeStores({
+      deviceTokens: {
+        listByUser: mock.fn(async (userId: string) => [{ token: userId.padEnd(30, 'a'), platform: 'android' }]),
+        unregister: mock.fn(async () => {}),
+      },
+    });
+    const error = Object.assign(new Error('internal error'), { code: 'messaging/internal-error' });
+    const messaging = { sendEach: mock.fn(async (batch: any[]) => ({ responses: batch.map(() => ({ success: false, error })) })) };
+    const svc = createSendService({ stores, config: { PUBLIC_ORIGIN: 'https://festie.us' }, log: fakeLog, messaging, retryQueue: { enqueue() {} } });
+    await svc.sendToOfflineUsers({ festivalId: 'f1', userIds: ['u1', 'u2'], type: 'days_out', title: 'Fest days are out', body: 'See', data: { festivalId: 'f1' } });
+    assert.deepEqual(payloads, [{ type: 'days_out' }, { type: 'days_out' }]);
+  });
 });

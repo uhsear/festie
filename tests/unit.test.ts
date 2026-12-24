@@ -13,7 +13,6 @@ import {
   sanitizeString,
   sanitizeIdentifier,
   normalizeRecordKey,
-  validatePasswordStrength,
   checkPasswordPolicy,
   validateUsername,
   validateTime,
@@ -24,7 +23,6 @@ import {
 } from '../lib/helpers.js';
 import { DEFAULTS } from '../lib/config.js';
 import { createNotificationService } from '../lib/notifications/index.js';
-import { createRedisCircuitBreaker } from '../lib/redis.js';
 import { createDbLatencyTracker } from '../lib/planner-db-pg.js';
 
 // For testing unexported functions, we'll test them through HTTP endpoints
@@ -228,27 +226,6 @@ describe('Record Key Normalization', () => {
   });
 });
 
-describe('Password Validation', () => {
-  test('validatePasswordStrength rejects passwords shorter than 8 chars', () => {
-    assert.equal(validatePasswordStrength('short'), false);
-    assert.equal(validatePasswordStrength('1234567'), false);
-  });
-
-  test('validatePasswordStrength accepts 8-100 char passwords', () => {
-    assert.equal(validatePasswordStrength('12345678'), true);
-    assert.equal(validatePasswordStrength('a'.repeat(100)), true);
-  });
-
-  test('validatePasswordStrength rejects passwords longer than 100 chars', () => {
-    assert.equal(validatePasswordStrength('a'.repeat(101)), false);
-  });
-
-  test('validatePasswordStrength handles non-string input', () => {
-    assert.equal(validatePasswordStrength(null), false);
-    assert.equal(validatePasswordStrength(12345), false);
-  });
-});
-
 describe('checkPasswordPolicy', () => {
   test('accepts a strong, uncommon password', () => {
     assert.equal(checkPasswordPolicy('Str0ngTest!Pw'), null);
@@ -256,6 +233,8 @@ describe('checkPasswordPolicy', () => {
   });
 
   test('rejects out-of-range length', () => {
+    assert.match(String(checkPasswordPolicy('x7!qK2p')), /at least 8/i);
+    assert.equal(checkPasswordPolicy('x7!qK2pz'), null);
     assert.match(String(checkPasswordPolicy('short')), /at least 8/i);
     assert.match(String(checkPasswordPolicy('a'.repeat(101))), /at most 100/i);
     assert.match(String(checkPasswordPolicy('')), /required/i);
@@ -905,56 +884,6 @@ describe('Notification Service', () => {
     // But firebase is not configured so it returns that first
     const result = await svc.send({ userId: 'u1', type: 'crew_update', title: 'test', body: 'test' });
     assert.equal(result.sent, 0);
-  });
-});
-
-// P1.1: Redis circuit breaker tests
-describe('Redis Circuit Breaker', () => {
-  test('createRedisCircuitBreaker returns null when redis is null', () => {
-    assert.equal(createRedisCircuitBreaker(null), null);
-  });
-
-  test('circuit breaker opens after max failures', async () => {
-    const fakeRedis = {} as any;
-    const log = { info() {}, warn() {}, error() {}, debug() {} };
-    const cb = createRedisCircuitBreaker(fakeRedis, { maxFailures: 2, resetTimeMs: 200, log });
-
-    assert.ok(cb, 'circuit breaker should be created');
-    assert.equal(cb!.isOpen(), false);
-
-    // Cause 2 failures
-    await cb!.exec((() => { throw new Error('fail1'); }) as any, 'fallback1');
-    assert.equal(cb!.isOpen(), false); // 1 failure, not open yet
-    const r2 = await cb!.exec((() => { throw new Error('fail2'); }) as any, 'fallback2');
-    assert.equal(r2, 'fallback2');
-    assert.equal(cb!.isOpen(), true); // Now open
-
-    // While open, exec returns fallback without calling fn
-    let called = false;
-    const r3 = await cb!.exec((() => { called = true; return 'value'; }) as any, 'fallback3');
-    assert.equal(r3, 'fallback3');
-    assert.equal(called, false);
-
-    // After reset time, circuit half-opens
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    assert.equal(cb!.isOpen(), false); // auto-reset
-  });
-
-  test('circuit breaker closes on success', async () => {
-    const fakeRedis = {} as any;
-    const log = { info() {}, warn() {}, error() {}, debug() {} };
-    const cb = createRedisCircuitBreaker(fakeRedis, { maxFailures: 3, resetTimeMs: 1000, log });
-
-    // 2 failures then a success
-    await cb!.exec((() => { throw new Error('f1'); }) as any, null);
-    await cb!.exec((() => { throw new Error('f2'); }) as any, null);
-    const state1 = cb!.getState();
-    assert.equal(state1.failures, 2);
-
-    await cb!.exec((() => 'ok') as any, null);
-    const state2 = cb!.getState();
-    assert.equal(state2.failures, 0);
-    assert.equal(state2.circuitOpen, false);
   });
 });
 

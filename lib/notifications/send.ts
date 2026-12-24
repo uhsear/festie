@@ -64,7 +64,7 @@ interface FcmMessage {
 
 interface Messaging {
   send(message: unknown): Promise<unknown>;
-  sendEach(batch: unknown[]): Promise<{ responses: { success: boolean; error?: { code?: string } }[] }>;
+  sendEach(batch: unknown[]): Promise<{ responses: { success: boolean; error?: { code?: string; message?: string } }[] }>;
 }
 
 interface RetryQueue {
@@ -615,8 +615,7 @@ export function createSendService({
     opts: ApnsOpts;
     userId: string;
     type: string;
-    /** When given, a failure that can pass is queued for another try. The batch fan-out passes none. */
-    retryQueue?: RetryQueue;
+    retryQueue: RetryQueue;
     /** When given, the device's log row is added here for the caller to write in one statement. */
     deferredLogs?: LogArgs[];
   } & PushContent) {
@@ -626,7 +625,7 @@ export function createSendService({
     try {
       const result = await sendOnce();
       observeSend(type, 'apns', startedAt);
-      if (result.retryable) deviceRetryQueue?.enqueue({ userId, sendFn: retryOf(sendOnce) });
+      if (result.retryable) deviceRetryQueue.enqueue({ userId, sendFn: retryOf(sendOnce) });
       await record({
         userId,
         type,
@@ -1090,8 +1089,10 @@ export function createSendService({
   const deviceSendSlot = createLimiter(DEVICE_SEND_CONCURRENCY);
 
   async function sendBatch(messages: FcmMessage[], type: string) {
-    if (!messaging || messages.length === 0) return { successCount: 0, failureCount: 0, staleTokens: [] };
     const staleTokens: string[] = [];
+    /** By device token: the error to log, and whether another try can succeed. */
+    const failures = new Map<string, { error: string; retryable: boolean }>();
+    if (!messaging || messages.length === 0) return { successCount: 0, failureCount: 0, staleTokens, failures };
     let successCount = 0;
     let failureCount = 0;
 
@@ -1111,14 +1112,17 @@ export function createSendService({
             successCount++;
           } else {
             failureCount++;
-            if (isStaleTokenError(resp.error?.code || '')) {
-              staleTokens.push((batch[idx] as FcmMessage).token);
-            }
+            const code = resp.error?.code || '';
+            const { token } = batch[idx] as FcmMessage;
+            failures.set(token, { error: resp.error?.message || code, retryable: TRANSIENT_FCM_ERROR.test(code) });
+            if (isStaleTokenError(code)) staleTokens.push(token);
           }
         });
       } catch (err) {
-        log.warn('sendBatch: batch send failed', { batchSize: batch.length, error: (err as Failure).message });
+        const error = (err as Failure).message;
+        log.warn('sendBatch: batch send failed', { batchSize: batch.length, error });
         failureCount += batch.length;
+        for (const { token } of batch) failures.set(token, { error, retryable: true });
       }
     }
     // Provider-outage signal: if errors dominate the batch (high failure ratio,
@@ -1139,7 +1143,7 @@ export function createSendService({
       }
     }
 
-    return { successCount, failureCount, staleTokens };
+    return { successCount, failureCount, staleTokens, failures };
   }
   /** Count-then-log for one batch under the budget locks: skips opted-out users, marks held users, writes the inbox rows. */
   async function logBatchInbox({
@@ -1344,10 +1348,11 @@ export function createSendService({
       return { sent: 0 };
     }
 
+    // Before the inbox rows: callers dedup on those rows, so a failed read after them would lose the push for the whole batch.
+    const tokensMap = await tokensByUser(batch);
     // Count-then-log runs under the users' budget locks so a concurrent send cannot pass the cap between them.
-    const [recipients, tokensMap, badgeMap] = await Promise.all([
+    const [recipients, badgeMap] = await Promise.all([
       logBatchInbox({ batch, type, prefKey, safeTitle, safeBody, safeData }),
-      tokensByUser(batch),
       badgeCounts(batch),
     ]);
 
@@ -1368,9 +1373,7 @@ export function createSendService({
     // FCM's sendEach, the APNs sends and the Web Push sends run side by side: they share no state until they settle.
     const deviceLogs: LogArgs[] = [];
     const [result, apnsResults, webResults] = await Promise.all([
-      fcmMessages.length > 0
-        ? sendBatch(fcmMessages, type)
-        : { successCount: 0, failureCount: 0, staleTokens: [] as string[] },
+      sendBatch(fcmMessages, type),
       // iosSends is only filled when APNs is configured.
       Promise.allSettled(
         iosSends.map(({ userId, device, payload }) =>
@@ -1385,6 +1388,7 @@ export function createSendService({
               safeTitle,
               safeBody,
               safeData,
+              retryQueue,
               deferredLogs: deviceLogs,
             }),
           ),
@@ -1398,6 +1402,25 @@ export function createSendService({
         ),
       ),
     ]);
+    for (const msg of fcmMessages) {
+      const userId = tokenUserMap.get(msg.token) as string;
+      const failure = result.failures.get(msg.token);
+      if (failure?.retryable) {
+        retryQueue.enqueue({ userId, sendFn: () => (messaging as Messaging).send(msg) });
+        // The type only, never the content: see sendToDevice.
+        postToWebhookRetry(msg.token, { type }, 0);
+      }
+      deviceLogs.push({
+        userId,
+        type,
+        title: safeTitle,
+        body: safeBody,
+        data: safeData,
+        status: failure ? 'failed' : 'sent',
+        platform: 'android',
+        errorMessage: failure?.error,
+      });
+    }
     // The per-device rows of the whole batch go in together, so the device sends never wait on a log insert.
     await logRows(deviceLogs);
 

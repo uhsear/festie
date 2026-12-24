@@ -8,11 +8,7 @@ import {
   createPasswordResetRateLimit,
   createEmailWindowLimit,
   createAdminWriteRateLimit,
-  PICK_SET_LIMIT,
-  NOTE_ADD_LIMIT,
-  STATUS_UPDATE_LIMIT,
-  PRESENCE_UPDATE_LIMIT,
-  socketEventLimits,
+  LOCATION_UPDATE_LIMIT,
 } from '../lib/rate-limiting.js';
 import { redisRateCheck as realRedisRateCheck } from '../lib/redis.js';
 import { sendError, ErrorCodes } from '../lib/response.js';
@@ -387,54 +383,37 @@ describe('rate-limiting: createPasswordResetRateLimit', () => {
 
 describe('rate-limiting: socket event limiters', () => {
   beforeEach(() => {
-    PICK_SET_LIMIT._reset();
-    NOTE_ADD_LIMIT._reset();
-    STATUS_UPDATE_LIMIT._reset();
-    PRESENCE_UPDATE_LIMIT._reset();
+    LOCATION_UPDATE_LIMIT._reset();
   });
 
-  it('PICK_SET_LIMIT allows up to 30 events', () => {
-    for (let i = 0; i < 30; i++) {
-      const r = PICK_SET_LIMIT.consume('user-1');
+  it('LOCATION_UPDATE_LIMIT allows up to 12 events', () => {
+    for (let i = 0; i < 12; i++) {
+      const r = LOCATION_UPDATE_LIMIT.consume('user-1');
       assert.ok(r.allowed);
     }
-    const r = PICK_SET_LIMIT.consume('user-1');
+    const r = LOCATION_UPDATE_LIMIT.consume('user-1');
     assert.ok(!r.allowed);
   });
 
-  it('NOTE_ADD_LIMIT allows up to 20 events', () => {
-    for (let i = 0; i < 20; i++) {
-      assert.ok(NOTE_ADD_LIMIT.consume('user-1').allowed);
-    }
-    assert.ok(!NOTE_ADD_LIMIT.consume('user-1').allowed);
-  });
-
   it('each limiter is independent per userId', () => {
-    for (let i = 0; i < 30; i++) PICK_SET_LIMIT.consume('user-1');
+    for (let i = 0; i < 12; i++) LOCATION_UPDATE_LIMIT.consume('user-1');
     // user-2 should still be allowed
-    assert.ok(PICK_SET_LIMIT.consume('user-2').allowed);
+    assert.ok(LOCATION_UPDATE_LIMIT.consume('user-2').allowed);
   });
 
   it('returns remaining count', () => {
-    const r = PICK_SET_LIMIT.consume('user-1');
-    assert.equal(r.remaining, 29);
+    const r = LOCATION_UPDATE_LIMIT.consume('user-1');
+    assert.equal(r.remaining, 11);
   });
 
   it('returns resetAt timestamp', () => {
-    const r = PICK_SET_LIMIT.consume('user-1');
+    const r = LOCATION_UPDATE_LIMIT.consume('user-1');
     assert.ok(r.resetAt > Date.now());
   });
 
   it('allows events when userId is null', () => {
-    const r = PICK_SET_LIMIT.consume(null);
+    const r = LOCATION_UPDATE_LIMIT.consume(null);
     assert.ok(r.allowed);
-  });
-
-  it('socketEventLimits exports all limiters', () => {
-    assert.ok(socketEventLimits.PICK_SET_LIMIT);
-    assert.ok(socketEventLimits.NOTE_ADD_LIMIT);
-    assert.ok(socketEventLimits.STATUS_UPDATE_LIMIT);
-    assert.ok(socketEventLimits.PRESENCE_UPDATE_LIMIT);
   });
 });
 

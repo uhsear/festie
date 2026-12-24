@@ -292,8 +292,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
       if (!userId) {
         return fromPage ? sendInvalidLinkPage(res) : sendError(res, 400, 'Invalid unsubscribe link', ErrorCodes.INVALID_INPUT);
       }
-      const prefs = await stores.notificationPrefs.get(userId);
-      await stores.notificationPrefs.upsert({ ...prefs, lineupDrops: 0, crewReformed: 0, wrapReady: 0 });
+      await stores.notificationPrefs.upsert({ userId, lineupDrops: 0, crewReformed: 0, wrapReady: 0 });
       log.info('email:unsubscribed', { userId });
       return fromPage
         ? sendUnsubscribePage(
