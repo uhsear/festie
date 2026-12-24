@@ -28,11 +28,15 @@ function pickLabel(p: Priority): string {
   return PRIORITY_SYMBOLS[p].label;
 }
 
+export type TileEntrance = 'stagger' | 'day-enter-next' | 'day-enter-prev' | 'none';
+
 interface TimelineGridCellProps {
   set: FestivalSet;
+  entrance?: TileEntrance;
   stageName: string;
   stageColor: string;
   columnIndex: number;
+  lastColumn?: boolean;
   topSlot: number;
   spanSlots: number;
   rowHeight: number;
@@ -58,9 +62,11 @@ interface TimelineGridCellProps {
 
 function TimelineGridCell({
   set,
+  entrance = 'stagger',
   stageName,
   stageColor,
   columnIndex,
+  lastColumn,
   topSlot,
   spanSlots,
   rowHeight,
@@ -100,7 +106,11 @@ function TimelineGridCell({
   const tabIndex = tabbable ? 0 : -1;
 
   // The stagger delay stops at the eighth column; later columns and blocks below the first screen skip the entrance.
-  const animateEnter = columnIndex < stagger.maxItems && topSlot * rowHeight < ENTER_ANIMATION_MAX_TOP_PX;
+  // A day change moves every block: the grid keeps its scroll, so any of them can be the ones on screen.
+  const animateEnter =
+    entrance === 'stagger'
+      ? columnIndex < stagger.maxItems && topSlot * rowHeight < ENTER_ANIMATION_MAX_TOP_PX
+      : entrance !== 'none';
 
   return (
     <div
@@ -123,10 +133,13 @@ function TimelineGridCell({
         // content-visibility skips style/layout/paint for blocks scrolled out of
         // view; the grid area, not the content, sizes the block.
         '[content-visibility:auto]',
-        animateEnter && [
-          'animate-[timeline-set-enter_var(--duration-slow)_var(--ease-out)_both]',
-          '[animation-delay:var(--tl-stagger,0ms)]',
-        ],
+        animateEnter &&
+          (entrance === 'stagger'
+            ? [
+                'animate-[timeline-set-enter_var(--duration-slow)_var(--ease-out)_both]',
+                '[animation-delay:var(--tl-stagger,0ms)]',
+              ]
+            : entrance),
         'motion-reduce:!animate-none motion-reduce:!transition-none',
         // Priority variants
         myPick === 'must' && 'shadow-[inset_0_0_24px_rgba(var(--accent-coral-rgb),0.12)]',
@@ -143,6 +156,8 @@ function TimelineGridCell({
           backgroundColor: 'var(--color-bg-primary)',
           backgroundImage: `linear-gradient(color-mix(in srgb, ${stageColor} 12%, transparent), color-mix(in srgb, ${stageColor} 12%, transparent))`,
           '--tl-stagger': `${staggerDelay(columnIndex)}ms`,
+          // A transform counts as scrollable overflow: past its 2px margin the last column would flash a scrollbar.
+          ...(lastColumn && entrance === 'day-enter-next' && { '--day-shift': '2px' }),
         } as React.CSSProperties
       }
       data-set-id={set.id}

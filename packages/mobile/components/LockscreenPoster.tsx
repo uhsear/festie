@@ -1,7 +1,10 @@
 import { View, Text } from 'react-native';
-import type { TextStyle } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { LOCKSCREEN_TAG_SCALE } from '@festie/shared/utils';
+import type { TextStyle, ViewStyle } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { FESTIE_MARK_VIEWBOX, festieMarkPath } from '@festie/shared/brand';
+import { FESTIE_ICON_VIEWBOX, festieIconParts } from '@festie/shared/brand/icons';
+import { PRIORITY_SYMBOLS, type PrioritySymbolKey } from '@festie/shared/constants';
+import { LOCKSCREEN_MARK_ICON, LOCKSCREEN_MARK_STROKE, LOCKSCREEN_MARK_U, LOCKSCREEN_TAG_SCALE } from '@festie/shared/utils';
 import { posterFont } from '../hooks/useTokens';
 import type {
   LockscreenGridBlock,
@@ -11,7 +14,6 @@ import type {
   LockscreenModel,
   LockscreenPalette,
 } from '@festie/shared/utils';
-import type { Priority } from '@festie/shared/types';
 
 const CLASH_500 = posterFont(500, true).fontFamily as string;
 const CLASH_600 = posterFont(600, true).fontFamily as string;
@@ -19,8 +21,6 @@ const CLASH_700 = posterFont(700, true).fontFamily as string;
 const GROTESK_500 = posterFont(500).fontFamily as string;
 const GROTESK_600 = posterFont(600).fontFamily as string;
 const GROTESK_700 = posterFont(700).fontFamily as string;
-
-const GLYPH: Record<Priority, string> = { must: '★', 'want-to-see': '●', maybe: '○' };
 
 /** Line height 1.1 matches the model's row budget and the web renderer. */
 const txt = (u: number, sizeU: number, family: string, color: string, extra?: TextStyle): TextStyle => ({
@@ -36,6 +36,16 @@ function T(props: { style: TextStyle; children: React.ReactNode; lines?: number 
     <Text allowFontScaling={false} numberOfLines={props.lines} style={props.style}>
       {props.children}
     </Text>
+  );
+}
+
+function PickMark({ icon, size, color, style }: { icon: PrioritySymbolKey; size: number; color: string; style?: ViewStyle }) {
+  return (
+    <Svg width={size} height={size} viewBox={FESTIE_ICON_VIEWBOX} style={style}>
+      {festieIconParts(LOCKSCREEN_MARK_ICON[icon]).map((part) => (
+        <Path key={part.d} fill={color} stroke={color} strokeWidth={LOCKSCREEN_MARK_STROKE} strokeLinejoin="round" {...part} />
+      ))}
+    </Svg>
   );
 }
 
@@ -58,8 +68,7 @@ interface Props {
  * coordinate in the model is in u (1% of image width), so each box is positioned
  * absolutely at u * unit. Captured off-screen with react-native-view-shot at
  * device points (see pointScale). Fixed-pixel image: text ignores the OS font size.
- * Matches the web LockscreenPoster; the Poster beams are SVG gradients.
- * shortcut: beams have no blur (web blurs them by 1.2u); add an SVG filter if the edges look hard on a device.
+ * Matches the web LockscreenPoster.
  */
 export default function LockscreenPoster({ model, page, pointScale = 1 }: Props) {
   const u = (model.width * pointScale) / 100;
@@ -70,28 +79,17 @@ export default function LockscreenPoster({ model, page, pointScale = 1 }: Props)
   const H = model.height * pointScale;
   const side = model.sideU * u;
   const body = pm.body;
-  const art = model.poster;
-  const rule = pm.poster?.rule;
+  const flag = model.poster;
   const { header, footer } = pm;
 
   return (
     <View style={{ width: W, height: H, backgroundColor: bg.color, overflow: 'hidden' }}>
-      {art ? (
-        <Svg width={W} height={H} style={{ position: 'absolute', left: 0, top: 0 }}>
-          <Defs>
-            {art.beams.map((b, i) => (
-              <LinearGradient key={b.x} id={`beam${i}`} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={b.color} stopOpacity={0} />
-                <Stop offset="1" stopColor={b.color} stopOpacity={0.55} />
-              </LinearGradient>
-            ))}
-          </Defs>
-          {art.beams.map((b, i) => (
-            <Rect key={b.x} x={b.x * u} y={b.y * u} width={b.width * u} height={b.height * u} fill={`url(#beam${i})`} />
-          ))}
+      {bg.band ? <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: bg.band.heightU * u, backgroundColor: bg.band.color }} /> : null}
+      {flag ? (
+        <Svg width={W} height={H} viewBox={`0 0 ${model.width} ${model.height}`} style={{ position: 'absolute', left: 0, top: 0 }}>
+          <Path fill={flag.color} d={flag.path} />
         </Svg>
       ) : null}
-      <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: bg.band.heightU * u, backgroundColor: bg.band.color }} />
       {bg.sheet ? (
         <View
           style={{
@@ -103,21 +101,6 @@ export default function LockscreenPoster({ model, page, pointScale = 1 }: Props)
             backgroundColor: bg.sheet.color,
             borderTopLeftRadius: bg.sheet.radiusU * u,
             borderTopRightRadius: bg.sheet.radiusU * u,
-          }}
-        />
-      ) : null}
-      {art ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: art.panel.x * u,
-            top: art.panel.y * u,
-            width: art.panel.width * u,
-            height: art.panel.height * u,
-            backgroundColor: art.panel.fill,
-            borderColor: art.panel.border,
-            borderWidth: 0.15 * u,
-            borderRadius: art.panel.radiusU * u,
           }}
         />
       ) : null}
@@ -137,13 +120,7 @@ export default function LockscreenPoster({ model, page, pointScale = 1 }: Props)
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2.2 * u }}>
           <T style={txt(u, header.daySizeU, CLASH_700, p.text, { lineHeight: header.daySizeU * u * 0.95 })} lines={1}>
-            {pm.poster
-              ? [...header.day].map((ch, n) => (
-                  <Text key={n} style={{ color: pm.poster!.dayColors[n] }}>
-                    {ch}
-                  </Text>
-                ))
-              : header.day}
+            {header.day}
           </T>
           {header.pageChip ? (
             <View style={{ backgroundColor: p.text, borderRadius: 3 * u, paddingHorizontal: 1.6 * u, paddingVertical: 0.6 * u }}>
@@ -158,14 +135,7 @@ export default function LockscreenPoster({ model, page, pointScale = 1 }: Props)
           </T>
         </View>
       </View>
-      {rule ? (
-        rule.map((r) => (
-          <View
-            key={r.x}
-            style={{ position: 'absolute', left: r.x * u, width: r.width * u, top: (r.y - r.height) * u, height: r.height * u, backgroundColor: r.color }}
-          />
-        ))
-      ) : (
+      {flag ? null : (
         <View
           style={{
             position: 'absolute',
@@ -189,10 +159,15 @@ export default function LockscreenPoster({ model, page, pointScale = 1 }: Props)
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 1.2 * u,
+          gap: 0.8 * u,
         }}
       >
-        {footer.showMark ? <View style={{ width: 1.8 * u, height: 1.8 * u, borderRadius: 0.9 * u, backgroundColor: p.want }} /> : null}
+        {footer.showMark ? (
+          // The small master: the mark is about 14 pt wide on the phone, whatever the pixel size of the image.
+          <Svg width={3.7 * u} height={3.7 * u} viewBox={FESTIE_MARK_VIEWBOX} style={{ marginVertical: -0.7 * u }}>
+            <Path fill={p.want} d={festieMarkPath(14)} />
+          </Svg>
+        ) : null}
         <T style={txt(u, footer.sizeU, GROTESK_500, p.muted, { lineHeight: footer.sizeU * u })} lines={1}>
           {footer.text}
         </T>
@@ -316,7 +291,7 @@ function ListRow({ row, body, u, side, p }: { row: LockscreenListRow; body: Lock
             {row.crew.solo ? <T style={txt(u, 2.4, GROTESK_500, p.text2)}>solo</T> : null}
           </View>
         ) : null}
-        {row.priority ? <T style={txt(u, 3.6, GROTESK_700, row.glyphColor ?? p.text, { lineHeight: 3.6 * u })}>{GLYPH[row.priority]}</T> : null}
+        {row.priority ? <PickMark icon={PRIORITY_SYMBOLS[row.priority].icon} size={LOCKSCREEN_MARK_U.row * u} color={row.glyphColor ?? p.text} /> : null}
       </View>
     </View>
   );
@@ -368,10 +343,29 @@ function GridBody({ body, u, side, p }: { body: LockscreenGridPage; u: number; s
           ))}
         </>
       ) : (
-        <View style={{ position: 'absolute', left: body.legendX * u, width: body.legendWidth * u, top: body.legendY * u }}>
-          <T style={txt(u, label, GROTESK_500, p.text2, { textAlign: 'center' })} lines={1}>
-            {body.legend}
-          </T>
+        <View
+          style={{
+            position: 'absolute',
+            left: body.legendX * u,
+            width: body.legendWidth * u,
+            top: body.legendY * u,
+            flexDirection: 'row',
+            justifyContent: 'center',
+            gap: 1.6 * u,
+          }}
+        >
+          {body.legend.map(({ mark, word }) => (
+            <View key={word} style={{ flexDirection: 'row', alignItems: 'center', gap: 0.7 * u }}>
+              {mark === 'square' ? (
+                <View style={{ width: 2 * u, height: 2 * u, borderRadius: 0.3 * u, backgroundColor: p.text2 }} />
+              ) : (
+                <PickMark icon={mark} size={LOCKSCREEN_MARK_U.legend * u} color={p.text2} />
+              )}
+              <T style={txt(u, label, GROTESK_500, p.text2)} lines={1}>
+                {word}
+              </T>
+            </View>
+          ))}
         </View>
       )}
     </>
@@ -380,7 +374,7 @@ function GridBody({ body, u, side, p }: { body: LockscreenGridPage; u: number; s
 
 function GridBlock({ b, u, p, label }: { b: LockscreenGridBlock; u: number; p: LockscreenPalette; label: number }) {
   const must = b.priority === 'must';
-  const corner = b.picked && b.priority && !must ? GLYPH[b.priority] : null;
+  const corner = b.picked && b.priority && !must ? PRIORITY_SYMBOLS[b.priority].icon : null;
   const ringColor = b.outline ?? (b.ring ? p.text : null);
   const ringW = ringColor ? (b.outline ? 0.3 : 0.4) : 0;
   const borderL = b.picked ? ringW : 0.8;
@@ -408,10 +402,12 @@ function GridBlock({ b, u, p, label }: { b: LockscreenGridBlock; u: number; p: L
       }}
     >
       {b.timeShown ? (
-        <T style={txt(u, label, GROTESK_600, b.ink)} lines={1}>
-          {must ? '★ ' : ''}
-          {b.time}
-        </T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 0.5 * u }}>
+          {must ? <PickMark icon={PRIORITY_SYMBOLS.must.icon} size={LOCKSCREEN_MARK_U.time * u} color={b.ink} /> : null}
+          <T style={txt(u, label, GROTESK_600, b.ink)} lines={1}>
+            {b.time}
+          </T>
+        </View>
       ) : null}
       {b.artistLines.map((line, n) => (
         <Text key={n} allowFontScaling={false} numberOfLines={1} ellipsizeMode="clip" style={txt(u, b.artistSizeU, b.picked ? CLASH_700 : CLASH_600, b.ink)}>
@@ -419,9 +415,7 @@ function GridBlock({ b, u, p, label }: { b: LockscreenGridBlock; u: number; p: L
         </Text>
       ))}
       {corner ? (
-        <View style={{ position: 'absolute', top: 0.4 * u, right: 0.6 * u }}>
-          <T style={txt(u, label, GROTESK_700, b.ink, { lineHeight: label * u })}>{corner}</T>
-        </View>
+        <PickMark icon={corner} size={LOCKSCREEN_MARK_U.corner * u} color={b.ink} style={{ position: 'absolute', top: 0.5 * u, right: 0.6 * u }} />
       ) : null}
     </View>
   );

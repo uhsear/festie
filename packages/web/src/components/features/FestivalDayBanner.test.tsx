@@ -22,8 +22,9 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-const nowNextFocus = vi.hoisted(() => vi.fn<() => unknown>(() => null));
-vi.mock('./NowNextStrip', () => ({ useNowNextFocus: nowNextFocus }));
+// Today's pick, whatever day is selected, and the strip's own hook, which is null on another day.
+const nowNext = vi.hoisted(() => ({ today: vi.fn<() => unknown>(() => null), focus: vi.fn<() => unknown>(() => null) }));
+vi.mock('./NowNextStrip', () => ({ useNowNextToday: nowNext.today, useNowNextFocus: nowNext.focus }));
 
 vi.mock('../../hooks/useHaptics', () => ({
   useHaptics: () => ({
@@ -38,12 +39,20 @@ vi.mock('../../hooks/useHaptics', () => ({
 describe('FestivalDayBanner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    nowNextFocus.mockReturnValue(null);
+    nowNext.today.mockReturnValue(null);
+    nowNext.focus.mockReturnValue(null);
     sessionStorage.clear();
   });
 
   it('steps aside while the Now & Next strip is on screen, since it opens the same page', () => {
-    nowNextFocus.mockReturnValue({ focus: { set: { id: 's1' } } });
+    nowNext.today.mockReturnValue({ focus: { set: { id: 's1' } } });
+    nowNext.focus.mockReturnValue({ focus: { set: { id: 's1' } } });
+    render(<FestivalDayBanner />);
+    expect(screen.queryByTestId('festival-day-banner')).not.toBeInTheDocument();
+  });
+
+  it('stays away on another day, where the strip is hidden, so the day tabs do not move', () => {
+    nowNext.today.mockReturnValue({ focus: { set: { id: 's1' } } });
     render(<FestivalDayBanner />);
     expect(screen.queryByTestId('festival-day-banner')).not.toBeInTheDocument();
   });

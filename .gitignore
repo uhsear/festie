@@ -75,6 +75,7 @@ mobile-loop-capture.js
 !packages/mobile/assets/*.png
 # and the Spotify attribution logos (Spotify Developer Policy)
 !packages/mobile/assets/spotify/*.png
+!packages/mobile/assets/tabs/*.png
 # and DO track the Play Store listing assets (icon, feature graphic, screenshots)
 !packages/mobile/store/play/images/**/*.png
 # and DO track the web PWA install icons + apple-touch-icon (referenced by the

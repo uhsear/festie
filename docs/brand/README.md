@@ -158,6 +158,18 @@ The server pages draw it with `pictureHtml()` in `lib/brand-html.ts`: offline, d
 | Ink | `text.primary` |
 | Quiet | `text.primary` at 0.3 opacity |
 
+## Icons
+
+Festie's own icons are path data on a 24 grid in `packages/shared/src/brand/icons.ts`. Both apps draw them
+with their own `FestieIcon` component. The five tabs use them on every platform.
+
+- At rest, an icon is the line cut. Selected, it is the solid cut in `accent.aqua`.
+- The solid cut is a fill plus the same stroke, so both cuts have one outline. The picks icon has no closed
+  shape, so its solid cut has a heavier stroke.
+- The stroke is 2 in a tab bar. Elsewhere it is the app-wide icon weight, 1.75.
+- The phone tab bar takes images only. `npm run build:brand` writes its PNGs to `packages/mobile/assets/tabs/`.
+  `icons.test.ts` fails when the PNGs and the shared paths drift.
+
 ## Decisions on record
 
 2026-12-23: the owner chose the waving flag. It replaces the Trail F mark, its wordmark and its lockups

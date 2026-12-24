@@ -1,4 +1,4 @@
-import { NativeTabs, type MaterialIcon, type SFSymbolIcon } from 'expo-router/native-tabs';
+import { NativeTabs, type SrcIcon } from 'expo-router/native-tabs';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { useSegments } from 'expo-router';
@@ -25,22 +25,28 @@ import { inkOnFill } from '../../lib/inkOnFill';
  * <Tabs> in _layout.web.tsx (NativeTabs is native-only; eas update still bundles
  * web for the mobile package).
  */
-// calendar has no plain `.fill` cut in SF Symbols, so the circle pair gives the
-// same outline→fill selected feedback as the other tabs instead of an unchanged
-// glyph on select.
-const TAB_ROUTES: Record<AppSectionKey, { name: string; sf: SFSymbolIcon['sf']; md: MaterialIcon['md'] }> = {
-  lineup: { name: 'index', sf: { default: 'calendar.circle', selected: 'calendar.circle.fill' }, md: 'event' },
+// The PNGs are the shared icon paths (`npm run build:brand` writes them), so the phone shows the same five
+// drawings as the web bar. An `sf` or `md` prop would win over `src`.
+const TAB_ROUTES: Record<AppSectionKey, { name: string; icon: SrcIcon['src'] }> = {
+  lineup: {
+    name: 'index',
+    icon: { default: require('../../assets/tabs/lineup-line.png'), selected: require('../../assets/tabs/lineup-solid.png') },
+  },
   myPlan: {
     name: 'picks',
-    sf: { default: 'list.bullet.rectangle', selected: 'list.bullet.rectangle.fill' },
-    md: 'checklist',
+    icon: { default: require('../../assets/tabs/picks-line.png'), selected: require('../../assets/tabs/picks-solid.png') },
   },
-  crew: { name: 'crew', sf: { default: 'person.2', selected: 'person.2.fill' }, md: 'group' },
-  map: { name: 'map', sf: { default: 'map', selected: 'map.fill' }, md: 'map' },
+  crew: {
+    name: 'crew',
+    icon: { default: require('../../assets/tabs/crew-line.png'), selected: require('../../assets/tabs/crew-solid.png') },
+  },
+  map: {
+    name: 'map',
+    icon: { default: require('../../assets/tabs/map-line.png'), selected: require('../../assets/tabs/map-solid.png') },
+  },
   more: {
     name: 'account',
-    sf: { default: 'person.crop.circle', selected: 'person.crop.circle.fill' },
-    md: 'person',
+    icon: { default: require('../../assets/tabs/more-line.png'), selected: require('../../assets/tabs/more-solid.png') },
   },
 };
 
@@ -121,7 +127,8 @@ export default function TabLayout() {
           // The navigation theme's default content background is near-white: it flashed before a screen painted (guest More tab).
           return (
             <NativeTabs.Trigger key={key} name={route.name} contentStyle={{ backgroundColor: colors.bg.primary }}>
-              <NativeTabs.Trigger.Icon sf={route.sf} md={route.md} />
+              {/* Stage sets no iconColor, and without a mode iOS would then draw the resting icon in its own white. */}
+              <NativeTabs.Trigger.Icon src={route.icon} renderingMode="template" />
               <NativeTabs.Trigger.Label>
                 {key === 'more' && !user ? GUEST_PROMPT_COPY.signIn : label}
               </NativeTabs.Trigger.Label>

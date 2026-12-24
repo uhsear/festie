@@ -1,14 +1,9 @@
+import { clothPath } from '../brand/cloth';
 import { colors } from '../tokens/index.js';
-import { parseHex, toHex } from './contrast';
-import type { LockscreenPalette, LockscreenPosterArt, LockscreenPosterPage, LockscreenTheme } from './lockscreen';
+import { contrastRatioRgb, parseHex, toHex } from './contrast';
+import type { LockscreenPosterArt, LockscreenTheme } from './lockscreen';
 
-/** Poster style: art in the top zone the OS draws over, a panel for the schedule band. Pure helpers, no layout of rows. */
-
-const MAX_BEAMS = 5;
-const BEAM_W = 15;
-const PANEL_INSET = 2.5;
-const RULE_H = 0.5;
-const LIGHT_PANEL = '#f7f7fa';
+/** Flag style (stored as 'poster'): the festival's flag flies behind the clock, above the schedule. */
 
 /** Colour at `t` (0..1) between two hex colours. */
 export function mixHex(from: string, to: string, t: number): string {
@@ -18,61 +13,33 @@ export function mixHex(from: string, to: string, t: number): string {
   return toHex(at(0), at(1), at(2));
 }
 
-/** One colour per character of `word`, from `from` to `to`; the same on web and mobile, so no gradient text API is needed. */
-export function gradientColors(word: string, from: string, to: string): string[] {
-  const chars = [...word];
-  return chars.map((_, i) => mixHex(from, to, chars.length > 1 ? i / (chars.length - 1) : 0));
+/** `hue` darkened in 2% steps until white reads at 4.5:1 on it: both phone systems can draw a white clock. */
+export function clockCloth(hue: string): string {
+  for (let step = 0; step < 50; step++) {
+    const cloth = mixHex(hue, colors.bg.primary, step / 50);
+    if (contrastRatioRgb([255, 255, 255], parseHex(cloth)!) >= 4.5) return cloth;
+  }
+  return colors.bg.primary;
 }
 
 /**
- * Beams stand in the reserved top zone (above `artEndU`, the sheet top); the panel stays inside the
- * content band so the OS never covers schedule text. `stageMarks` are theme-adjusted stage colours.
+ * The flag, sized in u and written in image pixels. `topU` is where the header area starts, so the cloth
+ * grows with the clock setting. The dark foot stands just above the day name; the white sheet covers the light one.
  */
-export function buildPosterArt(args: {
-  stageMarks: string[];
-  palette: LockscreenPalette;
-  theme: LockscreenTheme;
-  sideU: number;
-  artEndU: number;
-  contentTopU: number;
-  contentEndU: number;
-}): LockscreenPosterArt {
-  const { stageMarks, palette, theme, sideU, artEndU, contentTopU, contentEndU } = args;
-  const marks = stageMarks.slice(0, MAX_BEAMS);
+export function buildPosterArt(args: { hue: string; theme: LockscreenTheme; topU: number; width: number }): LockscreenPosterArt {
+  const { hue, theme, topU, width } = args;
+  const px = (u: number) => (u * width) / 100;
   return {
-    beams: marks.map((color, i) => ({
-      color,
-      x: (100 * (i + 0.5)) / marks.length - BEAM_W / 2,
-      width: BEAM_W,
-      y: 0,
-      height: Math.max(0, artEndU),
-    })),
-    panel: {
-      x: sideU - PANEL_INSET,
-      y: contentTopU,
-      width: 100 - 2 * (sideU - PANEL_INSET),
-      height: contentEndU - contentTopU,
-      radiusU: 3,
-      fill: theme === 'dark' ? colors.bg.secondary : LIGHT_PANEL,
-      border: palette.border,
-    },
-    headline: { from: palette.want, to: palette.must },
-  };
-}
-
-/** Per-page poster pieces: gradient headline letters and the stage-colour rule that replaces the header hairline. */
-export function buildPosterPage(
-  art: LockscreenPosterArt,
-  day: string,
-  pageStageMarks: string[],
-  sideU: number,
-  ruleY: number,
-): LockscreenPosterPage {
-  const inner = 100 - 2 * sideU;
-  const marks = pageStageMarks.length ? pageStageMarks : [art.headline.from];
-  const width = inner / marks.length;
-  return {
-    dayColors: gradientColors(day, art.headline.from, art.headline.to),
-    rule: marks.map((color, i) => ({ color, x: sideU + i * width, y: ruleY, width, height: RULE_H })),
+    color: clockCloth(hue),
+    path: clothPath({
+      x: px(14.7),
+      y: px(-1.6),
+      pole: px(6.5),
+      foot: px(theme === 'dark' ? topU : topU + 4.7),
+      drop: px(15.5),
+      w: px(103),
+      t: px(topU - 28.7),
+      a: px(7),
+    }),
   };
 }

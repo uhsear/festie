@@ -4,6 +4,7 @@ import { EDC_SETS, EDC_STAGES } from './lockscreen.fixture';
 import { LOCKSCREEN_ZONES, POSTER_TOP_U, type LockscreenGridPage, type LockscreenInput, type LockscreenListPage } from './lockscreen';
 import { artistDisplayName, formatTimeCompact } from './format';
 import { posterBand } from './festivalTint';
+import { PRIORITY_SYMBOLS } from '../constants/config';
 import { POSTER } from '../tokens/poster';
 import {
   balancedRanges,
@@ -578,6 +579,15 @@ describe('from now', () => {
 });
 
 describe('grid legibility', () => {
+  it('the legend uses the pick marks of the app, after the square of a picked block', () => {
+    const { legend } = grid(build({ mode: 'full', picks: {} }));
+    expect(legend).toEqual([
+      { mark: 'square', word: 'pick' },
+      { mark: PRIORITY_SYMBOLS.must.icon, word: 'must' },
+      { mark: PRIORITY_SYMBOLS['want-to-see'].icon, word: 'want' },
+      { mark: PRIORITY_SYMBOLS.maybe.icon, word: 'maybe' },
+    ]);
+  });
   it('grid labels stay at 2.8u and names at the 0.8u shrink floor; the legend sits between the corner buttons; unpicked names are text2', () => {
     for (const onePage of [false, true]) {
       const m = build({ mode: 'full', picks: pick(friday, 6), onePage });
@@ -710,11 +720,10 @@ describe('full-day grid on every EDC day', () => {
       for (const b of blocksOf(m)) if (b.note !== null && b.height >= 1.4) expect(b.artistSizeU * 1.12 + 1.2).toBeLessThanOrEqual(b.height + 1e-6);
     });
   });
-  it('the poster starts at the top with no clock gap and no beam art', () => {
+  it('the poster starts at the top with no clock gap and no flag', () => {
     const m = build({ mode: 'full', picks: {}, canvas: 'poster', style: 'poster', clock: 'widgets' });
     expect(m.contentTopU).toBe(POSTER_TOP_U);
     expect(m.poster).toBeNull();
-    expect(m.pages[0]!.poster).toBeUndefined();
     expect(build({ mode: 'full', picks: {}, style: 'poster' }).poster).not.toBeNull();
   });
   it('a past-midnight set sits below the 24:00 line', () => {

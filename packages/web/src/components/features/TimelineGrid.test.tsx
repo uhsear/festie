@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createRef } from 'react';
 import { render, fireEvent } from '@testing-library/react';
 import type { FestivalSet, Stage } from '@festie/shared/types';
-import TimelineGrid, { axisTickUnderNowPill } from './TimelineGrid';
+import TimelineGrid, { axisTickUnderNowPill, resetGridEntrance } from './TimelineGrid';
 
 const stage = (id: string, name: string) => ({ id, name }) as Stage;
 const stages = [stage('s1', 'Main'), stage('s2', 'Forest'), stage('s3', 'Bass')];
@@ -130,5 +130,62 @@ describe('TimelineGrid', () => {
     expect(segments[0]!.closest('[data-set-id]')!.getAttribute('data-set-id')).toBe('gamma');
     // One row (36px) below gamma's top, less the 1px the block sits below its row.
     expect(segments[0]!.style.top).toBe('35px');
+  });
+});
+
+describe('TimelineGrid entrance', () => {
+  const dayTwo = [set('delta', 's1', '10:00', '11:00')];
+  const grid = (selectedDay: number, timedSets: FestivalSet[]) => (
+    <TimelineGrid
+      visibleStages={stages}
+      timedSets={timedSets}
+      timeBounds={{ minMin: 600, maxMin: 840, totalSlots: 16 }}
+      selectedDay={selectedDay}
+      rowHeight={36}
+      vpW={390}
+      nowIndicator={null}
+      clashMarks={new Map()}
+      canPick={false}
+      currentFestival={null}
+      gridRef={createRef<HTMLDivElement>()}
+      getMyPick={() => null}
+      crewBySet={new Map()}
+      getStageColor={() => '#ff3366'}
+      onSetClick={vi.fn()}
+      onSavePick={vi.fn()}
+    />
+  );
+  const tile = (c: HTMLElement, id: string) => c.querySelector<HTMLElement>(`[data-set-id="${id}"]`)!;
+  const motion = /timeline-set-enter|day-enter/;
+
+  it('staggers in once, moves tiles from the side of a new day, and stays still for a filter or a return', () => {
+    resetGridEntrance();
+    const { container, rerender, unmount } = render(grid(0, sets));
+    expect(tile(container, 'alpha').className).toContain('timeline-set-enter');
+    // A filter takes a tile away and brings it back: no second entrance.
+    rerender(grid(0, sets.slice(1)));
+    rerender(grid(0, sets));
+    expect(tile(container, 'alpha').className).not.toMatch(motion);
+    expect(tile(container, 'beta').className).toContain('timeline-set-enter');
+    rerender(grid(1, dayTwo));
+    expect(tile(container, 'delta')).toHaveClass('day-enter-next');
+    rerender(grid(0, sets));
+    expect(tile(container, 'alpha')).toHaveClass('day-enter-prev');
+    unmount();
+    const back = render(grid(0, sets));
+    expect(tile(back.container, 'alpha').className).not.toMatch(motion);
+  });
+
+  it('shifts a last-column tile no further than its margin on a later day, so the scroller gains no width', () => {
+    resetGridEntrance();
+    const threeColumns = [set('epsilon', 's1', '10:00', '11:00'), set('zeta', 's3', '10:00', '11:00')];
+    const { container, rerender } = render(grid(0, sets));
+    const shift = (id: string) => tile(container, id).style.getPropertyValue('--day-shift');
+    rerender(grid(1, threeColumns));
+    expect(shift('zeta')).toBe('2px');
+    expect(shift('epsilon')).toBe('');
+    // Towards the start nothing can overflow, so an earlier day keeps the full move.
+    rerender(grid(0, [set('eta', 's3', '10:00', '11:00')]));
+    expect(shift('eta')).toBe('');
   });
 });

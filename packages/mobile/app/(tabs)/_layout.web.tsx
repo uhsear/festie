@@ -1,10 +1,11 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { APP_SECTION_ICON } from '@festie/shared/brand';
 import { spacing } from '@festie/shared/tokens';
 import { APP_SECTIONS, type AppSectionKey } from '@festie/shared/utils';
 import { useAuthStore } from '@festie/shared/stores';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
+import FestieIcon from '../../components/FestieIcon';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { typeStyle, useTokens } from '../../hooks/useTokens';
 
@@ -14,12 +15,12 @@ import { typeStyle, useTokens } from '../../hooks/useTokens';
  * <Tabs>. Festie's shipped web app is the separate @festie/web SPA; this exists
  * purely to keep the mobile web bundle building.
  */
-const TAB_ROUTES: Record<AppSectionKey, { name: string; icon: keyof typeof Ionicons.glyphMap }> = {
-  lineup: { name: 'index', icon: 'calendar-outline' },
-  myPlan: { name: 'picks', icon: 'star-outline' },
-  crew: { name: 'crew', icon: 'people-outline' },
-  map: { name: 'map', icon: 'map-outline' },
-  more: { name: 'account', icon: 'person-outline' },
+const TAB_ROUTES: Record<AppSectionKey, string> = {
+  lineup: 'index',
+  myPlan: 'picks',
+  crew: 'crew',
+  map: 'map',
+  more: 'account',
 };
 
 export default function TabLayoutWeb() {
@@ -46,19 +47,18 @@ export default function TabLayoutWeb() {
         tabBarLabelStyle: typeStyle('caption', 600),
       }}
     >
-      {APP_SECTIONS.map(({ key, label }) => {
-        const { name, icon } = TAB_ROUTES[key];
-        return (
-          <Tabs.Screen
-            key={key}
-            name={name}
-            options={{
-              title: key === 'more' && !user ? GUEST_PROMPT_COPY.signIn : label,
-              tabBarIcon: ({ color, size }) => <Ionicons name={icon} size={size} color={color as string} />,
-            }}
-          />
-        );
-      })}
+      {APP_SECTIONS.map(({ key, label }) => (
+        <Tabs.Screen
+          key={key}
+          name={TAB_ROUTES[key]}
+          options={{
+            title: key === 'more' && !user ? GUEST_PROMPT_COPY.signIn : label,
+            tabBarIcon: ({ color, size, focused }) => (
+              <FestieIcon name={APP_SECTION_ICON[key]} size={size} color={color} solid={focused} />
+            ),
+          }}
+        />
+      ))}
     </Tabs>
   );
 }

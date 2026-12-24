@@ -1,3 +1,5 @@
+import type { FestieIconName } from '../brand/icons';
+import type { PrioritySymbolKey } from '../constants/config';
 import type { CrewOverlap, FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 
 /**
@@ -13,7 +15,7 @@ export type LockscreenTier = 'XL' | 'L' | 'M' | 'S';
 /** Where the lock-screen clock ends: 'big' is the tall iOS clock, 'widgets' a big clock plus a widget row. */
 export type LockscreenClock = 'normal' | 'big' | 'widgets';
 export type LockscreenCanvas = 'lockscreen' | 'poster';
-/** 'poster' adds stage-colour beams, a panel behind the schedule and a gradient headline; layout and safe zones are the same. */
+/** 'poster' (named Flag in both apps) flies the festival's flag behind the clock; layout and safe zones are the same. */
 export type LockscreenStyle = 'standard' | 'poster';
 
 interface LockscreenPreset {
@@ -63,7 +65,7 @@ export interface LockscreenInput {
   timeZone?: string;
   /** Grid modes: default true; false splits long days. */
   onePage?: boolean;
-  /** 'poster' drops the clock gap and the beam art: same phone size, the grid starts at POSTER_TOP_U. Default 'lockscreen'. */
+  /** 'poster' drops the clock gap and the flag: same phone size, the grid starts at POSTER_TOP_U. Default 'lockscreen'. */
   canvas?: LockscreenCanvas;
   savedAt: Date;
 }
@@ -85,8 +87,8 @@ interface LockscreenBackground {
   color: string;
   /** Light theme: white sheet from `topU` down; the area above stays `color`. */
   sheet: { color: string; topU: number; radiusU: number } | null;
-  /** The one festival-hue band across the top edge, `heightU` tall, on both themes. */
-  band: { color: string; heightU: number };
+  /** The festival-hue band across the top edge, `heightU` tall, on both themes. Null under the flag, which has the hue. */
+  band: { color: string; heightU: number } | null;
 }
 
 export interface LockscreenHeader {
@@ -229,6 +231,12 @@ export interface LockscreenGridBlock {
   carryLabel: string | null;
 }
 
+/** One legend entry: a pick mark, or the small square of a picked block, and its word. */
+export interface LockscreenLegendItem {
+  mark: PrioritySymbolKey | 'square';
+  word: string;
+}
+
 export interface LockscreenGridPage {
   kind: 'grid';
   columns: LockscreenGridColumn[];
@@ -242,7 +250,7 @@ export interface LockscreenGridPage {
   gridY: number;
   hours: { label: string; y: number; dashed: boolean }[];
   blocks: LockscreenGridBlock[];
-  legend: string;
+  legend: LockscreenLegendItem[];
   /**
    * Names that did not fit their block, listed in place of the legend from `legendY`. Each note is wrapped
    * into `lines` (one row of `noteRowU` each) inside its own `x`, `y`, `width` box, in one or two columns.
@@ -259,26 +267,10 @@ export interface LockscreenGridPage {
   labelSizeU: number;
 }
 
-interface LockscreenRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** Poster style art. Beams sit above the content band; the panel is the content band. */
+/** Flag of the poster style: one path in image pixels. */
 export interface LockscreenPosterArt {
-  beams: Array<LockscreenRect & { color: string }>;
-  panel: LockscreenRect & { radiusU: number; fill: string; border: string };
-  /** Headline gradient end colours. */
-  headline: { from: string; to: string };
-}
-
-export interface LockscreenPosterPage {
-  /** One colour per character of header.day. */
-  dayColors: string[];
-  /** Stage-colour segments under the header; replaces the hairline. */
-  rule: Array<LockscreenRect & { color: string }>;
+  color: string;
+  path: string;
 }
 
 type LockscreenPage = LockscreenListPage | LockscreenGridPage;
@@ -295,8 +287,6 @@ export interface LockscreenPageModel {
   dayIndex: number;
   /** Set ids drawn (not carry-over repeats) on this image. */
   setIds: string[];
-  /** Poster style only. */
-  poster?: LockscreenPosterPage;
 }
 
 export interface LockscreenModel {
@@ -319,6 +309,13 @@ export interface LockscreenModel {
   /** True when nothing matched the filters. */
   empty: boolean;
 }
+
+/** Pick mark sizes in u. The corner mark must stay inside the room buildBlock keeps clear of the name. */
+export const LOCKSCREEN_MARK_U = { row: 3.4, time: 2.4, corner: 2.2, legend: 2.4 } as const;
+
+/** The Festie icon of each pick mark, drawn filled. The round-joined stroke in the same colour rounds the corners. */
+export const LOCKSCREEN_MARK_ICON = { star: 'must', heart: 'want', circle: 'maybe' } as const satisfies Record<PrioritySymbolKey, FestieIconName>;
+export const LOCKSCREEN_MARK_STROKE = 1.75;
 
 export const LOCKSCREEN_PRESETS: readonly LockscreenPreset[] = [
   { id: 'iphone-16-pro-max', label: 'iPhone 16/17 Pro Max', width: 1320, height: 2868 },
