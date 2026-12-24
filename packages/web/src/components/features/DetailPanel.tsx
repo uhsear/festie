@@ -381,7 +381,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             stageColor={stageColor}
             setArtist={set.artist}
           />
-          {spotifyAttribution && <SpotifyAttribution href={spotifyAttribution.href} />}
+          {spotifyAttribution && <SpotifyAttribution pill href={spotifyAttribution.href} />}
           {/* The action for this moment comes first, then any clash on a pick. */}
           <div data-testid="set-actions" className="mt-3 mb-[var(--space-4)] flex flex-col gap-[var(--space-4)] empty:hidden">
             {/* Only for something of the user's own that is locked; otherwise the Ended chip says enough. */}

@@ -5,6 +5,8 @@ interface Props {
   /** The artist's Spotify page. Anything that is not an http(s) link falls back to Spotify's home page. */
   href: string;
   className?: string;
+  /** Draws it as an artist link, for the sheets where it is the way to listen. Among genre filters it stays a credit. */
+  pill?: boolean;
 }
 
 // The official Spotify full logo (icon and wordmark), unmodified, from developer.spotify.com/documentation/design.
@@ -17,7 +19,7 @@ const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 225.25) / 823.46);
  * photos or genres show (Spotify Developer Policy II.4; see @festie/shared spotifyAttribution). Never sits
  * on top of artwork.
  */
-export default function SpotifyAttribution({ href, className }: Props) {
+export default function SpotifyAttribution({ href, className, pill = false }: Props) {
   return (
     <a
       href={isSafeExternalUrl(href) ? href : SPOTIFY_HOME_URL}
@@ -26,7 +28,10 @@ export default function SpotifyAttribution({ href, className }: Props) {
       data-testid="spotify-attribution"
       aria-label={SPOTIFY_LISTEN_LABEL}
       className={cn(
-        'inline-flex items-center gap-2 min-h-11 text-[length:var(--font-size-12)] font-semibold uppercase tracking-[0.04em] text-text-secondary no-underline hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+        'inline-flex items-center gap-2 min-h-11 font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+        pill
+          ? 'rounded-full border border-border px-3 text-[length:var(--font-size-14)] text-text-primary'
+          : 'text-[length:var(--font-size-12)] uppercase tracking-[0.04em] text-text-secondary hover:text-text-primary',
         className,
       )}
     >

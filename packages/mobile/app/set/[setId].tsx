@@ -816,7 +816,7 @@ export default function SetDetailScreen() {
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>
           </View>
-          {spotifyAttribution ? <SpotifyAttribution href={spotifyAttribution.href} /> : null}
+          {spotifyAttribution ? <SpotifyAttribution pill href={spotifyAttribution.href} /> : null}
           {/* Only for something of the user's own that is locked; otherwise the Ended badge says enough. */}
           {readOnly && ((canPick && myPick) || personal.value) ? (
             <Text style={styles.statusText} accessibilityLiveRegion="polite">
