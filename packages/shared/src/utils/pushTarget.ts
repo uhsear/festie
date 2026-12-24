@@ -1,27 +1,4 @@
-type PushScreen =
-  | 'picks'
-  | 'compare'
-  | 'wrap'
-  | 'crew-plan'
-  | 'festival-mode'
-  | 'find'
-  | 'grid'
-  | 'map'
-  | 'plan-share'
-  | 'privacy'
-  | 'rate'
-  | 'timeline';
-
-export type PushTarget =
-  | { kind: 'set'; setId: string }
-  | { kind: 'festival'; festivalId: string }
-  | { kind: 'crew'; sosUserId?: string }
-  | { kind: 'join'; code: string }
-  | { kind: 'screen'; screen: PushScreen; festivalId?: string };
-
-const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
-const PREFIXES = ['festie://', 'rave://', 'https://festie.us'];
-const SCREENS: readonly string[] = [
+const SCREENS = [
   'picks',
   'compare',
   'wrap',
@@ -34,7 +11,18 @@ const SCREENS: readonly string[] = [
   'privacy',
   'rate',
   'timeline',
-];
+] as const;
+type PushScreen = (typeof SCREENS)[number];
+
+export type PushTarget =
+  | { kind: 'set'; setId: string }
+  | { kind: 'festival'; festivalId: string }
+  | { kind: 'crew'; sosUserId?: string }
+  | { kind: 'join'; code: string }
+  | { kind: 'screen'; screen: PushScreen; festivalId?: string };
+
+const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const PREFIXES = ['festie://', 'rave://', 'https://festie.us'];
 
 function validId(v: string | null | undefined): string | null {
   return v && ID_RE.test(v) ? v : null;
@@ -76,8 +64,8 @@ function fromLink(link: string): PushTarget | null {
     const festivalId = validId(query.get('festival'));
     return festivalId ? { kind: 'screen', screen: head, festivalId } : { kind: 'screen', screen: head };
   }
-  if (SCREENS.includes(head)) return { kind: 'screen', screen: head as PushScreen };
-  return null;
+  const screen = SCREENS.find((s) => s === head);
+  return screen ? { kind: 'screen', screen } : null;
 }
 
 /** Turn a push `data` payload into the screen it should open. */
@@ -104,4 +92,13 @@ export function pushTargetFestivalId(target: PushTarget, data: Record<string, un
   if (target.kind === 'festival') return target.festivalId;
   if (target.kind !== 'screen' || OWN_FESTIVAL_SCREENS.includes(target.screen)) return null;
   return typeof data?.festivalId === 'string' ? validId(data.festivalId) : null;
+}
+
+/**
+ * pushTargetFestivalId for a path on our own site, such as /map?x=1. The caller has checked the origin, so this
+ * also works on staging and localhost, whose links resolvePushTarget does not accept.
+ */
+export function pathFestivalId(path: string, festivalId: unknown): string | null {
+  const target = resolvePushTarget({ deepLink: `festie:/${path}` });
+  return target && pushTargetFestivalId(target, { festivalId });
 }

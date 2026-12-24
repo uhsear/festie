@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pushTargetFestivalId, resolvePushTarget } from './pushTarget';
+import { pathFestivalId, pushTargetFestivalId, resolvePushTarget } from './pushTarget';
 
 const link = (deepLink: string, extra: Record<string, unknown> = {}) => resolvePushTarget({ deepLink, ...extra });
 
@@ -28,6 +28,22 @@ describe('pushTargetFestivalId', () => {
     expect(festivalFor('/map')).toBeNull();
     expect(festivalFor('/map', '../x')).toBeNull();
     expect(festivalFor('/map', 7)).toBeNull();
+  });
+});
+
+describe('pathFestivalId', () => {
+  it.each([
+    ['/map', 'f2', 'f2'],
+    ['/map?x=1', 'f2', 'f2'],
+    ['/?festival=f1', 'f2', 'f1'],
+    ['/wrap?festival=f1', 'f2', null],
+    ['/set/s1', 'f2', null],
+    ['/', 'f2', null],
+    ['/manage?festival=f1', 'f1', null],
+    ['/map', '../x', null],
+    ['/map', undefined, null],
+  ])('%s with festival %s is %s', (path, festivalId, expected) => {
+    expect(pathFestivalId(path, festivalId)).toBe(expected);
   });
 });
 

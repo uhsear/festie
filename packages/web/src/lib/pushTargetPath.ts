@@ -52,6 +52,17 @@ export function inboxItemHasTarget(item: InboxItem): boolean {
   return resolvePushTarget(item.data) !== null || (item.type === 'crew_sos' && !!item.data.crewId);
 }
 
+/** Selects the festival a push is about, unless it is already open. The server decides who may load it. */
+export function openPushFestival(festivalId: string): void {
+  const store = useFestivalStore.getState();
+  // The id moves before the data loads, so the festival is open only when both match.
+  if (store.currentFestivalId === festivalId && store.currentFestival?.id === festivalId) return;
+  (async () => {
+    if (!store.festivals?.length) await store.loadFestivals();
+    await useFestivalStore.getState().selectFestival(festivalId);
+  })().catch((e: unknown) => console.warn('Could not open the festival from the notification', e));
+}
+
 /** Opens the place the push for this inbox row would open. */
 export function openInboxItem(item: InboxItem, navigate: Navigate): void {
   const { crewId } = item.data;
@@ -66,15 +77,7 @@ export function openInboxItem(item: InboxItem, navigate: Navigate): void {
   if (!target) return;
 
   const festivalId = pushTargetFestivalId(target, item.data);
-  const store = useFestivalStore.getState();
-  // The id moves before the data loads, so the festival is open only when both match.
-  const alreadyOpen = store.currentFestivalId === festivalId && store.currentFestival?.id === festivalId;
-  if (festivalId && !alreadyOpen) {
-    (async () => {
-      if (!store.festivals?.length) await store.loadFestivals();
-      await useFestivalStore.getState().selectFestival(festivalId);
-    })().catch((e: unknown) => console.warn('Could not open the festival from the inbox', e));
-  }
+  if (festivalId) openPushFestival(festivalId);
 
   const { to, search, external } = pushTargetPath(target);
   if (external) {
