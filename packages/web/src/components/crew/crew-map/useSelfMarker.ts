@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useRef } from 'react';
-import { metersPerPixel, type Coord } from '@festie/shared/utils';
+import { formatDistance, metersPerPixel, type Coord } from '@festie/shared/utils';
 import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
 
 const MAX_RING_PX = 400;
@@ -14,8 +14,13 @@ function ringDiameterPx(accuracyM: number | null, latitude: number, zoom: number
   return Math.min(MAX_RING_PX, (2 * accuracyM) / mpp);
 }
 
+/** An error radius in the units of every other distance on the map. At least 5 m, so rounding never claims "0 m". */
+export function accuracyDistance(accuracyM: number): string {
+  return formatDistance(Math.max(accuracyM, 5));
+}
+
 function selfLabel(accuracyM: number | null): string {
-  return accuracyM == null ? 'You are here' : `You are here, accurate to about ${Math.round(accuracyM)} m`;
+  return accuracyM == null ? 'You are here' : `You are here, accurate to about ${accuracyDistance(accuracyM)}`;
 }
 
 /**

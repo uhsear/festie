@@ -582,6 +582,10 @@ export default function CrewMap({
     setNearestNotice(null);
     setFarNoticeM(null);
   }, [interactive]);
+  // A card or the way bar takes the far notice's place, so closing it must not bring the notice back.
+  useEffect(() => {
+    if (place || pursue) setFarNoticeM(null);
+  }, [place, pursue]);
   const festivalId = festival?.id;
   useEffect(() => {
     setPlace(null);
@@ -724,6 +728,11 @@ export default function CrewMap({
           // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
           map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
           setStatus('ready');
+        });
+        // The far notice says the map stays at the festival, so it ends when the user moves the map. Only a
+        // user's move carries the event that caused it.
+        map.on('movestart', (e) => {
+          if (e.originalEvent) setFarNoticeM(null);
         });
         // Authoring: report each map click's coord to the current handler (if
         // any). Wired once; the ref keeps it pointing at the latest callback.

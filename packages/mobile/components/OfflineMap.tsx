@@ -1597,6 +1597,17 @@ export default function OfflineMap({
     );
   }, [phase, docGen, rawSelfCoord]);
 
+  // The far notice says the map stays at the festival. It ends when the map leaves the festival or another card
+  // takes its slot, so that closing the card does not bring it back.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the notice is no longer true or no longer shown
+    if (place || pursue || !interactive || cameraAway) setFarNoticeM(null);
+  }, [place, pursue, interactive, cameraAway]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the distance is to the festival the user left
+    setFarNoticeM(null);
+  }, [festivalId]);
+
   const loadFailed = canRenderMap && phase === 'fallback' && hasAnythingToPlot;
 
   // Offline list order: nearest first once a fix exists, else as authored. Null while the map shows, so a GPS
@@ -2341,7 +2352,6 @@ export default function OfflineMap({
             ) : null}
             {onMapPress && authoringMode === 'off' && placing ? (
               <View style={styles.mapHint} pointerEvents="none">
-                <Ionicons name="locate-outline" size={iconSize.compact} color={t.colors.text.onAccent} />
                 <Text style={styles.mapHintText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {PLACEMENT_HINT}
                 </Text>
@@ -2530,7 +2540,7 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 0,
     flexShrink: 0,
   },
-  // Five chips must fit a 430 pt screen, so the gap and the end padding are tight.
+  // Five chips must fit a 430 pt screen, so the gap, the end padding and the chips' own padding are tight.
   chipRowContent: {
     gap: t.spacing[1],
     paddingLeft: t.spacing[4],
@@ -2542,7 +2552,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
-    paddingHorizontal: 6,
+    paddingHorizontal: t.spacing[1],
     borderRadius: t.radii.pill,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -2562,9 +2572,6 @@ const useStyles = makeStyles((t) => ({
   // Tap-to-create hint, centred in the top slot, non-interactive.
   mapHint: {
     alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.pill,

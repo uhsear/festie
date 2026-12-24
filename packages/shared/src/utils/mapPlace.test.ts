@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   amenitiesToDraw,
   amenityChipTypes,
@@ -9,6 +9,7 @@ import {
   locationPromptCopy,
   nearestMissingCopy,
   placeFromPin,
+  placeKindLine,
   placeShareText,
   placeTargetId,
   stageCoord,
@@ -35,6 +36,18 @@ import { parseMeetingPointFocusId, parseMeetingPointPrefillSearch } from './meet
 import { buildPursuit } from './geo';
 import type { MapPin } from './mapPins';
 import type { PeerLocation, SosEntry } from '../types/domain';
+
+const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+/** Makes the device locale `locale` until the mocks are restored. */
+function deviceLocale(locale: string) {
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+    return { ...real.call(this), locale };
+  });
+}
+
+// Metric unless a test says otherwise, whatever machine runs this.
+beforeEach(() => deviceLocale('en-GB'));
+afterEach(() => vi.restoreAllMocks());
 
 describe('geoStateFromErrorCode', () => {
   it('maps 1 to denied and everything else to unavailable', () => {
@@ -84,7 +97,7 @@ describe('placeFromPin', () => {
     const group: MapPin = {
       id: 'stages:a', kind: 'stage', label: '2 stages, locations TBA', memberIds: ['a', 'b'], memberNames: ['Basscon', 'Mutate'], ...at,
     };
-    expect(placeFromPin(group)).toMatchObject({ name: 'Basscon, Mutate', kindLabel: 'Exact locations not announced yet', isGroup: true });
+    expect(placeFromPin(group)).toMatchObject({ name: 'Basscon, Mutate', kindLabel: 'Exact locations not announced yet', isGroup: true, memberIds: ['a', 'b'] });
     expect(placeFromPin({ id: 's', kind: 'stage', label: 'Main', ...at })).not.toHaveProperty('isGroup');
   });
 });
@@ -100,6 +113,17 @@ describe('placeShareText', () => {
         coord: { latitude: 28.5383355, longitude: -81.3792365 },
       }),
     ).toBe('Mainstage (Stage): https://maps.google.com/?q=28.538336,-81.379237');
+  });
+
+  it('leaves out the kind when the name says it in whole words', () => {
+    const line = (name: string, kindLabel: string) => placeKindLine({ name, kindLabel });
+    expect(line('Water station (40 taps)', 'Water')).toBeNull();
+    expect(line('North meeting-point', 'Meeting point')).toBeNull();
+    expect(line('Main Stage', 'Stage')).toBeNull();
+    expect(line('Mainstage', 'Stage')).toBe('Stage');
+    expect(line('First aid', 'Medical')).toBe('Medical');
+    const water: MapPin = { id: 'w', kind: 'amenity', label: 'Water station (40 taps)', amenityType: 'water', latitude: 1, longitude: 2 };
+    expect(placeShareText(placeFromPin(water))).toMatch(/^Water station \(40 taps\): https/);
   });
 
   it('leaves out the bracket when the kind repeats the name', () => {
@@ -127,6 +151,13 @@ describe('stageLineupDay', () => {
     expect(stageLineupDay('empty', 2, sets, 0)).toBeNull();
     expect(stageLineupDay('tba', 2, sets, 0)).toBeNull();
     expect(stageLineupDay('main', 1, sets, 2)).toBeNull();
+  });
+
+  it('takes the first day of any stage in a group, and is null when the group is every stage', () => {
+    expect(stageLineupDay(['main', 'side'], 3, sets, 2)).toBe(2);
+    expect(stageLineupDay(['main', 'side'], 3, sets, 3)).toBe(0);
+    expect(stageLineupDay(['empty', 'tba'], 3, sets, 0)).toBeNull();
+    expect(stageLineupDay(['main', 'side'], 2, sets, 2)).toBeNull();
   });
 });
 
@@ -485,9 +516,14 @@ describe('farNoticeDistanceM', () => {
 describe('farFromFestivalCopy', () => {
   it('names the festival and the distance', () => {
     expect(farFromFestivalCopy(120_400, 'EDC Orlando')).toBe(
-      "You're 120.4 km from EDC Orlando. The map shows the festival grounds only.",
+      "You're 120.4 km from EDC Orlando, so the map stays there.",
     );
-    expect(farFromFestivalCopy(5000)).toContain('from the festival.');
+    expect(farFromFestivalCopy(5000)).toBe("You're 5.0 km from the festival, so the map stays there.");
+  });
+
+  it('gives a US device miles', () => {
+    deviceLocale('en-US');
+    expect(farFromFestivalCopy(96_100, 'EDC Orlando')).toBe("You're 59.7 mi from EDC Orlando, so the map stays there.");
   });
 });
 

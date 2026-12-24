@@ -18,7 +18,7 @@ import {
 import { buildMapHtml } from '../lib/mapDocument';
 import { read } from './read-source';
 
-const h = vi.hoisted(() => ({ readOnly: false }));
+const h = vi.hoisted(() => ({ readOnly: false, sets: [] as { stageId: string; dayIndex: number }[] }));
 vi.mock('react', async (original) => ({ ...(await original<object>()), useEffect: () => {} }));
 vi.mock('react-native', () => ({
   View: 'View', Text: 'Text', ScrollView: 'ScrollView', Share: {}, AccessibilityInfo: {},
@@ -28,7 +28,7 @@ vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('expo-router', () => ({ useRouter: () => ({}) }));
 vi.mock('@festie/shared/hooks', () => ({ useFestivalReadOnly: () => h.readOnly }));
 vi.mock('@festie/shared/stores', () => ({
-  useFestivalDataStore: (sel: (s: unknown) => unknown) => sel({ sets: [], stages: [{}, {}, {}], days: [], currentFestival: null }),
+  useFestivalDataStore: (sel: (s: unknown) => unknown) => sel({ sets: h.sets, stages: [{}, {}, {}, {}], days: [], currentFestival: null }),
   useFestivalUIStore: (sel: (s: unknown) => unknown) => sel({ selectedDay: 0 }),
 }));
 vi.mock('../hooks/useTokens', () => ({
@@ -167,13 +167,20 @@ function card(place: MapPlace, titleLines: unknown[] = []): string[] {
 }
 
 describe('the card of stages with no spot', () => {
-  beforeEach(() => { h.readOnly = false; });
+  beforeEach(() => { h.readOnly = false; h.sets = []; });
 
   it('has the names, that the locations are not out, and Close, on a live and on an ended festival', () => {
     const expected = ['Basscon, Mutate, Unreal', 'Exact locations not announced yet', '[Close]'];
     expect(card(placeFromPin(group()))).toEqual(expected);
     h.readOnly = true;
     expect(card(placeFromPin(group()))).toEqual(expected);
+  });
+
+  it('leads to the sets of its stages once one has a set', () => {
+    h.sets = [{ stageId: 'u', dayIndex: 1 }];
+    expect(card(placeFromPin(group()))).toEqual([
+      'Basscon, Mutate, Unreal', 'Exact locations not announced yet', "[See these stages' sets]", "See these stages' sets", '[Close]',
+    ]);
   });
 
   it('never cuts the names of a group, and keeps the limit on one long name', () => {

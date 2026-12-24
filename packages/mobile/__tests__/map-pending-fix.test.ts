@@ -18,7 +18,8 @@ function between(from: string, to: string): string {
 
 const blocks = ts.transpileModule(
   between('const runNearest = useCallback(', 'const allPins = useMemo') +
-    between('const showFestival = useCallback(', "// Show the user's own position in the document"),
+    between('const showFestival = useCallback(', "// Show the user's own position in the document") +
+    between('// The far notice says the map stays at the festival', 'const loadFailed ='),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 
@@ -32,6 +33,8 @@ interface View {
   runNearest: (type: string) => void;
   farNoticeM: number | null;
   pursue: { id: string } | null;
+  setPlace: (place: object | null) => void;
+  setPursue: (target: object | null) => void;
 }
 
 const VENUE = { latitude: 28.5, longitude: -81.4 };
@@ -42,19 +45,21 @@ function mountMap() {
   const effects: unknown[][] = [];
   const flights: [number, number][] = [];
   let selfCoord: Fix | null = null;
+  const props = { interactive: true, cameraAway: false, festivalId: 'f1' };
   let dirty = false;
 
   const run = new Function(
     'useState', 'useEffect', 'useCallback', 'selfCoord', 'camera', 'amenityPins', 'flyTo', 'locate',
     'nearestStep', 'nearestTarget', 'farNoticeDistanceM', 'webRef',
+    'interactive', 'cameraAway', 'festivalId',
     `const [pendingRecenter, setPendingRecenter] = useState(false);
      const [farNoticeM, setFarNoticeM] = useState(null);
      const [pursue, setPursue] = useState(null);
-     const [, setPlace] = useState(null);
+     const [place, setPlace] = useState(null);
      const [pendingNearest, setPendingNearest] = useState(null);
      const [, setNearestNotice] = useState(null);
      ${blocks}
-     return { recenterToMe, runNearest, farNoticeM, pursue };`,
+     return { recenterToMe, runNearest, farNoticeM, pursue, setPlace, setPursue };`,
   );
 
   const render = (): View => {
@@ -90,6 +95,9 @@ function mountMap() {
         nearestTarget,
         farNoticeDistanceM,
         { current: null },
+        props.interactive,
+        props.cameraAway,
+        props.festivalId,
       ) as View;
       for (const fn of due) fn();
     } while (dirty);
@@ -104,6 +112,10 @@ function mountMap() {
     },
     deliverFix: (fix: Fix) => {
       selfCoord = fix;
+      return render();
+    },
+    setProps: (next: Partial<typeof props>) => {
+      Object.assign(props, next);
       return render();
     },
   };
@@ -158,6 +170,36 @@ describe('far-from-festival notice', () => {
     map.act((v) => v.recenterToMe());
     map.deliverFix(away(20));
     expect(map.deliverFix(away(6000)).farNoticeM).toBeNull();
+  });
+
+  const farAway = () => {
+    const map = mountMap();
+    map.act((v) => v.recenterToMe());
+    expect(map.deliverFix(away(20)).farNoticeM).not.toBeNull();
+    return map;
+  };
+
+  it.each(['setPlace', 'setPursue'] as const)('does not come back when what %s opened closes', (open) => {
+    const map = farAway();
+    map.act((v) => v[open]({ id: 'x' }));
+    expect(map.act((v) => v[open](null)).farNoticeM).toBeNull();
+  });
+
+  it('does not come back when placement ends', () => {
+    const map = farAway();
+    map.setProps({ interactive: false });
+    expect(map.setProps({ interactive: true }).farNoticeM).toBeNull();
+  });
+
+  it('ends when the map leaves the festival, and a new tap there shows it again', () => {
+    const map = farAway();
+    expect(map.setProps({ cameraAway: true }).farNoticeM).toBeNull();
+    expect(map.act((v) => v.recenterToMe()).farNoticeM).not.toBeNull();
+    expect(map.setProps({ cameraAway: false }).farNoticeM).not.toBeNull();
+  });
+
+  it('ends with the festival it was about', () => {
+    expect(farAway().setProps({ festivalId: 'f2' }).farNoticeM).toBeNull();
   });
 
   it('stores the accuracy with the coordinate from both the seed and the watch', () => {

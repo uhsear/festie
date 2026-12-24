@@ -45,9 +45,17 @@ function renderCard(over: Partial<React.ComponentProps<typeof PlaceCard>> = {}) 
 }
 
 beforeEach(() => {
+  // A metric device, whatever machine runs this.
+  const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+    return { ...real.call(this), locale: 'en-GB' };
+  });
   Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('PlaceCard on an ended festival', () => {
   beforeEach(() => {
@@ -79,6 +87,21 @@ describe('PlaceCard on an ended festival', () => {
     });
   });
 
+  it('leads a group of stages with no spot to the sets of all of them, and still says why it has no way', () => {
+    useFestivalDataStore.setState({
+      currentFestival: { id: 'f1' } as never,
+      stages: [{ id: 's1' }, { id: 's2' }, { id: 's3' }] as never,
+    });
+    renderCard({
+      place: { ...stage, id: 'stages:s2', name: 'Basscon, Mutate', kindLabel: 'Exact locations not announced yet', isGroup: true, memberIds: ['s2', 's1'] },
+    });
+    expect(screen.getByText('Exact locations not announced yet')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: "See these stages' sets" });
+    expect(link).toHaveFocus();
+    fireEvent.click(link);
+    expect(useFestivalUIStore.getState()).toMatchObject({ selectedDay: 1, activeStages: ['s2', 's1'], onlyMine: false });
+  });
+
   it('is a name and a type for a place with no sets, and focuses Close', () => {
     renderCard({ place: { ...stage, id: 'aid', kind: 'amenity', name: 'First aid', kindLabel: 'Medical' } });
     expect(screen.getByText('Medical')).toBeInTheDocument();
@@ -94,6 +117,11 @@ describe('PlaceCard', () => {
     expect(screen.getByText('Stage')).toBeInTheDocument();
     expect(screen.getByText(/min walk · \d+ m/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show the way' })).toHaveFocus();
+  });
+
+  it('leaves out a type the name already says', () => {
+    renderCard({ place: { ...stage, kind: 'amenity', name: 'Water station (40 taps)', kindLabel: 'Water' } });
+    expect(screen.queryByText('Water')).toBeNull();
   });
 
   it('gives stages with no spot yet their names and Close only', () => {
