@@ -18,12 +18,22 @@ const festivalState = {
 
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: unknown) => unknown) => sel(festivalState),
+}));
+// The store the real useCrewPickAdd reads.
+vi.mock('@festie/shared/stores/festivalStore', () => ({
+  useFestivalStore: {
+    getState: () => ({
+      ...festivalState,
+      savePick: (r: { festivalId: string; setId: string; priority: string }) => savePick(r.festivalId, r.setId, r.priority),
+      removePick,
+    }),
+  },
   selectMyPicks: (s: typeof festivalState) => s.currentProfile.picks,
 }));
-vi.mock('@festie/shared/hooks', () => ({
-  usePicks: () => ({ savePick, removePick }),
+vi.mock('@festie/shared/hooks', async () => ({
   useFestival: () => ({ getStageColor: () => '#fff', getStageName: () => 'Main' }),
   useCrewNudges: () => [{ set: beta, topPriority: 'want-to-see', backers: [], count: 1, breakdown: '' }],
+  ...(await vi.importActual<typeof import('@festie/shared/hooks/useCrewPickAdd')>('@festie/shared/hooks/useCrewPickAdd')),
 }));
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toastUndo, toastError }) }));
 vi.mock('./CrewOverlapAvatars', () => ({ default: () => null }));

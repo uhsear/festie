@@ -183,7 +183,9 @@ describe('crew compare design sweep round 2', () => {
     expect(src).not.toMatch(/<Text style=\{styles\.(colHeaderText|cornerText|dash)\}>/);
   });
   it('announces Add with its priority and keeps empty cells out of the swipe order', () => {
-    expect(src).toContain("Added ${artist} as ${priority ? PRIORITY_SYMBOLS[priority].label : 'a pick'}");
+    // The toast names the clash and offers Undo (crewPickAdd.test.ts); a failed add drops the focus handoff.
+    expect(src).toContain("showToast(message, { kind: 'success', onUndo })");
+    expect(src).toMatch(/void addPick\(set, priority, \{\s*onFailed: \(\) => \{\s*pendingFocus\.current = null;/);
     expect(src).toContain('Add ${artist} as ${PRIORITY_SYMBOLS[topPriority].label}');
     expect(src).toContain('accessible={spoken}');
   });

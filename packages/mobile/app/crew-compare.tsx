@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -14,10 +14,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
-import { useFestivalCrew, useCrewCompare, useFestival, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
+import { useFestivalCrew, useCrewCompare, useCrewPickAdd, useFestival, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy } from '@festie/shared/utils';
-import type { Priority } from '@festie/shared/types';
+import type { FestivalSet, Priority } from '@festie/shared/types';
 import { COPY, PRIORITY_LABEL, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
@@ -81,7 +81,6 @@ export default function CrewCompareScreen() {
   const festivals = useFestivalStore((s) => s.festivals);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
 
-  const festivalId = currentFestival?.id;
   const ready = status === 'ready';
   const readOnly = useFestivalReadOnly();
   const [sort, setSort] = useState<'time' | 'mix'>('time');
@@ -94,7 +93,6 @@ export default function CrewCompareScreen() {
   const rowHeight = wide ? Math.ceil(WIDE_ROW_H * textScale) : narrowRowHeight;
   const { cellW, visible } = fitCompareColumns(width - 2 * t.spacing[4] - rowHeaderW, minCellW, columns.length);
   const maxScrollX = (columns.length - visible) * cellW;
-  const { savePick } = usePicks();
   const { getDays, getStageColor, getStageName } = useFestival();
 
   const days = useMemo(() => getDays(), [getDays]);
@@ -128,25 +126,27 @@ export default function CrewCompareScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rows.length read at error time only
   }, [error]);
 
-  const handleAdd = useCallback(
-    (setId: string, artist: string, priority: Parameters<typeof savePick>[2], cellKey: string) => {
-      if (!festivalId) return;
-      pendingFocus.current = cellKey;
-      // The Add cell unmounts once the pick lands, so the toast is what tells the user it worked.
-      savePick(festivalId, setId, priority)
-        .then(() => {
-          haptics.success();
-          useUIStore.getState().showToast(`Added ${artist} as ${priority ? PRIORITY_SYMBOLS[priority].label : 'a pick'}.`, { kind: 'success' });
-        })
-        .catch((err) => {
-          pendingFocus.current = null;
-          useUIStore
-            .getState()
-            .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
-        });
+  const addPick = useCrewPickAdd(
+    {
+      undo: (message, onUndo) => {
+        haptics.success();
+        useUIStore.getState().showToast(message, { kind: 'success', onUndo });
+      },
+      error: (err, fallback) => {
+        haptics.warning();
+        useUIStore.getState().showToast(mapErrorToUserMessage(err, fallback), { kind: 'error' });
+      },
     },
-    [festivalId, savePick, haptics],
+    "Couldn't save your pick. Try again.",
   );
+  const handleAdd = (set: FestivalSet, priority: Priority, cellKey: string) => {
+    pendingFocus.current = cellKey;
+    void addPick(set, priority, {
+      onFailed: () => {
+        pendingFocus.current = null;
+      },
+    });
+  };
 
   // Built before the early returns so the alone state keeps a way to reach another day.
   const dayChips =
@@ -492,7 +492,7 @@ export default function CrewCompareScreen() {
                           <AppPressable
                             key={col.profileId}
                             style={[styles.cell, styles.addCell, { width: cellW, height: heights[set.id] ?? rowHeight }]}
-                            onPress={() => handleAdd(set.id, artist, topPriority, `${set.id}:${col.profileId}`)}
+                            onPress={() => handleAdd(set, topPriority, `${set.id}:${col.profileId}`)}
                             activeOpacity={0.7}
                             accessibilityRole="button"
                             accessibilityLabel={`Add ${artist} as ${PRIORITY_SYMBOLS[topPriority].label}`}

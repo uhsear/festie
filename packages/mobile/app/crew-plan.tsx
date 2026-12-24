@@ -3,11 +3,11 @@ import { View, Text, ScrollView } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
-import { useFestivalCrew, useCrewHub, useFestival, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
-import { artistDisplayName, crewPickAddedMessage, crewPickCountLabel, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, whereaboutLine } from '@festie/shared/utils';
+import { useFestivalCrew, useCrewHub, useCrewPickAdd, useFestival, useFestivalReadOnly } from '@festie/shared/hooks';
+import { artistDisplayName, crewPickCountLabel, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, whereaboutLine } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, GUEST_PROMPT_COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
-import type { FestivalSet, Priority } from '@festie/shared/types';
+import type { FestivalSet } from '@festie/shared/types';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { setReturnTo } from '../lib/returnTo';
 import { priorityIconName } from '../lib/prioritySymbol';
@@ -43,10 +43,17 @@ export default function CrewPlanScreen() {
   const user = useAuthStore((s) => s.user);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const { getStageName } = useFestival();
-  const { savePick, removePick } = usePicks();
   const haptics = useHaptics();
-  const sets = useFestivalStore((s) => s.sets);
-  const stages = useFestivalStore((s) => s.stages);
+  const addPick = useCrewPickAdd({
+    undo: (message, onUndo) => {
+      haptics.success();
+      useUIStore.getState().showToast(message, { kind: 'success', onUndo });
+    },
+    error: (err, fallback) => {
+      haptics.warning();
+      useUIStore.getState().showToast(mapErrorToUserMessage(err, fallback), { kind: 'error' });
+    },
+  });
   const days = useFestivalStore((s) => s.days);
   const nowMs = useNow();
   const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
@@ -118,35 +125,6 @@ export default function CrewPlanScreen() {
   if (!crew) return gate(<LoadingState label="Loading your crew…" />);
 
   const openSet = (set: FestivalSet) => router.push(`/set/${set.id}`);
-  const addPick = (set: FestivalSet, priority: Priority) => {
-    if (!currentFestival) return;
-    const festivalId = currentFestival.id;
-    const message = crewPickAddedMessage({
-      set,
-      priority,
-      sets: sets ?? [],
-      myPicks: hub.myPicks,
-      days: days ?? [],
-      timeZone: resolveFestivalTimeZone(currentFestival),
-      stages,
-      b2bSeparator: currentFestival.b2bSeparator,
-    });
-    const toast = useUIStore.getState().showToast;
-    haptics.success();
-    toast(message, {
-      kind: 'success',
-      onUndo: () => {
-        removePick(festivalId, set.id).catch((err) => {
-          haptics.warning();
-          toast(mapErrorToUserMessage(err, COPY.crewPickAdded.undoFailed), { kind: 'error' });
-        });
-      },
-    });
-    savePick(festivalId, set.id, priority).catch((err) => {
-      haptics.warning();
-      toast(mapErrorToUserMessage(err, COPY.crewPickAdded.failed), { kind: 'error' });
-    });
-  };
 
   // After the festival an empty card has nothing to show and nothing left to add.
   const showMeetUp = !hub.isPast || !!hub.meetingPoint;
@@ -281,7 +259,7 @@ export default function CrewPlanScreen() {
                               variant="utility"
                               size="sm"
                               accessibilityLabel={`Add ${artist} to my picks`}
-                              onPress={() => addPick(g.set, g.priority)}
+                              onPress={() => void addPick(g.set, g.priority)}
                             />
                           )}
                         </View>

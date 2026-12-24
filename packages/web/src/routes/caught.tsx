@@ -176,7 +176,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
 
   return (
     <div className={cn('max-w-[560px] mx-auto w-full py-4', multiDay && 'lg:max-w-6xl')}>
-      <h1 id="caught-heading" tabIndex={-1} className="text-lg font-bold text-text-primary outline-none">
+      <h1 id="caught-heading" tabIndex={-1} data-focus-sink className="text-lg font-bold text-text-primary">
         {CAUGHT_COPY.title}
       </h1>
       <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
@@ -213,7 +213,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
           const dayKey = String(day.dayIndex ?? 'tba');
           return (
             <section key={dayKey} className={cn('mt-5', multiDay && 'lg:mt-0')}>
-              <h2 id={`caught-day-${dayKey}`} tabIndex={-1} className="text-sm font-bold text-text-primary mb-2 outline-none">
+              <h2 id={`caught-day-${dayKey}`} tabIndex={-1} data-focus-sink className="text-sm font-bold text-text-primary mb-2">
                 {day.label}
               </h2>
               <ul className="rounded-lg border border-border bg-bg-card divide-y divide-border">

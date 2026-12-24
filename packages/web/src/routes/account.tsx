@@ -114,12 +114,12 @@ function AccountPageInner() {
   const body: Record<AccountSectionId, React.ReactNode> = {
     account: (
       <>
-        <div id="profile" tabIndex={-1} className="focus:outline-none">
+        <div id="profile" tabIndex={-1} data-focus-sink>
           <ProfileSection user={user} />
           <EmailSection />
           <PaymentHandlesSection />
         </div>
-        <div id="sign-in" tabIndex={-1} className="focus:outline-none">
+        <div id="sign-in" tabIndex={-1} data-focus-sink>
           <LazyMount eager={mountAll || hashTarget === 'sign-in'}>
             <PasswordSection />
             <SignInMethodsSection />
@@ -268,7 +268,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div id={id} tabIndex={-1} className="scroll-mt-4 space-y-3 focus:outline-none">
+    <div id={id} tabIndex={-1} data-focus-sink className="scroll-mt-4 space-y-3">
       {label ? (
         <h2 className="px-1 text-xs font-semibold text-text-secondary uppercase tracking-[.8px]">{label}</h2>
       ) : null}

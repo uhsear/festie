@@ -81,6 +81,20 @@ export function isResetLinkExpired(err: unknown): boolean {
   return isApiClientError(err) && err.code === 'TOKEN_EXPIRED';
 }
 
+/**
+ * What a failed email confirm means. A dead link (400 expired or used, 409 address taken) can
+ * never work again, and only the 409 has server text worth showing. Anything else can be retried.
+ */
+export function verifyEmailFailure(
+  err: unknown,
+  fallback: string,
+): { dead: true; message?: string } | { dead: false; message: string } {
+  if (isApiClientError(err) && (err.status === 400 || err.status === 409)) {
+    return { dead: true, message: err.status === 409 ? err.message : undefined };
+  }
+  return { dead: false, message: mapErrorToUserMessage(err, fallback) };
+}
+
 /** True when a call failed because the current password was wrong. */
 export function isPasswordIncorrect(err: unknown): boolean {
   return isApiClientError(err) && err.code === 'PASSWORD_INCORRECT';

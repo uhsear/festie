@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => ({
   compare: vi.fn(),
   strip: vi.fn(),
   navigate: vi.fn(() => Promise.resolve()),
-  savePick: vi.fn(() => Promise.resolve()),
+  savePick: vi.fn((..._a: unknown[]) => Promise.resolve()),
+  removePick: vi.fn((..._a: unknown[]) => Promise.resolve()),
+  toastUndo: vi.fn((_message: string, _onUndo: () => void) => {}),
   toastError: vi.fn(),
   toast: vi.fn(),
   refresh: vi.fn(),
@@ -21,7 +23,8 @@ const mocks = vi.hoisted(() => ({
   ] as unknown[],
 }));
 
-const SET = { id: 's1', stageId: 'st', artist: 'Daft Punk', startTime: '14:00', endTime: '15:00' };
+const SET = { id: 's1', stageId: 'st', artist: 'Daft Punk', dayIndex: 1, startTime: '14:00', endTime: '15:00' };
+const MY_PICK = { id: 's0', stageId: 'st', artist: 'Justice', dayIndex: 1, startTime: '14:30', endTime: '15:30' };
 
 vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: mocks.user }),
@@ -35,17 +38,33 @@ vi.mock('@festie/shared/stores', () => ({
       selectFestival: mocks.selectFestival,
     }),
 }));
-vi.mock('@festie/shared/hooks', () => ({
+// The store the real useCrewPickAdd reads.
+vi.mock('@festie/shared/stores/festivalStore', () => ({
+  useFestivalStore: {
+    getState: () => ({
+      currentFestival: mocks.festival,
+      sets: [MY_PICK, SET],
+      days: mocks.days,
+      stages: [],
+      savePick: (r: { festivalId: string; setId: string; priority: string }) => mocks.savePick(r.festivalId, r.setId, r.priority),
+      removePick: mocks.removePick,
+    }),
+  },
+  selectMyPicks: () => ({ s0: 'must' }),
+}));
+vi.mock('@festie/shared/hooks', async () => ({
   useFestivalCrew: () => mocks.crewState,
   useCrewCompare: (sort: string, ready: boolean) => mocks.compare(sort, ready),
   useFestival: () => ({ getStageColor: () => '#fff', getStageName: () => 'Main' }),
-  usePicks: () => ({ savePick: mocks.savePick }),
+  ...(await vi.importActual<typeof import('@festie/shared/hooks/useCrewPickAdd')>('@festie/shared/hooks/useCrewPickAdd')),
 }));
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="#test">{children}</a>,
   useNavigate: () => mocks.navigate,
 }));
-vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mocks.toast, toastError: mocks.toastError }) }));
+vi.mock('../lib/toastContext', () => ({
+  useToast: () => ({ toast: mocks.toast, toastUndo: mocks.toastUndo, toastError: mocks.toastError }),
+}));
 vi.mock('../components/features/GuestTeaser', () => ({ default: () => <div>guest-teaser</div> }));
 vi.mock('../components/features/CrewSuggestionStrip', () => ({
   default: (p: { title?: string }) => {
@@ -62,6 +81,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.user = { id: 'u1' };
   mocks.savePick.mockImplementation(() => Promise.resolve());
+  mocks.removePick.mockImplementation(() => Promise.resolve());
   mocks.crewState = { status: 'ready', crew: { id: 'c1', name: 'Sam Crew' }, festivalName: 'Forbidden Kingdom', hasCrews: true, retry: vi.fn() };
   mocks.festival = { id: 'f1' };
   mocks.festivals = [];
@@ -235,10 +255,53 @@ describe('CompareView', () => {
     expect(screen.getByText('Daft Punk')).toBeInTheDocument();
   });
 
-  it('toasts the added artist when adding a pick succeeds', async () => {
-    render(<CompareView />);
-    fireEvent.click(screen.getByRole('button', { name: /^Add Daft Punk as / }));
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.stringMatching(/^Added Daft Punk as /), 'success'));
+  const addButton = () => screen.getByRole('button', { name: /^Add Daft Punk as / });
+  const setMyPick = (mine: string | undefined) => {
+    const base = mocks.compare();
+    mocks.compare.mockReturnValue({ ...base, rows: [{ ...base.rows[0], picks: { p1: mine, p2: 'must' }, mine }] });
+  };
+
+  it('Add saves the pick, names the clash, and Undo removes it and hands focus back to Add', () => {
+    const { rerender } = render(<CompareView />);
+    fireEvent.click(addButton());
+    expect(mocks.savePick).toHaveBeenCalledWith('f1', 's1', 'must');
+    expect(mocks.toastUndo).toHaveBeenCalledWith('Added Daft Punk. Clashes with Justice.', expect.any(Function));
+
+    setMyPick('must');
+    rerender(<CompareView />);
+    expect(screen.queryByRole('button', { name: /^Add Daft Punk as / })).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveTextContent('Must');
+
+    mocks.toastUndo.mock.calls[0]![1]();
+    expect(mocks.removePick).toHaveBeenCalledWith('f1', 's1');
+    setMyPick(undefined);
+    rerender(<CompareView />);
+    expect(addButton()).toHaveFocus();
+  });
+
+  it('a failed Undo toasts the error, and a pick removed later does not take focus', async () => {
+    const err = new Error('nope');
+    mocks.removePick.mockImplementation(() => Promise.reject(err));
+    const { rerender } = render(<CompareView />);
+    fireEvent.click(addButton());
+    setMyPick('must');
+    rerender(<CompareView />);
+    mocks.toastUndo.mock.calls[0]![1]();
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(err, "Couldn't undo. Try again."));
+    setMyPick(undefined);
+    rerender(<CompareView />);
+    expect(addButton()).not.toHaveFocus();
+  });
+
+  it('a pick that lands after a failed Add does not take focus', async () => {
+    mocks.savePick.mockImplementation(() => Promise.reject(new Error('nope')));
+    const { rerender } = render(<CompareView />);
+    fireEvent.click(addButton());
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+    await Promise.resolve();
+    setMyPick('must');
+    rerender(<CompareView />);
+    expect(document.body).toHaveFocus();
   });
 
   it('toasts when adding a pick fails', async () => {

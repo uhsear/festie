@@ -12,7 +12,21 @@ describe('r7: verify-email deep link', () => {
     for (const key of ['verifyEmailDone', 'verifyEmailMovedTitle', 'verifyEmailExpiredTitle', 'verifyEmailTakenTitle', 'openFestie', 'backToSignIn']) {
       expect(src).toContain(`AUTH_COPY.${key}`);
     }
-    expect(src).toContain('err.status === 400 || err.status === 409');
+    expect(src).toContain('verifyEmailFailure(err, AUTH_COPY.verifyFailed)');
+  });
+
+  it('offers a retry after a transient error and says it is confirming while busy', () => {
+    const src = read('app/verify-email.tsx');
+    expect(src).toContain('label={AUTH_COPY.tryAgain}');
+    // Busy first removes the button, so a retry cannot send twice.
+    expect(src).toMatch(/setOutcome\(\{ kind: 'busy' \}\);\s+confirm\(\);/);
+    expect(src).toContain("outcome.kind === 'busy' ? AUTH_COPY.verifyEmailBusy");
+  });
+
+  it('banner shows that the link is sending', () => {
+    const src = read('components/VerifyEmailBanner.tsx');
+    expect(src).toContain('busy ? ACCOUNT_COPY.verifySending');
+    expect(src).toContain('accessibilityState={{ disabled: busy, busy }}');
   });
 
   it('Android has an https festie.us /verify-email intent filter with autoVerify', () => {

@@ -138,7 +138,7 @@ describe('CompareRow', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: `Add Daft Punk as ${PRIORITY_SYMBOLS['want-to-see'].label}` }));
-    expect(onAdd).toHaveBeenCalledWith('set-1', 'want-to-see', 'Daft Punk');
+    expect(onAdd).toHaveBeenCalledWith('set-1', 'want-to-see');
   });
 
   it('shows TBA for a set with no start time', () => {

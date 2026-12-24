@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapErrorToUserMessage, isResetLinkExpired } from './errors';
+import { mapErrorToUserMessage, isResetLinkExpired, verifyEmailFailure } from './errors';
 
 function apiError(status: number, extra: Record<string, unknown> = {}, message = 'Bad thing') {
   return Object.assign(new Error(message), { name: 'ApiClientError', status, isNetworkError: false, ...extra });
@@ -95,6 +95,29 @@ describe('423 lockout', () => {
   });
   it('falls back to later without Retry-After', () => {
     expect(mapErrorToUserMessage(apiError(423))).toContain('Try again later');
+  });
+});
+
+describe('verifyEmailFailure', () => {
+  it('calls a 400 a dead link and drops the server text', () => {
+    expect(verifyEmailFailure(apiError(400, {}, 'expired'), 'Fallback')).toEqual({ dead: true, message: undefined });
+  });
+  it('keeps the server text for a 409 (address taken)', () => {
+    expect(verifyEmailFailure(apiError(409, {}, 'That address is in use.'), 'Fallback')).toEqual({
+      dead: true,
+      message: 'That address is in use.',
+    });
+  });
+  it('leaves a 500 or a network error open to a retry', () => {
+    expect(verifyEmailFailure(apiError(500), 'Fallback')).toEqual({
+      dead: false,
+      message: 'Something went wrong on our side. Try again in a minute.',
+    });
+    expect(verifyEmailFailure(apiError(0, { isNetworkError: true }), 'Fallback')).toEqual({
+      dead: false,
+      message: "You're offline. Check your connection and try again.",
+    });
+    expect(verifyEmailFailure(null, 'Fallback')).toEqual({ dead: false, message: 'Fallback' });
   });
 });
 

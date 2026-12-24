@@ -225,7 +225,8 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
               id={chooserHeadingId}
               ref={chooserHeadingRef}
               tabIndex={-1}
-              className="text-sm font-semibold text-text-primary focus:outline-none"
+              data-focus-sink
+              className="text-sm font-semibold text-text-primary"
             >
               {explainer.needed ? LIVE_SHARE_COPY.explainerTitle : LIVE_SHARE_COPY.chooserTitle}
             </p>

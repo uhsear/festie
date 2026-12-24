@@ -210,7 +210,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     return (
       <div className="max-w-[480px] mx-auto w-full flex flex-col items-center gap-4 py-10 text-center">
         <CheckCircle2 className="w-10 h-10 text-accent-aqua" aria-hidden="true" />
-        <h1 ref={doneRef} tabIndex={-1} className="text-xl font-bold text-text-primary focus:outline-none">{ratedCount === 0 ? "That's everything for now" : allRated ? 'All rated' : `Nice work, ${ratedCount} rated`}</h1>
+        <h1 ref={doneRef} tabIndex={-1} data-focus-sink className="text-xl font-bold text-text-primary">{ratedCount === 0 ? "That's everything for now" : allRated ? 'All rated' : `Nice work, ${ratedCount} rated`}</h1>
         <p className="text-sm text-text-secondary">
           {ratedCount > 0 ? `Thanks. Your ratings go into your ${COPY.wrap.name}.` : 'Rate any set from the full list whenever you like.'}
         </p>
@@ -267,7 +267,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         />
       </div>
       <div className="mt-4 rounded-lg border border-border bg-bg-card p-5 text-center">
-        <h2 ref={artistRef} tabIndex={-1} className="type-display-lg text-text-primary break-words focus:outline-none">
+        <h2 ref={artistRef} tabIndex={-1} data-focus-sink className="type-display-lg text-text-primary break-words">
           <ArtistNameButton name={set.artist || 'Unknown artist'} />
         </h2>
         {meta && <div className="mt-1 text-sm text-text-secondary">{meta}</div>}
