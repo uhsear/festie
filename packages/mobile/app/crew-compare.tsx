@@ -31,6 +31,7 @@ import EmptyState from '../components/EmptyState';
 import EndFade from '../components/EndFade';
 import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
+import ScheduleDayChips from '../components/ScheduleDayChips';
 import CrewSuggestionStrip from '../components/CrewSuggestionStrip';
 import CrewStatusBody from '../components/crew/CrewStatusBody';
 import CrewCompareSummary from '../components/CrewCompareSummary';
@@ -47,6 +48,8 @@ const ROW_H = 93;
 // Wide screens: a wider set column holds time and stage on one line.
 const WIDE_ROW_HEADER_W = 240;
 const WIDE_ROW_H = 84;
+// The "N of M picked" line and its gap. Only the Most picked order shows it, so By time rows are this much shorter.
+const COUNT_LINE_H = 18;
 function compareRowHeight(fontScale: number): number {
   return Math.ceil(ROW_H * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 }
@@ -78,7 +81,6 @@ export default function CrewCompareScreen() {
 
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
-  const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
   const festivals = useFestivalStore((s) => s.festivals);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
 
@@ -91,7 +93,9 @@ export default function CrewCompareScreen() {
   const wideHeaderW = Math.round(WIDE_ROW_HEADER_W * textScale);
   const wide = isWideCompare(width, width - 2 * t.spacing[4], columns.length, minCellW, wideHeaderW);
   const rowHeaderW = wide ? wideHeaderW : Math.round(ROW_HEADER_W * textScale);
-  const rowHeight = wide ? Math.ceil(WIDE_ROW_H * textScale) : narrowRowHeight;
+  const showCount = sort === 'mix';
+  const rowHeight =
+    (wide ? Math.ceil(WIDE_ROW_H * textScale) : narrowRowHeight) - (showCount ? 0 : Math.floor(COUNT_LINE_H * textScale));
   const { cellW, visible } = fitCompareColumns(width - 2 * t.spacing[4] - rowHeaderW, minCellW, columns.length);
   const maxScrollX = (columns.length - visible) * cellW;
   const { getDays, getStageColor, getStageName } = useFestival();
@@ -154,32 +158,7 @@ export default function CrewCompareScreen() {
     days.length > 1 ? (
       <View style={styles.daysWrap}>
         <Text style={styles.groupHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>Day</Text>
-        <View accessibilityRole="radiogroup">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysContent}>
-          {days.map((day) => {
-            const active = day.index === selectedDay;
-            return (
-              <AppPressable
-                key={day.index}
-                style={styles.dayChip}
-                onPress={() => setSelectedDay(day.index)}
-                activeOpacity={0.7}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: active }}
-              >
-                <View style={[styles.dayChipBg, active && styles.dayChipBgActive]} pointerEvents="none" />
-                <Text
-                  style={[styles.dayText, active && styles.dayTextActive]}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                  textBreakStrategy="simple"
-                >
-                  {day.label ?? day.date}
-                </Text>
-              </AppPressable>
-            );
-          })}
-        </ScrollView>
-        </View>
+        <ScheduleDayChips hPad={t.spacing[4]} />
       </View>
     ) : null;
   const refreshControl = (
@@ -351,6 +330,8 @@ export default function CrewCompareScreen() {
                       <Text
                         style={[styles.colHeaderText, { maxWidth: cellW - 8 }]}
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
                         maxFontSizeMultiplier={MAX_FONT_SCALE}
                       >
                         {col.isMe ? 'You' : col.name}
@@ -434,9 +415,11 @@ export default function CrewCompareScreen() {
                         {timeRange}
                         {wide && stageName ? <Text style={{ color: stageColor }}>{` · ${stageName}`}</Text> : null}
                       </Text>
-                      <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                        {pickedBy} of {columns.length} picked
-                      </Text>
+                      {showCount ? (
+                        <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                          {pickedBy} of {columns.length} picked
+                        </Text>
+                      ) : null}
                       {!wide && stageName ? (
                         <Text
                           style={[styles.setTime, { color: stageColor }]}
@@ -568,7 +551,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.text.secondary,
     paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[1],
   },
   screen: {
     flex: 1,
@@ -580,42 +562,9 @@ const useStyles = makeStyles((t) => ({
   growFill: {
     flexGrow: 1,
   },
+  // The chips bring their own space above and below.
   daysWrap: {
     paddingTop: t.spacing[2],
-    paddingBottom: t.spacing[1],
-  },
-  daysContent: {
-    paddingHorizontal: t.spacing[4],
-    gap: t.spacing[2],
-  },
-  dayChip: {
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    // WCAG 2.5.5 / 2.5.8 minimum 44x44px (F36) — matches (tabs)/index.tsx dayChip.
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  dayChipBg: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  dayChipBgActive: {
-    backgroundColor: t.colors.accent.aqua,
-    borderColor: t.colors.accent.aqua,
-  },
-  dayText: {
-    ...typeStyle('label'),
-    color: t.colors.text.secondary,
-  },
-  dayTextActive: {
-    color: t.colors.text.onLightAccent,
   },
   topWrap: {
     paddingHorizontal: t.spacing[4],
