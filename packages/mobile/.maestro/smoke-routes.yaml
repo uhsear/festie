@@ -1,0 +1,76 @@
+# The deep-link route tour that android-smoke.yaml and ios-smoke.yaml share. Read-only.
+# SHOT_DIR prefixes each screenshot name; each CI job counts the files under its own layout.
+appId: us.festie.app
+---
+- openLink: "festie://crew-plan"
+- extendedWaitUntil:
+    visible: "Meet up"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${SHOT_DIR}12-crew-plan
+- openLink: "festie://crew-compare"
+- extendedWaitUntil:
+    notVisible: "Loading crew picks…"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      text: "Invite a crewmate to compare|No crew picks yet|Couldn't load crew picks|No picks on this day yet|Day: Saturday.*"
+    timeout: 30000
+- assertNotVisible:
+    text: "^No crew$"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${SHOT_DIR}13-crew-compare
+- openLink: "festie://festival-mode"
+- extendedWaitUntil:
+    visible: "Now & Next"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${SHOT_DIR}14-now-next
+- openLink: "festie://map"
+- extendedWaitUntil:
+    visible:
+      id: "map-screen"
+    timeout: 30000
+- assertVisible:
+    id: "sos-control"
+- waitForAnimationToEnd:
+    timeout: 6000
+- extendedWaitUntil:
+    notVisible: "Loading map…"
+    timeout: 30000
+- assertNotVisible: "Find your crew"
+- takeScreenshot: ${SHOT_DIR}16-map
+- openLink: "festie://compass"
+- extendedWaitUntil:
+    visible:
+      text: "Nothing to point at yet|No saved coordinates|Location permission needed"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${SHOT_DIR}17-compass
+- openLink: "festie://plan-share"
+- extendedWaitUntil:
+    visible: "Share"
+    timeout: 30000
+- tapOn:
+    id: "plan-share-tab-text"
+- assertVisible:
+    id: "plan-share-tab-text"
+    selected: true
+- extendedWaitUntil:
+    visible:
+      text: "Texting isn't available|No meeting point to text|Text the meeting point to your crew"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${SHOT_DIR}18-plan-share
+- openLink: "festie://privacy"
+- scrollUntilVisible:
+    element: "1. Who runs Festie"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${SHOT_DIR}19-privacy
