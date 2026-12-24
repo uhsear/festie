@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewCompare, useCrewPickAdd, useFestival, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy } from '@festie/shared/utils';
+import { artistDisplayName, compareAloneCopy, formatSetTimeRange, memberSummary, noFestivalCrewCopy, spokenSetTimeRange } from '@festie/shared/utils';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { COPY, PRIORITY_LABEL, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -381,11 +381,7 @@ export default function CrewCompareScreen() {
                   safeStageColor(getStageColor(set.stageId), t.colors.text.muted),
                   t.colors.bg.primary,
                 );
-                const timeRange = set.startTime
-                  ? set.endTime
-                    ? `${formatTime(set.startTime)} – ${formatTime(set.endTime)}`
-                    : formatTime(set.startTime)
-                  : 'TBA';
+                const timeRange = spokenSetTimeRange(set) || 'TBA';
                 return (
                   <AppPressable
                     key={set.id}
@@ -410,7 +406,7 @@ export default function CrewCompareScreen() {
                         <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
                       </Text>
                       <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                        {timeRange}
+                        {formatSetTimeRange(set) || 'TBA'}
                         {wide && stageName ? <Text style={{ color: stageColor }}>{` · ${stageName}`}</Text> : null}
                       </Text>
                       {showCount ? (

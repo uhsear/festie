@@ -10,6 +10,7 @@ import {
   slotHeading,
   formatTimeOrRaw,
   formatSetTimeRange,
+  spokenSetTimeRange,
   memberSummary,
   meetingTimeDisplay,
   noFestivalCrewCopy,
@@ -297,7 +298,11 @@ function CrewPlanContent() {
                               </span>
                               <span className="min-w-0 break-words">
                                 <span className="text-text-primary font-medium">{artistDisplayName(g.set)}</span>
-                                <span className="text-text-secondary tabular-nums"> · {formatSetTimeRange(g.set) || 'TBA'}</span>
+                                <span className="text-text-secondary tabular-nums">
+                                  {' · '}
+                                  <span aria-hidden="true">{formatSetTimeRange(g.set) || 'TBA'}</span>
+                                  <span className="sr-only">{spokenSetTimeRange(g.set) || 'TBA'}</span>
+                                </span>
                                 {stageName && <span className="text-text-secondary"> · {stageName}</span>}
                                 <span className="text-text-secondary"> · {memberSummary(g.names)}</span>
                               </span>

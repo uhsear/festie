@@ -1,5 +1,5 @@
 import type { FestivalDay, FestivalSet } from '../types/domain';
-import { formatTime } from './format';
+import { formatSetTimeRange } from './scheduleFormat';
 import { getSetTimeBounds } from './setStatus';
 
 // Set detail context: the neighbours on the same stage and what else plays at the same time.
@@ -12,7 +12,7 @@ interface SetContextOptions {
 
 export interface SetContextEntry {
   set: FestivalSet;
-  /** '9:00 PM – 10:30 PM', or just the start when the end is missing. */
+  /** '9–10:30 PM', or just the start when the end is missing. */
   time: string;
 }
 
@@ -25,10 +25,7 @@ export interface SetContext {
 
 const EMPTY: SetContext = { before: null, after: null, overlaps: [] };
 
-const entry = (set: FestivalSet): SetContextEntry => ({
-  set,
-  time: set.endTime ? `${formatTime(set.startTime)} – ${formatTime(set.endTime)}` : formatTime(set.startTime),
-});
+const entry = (set: FestivalSet): SetContextEntry => ({ set, time: formatSetTimeRange(set) });
 
 /** Empty for a TBA set: with no times there is nothing to place it against. */
 export function buildSetContext(set: FestivalSet, sets: readonly FestivalSet[], o: SetContextOptions): SetContext {

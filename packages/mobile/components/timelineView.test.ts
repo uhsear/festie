@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   r: 0,
   now: 50 as number | null,
   scrollToNow: vi.fn(),
+  window: { width: 430, fontScale: 1 },
 }));
 vi.mock('react', async (original) => ({
   ...(await original<object>()),
@@ -24,12 +25,23 @@ vi.mock('react', async (original) => ({
     return [h.states[i], (next: unknown) => void (h.states[i] = next)];
   },
   useEffect: (run: () => void) => h.queue.push(run),
+  useMemo: (make: () => unknown) => make(),
 }));
-vi.mock('react-native', () => ({ Animated: {}, View: 'View', Text: 'Text' }));
+vi.mock('react-native', () => ({
+  Animated: { Value: class {} },
+  View: 'View',
+  Text: 'Text',
+  useWindowDimensions: () => h.window,
+}));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('@festie/shared/stores', () => ({}));
 vi.mock('@festie/shared/hooks', () => ({}));
-vi.mock('../hooks/useTokens', () => ({ MAX_FONT_SCALE: 1.4, makeStyles: () => () => ({}) }));
+vi.mock('../hooks/useTokens', () => ({
+  MAX_FONT_SCALE: 1.4,
+  makeStyles: () => () => ({}),
+  useTokens: () => ({ spacing: { 2: 8, 3: 12 } }),
+  useLargeText: () => h.window.fontScale >= 1.3,
+}));
 vi.mock('../hooks/useNow', () => ({}));
 vi.mock('../hooks/useNowIndicator', () => ({
   useNowIndicator: () => ({ nowIndicator: h.now, scrollToNow: h.scrollToNow }),
@@ -49,6 +61,7 @@ const {
   nowLineInView,
   restingStage,
   stageRestOffsets,
+  useTimelineColumns: timelineColumns,
   useTimelineScroll: timelineScroll,
 } = await import('./TimelineView');
 
@@ -179,8 +192,37 @@ describe('the Now button', () => {
 });
 
 describe('the phone carousel', () => {
-  // 411 dp: 360 pt columns, 8 pt apart, with 12 pt at both ends.
-  const offsets = stageRestOffsets(3, 368, 24 + 3 * 368 - 8 - 411);
+  // 360 pt columns, 8 pt apart, in a carousel that can scroll 709 pt.
+  const offsets = stageRestOffsets(3, 368, 709);
+
+  // The list starts after the 12 pt margin and the hours, and runs to the right screen edge.
+  it.each([
+    [430, 1, 48, 334],
+    [390, 1, 48, 294],
+    [320, 1, 48, 224],
+    [320, 1.4, 56, 216],
+  ])('shows the next stage, not a second hour column, at %s pt and text scale %s', (width, fontScale, gutterW, columnWidth) => {
+    h.window = { width, fontScale };
+    h.s = 0;
+    const columns = timelineColumns(3);
+    expect(columns).toMatchObject({ wide: false, gutterW, columnWidth, pageStride: columnWidth + 8 });
+    const list = width - 12 - gutterW;
+    expect(list - columns.pageStride).toBe(28);
+    // The list ends 12 pt after the last column, so its dot, its snap point and the end of the scroll agree.
+    expect(columns.restOffsets).toEqual([0, columns.pageStride, 2 * columns.pageStride + columnWidth + 12 - list]);
+  });
+
+  it('gives one stage the whole width, and draws the hours once at every width', () => {
+    h.window = { width: 390, fontScale: 1 };
+    h.s = 0;
+    expect(timelineColumns(1)).toMatchObject({ columnWidth: 390 - 24 - 48, restOffsets: [0] });
+    const src = read('TimelineView.tsx');
+    expect(src.match(/<HourLines timeBounds=\{timeBounds\} gutterW=\{gutterW\} \/>/g)).toHaveLength(1);
+    expect(src).toMatch(/onRowsHeight\(e\.nativeEvent\.layout\.y\)\}\s*>\s*<View style=\{\[styles\.sharedGutter,/);
+    // The list has no left padding, so a column's place in it is its snap point.
+    expect(src).toContain('offset: index * pageStride,');
+    expect(src).toMatch(/\n {2}carousel: \{\s*paddingRight: t\.spacing\[3\],\s*gap: t\.spacing\[2\],\s*\}/);
+  });
 
   it('rests the last stage where the content ends', () => {
     expect(offsets).toEqual([0, 368, 709]);
@@ -225,7 +267,7 @@ describe('mobile TimelineView', () => {
   const src = read('TimelineView.tsx');
   it('wires hold-to-pick, end times, clash hatch and chip', () => {
     expect(src).toContain('holdToPick(');
-    expect(src).toContain('fmtShort(s.endTime)');
+    expect(src).toContain('{formatSetTimeRange(s)}');
     expect(src).toContain('ClashHatch');
     expect(src).toContain('ClashChip');
   });

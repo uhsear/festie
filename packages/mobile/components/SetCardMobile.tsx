@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import {
   formatSetTimeRange,
+  spokenSetTimeRange,
   artistDisplayName,
   artistSubtitle,
   PRIORITY_RANK,
@@ -404,6 +405,7 @@ function SetCardMobileImpl({
   }, [failed, artistName]);
   const subtitle = artistSubtitle(set, b2bSeparator);
   const timeLabel = formatSetTimeRange(set) || COPY.tba.time;
+  const spokenTime = spokenSetTimeRange(set) || COPY.tba.time;
   const lateNight = isAfterMidnight(set, days);
 
   // R19: live state drives the green border AND the green "now" progress bar.
@@ -415,7 +417,7 @@ function SetCardMobileImpl({
   const a11yName = subtitle ? `${artistName}, with ${subtitle}` : artistName;
   const a11yWhere = stageName ? `${a11yName}, ${stageName}` : a11yName;
   // The list says once, above the acts with no set, that stage and time are not out.
-  const a11yWhen = unscheduled && !stageName ? a11yWhere : `${a11yWhere}, ${timeLabel}`;
+  const a11yWhen = unscheduled && !stageName ? a11yWhere : `${a11yWhere}, ${spokenTime}`;
   const a11yBase = isLive ? `${a11yWhen}, live, ${livePct}% through` : a11yWhen;
   const a11yBody =
     (hasConflict ? `${a11yBase}, ${clashLabel ?? 'clash'}` : a11yBase) +

@@ -19,19 +19,18 @@ afterEach(() => vi.restoreAllMocks());
 describe('grid time labels', () => {
   it('keep the compact 12-hour form in a 12-hour locale', async () => {
     const grid = await gridIn('en-US');
-    expect(grid.fmtHour(21 * 60)).toBe('9pm');
-    expect(grid.fmtShort('21:30')).toBe('9:30pm');
+    expect(grid.fmtHour(21 * 60)).toBe('9 PM');
+    expect(grid.fmtHour(12 * 60)).toBe('12 PM');
   });
 
   it.each(['en-GB', 'de-DE'])('use plain 24-hour times in %s', async (locale) => {
     const grid = await gridIn(locale);
     expect(grid.fmtHour(21 * 60)).toBe('21:00');
-    expect(grid.fmtShort('21:30')).toBe('21:30');
-    expect(grid.fmtShort('9:05')).toBe('09:05');
+    expect(grid.fmtHour(9 * 60)).toBe('09:00');
   });
 
   it('wraps a festival-day minute past midnight in both cycles', async () => {
-    expect((await gridIn('en-US')).fmtHour(25 * 60)).toBe('1am');
+    expect((await gridIn('en-US')).fmtHour(25 * 60)).toBe('1 AM');
     expect((await gridIn('en-GB')).fmtHour(25 * 60)).toBe('01:00');
   });
 });

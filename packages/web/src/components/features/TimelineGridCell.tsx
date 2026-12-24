@@ -1,6 +1,6 @@
 import React from 'react';
 import { FestivalSet, Priority, Festival } from '@festie/shared/types';
-import { fmtShort, artistDisplayName, gridTileHeightPx, type ClashMark, type GridCrewAvatars } from '@festie/shared/utils';
+import { formatSetTimeRange, spokenSetTimeRange, artistDisplayName, gridTileHeightPx, type ClashMark, type GridCrewAvatars } from '@festie/shared/utils';
 import { clashMinutes } from '@festie/shared/constants';
 import { stagger, staggerDelay } from '@festie/shared/tokens';
 import { Users } from 'lucide-react';
@@ -202,7 +202,7 @@ function TimelineGridCell({
         data-open
       >
         <span className="sr-only">
-          {`${dn}, ${fmtShort(set.startTime!)} to ${fmtShort(set.endTime!)}, ${stageName}${myPick ? `, priority: ${pickLabel(myPick)}` : ''}${
+          {`${dn}, ${spokenSetTimeRange(set)}, ${stageName}${myPick ? `, priority: ${pickLabel(myPick)}` : ''}${
             crew
               ? `, ${crew.label}${crew.shown.length ? `: ${crew.shown.map((o) => `${o.name} (${pickLabel(o.priority)})`).join(', ')}` : ''}${crew.overflow ? `, and ${crew.overflow} more` : ''}`
               : ''
@@ -258,17 +258,16 @@ function TimelineGridCell({
             </span>
           )}
         </div>
-        {/* Time label: compact format so the end time fits; wraps between start and end, never clips. */}
+        {/* Time label: compact format so the end time fits; it wraps only after the dash, never clips. */}
         <span
           className={cn(
-            'mt-px flex flex-wrap tabular-nums text-[length:var(--font-size-12)] leading-[1.15]',
+            'mt-px block tabular-nums text-[length:var(--font-size-12)] leading-[1.15]',
             'text-[var(--color-text-secondary)]',
             isShort && 'sr-only',
           )}
           aria-hidden="true"
         >
-          <span className="whitespace-nowrap">{fmtShort(set.startTime!)}&ndash;</span>
-          <span className="whitespace-nowrap">{fmtShort(set.endTime!)}</span>
+          {formatSetTimeRange(set).replaceAll(' ', '\u00A0')}
         </span>
       </div>
 
