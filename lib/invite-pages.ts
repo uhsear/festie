@@ -42,7 +42,7 @@ main { min-height: 100vh; display: flex; align-items: center; justify-content: c
 .iv-faces { display: flex; flex: none; flex-wrap: wrap; max-width: 100%; }
 .iv-state { flex: 1 1 6rem; }
 h1 { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywhere; letter-spacing: ${letterSpacing.displaySmall}em; }
-.iv-when { margin: 0 0 0.5rem; font: 700 1.5rem ${fontFamily.displayWeb}; letter-spacing: ${letterSpacing.displaySmall}em; word-spacing: ${wordSpacing.display}em; }
+.iv-when { margin: 0 0 0.5rem; font: 700 1.5rem ${fontFamily.displayWeb}; letter-spacing: ${letterSpacing.displaySmall}em; word-spacing: ${wordSpacing.display}em; overflow-wrap: anywhere; }
 .iv p { margin: 0 0 0.25rem; color: var(--ds-text-secondary); }
 .iv p.iv-when { color: var(--ds-text); }
 .iv .ds-cta { width: 100%; margin-top: 1.5rem; text-align: center; padding-block: 0.5rem; border-radius: 1.5rem; }

@@ -99,6 +99,8 @@ describe('invite-pages: renderInviteJoinPage', () => {
     const word = `word-spacing: ${wordSpacing.display}em`;
     assert.ok(/h1 \{[^}]*letter-spacing: 0em/.test(html), 'the h1 is not tracked at -0.02em');
     assert.ok(/\.iv-when \{[^}]*letter-spacing: 0em; word-spacing: 0\.1em/.test(html));
+    // "Happening" at 200% text is wider than the card on a 360 px phone.
+    assert.match(html, /\.iv-when \{[^}]*overflow-wrap: anywhere/);
     assert.ok(/h1 \{[^}]*font-weight: 700[^}]*word-spacing/.test(html), 'the shared h1 rule carries the word spacing');
     assert.ok(html.includes(word));
   });
