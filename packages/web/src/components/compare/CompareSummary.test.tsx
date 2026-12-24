@@ -30,6 +30,7 @@ describe('CompareSummary', () => {
     render(
       <CompareSummary columns={columns} freeTogether={[{ startMs: at(18), endMs: at(19), minutes: 60 }]} together={[]} timeZone={TZ} />,
     );
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
     expect(screen.getByText(/6:00 PM – 7:00 PM · 1 h/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Add meeting point' })).toBeNull();
   });
