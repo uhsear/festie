@@ -58,7 +58,7 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
       )}
       {/* Top bar. -top-4 cancels the scroller's py-4 so no content shows above it once stuck. */}
       <div className="sticky -top-4 z-30 border-b border-glass-border bg-bg-card/80 backdrop-blur-xl">
-        <div className="flex items-center justify-between px-4 py-4 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 md:px-6">
           <div className="flex items-center gap-4">
             <button
               type="button"
@@ -93,7 +93,7 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
               if (!arrowed.current) onTabChange(e.target.value);
             }}
             onBlur={commitPending}
-            className="w-full min-h-11 rounded-md border border-border-input bg-bg-primary px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+            className="w-full min-h-11 rounded-md border border-border-input bg-bg-primary px-3 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           >
             {tabs.map((tab) => (
               <option key={tab.id} value={tab.id}>

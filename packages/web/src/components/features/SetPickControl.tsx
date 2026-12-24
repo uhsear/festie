@@ -61,7 +61,7 @@ interface SetPickControlProps {
 /**
  * One compact pick control. It shows the chosen state with icon and label, and the full trio of
  * Must, Want and Maybe appears on hover or focus (fine pointer) or after one tap (touch).
- * The trio stays in the DOM for a fine pointer, so a keyboard reaches each priority in one Tab step.
+ * For a fine pointer the resting trio is only clipped, so a keyboard or a screen reader reaches each priority.
  */
 export default function SetPickControl({ artistName, myPick, syncState = null, disabled, saving, readOnly, onSelect }: SetPickControlProps) {
   const touchFirst = useMediaQuery(TOUCH_FIRST);

@@ -75,7 +75,7 @@ export default function SettleUpCard({
       tabClassName="px-2 py-1 text-sm text-center leading-tight break-normal"
     />
 
-    <div id="settle-view-panel">
+    <div id="settle-view-panel" className="[overflow-wrap:anywhere]">
     {settleView === 'fewest' ? (
       myPayments.length === 0 && myReceipts.length === 0 ? (
         <div className="text-sm text-text-secondary">You're all settled up.</div>
@@ -130,14 +130,14 @@ export default function SettleUpCard({
           })}
           {/* {name} owes you — the other person settles; I can nudge them. */}
           {myReceipts.map((s) => (
-            <li key={`get-${s.fromUserId}`} className="flex items-center justify-between gap-2">
+            <li key={`get-${s.fromUserId}`} className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm text-text-primary">{settlementSentence(s, currentUserId, currency)}</span>
               {!readOnly && (
               <Button
                 variant="secondary"
                 onClick={() => onRemind(s.fromUserId, s.fromName)}
                 disabled={remindPending || !!remindedUserIds?.has(s.fromUserId)}
-                className="!py-1 !px-3 text-xs min-h-11"
+                className="ml-auto !py-1 !px-3 text-xs min-h-11"
               >
                 {remindedUserIds?.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}
               </Button>

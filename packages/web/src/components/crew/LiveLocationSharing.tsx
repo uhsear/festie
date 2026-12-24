@@ -140,7 +140,7 @@ export default function LiveLocationSharing() {
   return (
     <div
       data-testid="sharing-indicator"
-      className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-accent-aqua bg-accent-aqua/10 px-4 py-2"
+      className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-accent-aqua bg-accent-aqua/10 pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-2"
     >
       {paused ? (
         <span className="w-2 h-2 shrink-0 rounded-full border-2 border-accent-aqua" aria-hidden="true" />
@@ -156,18 +156,20 @@ export default function LiveLocationSharing() {
           {paused ? LIVE_SHARE_COPY.pausedSub(countdown, clock) : LIVE_SHARE_COPY.sharingSub(countdown, clock)}
         </p>
       </div>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={() => useLiveLocationStore.getState().setSharePaused(!paused)}
-        aria-label={paused ? LIVE_SHARE_COPY.resumeA11y : LIVE_SHARE_COPY.pauseA11y}
-      >
-        {paused ? <Play className="w-4 h-4" aria-hidden="true" /> : <Pause className="w-4 h-4" aria-hidden="true" />}{' '}
-        {paused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}
-      </Button>
-      <Button variant="secondary" size="sm" onClick={endShare} aria-label={LIVE_SHARE_COPY.stopA11y}>
-        <Square className="w-4 h-4" aria-hidden="true" /> {LIVE_SHARE_COPY.stop}
-      </Button>
+      <div className="flex gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => useLiveLocationStore.getState().setSharePaused(!paused)}
+          aria-label={paused ? LIVE_SHARE_COPY.resumeA11y : LIVE_SHARE_COPY.pauseA11y}
+        >
+          {paused ? <Play className="w-4 h-4" aria-hidden="true" /> : <Pause className="w-4 h-4" aria-hidden="true" />}{' '}
+          {paused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={endShare} aria-label={LIVE_SHARE_COPY.stopA11y}>
+          <Square className="w-4 h-4" aria-hidden="true" /> {LIVE_SHARE_COPY.stop}
+        </Button>
+      </div>
     </div>
   );
 }

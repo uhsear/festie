@@ -227,8 +227,10 @@ describe('publishChecklist', () => {
     assert.deepEqual(map.pins, {
       key: 'pins',
       status: 'warn',
-      label: "1 stage has no map pin: Tent. Attendees won't see them on the map.",
+      label: "1 stage has no map pin: Tent. Attendees won't see it on the map.",
     });
+    const twoUnpinned = byKey(publishChecklist(config, { ...festival, stages: [stage('a', 'Main'), stage('b', 'Tent')] }));
+    assert.equal(twoUnpinned.pins.label, "2 stages have no map pin: Main, Tent. Attendees won't see them on the map.");
   });
 
   test('uses the singular for one stage, day or set', () => {

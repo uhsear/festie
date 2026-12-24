@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { closeForPageBack } from '../../hooks/usePageBackCloses';
 import OfflineBanner from './OfflineBanner';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { FailedSyncItem } from '@festie/shared/stores/uiStore';
@@ -341,5 +342,15 @@ describe('OfflineBanner', () => {
     // The sheet is its own chunk; the first import compiles it, which is slow on a loaded CI runner.
     expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText('Add meeting point')).toBeInTheDocument();
+  });
+
+  it('closes the PendingSyncSheet when Back changes the page, and keeps Review in the bar', async () => {
+    setStoreState({ failedSync: [failedItem()] });
+    render(<OfflineBanner />);
+    await userEvent.click(screen.getByText('Review'));
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
+    act(() => closeForPageBack());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Review')).toBeInTheDocument();
   });
 });

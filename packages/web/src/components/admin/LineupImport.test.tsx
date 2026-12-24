@@ -211,6 +211,16 @@ describe('LineupImport', () => {
     expect(screen.getByText('Fix or remove the 1 row with errors to continue.')).toBeInTheDocument();
   });
 
+  it('shows one labelled input for a cell with several errors', async () => {
+    const errors = ['Kai', 'Mira'].map((name) => ({ field: 'startTime', message: `Overlaps "${name}" on Main.` }));
+    api.preview.mockResolvedValue(plan([planRow({ status: 'error', errors })], { error: 1 }));
+    await pasteSampleAndCheck();
+    expect(await screen.findByText('Overlaps "Kai" on Main.')).toBeInTheDocument();
+    expect(screen.getByText('Overlaps "Mira" on Main.')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Row 2 startTime')).toHaveLength(1);
+    expect(screen.getByLabelText('Row 2 startTime').closest('label')).toHaveTextContent('Start');
+  });
+
   it('sends the edited value when Check again is chosen', async () => {
     api.preview.mockResolvedValueOnce(
       plan([planRow({ row: 2, status: 'error', errors: [{ field: 'day', message: 'Unknown day' }] })], { error: 1 }),

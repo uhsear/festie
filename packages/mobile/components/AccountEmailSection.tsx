@@ -63,7 +63,8 @@ export default function AccountEmailSection({ hasPassword, divider, onFormShown 
   const validate = (): string | null => {
     const clean = email.trim();
     if (!isValidEmail(clean)) return ACCOUNT_COPY.emailInvalid;
-    if (current && clean.toLowerCase() === current.toLowerCase()) return ACCOUNT_COPY.emailSame;
+    // While a change is pending, sending the current address cancels it.
+    if (current && !user?.pendingEmail && clean.toLowerCase() === current.toLowerCase()) return ACCOUNT_COPY.emailSame;
     if (hasPassword && !password) return ACCOUNT_COPY.emailPasswordRequired;
     return null;
   };

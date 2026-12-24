@@ -124,7 +124,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
         </div>
         <div className="order-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @min-[34rem]:contents">
           <div className="text-xs text-text-muted font-semibold tabular-nums whitespace-nowrap @min-[34rem]:order-1 @min-[34rem]:w-36 @min-[34rem]:shrink-0">{time}</div>
-          {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="@min-[34rem]:order-3 @min-[34rem]:max-w-40" />}
+          {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="@min-[34rem]:order-3 @min-[34rem]:max-w-40 @min-[42rem]:max-w-52" />}
         </div>
       </div>
 

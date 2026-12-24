@@ -61,6 +61,11 @@ describe('sosErrorMessage', () => {
     expect(sosErrorMessage(err(429), 'send')).toBe('You just sent an SOS. Wait a moment before sending another.');
   });
 
+  it('429 from the general request limit does not claim that an SOS was sent', () => {
+    const limited = Object.assign(err(429), { message: 'Too many requests' });
+    expect(sosErrorMessage(limited, 'send')).toBe('Too many tries. This SOS was NOT sent. Call or message your crew directly.');
+  });
+
   it('503', () => {
     expect(sosErrorMessage(err(503), 'send')).toBe('SOS is turned off right now. Call or message your crew directly.');
     expect(sosErrorMessage(err(503), 'clear')).toBe('SOS is turned off right now.');
@@ -71,9 +76,15 @@ describe('sosErrorMessage', () => {
     expect(sosErrorMessage(err(403), 'clear')).toBe("You're not in this crew any more.");
   });
 
-  it('anything else maps through the shared mapper with the action fallback', () => {
-    expect(sosErrorMessage(err(500), 'send')).toBe('Something went wrong on our side. Try again in a minute.');
-    expect(sosErrorMessage('weird', 'send')).toBe('Could not send your SOS. Try again.');
+  it('any other failed send says the SOS was not sent and to reach the crew directly', () => {
+    const notSent = 'Your SOS was NOT sent. Call or message your crew directly, then try again.';
+    expect(sosErrorMessage(err(500), 'send')).toBe(notSent);
+    expect(sosErrorMessage(err(502), 'send')).toBe(notSent);
+    expect(sosErrorMessage('weird', 'send')).toBe(notSent);
+  });
+
+  it('any other failed clear maps through the shared mapper', () => {
+    expect(sosErrorMessage(err(500), 'clear')).toBe('Something went wrong on our side. Try again in a minute.');
     expect(sosErrorMessage('weird', 'clear')).toBe('Could not clear the SOS. Try again.');
   });
 });

@@ -47,6 +47,14 @@ describe('SchedulePollComposer', () => {
     expect(screen.getByText(/no lineup yet/i)).toBeInTheDocument();
   });
 
+  it('marks the reason text as the focus target when there is no timeslot to pick', () => {
+    mockSets.value = [];
+    renderComposer();
+    const reason = screen.getByText(/no lineup yet/i);
+    expect(reason).toHaveAttribute('data-reveal-focus');
+    expect(reason).toHaveAttribute('tabindex', '-1');
+  });
+
   it('re-prefills the question when the slot changes but keeps an edited one', () => {
     mockSets.value = [set('a'), set('b'), { ...set('c'), startTime: '22:00' }, { ...set('d'), startTime: '22:00' }];
     renderComposer();

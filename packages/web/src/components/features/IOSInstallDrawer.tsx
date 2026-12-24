@@ -19,6 +19,8 @@ export default function IOSInstallDrawer({
       // Non-modal: no scrim and no pointer lock, so taps on the page behind the
       // sheet (set cards, tabs) still land while it is open.
       modal={false}
+      // It stands clear of the tab bar (or the tab rail) and SOS, and the strip under a sheet would paint over them.
+      className="max-lg:bottom-[var(--bottom-nav-h,0px)] max-lg:right-[var(--nav-rail-w,0px)] max-lg:max-h-[calc(90dvh-var(--bottom-nav-h,0px))] max-lg:after:hidden!"
       title="Add Festie to Home Screen"
       description="Launch faster. Works offline. Full-screen."
       icon={<img src="/icons/icon-192.png" width={48} height={48} alt=""

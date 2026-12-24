@@ -324,6 +324,9 @@ export const LOW_POWER_COPY = {
 /** The T10 crew-status sentence, shared by both apps. */
 export const CREW_STATUS_HONESTY = 'Not live: each status shows when that crewmate last had signal.';
 
+/** After a "Lost" status went out or was queued without a fresh fix. An older saved position can still show, so "current". */
+export const LOST_NO_LOCATION = "We couldn't add your current location. Tell your crew where you are.";
+
 export const CHECKIN_DURATIONS = [
   { minutes: 15, label: '15 min' },
   { minutes: 30, label: '30 min' },
@@ -350,6 +353,7 @@ export const CHECKIN_COPY = {
   ok: "I'm OK",
   okA11y: "I'm OK. Stop the check-in timer.",
   started: (clock: string) => `Check-in timer set for ${clock}.`,
+  noLocation: "We couldn't save your location. Tell your crew where you're going.",
   done: 'Checked in. Timer stopped.',
   ended: "Your timer had already ended, so your crew got an SOS. Clear it if you're OK.",
 } as const;

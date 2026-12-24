@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Alert, Linking, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
+import { useCrewStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { useAutoArrive, useFestival, useFestivalReadOnly } from '@festie/shared/hooks';
 import {
   CREW_STATUS_PRESETS,
@@ -18,7 +18,7 @@ import {
   statusNoteLine,
 } from '@festie/shared/utils';
 import type { CrewMemberStatus, CrewStatusKey } from '@festie/shared/types';
-import { CREW_STATUS_HONESTY } from '@festie/shared/constants';
+import { CREW_STATUS_HONESTY, LOST_NO_LOCATION } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
@@ -205,6 +205,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
         currentUserId,
       );
       haptics.success();
+      if (key === 'lost' && !fix) useUIStore.getState().showToast(LOST_NO_LOCATION, { kind: 'warning' });
       setShowPresets(false);
     } catch {
       // Error surfaced via the crew store.

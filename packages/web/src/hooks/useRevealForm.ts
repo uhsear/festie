@@ -7,11 +7,16 @@ import { useEffect, useRef } from 'react';
  *
  * `openKey` is the id of the item being edited, `'new'` for a create form, or null when
  * closed. A change of key re-reveals the form. When `returnFocusPrefix` is set, closing
- * focuses the element with id `${returnFocusPrefix}${openKey}` (the row's Edit button).
+ * focuses the element with id `${returnFocusPrefix}${openKey}` (the row's Edit button), unless
+ * the user has already moved focus elsewhere. Set `keepScrollOnReturn` when a slow save closes
+ * the panel, because the user may have scrolled away by then.
+ *
+ * A panel without a form field marks its focus target with `data-reveal-focus`.
  */
 export function useRevealForm<T extends HTMLElement = HTMLDivElement>(
   openKey: string | null,
   returnFocusPrefix?: string,
+  keepScrollOnReturn = false,
 ) {
   const ref = useRef<T>(null);
   const lastKey = useRef<string | null>(null);
@@ -20,16 +25,20 @@ export function useRevealForm<T extends HTMLElement = HTMLDivElement>(
     if (openKey === null) {
       const prev = lastKey.current;
       lastKey.current = null;
-      if (prev !== null && returnFocusPrefix) document.getElementById(`${returnFocusPrefix}${prev}`)?.focus();
+      const focusIsFree = !document.activeElement || document.activeElement === document.body;
+      if (prev !== null && returnFocusPrefix && focusIsFree) {
+        document.getElementById(`${returnFocusPrefix}${prev}`)?.focus({ preventScroll: keepScrollOnReturn });
+      }
       return;
     }
     lastKey.current = openKey;
     const frame = requestAnimationFrame(() => {
       ref.current?.scrollIntoView?.({ block: 'nearest' });
-      ref.current?.querySelector<HTMLElement>('input, select, textarea')?.focus();
+      const field = ref.current?.querySelector<HTMLElement>('input, select, textarea');
+      (field ?? ref.current?.querySelector<HTMLElement>('[data-reveal-focus]'))?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [openKey, returnFocusPrefix]);
+  }, [openKey, returnFocusPrefix, keepScrollOnReturn]);
 
   return ref;
 }

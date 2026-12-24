@@ -30,6 +30,7 @@ import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
 import SeenToggle from '../components/features/SeenToggle';
+import { loadErrorMessage } from '../components/crew/loadErrorMessage';
 import { cn } from '../lib/utils';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useToast } from '../lib/toastContext';
@@ -148,7 +149,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         headingLevel={1}
         illustration="loadError"
         title={CAUGHT_COPY.loadErrorTitle}
-        description={COPY.festivalLoad.errorBody}
+        description={loadErrorMessage(error, COPY.festivalLoad.errorBody)}
         cta={{ label: 'Try again', onClick: () => refetch() }}
       />
     );

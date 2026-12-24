@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import sharp from 'sharp';
 
 import createPageRoutes from '../routes/pages';
-import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, parseSpaWarmList, renderFestivalPage, spaWarmList, renderFestivalNotFoundPage, renderFestivalErrorPage } from '../lib/festival-page';
+import { buildFestivalPageDays, buildFestivalPageLineup, dayHeadingDate, festivalTimeZoneLine, parseSpaWarmList, renderFestivalPage, spaWarmList, renderFestivalNotFoundPage, renderFestivalErrorPage } from '../lib/festival-page';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
 import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT, pageThemeInlineTag } from '../lib/page-theme-script';
 import { FESTIE_NAME_FLAG_PATH } from '../packages/shared/src/brand/festieMark';
@@ -450,6 +450,30 @@ describe('festival page: helpers', () => {
       days: [{ date: '2026-11-06', sets: [{ artist: 'A', stageId: 'm', startTime: '21:30', endTime: '22:45' }, { artist: 'B', stageId: 'm', startTime: '25:00' }] }],
     });
     assert.deepEqual(day.sets.map((set: any) => set.dateTime), ['21:30', '']);
+  });
+
+  it('names the weekday once in a day heading', async () => {
+    const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
+    assert.ok(html.includes('<h2>Friday <span class="fp-date">Nov 6</span></h2>'));
+    // 2026-11-08 is a Sunday.
+    for (const [label, expected] of [
+      ['Sunday', 'Nov 8'],
+      ['sun', 'Nov 8'],
+      ['Closing Sunday', 'Nov 8'],
+      ['Sunrise', 'Sun, Nov 8'],
+      ['Saturday', 'Sun, Nov 8'],
+      ['Day 3', 'Sun, Nov 8'],
+      ['', 'Sun, Nov 8'],
+      [undefined, 'Sun, Nov 8'],
+    ] as const) assert.equal(dayHeadingDate('2026-11-08', label), expected, String(label));
+  });
+
+  it('hides Open in app where a mouse says there is no phone app to open', async () => {
+    for (const archivedAt of [undefined, '2026-12-14T20:27:12.441Z']) {
+      const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt } }).deps, 'edc-orlando-2026'))._sent;
+      assert.match(html, /@media \(hover: hover\) and \(pointer: fine\) \{\s*\.fp-app \{ display: none; \}/);
+      assert.match(html, /<p class="fp-hint fp-app"><a [^>]*>Open in app<\/a><\/p>/);
+    }
   });
 
   it('buildFestivalPageDays escapes text and falls back to Artist TBA', () => {

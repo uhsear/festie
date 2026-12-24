@@ -20,7 +20,8 @@ interface UserMenuPanelProps {
 export default function UserMenuPanel({ open, ariaLabel, onClose, children }: UserMenuPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
-  useKeyboardTrap(panelRef, open, onClose);
+  // The panel takes focus: the first button sits below the profile card, and focus there scrolled a short panel past its top.
+  useKeyboardTrap(panelRef, open, onClose, 'container');
 
   // Portal to <body>: the trigger lives inside the blurred header, whose
   // backdrop-filter creates a containing block / stacking context — a fixed
@@ -34,10 +35,11 @@ export default function UserMenuPanel({ open, ariaLabel, onClose, children }: Us
       <div
         // right/padding previously pointed at var(--space-9)/var(--space-7),
         // which have never existed in the scale — the invalid `right` made the
-        // panel fall to the LEFT edge. Use real utilities (right-6 = 24px,
-        // p-6 = 24px) and the neutral surface (old value was blue-tinted).
-        className="user-menu-panel menu-pop origin-top-right fixed top-[max(68px,calc(env(safe-area-inset-top)+60px))] right-6 z-[var(--z-modal)] w-[min(360px,calc(100vw-48px))] max-h-[min(calc(100dvh-92px-env(safe-area-inset-bottom)),760px)] overflow-y-auto rounded-DEFAULT border border-border-light bg-[var(--menu-panel-bg)] p-6 shadow-[0_18px_48px_rgba(0,0,0,.55),inset_0_1px_0_var(--color-overlay-2)] backdrop-saturate-[180%] backdrop-blur-[24px] pb-6 overscroll-contain"
+        // panel fall to the LEFT edge. Use real utilities (right 24px or the
+        // notch, p-6 = 24px) and the neutral surface (old value was blue-tinted).
+        className="user-menu-panel menu-pop origin-top-right fixed top-[max(68px,calc(env(safe-area-inset-top)+60px))] right-[max(1.5rem,env(safe-area-inset-right))] outline-none z-[var(--z-modal)] w-[min(360px,calc(100vw-48px))] max-h-[min(calc(100dvh-92px-env(safe-area-inset-bottom)),760px)] overflow-y-auto rounded-DEFAULT border border-border-light bg-[var(--menu-panel-bg)] p-6 shadow-[0_18px_48px_rgba(0,0,0,.55),inset_0_1px_0_var(--color-overlay-2)] backdrop-saturate-[180%] backdrop-blur-[24px] pb-6 overscroll-contain"
         ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}

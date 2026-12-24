@@ -31,6 +31,7 @@ import {
   announcementEmailNote,
   looksLikeHeader,
   mappingProblems,
+  missingFromFileNote,
   parseLineupTable,
   parseNameList,
   planSummary,
@@ -823,7 +824,7 @@ export default function LineupImportScreen() {
           {plan.missingFromFile.length > 0 ? (
             <View>
               <Text style={styles.helpNote}>
-                {plan.missingFromFile.length} sets in this festival are not in your file. They stay as they are.
+                {missingFromFileNote(plan.missingFromFile.length)}
               </Text>
               {(showAllMissing ? plan.missingFromFile : plan.missingFromFile.slice(0, MISSING_INLINE)).map((m) => (
                 <Text key={m.setId} style={styles.helpNote}>
