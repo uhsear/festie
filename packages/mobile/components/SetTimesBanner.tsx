@@ -38,15 +38,12 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
-    marginTop: t.spacing[3],
+    // The status line above ends flush with its chips when the Festival ready card is hidden.
+    marginTop: t.spacing[2],
     marginBottom: t.spacing[3],
-    padding: t.spacing[4],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.card,
   },
-  text: { flex: 1, gap: t.spacing[1] },
-  title: { ...typeStyle('title'), color: t.colors.text.primary },
-  body: { ...typeStyle('label'), color: t.colors.text.secondary },
+  // One line when both texts fit; otherwise the second goes under the first.
+  text: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.spacing[2] },
+  title: { ...typeStyle('label', 600), flexShrink: 1, color: t.colors.text.primary },
+  body: { ...typeStyle('caption'), flexShrink: 1, color: t.colors.text.secondary },
 }));

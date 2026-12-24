@@ -398,7 +398,7 @@ function SetCardMobileImpl({
     AccessibilityInfo.announceForAccessibility(`Pick not saved for ${artistName}.`);
   }, [failed, artistName]);
   const subtitle = artistSubtitle(set, b2bSeparator);
-  const timeLabel = formatSetTimeRange(set) || (unscheduled && !stageName ? COPY.tba.group : COPY.tba.time);
+  const timeLabel = formatSetTimeRange(set) || COPY.tba.time;
   const lateNight = isAfterMidnight(set, days);
 
   // R19: live state drives the green border AND the green "now" progress bar.
@@ -409,9 +409,9 @@ function SetCardMobileImpl({
   const reminderA11y = reminderMinutes != null ? `Reminder ${reminderLeadA11y(reminderMinutes)} before` : null;
   const a11yName = subtitle ? `${artistName}, with ${subtitle}` : artistName;
   const a11yWhere = stageName ? `${a11yName}, ${stageName}` : a11yName;
-  const a11yBase = isLive
-    ? `${a11yWhere}, ${timeLabel}, live, ${livePct}% through`
-    : `${a11yWhere}, ${timeLabel}`;
+  // The list says once, above the acts with no set, that stage and time are not out.
+  const a11yWhen = unscheduled && !stageName ? a11yWhere : `${a11yWhere}, ${timeLabel}`;
+  const a11yBase = isLive ? `${a11yWhen}, live, ${livePct}% through` : a11yWhen;
   const a11yBody =
     (hasConflict ? `${a11yBase}, ${clashLabel ?? 'clash'}` : a11yBase) +
     (reminderA11y ? `, ${reminderA11y.toLowerCase()}` : '') +

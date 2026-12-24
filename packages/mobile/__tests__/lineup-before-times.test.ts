@@ -99,8 +99,22 @@ describe('an act with no set yet', () => {
   const card = read('components/SetCardMobile.tsx');
 
   it('has one body button with the test id and the full spoken name, and Pick beside it', () => {
-    expect(card).toContain('(unscheduled && !stageName ? COPY.tba.group : COPY.tba.time)');
-    expect(card).toContain('`${a11yWhere}, ${timeLabel}`');
+    // The card's own lines that build the label, run with stub values.
+    const lines = card.slice(card.indexOf('const a11yName ='), card.indexOf('// Ended sets dim'));
+    const spoken = (over: Record<string, unknown>) => {
+      const scope = {
+        artistName: 'Alpha', subtitle: '', stageName: '', unscheduled: true, timeLabel: 'Time TBA', isLive: false, livePct: 0,
+        hasConflict: false, clashLabel: null, reminderA11y: null, move: null, ...over,
+      };
+      return new Function(...Object.keys(scope), `${lines}; return a11yBody;`)(...Object.values(scope));
+    };
+    expect(spoken({})).toBe('Alpha');
+    expect(spoken({ subtitle: 'Beta', hasConflict: true })).toBe('Alpha, with Beta, clash');
+    // A real set with no time shows Time TBA, so it is still read out.
+    expect(spoken({ unscheduled: false, stageName: 'Main' })).toBe('Alpha, Main, Time TBA');
+    expect(spoken({ unscheduled: false, stageName: 'Main', timeLabel: '9 PM', isLive: true, livePct: 40 })).toBe(
+      'Alpha, Main, 9 PM, live, 40% through',
+    );
     const body = card.slice(card.indexOf('style={[styles.body, unscheduled'), card.indexOf('styles.footerUnscheduled]'));
     expect(body).toMatch(/onPress=\{onPress\}[^>]*accessibilityLabel=\{a11yBody\}\s*testID=\{`set-card-\$\{set\.id\}`\}/);
     expect(body).toContain('</AppPressable>');
