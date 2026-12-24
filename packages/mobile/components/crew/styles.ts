@@ -96,6 +96,17 @@ export const useStyles = makeStyles((t) => ({
     paddingTop: t.spacing[1],
     gap: t.spacing[3],
   },
+  // The gap of tabScroll, tabFooter and the Money tab, so a stacked column reads as the normal flow.
+  column: {
+    gap: t.spacing[3],
+  },
+  columnSplit: {
+    flex: 1,
+  },
+  columnsRow: {
+    flexDirection: 'row',
+    gap: t.spacing[4],
+  },
   // Members-tab footer (Manage cluster + danger actions).
   tabFooter: {
     gap: t.spacing[3],
@@ -295,6 +306,20 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingTop: t.spacing[3],
     paddingBottom: t.spacing[1],
+  },
+  // A section title with its add button on the right. The wrap drops the button to its own row at large text.
+  sectionHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[2],
+    minHeight: 44,
+  },
+  sectionHeadTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
   },
   // The row above owns the spacing, so the label and its badge share one centre line.
   sectionLabelFlush: {

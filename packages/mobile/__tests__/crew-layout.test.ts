@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { read } from './read-source';
+import CrewColumns from '../components/crew/CrewColumns';
+// The window hook is mocked to a plain function, so it is called here under a name without `use`.
+import { usePaneWidth as paneWidthNow } from '../lib/columns';
+
+const win = vi.hoisted(() => ({ width: 0, fontScale: 1 }));
+vi.mock('react-native', () => ({ View: 'View', useWindowDimensions: () => win }));
+vi.mock('../hooks/useTokens', () => ({ MAX_FONT_SCALE: 1.4 }));
+vi.mock('../components/crew/styles', () => ({
+  useStyles: () => ({ column: 'column', columnSplit: 'split', columnsRow: 'row' }),
+}));
 
 const crew = read('app/(tabs)/crew.tsx');
 
@@ -26,7 +36,50 @@ describe('T26 mobile crew layout', () => {
     expect(loading.match(/<Skeleton height=\{44\}/g)).toHaveLength(1);
     expect(loading.indexOf('<Skeleton height={44}')).toBeGreaterThan(row);
     // The body takes the slack, so the row stands at the bottom.
-    expect(loading).toContain('style={[styles.crewChrome, styles.flex1, tabletInset]}');
+    expect(loading).toContain('style={[styles.crewChrome, styles.flex1]}');
+  });
+
+  it('splits a tab into two columns from an unfolded phone up, and stays one column at large text', () => {
+    const widths = [320, 360, 411, 599, 673, 800, 1280];
+    const panes = (fontScale: number) =>
+      widths.map((width) => {
+        Object.assign(win, { width, fontScale });
+        return paneWidthNow();
+      });
+    expect(panes(1)).toEqual([null, null, null, null, 312.5, 376, 616]);
+    expect(panes(1.4)).toEqual([null, null, null, null, null, null, 616]);
+  });
+
+  it('keeps one tree in both shapes, so an unfold does not remount an open form', () => {
+    type Box = { type: unknown; props: { style: unknown[]; children: Box[] } };
+    const columnsAt = (width: number, right: string | null = 'right') => {
+      Object.assign(win, { width, fontScale: 1 });
+      return CrewColumns({ left: 'left', right }) as unknown as Box;
+    };
+    const [narrow, wide] = [columnsAt(411), columnsAt(673)];
+    for (const tree of [narrow, wide]) {
+      expect(tree.type).toBe('View');
+      expect(tree.props.children.map((c) => [c.type, c.props.children])).toEqual([['View', 'left'], ['View', 'right']]);
+    }
+    expect(narrow.props.style).toEqual(['column', false]);
+    expect(wide.props.style).toEqual(['column', 'row']);
+    expect(wide.props.children[1]!.props.style).toEqual(['column', 'split']);
+    // An ended festival can leave one side empty: the other then takes the full width.
+    expect(columnsAt(673, null).props.style).toEqual(['column', false]);
+    expect(columnsAt(673, null).props.children[1]).toBeNull();
+  });
+
+  it('puts every tab in the two columns, with SOS alerts, faces and the invite card above them on Find', () => {
+    for (const file of ['crew/CrewFindTab', 'crew/CrewPlanTab', 'crew/CrewMembersTab', 'CrewExpenses']) {
+      expect(read(`components/${file}.tsx`).match(/<CrewColumns\b/g), file).toHaveLength(1);
+    }
+    const find = read('components/crew/CrewFindTab.tsx');
+    const [left, right] = [find.indexOf('const left = ('), find.indexOf('const right = (')];
+    for (const above of ['<CrewSos', '<CrewFacesRow', '{inviteCard}']) expect(find.indexOf(above)).toBeLessThan(left);
+    expect(find.indexOf('<CrewCheckIn')).toBeGreaterThan(left);
+    expect(find.indexOf('<CrewMeetingPoints\n')).toBeLessThan(right);
+    expect(find.indexOf('<CrewStatus')).toBeGreaterThan(right);
+    expect(find).toMatch(/\{above\}\s*<CrewColumns left=\{left\} right=\{right\} \/>/);
   });
 
   it('no longer reads map-pin params', () => {

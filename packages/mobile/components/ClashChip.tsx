@@ -6,12 +6,17 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTo
 import AppPressable from './AppPressable';
 import { ClashSwatch } from './ClashHatch';
 
+// 32 tall plus 6 on each side keeps the 44 target.
+const COMPACT_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
+
 interface ClashChipProps {
   count: number;
   picked: number;
+  /** Slim variant for the schedule status line. */
+  compact?: boolean;
 }
 
-export default function ClashChip({ count, picked }: ClashChipProps) {
+export default function ClashChip({ count, picked, compact }: ClashChipProps) {
   const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
@@ -20,7 +25,7 @@ export default function ClashChip({ count, picked }: ClashChipProps) {
     // View as shows someone else's sets, so "No clashes" would mislead.
     if (picked === 0 || target !== null) return null;
     return (
-      <View style={styles.none} accessible accessibilityRole="text">
+      <View style={[styles.none, compact && styles.compact]} accessible accessibilityRole="text">
         <Text style={styles.noneText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {COPY.clash.none}
         </Text>
@@ -29,7 +34,8 @@ export default function ClashChip({ count, picked }: ClashChipProps) {
   }
   return (
     <AppPressable
-      style={styles.chip}
+      style={[styles.chip, compact && styles.compact]}
+      hitSlop={compact ? COMPACT_HIT_SLOP : undefined}
       onPress={() => router.navigate({ pathname: '/(tabs)/picks', params: { show: 'clashes' } })}
       accessibilityRole="button"
       accessibilityLabel={clashChipA11y(count)}
@@ -58,6 +64,10 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     minHeight: 44,
     paddingHorizontal: t.spacing[3],
+  },
+  compact: {
+    minHeight: 32,
+    paddingHorizontal: t.spacing[2],
   },
   noneText: {
     ...typeStyle('label'),

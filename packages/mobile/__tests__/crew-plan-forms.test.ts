@@ -126,6 +126,9 @@ describe('list row actions', () => {
     expect(src).toContain('name="compass-outline"');
     expect(src).toContain('name="navigate-outline"');
     expect(src).toContain('const stackActions = useLargeText() || width < 400;');
+    // Half of a wide screen is narrow too, so a list in a column goes by the column.
+    expect(src).toContain('const width = columnWidth ?? windowWidth;');
+    expect(read('components/crew/CrewFindTab.tsx')).toContain('columnWidth={paneWidth}');
   });
 
   it('removes a packing item from the rename row, before the blur can save and close it', () => {

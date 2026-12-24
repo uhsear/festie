@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -69,6 +69,8 @@ interface ScheduleControlsProps {
   stageFilterActive: boolean;
   stages: Stage[];
   timelessSets: FestivalSet[];
+  /** The clash chip and the up-next countdown, while a Timeline is drawn. */
+  timelineStatus: ReactNode;
   user: User | null;
   viewAs: UseViewAsReturn;
   viewMode: "timeline" | "cards";
@@ -112,6 +114,7 @@ export default function ScheduleControls({
   stageFilterActive,
   stages,
   timelessSets,
+  timelineStatus,
   user,
   viewAs,
   viewMode,
@@ -145,6 +148,7 @@ export default function ScheduleControls({
   const statusItems = (
     <>
       <ScheduleStatusLine showSave={!!currentProfile} />
+      {timelineStatus}
       {showPhaseActions && phase ? (
         <PhaseHomeActions compact actions={homeActions} onDismiss={() => dismissPhaseBand(phase)} />
       ) : null}

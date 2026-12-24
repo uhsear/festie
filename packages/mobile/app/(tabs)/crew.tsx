@@ -7,7 +7,6 @@ import {
   AppState,
   Share,
   AccessibilityInfo,
-  useWindowDimensions,
   Platform,
   type TextInputInstance,
 } from 'react-native';
@@ -41,7 +40,7 @@ import {
   crewFestivalChoices,
 } from '@festie/shared/utils';
 import type { Crew, CrewMember } from '@festie/shared/types';
-import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
 import Button from '../../components/Button';
@@ -54,6 +53,7 @@ import FestivalChoiceSheet from '../../components/FestivalChoiceSheet';
 import HandOverSheet from '../../components/HandOverSheet';
 import CrewTabBar, { type CrewTabKey } from '../../components/CrewTabBar';
 import { festivalForCrew } from '../../lib/crewFestival';
+import { usePaneWidth } from '../../lib/columns';
 import { nextJoinSelect } from '../../lib/crewJoinSelect';
 import InviteQRSheet from '../../components/InviteQRSheet';
 import FreshnessChip from '../../components/FreshnessChip';
@@ -78,15 +78,10 @@ const CREW_ERROR_RETRY_MS = 30_000;
 const memberName = (m: CrewMember, fallback: string) => crewMemberLabel(m, fallback);
 
 function CrewScreen() {
-  const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
 
-  // On tablet-width screens, inset the content so menu items and member rows
-  // don't stretch edge-to-edge into an uncomfortably wide single column.
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 768;
-  const tabletInset = useMemo(() => (isTablet ? { paddingHorizontal: t.spacing[6] } : null), [isTablet, t.spacing]);
+  const paneWidth = usePaneWidth();
 
   // Bottom padding via the shared inset hook (single source of truth for the
   // home-indicator cushion). Crew is a TAB screen — the tab bar in (tabs)/_layout
@@ -100,17 +95,17 @@ function CrewScreen() {
   const tabBodyStyle = useMemo(() => [styles.flex1, { marginBottom: tabBarInset }], [styles.flex1, tabBarInset]);
   const listBottomPad = useListBottomInset({ includeSafeArea: false });
   const memberListStyle = useMemo(
-    () => [styles.memberList, tabletInset, { paddingBottom: listBottomPad }],
-    [styles.memberList, tabletInset, listBottomPad],
+    () => [styles.memberList, { paddingBottom: listBottomPad }],
+    [styles.memberList, listBottomPad],
   );
   const formScrollStyle = useMemo(
-    () => [styles.formScroll, tabletInset, { paddingBottom: listBottomPad }],
-    [styles.formScroll, tabletInset, listBottomPad],
+    () => [styles.formScroll, { paddingBottom: listBottomPad }],
+    [styles.formScroll, listBottomPad],
   );
   // Per-tab scroll padding for the non-Members tabs (Plan / Logistics / Money).
   const tabScrollStyle = useMemo(
-    () => [styles.tabScroll, tabletInset, { paddingBottom: listBottomPad }],
-    [styles.tabScroll, tabletInset, listBottomPad],
+    () => [styles.tabScroll, { paddingBottom: listBottomPad }],
+    [styles.tabScroll, listBottomPad],
   );
 
   const user = useAuthStore((s) => s.user);
@@ -646,7 +641,7 @@ function CrewScreen() {
   // chrome + Find tab geometry instead of a bare spinner, so the layout
   // doesn't jump when data lands. (Cached crews render immediately and skip
   // this branch entirely — this is the cold-start case only.)
-  if (status === 'loading') return <CrewLoadingState tabletInset={tabletInset} tabBodyStyle={tabBodyStyle} />;
+  if (status === 'loading') return <CrewLoadingState tabBodyStyle={tabBodyStyle} />;
 
   if (status === 'joining') return <CrewJoiningState tabBodyStyle={tabBodyStyle} />;
 
@@ -798,7 +793,7 @@ function CrewScreen() {
           the notice line. With none of them it takes no space. The invite card is setup, so it
           scrolls inside each tab body; the code strip lives in the Members header. */}
       {actionError || showMetaRow || notice ? (
-        <View style={[styles.crewChrome, tabletInset]}>
+        <View style={[styles.crewChrome]}>
           {/* Mutation failures stay assertive; a failed refresh is a quiet row at the top of each tab body (matches web StaleNote). */}
           {actionError ? (
             <>
@@ -873,6 +868,7 @@ function CrewScreen() {
             memberListStyle={memberListStyle}
             members={members}
             openTotemEditor={openTotemEditor}
+            paneWidth={paneWidth}
             reformBusy={reformBusy}
             regenBusy={regenBusy}
             renameBusy={renameBusy}

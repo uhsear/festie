@@ -53,12 +53,6 @@ export default function CrewMoneyTab({
       automaticallyAdjustKeyboardInsets
     >
       {staleNote}
-      <View style={styles.sectionLabelRow}>
-        <SectionLabel style={styles.sectionLabelFlush}>Expenses</SectionLabel>
-        {hasUnsettledBalance ? (
-          <View style={styles.unsettledDot} accessible accessibilityLabel="You have an unsettled balance" />
-        ) : null}
-      </View>
       <View
         onLayout={(e) => {
           expensesY.current = e.nativeEvent.layout.y;
@@ -68,6 +62,14 @@ export default function CrewMoneyTab({
           crewId={crew.id}
           members={members}
           currentUserId={user.id}
+          heading={
+            <View style={styles.sectionHeadTitle}>
+              <SectionLabel style={styles.sectionLabelFlush}>Expenses</SectionLabel>
+              {hasUnsettledBalance ? (
+                <View style={styles.unsettledDot} accessible accessibilityLabel="You have an unsettled balance" />
+              ) : null}
+            </View>
+          }
           onFormShown={(y) =>
             moneyScrollRef.current?.scrollTo({
               y: Math.max(0, expensesY.current + y - t.spacing[2]),

@@ -8,12 +8,10 @@ import SosControl, { SOS_CONTROL_SIZE } from '../SosControl';
 import { useStyles } from './styles';
 
 interface CrewLoadingStateProps {
-  tabletInset: { paddingHorizontal: number } | null;
   tabBodyStyle?: StyleProp<ViewStyle>;
 }
 
 export default function CrewLoadingState({
-  tabletInset,
   tabBodyStyle,
 }: CrewLoadingStateProps) {
   const styles = useStyles();
@@ -22,7 +20,7 @@ export default function CrewLoadingState({
   <View style={[styles.screen, tabBodyStyle]} testID="crew-screen">
     <ScreenHeader title="Crew" icon="people" />
     <View
-      style={[styles.crewChrome, styles.flex1, tabletInset]}
+      style={[styles.crewChrome, styles.flex1]}
       accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }}
       accessibilityLabel="Loading your crews"
     >

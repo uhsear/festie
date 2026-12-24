@@ -23,12 +23,12 @@ export const useStyles = makeStyles((t) => ({
   // so they still comfortably meet WCAG 2.5.5 without the extra gap).
   // The switcher draws a heading above its track, so the row aligns to the bottom; the buttons'
   // 4px bottom margin then centres their 44px on the 52px track.
+  // No vertical padding: the header above and the day row below bring the gaps.
   viewSwitcher: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
   },
   // Before set times are out the row holds a search button and the filter icon, with no heading or
   // track to line up with. It is as high as searchBar, so opening search moves nothing below it.
@@ -44,6 +44,29 @@ export const useStyles = makeStyles((t) => ({
   switcherFlex: {
     flex: 1,
     minWidth: 0,
+  },
+  // What the switch gets on a 360dp phone; less cuts its labels at text scale 1.2. The days take the rest,
+  // so four chips fit in a 673dp window. A minWidth here would cut them off: Yoga adds a share on top of it.
+  switcherWithDays: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 232,
+  },
+  // Beside the search field the days take the larger share. Days that do not fit scroll.
+  // The negative margin cancels half of the chips' own top padding, which centres them on the search field.
+  daySlot: {
+    flex: 1.4,
+    minWidth: 0,
+    marginTop: -t.spacing[1],
+    marginLeft: t.spacing[1],
+  },
+  // On a wide screen the switch or the search field stays under about 480dp,
+  rowCap: {
+    maxWidth: 560,
+  },
+  // and with the days beside it, neither one gets much over 400dp.
+  rowCapWithDays: {
+    maxWidth: 820,
   },
   // DC1 (Option C) — Switch / Now&Next moved into ScreenHeader's trailing slot.
   headerActions: {
@@ -101,12 +124,11 @@ export const useStyles = makeStyles((t) => ({
     borderRadius: 3,
     backgroundColor: t.colors.accent.aqua,
   },
-  // Stands in for viewSwitcher while search is open, with the same vertical padding.
+  // Stands in for viewSwitcher while search is open, so it has no vertical padding either.
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
-    paddingVertical: t.spacing[3],
   },
   searchRow: {
     flex: 1,
@@ -306,6 +328,16 @@ export const useStyles = makeStyles((t) => ({
   },
   separator: {
     height: t.spacing[3],
+  },
+  cellRow: {
+    flexDirection: 'row',
+    // A card with a clash chip or a long name is taller; its neighbour keeps its own height.
+    alignItems: 'flex-start',
+    gap: t.spacing[3],
+  },
+  cell: {
+    flex: 1,
+    minWidth: 0,
   },
   // flex:1 binds the cards FlatList / fallback ScrollView to the (overflow-clipped)
   // container so they scroll internally up to the tab bar instead of sizing to

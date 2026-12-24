@@ -31,9 +31,13 @@ import CrewMyDays from '../CrewMyDays';
 import CrewLockRow from '../CrewLockRow';
 import MemberDayChips from '../MemberDayChips';
 import { useRef, useState, type Dispatch, type ReactElement, type ReactNode, type SetStateAction } from 'react';
+import { chunkCells } from '../../lib/columns';
+import CrewColumns from './CrewColumns';
 import MemberSafetySheet from './MemberSafetySheet';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useStyles } from './styles';
+
+type MemberRow = CrewMember & { key: string };
 
 interface CrewMembersTabProps {
   crew: Crew;
@@ -62,6 +66,8 @@ interface CrewMembersTabProps {
   isOwner: boolean;
   /** The festival on screen is archived; it need not be the crew's. */
   readOnly: boolean;
+  /** Width of one member column, or null while the tab is one column. */
+  paneWidth: number | null;
   memberListStyle: StyleProp<ViewStyle>;
   members: CrewMember[];
   openTotemEditor: (c: Crew) => void;
@@ -113,6 +119,7 @@ export default function CrewMembersTab({
   memberListStyle,
   members,
   openTotemEditor,
+  paneWidth,
   reformBusy,
   regenBusy,
   renameBusy,
@@ -137,7 +144,12 @@ export default function CrewMembersTab({
   const t = useTokens();
   const largeText = useLargeText();
   const blockedUserIds = useModerationStore((s) => s.blockedUserIds);
-  const listRef = useRef<FlatList<CrewMember>>(null);
+  const rows = chunkCells(
+    members.map((m): MemberRow => ({ ...m, key: m.userId })),
+    paneWidth ? 2 : 1,
+    (row): row is MemberRow => true,
+  );
+  const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
   const keyboardInset = useKeyboardInset(() => {
     if (TextInput.State.currentlyFocusedInput()) listRef.current?.scrollToEnd();
   });
@@ -191,61 +203,64 @@ export default function CrewMembersTab({
       )}
     </AppPressable>
   );
+  const renderMember = (item: CrewMember) => {
+    const rowIsOwner = memberIsOwner(item, crew.owner);
+    const displayName = crewMemberLabel(item);
+    const isSelf = item.userId === user.id;
+    const menuLabel = canManageMember(item) ? MODERATION_COPY.memberOptionsLabel : MODERATION_COPY.menuLabel;
+    return (
+      <View key={item.userId} style={[styles.memberRow, largeText && styles.memberRowWrap, paneWidth ? { width: paneWidth } : null]}>
+        <Avatar name={displayName} image={memberAvatarUrl(item, FESTIE_ORIGIN)} size="md" decorative />
+        <View style={styles.memberInfo}>
+          {/* One stop for a screen reader. "(you)" stays outside the name, so a cut-off name never hides it. */}
+          <View
+            accessible={isSelf}
+            accessibilityLabel={isSelf ? `${displayName} (you)` : undefined}
+            style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[1] }}
+          >
+            <Text style={[styles.memberName, { flexShrink: 1 }]} numberOfLines={2}>
+              {displayName}
+            </Text>
+            {isSelf ? <Text style={styles.memberName}>(you)</Text> : null}
+          </View>
+          {blockedUserIds.includes(item.userId) ? <Text style={styles.memberRole}>{MODERATION_COPY.blockedBadge}</Text> : null}
+          <MemberDayChips
+            userId={item.userId}
+            role={rowIsOwner ? 'Owner' : undefined}
+            days={crewFestival ? festivalDays : []}
+          />
+        </View>
+        {!isSelf ? (
+          <AppPressable
+            testID={`crew-member-safety-${item.userId}`}
+            onPress={() => setSafetyMember(item)}
+            style={styles.manageButton}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`${menuLabel} ${displayName}`}
+          >
+            <Ionicons name="ellipsis-horizontal" size={t.iconSize.sm} color={t.colors.text.secondary} />
+          </AppPressable>
+        ) : null}
+      </View>
+    );
+  };
   return (
     <>
     <FlatList
       ref={listRef}
       style={tabBodyStyle}
-      data={members}
-      keyExtractor={(m) => m.userId}
+      data={rows}
+      keyExtractor={(row) => row.key}
       contentContainerStyle={memberListStyle}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
       refreshControl={crewRefreshControl}
-      renderItem={({ item }) => {
-        const rowIsOwner = memberIsOwner(item, crew.owner);
-        const displayName = crewMemberLabel(item);
-        const isSelf = item.userId === user.id;
-        const menuLabel = canManageMember(item) ? MODERATION_COPY.memberOptionsLabel : MODERATION_COPY.menuLabel;
-        return (
-          <View style={[styles.memberRow, largeText && styles.memberRowWrap]}>
-            <Avatar name={displayName} image={memberAvatarUrl(item, FESTIE_ORIGIN)} size="md" decorative />
-            <View style={styles.memberInfo}>
-              {/* One stop for a screen reader. "(you)" stays outside the name, so a cut-off name never hides it. */}
-              <View
-                accessible={isSelf}
-                accessibilityLabel={isSelf ? `${displayName} (you)` : undefined}
-                style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[1] }}
-              >
-                <Text style={[styles.memberName, { flexShrink: 1 }]} numberOfLines={2}>
-                  {displayName}
-                </Text>
-                {isSelf ? <Text style={styles.memberName}>(you)</Text> : null}
-              </View>
-              {blockedUserIds.includes(item.userId) ? <Text style={styles.memberRole}>{MODERATION_COPY.blockedBadge}</Text> : null}
-              <MemberDayChips
-                userId={item.userId}
-                role={rowIsOwner ? 'Owner' : undefined}
-                days={crewFestival ? festivalDays : []}
-              />
-            </View>
-            {!isSelf ? (
-              <AppPressable
-                testID={`crew-member-safety-${item.userId}`}
-                onPress={() => setSafetyMember(item)}
-                style={styles.manageButton}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`${menuLabel} ${displayName}`}
-              >
-                <Ionicons name="ellipsis-horizontal" size={t.iconSize.sm} color={t.colors.text.secondary} />
-              </AppPressable>
-            ) : null}
-          </View>
-        );
-      }}
+      renderItem={({ item }) =>
+        'items' in item ? <View style={styles.columnsRow}>{item.items.map(renderMember)}</View> : renderMember(item)
+      }
       ListHeaderComponent={
         <View style={styles.membersHeader}>
           {staleNote}
@@ -270,270 +285,279 @@ export default function CrewMembersTab({
       ListFooterComponent={
         <>{readOnly ? null : (
         <View style={styles.tabFooter}>
-          {!readOnly && crewFestival ? (
-            <CrewMyDays crewId={crew.id} myUserId={user.id} days={festivalDays} />
-          ) : null}
-
-          {!readOnly && crew.inviteCode ? (
-            <>
-              <SectionLabel>Invite and setup</SectionLabel>
-              <View style={styles.inviteBar}>
-                <Ionicons name="key-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
-                <Text style={styles.inviteLabel} maxFontSizeMultiplier={MAX_FONT_SCALE} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>Invite code</Text>
-                <Text style={styles.inviteCode} testID="crew-invite-code" maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLabel={`Invite code ${crew.inviteCode}`}>
-                  {crew.inviteCode}
-                </Text>
-                {inviteExpiry ? (
-                  <Text style={styles.inviteExpiry} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {inviteExpired && !isOwner
-                      ? 'Expired. Ask the crew owner for a new link.'
-                      : inviteExpiry}
-                  </Text>
+          <CrewColumns
+            left={crewFestival || crew.inviteCode ? (
+              <>
+                {!readOnly && crewFestival ? (
+                  <CrewMyDays crewId={crew.id} myUserId={user.id} days={festivalDays} columnWidth={paneWidth} />
                 ) : null}
-                {inviteExpired ? (
-                  isOwner ? <View style={styles.inviteActions}>{newCodeButton}</View> : null
-                ) : (
-                  <View style={[styles.inviteActions, largeText && styles.inviteActionsWrap]}>
+
+                {!readOnly && crew.inviteCode ? (
+                  <>
+                    <SectionLabel>Invite and setup</SectionLabel>
+                    <View style={styles.inviteBar}>
+                      <Ionicons name="key-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
+                      <Text style={styles.inviteLabel} maxFontSizeMultiplier={MAX_FONT_SCALE} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>Invite code</Text>
+                      <Text style={styles.inviteCode} testID="crew-invite-code" maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLabel={`Invite code ${crew.inviteCode}`}>
+                        {crew.inviteCode}
+                      </Text>
+                      {inviteExpiry ? (
+                        <Text style={styles.inviteExpiry} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                          {inviteExpired && !isOwner
+                            ? 'Expired. Ask the crew owner for a new link.'
+                            : inviteExpiry}
+                        </Text>
+                      ) : null}
+                      {inviteExpired ? (
+                        isOwner ? <View style={styles.inviteActions}>{newCodeButton}</View> : null
+                      ) : (
+                        <View style={[styles.inviteActions, largeText && styles.inviteActionsWrap]}>
+                          <AppPressable
+                            testID="crew-action-share-invite"
+                            onPress={() => handleShareInvite(crew.inviteCode!, crew.name)}
+                            style={[styles.inviteActionButton, !largeText && styles.inviteActionEqual]}
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel="Share invite link"
+                          >
+                            <Ionicons name="share-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                            <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Share</Text>
+                          </AppPressable>
+                          <AppPressable
+                            testID="crew-action-show-invite-qr"
+                            onPress={() => setInviteQrOpen(true)}
+                            style={[styles.inviteActionButton, !largeText && styles.inviteActionEqual]}
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel="Show QR code"
+                          >
+                            <Ionicons name="qr-code-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                            <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>QR code</Text>
+                          </AppPressable>
+                        </View>
+                      )}
+                      {crew.maxMembers && members.length >= crew.maxMembers ? (
+                        <Text style={styles.inviteExpiry} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                          {crewCopy.inviteCrewFull(isOwner)}
+                        </Text>
+                      ) : null}
+                      {!isOwner && crew.inviteLocked ? (
+                        <View style={styles.lockedLine} accessible accessibilityRole="text" accessibilityLabel={COPY.crewLock.lockedLine}>
+                          <Ionicons name="lock-closed-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
+                          <Text style={styles.inviteExpiry} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                            {COPY.crewLock.lockedLine}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            right={
+              <>
+                <SectionLabel>Manage</SectionLabel>
+
+                {newCrewRow}
+                {isOwner && !readOnly && crew.inviteCode ? <CrewLockRow crewId={crew.id} /> : null}
+                {crew.inviteCode && !inviteExpired ? newCodeButton : null}
+
+                {/* Owner-only crew totem editor (rally marker: emoji + name). */}
+                {isOwner ? (
+                  totemEditOpen ? (
+                    <View style={styles.forceAddBox}>
+                      <Text style={styles.formLabel}>Crew totem</Text>
+                      <View style={styles.totemFieldRow}>
+                        <TextField
+                          style={[styles.input, styles.totemEmojiInput]}
+                          placeholder="Emoji"
+                          value={editTotemEmoji}
+                          onChangeText={setEditTotemEmoji}
+                          maxLength={16}
+                          autoCorrect={false}
+                          accessibilityLabel="Crew totem emoji"
+                        />
+                        <TextField
+                          style={[styles.input, styles.totemNameInput]}
+                          placeholder="Totem name"
+                          value={editTotemName}
+                          onChangeText={setEditTotemName}
+                          maxLength={40}
+                          returnKeyType="done"
+                          onSubmitEditing={() => handleSaveTotem(crew.id)}
+                          accessibilityLabel="Crew totem name"
+                        />
+                      </View>
+                      <View style={styles.forceAddRow}>
+                        <Button
+                          variant="secondary"
+                          label="Cancel"
+                          onPress={() => setTotemEditOpen(false)}
+                          accessibilityHint="Closes the totem editor"
+                          style={styles.flexButton}
+                        />
+                        <Button
+                          label={totemBusy ? 'Saving…' : 'Save totem'}
+                          onPress={() => handleSaveTotem(crew.id)}
+                          disabled={totemBusy}
+                          style={styles.flexButton}
+                        />
+                      </View>
+                    </View>
+                  ) : (
                     <AppPressable
-                      testID="crew-action-share-invite"
-                      onPress={() => handleShareInvite(crew.inviteCode!, crew.name)}
-                      style={[styles.inviteActionButton, !largeText && styles.inviteActionEqual]}
-                      activeOpacity={0.7}
+                      testID="crew-action-edit-totem"
+                      style={styles.overlapToggle}
+                      onPress={() => openTotemEditor(crew)}
+                      activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel="Share invite link"
+                      accessibilityLabel={crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
                     >
-                      <Ionicons name="share-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                      <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Share</Text>
+                      <Ionicons name="flag-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                      <Text style={styles.overlapToggleText}>
+                        {crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
+                      </Text>
+                      <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                     </AppPressable>
+                  )
+                ) : null}
+                {isOwner && !totemEditOpen ? <Text style={styles.formHint}>{crewCopy.totemExplainer}</Text> : null}
+
+                {/* Rename (owner). */}
+                {isOwner ? (
+                  renameOpen ? (
+                    <View style={styles.forceAddBox}>
+                      <Text style={styles.formLabel}>Crew name</Text>
+                      <TextField
+                        style={styles.input}
+                        value={renameText}
+                        onChangeText={setRenameText}
+                        maxLength={60}
+                        returnKeyType="done"
+                        onSubmitEditing={() => handleSaveRename(crew.id)}
+                        accessibilityLabel="Crew name"
+                      />
+                      <View style={styles.forceAddRow}>
+                        <Button
+                          variant="secondary"
+                          label="Cancel"
+                          onPress={() => setRenameOpen(false)}
+                          accessibilityHint="Closes the rename form"
+                          style={styles.flexButton}
+                        />
+                        <Button
+                          label={renameBusy ? 'Saving…' : 'Save'}
+                          onPress={() => handleSaveRename(crew.id)}
+                          disabled={renameBusy || !renameText.trim() || renameText.trim() === crew.name}
+                          style={styles.flexButton}
+                        />
+                      </View>
+                    </View>
+                  ) : (
                     <AppPressable
-                      testID="crew-action-show-invite-qr"
-                      onPress={() => setInviteQrOpen(true)}
-                      style={[styles.inviteActionButton, !largeText && styles.inviteActionEqual]}
-                      activeOpacity={0.7}
+                      testID="crew-action-rename"
+                      style={styles.overlapToggle}
+                      onPress={() => {
+                        setRenameText(crew.name);
+                        setRenameOpen(true);
+                      }}
+                      activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel="Show QR code"
+                      accessibilityLabel="Rename crew"
                     >
-                      <Ionicons name="qr-code-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                      <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>QR code</Text>
+                      <Ionicons name="pencil-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                      <Text style={styles.overlapToggleText}>Rename crew</Text>
+                      <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                     </AppPressable>
-                  </View>
-                )}
-                {crew.maxMembers && members.length >= crew.maxMembers ? (
-                  <Text style={styles.inviteExpiry} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {crewCopy.inviteCrewFull(isOwner)}
-                  </Text>
+                  )
                 ) : null}
-                {!isOwner && crew.inviteLocked ? (
-                  <View style={styles.lockedLine} accessible accessibilityRole="text" accessibilityLabel={COPY.crewLock.lockedLine}>
-                    <Ionicons name="lock-closed-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
-                    <Text style={styles.inviteExpiry} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      {COPY.crewLock.lockedLine}
-                    </Text>
+
+                {/* Force-add by username (admin-gated server-side). Shown to admins only. */}
+                {user.isAdmin ? (
+                  forceAddOpen ? (
+                    <View style={styles.forceAddBox}>
+                      <Text style={styles.formLabel}>Username</Text>
+                      <Text style={styles.formHint}>Admin only.</Text>
+                      <TextField
+                        style={styles.input}
+                        placeholder="username"
+                        value={forceAddName}
+                        onChangeText={setForceAddName}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        returnKeyType="done"
+                        onSubmitEditing={() => handleForceAdd(crew.id)}
+                        accessibilityLabel="Username to add"
+                      />
+                      <View style={styles.forceAddRow}>
+                        <Button
+                          variant="secondary"
+                          label="Cancel"
+                          onPress={() => {
+                            setForceAddOpen(false);
+                            setForceAddName('');
+                          }}
+                          accessibilityHint="Closes the add member form"
+                          style={styles.flexButton}
+                        />
+                        <Button
+                          label={forceAddBusy ? 'Adding…' : 'Add'}
+                          onPress={() => handleForceAdd(crew.id)}
+                          disabled={forceAddBusy || !forceAddName.trim()}
+                          style={styles.flexButton}
+                        />
+                      </View>
+                    </View>
+                  ) : (
+                    <AppPressable
+                      testID="crew-action-force-add"
+                      style={styles.overlapToggle}
+                      onPress={() => setForceAddOpen(true)}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Add member by username"
+                      accessibilityHint="Admin only"
+                    >
+                      <Ionicons name="person-add-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                      <Text style={styles.overlapToggleText}>Add member by username</Text>
+                    </AppPressable>
+                  )
+                ) : null}
+
+                <View style={styles.footerActions}>
+                  <AppPressable
+                    testID="crew-action-leave"
+                    style={styles.dangerButton}
+                    onPress={() =>
+                      isOwner ? handleOwnerLeave(crew.id, crew.name, members, user.id) : handleLeave(crew.id)
+                    }
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Leave crew"
+                  >
+                    <Ionicons name="exit-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
+                    <Text style={styles.dangerButtonText}>Leave crew</Text>
+                  </AppPressable>
+                </View>
+                {isOwner ? (
+                  <View style={styles.footerActions}>
+                    <AppPressable
+                      testID="crew-action-delete"
+                      style={styles.dangerButton}
+                      onPress={() => handleDelete(crew.id, crew.name, members.length)}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Delete crew"
+                    >
+                      <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
+                      <Text style={styles.dangerButtonText}>Delete crew</Text>
+                    </AppPressable>
+                    <Text style={styles.formHint}>Deletes the crew for everyone.</Text>
                   </View>
                 ) : null}
-              </View>
-            </>
-          ) : null}
-
-          <SectionLabel>Manage</SectionLabel>
-
-          {newCrewRow}
-          {isOwner && !readOnly && crew.inviteCode ? <CrewLockRow crewId={crew.id} /> : null}
-          {crew.inviteCode && !inviteExpired ? newCodeButton : null}
-
-          {/* Owner-only crew totem editor (rally marker: emoji + name). */}
-          {isOwner ? (
-            totemEditOpen ? (
-              <View style={styles.forceAddBox}>
-                <Text style={styles.formLabel}>Crew totem</Text>
-                <View style={styles.totemFieldRow}>
-                  <TextField
-                    style={[styles.input, styles.totemEmojiInput]}
-                    placeholder="Emoji"
-                    value={editTotemEmoji}
-                    onChangeText={setEditTotemEmoji}
-                    maxLength={16}
-                    autoCorrect={false}
-                    accessibilityLabel="Crew totem emoji"
-                  />
-                  <TextField
-                    style={[styles.input, styles.totemNameInput]}
-                    placeholder="Totem name"
-                    value={editTotemName}
-                    onChangeText={setEditTotemName}
-                    maxLength={40}
-                    returnKeyType="done"
-                    onSubmitEditing={() => handleSaveTotem(crew.id)}
-                    accessibilityLabel="Crew totem name"
-                  />
-                </View>
-                <View style={styles.forceAddRow}>
-                  <Button
-                    variant="secondary"
-                    label="Cancel"
-                    onPress={() => setTotemEditOpen(false)}
-                    accessibilityHint="Closes the totem editor"
-                    style={styles.flexButton}
-                  />
-                  <Button
-                    label={totemBusy ? 'Saving…' : 'Save totem'}
-                    onPress={() => handleSaveTotem(crew.id)}
-                    disabled={totemBusy}
-                    style={styles.flexButton}
-                  />
-                </View>
-              </View>
-            ) : (
-              <AppPressable
-                testID="crew-action-edit-totem"
-                style={styles.overlapToggle}
-                onPress={() => openTotemEditor(crew)}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel={crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
-              >
-                <Ionicons name="flag-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                <Text style={styles.overlapToggleText}>
-                  {crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
-                </Text>
-                <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </AppPressable>
-            )
-          ) : null}
-          {isOwner && !totemEditOpen ? <Text style={styles.formHint}>{crewCopy.totemExplainer}</Text> : null}
-
-          {/* Rename (owner). */}
-          {isOwner ? (
-            renameOpen ? (
-              <View style={styles.forceAddBox}>
-                <Text style={styles.formLabel}>Crew name</Text>
-                <TextField
-                  style={styles.input}
-                  value={renameText}
-                  onChangeText={setRenameText}
-                  maxLength={60}
-                  returnKeyType="done"
-                  onSubmitEditing={() => handleSaveRename(crew.id)}
-                  accessibilityLabel="Crew name"
-                />
-                <View style={styles.forceAddRow}>
-                  <Button
-                    variant="secondary"
-                    label="Cancel"
-                    onPress={() => setRenameOpen(false)}
-                    accessibilityHint="Closes the rename form"
-                    style={styles.flexButton}
-                  />
-                  <Button
-                    label={renameBusy ? 'Saving…' : 'Save'}
-                    onPress={() => handleSaveRename(crew.id)}
-                    disabled={renameBusy || !renameText.trim() || renameText.trim() === crew.name}
-                    style={styles.flexButton}
-                  />
-                </View>
-              </View>
-            ) : (
-              <AppPressable
-                testID="crew-action-rename"
-                style={styles.overlapToggle}
-                onPress={() => {
-                  setRenameText(crew.name);
-                  setRenameOpen(true);
-                }}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="Rename crew"
-              >
-                <Ionicons name="pencil-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                <Text style={styles.overlapToggleText}>Rename crew</Text>
-                <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </AppPressable>
-            )
-          ) : null}
-
-          {/* Force-add by username (admin-gated server-side). Shown to admins only. */}
-          {user.isAdmin ? (
-            forceAddOpen ? (
-              <View style={styles.forceAddBox}>
-                <Text style={styles.formLabel}>Username</Text>
-                <Text style={styles.formHint}>Admin only.</Text>
-                <TextField
-                  style={styles.input}
-                  placeholder="username"
-                  value={forceAddName}
-                  onChangeText={setForceAddName}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="done"
-                  onSubmitEditing={() => handleForceAdd(crew.id)}
-                  accessibilityLabel="Username to add"
-                />
-                <View style={styles.forceAddRow}>
-                  <Button
-                    variant="secondary"
-                    label="Cancel"
-                    onPress={() => {
-                      setForceAddOpen(false);
-                      setForceAddName('');
-                    }}
-                    accessibilityHint="Closes the add member form"
-                    style={styles.flexButton}
-                  />
-                  <Button
-                    label={forceAddBusy ? 'Adding…' : 'Add'}
-                    onPress={() => handleForceAdd(crew.id)}
-                    disabled={forceAddBusy || !forceAddName.trim()}
-                    style={styles.flexButton}
-                  />
-                </View>
-              </View>
-            ) : (
-              <AppPressable
-                testID="crew-action-force-add"
-                style={styles.overlapToggle}
-                onPress={() => setForceAddOpen(true)}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="Add member by username"
-                accessibilityHint="Admin only"
-              >
-                <Ionicons name="person-add-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                <Text style={styles.overlapToggleText}>Add member by username</Text>
-              </AppPressable>
-            )
-          ) : null}
-
-          <View style={styles.footerActions}>
-            <AppPressable
-              testID="crew-action-leave"
-              style={styles.dangerButton}
-              onPress={() =>
-                isOwner ? handleOwnerLeave(crew.id, crew.name, members, user.id) : handleLeave(crew.id)
-              }
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Leave crew"
-            >
-              <Ionicons name="exit-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
-              <Text style={styles.dangerButtonText}>Leave crew</Text>
-            </AppPressable>
-          </View>
-          {isOwner ? (
-            <View style={styles.footerActions}>
-              <AppPressable
-                testID="crew-action-delete"
-                style={styles.dangerButton}
-                onPress={() => handleDelete(crew.id, crew.name, members.length)}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="Delete crew"
-              >
-                <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
-                <Text style={styles.dangerButtonText}>Delete crew</Text>
-              </AppPressable>
-              <Text style={styles.formHint}>Deletes the crew for everyone.</Text>
-            </View>
-          ) : null}
+              </>
+            }
+          />
           {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
         </View>
         )}</>

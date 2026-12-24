@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { View, Text, type TextInputInstance, AccessibilityInfo, Platform } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
@@ -34,6 +34,7 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSyncMarker from './CrewSyncMarker';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
+import { useStyles as useCrewStyles } from './crew/styles';
 import { festivalForCrew } from '../lib/crewFestival';
 import { formatClockTime } from '../lib/accountFormat';
 
@@ -58,6 +59,8 @@ interface CrewRidesProps {
   crewId: string;
   currentUserId: string;
   isOwner: boolean;
+  /** The section title. It stands here so the add button can share its row. */
+  heading?: ReactNode;
   /** Called with the form's y offset when it opens, so the parent can scroll to it. */
   onFormShown?: (y: number) => void;
 }
@@ -70,10 +73,11 @@ interface CrewRidesProps {
  * where they're leaving from and when (festival time). Members take or leave a
  * seat; the poster or the owner edits the ride. The screen owns loading.
  */
-export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown }: CrewRidesProps) {
+export default function CrewRides({ crewId, currentUserId, isOwner, heading, onFormShown }: CrewRidesProps) {
   const t = useTokens();
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const styles = useStyles();
+  const crewStyles = useCrewStyles();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
 
@@ -225,6 +229,12 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
 
   return (
     <View style={styles.container}>
+      <View style={crewStyles.sectionHead}>
+        {heading}
+        {readOnly || showForm ? null : (
+          <Button variant="secondary" icon="add" label="Post a ride" size="sm" onPress={openCreate} />
+        )}
+      </View>
       {readOnly ? (
         <Text style={styles.fieldLabel}>{crewFormCopy.readOnly}</Text>
       ) : showForm ? (
@@ -389,9 +399,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
           />
           {!canCreate ? <Text style={styles.fieldLabel}>{crewFormCopy.ride.needsOneField}</Text> : null}
         </View>
-      ) : (
-        <Button variant="secondary" icon="add" label="Post a ride" onPress={openCreate} />
-      )}
+      ) : null}
 
       {visibleOffers.length === 0 && status !== 'loaded' ? (
         <CrewSectionPlaceholder

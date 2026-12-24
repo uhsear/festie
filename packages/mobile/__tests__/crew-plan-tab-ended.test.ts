@@ -18,7 +18,7 @@ describe('crew header', () => {
   it('shows the meta row only with a totem or low power, and keeps the freshness chip out of it', () => {
     expect(screen).toContain('const showMetaRow = hasTotem || lowPowerMode;');
     expect(screen).toMatch(/\{showMetaRow \? \(\s*<View style=\{styles\.crewMetaRow\}>/);
-    const start = screen.indexOf('<View style={[styles.crewChrome, tabletInset]}>');
+    const start = screen.indexOf('<View style={[styles.crewChrome]}>');
     const chrome = screen.slice(start, screen.indexOf('<View style={tabBodyStyle}>', start));
     expect(chrome).toContain('<LowPowerIndicator />');
     expect(chrome).not.toContain('<FreshnessChip');
@@ -57,7 +57,8 @@ describe('Plan tab', () => {
       ['rides', 'rideOffers', 'CrewRides'],
     ]) {
       expect(plan).toContain(`useCrewStore((s) => s.${list}.length)`);
-      const section = plan.slice(plan.indexOf(`{hideSection('${key}', `), plan.indexOf(`<${component} `));
+      const section = plan.slice(plan.indexOf(`{hideSection('${key}', `), plan.indexOf(`scrollToForm('${key}', y)`));
+      expect(section).toContain(`<${component}`);
       expect(section).toContain('? null : (');
       expect(section).toContain('<SectionLabel');
     }
@@ -77,9 +78,9 @@ describe('crew lists on an archived festival', () => {
     expect(src.slice(src.indexOf(rule))).not.toMatch(/ = use(State|Ref|Effect|Memo|CrewStore|FormShown)\(/);
   });
 
-  it('Money shows one line when its load finished with no expenses', () => {
+  it('Money shows one line under its title when its load finished with no expenses', () => {
     expect(expenses).toMatch(
-      /if \(readOnly && status === 'loaded' && expenses\.length === 0\) \{\s*return <Text style=\{styles\.empty\}>No expenses were added\.<\/Text>;/,
+      /if \(readOnly && status === 'loaded' && expenses\.length === 0\) \{\s*return \(\s*<View style=\{styles\.container\}>\s*\{head\}\s*<Text style=\{styles\.empty\}>No expenses were added\.<\/Text>\s*<\/View>\s*\);/,
     );
   });
 

@@ -169,6 +169,8 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
 const useStyles = makeStyles((t: Tokens) => ({
   daysWrap: {
     position: 'relative',
+    // On a tablet the chips share this width instead of the whole window.
+    maxWidth: 760,
     paddingTop: t.spacing[2],
     paddingBottom: t.spacing[1],
   },

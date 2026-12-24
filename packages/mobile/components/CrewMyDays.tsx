@@ -22,15 +22,18 @@ interface CrewMyDaysProps {
   myUserId: string;
   /** Festival days of the crew's festival; position is the day index. */
   days: readonly FestivalDay[];
+  /** Width of the column that holds the card; without it, the card spans the window. */
+  columnWidth?: number | null;
 }
 
 /** "Your days": one Going / Maybe / Not going control per festival day. Tap the selected answer to clear it. */
-export default function CrewMyDays({ crewId, myUserId, days }: CrewMyDaysProps) {
+export default function CrewMyDays({ crewId, myUserId, days, columnWidth }: CrewMyDaysProps) {
   const styles = useStyles();
   const index = useCrewDaysIndex();
   const setMyDays = useCrewStore((s) => s.setMyDays);
   const largeText = useLargeText();
-  const { width } = useWindowDimensions();
+  const windowWidth = useWindowDimensions().width;
+  const width = columnWidth ?? windowWidth;
   // Beside the day, 'Not going' is cut on a narrow screen or at large text.
   const stacked = largeText || width < 375;
 

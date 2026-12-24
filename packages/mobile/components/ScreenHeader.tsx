@@ -81,8 +81,14 @@ export default function ScreenHeader({
       <DisplayWords text={title} fontSize={styles.title.fontSize} />
     </Text>
   );
+  const subtitleText = subtitle ? (
+    <Text style={styles.subtitle} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      {/* Trailing NBSP absorbs Fabric's single-line under-measure that ellipsized "3 members" (see OfflineStatusChip). */}
+      {subtitle + '\u00A0'}
+    </Text>
+  ) : null;
   return (
-    <View style={[styles.row, { paddingTop: topInset + t.spacing[4] }]}>
+    <View style={[styles.row, { paddingTop: topInset + t.spacing[2] }]}>
       {onBack ? (
         <AppPressable
           onPress={onBack}
@@ -108,21 +114,22 @@ export default function ScreenHeader({
           <AppPressable
             onPress={onTitlePress}
             accessibilityRole="button"
-            accessibilityLabel={titleAccessibilityLabel}
+            // A screen reader reads the label in place of the text inside, so the label carries the subtitle too.
+            accessibilityLabel={[titleAccessibilityLabel ?? title, subtitle].filter(Boolean).join('. ')}
             style={styles.titleButton}
           >
-            <View style={styles.titleButtonText}>{titleText}</View>
-            <Ionicons name="chevron-down" size={t.iconSize.action} color={t.colors.text.secondary} />
+            <View style={styles.titleRow}>
+              <View style={styles.titleButtonText}>{titleText}</View>
+              <Ionicons name="chevron-down" size={t.iconSize.action} color={t.colors.text.secondary} />
+            </View>
+            {subtitleText}
           </AppPressable>
         ) : (
-          titleText
+          <>
+            {titleText}
+            {subtitleText}
+          </>
         )}
-        {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {/* Trailing NBSP absorbs Fabric's single-line under-measure that ellipsized "3 members" (see OfflineStatusChip). */}
-            {subtitle + '\u00A0'}
-          </Text>
-        ) : null}
       </View>
       <View style={styles.right}>
         {hideBell ? null : <InboxBell />}
@@ -138,14 +145,14 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
-    // Top padding is supplied inline: `useHeaderTopInset() + spacing[4]`, so the header owns the top
+    // Top padding is supplied inline: `useHeaderTopInset() + spacing[2]`, so the header owns the top
     // safe-area inset exactly once, with or without a root banner above it. Only the bottom is
     // declared here so the symmetric value doesn't read as a double-applied top.
-    paddingBottom: t.spacing[4],
+    // spacing[2] is enough: the 44pt targets in the row already bring air around the title.
+    paddingBottom: t.spacing[2],
   },
   titleBlock: {
     flex: 1,
-    gap: t.spacing[1],
   },
   title: {
     ...typeStyle('heading'),
@@ -163,10 +170,13 @@ const useStyles = makeStyles((t) => ({
     marginLeft: -t.spacing[2],
   },
   titleButton: {
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
-    minHeight: 44,
   },
   titleButtonText: {
     flexShrink: 1,

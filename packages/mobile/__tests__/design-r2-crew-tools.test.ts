@@ -31,6 +31,29 @@ describe('Plan tab', () => {
       expect(read(`components/${f}.tsx`)).toContain('useFormShown(');
     }
   });
+
+  it('measures the section in the scroll body and adds the form offset', () => {
+    expect(src).toContain('const body = planScrollRef.current?.getInnerViewRef();');
+    expect(src).toContain('const section = { polls: pollsRef, packing: packingRef, rides: ridesRef }[key].current;');
+    expect(src).toMatch(
+      /section\.measureLayout\(body, \(_x, top\) =>\s*planScrollRef\.current\?\.scrollTo\(\{ y: Math\.max\(0, top \+ y - t\.spacing\[2\]\),/,
+    );
+    for (const [ref, component] of [['pollsRef', 'CrewPolls'], ['packingRef', 'CrewPacking'], ['ridesRef', 'CrewRides']]) {
+      // No other ref may stand between the measured section and its list.
+      expect(src).toMatch(new RegExp(`<View ref=\\{${ref}\\}(?:(?!ref=)[\\s\\S])*<${component}\\b`));
+    }
+  });
+});
+
+describe('Find tab', () => {
+  it('measures the meeting points in the scroll body and adds the form offset', () => {
+    const src = read('components/crew/CrewFindTab.tsx');
+    expect(src).toContain('const body = scrollRef.current?.getInnerViewRef();');
+    expect(src).toMatch(
+      /meetingPointsRef\.current\?\.measureLayout\(body, \(_x, top\) =>\s*scrollRef\.current\?\.scrollTo\(\{ y: Math\.max\(0, top \+ y - t\.spacing\[2\]\),/,
+    );
+    expect(src).toMatch(/ref=\{meetingPointsRef\}(?:(?!ref=)[\s\S])*<CrewMeetingPoints\b/);
+  });
 });
 
 describe('Crew forms', () => {

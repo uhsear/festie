@@ -1,4 +1,4 @@
-import { View, ScrollView, type FlatList, type ScrollViewInstance } from 'react-native';
+import { View, ScrollView, type FlatList, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import type { Festival, FestivalSet, Priority, Stage } from '@festie/shared/types';
 import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useScrollEdge } from '../../hooks/useScrollEdge';
@@ -20,7 +20,6 @@ import { useStyles } from './styles';
 import { resolveFestivalTimeZone, type AnnouncedLineupModel } from '@festie/shared/utils';
 
 interface ScheduleTimelineViewProps {
-  allSets: FestivalSet[];
   announced: AnnouncedLineupModel;
   controls: ReactElement<ComponentProps<typeof ScheduleControls>>;
   currentFestival: Festival;
@@ -34,7 +33,6 @@ interface ScheduleTimelineViewProps {
   height: number;
   lineupStandsIn: boolean;
   listBottomPad: number;
-  myPicks: Record<string, Priority> | null;
   /** Drawn under the timeline. Without a timeline, `emptyScheduleState` already holds it. */
   otherDayMatches: ReactElement;
   refreshControl: ReactElement;
@@ -55,7 +53,6 @@ interface ScheduleTimelineViewProps {
 }
 
 export default function ScheduleTimelineView({
-  allSets,
   announced,
   controls,
   currentFestival,
@@ -69,7 +66,6 @@ export default function ScheduleTimelineView({
   height,
   lineupStandsIn,
   listBottomPad,
-  myPicks,
   otherDayMatches,
   refreshControl,
   resolveStageColor,
@@ -90,6 +86,7 @@ export default function ScheduleTimelineView({
   const styles = useStyles();
   const [activePage, setActivePage] = useState(0);
   const carouselRef = useRef<FlatList<Stage>>(null);
+  const controlsRef = useRef<ViewInstance>(null);
   const columns = useTimelineColumns(visibleStages.length);
   const { searchOpen, filtersOpen, mineActive, stageFilterActive, genreFilterActive } = controls.props;
   const { nowIndicator, scrollToNow, setStripH, onRowsHeight, onScroll, onScrollBeginDrag } = useTimelineScroll({
@@ -97,6 +94,7 @@ export default function ScheduleTimelineView({
     dayDate: days[selectedDay]?.date,
     timeZone: resolveFestivalTimeZone(currentFestival),
     scrollRef: timelineScrollRef,
+    controlsRef,
     controlsH: timelineControlsH,
     viewportH: timelineViewportH || height,
     // Opening search or the filters scrolls the controls into view; a jump to now would take them away again.
@@ -134,7 +132,7 @@ export default function ScheduleTimelineView({
       >
         {/* One ScrollView for both states so the search TextInput inside
             `controls` is never remounted (which would drop the keyboard). */}
-        <View onLayout={(e) => setTimelineControlsH(Math.round(e.nativeEvent.layout.height))}>{controls}</View>
+        <View ref={controlsRef} onLayout={(e) => setTimelineControlsH(Math.round(e.nativeEvent.layout.height))}>{controls}</View>
         {hasTimeline ? (
           <TimelineStageStrip
             columns={columns}
@@ -161,9 +159,6 @@ export default function ScheduleTimelineView({
               getMyPick={getMyPick}
               getStageColor={resolveStageColor}
               onSetPress={handleSetPress}
-              days={days}
-              allSets={allSets}
-              picks={myPicks}
               nowIndicator={nowIndicator}
               activePage={activePage}
               setActivePage={setActivePage}
