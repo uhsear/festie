@@ -738,7 +738,7 @@ export function buildMapHtml(
       liftNames();
     }
     // Discs rank above stage names, so a covered name gets a longer stem that raises it clear of the discs and
-    // of the names below it. The foot stays on the point. A pan moves everything together, so it needs no new run.
+    // of the names below it. The foot stays on the point. It runs again after a pan, because a name at the top edge gets room then.
     function liftNames() {
       // An overlap this small hides no letters.
       var TOUCH = 6;
@@ -762,7 +762,7 @@ export function buildMapHtml(
         };
         for (var hit = taken.find(hits); hit; hit = taken.find(hits)) lift = box.bottom - hit.top + 2;
         // Not off the top of the map either.
-        if (lift > MAX_LIFT || (box.top >= 0 && box.top < lift)) lift = 0;
+        if (lift > MAX_LIFT || (box.bottom > 0 && box.top < lift)) lift = 0;
         n.lift = lift;
         if (lift) n.stem.style.height = ${STAGE_STEM_PX} + lift + 'px';
         n.at = { left: box.left, right: box.right, top: box.top - lift, bottom: box.bottom - lift };
@@ -955,6 +955,7 @@ export function buildMapHtml(
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
         map.on('moveend', function () { checkAway(map); });
         map.on('zoomend', thinAmenities);
+        map.on('moveend', thinAmenities);
         // Before the first frame, so the map never flashes dark. The remote style may rename a layer: skip it then.
         map.on('style.load', function () {
           BASEMAP_PAINT.forEach(function (p) { if (map.getLayer(p[0])) map.setPaintProperty(p[0], p[1], p[2]); });

@@ -590,6 +590,8 @@ describe('map document live markers', () => {
         expect(stems([NAME], [disc(184, 200)]).heights).toEqual(['']);
         expect(stems([NAME], [disc(110, 200), disc(110, 176), disc(110, 152)]).heights).toEqual(['']);
         expect(stems([box(100, 8, 90, 20)], [disc(110, 18)]).heights).toEqual(['']);
+        // Large text can start the northernmost name a little above the edge; it must not go further out of sight.
+        expect(stems([box(100, -2, 90, 20)], [disc(110, 8)]).heights).toEqual(['']);
       });
 
       it('changes nothing in the organizer editor, where names rank above the discs', () => {
@@ -612,6 +614,8 @@ describe('map document live markers', () => {
         doc.zoomTo(1e5);
         expect(doc.shown()).toEqual(['main', 'side', 'a']);
         expect(html).toContain("map.on('zoomend', thinAmenities);");
+        // A pan gives a name at the top edge the room to rise.
+        expect(html).toContain("map.on('moveend', thinAmenities);");
       });
 
       it('gives the spot to the chosen place and hands it back when the card closes', () => {
