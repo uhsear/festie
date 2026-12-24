@@ -283,7 +283,7 @@ function SetCard({
             'border bg-[var(--color-overlay-3)] border-border-light text-text-secondary hover:text-text-primary',
             'size-11 rounded-full cursor-pointer',
             'flex items-center justify-center',
-            'transition-[background-color,border-color] duration-(--duration-med)',
+            'transition-[background-color,border-color,scale] duration-(--duration-fast) ease-(--ease-out) press-scale',
           )}
           type="button"
           aria-label={`Listen to ${artistName}`}
@@ -409,12 +409,13 @@ function SetCard({
       )}
 
       {/* Footer with the pick control and crew overlap */}
-      <div className={cn('card-footer', 'relative z-[2]', 'empty:hidden flex flex-wrap gap-y-2 items-center justify-between mt-3')}>
+      {/* Only the controls take the pointer, so a press on the space between them opens the set. */}
+      <div className={cn('card-footer', 'relative z-[2] pointer-events-none [&>button]:pointer-events-auto [&>[role=group]]:pointer-events-auto', 'empty:hidden flex flex-wrap gap-y-2 items-center justify-between mt-3')}>
         {showPicks && dimmed && myPick && (
           // An ended pick is over: the action now is the rating, which lives on the set page.
           <button
             type="button"
-            className="card-rate-btn h-11 min-w-11 px-4 rounded-full border border-border-light bg-[var(--color-overlay-3)] text-sm font-semibold text-text-primary cursor-pointer press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]"
+            className="card-rate-btn h-11 min-w-11 px-4 rounded-full border border-border-light bg-[var(--color-overlay-3)] text-sm font-semibold text-text-primary cursor-pointer transition-[scale] duration-(--duration-fast) ease-(--ease-out) press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]"
             aria-label={`Rate ${artistName}`}
             onClick={(e) => {
               e.stopPropagation();

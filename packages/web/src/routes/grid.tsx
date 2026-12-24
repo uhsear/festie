@@ -16,7 +16,6 @@ import {
 import { Priority } from '@festie/shared/types';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
-  resolveStageColor,
   artistDisplayName,
   festivalLoadState,
   searchOtherDays,
@@ -49,6 +48,7 @@ import { useTimelineViewport } from '../hooks/useTimelineViewport';
 import { useNowIndicator } from '../hooks/useNowIndicator';
 import { useScrollProgress } from '../hooks/useScrollProgress';
 import { useNow } from '../hooks/useSetStatus';
+import { useStageColor } from '../hooks/useStageColor';
 import { useAnnouncedLineup } from '@festie/shared/hooks/useAnnouncedLineup';
 import { CalendarX, Music, Filter } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
@@ -92,11 +92,7 @@ function GridViewInner() {
   const clearPick = usePickClear(useUndoNotifier());
   const { toast } = useToast();
   const { getStageColor: getStageColorRaw } = useFestival();
-  // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
-  const getStageColor = useCallback(
-    (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)'),
-    [getStageColorRaw],
-  );
+  const getStageColor = useStageColor(getStageColorRaw);
 
   const {
     currentFestival,

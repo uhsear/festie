@@ -1,19 +1,20 @@
 import { useCrewDaysIndex } from '@festie/shared/hooks';
-import { memberDayChips } from '@festie/shared/utils';
+import { dayAnswerText, memberDayChips } from '@festie/shared/utils';
 import type { FestivalDay } from '@festie/shared/types';
 import { cn } from '../../lib/utils';
-
-const ANSWER_TEXT = { going: 'going', maybe: 'maybe', no: 'not going' } as const;
 
 /** Small per-day answer chips under a member's name. No answers: renders nothing. */
 export default function MemberDayChips({
   userId,
   name,
   days,
+  past,
 }: {
   userId: string;
   name: string;
   days: FestivalDay[];
+  /** The festival has ended, so a screen reader hears "went", not "going". */
+  past?: boolean;
 }) {
   const index = useCrewDaysIndex();
   const { chips } = memberDayChips(index, userId, days);
@@ -31,7 +32,7 @@ export default function MemberDayChips({
           )}
         >
           {c.label}
-          <span className="sr-only">{`, ${ANSWER_TEXT[c.answer]}`}</span>
+          <span className="sr-only">{`, ${dayAnswerText(c.answer, past)}`}</span>
         </li>
       ))}
     </ul>

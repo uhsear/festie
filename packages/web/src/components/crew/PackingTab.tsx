@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   useCrewStore,
   isPending,
@@ -106,15 +107,16 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
     setBusyId(itemId);
     try {
       await updatePackingItem(crewId, itemId, request);
-      // A claim change swaps the pressed button for another; keep keyboard focus on the new primary action.
-      if ('claimed' in request) requestAnimationFrame(() => document.getElementById(`packing-primary-${itemId}`)?.focus());
       return true;
     } catch (err) {
       warning();
       toastError(err, "Couldn't update item. Try again.");
       return false;
     } finally {
-      setBusyId(null);
+      // Committed now: a button that is still disabled when the frame runs cannot take focus.
+      flushSync(() => setBusyId(null));
+      // A claim change, or its rollback, swaps the pressed button for another; keep keyboard focus on the primary action.
+      if ('claimed' in request) requestAnimationFrame(() => document.getElementById(`packing-primary-${itemId}`)?.focus());
     }
   }
 

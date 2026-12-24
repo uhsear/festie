@@ -97,6 +97,8 @@ describe('ScheduleViewSwitcher', () => {
     const grid = screen.getByRole('link', { name: 'Grid' });
     fireEvent.click(grid);
     expect(grid).toHaveClass('bg-accent-aqua', 'transition-[scale]', 'motion-reduce:!transition-none');
+    expect(grid).toHaveAttribute('data-glide-on');
+    expect(screen.getByRole('link', { name: 'Cards' })).not.toHaveAttribute('data-glide-on');
     expect(grid).not.toHaveAttribute('aria-current');
     expect(mockNavigate).not.toHaveBeenCalled();
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/grid' }));

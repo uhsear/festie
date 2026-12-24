@@ -529,7 +529,9 @@ describe('SubHeader phone fold', () => {
     const saturday = screen.getByRole('button', { name: 'Sat May 30' });
     fireEvent.click(saturday);
     expect(saturday).toHaveClass('bg-day-tab-active', 'transition-[scale]', 'motion-reduce:!transition-none');
+    expect(saturday).toHaveAttribute('data-glide-on');
     expect(screen.getByRole('button', { name: 'Fri May 29' })).not.toHaveClass('bg-day-tab-active');
+    expect(screen.getByRole('button', { name: 'Fri May 29' })).not.toHaveAttribute('data-glide-on');
     expect(storeState.setSelectedDay).not.toHaveBeenCalled();
     await waitFor(() => expect(storeState.setSelectedDay).toHaveBeenCalledWith(1));
   });

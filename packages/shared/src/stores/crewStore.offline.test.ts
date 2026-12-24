@@ -883,3 +883,64 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
     });
   });
 });
+
+describe('a packing claim shows before the server answers', () => {
+  const tent = { id: 'p1', crew_id: 'crew-1', created_by: 'u2', label: 'Tent', claimed: false, brought_by: null, packed: false, created_at: '' };
+  let answer: (res: Response) => void;
+
+  beforeEach(() => {
+    resetStore();
+    useUIStore.setState({ offlineMode: false, pendingSync: 0, failedSync: [] });
+    useAuthStore.setState({ user: { id: 'u1', username: 'ann', createdAt: '', updatedAt: '' } });
+    Object.defineProperty(navigator, 'onLine', { writable: true, value: true });
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; })));
+    useCrewStore.setState({ packingItems: [tent] });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const refused = () =>
+    ({
+      ok: false,
+      status: 409,
+      headers: { get: () => null },
+      json: async () => ({ data: null, error: { message: 'Sam is already bringing this.' } }),
+    }) as unknown as Response;
+  const row = () => useCrewStore.getState().packingItems[0]!;
+  const claim = async () => {
+    const done = useCrewStore.getState().updatePackingItem('crew-1', 'p1', { claimed: true });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    return done;
+  };
+
+  it('releases and unpacks at once, and restores both when the server refuses', async () => {
+    const held = { claimed: true, brought_by: 'u1', packed: true };
+    useCrewStore.setState({ packingItems: [{ ...tent, ...held }] });
+    const done = useCrewStore.getState().updatePackingItem('crew-1', 'p1', { claimed: false });
+    expect(row()).toMatchObject({ claimed: false, brought_by: null, packed: false });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    answer(refused());
+    await expect(done).rejects.toThrow();
+    expect(row()).toMatchObject(held);
+  });
+
+  it('claims at once and undoes it when the server refuses', async () => {
+    const done = useCrewStore.getState().updatePackingItem('crew-1', 'p1', { claimed: true });
+    expect(row()).toMatchObject({ claimed: true, brought_by: 'u1' });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    answer(refused());
+    await expect(done).rejects.toThrow();
+    expect(row()).toMatchObject({ claimed: false, brought_by: null, label: 'Tent' });
+  });
+
+  it('keeps a claim that arrived by socket while mine was in flight', async () => {
+    const done = claim();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    useCrewStore.setState({ packingItems: [{ ...tent, claimed: true, brought_by: 'sam' }] });
+    answer(refused());
+    await expect(done).rejects.toThrow();
+    expect(row()).toMatchObject({ claimed: true, brought_by: 'sam' });
+  });
+});

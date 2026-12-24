@@ -70,7 +70,7 @@ import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useFestivalReadOnly, useNudge } from '@festie/shared/hooks';
 import { colors, duration as motionDuration, durationSpatial, elevation } from '@festie/shared/tokens';
-import { useAnnounceIos } from '../hooks/useAnnounce';
+import { useAnnounce, useAnnounceIos } from '../hooks/useAnnounce';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useHaptics } from '../hooks/useHaptics';
@@ -300,7 +300,8 @@ interface OfflineMapProps {
 function PursueNudge({ crewId, userId, name }: { crewId: string; userId: string; name: string }) {
   const styles = useStyles();
   const { send, status, message } = useNudge(crewId, userId, name);
-  useAnnounceIos(message);
+  // Not a live region: TalkBack would also read the hint each time it comes back.
+  useAnnounce(message);
   const disabled = status === 'sending' || status === 'sent';
   return (
     <>
@@ -320,7 +321,6 @@ function PursueNudge({ crewId, userId, name }: { crewId: string; userId: string;
       <Text
         style={[styles.pursueLabel, styles.pursueNote]}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
-        accessibilityLiveRegion="polite"
         accessibilityRole={status === 'error' ? 'alert' : undefined}
       >
         {message ?? FIND_FRIEND_COPY.nudgeHint(name)}

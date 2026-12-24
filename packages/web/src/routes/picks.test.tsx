@@ -301,6 +301,22 @@ describe('PicksView', () => {
     expect(screen.queryByText(/Day 1/)).toBeNull();
   });
 
+  it.each([
+    ['joined with no picks', picksOf({})],
+    ['never joined', null],
+  ])('does not ask for picks on an archived festival: %s', (_case, profile) => {
+    setStoreState({
+      festival: { id: 'f1', name: 'Bonnaroo', timeZone: 'UTC', archivedAt: '2026-07-01T00:00:00.000Z' },
+      profile,
+    });
+    render(<PicksView />);
+    expect(screen.getByText('You had no picks here')).toBeInTheDocument();
+    expect(screen.queryByText('No picks yet')).toBeNull();
+    expect(screen.queryByText(/tap /i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse the lineup' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
+  });
+
   it('"Browse the lineup" CTA in empty state navigates to the schedule', () => {
     render(<PicksView />);
     fireEvent.click(screen.getByText('Browse the lineup'));

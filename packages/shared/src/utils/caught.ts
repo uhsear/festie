@@ -137,20 +137,21 @@ export function buildCaughtChecklist(
 /** Most results findSetsToAdd returns; `truncated` reports whether more matches were cut. */
 export const ADD_SET_LIMIT = 20;
 
-/** Sets the user can add: not excluded, started (or TBA once the festival is over), matching the query. Sorted by day then start. */
+/** Sets the user can add: not in the wrap yet, started (or TBA once the festival is over), matching the query. Sorted by day then start. */
 export function findSetsToAdd(input: {
+  wrap: WrapResponse;
   lineup: FestivalSet[];
   days: FestivalDay[];
-  excludeIds: ReadonlySet<string>;
   query: string;
   stages: Stage[];
   nowMs: number;
-  timeZone?: string;
-  festivalOver: boolean;
   limit?: number;
 }): { sets: FestivalSet[]; truncated: boolean } {
-  const { lineup, days, excludeIds, query, stages, nowMs, timeZone, festivalOver, limit = ADD_SET_LIMIT } = input;
+  const { wrap, lineup, days, query, stages, nowMs, limit = ADD_SET_LIMIT } = input;
   if (!query.trim()) return { sets: [], truncated: false };
+  const excludeIds = new Set([...wrap.planned, ...(wrap.caughtExtra ?? [])].map((s) => s.setId));
+  const timeZone = resolveFestivalTimeZone(wrap.festival);
+  const festivalOver = isWrapUnlocked(wrap.festival, new Date(nowMs));
   const matchesSearch = setSearchMatcher(query, stages);
   const matches = lineup
     .filter((set) => {

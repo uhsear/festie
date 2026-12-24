@@ -106,10 +106,12 @@ describe('formatInviteExpiry', () => {
   });
   it('formats past, minutes, hours and days', () => {
     expect(formatInviteExpiry('2026-10-31T00:00:00Z', now)).toBe('Expired');
-    expect(formatInviteExpiry(new Date(now + 30_000).toISOString(), now)).toBe('Expires in 1m');
-    expect(formatInviteExpiry(new Date(now + 10 * 60_000).toISOString(), now)).toBe('Expires in 10m');
-    expect(formatInviteExpiry(new Date(now + 5 * 3_600_000).toISOString(), now)).toBe('Expires in 5h');
-    expect(formatInviteExpiry(new Date(now + 3 * 86_400_000).toISOString(), now)).toBe('Expires in 3d');
+    expect(formatInviteExpiry(new Date(now + 30_000).toISOString(), now)).toBe('Expires in 1 minute');
+    expect(formatInviteExpiry(new Date(now + 10 * 60_000).toISOString(), now)).toBe('Expires in 10 minutes');
+    expect(formatInviteExpiry(new Date(now + 3_600_000).toISOString(), now)).toBe('Expires in 1 hour');
+    expect(formatInviteExpiry(new Date(now + 5 * 3_600_000).toISOString(), now)).toBe('Expires in 5 hours');
+    expect(formatInviteExpiry(new Date(now + 86_400_000).toISOString(), now)).toBe('Expires in 1 day');
+    expect(formatInviteExpiry(new Date(now + 46 * 86_400_000).toISOString(), now)).toBe('Expires in 46 days');
   });
 });
 

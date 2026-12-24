@@ -35,7 +35,7 @@ export default function MyDaysCard({ currentUserId }: { currentUserId: string })
     <section aria-labelledby="my-days-heading" className="rounded-md border border-glass-border bg-bg-card p-3 space-y-2">
       <div>
         <h3 id="my-days-heading" className="text-sm font-semibold text-text-primary">
-          Your days
+          Which days are you going?
         </h3>
         <p className="text-xs text-text-secondary">So your crew knows who&apos;s there each day. Tap your answer again to clear it.</p>
       </div>

@@ -758,3 +758,40 @@ button[aria-label='Back to app'] {
 :root[data-theme='daylight'] .spotify-logo-on-light {
   display: inline-block;
 }
+
+/* The one selected mark of a switch or tab strip (hooks/useGlide.ts). It slides under the labels, and only its transform
+   moves. With forced colours it stays away and the selected item keeps its own system colours.
+   The label takes its new colour at once, so the curve is ease-out: it brings the fill under the label in about 50 ms. */
+.glide-thumb {
+  display: none;
+}
+@media (forced-colors: none) {
+  [data-glide-ready] > .glide-thumb {
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: -1;
+    pointer-events: none;
+    scroll-snap-align: none !important;
+    transition: transform var(--duration-med) var(--ease-out);
+  }
+  [data-glide-ready] > [data-glide-on] {
+    border-color: transparent;
+    background: none;
+  }
+  /* The card fill of a resting item goes below the thumb, or it would hide the thumb on its way past. */
+  [data-glide-ready] > .bg-bg-card {
+    position: relative;
+    background: none;
+  }
+  [data-glide-ready] > .bg-bg-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    background: var(--color-bg-card);
+    /* Reaches under the item's 1px border. A negative inset would make the item scrollable by 1px. */
+    box-shadow: 0 0 0 1px var(--color-bg-card);
+  }
+}

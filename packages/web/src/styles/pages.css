@@ -59,14 +59,11 @@
 }
 
 /* ── /cards: interaction overrides ───────────────────────────────────── */
+/* A card holds its own buttons, so it answers a press with a tone, not a scale: a shrinking card slides
+   out from under a pointer near its edge and the click is lost. */
 .card-grid .set-card:has(.set-card-click-target:active) {
-  scale: var(--press-scale);
-  transition: scale var(--duration-fast) var(--ease-standard);
-}
-@media (prefers-reduced-motion: reduce) {
-  .card-grid .set-card:has(.set-card-click-target:active) {
-    scale: 1;
-  }
+  background-color: var(--color-bg-card-hover);
+  transition-duration: var(--duration-fast);
 }
 /* Desktop hover lightens the interactive card border (mirrors the touch
    behavior in components.css `@media (hover: none)`, which desktop hovers
@@ -357,9 +354,6 @@
   }
   .card-grid .card-overlap {
     animation: none;
-  }
-  .card-grid .set-card:has(.set-card-click-target:active) {
-    transform: none;
   }
 }
 /* Panes beside each other where they fit; one column below 64rem. */

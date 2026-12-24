@@ -208,7 +208,7 @@ export default function OfflineReadinessCard({ festivalId, style }: Props) {
   return (
     <View style={[styles.card, style]}>
       <View style={styles.header}>
-        <View style={styles.statusIcon}>{icon}</View>
+        <View style={styles.statusIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{icon}</View>
         <Text style={styles.statusText} numberOfLines={2}>
           {offlineCardTitle(summary) + sizeNote + '\u00A0'}
         </Text>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { LayoutGrid, Columns3 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared';
@@ -6,6 +6,7 @@ import { COPY } from '@festie/shared/constants';
 import { SCHEDULE_VIEWS, isScheduleView } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import { useAnswerFirst } from '../../hooks/useAnswerFirst';
+import { useGlide } from '../../hooks/useGlide';
 
 /**
  * In-page switcher for the schedule views (Cards / Grid),
@@ -40,6 +41,8 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
   const activeKey = location.pathname === '/' ? '/cards' : location.pathname;
   const navigate = useNavigate();
   const { shown, answerLink } = useAnswerFirst(activeKey);
+  const trackRef = useRef<HTMLDivElement>(null);
+  useGlide(trackRef, shown);
   // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
   // The Grid segment stays, disabled, like mobile; a deep link to /grid keeps it active.
   const timesNotOut = !sets.some((set) => set.startTime && set.endTime);
@@ -52,7 +55,8 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
 
   return (
     <nav className={cn('ml-auto shrink-0', className)} aria-label={COPY.grid.scheduleView}>
-      <div className="flex gap-0.5 p-0.5 rounded-full bg-bg-secondary">
+      <div ref={trackRef} className="relative isolate flex gap-0.5 p-0.5 rounded-full bg-bg-secondary">
+        <span className="glide-thumb bg-accent-aqua" aria-hidden="true" />
         {VIEWS.map(({ key, label, Icon }) => {
           const active = key === activeKey;
           if (timesNotOut && key === '/grid' && !active) {
@@ -76,6 +80,7 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
               to={key}
               onClick={(e) => answerLink(e, key, () => navigate({ to: key }))}
               aria-current={active ? 'page' : undefined}
+              data-glide-on={key === shown ? '' : undefined}
               title={label}
               className={cn(
                 'inline-flex no-underline items-center justify-center gap-1.5 rounded-full px-3.5 max-sm:px-3 max-sm:min-w-11 min-h-11 text-[length:var(--font-size-14)] font-semibold',

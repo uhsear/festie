@@ -7,14 +7,12 @@ import Avatar from '../ui/Avatar';
 import { createLazyMount } from '../../lib/lazyMount';
 import { unregisterPushOnSignOut } from '../../hooks/usePushNotifications';
 import { useExit } from '../../hooks/useExit';
-import UserMenuPanel from './UserMenuPanel';
-import UserMenuProfileCard from './UserMenuProfileCard';
-import UserMenuAccountSection from './UserMenuAccountSection';
 
+const lazyContent = createLazyMount(() => import('./UserMenuContent'));
 // The sign-out confirmation is the only user of the dialog shell on first paint, so load it when the menu opens.
 const lazyConfirmDialog = createLazyMount(() => import('../ui/ConfirmDialog'));
 
-interface UserMenuProps {
+export interface UserMenuProps {
   user: {
     id: string;
     username: string;
@@ -32,6 +30,7 @@ export default function UserMenu({ user }: UserMenuProps) {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const menu = useExit(isOpen);
   const navigate = useNavigate();
+  const Content = lazyContent.useLazyMount(isOpen, () => setIsOpen(false));
   const ConfirmDialog = lazyConfirmDialog.useLazyMount(confirmSignOut, () => setConfirmSignOut(false));
 
   const logout = useAuthStore((state) => state.logout);
@@ -56,6 +55,8 @@ export default function UserMenu({ user }: UserMenuProps) {
       <button
         className="profile-badge flex items-center gap-[var(--space-5)] px-3 py-2 bg-bg-card backdrop-blur-[8px] border border-border-light rounded-3xl text-[length:var(--font-size-14)] font-semibold cursor-pointer text-text-primary text-left min-h-11 transition-[border-color,box-shadow,background,scale] duration-(--duration-med) ease-out press-scale hover:border-[var(--color-aqua-a4)] hover:shadow-[0_0_20px_var(--color-aqua-a12),0_4px_12px_var(--color-shade-7)] hover:bg-[var(--color-overlay-3)] max-md:py-[3px] max-md:px-1.5 max-md:pr-[3px] max-md:gap-[5px] max-md:shrink-0 max-sm:w-11 max-sm:h-11 max-sm:min-w-11 max-sm:p-[7px] max-sm:justify-center max-sm:gap-0"
         type="button"
+        onPointerDown={lazyContent.prefetch}
+        onFocus={lazyContent.prefetch}
         onClick={() => {
           lazyConfirmDialog.prefetch();
           setIsOpen((prev) => !prev);
@@ -69,18 +70,16 @@ export default function UserMenu({ user }: UserMenuProps) {
       </button>
 
       {/* Dropdown panel */}
-      {menu.mounted && (
-        <UserMenuPanel open={isOpen} ariaLabel="User menu" onClose={close}>
-          <UserMenuProfileCard user={user} />
-          <UserMenuAccountSection
-            user={user}
-            onClose={close}
-            onLogout={() => {
-              close();
-              setConfirmSignOut(true);
-            }}
-          />
-        </UserMenuPanel>
+      {menu.mounted && Content && (
+        <Content
+          user={user}
+          open={isOpen}
+          onClose={close}
+          onLogout={() => {
+            close();
+            setConfirmSignOut(true);
+          }}
+        />
       )}
 
       {ConfirmDialog && (

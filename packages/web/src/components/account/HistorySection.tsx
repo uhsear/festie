@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { fetchLifetime } from '@festie/shared/services';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { LifetimeResponse } from '@festie/shared/types';
@@ -24,6 +25,7 @@ export default function HistorySection() {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const days = useFestivalStore((s) => s.days);
   const phase = festivalPhase(currentFestival, days);
+  const readOnly = useFestivalReadOnly();
 
   const { data, isLoading, isError, error, refetch } = useQuery<LifetimeResponse>({
     queryKey: ['ratings-lifetime', user?.id],
@@ -63,7 +65,7 @@ export default function HistorySection() {
         title="No festival history yet"
         description="Rate sets at a festival and your year-over-year history will build here."
         cta={
-          currentFestival && (phase === 'live' || phase === 'post')
+          currentFestival && !readOnly && (phase === 'live' || phase === 'post')
             ? {
                 label: `Rate sets from ${currentFestival.name}`,
                 onClick: () => navigate({ to: '/rate', search: { festival: currentFestival.id } }),

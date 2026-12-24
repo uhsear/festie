@@ -142,7 +142,7 @@ export default function CrewSelector({
         className={cn(
           'w-full px-3 py-2 min-h-11 rounded-xl font-semibold transition-colors',
           'bg-bg-card border border-border text-text-primary',
-          'hover:border-border-light flex items-center justify-between',
+          'hover:border-border-light active:bg-bg-card-hover flex items-center justify-between',
         )}
       >
         <span className="min-w-0 text-left">
@@ -203,8 +203,8 @@ export default function CrewSelector({
                     className={cn(
                       'w-full px-4 py-2.5 text-left font-semibold transition-colors border-b border-border last:border-b-0',
                       selectedCrewId === crew.id
-                        ? 'bg-accent-aqua/20 text-accent-aqua'
-                        : 'text-text-primary hover:bg-bg-card',
+                        ? 'bg-accent-aqua/20 text-accent-aqua active:bg-accent-aqua/30'
+                        : 'text-text-primary hover:bg-bg-card active:bg-bg-card-hover',
                     )}
                   >
                     <span className="flex items-center gap-2">

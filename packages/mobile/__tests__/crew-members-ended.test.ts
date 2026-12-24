@@ -37,8 +37,13 @@ describe('crew Members tab on an ended festival', () => {
     expect(header.indexOf('{staleNote}')).toBeLessThan(header.indexOf('{readOnly ? newCrewRow : null}'));
     expect(footer).toMatch(/^ListFooterComponent=\{\s*<>\{readOnly \? null : \(/);
     expect(footer.indexOf('{newCrewRow}')).toBeGreaterThan(footer.indexOf('>Manage</SectionLabel>'));
-    expect(members.match(/testID="crew-action-reform"/g)).toHaveLength(1);
-    expect(members).toContain('[styles.overlapToggle, readOnly && styles.overlapTogglePrimary]');
+    expect(members.match(/crew-action-reform/g)).toHaveLength(1);
+  });
+
+  it('draws no row in the outline and tint of the selected crew tab', () => {
+    for (const file of ['CrewMembersTab.tsx', 'CrewPlanTab.tsx', 'styles.ts']) {
+      expect(read(`components/crew/${file}`), file).not.toContain('overlapTogglePrimary');
+    }
   });
 
   it('keeps the avatar and key icon away from screen readers', () => {

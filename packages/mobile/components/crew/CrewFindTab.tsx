@@ -87,12 +87,41 @@ export default function CrewFindTab({
       {inviteCard}
     </>
   );
+  const homeBase = (
+    <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner && !readOnly} />
+  );
+  // Where people are comes first, then where to meet.
   const left = (
     <>
-      <CrewCheckIn crewId={crew.id} solo={solo} />
+      {/* A running share keeps this block on an archived festival: it holds Pause and Stop. */}
+      {!readOnly || sharingHere ? (
+        <>
+          <SectionLabel>Live location</SectionLabel>
+          {/* In low-power mode the battery-hungry live-location share is paused
+              (gated by the shared festival low-power flag); a chip explains why. */}
+          <View style={styles.liveSafetyBlock}>
+            {lowPowerMode ? (
+              <View style={styles.lowPowerPaused}>
+                <LowPowerIndicator />
+                <Text style={styles.lowPowerPausedText}>{LOW_POWER_COPY.livePaused}</Text>
+                <Button
+                  variant="secondary"
+                  label={LOW_POWER_COPY.turnOff}
+                  onPress={() => useFestivalModeStore.getState().setLowPowerMode(false)}
+                />
+              </View>
+            ) : (
+              <CrewLiveLocation crewId={crew.id} />
+            )}
+          </View>
+        </>
+      ) : null}
+      <BeaconRow />
+
+      <CrewStatus crewId={crew.id} currentUserId={user.id} />
 
       {pointsEmpty && !crew.homeBaseLocation ? null : <SectionLabel>Meeting points</SectionLabel>}
-      <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner && !readOnly} />
+      {crew.homeBaseLocation ? homeBase : null}
       {/* display none, not unmounted: the list inside loads the points, and an empty wrapper would still take a gap. */}
       <View
         ref={meetingPointsRef}
@@ -118,36 +147,12 @@ export default function CrewFindTab({
           }}
         />
       </View>
+      {crew.homeBaseLocation ? null : homeBase}
     </>
   );
   const right = (
     <>
-      <CrewStatus crewId={crew.id} currentUserId={user.id} />
-
-      {/* A running share keeps this block on an archived festival: it holds Pause and Stop. */}
-      {!readOnly || sharingHere ? (
-        <>
-          <SectionLabel>Live location</SectionLabel>
-          {/* In low-power mode the battery-hungry live-location share is paused
-              (gated by the shared festival low-power flag); a chip explains why. */}
-          <View style={styles.liveSafetyBlock}>
-            {lowPowerMode ? (
-              <View style={styles.lowPowerPaused}>
-                <LowPowerIndicator />
-                <Text style={styles.lowPowerPausedText}>{LOW_POWER_COPY.livePaused}</Text>
-                <Button
-                  variant="secondary"
-                  label={LOW_POWER_COPY.turnOff}
-                  onPress={() => useFestivalModeStore.getState().setLowPowerMode(false)}
-                />
-              </View>
-            ) : (
-              <CrewLiveLocation crewId={crew.id} />
-            )}
-          </View>
-        </>
-      ) : null}
-      <BeaconRow />
+      <CrewCheckIn crewId={crew.id} solo={solo} />
 
       <CrewPhotoLink crewId={crew.id} photoAlbumUrl={crew.photoAlbumUrl} readOnly={readOnly} />
 

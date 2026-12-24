@@ -12,7 +12,10 @@ vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
 }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
-vi.mock('@festie/shared/stores', () => ({ useFestivalStore: {}, useModerationStore: () => [] }));
+vi.mock('@festie/shared/stores', () => ({ useFestivalStore: {}, useModerationStore: () => ['u3'] }));
+vi.mock('@festie/shared/hooks', () => ({
+  useCrewDaysIndex: () => new Map([['u1', new Map([[0, 'going'], [1, 'maybe']])]]),
+}));
 vi.mock('../../hooks/useTokens', () => ({
   useTokens: () => ({ iconSize: {}, colors: { accent: {}, text: {} }, spacing: [] }),
   useLargeText: () => false,
@@ -113,23 +116,39 @@ describe('CrewMembersTab invite code', () => {
 });
 
 describe('CrewMembersTab member row', () => {
-  const nameRow = (userId: string) => {
-    const crew = { id: 'c1', name: 'Crew', owner: 'u1' };
+  const rowParts = (userId: string, readOnly = false) => {
+    const crew = { id: 'c1', name: 'Crew', owner: 'u1', festivalId: 'f1' };
     const member = { userId, username: 'asir' };
     const list = find(
-      CrewMembersTab({ crew, user: { id: 'u1' }, members: [member] } as unknown as Parameters<typeof CrewMembersTab>[0]),
+      CrewMembersTab({
+        crew,
+        crewFestival: { id: 'f1' },
+        festivalDays: [{ date: '2026-11-06' }, { date: '2026-11-07' }],
+        readOnly,
+        user: { id: 'u1' },
+        members: [member],
+      } as unknown as Parameters<typeof CrewMembersTab>[0]),
       'FlatList',
     )!;
-    const row = (list.renderItem as (i: { item: unknown }) => { props: { children: { props: { children: unknown[] } }[] } })({ item: member });
-    return (row.props.children[1]!.props.children[0] as { props: Record<string, unknown> }).props;
+    const row = (list.renderItem as (i: { item: unknown }) => { props: { children: unknown[] } })({ item: member });
+    const [, info, menu] = row.props.children as [unknown, { props: Record<string, unknown> }, unknown];
+    return { info: info.props, menu };
   };
 
-  it('reads your own name and "(you)" as one stop', () => {
-    expect(nameRow('u1')).toMatchObject({ accessible: true, accessibilityLabel: 'asir (you)' });
+  it.each([
+    ['your own row', 'u1', false, 'asir (you), Owner, going Friday; maybe Saturday'],
+    ['your own row once the festival has ended', 'u1', true, 'asir (you), Owner, went Friday; maybe Saturday'],
+    ['a member with no answers', 'u2', false, 'asir'],
+    ['a blocked member', 'u3', false, 'asir, Blocked'],
+  ])('reads %s as one stop', (_name, userId, readOnly, label) => {
+    const { info } = rowParts(userId, readOnly);
+    expect(info).toMatchObject({ accessible: true, accessibilityLabel: label });
+    expect(JSON.stringify(info.children)).not.toContain('accessib');
   });
 
-  it('leaves the name of another member as plain text', () => {
-    expect(nameRow('u2')).toMatchObject({ accessible: false, accessibilityLabel: undefined });
+  it('keeps the menu button outside that stop, and off your own row', () => {
+    expect(find(rowParts('u2').menu, 'AppPressable')).toMatchObject({ testID: 'crew-member-safety-u2' });
+    expect(rowParts('u1').menu).toBeNull();
   });
 });
 

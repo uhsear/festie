@@ -76,9 +76,9 @@ describe('T26 mobile crew layout', () => {
     const find = read('components/crew/CrewFindTab.tsx');
     const [left, right] = [find.indexOf('const left = ('), find.indexOf('const right = (')];
     for (const above of ['<CrewSos', '<CrewFacesRow', '{inviteCard}']) expect(find.indexOf(above)).toBeLessThan(left);
-    expect(find.indexOf('<CrewCheckIn')).toBeGreaterThan(left);
+    expect(find.indexOf('<CrewLiveLocation')).toBeGreaterThan(left);
     expect(find.indexOf('<CrewMeetingPoints\n')).toBeLessThan(right);
-    expect(find.indexOf('<CrewStatus')).toBeGreaterThan(right);
+    expect(find.indexOf('<CrewCheckIn')).toBeGreaterThan(right);
     expect(find).toMatch(/\{above\}\s*<CrewColumns left=\{left\} right=\{right\} \/>/);
   });
 
@@ -86,14 +86,31 @@ describe('T26 mobile crew layout', () => {
     expect(crew).not.toContain('mpLat');
   });
 
-  it('orders Home Base, meeting points, then status in Find', () => {
+  it('orders Find by where people are: live location, Beacon, status, meeting points, then the timer', () => {
     const find = read('components/crew/CrewFindTab.tsx');
-    const home = find.indexOf('<CrewHomeBase');
-    const points = find.indexOf('<CrewMeetingPoints');
-    const status = find.indexOf('<CrewStatus');
-    expect(home).toBeGreaterThan(-1);
-    expect(home).toBeLessThan(points);
-    expect(points).toBeLessThan(status);
+    const order = [
+      '{inviteCard}\n',
+      '<CrewLiveLocation',
+      '<BeaconRow',
+      '<CrewStatus',
+      '<CrewMeetingPoints\n',
+      '<CrewCheckIn',
+      '<CrewPhotoLink',
+      '<CrewActivity',
+    ].map((part) => find.indexOf(part));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('puts a set Home Base above the meeting points and the offer to set one below them', () => {
+    const find = read('components/crew/CrewFindTab.tsx');
+    const card = find.indexOf('{crew.homeBaseLocation ? homeBase : null}');
+    const offer = find.indexOf('{crew.homeBaseLocation ? null : homeBase}');
+    const points = find.indexOf('<CrewMeetingPoints\n');
+    expect(card).toBeGreaterThan(find.indexOf('<CrewStatus'));
+    expect(card).toBeLessThan(points);
+    expect(offer).toBeGreaterThan(points);
+    expect(find.match(/<CrewHomeBase\b/g)).toHaveLength(1);
   });
 
   it('has the three Plan sections', () => {

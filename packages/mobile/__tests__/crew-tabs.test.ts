@@ -15,11 +15,11 @@ describe('crew tabs share keys with @festie/shared', () => {
     expect(src).not.toContain("'/find'");
   });
 
-  it('Find shows SOS, then meeting points, then the status block', () => {
+  it('Find shows SOS, then the status block, then meeting points', () => {
     const src = read('components/crew/CrewFindTab.tsx');
-    const points = src.indexOf('<CrewMeetingPoints');
+    const status = src.indexOf('<CrewStatus');
     expect(src).toContain('<CrewSos');
-    expect(points).toBeGreaterThan(src.indexOf('<CrewSos'));
-    expect(points).toBeLessThan(src.indexOf('<CrewStatus'));
+    expect(status).toBeGreaterThan(src.indexOf('<CrewSos'));
+    expect(status).toBeLessThan(src.indexOf('<CrewMeetingPoints'));
   });
 });

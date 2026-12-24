@@ -1265,6 +1265,17 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // reconciles cleanly when the PUT replays.
   updatePackingItem: async (crewId: string, itemId: string, request: UpdateCrewPackingItemRequest) => {
     set({ error: null });
+    // A claim shows before the server answers. Releasing it also unpacks, as on the server.
+    const before = get().packingItems.find((it) => it.id === itemId);
+    const { claimed } = request;
+    const holder = claimed ? (useAuthStore.getState().user?.id ?? null) : null;
+    if (claimed !== undefined) {
+      set((state) => ({
+        packingItems: state.packingItems.map((it) =>
+          it.id === itemId ? { ...it, claimed, brought_by: holder, packed: claimed ? it.packed : false } : it,
+        ),
+      }));
+    }
     try {
       const res = await api.put<{ item: CrewPackingItem } | (UpdateCrewPackingItemRequest & { _optimistic: true })>(
         `/crews/${crewId}/packing/${itemId}`,
@@ -1312,6 +1323,16 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       return item;
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to update packing item');
+      // Undo only my claim, so a socket update that landed mid-flight survives.
+      if (claimed !== undefined && before) {
+        set((state) => ({
+          packingItems: state.packingItems.map((it) =>
+            it.id === itemId && it.brought_by === holder
+              ? { ...it, claimed: before.claimed, brought_by: before.brought_by, packed: before.packed }
+              : it,
+          ),
+        }));
+      }
       set({ error: message });
       throw err;
     }

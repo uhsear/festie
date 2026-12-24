@@ -127,8 +127,8 @@ export function BeaconRow() {
           <Ionicons name="flashlight-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
         </View>
         <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>{BEACON_COPY.button}</Text>
-          <Text style={styles.rowSub}>{BEACON_COPY.buttonHint}</Text>
+          <Text style={styles.rowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{BEACON_COPY.button}</Text>
+          <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{BEACON_COPY.buttonHint}</Text>
         </View>
         <Ionicons
           name="chevron-forward"

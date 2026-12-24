@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown } from 'lucide-react';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import {
   fmtZonedClock,
   formatGapLength,
@@ -47,6 +48,7 @@ function Limited<T>({ items, label, children }: { items: T[]; label: string; chi
  */
 export default function CompareSummary({ columns, freeTogether, together, timeZone }: CompareSummaryProps) {
   const [open, setOpen] = useState(false);
+  const readOnly = useFestivalReadOnly();
   const names = (ids: string[]) =>
     ids
       .map((id) => columns.find((c) => c.profileId === id))
@@ -106,13 +108,15 @@ export default function CompareSummary({ columns, freeTogether, together, timeZo
                   </ul>
                 )}
               </Limited>
-              <Link
-                to="/crew"
-                search={{ tab: 'find' }}
-                className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'mt-2' })}
-              >
-                Add meeting point
-              </Link>
+              {!readOnly && (
+                <Link
+                  to="/crew"
+                  search={{ tab: 'find' }}
+                  className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'mt-2' })}
+                >
+                  Add meeting point
+                </Link>
+              )}
             </div>
           )}
 

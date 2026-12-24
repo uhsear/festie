@@ -95,14 +95,10 @@ export default function CrewPlanTab({
   const router = useRouter();
   // The top picks card reads the crew of the selected festival and would open that crew over this one.
   const crewFits = useCurrentFestivalCrew() !== null;
-  // Everyday primary: the offline-native "what's my crew's plan"
-  // digest. Emphasized (aqua-tinted fill + border) so the most-used
-  // action carries more weight than the rest of the tab. Coral is
-  // reserved for danger/SOS, so these nav actions are aqua.
   const planRow = (
     <AppPressable
       testID="crew-action-plan"
-      style={[styles.overlapToggle, styles.overlapTogglePrimary]}
+      style={styles.overlapToggle}
       onPress={() => router.push('/crew-plan')}
       activeOpacity={0.8}
       accessibilityRole="button"
@@ -110,7 +106,7 @@ export default function CrewPlanTab({
       accessibilityHint="Opens your crew's plan"
     >
       <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      <Text style={styles.overlapTogglePrimaryText}>Crew plan</Text>
+      <Text style={styles.overlapToggleText}>Crew plan</Text>
       <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
     </AppPressable>
   );
