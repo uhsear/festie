@@ -99,6 +99,8 @@ let _db: IDBDatabase | null = null;
 let _processing = false;
 /** Counts wipes, so a drain that was running stops and leaves the next session's queue and lists alone. */
 let _wipes = 0;
+/** The latest wipe. A drain waits for it, so it cannot read what the account before left. */
+let _wiping: Promise<void> = Promise.resolve();
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -408,11 +410,16 @@ async function rewritePending(update: RewriteEntry): Promise<string[]> {
 
 /**
  * Module-level helper to clear the entire offline queue (IndexedDB + localStorage
- * fallback). Called from main.tsx on auth-state changes so a previous user's
+ * fallback). Called from main.tsx when another account signs in, so a previous user's
  * queued mutations are never replayed under a different account.
  */
-export async function clearOfflineQueue(): Promise<void> {
+export function clearOfflineQueue(): Promise<void> {
   _wipes += 1;
+  _wiping = wipeQueue();
+  return _wiping;
+}
+
+async function wipeQueue(): Promise<void> {
   try {
     await openDB();
     const { tx, store } = openTx('readwrite');
@@ -578,13 +585,14 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       _processing = true;
       const wipesAtStart = _wipes;
       const signOutsAtStart = signOutCount();
-      const wiped = () => _wipes !== wipesAtStart;
-      // After a sign-out, or once another account signed in, a refused write is not this session's to see or
-      // retry. A wipe with neither is this write's own 401 ending the session: its owner keeps the failed list.
-      const notOurs = () => signOutCount() !== signOutsAtStart || (wiped() && !!useAuthStore.getState().user);
+      // After a sign-out, or once another account signed in, the queue and a refused write are not this session's.
+      const wiped = () => _wipes !== wipesAtStart || signOutCount() !== signOutsAtStart;
+      // With no user, every write would get a 401. The queue waits until its owner signs back in.
+      const signedOut = () => !useAuthStore.getState().user;
       let deferredUntil: number | null = null;
 
       try {
+        await _wiping;
         // Entries that stay unsent: creates in the failed list, and those that fail for now in this pass.
         // Children that still carry their temp id are held for a later drain: sent now they would 404
         // permanently. Read before the queue, so a Try again in between cannot send a child ahead of its create.
@@ -601,7 +609,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         for (const queued of pending) {
           // Re-read: the waits below are long enough for an edit, a dismiss or a sign-out.
           const mutation = await getPending(queued.clientId);
-          if (wiped()) break;
+          if (wiped() || signedOut()) break;
           if (!mutation) continue;
           const archivedChild = archivedChildOf(mutation, archivedParents);
           if (archivedChild) {
@@ -679,7 +687,9 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               await removeSent(mutation);
             }
           } catch (err: unknown) {
-            if (notOurs()) break;
+            if (wiped()) break;
+            // Its 401 ended the session: no verdict on the write, so it stays for its owner.
+            if (signedOut() && (err as { status?: number } | null)?.status === 401) break;
             // Dead network: keep the entry untouched (same clientId, so the same
             // Idempotency-Key next time; same retries and createdAt, so MAX_RETRIES
             // and the 7-day prune still apply) and stop. The next good response drains. An edge 5xx
@@ -735,10 +745,10 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               // Not when a newer edit replaced this version or is queued behind it: Try again would send the
               // old value over it.
               const queue = (await getAll()).filter((m) => m.status === 'pending');
-              if (notOurs()) break;
+              if (wiped()) break;
               const others = queue.filter((m) => !isSameVersion(m, mutation));
               const current = others.length < queue.length && !hasNewerWrite(others, mutation, madeAtOf(mutation));
-              if (wiped() || current) {
+              if (current) {
                 try {
                   surfaceFailedSync({
                     clientId: mutation.clientId,

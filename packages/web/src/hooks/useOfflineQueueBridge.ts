@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api, registerOfflineQueue, type OfflineQueueBridge } from '@festie/shared/services';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { rememberKey } from '@festie/shared/utils/inFlightRows';
 import { useOfflineQueue, type SentWrite } from './useOfflineQueue';
 
@@ -27,11 +28,12 @@ export function useOfflineQueueContext(): OfflineQueueBridge | null {
 /**
  * Builds the offline-queue bridge: registers it for `api` and returns it for
  * `OfflineQueueContext.Provider`, so components can queue and drain offline mutations.
- * Also auto-drains the queue on `online` events and on mount.
+ * Also auto-drains the queue on `online` events, and on mount or later once a user is signed in.
  */
 export function useOfflineQueueBridge(): OfflineQueueBridge {
   const { queueMutation, processQueue, discard, rewrite } = useOfflineQueue();
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
 
   const bridge = useMemo(() => {
     // Adapter: api.* helpers take (path, body) not (path, {method, body}).
@@ -78,13 +80,17 @@ export function useOfflineQueueBridge(): OfflineQueueBridge {
     const unregister = registerOfflineQueue(bridge);
     const onOnline = () => { bridge.processQueue().catch(() => {}); };
     window.addEventListener('online', onOnline);
-    // Also drain on mount (covers the case where we boot online with queued items)
-    if (navigator.onLine) bridge.processQueue().catch(() => {});
     return () => {
       window.removeEventListener('online', onOnline);
       unregister();
     };
   }, [bridge]);
+
+  // Drain when we boot online with queued items, and when the owner of a queue that an expired session left signs
+  // back in: the root route does not remount after /login.
+  useEffect(() => {
+    if (userId && navigator.onLine) bridge.processQueue().catch(() => {});
+  }, [bridge, userId]);
 
   return bridge;
 }

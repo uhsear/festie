@@ -12,10 +12,9 @@ describe('buildOfflineSteps', () => {
     const keys = buildOfflineSteps(undefined, { hasCrew: false, map: null }).map((s) => s.key);
     expect(keys).toEqual(['schedule', 'picks', 'weather', 'art']);
   });
-  it('adds crew and map in order with map detail', () => {
-    const steps = buildOfflineSteps(all('idle'), { hasCrew: true, map: r('idle'), mapDetail: 'x' });
+  it('adds crew and map in order', () => {
+    const steps = buildOfflineSteps(all('idle'), { hasCrew: true, map: r('idle') });
     expect(steps.map((s) => s.key)).toEqual(['schedule', 'picks', 'crew', 'weather', 'art', 'map']);
-    expect(steps[5]!.detail).toBe('x');
   });
 });
 

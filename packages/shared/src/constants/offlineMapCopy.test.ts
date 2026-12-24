@@ -19,6 +19,17 @@ describe('offlineMapCopy', () => {
     expect(OFFLINE_MAP_COPY.notEnoughSpace(100_000_001, 99_999_999)).toContain('needs 101 MB, 99 MB free');
   });
 
+  it('sizeMb rounds to the nearest megabyte and never says 0', () => {
+    expect(OFFLINE_MAP_COPY.sizeMb(4_400_000)).toBe(4);
+    expect(OFFLINE_MAP_COPY.sizeMb(4_500_000)).toBe(5);
+    expect(OFFLINE_MAP_COPY.sizeMb(200_000)).toBe(1);
+  });
+
+  it('sizeNote is the header note, with its leading space', () => {
+    expect(OFFLINE_MAP_COPY.sizeNote(4_200_000)).toBe(' (map 4 MB)');
+    expect(OFFLINE_MAP_COPY.sizeNote(0)).toBe(' (map 1 MB)');
+  });
+
   it('has a message for an unknown archive size', () => {
     expect(OFFLINE_MAP_COPY.notEnoughSpaceUnknownSize).toContain('Not enough free space');
   });

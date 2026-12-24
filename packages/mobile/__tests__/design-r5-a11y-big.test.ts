@@ -33,7 +33,7 @@ describe('progressbar Views', () => {
 describe('micro type role', () => {
   // Badge and tab styles only (mobile/DESIGN.md: Micro is for tab labels and badges). Meaning text uses caption.
   const MEANING_STYLES: Record<string, string[]> = {
-    'components/OfflineReadinessCard.tsx': ['detail', 'retryText', 'timeLabel'],
+    'components/OfflineReadinessCard.tsx': ['notice', 'retryText', 'timeLabel'],
     'components/CrewStatus.tsx': ['sendHint', 'staleness', 'lastSeenText', 'clearText'],
     'components/RatingButtons.tsx': ['optionLabel'],
     'components/TimelineView.tsx': ['hintText', 'countdownText', 'countdownEta', 'countdownName', 'timeLabel', 'clashText', 'clashMinutes'],

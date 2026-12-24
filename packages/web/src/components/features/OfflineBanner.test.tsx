@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import OfflineBanner from './OfflineBanner';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { FailedSyncItem } from '@festie/shared/stores/uiStore';
+import { useAuthStore } from '@festie/shared/stores/authStore';
+import type { User } from '@festie/shared';
 
 interface MockState {
   offlineMode: boolean;
@@ -31,6 +33,8 @@ vi.mock('@festie/shared/stores/uiStore', () => {
   // getState() backs the imperative addFailedSync/dismiss calls in the sheet.
   (mockStore as unknown as { getState: () => unknown }).getState = () => storeState;
   (mockStore as unknown as { subscribe: () => () => void }).subscribe = () => () => {};
+  // The real authStore resets the count and the failed list when another account signs in.
+  (mockStore as unknown as { setState: typeof setStoreState }).setState = (patch) => setStoreState(patch);
   return { useUIStore: mockStore };
 });
 
@@ -64,6 +68,7 @@ describe('OfflineBanner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    useAuthStore.setState({ user: { id: 'u1' } as User });
   });
 
   afterEach(() => {
@@ -252,6 +257,54 @@ describe('OfflineBanner', () => {
     render(<OfflineBanner />);
     const banner = screen.getByRole('status');
     expect(banner).toHaveAttribute('aria-live', 'polite');
+  });
+
+  // ── Signed out: an expired session keeps the queue ──────────────
+  it.each([
+    [false, 3, '3 changes waiting. Sign in to send them.'],
+    [false, 1, '1 change waiting. Sign in to send it.'],
+    [true, 3, 'Offline, 3 changes waiting. Sign in to send them.'],
+  ])('asks a signed-out user to sign in, with no sync claim or action (offline %s, %i waiting)', (offlineMode, pendingSync, text) => {
+    useAuthStore.setState({ user: null });
+    setStoreState({ offlineMode, pendingSync });
+    const { container } = render(<OfflineBanner />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(container.querySelector('.sr-only')).toHaveTextContent(/Sign in to send your changes\.$/);
+    expect(screen.queryByText(/Syncing|when you reconnect/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(container.querySelector('.animate-pulse')).toBeNull();
+  });
+
+  it('keeps the plain offline row for a guest with nothing waiting', () => {
+    useAuthStore.setState({ user: null });
+    setStoreState({ offlineMode: true });
+    render(<OfflineBanner />);
+    expect(screen.getByText(/Offline, showing your saved schedule/)).toBeInTheDocument();
+  });
+
+  it('does not blame the server when the session ends during Sync now', async () => {
+    setStoreState({ pendingSync: 3 });
+    mockProcessQueue.mockImplementation(async () => {
+      useAuthStore.setState({ user: null });
+      return { busy: false, deferredUntil: null };
+    });
+    render(<OfflineBanner />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    expect(await screen.findByText('3 changes waiting. Sign in to send them.')).toBeInTheDocument();
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it('does not say "All changes synced" when the session ends, or when another account then drops the queue', () => {
+    setStoreState({ pendingSync: 3 });
+    render(<OfflineBanner />);
+    act(() => {
+      useAuthStore.setState({ user: null });
+    });
+    expect(screen.getByText('3 changes waiting. Sign in to send them.')).toBeInTheDocument();
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u2' } as User });
+    });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   // ── FAILED state ────────────────────────────────────────────────

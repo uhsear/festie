@@ -1,7 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
 import { QueryObserver } from '@tanstack/react-query';
+import type { User } from '@festie/shared';
 import { getOfflineQueue } from '@festie/shared/services';
+import { useAuthStore } from '@festie/shared/stores/authStore';
 import { rowKey, settledHere } from '@festie/shared/utils/inFlightRows';
 import { createTestQueryClient, queryClientWrapper } from '../test-utils';
 
@@ -170,6 +172,34 @@ describe('useOfflineQueueBridge replay adapter', () => {
     const adapter = await getAdapter();
     await adapter('/crews/c1/expenses', { body: { a: 1 } });
     expect(api.post).toHaveBeenCalledWith('/crews/c1/expenses', { a: 1 }, { _bypassOfflineQueue: true });
+  });
+});
+
+describe('useOfflineQueueBridge drain triggers', () => {
+  // A block body: the persisted store's setState returns a promise, which would turn this into an async act.
+  const signIn = (id: string | null) => act(() => {
+    useAuthStore.setState({ user: id ? ({ id } as User) : null });
+  });
+  beforeEach(() => {
+    processQueue.mockReset().mockResolvedValue(undefined);
+  });
+  afterEach(() => signIn(null));
+
+  it('drains on mount for a signed-in user, and not for a guest', () => {
+    renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper() }).unmount();
+    expect(processQueue).not.toHaveBeenCalled();
+    signIn('u1');
+    renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper() });
+    expect(processQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('drains when a user signs in after the session expired, not when it ends', () => {
+    signIn('u1');
+    renderHook(() => useOfflineQueueBridge(), { wrapper: queryClientWrapper() });
+    signIn(null);
+    expect(processQueue).toHaveBeenCalledTimes(1);
+    signIn('u1');
+    expect(processQueue).toHaveBeenCalledTimes(2);
   });
 });
 

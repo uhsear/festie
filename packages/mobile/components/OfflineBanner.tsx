@@ -296,7 +296,10 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
             accessibilityState={{ disabled: flushing, busy: flushing }}
             accessibilityLabel={flushing ? 'Syncing' : 'Sync now'}
           >
-            <Text style={styles.syncNowText}>{flushing ? 'Syncing…' : 'Sync now'}</Text>
+            {/* The fill sits inside the 44 pt target: on the target it would paint the full bar height. */}
+            <View style={styles.syncNowFill}>
+              <Text style={styles.syncNowText}>{flushing ? 'Syncing…' : 'Sync now'}</Text>
+            </View>
           </AppPressable>
         </View>
       );
@@ -426,8 +429,13 @@ const useStyles = makeStyles((t) => ({
   },
   syncNow: {
     minHeight: 44,
-    paddingHorizontal: t.spacing[2],
     justifyContent: 'center',
+  },
+  syncNowFill: {
+    paddingHorizontal: t.spacing[2],
+    paddingVertical: t.spacing[1],
+    borderRadius: t.radii.default,
+    backgroundColor: t.colors.shade[4],
   },
   syncNowText: {
     ...typeStyle('caption', 700),

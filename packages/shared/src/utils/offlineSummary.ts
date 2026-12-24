@@ -3,7 +3,7 @@ import type { FestivalReadiness, SectionReadiness } from '../stores/offlineReadi
 import type { FestivalPhase } from './festivalTime';
 import { timeAgo } from './timeAgo';
 
-interface OfflineStep { key: string; label: string; section: SectionReadiness; detail?: string }
+interface OfflineStep { key: string; label: string; section: SectionReadiness }
 type OfflineOverall = 'none' | 'syncing' | 'ready' | 'partial';
 interface OfflineSummary {
   overall: OfflineOverall;
@@ -24,7 +24,7 @@ const IDLE: SectionReadiness = { status: 'idle', syncedAt: null };
 
 export function buildOfflineSteps(
   readiness: FestivalReadiness | undefined,
-  opts: { hasCrew: boolean; map: SectionReadiness | null; mapDetail?: string },
+  opts: { hasCrew: boolean; map: SectionReadiness | null },
 ): OfflineStep[] {
   const sec = (k: keyof FestivalReadiness): SectionReadiness => readiness?.[k] ?? IDLE;
   const steps: OfflineStep[] = [
@@ -37,7 +37,7 @@ export function buildOfflineSteps(
     { key: 'weather', label: 'Weather', section: sec('weather') },
     { key: 'art', label: 'Artist art', section: sec('art') },
   );
-  if (opts.map) steps.push({ key: 'map', label: 'Offline map', section: opts.map, detail: opts.mapDetail });
+  if (opts.map) steps.push({ key: 'map', label: 'Offline map', section: opts.map });
   return steps;
 }
 
