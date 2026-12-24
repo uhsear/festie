@@ -40,9 +40,7 @@ export function brandLinkHtml(variant: BrandVariant, href = '/'): string {
 
 /**
  * Sizes at or above the kit's minimums (main mark 32 px, name 72 px wide, display name 200 px wide).
- * Each drawing has empty space around it, so a negative margin lines its ink up with the text below.
- * The selectors beat `.ds-lockup svg` in designCss, so the order of the two blocks does not matter.
- */
+ * Each drawing has empty space around it, so a negative margin lines its ink up with the text below. */
 export const brandCss = `.ds-lockup { display: inline-flex; align-items: center; color: var(--ds-text); text-decoration: none; }
 .ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
 .ds-lockup svg.ds-brand-mark, svg.ds-brand-mark { width: 2rem; height: 2rem; }

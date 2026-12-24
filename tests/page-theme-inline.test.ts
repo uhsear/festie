@@ -10,10 +10,11 @@ import express from 'express';
 import request from 'supertest';
 
 import { renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage } from '../lib/festival-page';
-import { collectInlineHashes } from '../lib/helpers';
+import { buildContentSecurityPolicy, collectInlineHashes } from '../lib/helpers';
 import { renderStatusPage } from '../lib/helpers/status-template';
 import { renderInviteErrorPage, renderInviteJoinPage } from '../lib/invite-pages';
 import { PAGE_THEME_CSP_HASH, PAGE_THEME_SCRIPT, pageThemeInlineTag } from '../lib/page-theme-script';
+import createEmailAuthRoutes from '../routes/email-auth';
 import createPageRoutes from '../routes/pages';
 import createShareRoutes, { renderShareErrorPage, renderSharePage } from '../routes/share';
 import { INLINE_LEGAL_PAGES } from '../scripts/build-legal-css';
@@ -110,6 +111,39 @@ describe('inline theme script and its CSP hash', () => {
         assert.ok(csp.includes(`script-src 'self' ${PAGE_THEME_CSP_HASH};`), csp);
         assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
         assert.equal(hashOf(inlineScriptBody(res.text)!), PAGE_THEME_CSP_HASH);
+      });
+    }
+  });
+
+  // The verify and unsubscribe pages set no CSP of their own, so the app-wide policy has to allow the script.
+  describe('email link pages under the app-wide CSP', () => {
+    const noop = () => {};
+    const passThrough = () => (_req: any, _res: any, next: any) => next();
+    const config = { PUBLIC_DIR };
+    const app = express();
+    app.use((_req, res, next) => {
+      res.setHeader('Content-Security-Policy', buildContentSecurityPolicy(config, collectInlineHashes(PUBLIC_DIR), { allowStyleAttributes: true }));
+      next();
+    });
+    app.use(createEmailAuthRoutes({
+      express,
+      config,
+      log: { info: noop, warn: noop, error: noop, debug: noop },
+      rateLimit: passThrough,
+      validate: passThrough,
+      userAuth: passThrough(),
+      schemas: {},
+    } as any));
+
+    for (const url of ['/verify-email?token=bad', '/unsubscribe?token=bad']) {
+      it(`${url} inlines the theme script and the policy allows it by hash`, async () => {
+        const res = await request(app).get(url);
+        assert.equal(res.status, 400);
+        const csp = String(res.headers['content-security-policy']);
+        assert.ok(csp.split(';').some((d) => d.trim().startsWith('script-src ') && d.includes(PAGE_THEME_CSP_HASH)), csp);
+        assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
+        assert.equal(hashOf(inlineScriptBody(res.text)!), PAGE_THEME_CSP_HASH);
+        assert.doesNotMatch(res.text, /page-theme\.js/);
       });
     }
   });

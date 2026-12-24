@@ -16,22 +16,11 @@ import fs from 'fs';
 import path from 'path';
 
 import * as exportUtils from './helpers/export-utils.js';
+import { LEGAL_PAGES } from './legal-pages.js';
 
 const { buildAvatarUrl } = exportUtils;
 
-const INLINE_HASH_FILES = [
-  'index.html',
-  'export-template.html',
-  'privacy.html',
-  'privacy-previous.html',
-  'privacy-2026-11-18.html',
-  'support.html',
-  'terms.html',
-  'dmca.html',
-  'delete-account.html',
-  'security-whitepaper.html',
-  'offline.html',
-];
+const INLINE_HASH_FILES = ['index.html', 'export-template.html', 'offline.html', ...LEGAL_PAGES];
 
 // ── Sub-module re-exports ─────────────────────────────────────────────────────
 export * from './helpers/sanitize.js';

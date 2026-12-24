@@ -38,6 +38,14 @@ describe('server-rendered pages load the theme script', () => {
     });
   }
 
+  it('invite join page leaves out the icon links and keeps both browser-bar colours', () => {
+    const icon = /rel="(?:icon|apple-touch-icon)"/;
+    assert.doesNotMatch(pages['invite join']!, icon);
+    assert.equal(pages['invite join']!.match(/<meta name="theme-color"/g)?.length, 2);
+    assert.match(pages['invite error']!, /rel="icon"/);
+    assert.match(pages['invite error']!, /rel="apple-touch-icon"/);
+  });
+
   it('invite join page carries the chosen-theme rules the script switches on', () => {
     assert.ok(pages['invite join']!.includes(':root[data-theme="daylight"]'));
   });

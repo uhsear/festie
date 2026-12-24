@@ -80,7 +80,7 @@ describe('design-css token parity', () => {
     assert.ok(ratio(emailColors.danger, emailColors.ground) >= 4.5);
   });
 
-  it('names the base rules, a 44 px aqua pill, the lockup and the head snippet', () => {
+  it('names the base rules, a 44 px aqua pill and the head snippet', () => {
     assert.match(baseCss, /text-wrap: balance/);
     assert.match(baseCss, /text-wrap: pretty/);
     assert.match(baseCss, /tabular-nums/);

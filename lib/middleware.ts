@@ -16,6 +16,7 @@ import { mountTiles } from './tiles.js';
 import { default as createAuditMiddleware } from './audit-middleware.js';
 import { recordRecentRequest } from './recent-requests.js';
 import { redactInviteCodePath } from './helpers/sanitize.js';
+import { LEGAL_PAGES } from './legal-pages.js';
 import { sentry } from './sentry.js';
 import { runWithRequestContext } from './logger.js';
 import { createIdempotencyMiddleware, type IdempotencyRequest } from './idempotency-middleware.js';
@@ -23,16 +24,7 @@ import type { AppConfig } from './config.js';
 import type { AppContext } from './types/app-context.js';
 
 // Legal and support pages that revalidate on every open instead of using no-store.
-const REVALIDATED_HTML = new Set([
-  'privacy.html',
-  'privacy-previous.html',
-  'privacy-2026-11-18.html',
-  'terms.html',
-  'support.html',
-  'dmca.html',
-  'delete-account.html',
-  'security-whitepaper.html',
-]);
+const REVALIDATED_HTML = new Set(LEGAL_PAGES);
 
 /** No file lives under /api, so the root static mounts skip it and spare each API request two failing fs.stat calls. */
 const skipApiPaths =

@@ -650,6 +650,24 @@ describe('routes/email-auth', () => {
     assert.equal(res.body.error.code, 'TOKEN_EXPIRED');
   });
 
+  test('POST /reset-password — rejects a link that another submit claimed first', async () => {
+    const deps = buildEmailAuthDeps();
+    // The find still sees the row, but the consume (the atomic claim) returns null.
+    deps.stores.emailTokens.findResetToken = mock.fn(async () => ({ user_id: 'user-1' }));
+    createEmailAuthRoutes = (await import('../routes/email-auth.js')).default;
+    const router = createEmailAuthRoutes(deps);
+    const app = mountApp(router);
+
+    const res = await request(app)
+      .post('/reset-password')
+      .send({ token: 'raced-tok', newPassword: 'StrongPass1!', confirmPassword: 'StrongPass1!' })
+      .expect(400);
+
+    assert.equal(res.body.error.code, 'TOKEN_EXPIRED');
+    assert.equal(deps.stores.emailTokens.consumeResetToken.mock.calls.length, 1);
+    assert.equal(deps.invalidateUserSessions.mock.calls.length, 0);
+  });
+
   test('POST /reset-password — succeeds with valid DB token', async () => {
     const deps = buildEmailAuthDeps();
     deps.stores.emailTokens.findResetToken = mock.fn(async () => ({ user_id: 'user-1' }));

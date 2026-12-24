@@ -45,8 +45,6 @@ p, li { text-wrap: pretty; }
 time, .ds-time { font-variant-numeric: tabular-nums; }
 .ds-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-family: inherit; font-size: 1rem; font-weight: 600; text-decoration: none; }
 .ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
-.ds-lockup { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ds-text); text-decoration: none; }
-.ds-lockup svg { width: 2rem; height: 2rem; }
 .ds-lockup { display: inline-flex; align-items: center; color: var(--ds-text); text-decoration: none; }
 .ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
 .ds-lockup svg.ds-brand-mark, svg.ds-brand-mark { width: 2rem; height: 2rem; }
@@ -75,7 +73,7 @@ strong { color: var(--ds-text); }
 .document-meta span { display: flex; align-items: center; gap: 0.5rem; }
 .section { margin-bottom: 1.5rem; }
 .summary, .toc, .contact-info, .security-feature, .info-box, .highlight { border: 1px solid var(--ds-border); border-radius: 8px; background: var(--ds-card); }
-.summary { padding: 0.5rem 1.25rem; }
+.summary { padding: 0.5rem 1.25rem; margin: 2rem 0; }
 .summary h2 { border-bottom: none; margin-top: 1rem; }
 .toc, .contact-info { padding: 1.5rem; margin: 2rem 0; }
 .toc h3 { margin-top: 0; }
@@ -117,6 +115,14 @@ p a[href^="mailto:"] { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; 
   }
 } catch (e) {
   /* storage unavailable or malformed: keep the system scheme */
+}
+if (document.fonts) {
+  document.fonts.forEach(function (face) {
+    if (face.family.indexOf('Fallback') === -1) return;
+    face.load().catch(function () {
+      /* the local() font is not installed (Android has no Arial): the next family shows */
+    });
+  });
 }</script>
 <!-- page-theme:end -->
 </head>

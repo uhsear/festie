@@ -24,15 +24,16 @@ import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { Priority } from '../packages/shared/src/types/domain';
 import { brandCss, brandLinkHtml } from '../lib/brand-html.js';
-import { ctaOutlineCss, designCss, headSnippet } from '../lib/design-css.js';
+import { ctaOutlineCss, designCss } from '../lib/design-css.js';
 import { dayHeadingDate, setArtistName } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
-import { PAGE_THEME_CSP_HASH, pageThemeInlineTag } from '../lib/page-theme-script.js';
+import { PAGE_THEME_CSP_HASH } from '../lib/page-theme-script.js';
 import { SUPPORT_INBOX } from '../lib/moderation-email.js';
 import {
   buildEventJsonLd,
   getStageColorById,
   getStageNameById,
+  pageHead,
   sanitizeColor,
   shareTimeText,
 } from '../lib/helpers/public-page.js';
@@ -355,8 +356,6 @@ export const sharePriorityCss = `:root { ${priorityVars(colors.priority)} }
 
 const SHARE_CSP = `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; style-src 'unsafe-inline'; img-src 'self' https:; font-src 'self'; frame-ancestors 'none'`;
 
-const HEAD_SNIPPET = headSnippet.split('\n').join('\n  ');
-
 const SHARE_STYLE = `
 .share-container { max-width: 37.5rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
 .share-header { padding: 1.5rem 0; border-bottom: 1px solid var(--ds-border); margin-bottom: 1.25rem; }
@@ -390,18 +389,7 @@ h1.share-username { margin: 0 0 0.25rem; font-size: 2rem; line-height: 1.1; over
 export function renderShareErrorPage(title: string, message: string, origin: string) {
   return `<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(title)} · Festie</title>
-  <meta name="robots" content="noindex">
-  ${HEAD_SNIPPET}
-  <style>${designCss}
-${brandCss}
-${SHARE_STYLE}
-  </style>
-  ${pageThemeInlineTag()}
-</head>
+${pageHead({ title: escapeHtml(title), css: `${designCss}\n${brandCss}\n${SHARE_STYLE}`, extra: '<meta name="robots" content="noindex">' })}
 <body>
   <main class="error-box">
     ${brandLinkHtml('name', origin)}
@@ -434,16 +422,14 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
 
   return `<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${username}'s ${festivalName} picks · Festie</title>
-  <meta name="description" content="${totalPicks === 0 ? shareDescription({ username, festivalName, totalPicks }) : `${username}'s picks for ${festivalName} - ${plural(totalPicks, 'set')} selected`}">
+${pageHead({
+    title: `${username}'s ${festivalName} picks`,
+    css: `${designCss}\n${ctaOutlineCss}\n${brandCss}\n${sharePriorityCss}\n${SHARE_STYLE}`,
+    extra: `<meta name="description" content="${totalPicks === 0 ? shareDescription({ username, festivalName, totalPicks }) : `${username}'s picks for ${festivalName} - ${plural(totalPicks, 'set')} selected`}">
   <meta property="og:title" content="${username}'s ${festivalName} picks">
   <meta property="og:description" content="${shareDescription({ username, festivalName, mustCount, wantCount, maybeCount, totalPicks })}">
   <meta property="og:url" content="${shareUrl}">
   <meta property="og:type" content="website">
-  ${HEAD_SNIPPET}
   <meta property="og:site_name" content="Festie">
   <meta property="og:image" content="${ogUrl}">
   <meta property="og:image:width" content="1200">
@@ -451,15 +437,8 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
   <meta property="og:image:alt" content="${ogAlt}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${ogUrl}">
-  <script type="application/ld+json">${jsonLd}</script>
-  <style>${designCss}
-${ctaOutlineCss}
-${brandCss}
-${sharePriorityCss}
-${SHARE_STYLE}
-  </style>
-  ${pageThemeInlineTag()}
-</head>
+  <script type="application/ld+json">${jsonLd}</script>`,
+  })}
 <body>
   <main class="share-container">
     ${brandLinkHtml('name', origin)}
