@@ -48,7 +48,9 @@ describe('t43 mobile wiring', () => {
   });
 
   it('says went, not going, once the festival has ended', () => {
-    expect(read('components/crew/CrewMembersTab.tsx')).toContain('memberDayChips(daysIndex, item.userId, memberDays, readOnly).a11y');
+    const src = read('components/crew/CrewMembersTab.tsx');
+    expect(src).toContain('const ended = useFestivalEnded(crew);');
+    expect(src).toContain('memberDayChips(daysIndex, item.userId, memberDays, ended).a11y');
   });
 
   it('the member row labels the days from the shared helper, and MemberDayChips adds no second label', () => {

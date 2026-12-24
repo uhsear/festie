@@ -39,7 +39,8 @@ interface CrewPollCardProps {
   readOnly?: boolean;
   onVote: (optionIndex: number) => void;
   onEnd: () => void;
-  onNudge: () => void;
+  /** Omitted once the festival is over, which hides the remind action. */
+  onNudge?: () => void;
   /** Omitted when the crew's festival is not the current one, which hides the button. */
   onAddToPicks?: (setId: string) => void;
 }
@@ -120,7 +121,7 @@ export default function CrewPollCard({
 
   const memberIds = members.map((m) => m.userId);
   const waitingOn = pollNonVoterIds(poll, memberIds).filter((id) => id !== currentUserId).length;
-  const canRemind = canEnd && !isClosed && !poll._optimistic && waitingOn > 0 && !poll.nudged_at;
+  const canRemind = !!onNudge && canEnd && !isClosed && !poll._optimistic && waitingOn > 0 && !poll.nudged_at;
   const reminded = canEnd && !isClosed && !!poll.nudged_at;
   const topCount = Math.max(0, ...tally.counts);
 

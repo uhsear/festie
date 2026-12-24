@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, FIND_FRIEND_COPY } from '@festie/shared/constants';
 import { compassTargets, extractSiteplan, festivalLoadState, hasOfflineBasemap, mapCrewHintCopy } from '@festie/shared/utils';
-import { useFestivalReadOnly, useMapCrew } from '@festie/shared/hooks';
+import { useFestivalEnded, useFestivalReadOnly, useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useNow } from '../../hooks/useNow';
@@ -99,7 +99,8 @@ function MapScreen() {
   const { crew: mapCrew, otherFestivalName } = useMapCrew(useIsFocused());
   const crewLayers = Boolean(user && mapCrew);
   const readOnly = useFestivalReadOnly();
-  const canAddPoint = crewLayers && !readOnly;
+  const ended = useFestivalEnded(mapCrew);
+  const canAddPoint = crewLayers && !ended;
   const now = useNow();
   // On a past festival a meeting point is history, so only a live friend gives the compass a target.
   const hasCompassTarget =

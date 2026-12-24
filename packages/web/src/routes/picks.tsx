@@ -5,7 +5,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useFestivalStore, useAuthStore, selectMyPicks } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
-import { useActiveCrew, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
+import { useActiveCrew, useFestivalEnded, useFestivalReadOnly, usePicksPlan } from '@festie/shared/hooks';
 import { useInterestedRows } from '@festie/shared/hooks/useInterest';
 import type { Priority } from '@festie/shared/types';
 import { COPY } from '@festie/shared/constants';
@@ -217,11 +217,17 @@ function PicksViewInner() {
   } = usePicksPlan({ deferSearch: true });
 
   // The clash chip on the schedule links here with #clashes. Show the clash cards, scroll to them, then drop the hash.
+  // A festival that is over has no clash cards, so there the link filters the plan to the clashing sets instead.
   // While the skeleton shows there is nothing to scroll to, so the hash waits for the data.
   const ready = !!currentFestival && !(user && !currentProfile && isLoading);
   useEffect(() => {
     if (!ready || hash.replace(/^#/, '') !== 'clashes') return;
     setView('plan');
+    if (ended) {
+      // Cleared first, so the toggle always turns the filter on.
+      clearFilters();
+      toggleFilter('clashes');
+    }
     const id = window.requestAnimationFrame(() => {
       const el = document.getElementById('clashes');
       el?.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
@@ -229,7 +235,7 @@ function PicksViewInner() {
       void navigate({ to: '/picks', hash: undefined, replace: true });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [hash, ready, reducedMotion, navigate]);
+  }, [hash, ready, ended, clearFilters, toggleFilter, reducedMotion, navigate]);
 
   // True when the profile has any pick at all, which gates the calendar export
   // independently of the active filters.
@@ -373,7 +379,9 @@ function PicksViewInner() {
     { id: 'plan', label: COPY.myDay.allPicks },
     { id: 'myday', label: COPY.myDay.name },
     // A zero count adds width and says nothing, so it is left off.
-    { id: 'reminders', label: reminderItems.length > 0 ? `${COPY.planLists.reminders} · ${reminderItems.length}` : COPY.planLists.reminders },
+    ...(showReminders
+      ? [{ id: 'reminders' as const, label: reminderItems.length > 0 ? `${COPY.planLists.reminders} · ${reminderItems.length}` : COPY.planLists.reminders }]
+      : []),
     { id: 'notes', label: noteItems.length > 0 ? `${COPY.planLists.notes} · ${noteItems.length}` : COPY.planLists.notes },
   ];
   const viewTabRow =
@@ -450,7 +458,8 @@ function PicksViewInner() {
 
   const trimmedSearch = listSearch.trim();
   const clashOnlyEmpty = effectiveFilter === 'clashes' && !trimmedSearch;
-  const showClashes = !(trimmedSearch && rows.length === 0);
+  // Once the festival is over there is nothing to decide, and a Keep would drop picks from the user's history.
+  const showClashes = !ended && !(trimmedSearch && rows.length === 0);
   const clashPane = showClashes && conflictGroups.length > 0;
 
   const filterChips = (

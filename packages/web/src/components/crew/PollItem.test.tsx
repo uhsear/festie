@@ -219,6 +219,12 @@ describe('PollItem', () => {
       expect(onNudge).toHaveBeenCalledWith('poll-1');
     });
 
+    it('offers no reminder without onNudge, and still lets the owner end the poll', () => {
+      render(<PollItem {...makeProps({ isOwner: true, onNudge: undefined, members: members(['user-a', 'user-c']) })} />);
+      expect(screen.queryByText(/^Remind \d/)).not.toBeInTheDocument();
+      expect(screen.getByText('End poll')).toBeInTheDocument();
+    });
+
     it('hides the reminder button after nudged_at and shows Reminder sent', () => {
       const poll = makePoll({ nudged_at: '2026-10-31T12:05:00.000Z' });
       render(<PollItem {...makeProps({ poll, isOwner: true, members: members(['user-a', 'user-c']) })} />);

@@ -40,6 +40,10 @@ describe('set sheet (source-level guards)', () => {
     expect(sheet).toContain('set && !readOnly ? clashingSets(');
   });
 
+  it('offers no clash to settle on a set that has ended', () => {
+    expect(sheet).toMatch(/\{conflicts\.length > 0 && status\?\.status !== 'past' \? \(\s*<ClashPrompt/);
+  });
+
   it('keeps the View as button outside the accessible info group', () => {
     const start = sheet.indexOf('style={[styles.crewInfo, largeText && styles.crewInfoLarge]}');
     expect(start).toBeGreaterThan(-1);

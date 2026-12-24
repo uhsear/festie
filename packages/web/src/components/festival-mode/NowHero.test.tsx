@@ -83,6 +83,27 @@ describe('NowHero sparse and crowded states', () => {
   });
 });
 
+describe('NowHero heading', () => {
+  const heading = (sel: object, lineupMode: boolean) => {
+    const { unmount } = render(
+      <NowHero selection={{ ...selection, ...sel }} nowMs={NOW} timeZone="UTC" lineupMode={lineupMode} getStageName={() => 'Main'} onOpenSet={vi.fn()} onBrowse={vi.fn()} />,
+    );
+    const text = screen.getByRole('heading', { level: 2 }).textContent;
+    unmount();
+    return text;
+  };
+  const current = [{ set: { id: 'l1', artist: 'Live', stageId: 'main' }, start: NOW - 60_000, end: NOW + 60_000, priority: null }];
+
+  it('says Coming up over the next set, and Now only for a live set or an empty day', () => {
+    expect(heading({}, false)).toBe('Coming up');
+    expect(heading({}, true)).toBe('Coming up');
+    expect(heading({ current }, false)).toBe('Now');
+    expect(heading({ current }, true)).toBe('Now on the lineup');
+    expect(heading({ todayCount: 0 }, false)).toBe('Now');
+    expect(heading({ upcoming: [] }, false)).toBe('Now');
+  });
+});
+
 describe('NowHero next card clock', () => {
   const hero = (startMs: number) =>
     render(

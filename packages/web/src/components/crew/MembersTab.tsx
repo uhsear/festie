@@ -30,6 +30,8 @@ export interface MembersTabProps {
   maxMembers?: number;
   /** Archived festival: owner manage actions (make owner, remove) hide. */
   readOnly?: boolean;
+  /** The crew's festival is over (or archived): the day question hides and day answers read in the past tense. */
+  ended?: boolean;
   /** Rows between the member list and Membership (invite, totem, photos). */
   tail?: React.ReactNode;
 }
@@ -50,6 +52,7 @@ export default function MembersTab({
   onDeleteCrew,
   maxMembers,
   readOnly = false,
+  ended = false,
   tail,
 }: MembersTabProps) {
   const [managingId, setManagingId] = useState<string | null>(null);
@@ -89,13 +92,14 @@ export default function MembersTab({
               <div key={m.userId}>
                 <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex flex-wrap items-center gap-2.5">
                   <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" decorative />
-                  <div className="flex-1 min-w-[5rem]">
+                  {/* Sized by the name, so a long name moves the buttons down instead of breaking. The cap (avatar plus gap) keeps it beside the avatar. */}
+                  <div className="flex-auto min-w-[5rem] max-w-[calc(100%-2.625rem)]">
                     <div className="flex items-baseline gap-1 font-semibold text-text-primary" title={displayName}>
                       <span className="min-w-0 line-clamp-2 break-words">{displayName}</span>
                       {m.userId === currentUserId && <span className="shrink-0 font-normal text-text-secondary">(you)</span>}
                     </div>
                     {handle && <p className="text-xs text-text-secondary truncate">{handle}</p>}
-                    <MemberDayChips userId={m.userId} name={displayName} days={festivalDays} past={readOnly} />
+                    <MemberDayChips userId={m.userId} name={displayName} days={festivalDays} past={readOnly || ended} />
                   </div>
                   {rowIsOwner && (
                     <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-text-secondary">
@@ -157,7 +161,7 @@ export default function MembersTab({
       )}
       </div>
       <div className="space-y-1.5">
-      {members.length > 0 && <MyDaysCard currentUserId={currentUserId} />}
+      {members.length > 0 && !ended && <MyDaysCard currentUserId={currentUserId} />}
       {tail}
       {onLeaveCrew && (
         <section aria-labelledby="crew-membership-heading" className="mt-6 pt-4 border-t border-border space-y-2">

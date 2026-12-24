@@ -1,6 +1,7 @@
 import { View, ScrollView } from 'react-native';
 import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
+import { useFestivalEnded } from '@festie/shared/hooks';
 import { useTokens } from '../../hooks/useTokens';
 import GuestPicksBanner from '../GuestPicksBanner';
 import RateNightBanner from '../RateNightBanner';
@@ -68,6 +69,8 @@ export default function PicksHeader({
 }: PicksHeaderProps) {
   const styles = useStyles();
   const t = useTokens();
+  // Once the festival is over there is nothing to decide, and a Keep would drop picks from the user's history.
+  const ended = useFestivalEnded();
   const optionsTinted = optionsOpen || optionsActive;
   return (
 <View>
@@ -106,7 +109,7 @@ export default function PicksHeader({
   {/* Before set times the marked acts are the only content, so they stay up here. */}
   {noPicks ? <MarkedNoSet /> : null}
   <View onLayout={(e) => setClashY(e.nativeEvent.layout.y)}>
-    <ClashCards groups={conflictGroups} days={days} />
+    {ended ? null : <ClashCards groups={conflictGroups} days={days} />}
   </View>
 </View>
   );

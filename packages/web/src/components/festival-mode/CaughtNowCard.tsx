@@ -19,7 +19,7 @@ interface Props {
 }
 
 const buttonClass =
-  'inline-flex min-h-11 items-center gap-1.5 px-4 rounded-full border border-border type-label font-semibold text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+  'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap gap-1.5 px-4 rounded-full border border-border type-label font-semibold text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
 /** One-tap "Caught it" for picks that are playing now or ended in the last 2 hours. */
 export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageName, b2bSeparator }: Props) {
@@ -70,8 +70,9 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
           const artist = artistDisplayName(item.set, b2bSeparator);
           const caught = caughtFor(data, overlay, item.set.id) === true;
           return (
-            <li key={item.set.id} className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
+            // The text wraps before the button does. The button drops below only when large text leaves the name no room.
+            <li key={item.set.id} className="flex flex-wrap items-center gap-2">
+              <div className="min-w-[6rem] flex-1">
                 <div className="line-clamp-2 break-words type-label text-text-primary">
                   <ArtistName set={item.set} separator={b2bSeparator} />
                 </div>
