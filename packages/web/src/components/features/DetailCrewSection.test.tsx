@@ -53,7 +53,7 @@ describe('DetailCrewSection', () => {
 
   it('shows no picks button without the props', () => {
     render(<DetailCrewSection title="Who" others={others}total={0} />);
-    expect(screen.queryByRole('button', { name: /See .* picks/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /See picks/ })).not.toBeInTheDocument();
   });
 
   it('shows the picks button only where canViewAs allows and passes the profile id', async () => {
@@ -68,8 +68,8 @@ describe('DetailCrewSection', () => {
         onViewAs={onViewAs}
       />,
     );
-    expect(screen.queryByRole('button', { name: "See Alex's picks" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: "See Ana's picks" }));
+    expect(screen.queryByRole('button', { name: 'See picks by Alex' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'See picks by Ana' }));
     expect(onViewAs).toHaveBeenCalledWith('p2');
   });
 
