@@ -71,4 +71,9 @@ describe('inbox offline and bell badge', () => {
     expect(src('components/CountBadge.tsx')).toContain('backgroundColor: t.colors.aquaAlpha[20]');
     expect(src('components/CrewTabBar.tsx')).toContain('<CountBadge>');
   });
+  it('moves the count off the bell at large text, where it is as tall as the bell', () => {
+    const bell = src('components/InboxBell.tsx');
+    expect(bell).toContain('style={[styles.countBadge, largeText && styles.countBadgeLarge]}');
+    expect(bell).toMatch(/countBadgeLarge: \{\s*left: 18,/);
+  });
 });

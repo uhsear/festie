@@ -13,6 +13,7 @@ import {
 } from 'react';
 import {
   Animated,
+  Platform,
   View,
   Text,
   type FlatList,
@@ -41,7 +42,7 @@ import { useFestivalDataStore } from '@festie/shared/stores';
 import { useDayClashes, useFestivalReadOnly, usePicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { fitStageColumns, MULTI_COLUMN_W } from '../lib/compareColumns';
-import { cellTitleLines } from '../lib/gridCellText';
+import { CAPTION_LINE_H, cellTitleLines } from '../lib/gridCellText';
 import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { safeStageColor } from '../lib/stageColor';
@@ -68,6 +69,8 @@ const ROW_HEIGHT = 22;
 // reaches the 44pt WCAG touch-target floor; the px/min scale is preserved for
 // any set ≥19 min (everything shorter snaps up to this floor).
 const MIN_BLOCK_H = 28;
+// A set block's paddingVertical (4 + 4) plus the 1 pt border above and below.
+const BLOCK_PAD_V = 10;
 const GUTTER_W = 48;
 // Fits "12 PM" and "21:00" in the caption role at the 1.4 cap plus the 4px left padding.
 const GUTTER_W_LARGE = 56;
@@ -96,6 +99,18 @@ export function stageRestOffsets(count: number, pageStride: number, endOffset: n
 /** The stage that rests at `x`, or -1 between two stages. */
 export function restingStage(restOffsets: number[], x: number): number {
   return restOffsets.findIndex((offset) => Math.abs(offset - x) <= 1);
+}
+
+/**
+ * Which extras a set block of this height has room for: the clash line under the name and the time, and the
+ * crew count in the bottom corner. `fontScale` is the OS text scale, not capped.
+ */
+export function blockExtras(height: number, clashes: boolean, fontScale: number, os: string): { clashLine: boolean; crewCount: boolean } {
+  const scale = Math.min(fontScale, MAX_FONT_SCALE);
+  // maxFontSizeMultiplier caps the line height on iOS, but on Android only the font size.
+  const lineScale = os === 'android' ? fontScale : scale;
+  const clashLine = clashes && height >= Math.max(ROW_HEIGHT * 3, BLOCK_PAD_V + 3 * CAPTION_LINE_H * lineScale);
+  return { clashLine, crewCount: height >= ROW_HEIGHT * (clashLine ? 3.5 : 2) * scale };
 }
 
 /** The page and offset the carousel takes after a new width or stage filter. */
@@ -481,6 +496,7 @@ const StageColumn = memo(function StageColumn({
           const myPick = getMyPick(s.id);
           const mark = marks.get(s.id);
           const crew = crewCountBySet.get(s.id) ?? 0;
+          const extras = blockExtras(height, !!mark, fontScale, Platform.OS);
           const name = artistDisplayName(s, b2bSeparator);
           // F49 — express the priority tier on the block: thicken + tint the
           // left rail by must/want/maybe, mirroring web's P1-3. A clash keeps
@@ -554,12 +570,12 @@ const StageColumn = memo(function StageColumn({
                   {formatSetTimeRange(s)}
                 </Text>
               ) : null}
-              {mark && height >= ROW_HEIGHT * 3 ? (
+              {mark && extras.clashLine ? (
                 <Text style={styles.clashText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {mark.text}
                 </Text>
               ) : null}
-              {crew > 0 && height >= ROW_HEIGHT * 2 ? (
+              {crew > 0 && extras.crewCount ? (
                 <View style={styles.crewBadge}>
                   <Ionicons name="people" size={t.iconSize.xs} color={t.colors.accent.aqua} />
                   <Text style={styles.crewCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew}</Text>

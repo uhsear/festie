@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useInboxStore, selectInboxUnread } from '@festie/shared/stores';
 import { INBOX_COPY, inboxBadgeLabel } from '@festie/shared/constants';
-import { makeStyles, useTokens } from '../hooks/useTokens';
+import { makeStyles, useLargeText, useTokens } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
 import CountBadge from './CountBadge';
 
@@ -11,6 +11,7 @@ import CountBadge from './CountBadge';
 export default function InboxBell() {
   const t = useTokens();
   const styles = useStyles();
+  const largeText = useLargeText();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const unread = useInboxStore(selectInboxUnread);
@@ -27,7 +28,11 @@ export default function InboxBell() {
       <View>
         <Ionicons name="notifications-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         {label ? (
-          <CountBadge style={styles.countBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <CountBadge
+            style={[styles.countBadge, largeText && styles.countBadgeLarge]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
             {label}
           </CountBadge>
         ) : null}
@@ -49,5 +54,9 @@ const useStyles = makeStyles((t) => ({
     // From the left, so "9+" grows away from the bell. Opaque, because the bell would show through the tint.
     left: 12,
     backgroundColor: t.colors.bg.primary,
+  },
+  // The count grows as tall as the bell, so it sits beside the bell instead of over its right half.
+  countBadgeLarge: {
+    left: 18,
   },
 }));

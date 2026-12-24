@@ -568,7 +568,8 @@ export function UpNext({
   return (
     <View style={s.section}>
       <View style={s.headingRow}>
-        <Ionicons name="play-skip-forward" size={iconSize.compact} color={t.colors.text.secondary} />
+        {/* The label's own top margin, so the icon centres on its words. */}
+        <Ionicons name="play-skip-forward" size={iconSize.compact} color={t.colors.text.secondary} style={{ marginTop: t.spacing[3] }} />
         <SectionLabel style={s.flushLabel}>Up next</SectionLabel>
       </View>
       <View style={s.list}>

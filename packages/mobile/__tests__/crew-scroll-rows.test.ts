@@ -31,6 +31,12 @@ describe('crew horizontal rows fit or hint that they scroll', () => {
     expect(src).toMatch(/settleToggleTab: \{\s*flexGrow: 1,\s*flexShrink: 1,/);
   });
 
+  it('Settle up toggle takes its own row at large text and stacks options that do not fit, so no word breaks', () => {
+    const src = read('components/CrewExpenses.tsx');
+    expect(src).toContain('style={[styles.settleToggle, largeText && styles.settleToggleLarge]}');
+    expect(src).toMatch(/settleToggleLarge: \{\s*flexBasis: '100%',\s*flexWrap: 'wrap',/);
+  });
+
   it('EndFade draws from tokens only and never intercepts touches', () => {
     const src = read('components/EndFade.tsx');
     expect(src).toContain('pointerEvents="none"');
