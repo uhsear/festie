@@ -330,8 +330,6 @@ export default function CrewCompareScreen() {
                       <Text
                         style={[styles.colHeaderText, { maxWidth: cellW - 8 }]}
                         numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.8}
                         maxFontSizeMultiplier={MAX_FONT_SCALE}
                       >
                         {col.isMe ? 'You' : col.name}
