@@ -175,6 +175,7 @@ function PicksViewInner() {
   const days = useFestivalStore((state) => state.days);
   const stages = useFestivalStore((state) => state.stages);
   const readOnly = useFestivalReadOnly();
+  const ended = useFestivalEnded();
   const hasOpenMarks = markedWithoutSet(useInterestedRows()).length > 0;
   const emptyTitle = readOnly ? 'You had no picks here' : 'No picks yet';
   const setDetailSet = useUIStore((state) => state.setDetailSet);
@@ -250,8 +251,10 @@ function PicksViewInner() {
   );
   const reminderItems = useMemo(() => buildPlanList('reminders', planInput), [planInput]);
   const noteItems = useMemo(() => buildPlanList('notes', planInput), [planInput]);
+  // Every set has started, so an empty Reminders tab could only ask for something no set offers.
+  const showReminders = !ended || reminderItems.length > 0;
   const view: PicksViewMode =
-    chosenView ??
+    (chosenView === 'reminders' && !showReminders ? 'plan' : chosenView) ??
     planListWithoutPicks({ readOnly, picks: stats.total, notes: noteItems.length, reminders: reminderItems.length }) ??
     'plan';
 
