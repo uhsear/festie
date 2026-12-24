@@ -23,7 +23,7 @@ import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTo
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { useHaptics } from '../hooks/useHaptics';
-import { fitCompareColumns, isWideCompare, nextRowHeights, TWO_PANE_W } from '../lib/compareColumns';
+import { compareMinCellW, fitCompareColumns, isWideCompare, nextRowHeights, TWO_PANE_W } from '../lib/compareColumns';
 import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from '../components/AppPressable';
 import Avatar from '../components/Avatar';
@@ -69,7 +69,7 @@ export default function CrewCompareScreen() {
   const twoPane = width >= TWO_PANE_W;
   // The avatar and its gap, plus one caption line.
   const headerH = Math.ceil(30 + 18 * textScale);
-  const minCellW = Math.round(CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
+  const minCellW = compareMinCellW(CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 
   const user = useAuthStore((s) => s.user);
   const { status, crew: activeCrew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();

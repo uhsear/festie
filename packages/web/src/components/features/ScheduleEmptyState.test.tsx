@@ -15,12 +15,15 @@ vi.mock('../ui/EmptyState', () => ({
     title,
     description,
     cta,
+    illustration,
   }: {
+    illustration?: string;
     title: string;
     description?: string;
     cta?: { label: string; onClick: () => void };
   }) => (
     <div>
+      {illustration && <span data-testid="picture">{illustration}</span>}
       <h3>{title}</h3>
       {description && <p>{description}</p>}
       {cta && <button onClick={cta.onClick}>{cta.label}</button>}
@@ -131,5 +134,16 @@ describe('ScheduleEmptyState', () => {
     expect(screen.getByText("Show everyone's sets, or pick another day.")).toBeInTheDocument();
     screen.getByText('Show everyone').click();
     expect(undoScheduleFilter).toHaveBeenCalledExactlyOnceWith('viewAs');
+  });
+
+  it('draws the day fallback picture, and none when a filter is the reason', () => {
+    const waiting = { ...dayFallback, illustration: 'lineup' as const };
+    const { unmount } = render(<ScheduleEmptyState dayLabel="Friday" dayFallback={waiting} />);
+    expect(screen.getByTestId('picture')).toHaveTextContent('lineup');
+    unmount();
+    setStore({ onlyMine: true });
+    render(<ScheduleEmptyState dayLabel="Friday" dayFallback={waiting} />);
+    expect(screen.queryByText('Day empty')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('picture')).not.toBeInTheDocument();
   });
 });

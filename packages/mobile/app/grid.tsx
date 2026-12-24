@@ -607,7 +607,7 @@ export default function GridScreen() {
         </View>
       );
     }
-    let empty: { title: string; message: string; actionLabel?: string; onAction?: () => void };
+    let empty: { title: string; message: string; illustration?: 'lineup'; actionLabel?: string; onAction?: () => void };
     if (reason === 'search') {
       const hidden = searchHiddenByFilters(getCurrentDaySets(), searchQuery, stages);
       empty = {
@@ -620,9 +620,9 @@ export default function GridScreen() {
         onAction: () => undoScheduleFilter(reason),
       };
     } else if (getDays().length === 0) {
-      empty = { title: DISCOVER_COPY.banner.title, message: COPY.grid.noDaysBody };
+      empty = { title: DISCOVER_COPY.banner.title, message: COPY.grid.noDaysBody, illustration: 'lineup' };
     } else if (allSets.length === 0) {
-      empty = { title: COPY.grid.lineupNotOutTitle, message: COPY.grid.lineupNotOutBody };
+      empty = { title: COPY.grid.lineupNotOutTitle, message: COPY.grid.lineupNotOutBody, illustration: 'lineup' };
     } else {
       empty = {
         title: COPY.grid.noSetsTitle,
@@ -636,6 +636,7 @@ export default function GridScreen() {
         {resultsRow}
         <EmptyState
           icon="time-outline"
+          illustration={empty.illustration}
           title={empty.title}
           message={empty.message}
           action={empty.actionLabel && empty.onAction ? { label: empty.actionLabel, onPress: empty.onAction } : undefined}

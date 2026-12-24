@@ -604,7 +604,7 @@ export default function SetDetailScreen() {
       <View style={styles.container}>
         <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
         <EmptyState
-          icon="alert-circle-outline"
+          illustration="notFound"
           title={SET_SHEET_COPY.setLink.gone.title}
           message={SET_SHEET_COPY.setLink.gone.message}
           action={{ label: SET_SHEET_COPY.setLink.back, onPress: backToSchedule }}

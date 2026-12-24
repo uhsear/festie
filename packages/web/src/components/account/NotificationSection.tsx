@@ -476,7 +476,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
                   <Select
                     id="must-see-reminder"
                     value={prefs.mustSeeReminderMinutes ?? ''}
-                    disabled={offlineMode}
+                    disabled={offlineMode || !prefs.setReminders}
                     onChange={(e) =>
                       void updatePrefs({
                         mustSeeReminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as ReminderLead),

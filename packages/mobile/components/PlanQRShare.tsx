@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useMemo } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
 import { selectMyPicks, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
@@ -16,10 +16,11 @@ import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { planBLine, SET_SHEET_COPY } from '@festie/shared/constants';
 import { colors } from '@festie/shared/tokens';
 import type { CrewMeetingPoint, Priority } from '@festie/shared/types';
-import { makeStyles, typeStyle } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useNow } from '../hooks/useNow';
 import EmptyState from './EmptyState';
+import { qrQuietZone } from './manage/FestivalLinkPoster';
 
 // ── Snapshot assembly (offline-native, zero network) ───────────────────────
 // Builds the compact P2P snapshot ENTIRELY from the persisted stores already in
@@ -35,7 +36,9 @@ import EmptyState from './EmptyState';
  * either phone.
  */
 export default function PlanQRShare({ onScan }: { onScan: () => void }) {
+  const t = useTokens();
   const styles = useStyles();
+  const { width } = useWindowDimensions();
   const bottomPad = useListBottomInset();
   const readOnly = useFestivalReadOnly();
 
@@ -112,6 +115,9 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
     );
   }
 
+  const url = buildPlanQrUrl(encoded);
+  const size = Math.min(272, width - 2 * t.spacing[4]);
+
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
       <Text accessibilityRole="header" style={styles.heading}>{currentFestival.name}</Text>
@@ -127,8 +133,9 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
         accessibilityLabel="QR code that opens your picks in a browser"
       >
         <QRCode
-          value={buildPlanQrUrl(encoded)}
-          size={240}
+          value={url}
+          size={size}
+          quietZone={qrQuietZone(url, size)}
           // High-contrast on a light tile so cameras lock fast in low festival light.
           color={colors.bg.primary}
           backgroundColor="#FFFFFF"
@@ -159,9 +166,8 @@ const useStyles = makeStyles((t) => ({
     textAlign: 'center',
   },
   qrCard: {
-    backgroundColor: '#FFFFFF',
-    padding: t.spacing[4],
     borderRadius: t.radii.default,
+    overflow: 'hidden',
   },
   instructions: {
     ...typeStyle('body'),

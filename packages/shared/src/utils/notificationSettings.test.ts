@@ -17,10 +17,10 @@ import { NOTIFICATION_TOPIC_COPY } from '../constants/accountSettings';
 describe('notificationSettings', () => {
   it('words the quiet-hours hint once, with the SOS and nudge exceptions the server applies', () => {
     expect(quietHoursHint('11 PM–8 AM', 'Denver')).toBe(
-      'Mutes alerts 11 PM–8 AM (Denver time), except SOS and nudges from your crew.',
+      '11 PM–8 AM (Denver time). SOS and "Looking for you" still come through.',
     );
-    expect(quietHoursHint('11 PM–8 AM')).toBe('Mutes alerts 11 PM–8 AM, except SOS and nudges from your crew.');
-    expect(quietHoursHint(null)).toBe('Mutes alerts during your chosen window, except SOS and nudges from your crew.');
+    expect(quietHoursHint('11 PM–8 AM')).toBe('11 PM–8 AM. SOS and "Looking for you" still come through.');
+    expect(quietHoursHint(null)).toBe('SOS and "Looking for you" still come through.');
   });
 
   it('names the global crew and schedule rows from the per-festival topic labels', () => {
@@ -38,10 +38,10 @@ describe('notificationSettings', () => {
 
   it('gives crew nudges their own switch, separate from crew picks', () => {
     const rows = visibleNotificationRows();
-    expect(rows.find((r) => r.key === 'crewUpdates')?.hint).toBe('When someone in your crew changes their picks.');
+    expect(rows.find((r) => r.key === 'crewUpdates')?.hint).toBe('Picks, new members, polls and money');
     const nudge = rows.find((r) => r.key === 'crewNudges');
-    expect(nudge?.label).toBe('Nudges from your crew');
-    expect(nudge?.hint).toBe('When a crewmate nudges you to check in. These still arrive during quiet hours.');
+    expect(nudge?.label).toBe('Looking for you');
+    expect(nudge?.hint).toBe('Also during quiet hours');
     expect(rows.findIndex((r) => r.key === 'crewNudges')).toBe(rows.findIndex((r) => r.key === 'crewUpdates') + 1);
   });
 

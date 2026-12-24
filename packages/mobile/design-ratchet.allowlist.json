@@ -33,7 +33,7 @@
     {
       "file": "components/InviteQRSheet.tsx",
       "rule": "hex",
-      "max": 2,
+      "max": 1,
       "reason": "QR codes need a white quiet zone to scan, in both themes."
     },
     {
@@ -51,7 +51,7 @@
     {
       "file": "components/PlanQRShare.tsx",
       "rule": "hex",
-      "max": 2,
+      "max": 1,
       "reason": "QR codes need a white quiet zone to scan, in both themes."
     },
     {

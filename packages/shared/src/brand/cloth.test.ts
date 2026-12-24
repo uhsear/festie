@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clothPath } from './cloth';
+import { clothPath, qrPosterLayout } from './cloth';
 
 const spec = { x: 132, y: -20, pole: 60, foot: 490, drop: 180, w: 1101.6, t: 262, a: 50 };
 const pointsOf = (d: string) =>
@@ -29,5 +29,32 @@ describe('clothPath', () => {
       expect(y).toBeGreaterThanOrEqual(top - spec.a / 2);
       expect(y).toBeLessThanOrEqual(top + spec.t + spec.a / 2 + 1);
     }
+  });
+});
+
+describe('qrPosterLayout', () => {
+  const link = 'https://festie.us/f/x';
+
+  it('sets a smaller title from 19 characters', () => {
+    expect(qrPosterLayout('n'.repeat(18), link).title).toMatchObject({ size: 98, dateSize: 60 });
+    expect(qrPosterLayout('n'.repeat(19), link).title).toMatchObject({ size: 76, dateSize: 52 });
+  });
+
+  it('prints the address without its protocol, smaller from 35 characters', () => {
+    expect(qrPosterLayout('n', link).address).toBe('festie.us/f/x');
+    expect(qrPosterLayout('n', `https://${'a'.repeat(34)}`).addressSize).toBe(38);
+    expect(qrPosterLayout('n', `http://${'a'.repeat(35)}`).addressSize).toBe(32);
+  });
+
+  it('leaves 4 modules of white around the code', () => {
+    const p = qrPosterLayout('n', link);
+    // 29 modules is a short festival link; longer links have smaller modules.
+    const quiet = 4 * (p.code.size / 29);
+    const bottom = p.code.top + p.code.size;
+    expect(p.code.top - (p.heading.top + p.heading.line)).toBeGreaterThanOrEqual(quiet);
+    expect(p.code.top - p.cloth.height).toBeGreaterThanOrEqual(quiet);
+    expect(p.left).toBeGreaterThanOrEqual(quiet);
+    expect(p.width - p.left - p.code.size).toBeGreaterThanOrEqual(quiet);
+    expect(p.height - p.footer.bottom - p.footer.nameHeight - bottom).toBeGreaterThanOrEqual(quiet);
   });
 });

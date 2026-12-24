@@ -4,7 +4,7 @@ import { redeemDiscordCode } from '../services/oauth';
 import { api, ApiClientError, setAuthToken, clearAuthToken, getApiBase, getAuthToken } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
 import { TRUSTED_MUTATION_HEADER } from '../constants/config';
-import { AVATAR_COPY } from '../constants/accountSettings';
+import { AVATAR_COPY } from '../constants/accountFirstLoadCopy';
 import { validateAvatarFile, type AvatarUploadFile } from '../utils/avatarFile';
 import { getStorage, getSecureStorage, hasSecureStorage } from '../platform/storage';
 import { resetAccountStores, resetAllStores } from './resetStores';

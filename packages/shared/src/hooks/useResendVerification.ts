@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ACCOUNT_COPY } from '../constants/accountSettings';
+import { ACCOUNT_FIRST_LOAD_COPY } from '../constants/accountFirstLoadCopy';
 import { mapErrorToUserMessage } from '../services/errors';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
@@ -10,7 +10,7 @@ const RESEND_COOLDOWN_S = 30;
  * The resend action of the verify-email banners and the phone's More card. `sent` is true only for a send made by
  * this control; `error` goes away once any control sends a link. `onResult` hears whether each send worked.
  */
-export function useResendVerification(failureCopy: string = ACCOUNT_COPY.emailSendFailed, onResult?: (ok: boolean) => void) {
+export function useResendVerification(failureCopy: string = ACCOUNT_FIRST_LOAD_COPY.emailSendFailed, onResult?: (ok: boolean) => void) {
   const resendVerification = useAuthStore((s) => s.resendVerification);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);

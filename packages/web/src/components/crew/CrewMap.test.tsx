@@ -200,6 +200,24 @@ describe('CrewMap', () => {
     expect(screen.getByTestId('map-empty').firstElementChild!.className).not.toContain('border-border');
   });
 
+  it('draws the map picture only on the full-page map where nobody can add a place', () => {
+    extractMeetingPointPins.mockReturnValue([]);
+    const festival = { id: 'f1' } as unknown as Festival;
+    const slot = () => screen.getByTestId('map-empty').querySelector('.empty-state-illustration');
+    const { rerender } = render(<CrewMap fill meetingPoints={[]} festival={festival} />);
+    expect(slot()).not.toBeNull();
+    rerender(<CrewMap fill meetingPoints={[]} festival={festival} onSetMeetingPoint={vi.fn()} onMapClick={vi.fn()} />);
+    expect(slot()).toBeNull();
+    rerender(<CrewMap fill meetingPoints={[]} />);
+    expect(slot()).toBeNull();
+  });
+
+  it('keeps the Meet tab block to words, with no picture or icon', () => {
+    extractMeetingPointPins.mockReturnValue([]);
+    render(<CrewMap hasList meetingPoints={[]} festival={{ id: 'f1' } as unknown as Festival} />);
+    expect(screen.getByTestId('map-empty').querySelector('.empty-state-illustration, svg')).toBeNull();
+  });
+
   it('renders the map container, not the empty state, when authoring with nothing to plot', () => {
     extractMeetingPointPins.mockReturnValue([]);
     render(<CrewMap meetingPoints={[]} authoring />);

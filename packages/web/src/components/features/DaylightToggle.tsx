@@ -3,7 +3,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import IconButton from '../ui/IconButton';
 import { cn } from '@/lib/utils';
 
-/** One-tap Daylight (high-contrast light) theme toggle. */
+/** One-tap Light (stored as 'daylight') theme toggle. */
 export default function DaylightToggle({ className }: { className?: string }) {
   const theme = useUIStore((s) => s.theme);
   const setTheme = useUIStore((s) => s.setTheme);
@@ -11,7 +11,7 @@ export default function DaylightToggle({ className }: { className?: string }) {
 
   return (
     <IconButton
-      label="Daylight mode"
+      label="Light mode"
       aria-pressed={on}
       data-testid="daylight-toggle"
       className={cn(className, on && 'bg-[var(--color-aqua-a12)] ring-1 ring-inset ring-[var(--color-aqua-a3)]')}

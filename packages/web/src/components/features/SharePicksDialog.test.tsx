@@ -35,9 +35,9 @@ vi.mock('lucide-react', () => ({
 
 let lastQRValue: string | null = null;
 vi.mock('qrcode.react', () => ({
-  QRCodeSVG: ({ value }: { value: string }) => {
+  QRCodeSVG: ({ value, marginSize, className }: { value: string; marginSize?: number; className?: string }) => {
     lastQRValue = value;
-    return <svg data-testid="qr-svg" data-value={value} />;
+    return <svg data-testid="qr-svg" data-value={value} data-margin={marginSize} className={className} />;
   },
 }));
 
@@ -173,6 +173,13 @@ describe('SharePicksDialog', () => {
       expect(decoded.data.festivalId).toBe('f1');
       expect(decoded.data.picks).toHaveLength(2);
     }
+  });
+
+  it('keeps a 4 module quiet zone and lets the code shrink to a 320 px screen', () => {
+    render(<SharePicksDialog />);
+    open();
+    expect(screen.getByTestId('qr-svg')).toHaveAttribute('data-margin', '4');
+    expect(screen.getByTestId('qr-svg')).toHaveClass('w-full', 'h-auto');
   });
 
   it('reports the public page status', () => {

@@ -97,7 +97,7 @@ export default function CrewCheckIn({ crewId, solo }: { crewId: string; solo: bo
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <Ionicons name="timer-outline" size={t.iconSize.md} color={t.colors.accent.amber} />
+        <Ionicons name="timer-outline" size={t.iconSize.md} color={checkin ? t.colors.accent.amber : t.colors.text.secondary} />
         <Text style={styles.title} accessibilityRole="header">
           {checkin ? CHECKIN_COPY.activeTitle(clockOf(dueMs)) : CHECKIN_COPY.title}
         </Text>

@@ -793,7 +793,9 @@ export default function CrewMap({
       <div data-testid="map-empty" className={fill ? 'mx-auto w-full max-w-md px-1 pt-12 sm:pt-16' : 'px-1'}>
         <EmptyState
           className={fill ? 'rounded-xl border border-border bg-bg-secondary py-8 sm:py-8' : undefined}
-          icon={<MapPin className="w-12 h-12" aria-hidden="true" />}
+          compact={!fill}
+          icon={fill ? <MapPin className="w-12 h-12" aria-hidden="true" /> : undefined}
+          illustration={fill && festival && !canAddLocation ? 'map' : undefined}
           title={festival ? MAP_COPY.unmappedTitle : MAP_COPY.noMappedMeetingPoints}
           description={
             !festival || canAddLocation

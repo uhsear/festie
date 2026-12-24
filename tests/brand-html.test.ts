@@ -8,11 +8,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
+import express from 'express';
 import sharp from 'sharp';
+import request from 'supertest';
 
-import { brandCss, brandLinkHtml, brandSvg, type BrandVariant } from '../lib/brand-html';
+import { brandCss, brandLinkHtml, brandSvg, pictureHtml, type BrandVariant } from '../lib/brand-html';
+import { renderFestivalErrorPage, renderFestivalNotFoundPage } from '../lib/festival-page';
 import { renderStatusPage } from '../lib/helpers/status-template';
-import { renderInviteErrorPage, renderInviteJoinPage } from '../lib/invite-pages';
+import { renderInviteErrorPage, renderInviteJoinPage, renderInviteLoadErrorPage } from '../lib/invite-pages';
 import {
   FESTIE_DISPLAY_NAME_FLAG_PATH,
   FESTIE_DISPLAY_NAME_LETTERS_PATH,
@@ -22,7 +25,8 @@ import {
   FESTIE_NAME_FLAG_PATH,
   FESTIE_NAME_LETTERS_PATH,
 } from '../packages/shared/src/brand/festieMark';
-import { renderShareErrorPage, renderSharePage } from '../routes/share';
+import { PICTURES } from '../packages/shared/src/illustrations';
+import createShareRoutes, { renderShareErrorPage, renderSharePage } from '../routes/share';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const read = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), 'utf8');
@@ -111,11 +115,46 @@ describe('server pages carry the shared mark inline', () => {
     assert.ok(html.includes('class="ds-brand ds-brand-name"'));
   });
 
-  for (const file of ['terms.html', 'privacy.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html', 'offline.html', 'export-template.html']) {
+  for (const file of ['terms.html', 'privacy.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html', 'export-template.html']) {
     it(`public/${file} holds the mark and loads no image`, () => {
       const html = read('public', file);
       assertSharedBrand(html, 'mark', file);
       assert.doesNotMatch(html, /<picture/);
     });
   }
+
+  it('public/offline.html holds the offline picture from the shared data, hidden and with no image request', () => {
+    const html = read('public', 'offline.html');
+    assert.ok(html.includes(pictureHtml('offline')));
+    for (const d of Object.values(PICTURES.offline)) assert.ok(html.includes(`d="${d}"`));
+    assert.match(html, /<svg class="ds-picture" aria-hidden="true"/);
+    assert.match(html, /fill="var\(--ds-warning\)"/);
+    assert.equal(html.match(/--ds-warning: #/g)?.length, 4, 'one value in every scheme block');
+    assert.ok(!html.includes(FESTIE_MARK_PATH));
+    assert.doesNotMatch(html, /<img|<picture|<image|url\(#/);
+  });
+
+  it('only dead-link pages draw the not-found picture', () => {
+    const dead = [renderInviteErrorPage('No.'), renderFestivalNotFoundPage('x'), renderShareErrorPage('Gone', 'Ask again.', 'https://example.test', true)];
+    const other = [renderInviteLoadErrorPage(), renderFestivalErrorPage('x'), renderShareErrorPage('Down', 'Try again.', 'https://example.test'), renderInviteJoinPage(invite)];
+    for (const html of dead) assert.ok(html.includes(pictureHtml('notFound')));
+    for (const html of other) assert.ok(!html.includes('ds-picture'));
+  });
+
+  it('the share route draws the picture for a dead link and none for a server error', async () => {
+    const get = (findProfileId: () => Promise<string | null>) => {
+      const app = express();
+      app.use('/s', createShareRoutes({
+        express, config: {}, log: { error() {} }, stores: { shareLinks: { findProfileId } },
+        rateLimit: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+      } as never));
+      return request(app).get('/s/tok123');
+    };
+    const dead = await get(async () => null);
+    assert.equal(dead.status, 404);
+    assert.ok(dead.text.includes(pictureHtml('notFound')));
+    const down = await get(async () => { throw new Error('db down'); });
+    assert.equal(down.status, 500);
+    assert.ok(!down.text.includes('ds-picture'));
+  });
 });

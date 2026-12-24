@@ -221,7 +221,7 @@ export function liveShareOptions({
 const LIVE_SHARE_ENDED_TEXT: Record<LiveShareEndReason, string> = {
   expired: 'Live location stopped at the time you picked.',
   background: 'Live location stopped when you left the app. Turn it on again to keep sharing.',
-  'low-power': 'Live location stopped because low-power mode is on.',
+  'low-power': 'Live location stopped because Save battery is on.',
   error: "Couldn't read your location, so sharing stopped. Check that location is on and try again.",
   denied: 'Location permission is off. Turn it on in your settings to share.',
   disabled: 'Live location is turned off right now.',

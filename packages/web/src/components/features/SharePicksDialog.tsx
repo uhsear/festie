@@ -175,18 +175,19 @@ function QrSection() {
           </p>
           {/* High-contrast dark-on-white tile so cameras lock fast in low festival light. */}
           <div
-            className="rounded-lg bg-white p-4"
+            className="w-full max-w-[272px] overflow-hidden rounded-2xl bg-white"
             data-testid="plan-qr-code"
             role="img"
             aria-label="QR code that opens your picks in a browser"
           >
             <QRCodeSVG
               value={buildPlanQrUrl(qr.encoded, window.location.origin)}
-              size={200}
+              size={272}
               level="M"
               fgColor={colors.bg.primary}
               bgColor="#FFFFFF"
-              marginSize={0}
+              marginSize={4}
+              className="block h-auto w-full"
             />
           </div>
           <p className="text-xs text-text-muted text-center">

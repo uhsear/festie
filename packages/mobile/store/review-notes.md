@@ -43,7 +43,7 @@ OFFLINE MAPS
 - A festival can provide a downloadable offline map. Festivals without one show a pin list.
 
 ACCOUNT DELETION
-- Open More, scroll to Danger zone, tap Delete account and confirm.
+- Open More, scroll to the bottom and choose Delete account, then confirm.
 
 PRIVACY POLICY DATE
 - The Privacy Policy page shows an effective date of January 16, 2027. The previous policy applies until then.

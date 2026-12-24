@@ -330,7 +330,7 @@ function GridViewInner() {
             dayFallback={
               sets?.length
                 ? { title: COPY.grid.noSetsTitle, description: COPY.grid.noSetsBody }
-                : { title: COPY.grid.lineupNotOutTitle, description: COPY.grid.lineupNotOutBody }
+                : { title: COPY.grid.lineupNotOutTitle, description: COPY.grid.lineupNotOutBody, illustration: 'lineup' }
             }
             otherDayMatches={otherDayMatches}
           />

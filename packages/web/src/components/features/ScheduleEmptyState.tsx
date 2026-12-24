@@ -15,7 +15,7 @@ import EmptyState from '../ui/EmptyState';
 interface ScheduleEmptyStateProps {
   dayLabel: string;
   otherDayMatches?: ReactNode;
-  dayFallback: { title: string; description: string };
+  dayFallback: { title: string; description: string; illustration?: 'lineup' };
 }
 
 /** Empty list that blames the filter that caused it and offers the button that undoes it. */
@@ -67,6 +67,7 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
     return (
       <EmptyState
         icon={<Music className="w-12 h-12" aria-hidden="true" />}
+        illustration={dayFallback.illustration}
         title={dayFallback.title}
         description={dayFallback.description}
       />

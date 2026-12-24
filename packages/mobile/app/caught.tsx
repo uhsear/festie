@@ -303,7 +303,7 @@ function CaughtBody() {
       <View style={styles.screen}>
         {header}
         <EmptyState
-          icon="musical-notes-outline"
+          illustration="notFound"
           title={WRAP_STATE_COPY.notFound.title}
           message={WRAP_STATE_COPY.notFound.description}
           action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}

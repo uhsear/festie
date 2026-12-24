@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { typeRoles } from '@festie/shared/tokens';
-import { fitCompareColumns, isWideCompare, nextRowHeights } from '../lib/compareColumns';
+import { compareMinCellW, fitCompareColumns, isWideCompare, nextRowHeights } from '../lib/compareColumns';
 import { read } from './read-source';
 
 
@@ -275,6 +275,14 @@ describe('crew compare design sweep round 5', () => {
     expect(fit.visible).toBe(visible);
     expect(fit.cellW).toBeCloseTo(cellW);
     expect(fit.cellW * fit.visible).toBeCloseTo(available);
+  });
+  it('fits two people on a 411 dp screen at 1.4 text, without changing the cell at normal text', () => {
+    expect(compareMinCellW(76)).toBe(76);
+    const available = 411 - 32 - Math.round(128 * 1.4);
+    expect(fitCompareColumns(available, compareMinCellW(76 * 1.4), 5).visible).toBe(2);
+    expect(read('app/crew-compare.tsx')).toContain(
+      'compareMinCellW(CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE))',
+    );
   });
   it('caps the summary lists behind an expandable disclosure', () => {
     const summary = read('components/CrewCompareSummary.tsx');

@@ -170,7 +170,7 @@ export default function FriendPicksScreen() {
     return (
       <>
         {screen}
-        <EmptyState icon="link-outline" title={BAD_LINK} action={openFestie} />
+        <EmptyState icon="link-outline" title={BAD_LINK} action={openFestie} illustration="notFound" />
       </>
     );
   }
