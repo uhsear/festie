@@ -16,6 +16,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 /** Opt-in switch for the public schedule page (off by default), plus the reset for every share link. */
 export default function PublicScheduleSection() {
@@ -24,6 +25,7 @@ export default function PublicScheduleSection() {
   const user = useAuthStore((s) => s.user);
   const setPublicSchedule = useAuthStore((s) => s.setPublicSchedule);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
   const { select, error: errorBuzz } = useHaptics();
   const [copied, setCopied] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -146,7 +148,7 @@ export default function PublicScheduleSection() {
         </>
       )}
       <div className="space-y-1">
-        <Button variant="secondary" size="sm" disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={() => setConfirmOpen(true)}>
+        <Button variant="secondary" size="sm" {...offline()} onClick={() => setConfirmOpen(true)}>
           {PRIVACY_COPY.resetLinks.button}
         </Button>
         <p className="text-xs text-text-muted">{PRIVACY_COPY.resetLinks.hint}</p>

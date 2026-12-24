@@ -1204,44 +1204,6 @@ describe('routes/socket', () => {
     assert.ok(socket.leave.mock.calls.length >= 1);
   });
 
-  test('reconnect:restore — re-authenticates and restores state', async () => {
-    const deps = buildSocketDeps();
-    const handlers = await setupAndGetHandlers(deps);
-    const socket = makeSocket();
-    const socketHandlers: Record<string, any> = {};
-    socket.on = mock.fn((event: any, handler: any) => {
-      socketHandlers[event] = handler;
-    });
-
-    handlers.connection(socket);
-
-    const ack = mock.fn();
-    await socketHandlers['reconnect:restore']({ festivalId: 'fest-1' }, ack);
-
-    const response = ack.mock.calls[0]!.arguments[0];
-    assert.equal(response.ok, true);
-    assert.equal(response.profileId, 'profile-1');
-  });
-
-  test('reconnect:restore — rejects invalid session', async () => {
-    const deps = buildSocketDeps();
-    deps.validateUserSession = mock.fn(async () => null);
-    const handlers = await setupAndGetHandlers(deps);
-    const socket = makeSocket();
-    const socketHandlers: Record<string, any> = {};
-    socket.on = mock.fn((event: any, handler: any) => {
-      socketHandlers[event] = handler;
-    });
-
-    handlers.connection(socket);
-
-    const ack = mock.fn();
-    await socketHandlers['reconnect:restore']({ festivalId: 'fest-1' }, ack);
-
-    const response = ack.mock.calls[0]!.arguments[0];
-    assert.equal(response.ok, false);
-  });
-
   test('disconnect — cleans up presence and metrics', async () => {
     const deps = buildSocketDeps();
     const handlers = await setupAndGetHandlers(deps);

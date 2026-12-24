@@ -10,7 +10,7 @@ import {
   encodePlanSnapshot,
   buildPlanSnapshotInput,
   buildPlanQrUrl,
-  MAX_ENCODED_LENGTH,
+  isPlanQrTooLong,
 } from '@festie/shared/utils';
 import { useCurrentFestivalCrew, useFestivalReadOnly } from '@festie/shared/hooks';
 import { planBLine, SET_SHEET_COPY } from '@festie/shared/constants';
@@ -26,9 +26,8 @@ import { qrQuietZone } from './manage/FestivalLinkPoster';
 // Builds the compact P2P snapshot ENTIRELY from the persisted stores already in
 // memory — currentFestival + the viewer's picks (festivalDataStore) and the
 // active meeting point (crewStore). No fetches: this works on a dead-signal
-// device. Picks are priority-ranked (must > want > maybe) and capped to MAX_PICKS
-// so an over-long plan still produces a single scannable code; the codec also
-// truncates defensively.
+// device. Picks are priority-ranked (must > want > maybe) and capped to MAX_PICKS;
+// the codec also truncates defensively.
 
 /**
  * Renders a QR code of the encoded plan snapshot. A nearby crew member scans it
@@ -76,7 +75,7 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
       encoded: enc,
       picksCount,
       meetingPoint: mp,
-      tooLong: enc.length > MAX_ENCODED_LENGTH,
+      tooLong: isPlanQrTooLong(buildPlanQrUrl(enc)),
     };
   }, [currentFestival, myPicks, meetingPoints, now, planB]);
 
@@ -90,8 +89,7 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
     );
   }
 
-  // Defensive: the codec is size-bounded, but if a plan somehow exceeds the
-  // scannable limit, say so honestly rather than render an unscannable code.
+  // A long plan passes MAX_PICKS but not a QR code: say so instead of letting the QR library throw.
   if (!encoded || tooLong) {
     return (
       <EmptyState

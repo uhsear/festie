@@ -8,7 +8,7 @@
 
 // Before zod: sets zod jitless so the web CSP never sees the eval probe (see zodJitless.ts).
 import '../zodJitless';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 /**
  * The pattern Zod's `.email()` applies, so a client-side pass is a server-side pass.

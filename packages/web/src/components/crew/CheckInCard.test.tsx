@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CHECKIN_COPY } from '@festie/shared/constants';
 import { ApiClientError } from '@festie/shared';
-import { fmtZonedClock } from '@festie/shared/utils';
+import { fmtZonedClock, formatCountdown } from '@festie/shared/utils';
 
 const toast = vi.fn();
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast }) }));
@@ -93,6 +93,29 @@ describe('CheckInCard', () => {
     render(<CheckInCard crewId="c1" />);
     expect(screen.getByText(/^Check in by /)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: CHECKIN_COPY.okA11y })).toBeInTheDocument();
+  });
+
+  it('rests the countdown in a hidden tab and catches up on return', () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    const setVisibility = (state: 'visible' | 'hidden') =>
+      act(() => {
+        visibility.mockReturnValue(state);
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    const left = (minutes: number) => CHECKIN_COPY.activeBody(formatCountdown(minutes * 60_000));
+    try {
+      checkin = { dueAt: new Date(Date.now() + 15 * 60_000).toISOString(), minutes: 15 };
+      render(<CheckInCard crewId="c1" />);
+      setVisibility('hidden');
+      act(() => vi.advanceTimersByTime(5 * 60_000));
+      expect(screen.getByText(left(15))).toBeInTheDocument();
+      setVisibility('visible');
+      expect(screen.getByText(left(10))).toBeInTheDocument();
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('I am OK after the timer already fired says the crew was alerted', async () => {

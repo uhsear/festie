@@ -3,13 +3,13 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { ACCOUNT_COPY, PAYMENT_COPY, PAYMENT_FIELDS } from '@festie/shared/constants';
 import { paymentProfileUrl } from '@festie/shared/utils';
-import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import { Wallet } from 'lucide-react';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 type Key = (typeof PAYMENT_FIELDS)[number]['key'];
 type Values = Record<Key, string>;
@@ -24,7 +24,7 @@ export default function PaymentHandlesSection() {
   const user = useAuthStore((s) => s.user);
   const updatePaymentHandles = useAuthStore((s) => s.updatePaymentHandles);
   const idBase = useId();
-  const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
 
   const saved: Values = {
     venmoHandle: user?.venmoHandle ?? '',
@@ -111,7 +111,7 @@ export default function PaymentHandlesSection() {
             {error}
           </p>
         )}
-        <Button type="submit" variant="primary" size="md" isLoading={saving} disabled={offlineMode || !dirty} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} className="min-h-[44px]">
+        <Button type="submit" variant="primary" size="md" isLoading={saving} {...offline(!dirty)} className="min-h-[44px]">
           Save
         </Button>
       </form>

@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { exportErrorMessage } from '@festie/shared/services/account';
-import { useUIStore } from '@festie/shared/stores/uiStore';
-import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
+import { DATA_COPY } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
 import { downloadExport } from '../../lib/downloadExport';
 import Button from '../ui/Button';
 import { Download } from 'lucide-react';
 import { Card } from '../ui/Card';
 import SectionTitle from './SectionTitle';
+import { useOfflineControl } from './useOfflineControl';
 
 export default function DataExportSection() {
   const { toast } = useToast();
-  const offlineMode = useUIStore((s) => s.offlineMode);
+  const offline = useOfflineControl();
   const [exporting, setExporting] = useState(false);
 
   const handleExport = async () => {
@@ -36,8 +36,7 @@ export default function DataExportSection() {
         variant="secondary"
         fullWidth
         isLoading={exporting}
-        disabled={offlineMode}
-        aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
+        {...offline()}
         onClick={handleExport}
         className="min-h-[44px]"
       >

@@ -64,7 +64,7 @@ vi.mock('@festie/shared/hooks', () => ({
   useNotificationTopics: () => ({ ...topicsState, setTopic: mockSetTopic }),
 }));
 
-import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import NotificationSection from './NotificationSection';
 import '@/test-a11y';
@@ -528,6 +528,14 @@ describe('NotificationSection preferences', () => {
     expect(container.querySelector('select')).toBeDisabled();
     for (const input of Array.from(container.querySelectorAll('input[type="time"]'))) expect(input).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Nights' })).toBeDisabled();
+    const controls = [
+      ...screen.getAllByRole('switch'),
+      ...container.querySelectorAll('select, input[type="time"]'),
+      screen.getByRole('button', { name: 'Nights' }),
+    ];
+    for (const control of controls) {
+      expect(control.getAttribute('aria-describedby')?.split(' ')).toContain(ACCOUNT_COPY.offlineNoteId);
+    }
   });
 
   it('shows an SOS row that needs push, and always-on once subscribed', () => {

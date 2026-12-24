@@ -8,7 +8,7 @@
 
 import { ARRIVED_LABEL, RECENT_FIX_MS, buildPursuit, etaMinutes, formatDistance, haversineMeters, nearestPin } from './geo';
 import type { Coord, Pursuit } from './geo';
-import { humanizeAmenityType } from './mapAuthoring';
+import { humanizeAmenityType } from './mapPins';
 import type { FestivalCamera, MapPin } from './mapPins';
 import type { MeetingPointPrefillSearch } from './meetingPointSearch';
 import type { AmenityType, FestivalSet, PeerLocation, SosEntry, Stage } from '../types/domain';

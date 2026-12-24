@@ -11,6 +11,7 @@ import {
   pickFestivalCamera,
   type MapPin,
   amenityGlyph,
+  humanizeAmenityType,
   shadeForDaylight,
 } from './mapPins';
 import { amenitiesToDraw } from './mapPlace';
@@ -225,6 +226,22 @@ describe('extractAmenityPins', () => {
       },
     ]);
     expect(extractAmenityPins(cfg)[0]?.label).toBe('Amenity');
+  });
+});
+
+describe('humanizeAmenityType', () => {
+  it('title-cases the value', () => {
+    expect(humanizeAmenityType('water')).toBe('Water');
+    expect(humanizeAmenityType('charging')).toBe('Charging');
+  });
+  it('upper-cases atm', () => {
+    expect(humanizeAmenityType('atm')).toBe('ATM');
+  });
+  it('calls a toilet Restrooms', () => {
+    expect(humanizeAmenityType('toilet')).toBe('Restrooms');
+  });
+  it('falls back to Amenity for empty', () => {
+    expect(humanizeAmenityType('')).toBe('Amenity');
   });
 });
 

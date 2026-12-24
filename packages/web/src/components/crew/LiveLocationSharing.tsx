@@ -10,6 +10,7 @@ import { LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { fmtZonedClock, formatCountdown, liveShareEndedText } from '@festie/shared/utils';
 import { useSharedSocket } from '../../lib/socketContext';
 import { useToast } from '../../lib/toastContext';
+import { useVisibleInterval } from '../../hooks/useVisibleInterval';
 import Button from '../ui/Button';
 
 /** The Battery Status API is non-standard and absent in Safari, so it is typed locally. */
@@ -125,11 +126,9 @@ export default function LiveLocationSharing() {
   const [nowTick, setNowTick] = useState(() => Date.now());
   const hasIntent = intent !== null;
   useEffect(() => {
-    if (!hasIntent) return;
-    setNowTick(Date.now());
-    const id = setInterval(() => setNowTick(Date.now()), 30_000);
-    return () => clearInterval(id);
+    if (hasIntent) setNowTick(Date.now());
   }, [hasIntent]);
+  useVisibleInterval(() => setNowTick(Date.now()), 30_000, hasIntent);
 
   if (!intent) return null;
 

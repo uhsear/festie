@@ -7,7 +7,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Share2 } from 'lucide-react';
 import { useFestivalStore, useCrewStore, useAuthStore } from '@festie/shared/stores';
 import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
-import { picksShareText, encodePlanSnapshot, buildPlanSnapshotInput, buildPlanQrUrl, MAX_ENCODED_LENGTH } from '@festie/shared/utils';
+import { picksShareText, encodePlanSnapshot, buildPlanSnapshotInput, buildPlanQrUrl, isPlanQrTooLong } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { colors } from '@festie/shared/tokens';
 import { useToast } from '../../lib/toastContext';
@@ -157,8 +157,8 @@ function QrSection() {
       planB: crew?.homeBasePlanB,
       nowMs: Date.now(),
     });
-    const encoded = encodePlanSnapshot(input);
-    return { encoded, tooLong: encoded.length > MAX_ENCODED_LENGTH };
+    const url = buildPlanQrUrl(encodePlanSnapshot(input), window.location.origin);
+    return { url, tooLong: isPlanQrTooLong(url) };
   }, [currentFestival, currentProfile, meetingPoints, activeCrew]);
 
   return (
@@ -183,7 +183,7 @@ function QrSection() {
             aria-label="QR code that opens your picks in a browser"
           >
             <QRCodeSVG
-              value={buildPlanQrUrl(qr.encoded, window.location.origin)}
+              value={qr.url}
               size={272}
               level="M"
               fgColor={colors.bg.primary}

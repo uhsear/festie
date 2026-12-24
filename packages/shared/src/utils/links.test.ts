@@ -17,7 +17,7 @@ import {
 } from './links';
 import { FESTIVAL_SHARE_COPY } from '../constants/copy';
 import type { FestivalSet } from '../types/domain';
-import { encodePlanSnapshot, decodePlanSnapshot } from './planSnapshot';
+import { encodePlanSnapshot, decodePlanSnapshot, isPlanQrTooLong } from './planSnapshot';
 
 describe('links — buildJoinUrl', () => {
   it('builds the production join link by default', () => {
@@ -113,6 +113,12 @@ describe('links - plan QR url', () => {
   it('puts the snapshot in the hash', () => {
     expect(buildPlanQrUrl('abc_-1')).toBe('https://festie.us/p#abc_-1');
     expect(buildPlanQrUrl('x', 'http://localhost:5173/')).toBe('http://localhost:5173/p#x');
+  });
+
+  it('flags a URL past the 2331 bytes of a level-M QR code', () => {
+    const base = buildPlanQrUrl('');
+    expect(isPlanQrTooLong(buildPlanQrUrl('a'.repeat(2331 - base.length)))).toBe(false);
+    expect(isPlanQrTooLong(buildPlanQrUrl('a'.repeat(2332 - base.length)))).toBe(true);
   });
 
   it('extracts the hash text from the URL form', () => {
