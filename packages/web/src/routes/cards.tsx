@@ -418,7 +418,8 @@ function CardsViewInner() {
                     // A lone big group (a lineup that is all "Stage and time TBA") is a grid instead, so its cards line up.
                     // Beside other groups a full-width grid would cut the columns and leave blanks. Cards never split.
                     cn(
-                      'md:mb-4',
+                      // Padding, not a margin: WebKit carries a margin over a column break, so the next column starts lower.
+                      'md:pb-4',
                       group.sets.length <= KEEP_GROUP_WHOLE_MAX
                         ? 'md:break-inside-avoid'
                         : groups.length === 1 &&
