@@ -527,7 +527,7 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
             Back
           </button>
           <button type="button" className={primaryButton} disabled={loading || blocked} onClick={() => setConfirmOpen(true)}>
-            Approve
+            Import
           </button>
           {loading && (
             <span role="status" className="text-sm text-text-muted">
@@ -586,7 +586,11 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
         festivalId={festivalId}
         festivalName={festivalName}
         refreshKey={historyKey}
-        onUndone={onSaved}
+        onUndone={(importId) => {
+          // The result panel must not report an import that is gone. A new file in progress stays.
+          if (result?.importId === importId) reset();
+          onSaved?.();
+        }}
         releases={releases}
         scope={scope}
         canAnnounce={canAnnounce}
@@ -594,7 +598,7 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Approve import?"
+        title="Import lineup?"
         description={`${plan ? planSummary(plan.counts, updateExisting) : ''} You can undo this import from Import history.`}
         confirmLabel="Import"
         busy={loading}

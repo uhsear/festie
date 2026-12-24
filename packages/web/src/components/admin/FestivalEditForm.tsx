@@ -205,7 +205,7 @@ export default function FestivalEditForm({
   // Publish the sticky Save/Cancel bar height so the toast stack sits above it instead of covering Save.
   useEffect(() => {
     const el = actionBarRef.current;
-    if (!el) return;
+    if (!el || readOnly) return;
     const ro = new ResizeObserver((entries) => {
       const h = entries[0]?.borderBoxSize?.[0]?.blockSize ?? entries[0]?.contentRect?.height ?? 0;
       document.documentElement.style.setProperty('--sticky-bar-h', `${h}px`);
@@ -215,7 +215,7 @@ export default function FestivalEditForm({
       ro.disconnect();
       document.documentElement.style.removeProperty('--sticky-bar-h');
     };
-  }, []);
+  }, [readOnly]);
 
   useEffect(() => {
     const key = focusKey.current;
@@ -867,9 +867,9 @@ export default function FestivalEditForm({
 
       </fieldset>
 
-      {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. */}
-      <div ref={actionBarRef} className="sticky -bottom-4 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
-        {editingId && (
+      {/* -bottom-4 cancels the scroller's py-4 so no content shows below the docked bar. A viewer has nothing to save, so theirs does not dock. */}
+      <div ref={actionBarRef} className={cn('flex flex-wrap items-center justify-end gap-2 border-t border-glass-border px-2 pb-2 pt-4', !readOnly && 'sticky -bottom-4 z-10 bg-bg-primary')}>
+        {!readOnly && editingId && (
           <span className="w-full text-sm text-text-muted sm:mr-auto sm:w-auto">
             {total > 0 ? `${pluralize(total, 'unsaved change')}` : 'All changes saved'}
           </span>

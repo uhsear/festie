@@ -66,6 +66,22 @@ describe('FestivalEditForm in organizer mode', () => {
     expect(screen.queryByText('Attendees are alerted after Festie checks the change.')).not.toBeInTheDocument();
   });
 
+  it('docks the save bar for an editor only: a viewer gets a plain Close and no save status', () => {
+    const observe = vi.fn();
+    vi.stubGlobal('ResizeObserver', class { observe = observe; unobserve = vi.fn(); disconnect = vi.fn(); });
+    const saved = { ...props, changes: { ...props.changes, total: 0 } };
+    const { rerender } = render(<FestivalEditForm {...saved} mode="organizer" readOnly />);
+    expect(screen.queryByText('All changes saved')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close' }).parentElement).not.toHaveClass('sticky');
+    expect(observe).not.toHaveBeenCalled();
+    rerender(<FestivalEditForm {...saved} mode="organizer" />);
+    expect(screen.getByText('All changes saved')).toBeInTheDocument();
+    const bar = screen.getByRole('button', { name: 'Cancel' }).parentElement;
+    expect(bar).toHaveClass('sticky');
+    expect(observe).toHaveBeenCalledWith(bar);
+    vi.unstubAllGlobals();
+  });
+
   it('dims the buttons of a viewer and opens every day so the lineup can be read', () => {
     const day = { id: 'd1', label: 'Day One', date: '2026-07-04', sets: [{ id: 's1', artist: 'AAT', startTime: '20:00' }] };
     render(<FestivalEditForm {...props} mode="organizer" readOnly formData={{ ...props.formData, days: [day] } as never} />);

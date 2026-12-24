@@ -255,8 +255,8 @@ test.describe('critical flows', () => {
       );
     await page.getByRole('button', { name: 'Next: match columns' }).click();
     await page.getByRole('button', { name: 'Check rows' }).click();
-    await page.getByRole('button', { name: 'Approve' }).click();
     await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click();
     await expect(page.getByText(/Import done\./)).toBeVisible();
 
     await page.goto(`${app.baseUrl}/cards`);

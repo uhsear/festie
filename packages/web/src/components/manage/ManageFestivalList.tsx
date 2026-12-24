@@ -3,7 +3,9 @@ import Button from '../ui/Button';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { CalendarPlus, Plus } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { ORGANIZER_COPY } from '@festie/shared/constants/organizerCopy';
 import {
+  canEditOrgFestival,
   organizerFestivalDates,
   organizerFestivalStatus,
   organizerPublicLink,
@@ -88,6 +90,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
     const link = status.state === 'live' ? organizerPublicLink(festival.slug, window.location.origin) : null;
     // Only an owner deletes, and only a draft (plan-v3 5.5).
     const canDelete = org?.role === 'owner' && org.status !== 'suspended' && !festival.published;
+    const canEdit = canEditOrgFestival(org?.role) && org?.status !== 'suspended';
     return (
       <li key={festival.id} className={`${PANEL_CLASS} p-4 space-y-2`}>
         <div className="flex flex-wrap items-center gap-2">
@@ -108,6 +111,14 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
         )}
         {statusLine(status.state, status.text) && <p className="text-sm text-text-secondary">{statusLine(status.state, status.text)}</p>}
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => onOpen(festival.id)}
+            aria-label={canEdit ? ORGANIZER_COPY.editA11y(festival.name) : ORGANIZER_COPY.viewA11y(festival.name)}
+          >
+            {canEdit ? ORGANIZER_COPY.edit : ORGANIZER_COPY.view}
+          </Button>
           {link && (
             <>
               <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm text-accent-aqua underline break-all">
