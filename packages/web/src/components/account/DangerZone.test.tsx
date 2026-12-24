@@ -114,6 +114,15 @@ describe('DangerZone', () => {
     expect(screen.getByText(ACCOUNT_COPY.deletedAfter30Days)).toBeInTheDocument();
   });
 
+  it('shows the deletion explainer once, before and after the form opens', async () => {
+    const user = userEvent.setup();
+    render(<DangerZone />);
+    expect(screen.getAllByText('explainer')).toHaveLength(1);
+    await user.click(screen.getByText('Delete my account'));
+    expect(screen.getAllByText('explainer')).toHaveLength(1);
+    expect(screen.queryByText(ACCOUNT_COPY.deleteConfirmBody)).not.toBeInTheDocument();
+  });
+
   it('disables Confirm delete when password is empty', async () => {
     const user = userEvent.setup();
     render(<DangerZone />);

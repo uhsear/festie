@@ -92,7 +92,7 @@ export default function DangerZone() {
             <h3 id="danger-zone-heading" className="text-sm font-semibold text-text-danger">
               {ACCOUNT_COPY.deleteTitle}
             </h3>
-            <p className="text-sm text-text-muted">{ACCOUNT_DELETION_EXPLAINER}</p>
+            {!showDeleteConfirm && <p className="text-sm text-text-muted">{ACCOUNT_DELETION_EXPLAINER}</p>}
           </div>
         </div>
 
@@ -118,7 +118,7 @@ export default function DangerZone() {
           >
             <div className="rounded-xl border border-accent-coral/40 p-3">
               <p className="text-sm font-semibold text-text-danger">{ACCOUNT_COPY.deletedAfter30Days}</p>
-              <p className="text-sm text-text-muted">{ACCOUNT_COPY.deleteConfirmBody}</p>
+              <p className="text-sm text-text-muted">{ACCOUNT_DELETION_EXPLAINER}</p>
             </div>
             {handover.length > 0 && (
               <div className="space-y-2">
@@ -128,7 +128,7 @@ export default function DangerZone() {
                   <label key={h.crew.id} className="block text-sm font-medium text-text-primary">
                     {crewCopy.newOwnerFor(h.crew.name)}
                     <Select
-                      className="mt-1 block px-2 font-normal"
+                      className="mt-1 block pl-2 font-normal"
                       value={ownerFor(h)}
                       onChange={(e) => chooseOwner(h.crew.id, e.target.value)}
                     >

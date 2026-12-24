@@ -489,7 +489,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
                         mustSeeReminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as ReminderLead),
                       })
                     }
-                    className="w-auto px-2 disabled:opacity-60"
+                    className="w-auto pl-2 disabled:opacity-60"
                   >
                     {MUST_SEE_REMINDER_OPTIONS.map((v) => (
                       <option key={v ?? 'off'} value={v ?? ''}>

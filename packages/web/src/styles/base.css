@@ -16,6 +16,12 @@
   ol {
     list-style: none;
   }
+
+  /* Preflight is off, so a fieldset would keep the browser's grooved box and its content-sized minimum width. */
+  fieldset {
+    min-width: 0;
+    border: 0;
+  }
 }
 
 /* A button resets its text style to the browser default. This layered reset hands the wrapper's full style down to
