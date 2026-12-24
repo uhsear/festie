@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, waitFor } from '@testing-library/react';
 import { useRevealForm } from './useRevealForm';
 
 function Harness({ openKey }: { openKey: string | null }) {
@@ -31,5 +31,33 @@ describe('useRevealForm', () => {
     rerender(<Harness openKey={null} />);
     expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus();
     vi.useRealTimers();
+  });
+
+  it('leaves focus alone on close when the user has moved to another field', async () => {
+    const ui = (openKey: string | null) => (
+      <>
+        <Harness openKey={openKey} />
+        <input aria-label="outside" />
+      </>
+    );
+    const { rerender } = render(ui('r1'));
+    await waitFor(() => expect(screen.getByLabelText('first')).toHaveFocus());
+    act(() => screen.getByLabelText('outside').focus());
+    rerender(ui(null));
+    expect(screen.getByLabelText('outside')).toHaveFocus();
+  });
+
+  it('focuses the marked target when the panel has no form field', async () => {
+    function Panel() {
+      const ref = useRevealForm('new');
+      return (
+        <div ref={ref}>
+          <button>Cancel</button>
+          <button data-reveal-focus>First choice</button>
+        </div>
+      );
+    }
+    render(<Panel />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'First choice' })).toHaveFocus());
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act, waitFor } from '@testing-library/react';
+import { render, screen, act, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const h = vi.hoisted(() => ({
@@ -225,6 +225,48 @@ describe('CrewStatus', () => {
     await user.click(await screen.findByRole('button', { name: 'Share status' }));
     await user.click(screen.getByRole('button', { name: 'On my way…' }));
     expect(screen.getByText('Heading to')).toBeInTheDocument();
+  });
+
+  it('moves focus to the first preset, and back to the trigger on Cancel', async () => {
+    const user = userEvent.setup();
+    renderStatus();
+    await user.click(await screen.findByRole('button', { name: 'Share status' }));
+    const presets = screen.getByRole('group', { name: 'Status presets' });
+    await waitFor(() => expect(within(presets).getAllByRole('button')[0]).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Share status' })).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a preset is sent', async () => {
+    const user = userEvent.setup();
+    renderStatus();
+    await user.click(await screen.findByRole('button', { name: 'Share status' }));
+    await user.click(screen.getByRole('button', { name: 'At camp' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Share status' })).toHaveFocus());
+  });
+
+  it('does not scroll the page back when a slow send closes the presets', async () => {
+    const user = userEvent.setup();
+    let finish: (outcome: string) => void = () => {};
+    h.updateMyStatus.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderStatus();
+    await user.click(await screen.findByRole('button', { name: 'Share status' }));
+    await user.click(screen.getByRole('button', { name: 'At camp' }));
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(async () => finish('sent'));
+    expect(screen.getByRole('button', { name: 'Share status' })).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it('moves focus into the On my way form, and back to the trigger on Cancel', async () => {
+    const user = userEvent.setup();
+    renderStatus();
+    await user.click(await screen.findByRole('button', { name: 'Share status' }));
+    await user.click(screen.getByRole('button', { name: 'On my way…' }));
+    await waitFor(() => expect(screen.getByLabelText('Target meeting point')).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Share status' })).toHaveFocus();
   });
 
   it('wires useAutoArrive with the crew id', () => {
