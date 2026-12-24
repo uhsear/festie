@@ -436,7 +436,7 @@ export default function SetDetailScreen() {
   const embedUrl = preview?.embedUrl;
   const [spotifyOpen, setSpotifyOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
+  const [report, setReport] = useState({ open: false, opens: 0 });
   const reduceMotion = useReduceMotion();
   // The artist row is the first thing in the scroll body, so past its own height the name is off screen.
   const artistRowHeight = useSharedValue(0);
@@ -541,10 +541,9 @@ export default function SetDetailScreen() {
   const handleClashClear = useCallback(
     (clearSetId: string, label: string) => {
       if (readOnly) return;
-      haptics.select();
       clearPick(clearSetId, label);
     },
-    [clearPick, haptics, readOnly],
+    [clearPick, readOnly],
   );
 
   const user = useAuthStore((s) => s.user);
@@ -1260,17 +1259,19 @@ export default function SetDetailScreen() {
             icon="flag-outline"
             label={MODERATION_COPY.reportSetAction}
             maxFontSizeMultiplier={MAX_FONT_SCALE}
-            onPress={() => setReportOpen(true)}
+            onPress={() => setReport(({ opens }) => ({ open: true, opens: opens + 1 }))}
           />
         ) : null}
         </Animated.View>
-        {reportOpen && currentFestival ? (
+        {/* It stays mounted to slide out, and the key gives each open an empty form. */}
+        {report.opens > 0 && currentFestival ? (
           <SetReportSheet
-            visible
+            key={report.opens}
+            visible={report.open}
             festivalId={currentFestival.id}
             setId={set.id}
             setName={artistName}
-            onClose={() => setReportOpen(false)}
+            onClose={() => setReport(({ opens }) => ({ open: false, opens }))}
           />
         ) : null}
       </Animated.ScrollView>

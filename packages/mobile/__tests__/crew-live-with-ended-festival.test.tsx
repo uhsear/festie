@@ -45,7 +45,7 @@ vi.mock('react-native-reanimated', () => ({
   default: { View: mocks.host, createAnimatedComponent: () => mocks.host },
   FadeIn: {},
   FadeOut: {},
-  FadeInDown: {},
+  LayoutAnimationConfig: mocks.host,
   LinearTransition: {},
 }));
 vi.mock('@react-native-community/datetimepicker', () => ({ default: () => null, DateTimePickerAndroid: {} }));

@@ -13,6 +13,7 @@ import { LOW_POWER_COPY } from '@festie/shared/constants';
 import type { Crew, Festival, User } from '@festie/shared/types';
 import { useTokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useKeptScroll, type SectionPlaces } from '../../hooks/useKeptScroll';
 import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
@@ -26,10 +27,11 @@ import CrewSos from '../CrewSos';
 import CrewCheckIn from '../CrewCheckIn';
 import { BeaconRow } from '../BeaconModal';
 import { LowPowerIndicator } from '../LowPowerControls';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { usePaneWidth } from '../../lib/columns';
 import CrewColumns from './CrewColumns';
 import CrewFacesRow from './CrewFacesRow';
+import CrewSection from './CrewSection';
 import { useStyles } from './styles';
 
 interface CrewFindTabProps {
@@ -42,6 +44,7 @@ interface CrewFindTabProps {
   isOwner: boolean;
   readOnly: boolean;
   lowPowerMode: boolean;
+  sectionPlaces: RefObject<SectionPlaces>;
   tabBodyStyle: StyleProp<ViewStyle>;
   tabScrollStyle: StyleProp<ViewStyle>;
   user: User;
@@ -57,6 +60,7 @@ export default function CrewFindTab({
   isOwner,
   readOnly,
   lowPowerMode,
+  sectionPlaces,
   tabBodyStyle,
   tabScrollStyle,
   user,
@@ -72,6 +76,7 @@ export default function CrewFindTab({
   const meetingPointsRef = useRef<ViewInstance>(null);
   const paneWidth = usePaneWidth();
   const keyboardInset = useKeyboardScrollInset(scrollRef);
+  const keptScroll = useKeptScroll(sectionPlaces, 'find', (y) => scrollRef.current?.scrollTo({ y, animated: false }));
   const above = (
     <>
       {staleNote}
@@ -106,6 +111,7 @@ export default function CrewFindTab({
             // The section stands in a column, so its place in the scroll body is measured.
             const body = scrollRef.current?.getInnerViewRef();
             if (!body) return;
+            keptScroll.release();
             meetingPointsRef.current?.measureLayout(body, (_x, top) =>
               scrollRef.current?.scrollTo({ y: Math.max(0, top + y - t.spacing[2]), animated: !reduceMotion }),
             );
@@ -150,19 +156,22 @@ export default function CrewFindTab({
     </>
   );
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={tabBodyStyle}
-      contentContainerStyle={tabScrollStyle}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={crewRefreshControl}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-    >
-      {above}
-      <CrewColumns left={left} right={right} />
-      {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
-    </ScrollView>
+    <CrewSection>
+      <ScrollView
+        ref={scrollRef}
+        {...keptScroll.handlers}
+        style={tabBodyStyle}
+        contentContainerStyle={tabScrollStyle}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={crewRefreshControl}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+      >
+        {above}
+        <CrewColumns left={left} right={right} />
+        {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
+      </ScrollView>
+    </CrewSection>
   );
 }

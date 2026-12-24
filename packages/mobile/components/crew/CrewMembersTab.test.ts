@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { festivalForCrew } from '@festie/shared/utils';
+import { read } from '../../__tests__/read-source';
 import CrewMembersTab from './CrewMembersTab';
 
 vi.mock('react', () => ({ useRef: (v: unknown) => ({ current: v }), useState: (v: unknown) => [v, () => {}] }));
@@ -19,6 +20,7 @@ vi.mock('../../hooks/useTokens', () => ({
 }));
 vi.mock('../../hooks/useKeyboardInset', () => ({ useKeyboardInset: () => 0 }));
 vi.mock('./styles', () => ({ useStyles: () => ({}) }));
+vi.mock('./CrewSection', () => ({ default: 'CrewSection' }));
 vi.mock('./MemberSafetySheet', () => ({ default: 'MemberSafetySheet' }));
 vi.mock('../Button', () => ({ default: 'Button' }));
 vi.mock('../AppPressable', () => ({ default: 'AppPressable' }));
@@ -175,5 +177,23 @@ describe('CrewMembersTab member menu', () => {
     const props = await sheet(member, over);
     expect(props.onMakeOwner).toBeUndefined();
     expect(props.onRemove).toBeUndefined();
+  });
+
+  it('keeps the closed sheet with its last member, so it can slide out', async () => {
+    const react = await import('react');
+    const spy = vi
+      .spyOn(react, 'useState')
+      .mockReturnValueOnce([null, vi.fn()] as never)
+      .mockReturnValueOnce([{ member: { userId: 'u2', username: 'sam' }, opens: 1 }, vi.fn()] as never);
+    const crew = { id: 'c1', name: 'Crew', owner: 'u1' };
+    const rendered = CrewMembersTab({ crew, user: { id: 'u1' }, members: [] } as unknown as Parameters<typeof CrewMembersTab>[0]);
+    spy.mockRestore();
+    expect(find(rendered, 'MemberSafetySheet')).toMatchObject({ visible: false, member: { userId: 'u2', name: 'sam' } });
+  });
+
+  it('opens a new sheet each time, so a report for one member never shows for another', () => {
+    const src = read('components/crew/CrewMembersTab.tsx');
+    expect(src).toContain('setLastSafety(({ opens }) => ({ member, opens: opens + 1 }));');
+    expect(src).toMatch(/<MemberSafetySheet\s+key=\{lastSafety\.opens\}\s+visible=\{safetyMember !== null\}/);
   });
 });

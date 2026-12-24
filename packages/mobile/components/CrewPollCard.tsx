@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
 import Animated, {
   FadeIn,
-  FadeInDown,
   FadeOut,
   LinearTransition,
   useAnimatedStyle,
@@ -10,7 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
+import { duration as motionDuration } from '@festie/shared/tokens';
 import type { CrewMember, CrewPoll, Priority } from '@festie/shared/types';
 import {
   decisionSetId,
@@ -161,8 +160,6 @@ export default function CrewPollCard({
         const isWinning = votes === topCount && votes > 0;
         const voterLine = voterNamesLine(tally.voters[i] ?? [], members);
         const tail = voterLine ? `, ${voterLine}` : '';
-        // R22: stagger poll options on initial reveal; shared stagger step and cap.
-        const optionEntering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(i)).duration(motionDuration.med);
         const optionStyle = [styles.optionButton, isWinning && styles.optionButtonWinning, isMine && styles.optionButtonMine];
         const optionLabel = `${isClosed ? '' : 'Vote for '}${text}, ${pct} percent${tail}${isMine ? ', your vote' : ''}${isWinning ? ', leading' : ''}${isClosed ? ' (poll ended)' : ''}`;
         const optionBody = (
@@ -196,7 +193,7 @@ export default function CrewPollCard({
           </>
         );
         return (
-          <Animated.View key={`${poll.id}-${i}`} entering={optionEntering}>
+          <View key={`${poll.id}-${i}`}>
             {/* Ended polls show results as plain text: a disabled button is not focusable or readable in order. */}
             {isClosed || readOnly ? (
               <View style={optionStyle} accessible accessibilityLabel={optionLabel}>
@@ -215,7 +212,7 @@ export default function CrewPollCard({
                 {optionBody}
               </AppPressable>
             )}
-          </Animated.View>
+          </View>
         );
       })}
       {winningSetId && onAddToPicks ? (

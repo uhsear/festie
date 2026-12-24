@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -42,6 +42,7 @@ import {
 import type { Crew, CrewMember } from '@festie/shared/types';
 import { MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
+import type { SectionPlaces } from '../../hooks/useKeptScroll';
 import { useListBottomInset, useTabBarInset } from '../../hooks/useListBottomInset';
 import Button from '../../components/Button';
 import PullRefreshControl from '../../components/PullRefreshControl';
@@ -177,6 +178,7 @@ function CrewScreen() {
   // P1-2: which crew section tab is showing. Find / Members / Plan / Money.
   // Day-of first: Find (SOS, status, live location, meeting points) opens by default.
   const [crewTab, setCrewTab] = useState<CrewTabKey>(DEFAULT_CREW_TAB);
+  const sectionPlaces = useRef<SectionPlaces>({});
 
   // DC2: a raise-SOS affordance on /find and /map deep-links here with
   // ?tab=find so the user lands on the Find pane where CrewSos lives.
@@ -207,6 +209,10 @@ function CrewScreen() {
     setRenameOpen(false);
     setHandOverOpen(false);
   }
+  // Before the first layout of the new crew, which reads the kept places.
+  useLayoutEffect(() => {
+    sectionPlaces.current = {};
+  }, [activeCrew?.id]);
 
   // DC2: honor a deep-linked ?tab=... (e.g. the find/map SOS shortcut lands on
   // the Find pane). Runs after the crew-change reset since it keys on the param.
@@ -217,6 +223,8 @@ function CrewScreen() {
     if (!tabParam) return;
     const next = parseCrewTab(tabParam);
     if (next) {
+      // A link opens the top of its section, where SOS stands on Find.
+      sectionPlaces.current[next] = 0;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- event-driven: apply the deep-linked ?tab exactly when the URL param changes; not derivable as render state since the user can still switch tabs afterward
       setCrewTab(next);
     }
@@ -874,6 +882,7 @@ function CrewScreen() {
             renameBusy={renameBusy}
             renameOpen={renameOpen}
             renameText={renameText}
+            sectionPlaces={sectionPlaces}
             setEditTotemEmoji={setEditTotemEmoji}
             setEditTotemName={setEditTotemName}
             setForceAddName={setForceAddName}
@@ -898,6 +907,7 @@ function CrewScreen() {
             packingDone={packingDone}
             packingLeft={packingLeft}
             rideCount={rideCount}
+            sectionPlaces={sectionPlaces}
             tabBodyStyle={styles.flex1}
             tabScrollStyle={tabScrollStyle}
             user={user}
@@ -913,6 +923,7 @@ function CrewScreen() {
             isOwner={isOwner}
             readOnly={readOnly}
             lowPowerMode={lowPowerMode}
+            sectionPlaces={sectionPlaces}
             tabBodyStyle={styles.flex1}
             tabScrollStyle={tabScrollStyle}
             user={user}
@@ -924,6 +935,7 @@ function CrewScreen() {
             staleNote={staleNote}
             hasUnsettledBalance={unsettled}
             members={members}
+            sectionPlaces={sectionPlaces}
             tabBodyStyle={styles.flex1}
             tabScrollStyle={tabScrollStyle}
             user={user}

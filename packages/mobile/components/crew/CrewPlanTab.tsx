@@ -15,6 +15,7 @@ import { COPY } from '@festie/shared/constants';
 import type { Crew, User } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useKeptScroll, type SectionPlaces } from '../../hooks/useKeptScroll';
 import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
 import AppPressable from '../AppPressable';
 import SectionLabel from '../SectionLabel';
@@ -22,8 +23,9 @@ import CrewPolls from '../CrewPolls';
 import CrewPacking from '../CrewPacking';
 import CrewRides from '../CrewRides';
 import CrewColumns from './CrewColumns';
+import CrewSection from './CrewSection';
 import CrewTopPicksCard from './CrewTopPicksCard';
-import { useRef, type ReactElement, type ReactNode } from 'react';
+import { useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { useStyles } from './styles';
 
 interface CrewPlanTabProps {
@@ -36,6 +38,7 @@ interface CrewPlanTabProps {
   packingDone: boolean;
   packingLeft: number;
   rideCount: number;
+  sectionPlaces: RefObject<SectionPlaces>;
   tabBodyStyle: StyleProp<ViewStyle>;
   tabScrollStyle: StyleProp<ViewStyle>;
   user: User;
@@ -51,6 +54,7 @@ export default function CrewPlanTab({
   packingDone,
   packingLeft,
   rideCount,
+  sectionPlaces,
   tabBodyStyle,
   tabScrollStyle,
   user,
@@ -61,6 +65,7 @@ export default function CrewPlanTab({
   const reduceMotion = useReduceMotion();
   const planScrollRef = useRef<ScrollViewInstance>(null);
   const keyboardInset = useKeyboardScrollInset(planScrollRef);
+  const keptScroll = useKeptScroll(sectionPlaces, 'plan', (y) => planScrollRef.current?.scrollTo({ y, animated: false }));
   const pollsRef = useRef<ViewInstance>(null);
   const packingRef = useRef<ViewInstance>(null);
   const ridesRef = useRef<ViewInstance>(null);
@@ -82,6 +87,7 @@ export default function CrewPlanTab({
     const body = planScrollRef.current?.getInnerViewRef();
     const section = { polls: pollsRef, packing: packingRef, rides: ridesRef }[key].current;
     if (!body || !section) return;
+    keptScroll.release();
     section.measureLayout(body, (_x, top) =>
       planScrollRef.current?.scrollTo({ y: Math.max(0, top + y - t.spacing[2]), animated: !reduceMotion }),
     );
@@ -250,19 +256,22 @@ export default function CrewPlanTab({
     </>
   );
   return (
-    <ScrollView
-      ref={planScrollRef}
-      style={tabBodyStyle}
-      contentContainerStyle={tabScrollStyle}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={crewRefreshControl}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-    >
-      {staleNote}
-      <CrewColumns left={left} right={right} />
-      {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
-    </ScrollView>
+    <CrewSection>
+      <ScrollView
+        ref={planScrollRef}
+        {...keptScroll.handlers}
+        style={tabBodyStyle}
+        contentContainerStyle={tabScrollStyle}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={crewRefreshControl}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+      >
+        {staleNote}
+        <CrewColumns left={left} right={right} />
+        {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
+      </ScrollView>
+    </CrewSection>
   );
 }

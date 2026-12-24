@@ -3,14 +3,22 @@ import {
   AccessibilityInfo,
   View,
   Text,
-  FlatList,
   BackHandler,
   Platform,
   Share,
+  type FlatList,
   type NativeSyntheticEvent,
   type NativeScrollEvent,
 } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,12 +57,13 @@ import { COPY, SHARE_FAILED_COPY, clashCount } from '@festie/shared/constants';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useHaptics } from '../../hooks/useHaptics';
-import { duration as motionDuration } from '@festie/shared/tokens';
+import { duration as motionDuration, durationEffects, durationSpatial, easing } from '@festie/shared/tokens';
 import { safeStageColor } from '../../lib/stageColor';
 import { priorityColor } from '../../lib/priorityColor';
 import { undoNotifier } from '../../lib/undoNotifier';
 import { setReturnTo } from '../../lib/returnTo';
 import { chunkCells, useColumns } from '../../lib/columns';
+import { returnedPick } from '../../lib/settle';
 import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import ScreenHeader from '../../components/ScreenHeader';
 import StaleRow from '../../components/StaleRow';
@@ -102,6 +111,30 @@ const colorOf = (t: Parameters<typeof priorityColor>[0], p?: Priority) => (p ? p
 
 const SCROLL_TOP_THRESHOLD = 520;
 
+/** The row that last left or came back. Rows move only until it is settled. */
+type RowMove = { id: string; phase: 'leaving' | 'returning' | 'settled' };
+
+/** The fold mark of a group header: one chevron that turns, down when folded and up when open. */
+function FoldChevron({ collapsed }: { collapsed: boolean }) {
+  const t = useTokens();
+  const reduceMotion = useReduceMotion();
+  const to = collapsed ? 0 : 180;
+  const turn = useSharedValue(to);
+  useEffect(() => {
+    turn.set(
+      reduceMotion
+        ? to
+        : withTiming(to, { duration: durationSpatial.fast, easing: Easing.bezier(...easing.standard.bezier) }),
+    );
+  }, [to, reduceMotion, turn]);
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
+  return (
+    <Animated.View style={style}>
+      <Ionicons name="chevron-down" size={t.iconSize.sm} color={t.colors.text.muted} />
+    </Animated.View>
+  );
+}
+
 function PicksScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -122,6 +155,16 @@ function PicksScreen() {
   const user = useAuthStore((s) => s.user);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const myPicks = useFestivalDataStore(selectMyPicks);
+  const [move, setMove] = useState<RowMove | null>(null);
+  // Picks removed on this screen. One picked elsewhere is not an Undo, so it does not animate.
+  const [removedIds, setRemovedIds] = useState<readonly string[]>([]);
+  const [shownPicks, setShownPicks] = useState(myPicks);
+  if (myPicks !== shownPicks) {
+    setShownPicks(myPicks);
+    // In the render that draws the row: from an effect, the rows would jump first.
+    const id = returnedPick(removedIds, shownPicks, myPicks);
+    if (id) setMove({ id, phase: 'returning' });
+  }
   const sets = useFestivalDataStore((s) => s.sets);
   const stages = useFestivalDataStore((s) => s.stages);
   // Raw festival days (FestivalDay[]) — needed for the TZ-/date-aware interval
@@ -400,11 +443,27 @@ function PicksScreen() {
     [listRows, myDayMode, cols],
   );
 
+  // With two columns the cards change rows, so there is nothing to slide.
+  const oneColumn = gridRows === listRows;
+  const moving = oneColumn && !!move && move.phase !== 'settled';
+  const settleRows = useCallback(
+    () => setMove((cur) => (cur && cur.phase !== 'settled' ? { ...cur, phase: 'settled' } : cur)),
+    [],
+  );
+  useEffect(() => {
+    if (!move || move.phase === 'settled') return;
+    const timer = setTimeout(settleRows, durationSpatial.med);
+    return () => clearTimeout(timer);
+  }, [move, settleRows]);
+
   const handlePickChange = useCallback(
     (set: FestivalSet, priority: Priority | null) => {
       if (!currentFestival || readOnly) return;
       if (priority === null) {
-        clearPick(set.id, artistDisplayName(set, currentFestival.b2bSeparator));
+        setMove({ id: set.id, phase: 'leaving' });
+        setRemovedIds((ids) => (ids.includes(set.id) ? ids : [...ids, set.id]));
+        // A frame later: the row must be drawn with its exit before it goes.
+        requestAnimationFrame(() => clearPick(set.id, artistDisplayName(set, currentFestival.b2bSeparator)));
       } else {
         savePick(currentFestival.id, set.id, priority).catch((e) => {
           haptics.warning();
@@ -490,25 +549,36 @@ function PicksScreen() {
   );
 
   const renderCard = useCallback(
-    // No Reanimated entering/exiting/layout on rows: FlatList recycles and
-    // re-mounts rows while scrolling, so each one replayed its animation and
-    // the layout transition re-measured every visible row on each pick change.
-    (item: SetRow) => (
-      <SetCardMobile
-        set={item.set}
-        stageName={getStageName(item.set.stageId) || ''}
-        stageColor={safeStageColor(getStageColor(item.set.stageId), t.colors.text.muted)}
-        myPick={getMyPick(item.set.id)}
-        onPickChange={(priority) => handlePickChange(item.set, priority)}
-        onPress={() => router.push(`/set/${item.set.id}`)}
-        hasConflict={conflictIds.has(item.set.id)}
-        clashLabel={clashBadges.get(item.set.id)?.label}
-        hasNote={!!getMyNote(item.set.id)}
-        b2bSeparator={currentFestival?.b2bSeparator}
-        onListen={() => router.push(`/set/${item.set.id}?listen=1`)}
-        reminderMinutes={getMyReminder(item.set.id)}
-      />
-    ),
+    (item: SetRow) => {
+      const card = (
+        <SetCardMobile
+          set={item.set}
+          stageName={getStageName(item.set.stageId) || ''}
+          stageColor={safeStageColor(getStageColor(item.set.stageId), t.colors.text.muted)}
+          myPick={getMyPick(item.set.id)}
+          onPickChange={(priority) => handlePickChange(item.set, priority)}
+          onPress={() => router.push(`/set/${item.set.id}`)}
+          hasConflict={conflictIds.has(item.set.id)}
+          clashLabel={clashBadges.get(item.set.id)?.label}
+          hasNote={!!getMyNote(item.set.id)}
+          b2bSeparator={currentFestival?.b2bSeparator}
+          onListen={() => router.push(`/set/${item.set.id}?listen=1`)}
+          reminderMinutes={getMyReminder(item.set.id)}
+        />
+      );
+      // Only the row that leaves or comes back gets motion, and only while it does: FlatList re-mounts rows
+      // while scrolling, and motion on every row replayed there. A returned row keeps its wrapper once settled,
+      // because taking it off would mount the card again.
+      if (!oneColumn || item.set.id !== move?.id) return card;
+      return (
+        <Animated.View
+          entering={reduceMotion ? undefined : move.phase === 'returning' ? FadeIn.duration(durationEffects.med) : undefined}
+          exiting={reduceMotion ? undefined : move.phase === 'leaving' ? FadeOut.duration(durationEffects.fast) : undefined}
+        >
+          {card}
+        </Animated.View>
+      );
+    },
     [
       getStageName,
       getStageColor,
@@ -521,6 +591,9 @@ function PicksScreen() {
       router,
       t,
       currentFestival?.b2bSeparator,
+      move,
+      oneColumn,
+      reduceMotion,
     ],
   );
 
@@ -545,11 +618,7 @@ function PicksScreen() {
                 {item.count}
               </Text>
             </View>
-            <Ionicons
-              name={item.collapsed ? 'chevron-down' : 'chevron-up'}
-              size={t.iconSize.sm}
-              color={t.colors.text.muted}
-            />
+            <FoldChevron collapsed={item.collapsed} />
           </AppPressable>
         );
       }
@@ -804,14 +873,19 @@ function PicksScreen() {
   />;
 
   // Below the rows, as on web: the first pick stays on screen.
+  // itemLayoutAnimation covers only the rows, so the footer slides itself. This works because the list's own
+  // footer view is flattened: a ListFooterComponentStyle that draws something would stop the slide.
   const picksFooter = (
-    <View style={styles.footer}>
+    <Animated.View
+      style={styles.footer}
+      layout={reduceMotion ? undefined : moving ? LinearTransition.duration(durationSpatial.fast) : undefined}
+    >
       <CrewSuggestionStrip />
       {noPicks ? null : <MarkedNoSet />}
       {currentFestival && <OfflineReadinessCard festivalId={currentFestival.id} style={styles.offlineCard} />}
       {bulkPanel}
       {listenSection}
-    </View>
+    </Animated.View>
   );
 
   const refreshControl = <PullRefreshControl onRefresh={handleRefresh} />;
@@ -886,9 +960,13 @@ function PicksScreen() {
   } else {
     body = (
       <>
-      <FlatList
+      <Animated.FlatList
         ref={listRef}
         data={gridRows}
+        itemLayoutAnimation={reduceMotion ? undefined : moving ? LinearTransition.duration(durationSpatial.fast) : undefined}
+        // Without it the cells could keep the transition and replay it while scrolling.
+        extraData={moving}
+        onScrollBeginDrag={settleRows}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         contentContainerStyle={listContentStyle}

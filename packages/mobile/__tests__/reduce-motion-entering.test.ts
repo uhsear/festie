@@ -14,7 +14,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 // Reanimated entering/exiting/layout props, as JSX props or in a spread object.
-const MOTION_PROP = /\b(entering|exiting)\s*[=:]\s*(?!undefined)|\blayout\s*[=:]\s*\{?LinearTransition/;
+const MOTION_PROP = /\b(entering|exiting)\s*[=:]\s*(?!undefined)|\blayout\s*[=:]\s*\{?LinearTransition|\bitemLayoutAnimation\s*[=:]/;
 
 // A reanimated animation builder, as opposed to a variable holding one.
 const BUILDER = /\b(?:Fade|Slide|Zoom|Bounce|Flip|Stretch|Rotate|Roll|Pinwheel|Lightspeed)\w*\.|LinearTransition\./;
@@ -56,6 +56,7 @@ describe('reduce motion and reanimated entering animations', () => {
 
   it('flags an entering prop that is not gated', () => {
     expect(ungatedMotionLines('<A entering={FadeIn.duration(1)} />')).toHaveLength(1);
+    expect(ungatedMotionLines('<L itemLayoutAnimation={moving ? LinearTransition.duration(1) : undefined} />')).toHaveLength(1);
     expect(ungatedMotionLines('<A entering={reduceMotion ? undefined : FadeIn.duration(1)} />')).toEqual([]);
     expect(ungatedMotionLines('if (reduceMotion) return x;\nreturn <A entering={FadeIn.duration(1)} />;')).toEqual([]);
   });
