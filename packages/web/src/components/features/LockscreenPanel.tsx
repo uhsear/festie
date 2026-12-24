@@ -438,7 +438,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
         <Select
           value={presetId}
           onChange={(e) => setPresetId(e.target.value)}
-          className="min-w-0 w-auto px-2"
+          className="min-w-0 w-auto pl-2"
         >
           <option value="auto">{`This phone${deviceEstimated ? ' (estimated)' : ''} (${device.width} × ${device.height})`}</option>
           {LOCKSCREEN_PRESETS.map((p) => (

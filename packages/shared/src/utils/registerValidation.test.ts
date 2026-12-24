@@ -68,6 +68,12 @@ describe('validateSignupBasics', () => {
     });
     expect(validateSignupBasics(valid, NOW)).toEqual({});
   });
+
+  it('asks for the full year when the birth year is before 1900', () => {
+    expect(validateSignupBasics({ ...valid, dateOfBirth: '0090-01-01' }, NOW)).toEqual({ dateOfBirth: REGISTER_COPY.dobYear });
+    expect(validateSignupBasics({ ...valid, dateOfBirth: '1899-12-31' }, NOW)).toEqual({ dateOfBirth: REGISTER_COPY.dobYear });
+    expect(validateSignupBasics({ ...valid, dateOfBirth: '1900-01-01' }, NOW)).toEqual({});
+  });
 });
 
 describe('firstInvalidField', () => {

@@ -18,6 +18,7 @@ export const REGISTER_COPY = {
   usernameRequired: 'Username is required',
   emailInvalid: 'Please enter a valid email address',
   dobRequired: 'Date of birth is required',
+  dobYear: 'Enter your full birth year, for example 1990',
   under18: 'You must be at least 18 to use Festie',
   tosRequired: 'Accept the Terms of Service and Privacy Policy to continue',
 } as const;
@@ -39,6 +40,8 @@ export function validateSignupBasics(f: SignupBasics, now: Date = new Date()): P
   const usernameMessage = username ? usernameError(username) : REGISTER_COPY.usernameRequired;
   if (usernameMessage) errors.username = usernameMessage;
   if (!f.dateOfBirth) errors.dateOfBirth = REGISTER_COPY.dobRequired;
+  // A date field turns a typed "90" into year 0090; the server also refuses years before 1900.
+  else if (Number(f.dateOfBirth.slice(0, 4)) < 1900) errors.dateOfBirth = REGISTER_COPY.dobYear;
   else if (!isAtLeast18(f.dateOfBirth, now)) errors.dateOfBirth = REGISTER_COPY.under18;
   if (!f.tosAccepted) errors.tosAccepted = REGISTER_COPY.tosRequired;
   return errors;
