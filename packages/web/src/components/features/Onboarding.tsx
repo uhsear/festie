@@ -290,7 +290,7 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
         </div>
 
         {/* Actions */}
-        <div className="flex w-full gap-3">
+        <div className="flex w-full flex-wrap gap-3">
           <Button variant="ghost" size="md" className="flex-1" onClick={dismiss}>
             {ONBOARDING_COPY.skip}
           </Button>
