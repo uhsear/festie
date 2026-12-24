@@ -644,9 +644,9 @@ router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation, pathChanged, h
   leavePage(pathChanged ? fromLocation?.pathname : undefined, toLocation, throughHistory);
   // A Back that a page with unsaved changes refused also comes here, with the address unchanged.
   if (throughHistory && hrefChanged) {
-    // This Back changed the page, so an open set panel, artist sheet, account menu or festival picker must not stay on
-    // top of it. useBackCloses has the Back that does not. Not every overlay closes: a staged crew invite or a typed SOS
-    // message would be lost.
+    // This Back changed the page, so an open set panel, artist sheet, account menu, festival picker or list of failed
+    // changes must not stay on top of it. useBackCloses has the Back that does not. Not every overlay closes: a staged
+    // crew invite or a typed SOS message would be lost.
     const { setDetailSet, setDetailAutoSpotify } = useUIStore.getState();
     setDetailSet(null);
     setDetailAutoSpotify(false);

@@ -7,6 +7,7 @@ import type { DrainResult } from '@festie/shared/services';
 import { failedBarText, offlineBarText, pluralize } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
+import { usePageBackCloses } from '../../hooks/usePageBackCloses';
 import { useToast } from '../../lib/toastContext';
 import { createLazyMount } from '../../lib/lazyMount';
 
@@ -44,6 +45,7 @@ export default function OfflineBanner() {
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const PendingSyncSheet = lazyPendingSyncSheet.useLazyMount(sheetOpen, () => setSheetOpen(false));
+  usePageBackCloses(() => setSheetOpen(false));
   const [flushing, setFlushing] = useState(false);
 
   // One drain at a time. If the count did not drop, say why and that nothing is lost.
