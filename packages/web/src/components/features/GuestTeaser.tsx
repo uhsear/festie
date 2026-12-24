@@ -1,8 +1,8 @@
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { Users, type LucideIcon } from 'lucide-react';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import Button from '../ui/Button';
+import Picture from '../ui/Picture';
 import IntroLineup from './IntroLineup';
 import { cn } from '@/lib/utils';
 
@@ -11,29 +11,23 @@ interface GuestTeaserProps {
   className?: string;
 }
 
-const ICONS: Record<GuestTeaserProps['mode'], LucideIcon> = {
-  picks: CONCEPT_ICON.picks,
-  crew: Users,
-  wrap: CONCEPT_ICON.wrap,
-};
-
 export default function GuestTeaser({ mode, className }: GuestTeaserProps) {
   const navigate = useNavigate();
   const { href } = useLocation();
   const { title, message } = GUEST_PROMPT_COPY.teasers[mode];
-  const Icon = ICONS[mode];
+  const WrapIcon = CONCEPT_ICON.wrap;
 
   return (
     <section
       aria-labelledby={`guest-teaser-${mode}-heading`}
       className={cn('flex flex-col items-center justify-center py-8 px-4', className)}
     >
-      {mode === 'picks' ? (
-        <div className="mb-6 flex w-full justify-center">
-          <IntroLineup />
-        </div>
+      {mode === 'wrap' ? (
+        <WrapIcon aria-hidden="true" className="w-14 h-14 text-accent-aqua mb-6" />
       ) : (
-        <Icon aria-hidden="true" className="w-14 h-14 text-accent-aqua mb-6" />
+        <div className="mb-6 flex w-full justify-center">
+          {mode === 'picks' ? <IntroLineup /> : <Picture name="crew" />}
+        </div>
       )}
       <h2
         id={`guest-teaser-${mode}-heading`}

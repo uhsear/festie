@@ -89,7 +89,7 @@ export default function InboxView() {
 
       {loaded && items.length === 0 && !error && (
         <EmptyState
-          ghostRow="inbox"
+          illustration="alerts"
           title={INBOX_COPY.emptyTitle}
           description={INBOX_COPY.emptyBody}
           cta={{ label: NOTIFICATION_SETTINGS_LABEL, onClick: () => void navigate({ to: '/account', hash: 'notifications' }) }}

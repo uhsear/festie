@@ -20,6 +20,7 @@ import {
   daylightVars,
   designCss,
   emailColors,
+  emailColorsDark,
   fontFaceCss,
   headSnippet,
   stageRootCss,
@@ -72,12 +73,22 @@ describe('design-css token parity', () => {
     }
   });
 
-  it('email colours are solid hex and pass 4.5:1', () => {
-    for (const value of Object.values(emailColors)) assert.match(value, /^#[0-9a-f]{6}$/i);
-    assert.ok(ratio(emailColors.text, emailColors.ground) >= 4.5);
-    assert.ok(ratio(emailColors.textMuted, emailColors.card) >= 4.5);
-    assert.ok(ratio(emailColors.accentInk, emailColors.accent) >= 4.5);
-    assert.ok(ratio(emailColors.danger, emailColors.ground) >= 4.5);
+  for (const [name, mail] of [['light', emailColors], ['dark', emailColorsDark]] as const) {
+    it(`${name} email colours are solid hex and pass 4.5:1`, () => {
+      for (const value of Object.values(mail)) assert.match(value, /^#[0-9a-f]{6}$/i);
+      for (const ground of [mail.ground, mail.card]) {
+        for (const role of ['text', 'textSecondary', 'textMuted', 'link', 'danger'] as const) {
+          assert.ok(ratio(mail[role], ground) >= 4.5, `${role} on ${ground}`);
+        }
+      }
+      assert.ok(ratio(mail.accentInk, mail.accent) >= 4.5, 'button ink');
+    });
+  }
+
+  it('email is light inline, dark in the dark scheme, with one button for both', () => {
+    assert.equal(emailColors.card, colorsDaylight.bg.card);
+    assert.equal(emailColorsDark.ground, colors.bg.primary);
+    assert.deepEqual([emailColors.accent, emailColors.accentInk], [emailColorsDark.accent, emailColorsDark.accentInk]);
   });
 
   it('names the base rules, a 44 px aqua pill and the head snippet', () => {

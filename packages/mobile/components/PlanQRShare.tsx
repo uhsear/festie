@@ -80,7 +80,7 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
   if (!currentFestival) {
     return (
       <EmptyState
-        icon="qr-code-outline"
+        illustration="picks"
         title="No picks to share yet"
         message="Open a festival and add a few picks, then come back to share them."
       />
@@ -103,7 +103,7 @@ export default function PlanQRShare({ onScan }: { onScan: () => void }) {
   if (picksCount === 0 && !meetingPoint) {
     return (
       <EmptyState
-        icon="qr-code-outline"
+        illustration="picks"
         title={readOnly ? 'No picks to share' : 'No picks to share yet'}
         message={readOnly ? SET_SHEET_COPY.picksClosed : 'Add a few picks, then come back to share them.'}
         action={{ label: "Scan a friend's QR", onPress: onScan }}

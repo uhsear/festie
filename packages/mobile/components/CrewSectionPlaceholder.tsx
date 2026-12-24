@@ -21,6 +21,7 @@ export default function CrewSectionPlaceholder({ status, noun, onRetry }: CrewSe
   if (status === 'error') {
     return (
       <LoadErrorState
+        compact
         title={`Couldn't load ${noun}`}
         message="Check your connection and try again."
         action={{ label: 'Try again', onPress: onRetry }}

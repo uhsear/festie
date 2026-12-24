@@ -144,7 +144,6 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       <EmptyState
         headingLevel={1}
         illustration="loadError"
-        icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title={CAUGHT_COPY.loadErrorTitle}
         description={COPY.festivalLoad.errorBody}
         cta={{ label: 'Try again', onClick: () => refetch() }}

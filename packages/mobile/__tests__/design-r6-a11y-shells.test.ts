@@ -12,13 +12,6 @@ describe('design r6 mobile a11y shells', () => {
     expect(read('components/DialogShell.tsx')).toContain('onAccessibilityEscape={onClose}');
   });
 
-  it('caps GhostRow text, draws no pills and limits the width', () => {
-    const src = read('components/GhostRow.tsx');
-    expect(src.match(/maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/g)?.length).toBe(2);
-    expect(src).not.toContain('pill');
-    expect(src).toContain('maxWidth: 320');
-  });
-
   it('uses AppPressable in the guest legal footer and no unlabelled wrapper label', () => {
     const src = read('components/GuestLegalFooter.tsx');
     expect(src).toContain('<AppPressable');

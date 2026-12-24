@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { X, Users, Bell, Check, ChevronRight } from 'lucide-react';
+import { X, Check, ChevronRight } from 'lucide-react';
 import { ONBOARDING_SLIDES_SHARED } from '@festie/shared';
 import { ONBOARDING_COPY } from '@festie/shared/constants';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
@@ -17,6 +17,7 @@ import IntroLineup from './IntroLineup';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
+import Picture from '../ui/Picture';
 import { useKeyboardTrap } from '../../hooks/useKeyboardTrap';
 import { cn } from '../../lib/utils';
 import { readPendingInviteCode } from '../auth/invite';
@@ -31,11 +32,6 @@ interface OnboardingProps {
 }
 
 // Copy comes from ONBOARDING_SLIDES_SHARED and ONBOARDING_COPY (@festie/shared) for web/mobile parity.
-// Icons are web-specific (lucide).
-const SLIDE_ICON: Record<'crew' | 'reminders', React.ReactNode> = {
-  crew: <Users className="w-10 h-10 text-accent-aqua" />,
-  reminders: <Bell className="w-10 h-10 text-accent-aqua" />,
-};
 
 export default function Onboarding({ suspended = false }: OnboardingProps) {
   const [pending, setPending] = useState(() => {
@@ -173,14 +169,14 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
 
         {/* Scrolls on short viewports or large text; the actions row below stays visible. */}
         <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto p-6 pb-0">
-        {/* Step visual: the scripted lineup on the plan slide, a glyph on the others. */}
+        {/* Step visual: the scripted lineup on the plan slide, a picture on the others. */}
         {stepKey === 'plan' ? (
           <div className="mt-6 mb-4 flex w-full justify-center">
             <IntroLineup />
           </div>
         ) : stepKey === 'crew' || stepKey === 'reminders' ? (
-          <div className="mt-2 mb-4 flex items-center justify-center w-20 h-20 rounded-full bg-bg-card border border-border">
-            {SLIDE_ICON[stepKey]}
+          <div className="mt-2 mb-4 flex w-full justify-center">
+            <Picture name={stepKey === 'crew' ? 'crew' : 'alerts'} />
           </div>
         ) : null}
 

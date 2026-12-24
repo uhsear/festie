@@ -303,6 +303,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
       ) : visibleOffers.length === 0 && loadError ? (
         <EmptyState
           illustration={offlineMode ? 'offline' : 'loadError'}
+          compact
           title={offlineMode ? "You're offline" : "Couldn't load rides"}
           description={offlineMode ? 'Rides load once you\'re back online.' : loadError}
           cta={{
@@ -312,7 +313,6 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
         />
       ) : visibleOffers.length === 0 ? (
         <EmptyState
-          illustration="emptyList"
           compact
           title="No rides yet"
           description="Offer a ride so the crew can take a seat."

@@ -33,12 +33,14 @@ vi.mock('../components/ui/EmptyState', () => ({
     title,
     description,
     cta,
+    illustration,
   }: {
+    illustration?: string;
     title: string;
     description?: string;
     cta?: { label: string; onClick: () => void };
   }) => (
-    <div data-testid="empty-state">
+    <div data-testid="empty-state" data-illustration={illustration}>
       <h3>{title}</h3>
       {description && <p>{description}</p>}
       {cta && <button onClick={cta.onClick}>{cta.label}</button>}
@@ -268,6 +270,22 @@ describe('PicksView', () => {
     setStoreState({ profile: null });
     render(<PicksView />);
     expect(screen.getByText('No picks yet')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['an empty profile', picksOf({})],
+    ['no profile', null],
+  ])('draws the picks picture for a signed-in user with %s', (_, profile) => {
+    setStoreState({ profile });
+    render(<PicksView />);
+    expect(screen.getByTestId('empty-state')).toHaveAttribute('data-illustration', 'picks');
+  });
+
+  it('keeps the empty state to words for a guest, so the button stays on screen', () => {
+    setStoreState({ user: null, profile: null });
+    useFestivalStore.setState({ guestPicks: {} } as never);
+    render(<PicksView />);
+    expect(screen.getByTestId('empty-state')).not.toHaveAttribute('data-illustration');
   });
 
   it('offers the offline download when a signed-in user has no profile yet', () => {

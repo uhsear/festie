@@ -543,6 +543,7 @@ function AddPanel({
           ) : null}
           {detailError ? (
             <LoadErrorState
+              compact
               title="Couldn't load the lineup."
               action={{
                 label: 'Try again',

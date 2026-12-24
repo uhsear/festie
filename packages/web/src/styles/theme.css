@@ -236,7 +236,8 @@
 
 /* Empty state: one opacity fade on mount at the medium effects duration. No
    overflow clip, so the CTA and its focus ring are never cut off. When the
-   viewport is short the illustration yields to the 48px icon. */
+   viewport is short the picture is smaller. The two sizes are pictureSlot and
+   pictureSlotSmall in @festie/shared/illustrations/meta. */
 @keyframes emptyStateFade {
   from {
     opacity: 0;
@@ -250,17 +251,15 @@
   animation: emptyStateFade var(--duration-effects-med) ease-out both;
 }
 
-.empty-state-fallback-icon {
-  display: none;
+.empty-state-illustration {
+  width: 160px;
+  height: 112px;
 }
 
 @media (max-height: 700px) {
   .empty-state-illustration {
-    display: none;
-  }
-
-  .empty-state-fallback-icon {
-    display: flex;
+    width: 96px;
+    height: 67px;
   }
 }
 

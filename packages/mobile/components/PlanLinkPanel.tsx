@@ -67,7 +67,7 @@ export default function PlanLinkPanel() {
   if (!festival) {
     return (
       <EmptyState
-        icon="qr-code-outline"
+        illustration="picks"
         title="No picks to share yet"
         message="Open a festival and add a few picks, then come back to share them."
       />

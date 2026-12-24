@@ -60,9 +60,10 @@ describe('colour roles (DP-29)', () => {
     expect(src).toContain('active && !outline && { backgroundColor: accent }');
   });
 
-  it('the posters read the shared priority map', () => {
+  it('the picks poster takes its priority colours from the shared layout', () => {
     const src = read('components/ScheduleImagePoster.tsx');
-    expect(src).toContain('POSTER_TOKENS');
+    expect(src).toContain('schedulePosterLayout(');
+    expect(src).toContain('color: row.priorityColor');
     expect(src).not.toMatch(/ffaa00|9999bb/i);
   });
 

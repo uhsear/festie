@@ -45,7 +45,6 @@ import { Skeleton, SkeletonGroup } from '../components/Skeleton';
 import { ArtistNameButton } from '../components/ArtistName';
 import CrewWrapPoster, { type CrewWrapData } from '../components/CrewWrapPoster';
 import WrapCardPoster from '../components/wrap/WrapCardPoster';
-import ConfettiBurst from '../components/wrap/ConfettiBurst';
 
 /** The festival's public page when it has one, else the home page. Wraps have no page of their own. */
 function useWrapUrl(festivalId: string | undefined): string {
@@ -371,7 +370,6 @@ export default function WrapScreen() {
               </AppPressable>
             ))}
           </View>
-          {reachedEnd ? <ConfettiBurst /> : null}
           <Button
             label="Share this card"
             icon="share-outline"
@@ -918,7 +916,7 @@ function CrewWrapTab({
           </>
         ) : wrap.memberCount < 2 ? (
           <EmptyState
-            icon="people-outline"
+            illustration="crew"
             title="Invite a crewmate to see your Crew Wrap"
             message="The Crew Wrap compares your crew: sets you loved together, shared taste and what you spent."
             action={{ label: 'Invite a crewmate', onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'members' } }) }}

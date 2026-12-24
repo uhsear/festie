@@ -3,7 +3,7 @@
 
 import crypto from 'node:crypto';
 import { Resend } from 'resend';
-import { emailColors } from './design-css';
+import { emailColors, emailColorsDark } from './design-css';
 import { escapeHtml } from './helpers';
 import { appOrigin } from './notifications/links';
 import { truncate } from './notifications/payload';
@@ -131,9 +131,17 @@ export async function sendEmail({ to, subject, html, text, headers, idempotencyK
   }
 }
 
-// Hosted 2x header band (public/icons/email-header.png, 1200 px wide). PNG only: email clients drop SVG.
-// The band carries its own ground colour so the name reads in light and dark clients.
-const EMAIL_HEADER_URL = 'https://festie.us/icons/email-header.png';
+// Hosted header (public/icons/email-header-2.png, 1200x264). PNG only: email clients drop SVG. It is aqua with
+// the name in dark ink and clear below its wave, so it works on both cards. Sent mails load their picture by
+// address: a new picture takes a new file name, and the old files stay.
+const EMAIL_HEADER_URL = 'https://festie.us/icons/email-header-2.png';
+
+// The dark scheme. It overrides the inline light colours, so those rules need !important. A link with no
+// inline colour does not, and the button is the same in both schemes.
+function _darkCss() {
+  const c = emailColorsDark;
+  return `@media (prefers-color-scheme:dark){.fg{background:${c.ground}!important}.fc{background:${c.card}!important}.ft,.fb strong{color:${c.text}!important}.fb,.fb p{color:${c.textSecondary}!important}.fm,.fm a,.fb .fm{color:${c.textMuted}!important}.fb .fl{color:${c.link}!important}.fb a{color:${c.link}}.fr{border-top-color:${c.ground}!important}}`;
+}
 
 // `footer` is overridable because a security alert must not close with "you can
 // safely ignore this email" directly under "change your password immediately".
@@ -142,21 +150,21 @@ function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't reques
   const preheader = preheaderText ? escapeHtml(preheaderText) : _preheader(bodyHtml);
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>Festie: ${title}</title><style>.fb a{color:${c.accent}}</style></head>
-<body bgcolor="${c.ground}" style="margin:0;padding:0;background:${c.ground};font-family:'Space Grotesk','Segoe UI',Roboto,sans-serif">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Festie: ${title}</title><style>.fb a{color:${c.link}}${_darkCss()}</style></head>
+<body class="fg" bgcolor="${c.ground}" style="margin:0;padding:0;background:${c.ground};font-family:'Space Grotesk','Segoe UI',Roboto,sans-serif">
 <span style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0">${preheader}${'&zwnj;&nbsp;'.repeat(60)}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.ground}" style="background:${c.ground};padding:40px 20px">
+<table role="presentation" class="fg" width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.ground}" style="background:${c.ground};padding:16px 12px 28px">
 <tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.card}" style="max-width:480px;background:${c.card};border-radius:16px;overflow:hidden">
-  <tr><td bgcolor="${c.ground}" style="background:${c.ground};padding:0;line-height:0;color:${c.text};font-size:20px;font-weight:700">
-    <img src="${EMAIL_HEADER_URL}" width="400" height="59" alt="Festie" style="display:block;border:0;color:${c.text};font-size:20px;font-weight:700;width:100%;max-width:480px;height:auto">
+<table role="presentation" class="fc" width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.card}" style="max-width:480px;background:${c.card};border-radius:16px;overflow:hidden">
+  <tr><td class="ft" style="padding:0;line-height:0;color:${c.text};font-size:20px;font-weight:700">
+    <img class="ft" src="${EMAIL_HEADER_URL}" width="400" height="88" alt="Festie" style="display:block;border:0;border-radius:16px 16px 0 0;color:${c.text};font-size:20px;font-weight:700;width:100%;max-width:480px;height:auto">
   </td></tr>
-  <tr><td style="padding:24px 32px 8px;text-align:left">
-    <h1 style="margin:0;color:${c.text};font-size:22px;font-weight:700;line-height:1.2">${title}</h1>
+  <tr><td style="padding:14px 24px 0;text-align:left">
+    <h1 class="ft" style="margin:0;color:${c.text};font-size:28px;font-weight:700;line-height:1.15">${title}</h1>
   </td></tr>
-  <tr><td class="fb" style="padding:16px 32px 24px;text-align:left;color:${c.textSecondary};font-size:15px;line-height:1.6">${bodyHtml}</td></tr>
-  <tr><td style="padding:20px 32px;border-top:1px solid ${c.ground}">
-    <p style="color:${c.textMuted};font-size:12px;line-height:1.5;margin:0">${footer}</p>
+  <tr><td class="fb" style="padding:14px 24px 24px;text-align:left;color:${c.textSecondary};font-size:16px;line-height:1.6">${bodyHtml}</td></tr>
+  <tr><td class="fr" style="padding:16px 24px 20px;border-top:1px solid ${c.ground}">
+    <p class="fm" style="color:${c.textMuted};font-size:13px;line-height:1.5;margin:0">${footer}</p>
   </td></tr>
 </table>
 </td></tr>
@@ -176,13 +184,13 @@ function _preheader(bodyHtml: string): string {
   return '';
 }
 
-const BODY_P = `color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px`;
+const BODY_P = `color:${emailColors.textSecondary};font-size:16px;line-height:1.6;margin:0 0 16px`;
 
 // The space above the pill sits in an outer cell: padding on the pill's own td would grow the pill.
 function _buttonHtml(url: any, label: any) {
   return `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-top:8px">
     <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${emailColors.accent}" style="border-radius:999px;background:${emailColors.accent}">
-      <a href="${escapeHtml(url)}" style="display:inline-block;color:${emailColors.accentInk};text-decoration:none;font-size:15px;font-weight:600;padding:14px 32px;border-radius:999px">${label}</a>
+      <a href="${escapeHtml(url)}" style="display:inline-block;color:${emailColors.accentInk};text-decoration:none;font-size:17px;font-weight:700;padding:15px 34px;border-radius:999px">${label}</a>
     </td></tr></table>
   </td></tr></table>`;
 }
@@ -192,8 +200,8 @@ function _paragraphs(lines: string[]) {
 }
 
 function _urlFallback(url: any) {
-  return `<p style="color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:24px 0 0">If the button doesn't work, copy and paste this URL into your browser:</p>
-    <p style="color:${emailColors.accent};font-size:12px;line-height:1.5;word-break:break-all;margin:8px 0 0">${escapeHtml(url)}</p>`;
+  return `<p class="fm" style="color:${emailColors.textMuted};font-size:13px;line-height:1.5;margin:24px 0 0">If the button doesn't work, copy and paste this URL into your browser:</p>
+    <p class="fl" style="color:${emailColors.link};font-size:12px;line-height:1.5;word-break:break-all;margin:8px 0 0">${escapeHtml(url)}</p>`;
 }
 
 // The verify link lifetime is configurable, so the mail must not hard-code it.

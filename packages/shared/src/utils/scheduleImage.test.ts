@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
+import { colors } from '../tokens/colors';
+import { colorsDaylight } from '../tokens/colorsDaylight';
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
+import { contrastRatio } from './lockscreenModel';
 import {
   buildScheduleImageModel,
   defaultScheduleImageDay,
   scheduleImageFilename,
+  schedulePosterLayout,
   SCHEDULE_IMAGE_LAYOUT,
-  SCHEDULE_POSTER_METRICS,
-  fitScheduleRowHeight,
 } from './scheduleImage';
-import type { ScheduleImageFormat } from './scheduleImage';
+import type { SchedulePosterFormat } from './scheduleImage';
 
 const stage = (id: string, color?: string): Stage => ({
   id, name: `Stage ${id}`, color, festivalId: 'f', createdAt: '', updatedAt: '',
@@ -141,7 +143,7 @@ describe('scheduleImageFilename', () => {
 
 describe('print format', () => {
   it('is A4 portrait at 150 dpi with 24 rows and a -print.png name', () => {
-    expect(SCHEDULE_IMAGE_LAYOUT.print).toMatchObject({ width: 1240, height: 1754, topReserve: 0, bottomReserve: 0, maxRows: 24 });
+    expect(SCHEDULE_IMAGE_LAYOUT.print).toMatchObject({ width: 1240, height: 1754, maxRows: 24 });
     expect(scheduleImageFilename('EDC Orlando', 'Saturday', 'print')).toBe('festie-edc-orlando-saturday-print.png');
     const sets = Array.from({ length: 30 }, (_, i) => set(`p${i}`, `${String(12 + (i % 12)).padStart(2, '0')}:00`));
     const picks = Object.fromEntries(sets.map((s) => [s.id, 'must' as Priority]));
@@ -151,44 +153,90 @@ describe('print format', () => {
   });
 });
 
-describe('fitScheduleRowHeight', () => {
-  const M = SCHEDULE_POSTER_METRICS;
-  const chrome = M.titleLine + M.dayGapTop + M.dayLine + M.dayGapBottom + M.footerGapTop + M.footerLine;
+describe('schedulePosterLayout', () => {
+  const LONG = 'Skull Machine (Black Tiger Sex Machine x Kai Wachi)';
+  const layout = (format: SchedulePosterFormat, names: string[], priority: Priority = 'must', name = 'Test Fest') => {
+    const sets = names.map((artist, i) => ({
+      ...set(`p${i}`, `${12 + Math.floor(i / 4)}:${String((i % 4) * 15).padStart(2, '0')}`),
+      artist,
+    }));
+    const picks = Object.fromEntries(sets.map((s) => [s.id, priority]));
+    return schedulePosterLayout(
+      buildScheduleImageModel({ festival: { name }, sets, stages: [stage('a', '#4ADE80')], days, picks, dayIndex: 0, format }),
+      format,
+    );
+  };
+  const COUNTS: Array<[SchedulePosterFormat, number]> = [
+    ...[1, 7, 8, 12].map((n): [SchedulePosterFormat, number] => ['story', n]),
+    ...[1, 7, 8, 12, 14, 15, 24].map((n): [SchedulePosterFormat, number] => ['print', n]),
+  ];
 
-  it('grows rows when few picks leave the page empty, up to twice the base height', () => {
-    expect(fitScheduleRowHeight('story', 6)).toBeGreaterThan(SCHEDULE_IMAGE_LAYOUT.story.rowHeight);
-    expect(fitScheduleRowHeight('story', 1)).toBe(SCHEDULE_IMAGE_LAYOUT.story.rowHeight * 2);
+  it.each(COUNTS)('%s, %i long names: every name in full, text inside its row, no row on the next one or the footer', (format, n) => {
+    const p = layout(format, Array<string>(n).fill(LONG));
+    expect(p.rows).toHaveLength(n);
+    let bottom = p.cloth.height;
+    for (const row of p.rows) {
+      expect(row.name.replaceAll('\n', ' ')).toBe(LONG);
+      expect(row.top).toBeGreaterThanOrEqual(bottom);
+      bottom = row.top + row.height;
+      const text = row.name.split('\n').length * row.nameText.line + (row.inline ? 0 : row.detailText.line);
+      expect(text).toBeLessThanOrEqual(row.height);
+    }
+    expect(bottom).toBeLessThanOrEqual(p.height - p.footer.bottom - p.footer.height);
   });
 
-  it('never shrinks below the base height, at the maximum row count or with no rows', () => {
+  it('keeps full-size text for the ten-pick day that used to cut four names', () => {
+    const names = [
+      'Gabss', 'ACRAZE B2B CID', 'Luke Dean B2B George Smeddles (Sunset Set)', 'Alan Walker (Sunset Set)', 'CC Love',
+      'Dennis Cruz', 'Ray Volpe', 'Disco Lines', LONG, 'Kaskade',
+    ];
     for (const format of ['story', 'print'] as const) {
-      const L = SCHEDULE_IMAGE_LAYOUT[format];
-      expect(fitScheduleRowHeight(format, L.maxRows)).toBeGreaterThanOrEqual(L.rowHeight);
-      expect(fitScheduleRowHeight(format, 0)).toBe(L.rowHeight);
+      const p = layout(format, names);
+      expect(p.rows.map((r) => r.name.replaceAll('\n', ' '))).toEqual(names);
+      for (const row of p.rows) expect(Math.min(row.nameText.size, row.detailText.size, p.time.size, p.footer.size)).toBeGreaterThanOrEqual(34);
+      expect(p.rows[0]!.nameText.size).toBe(46);
+      expect(Math.max(...p.rows.map((r) => r.name.split('\n').length))).toBe(2);
     }
   });
 
-  it('never overflows the page, and leaves the lock screen alone', () => {
-    for (const format of ['story', 'print'] as const) {
-      const L = SCHEDULE_IMAGE_LAYOUT[format];
-      for (let n = 1; n <= L.maxRows; n++) {
-        expect(n * fitScheduleRowHeight(format, n) + chrome).toBeLessThanOrEqual(L.height - 2 * M.padY);
-      }
-    }
-    expect(fitScheduleRowHeight('lockscreen', 2)).toBe(SCHEDULE_IMAGE_LAYOUT.lockscreen.rowHeight);
+  it('draws a day of seven picks or fewer larger, and puts the stage in the name line over fourteen', () => {
+    expect(layout('story', Array<string>(7).fill('Gabss')).rows[0]!.nameText.size).toBe(57);
+    expect(layout('story', Array<string>(8).fill('Gabss')).rows[0]!.nameText.size).toBe(46);
+    expect(layout('print', Array<string>(14).fill('Gabss')).rows[0]!.inline).toBe(false);
+    const full = layout('print', Array<string>(24).fill('Gabss')).rows[0]!;
+    expect(full).toMatchObject({ inline: true, nameText: { size: 32 }, detailText: { size: 28 } });
   });
-});
 
-describe('poster layout', () => {
-  const M = SCHEDULE_POSTER_METRICS;
-  const chrome = M.titleLine + M.dayGapTop + M.dayLine + M.dayGapBottom + M.footerGapTop + M.footerLine;
-  it.each(Object.keys(SCHEDULE_IMAGE_LAYOUT) as ScheduleImageFormat[])('%s: max rows fit between the reserves', (format) => {
-    const L = SCHEDULE_IMAGE_LAYOUT[format];
-    const top = L.topReserve || M.padY;
-    const bottom = L.bottomReserve || M.padY;
-    expect(L.maxRows * L.rowHeight + chrome).toBeLessThanOrEqual(L.height - top - bottom);
-    // The scaled row content still fits its row.
-    const k = L.rowHeight / M.row.base;
-    expect((M.row.artistLine + M.row.stageLine) * k).toBeLessThanOrEqual(L.rowHeight);
+  it('prints dark ink on white paper, and keeps the story on the Stage ground', () => {
+    const print = layout('print', ['Gabss'], 'want-to-see');
+    expect(print).toMatchObject({ ground: '#ffffff', ink: colorsDaylight.text.primary, palette: colorsDaylight });
+    expect(print.rows[0]!.priorityColor).toBe(colorsDaylight.priority.want);
+    expect(contrastRatio(print.rows[0]!.barColor, '#ffffff')).toBeGreaterThanOrEqual(3);
+    const story = layout('story', ['Gabss'], 'maybe');
+    expect(story).toMatchObject({ ground: colors.bg.primary, ink: colors.text.primary, rule: null });
+    expect(story.rows[0]!.priorityColor).toBe(colors.priority.maybe);
+  });
+
+  it('puts the day and the festival on the cloth, in ink that reads on it', () => {
+    const m = buildScheduleImageModel({ festival, sets: [], stages: [], days, picks: {}, dayIndex: 0, format: 'story' });
+    expect([m.title, m.subtitle]).toEqual(['Saturday', 'Test Fest · Sep 5']);
+    for (const name of ['Test Fest', 'EDC Orlando 2026', 'Moonlit Orchard Music & Arts Festival', 'Bonnaroo']) {
+      const p = layout('story', ['Gabss'], 'must', name);
+      expect(contrastRatio(p.cloth.ink, p.cloth.color)).toBeGreaterThanOrEqual(4.5);
+      expect(p.title.size).toBe(100);
+      expect(p.subtitle.size).toBe(name.length > 26 ? 34 : 42);
+    }
+  });
+
+  it('keeps one row height for one-line names when a long stage name still fits its line', () => {
+    const stages = [stage('a'), { ...stage('b'), name: 'The Neon Garden Pavilion' }];
+    const sets = Array.from({ length: 12 }, (_, i) => set(`p${i}`, `${12 + Math.floor(i / 2)}:${i % 2 ? '30' : '00'}`, 0, i % 2 ? 'a' : 'b'));
+    const picks = Object.fromEntries(sets.map((s) => [s.id, 'maybe' as Priority]));
+    const m = buildScheduleImageModel({ festival, sets, stages, days, picks, dayIndex: 0, format: 'story' });
+    expect(new Set(schedulePosterLayout(m, 'story').rows.map((r) => r.height)).size).toBe(1);
+  });
+
+  it('draws an empty day without rows', () => {
+    expect(layout('story', []).rows).toEqual([]);
   });
 });

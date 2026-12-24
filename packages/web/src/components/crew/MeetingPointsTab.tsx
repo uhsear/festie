@@ -549,6 +549,7 @@ export default function MeetingPointsTab({
       <FindPanes {...panes}>
         <EmptyState
           illustration="offline"
+          compact
           title="You're offline"
           description="Meeting points load once you're back online."
           cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
@@ -561,6 +562,7 @@ export default function MeetingPointsTab({
       <FindPanes {...panes}>
         <EmptyState
           illustration="loadError"
+          compact
           title="Couldn't load meeting points"
           description={loadErrorMessage(error, 'Something went wrong loading meeting points.')}
           cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
@@ -692,7 +694,6 @@ export default function MeetingPointsTab({
 
           {current.length === 0 && past.length === 0 ? (
             !showForm && (readOnly ? null : <EmptyState
-              illustration="emptyList"
               compact
               title="No meeting points yet"
               description="Drop a pin so your crew knows where to meet."

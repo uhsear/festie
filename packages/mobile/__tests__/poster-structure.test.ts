@@ -50,11 +50,13 @@ describe('web and mobile posters share one structure', () => {
     }
   });
 
-  it('both schedule posters draw the band and the footer lockup', () => {
+  it('both schedule posters draw the shared layout: one cloth, whole act names and the footer lockup', () => {
     for (const p of ['web/src/components/features/ScheduleImagePoster.tsx', 'mobile/components/ScheduleImagePoster.tsx']) {
       const src = read(p);
-      expect(src).toContain('posterBand(model.festivalName)');
-      expect(src).toContain('<PosterLockup height={M.footerLine} />');
+      expect(src).toContain('schedulePosterLayout(model, format)');
+      expect(src).toContain('fill={p.cloth.color} d={p.cloth.path}');
+      expect(src).toContain('{row.name}');
+      expect(src).toContain('<PosterLockup height={p.footer.nameHeight} palette={p.palette} />');
       expect(src).not.toMatch(/radial-?gradient/i);
     }
   });

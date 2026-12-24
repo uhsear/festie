@@ -5,11 +5,11 @@ import { read } from '../__tests__/read-source';
 
 describe('empty states are wired to EmptyState with an illustration', () => {
   it.each([
-    ['components/crew/CrewNoCrewView.tsx', 'ghostRow="crew"', 'title="No crew yet"'],
-    ['app/(tabs)/picks.tsx', 'illustration="emptyList"', 'title="You had no picks here"'],
+    ['components/crew/CrewNoCrewView.tsx', 'illustration="crew"', 'title="No crew yet"'],
+    ['app/(tabs)/picks.tsx', 'illustration="picks"', 'title="You had no picks here"'],
     ['components/CrewExpenses.tsx', 'illustration="emptyList"', 'title="No expenses yet"'],
     ['components/CrewPolls.tsx', 'illustration="emptyList"', 'title="No polls yet"'],
-    ['app/inbox.tsx', 'ghostRow="inbox"', 'title={INBOX_COPY.emptyTitle}'],
+    ['app/inbox.tsx', 'illustration="alerts"', 'title={INBOX_COPY.emptyTitle}'],
     ['app/+not-found.tsx', 'illustration="notFound"', 'title={COPY.notFound.title}'],
     ['components/LoadErrorState.tsx', "(offline ? 'offline' : 'loadError')", '<EmptyState'],
   ])('%s', (file, illustration, title) => {
@@ -23,14 +23,15 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     const src = read('app/(tabs)/picks.tsx');
     expect(src).toContain('title="No picks yet"');
     expect(src).toContain('message="Tap Pick on any act and it shows up here."');
-    expect(src).not.toContain('ghostRow');
+    expect(src).not.toMatch(/ghost-?row/i);
   });
 
-  it('the joining state shows the offline art through LoadErrorState', () => {
-    const src = read('components/crew/CrewJoiningState.tsx');
-    expect(src).toContain('<LoadErrorState');
-    expect(src).toContain('illustration="offline"');
-  });
+  it.each(['components/crew/CrewJoiningState.tsx', 'app/crew-plan.tsx', 'app/crew-compare.tsx'])(
+    'the joining state in %s shows the offline art through LoadErrorState',
+    (file) => {
+      expect(read(file)).toMatch(/<LoadErrorState\s+illustration="offline"\s+title="Joining when you're back online"/);
+    },
+  );
 
   it.each([
     'components/picks/PicksNoFestivalState.tsx',
@@ -57,22 +58,34 @@ describe('empty states are wired to EmptyState with an illustration', () => {
   });
 });
 
-describe('trail illustrations', () => {
-  it('EmptyState draws a fallback icon for every trail illustration', () => {
+describe('pictures', () => {
+  it('EmptyState draws the shared picture unless the section is compact, and still announces the state', () => {
     const src = read('components/EmptyState.tsx');
-    for (const name of ['offline', 'loadError', 'notFound']) {
-      expect(src).toContain(`  ${name}:`);
-    }
+    expect(src).toContain("const picture = illustration && illustration !== 'emptyList' && !compact ? pictureFor(illustration) : null;");
+    expect(src).toContain('<Picture name={picture} size={smallPicture ? pictureSlotSmall : undefined} />');
+    expect(src).toContain("const announces = illustration === 'loadError' || illustration === 'offline';");
   });
-});
 
-describe('ghost rows', () => {
-  it('draw their text from the shared row model, with no hard-coded labels', () => {
-    const src = read('components/GhostRow.tsx');
-    expect(src).toContain("from '@festie/shared/constants/ghostRows'");
-    for (const field of ['row.title', 'row.detail', 'row.tokens.border']) expect(src).toContain(field);
-    expect(src).not.toContain('pill');
-    expect(read('components/EmptyState.tsx')).toMatch(/ghostRow \? \(\s*<GhostRow kind=\{ghostRow\} \/>/);
+  it('Picture takes the small slot at large text and in a low window, and stays hidden from screen readers', () => {
+    const src = read('components/Picture.tsx');
+    expect(src).toContain('largeText || lowWindow ? pictureSlotSmall : pictureSlot');
+    expect(src).toContain('height < PICTURE_LOW_WINDOW');
+    expect(src).toContain('accessibilityElementsHidden importantForAccessibility="no-hide-descendants"');
+  });
+
+  it('a failed crew section shows words and a button, with no picture', () => {
+    expect(read('components/CrewSectionPlaceholder.tsx')).toMatch(/<LoadErrorState\s+compact\b/);
+  });
+
+  it.each([
+    ['app/manage/artists.tsx', 'title={COPY.searchError.title}'],
+    ['app/manage/artists.tsx', 'title={COPY.suggestionsError.title}'],
+    ['app/caught.tsx', 'title="Couldn\'t load the lineup."'],
+  ])('the failed section in %s with %s has no picture', (file, title) => {
+    const states = read(file).match(/<LoadErrorState[\s\S]*?\/>/g) ?? [];
+    const section = states.filter((s) => s.includes(title));
+    expect(section).toHaveLength(1);
+    expect(section[0]).toMatch(/<LoadErrorState\s+compact\b/);
   });
 });
 

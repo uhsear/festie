@@ -226,6 +226,7 @@ export default function ManageArtistsScreen() {
       <LabeledTextInput label={COPY.searchLabel} value={q} onChangeText={setQ} placeholder={COPY.searchPlaceholder} maxLength={100} autoCapitalize="none" />
       {foundError ? (
         <LoadErrorState
+          compact
           title={COPY.searchError.title}
           message={mapErrorToUserMessage(foundError, COPY.searchError.fallback)}
           action={{ label: RETRY_LABEL, onPress: () => void search(q.trim()) }}
@@ -291,6 +292,7 @@ export default function ManageArtistsScreen() {
       <Text style={styles.heading} accessibilityRole="header">{COPY.suggestionsHeading}</Text>
       {suggestionsError ? (
         <LoadErrorState
+          compact
           title={COPY.suggestionsError.title}
           message={mapErrorToUserMessage(suggestionsError, COPY.suggestionsError.fallback)}
           action={{ label: RETRY_LABEL, onPress: () => void loadSuggestions() }}

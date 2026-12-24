@@ -103,8 +103,8 @@ export default function CrewPlanScreen() {
   }
   if (status === 'joining') {
     return gate(
-      <EmptyState
-        icon="people-outline"
+      <LoadErrorState
+        illustration="offline"
         title="Joining when you're back online"
         message="Your join is saved on this device. The crew opens once you reconnect."
       />,
@@ -113,7 +113,7 @@ export default function CrewPlanScreen() {
   if (status === 'none') {
     return gate(
       <EmptyState
-        icon="people-outline"
+        illustration="crew"
         title={hasCrews ? noFestivalCrewCopy(festivalName).title : 'No crew yet'}
         message={
           hasCrews ? noFestivalCrewCopy(festivalName).description : 'Make a crew or join one with a code to plan together.'

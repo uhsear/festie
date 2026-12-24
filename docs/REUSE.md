@@ -277,7 +277,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | `useFestivalLoader` | `packages/web/src/hooks/useFestivalLoader.ts` | App-shell loader: session check, festival load, ?joinCrew= and ?ref= capture, profile refetch on login. Not a per-route loader. | `packages/web/src/components/layout/AppShell.tsx` |
 | `festivalLoadState` | `packages/shared/src/utils/festivalTime.ts` | Derives loading/error/empty state from the festival store for skeleton/error/empty branching. | `packages/web/src/routes/picks.tsx` |
 | `filterFestivals` | `packages/shared/src/utils/festivalTime.ts` | Case-insensitive name/location filter for the festival picker lists (web and mobile, live and archive). | `packages/web/src/components/layout/FestivalPicker.tsx` |
-| `EmptyState` | `packages/web/src/components/ui/EmptyState.tsx` | Title/description/CTA with themed illustration, or a `ghostRow` (picks, crew, inbox) from `GHOST_ROWS` in shared. | `packages/web/src/components/crew/PollsTab.tsx` |
+| `EmptyState` | `packages/web/src/components/ui/EmptyState.tsx` | Title, description and CTAs, with an icon or a shared picture (`illustration`); `compact` draws words and buttons only. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `FestivalLoadError` | `packages/web/src/components/features/FestivalLoadError.tsx` | Retryable festival-load failure panel. | `packages/web/src/routes/picks.tsx` |
 | `Skeleton and route skeletons` | `packages/web/src/components/ui/Skeleton.tsx, packages/web/src/components/ui/skeletons/` | Shimmer primitive with role=status plus per-screen skeletons. | `packages/web/src/routes/crew.tsx` |
 | `LoadingState` | `packages/web/src/components/ui/LoadingState.tsx` | Admin and manage panel loading: labelled `role=status` plus Skeleton lines. | `packages/web/src/components/admin/AdminUsers.tsx` |
@@ -344,7 +344,7 @@ Import the shared file by relative path when its own imports are type-only or re
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `ScreenHeader` | `packages/mobile/components/ScreenHeader.tsx` | Standard title and subtitle header. It always adds the full top safe-area inset. | `packages/mobile/app/(tabs)/account.tsx` |
-| `EmptyState` | `packages/mobile/components/EmptyState.tsx` | Centred icon, shared illustration or `ghostRow`, title, message and up to two Button actions. Set the insets prop when the screen has no native header. | `packages/mobile/app/(tabs)/crew.tsx` |
+| `EmptyState` | `packages/mobile/components/EmptyState.tsx` | Centred icon or shared picture (`smallPicture` where a form follows), title, message and up to two Button actions. Set the insets prop when the screen has no native header. | `packages/mobile/app/(tabs)/crew.tsx` |
 | `Skeleton / LoadingState` | `packages/mobile/components/Skeleton.tsx` | Placeholder blocks and a standard loading view for first load. | `packages/mobile/app/(tabs)/crew.tsx` |
 | `ErrorBoundary` | `packages/mobile/components/ErrorBoundary.tsx` | Render-error fallback wrapper for screens and routes. Copy comes from `describeError` in `@festie/shared/utils` (also used by the web `RouteErrorBoundary`); do not write a second error-copy table. | `packages/mobile/app/_layout.tsx` |
 | `useListBottomInset` | `packages/mobile/hooks/useListBottomInset.ts` | Bottom padding that clears the tab bar and safe area, for list contentContainerStyle. | `packages/mobile/app/set/[setId].tsx` |

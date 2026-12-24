@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { ONBOARDING_COPY, ONBOARDING_SLIDES_SHARED } from '@festie/shared/constants';
+import { PICTURE_LOW_WINDOW, pictureSlot } from '@festie/shared/illustrations';
 import {
   formatFestivalDateRange,
   getIntroSteps,
@@ -28,6 +29,7 @@ import Button from './Button';
 import AppPressable from './AppPressable';
 import DisplayWords from './DisplayWords';
 import IntroLineup from './IntroLineup';
+import Picture from './Picture';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { setReturnTo } from '../lib/returnTo';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -44,12 +46,10 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
  * and the value-first copy is anchored low (just above the controls) rather than
  * dead-centered, so the screen doesn't read as a generic empty template. Slide 1
  * leads with a product visual (a miniature of the picks/schedule surface); the
- * remaining slides use a single accent glyph.
+ * remaining slides show one picture of the empty-state family.
  */
-const SLIDE_ICON: Record<'crew' | 'reminders', keyof typeof Ionicons.glyphMap> = {
-  crew: 'people-outline',
-  reminders: 'notifications-outline',
-};
+/** The picture on the crew and reminder slides, larger than an empty state's because it has the hero region to itself. */
+const SLIDE_PICTURE = { width: 240, height: 168 } as const;
 
 /**
  * DC16: Real horizontal paging pager. Pages are laid out in a horizontal
@@ -84,7 +84,7 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
     titleRefs.current[key] = node;
   };
 
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const previousWidth = useRef(screenWidth);
 
   // Cold install: the list may not be cached yet.
@@ -215,21 +215,18 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
     return (
       <>
         {/* Upper region. The product card (slide 1) anchors high — it has
-            enough visual mass to own the top third. The bare icon slides
-            center in the region instead: a 112px circle pinned to the top
+            enough visual mass to own the top third. The picture slides
+            center in the region instead: a small visual pinned to the top
             of a mostly-empty screen reads as unfinished. */}
         {!largeText && (
           <View style={[styles.hero, slideKey !== 'plan' && styles.heroCentered]}>
             {slideKey === 'plan' ? (
               <IntroLineup />
             ) : (
-              <View
-                style={styles.iconCircle}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <Ionicons name={SLIDE_ICON[slideKey]} size={t.iconSize.hero} color={t.colors.accent.aqua} />
-              </View>
+              <Picture
+                name={slideKey === 'crew' ? 'crew' : 'alerts'}
+                size={screenHeight < PICTURE_LOW_WINDOW ? pictureSlot : SLIDE_PICTURE}
+              />
             )}
           </View>
         )}
@@ -446,7 +443,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'flex-start',
     paddingTop: t.spacing[10],
   },
-  // Icon slides (2/3): center the small glyph in the hero region; the
+  // Picture slides (2/3): center the picture in the hero region; the
   // top-anchored layout only works when the visual fills the zone (slide 1).
   heroCentered: {
     justifyContent: 'center',
@@ -509,21 +506,6 @@ const useStyles = makeStyles((t) => ({
   copy: {
     gap: t.spacing[3],
     paddingBottom: t.spacing[8],
-  },
-  // 176px circle / 88px glyph: a 112px circle centered in the ~500px hero
-  // region read as a small glyph lost in a void on device.
-  iconCircle: {
-    width: 176,
-    height: 176,
-    borderRadius: 88,
-    alignItems: 'center',
-    justifyContent: 'center',
-    // aquaAlpha[12] (was [6]) gives enough fill to distinguish the circle
-    // shape from a pure-black (#0a0a0a) background. Border bumped to [20]
-    // so the container boundary reads clearly.
-    backgroundColor: t.colors.aquaAlpha[12],
-    borderWidth: 1,
-    borderColor: t.colors.aquaAlpha[20],
   },
   // ── Product visual (slide 1) ───────────────────────────────────────────────
   // ───────────────────────────────────────────────────────────────────────────

@@ -96,7 +96,7 @@ export default function MeetingPointNewScreen() {
   if (status === 'none' || !activeCrew) {
     return gate(
       <EmptyState
-        icon="people-outline"
+        illustration="crew"
         title="No crew yet"
         message="Make a crew or join one with a code to add a meeting point."
         action={{ label: 'Create or join a crew', onPress: () => router.navigate('/(tabs)/crew') }}

@@ -578,16 +578,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ================================================================================
-Open Peeps illustrations (openpeeps.com)
-Licence: CC0 1.0 Universal (public domain dedication)
-Used in: Web and mobile (empty-state illustrations)
-================================================================================
-
-CC0 1.0 requires no notice. This entry records where the artwork came from.
-Licence: https://creativecommons.org/publicdomain/zero/1.0/
-
-
-================================================================================
 Space Grotesk
 Licence: SIL Open Font License 1.1
 Used in: Web and mobile

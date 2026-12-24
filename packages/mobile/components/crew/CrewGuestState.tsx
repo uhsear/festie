@@ -21,7 +21,7 @@ export default function CrewGuestState({ tabBodyStyle }: CrewGuestStateProps) {
   <View style={[styles.screen, tabBodyStyle]} testID="crew-screen">
     <ScreenHeader title="Crew" icon="people" />
     <EmptyState
-      icon="people-outline"
+      illustration="crew"
       title={GUEST_PROMPT_COPY.teasers.crew.title}
       message={GUEST_PROMPT_COPY.teasers.crew.message}
       action={{
