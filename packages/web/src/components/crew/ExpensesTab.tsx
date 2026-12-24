@@ -8,6 +8,7 @@ import {
   expenseFromCreate,
 } from '@festie/shared/services';
 import { useCrewStore } from '@festie/shared/stores';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { remindedUserIdsToday } from '@festie/shared/utils/crewManage';
 import type {
   SettleCrewExpenseRequest,
@@ -133,6 +134,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     fetchStatus,
     isError,
     error,
+    dataUpdatedAt,
     refetch,
   } = useQuery<RawExpense[]>({
     queryKey: ['expenses', crewId],
@@ -149,6 +151,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     isPending: planPending,
     fetchStatus: planFetchStatus,
     isError: planError,
+    dataUpdatedAt: planUpdatedAt,
     refetch: refetchPlan,
   } = useQuery<CrewSettlementPlan>({
     queryKey: ['settlement-plan', crewId],
@@ -347,6 +350,30 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
     onError: (e) => toastError(e, "Couldn't settle up. Try again."),
   });
 
+  // Payments saved on this device. The web drain never touches the store rows, so a row waits until the list holds the
+  // sent payment, or list and plan were read after the queue emptied: before that, the plan still asks for the old amount.
+  const unsentPayments = useCrewStore((s) => s.unsentPayments);
+  const pendingSync = useUIStore((s) => s.pendingSync);
+  const failedSync = useUIStore((s) => s.failedSync);
+  const reading = fetchStatus === 'fetching' || planFetchStatus === 'fetching' || isError || planError;
+  const moneyReadAt = reading ? 0 : Math.min(dataUpdatedAt, planUpdatedAt);
+  // The newest read when the queue last changed: it can predate the payment it sent.
+  const [queue, setQueue] = useState({ count: pendingSync, readAt: 0 });
+  if (queue.count !== pendingSync) setQueue({ count: pendingSync, readAt: moneyReadAt });
+  const isListed = (p: RawExpense) => expenses.some((e) => rowKey(e) === p.id);
+  const savedPayments = unsentPayments.filter((p) => p.crew_id === crewId);
+  const waitingPayments = savedPayments.filter(
+    (p) =>
+      failedSync.some((f) => f.clientId === p.id) ||
+      moneyReadAt < Date.parse(p.created_at) ||
+      (!isListed(p) && (pendingSync > 0 || moneyReadAt <= queue.readAt)),
+  );
+  useEffect(() => {
+    const sent = savedPayments.filter((p) => !waitingPayments.includes(p));
+    if (sent.length === 0) return;
+    useCrewStore.setState((s) => ({ unsentPayments: s.unsentPayments.filter((p) => !sent.includes(p)) }));
+  });
+
   // My net position from the netted plan, one actionable line per crew member:
   //   myPayments — "You owe {toName} {amt}" (settle-able by me)
   //   myReceipts — "{fromName} owes you {amt}" (they settle; I can send a reminder)
@@ -358,7 +385,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
   // them separate so a budget row never inflates "total spent".
   const actualExpenses = selectActualExpenses(expenses);
   const plannedExpenses = selectPlannedExpenses(expenses);
-  const payments = settlementPayments(expenses);
+  const payments = [...waitingPayments.filter((p) => !isListed(p)), ...settlementPayments(expenses)];
   const nameOf = (userId: string) => {
     const m = members.find((x) => x.userId === userId);
     return m ? m.name || m.username : undefined;
@@ -559,6 +586,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           currentUserId={currentUserId}
           currency={currency}
           settlePending={settle.isPending}
+          waitingPayments={waitingPayments}
           remindPending={remind.isPending}
           remindedUserIds={remindedUserIds}
           onPay={setPaidTarget}

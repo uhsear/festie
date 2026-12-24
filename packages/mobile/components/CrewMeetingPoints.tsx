@@ -17,6 +17,7 @@ import {
   resolveFestivalTimeZone,
   isPending,
   QUEUED_WRITE_MESSAGE,
+  changedMeetingPointFields,
   splitMeetingPoints,
   meetingPointDirectionsUrl,
   MEETING_POINT_PAST_ERROR,
@@ -142,10 +143,12 @@ export default function CrewMeetingPoints({
   const readOnly = useFestivalReadOnly();
   const [showForm, setShowForm] = useState(formOnly);
   const onFormLayout = useFormShown(showForm, onFormShown);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // The point as it was when its edit began, so a save sends only what the user changed.
+  const [editing, setEditing] = useState<CrewMeetingPoint | null>(null);
+  const editingId = editing?.id ?? null;
   const [label, setLabel] = useState('');
   const [location, setLocation] = useState('');
-  // Not typed on this form: the map or a poll sets it, and an edit must send it back.
+  // Not typed on this form: the map or a poll sets it, and an edit must keep it.
   const [stageRef, setStageRef] = useState('');
   const [type, setType] = useState<string>(MEETING_POINT_KINDS[0].type);
   // 055: when on, the point repeats every festival day at its time-of-day.
@@ -205,12 +208,12 @@ export default function CrewMeetingPoints({
     setCoords(null);
     setLocating(false);
     setShowForm(false);
-    setEditingId(null);
+    setEditing(null);
     if (formOnly) onDone?.();
   };
 
   const startEdit = (point: CrewMeetingPoint) => {
-    setEditingId(point.id);
+    setEditing(point);
     setLabel(point.label);
     setLocation(point.location);
     setStageRef(point.stage_reference ?? '');
@@ -243,7 +246,7 @@ export default function CrewMeetingPoints({
     const key = `${prefillCoords.lat},${prefillCoords.lng},${prefillCoords.label ?? ''}`;
     if (lastPrefillRef.current === key) return;
     lastPrefillRef.current = key;
-    setEditingId(null);
+    setEditing(null);
     setLabel(prefillCoords.label ?? '');
     setLocation(prefillCoords.location ?? '');
     setStageRef(prefillCoords.stageReference ?? '');
@@ -363,6 +366,8 @@ export default function CrewMeetingPoints({
         if (isPending(saved)) AccessibilityInfo.announceForAccessibility(QUEUED_WRITE_MESSAGE);
       })
       .catch(() => {
+        // An edit opened meanwhile would otherwise save these values onto its row.
+        setEditing(null);
         setLabel(snapshot.label);
         setLocation(snapshot.location);
         setStageRef(snapshot.stageRef);
@@ -390,17 +395,24 @@ export default function CrewMeetingPoints({
       createAtOnce(createRequest);
       return;
     }
+    // The server refuses an edit without a field, so an untouched one just closes.
+    if (editing && !timeTouched && Object.keys(changedMeetingPointFields(editing, createRequest)).length === 0) {
+      reset();
+      return;
+    }
     setCreateBusy(true);
     try {
       let saved: CrewMeetingPoint;
-      if (editingId) {
-        saved = await updateMeetingPoint(crewId, editingId, {
-          label: label.trim(),
-          location: location.trim(),
-          type,
-          stageReference,
-          latitude,
-          longitude,
+      if (editing) {
+        saved = await updateMeetingPoint(crewId, editing.id, {
+          ...changedMeetingPointFields(editing, {
+            label: label.trim(),
+            location: location.trim(),
+            type,
+            stageReference,
+            latitude,
+            longitude,
+          }),
           ...(timeTouched ? timeFields : {}),
         });
       } else {
@@ -1024,8 +1036,9 @@ const useStyles = makeStyles((t) => ({
   },
   pointTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: t.spacing[2],
+    columnGap: t.spacing[2],
   },
   pointLabel: {
     ...typeStyle('label'),

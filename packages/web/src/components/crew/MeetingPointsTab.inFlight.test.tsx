@@ -50,6 +50,12 @@ beforeEach(() => {
   vi.spyOn(api, 'get').mockResolvedValue({ meetingPoints: [] } as never);
 });
 
+/** The active list holds `point`; the past list stays empty. */
+const serve = (point: ReturnType<typeof serverPoint>) =>
+  vi
+    .mocked(api.get)
+    .mockImplementation(async (path: string) => ({ meetingPoints: path.endsWith('/past') ? [] : [point] }) as never);
+
 async function openFormAndFill(label: string) {
   fireEvent.click(await screen.findByRole('button', { name: /Add meeting point/ }));
   fireEvent.change(screen.getByLabelText('Label'), { target: { value: label } });
@@ -84,5 +90,44 @@ describe('MeetingPointsTab create in flight', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(screen.getByLabelText('Label')).toHaveValue('Gate');
     expect(screen.getByLabelText('Location')).toHaveValue('North gate');
+  });
+
+  it('hands a failed point back as a new one, not as the values of the row opened meanwhile', async () => {
+    serve(serverPoint('m1', 'Tent'));
+    const post = deferred<unknown>();
+    vi.spyOn(api, 'post').mockReturnValueOnce(post.promise as never);
+    renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
+    await screen.findByText('Tent');
+    await openFormAndFill('Gate');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit meeting point Tent' }));
+    expect(screen.getByLabelText('Label')).toHaveValue('Tent');
+
+    await act(async () => post.reject(new Error('boom')));
+
+    await waitFor(() => expect(screen.getByLabelText('Label')).toHaveValue('Gate'));
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+  });
+});
+
+describe('MeetingPointsTab edit saved offline', () => {
+  it('shows the new values, says they are not sent yet, and offers no second edit', async () => {
+    serve(serverPoint('m1', 'Old'));
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ label: 'New', _optimistic: true } as never);
+    renderWithQueryClient(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit meeting point Old' }));
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'New' } });
+    fireEvent.submit(screen.getByLabelText('Label').closest('form')!);
+
+    expect(await screen.findByText('New')).toBeInTheDocument();
+    expect(put.mock.calls[0]![1]).toEqual({ label: 'New' });
+    expect(screen.queryByText('Old')).not.toBeInTheDocument();
+    expect(screen.getByText('North gate')).toBeInTheDocument();
+    expect(screen.getByText('Not sent yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit meeting point/ })).not.toBeInTheDocument();
+    // A refetch would put the old values back while the edit waits.
+    expect(api.get).toHaveBeenCalledTimes(2);
+    // The Edit button is gone, so focus goes to its row.
+    await waitFor(() => expect(document.getElementById('meeting-point-m1')).toHaveFocus());
   });
 });

@@ -26,6 +26,14 @@ describe('PaymentsList', () => {
     expect(onUndo).toHaveBeenCalledWith(payment);
   });
 
+  it('marks an unsent payment and offers no undo on it', () => {
+    render(
+      <PaymentsList payments={[{ ...payment, _optimistic: true }]} members={[]} currentUserId="me" currency="USD" nameOf={() => 'Kai'} undoPending={false} onUndo={vi.fn()} />,
+    );
+    expect(screen.getByText('Not sent yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Undo payment/ })).toBeNull();
+  });
+
   it('hides undo for other payers', () => {
     render(
       <PaymentsList payments={[payment]} members={[]} currentUserId="u2" currency="USD" nameOf={() => 'Kai'} undoPending={false} onUndo={vi.fn()} />,

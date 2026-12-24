@@ -129,9 +129,11 @@ describe('resetAllStores', () => {
       activityNextCursor: 'cursor-1',
       sectionStatus: { polls: 'loaded', meetingPoints: 'loaded', packing: 'loaded', rides: 'loaded', expenses: 'loaded' },
       loadError: 'Failed to load crew',
+      unsentPayments: [{ id: 'pay-1' } as any],
     });
     resetAllStores();
     expect(useCrewStore.getState()).toMatchObject({
+      unsentPayments: [],
       crewDays: [],
       expenseCurrency: 'USD',
       activityNextCursor: null,

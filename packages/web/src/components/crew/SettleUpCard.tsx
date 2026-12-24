@@ -1,5 +1,11 @@
-import type { CrewSettlement } from '@festie/shared/types';
-import { payOptionsFor, settlementSentence, balanceSentence } from '@festie/shared/utils';
+import type { CrewExpense, CrewSettlement } from '@festie/shared/types';
+import {
+  payOptionsFor,
+  settlementSentence,
+  balanceSentence,
+  isPaymentWaiting,
+  paymentWaitingNote,
+} from '@festie/shared/utils';
 import { HandCoins } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Button from '../ui/Button';
@@ -28,6 +34,8 @@ interface SettleUpCardProps {
   currentUserId: string;
   currency: string;
   settlePending: boolean;
+  /** Payments saved on this device but not sent; each one turns off "I've paid" for its recipient. */
+  waitingPayments?: CrewExpense[];
   remindPending: boolean;
   /** Members already reminded this session; the server allows one reminder per person per day. */
   remindedUserIds?: ReadonlySet<string>;
@@ -47,6 +55,7 @@ export default function SettleUpCard({
   currentUserId,
   currency,
   settlePending,
+  waitingPayments = [],
   remindPending,
   remindedUserIds,
   onPay,
@@ -77,6 +86,7 @@ export default function SettleUpCard({
             // Step 1: the payee's payment links. Step 2 ("I've paid")
             // records the settlement after a confirm.
             const options = payOptionsFor(s, currency);
+            const waiting = isPaymentWaiting(waitingPayments, currentUserId, s.toUserId);
             return (
               <li key={`pay-${s.toUserId}`} className="space-y-2">
                 <div className="text-sm text-text-primary">{settlementSentence(s, currentUserId, currency)}</div>
@@ -106,11 +116,14 @@ export default function SettleUpCard({
                 <Button
                   variant="secondary"
                   onClick={() => onPay(s)}
-                  disabled={settlePending}
+                  disabled={settlePending || waiting}
                   className="!py-1 !px-3 text-xs min-h-11"
                 >
                   <HandCoins className="w-4 h-4" aria-hidden="true" /> I've paid {s.toName}
                 </Button>
+                )}
+                {!readOnly && waiting && (
+                  <p className="text-xs text-text-secondary">{paymentWaitingNote(s.toName)}</p>
                 )}
               </li>
             );

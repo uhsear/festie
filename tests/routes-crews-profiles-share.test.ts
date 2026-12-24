@@ -78,6 +78,8 @@ function makeCrewDeps(overrides: Record<string, unknown> = {}) {
       crews: {
         getById: mock.fn(async () => null),
         create: mock.fn(async (d) => d),
+        createWithOwner: mock.fn(async (d) => d),
+        transferOwnership: mock.fn(async () => {}),
         getByInviteCode: mock.fn(async () => null),
         getExpiredByInviteCode: mock.fn(async () => null),
         listByUserAndFestival: mock.fn(async () => []),
@@ -91,7 +93,6 @@ function makeCrewDeps(overrides: Record<string, unknown> = {}) {
         update: mock.fn(async () => {}),
         delete: mock.fn(async () => {}),
         regenerateInviteCode: mock.fn(async () => {}),
-        updateMemberRole: mock.fn(async () => {}),
         getCrewPickOverlap: mock.fn(async () => []),
         updateHomeBase: mock.fn(async (id, data) => ({ id, ...data })),
         meetingPoints: {
@@ -295,7 +296,7 @@ describe('routes/crews.js', () => {
         getUserFestivalProfile: mock.fn(async () => null),
         stores: {
           ...makeCrewDeps().stores,
-          crews: { ...makeCrewDeps().stores.crews, create: createCrew },
+          crews: { ...makeCrewDeps().stores.crews, createWithOwner: createCrew },
           profiles: {
             claimOrphan: mock.fn(async () => null),
             countByFestival: mock.fn(async () => 500),
@@ -387,7 +388,7 @@ describe('routes/crews.js', () => {
         ...makeCrewDeps().stores.crews,
         getByInviteCode: mock.fn(async () => null),
         listByUserAndFestival: mock.fn(async () => []),
-        create: mock.fn(async () => { throw new Error('store error'); }),
+        createWithOwner: mock.fn(async () => { throw new Error('store error'); }),
       };
       const { app } = await buildCrewApp({
         sanitizeString: (s: string) => s,
@@ -405,8 +406,7 @@ describe('routes/crews.js', () => {
         ...makeCrewDeps().stores.crews,
         getByInviteCode: mock.fn(async () => null),
         listByUserAndFestival: mock.fn(async () => []),
-        create: mock.fn(async () => {}),
-        addMember: mock.fn(async () => {}),
+        createWithOwner: mock.fn(async () => {}),
         getById: mock.fn(async () => null),
         getMembers: mock.fn(async () => []),
       };
@@ -1031,7 +1031,7 @@ describe('routes/crews.js', () => {
           if (userId === 'user-1') return { role: 'owner', userId: 'user-1' };
           return { role: 'member', userId: 'user-2' };
         }),
-        updateMemberRole: mock.fn(async () => {}),
+        transferOwnership: mock.fn(async () => {}),
         getMembers: mock.fn(async () => members),
       };
       const { app, deps } = await buildCrewApp({

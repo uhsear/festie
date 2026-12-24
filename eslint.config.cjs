@@ -83,6 +83,10 @@ module.exports = [
   {
     files: [
       'routes/crew-meeting-points.ts',
+      'routes/crew-invites.ts',
+      'routes/crew-members.ts',
+      'routes/crew-rides.ts',
+      'routes/crew-status.ts',
       'routes/account.ts',
       'lib/types/**/*.ts',
       'lib/account-export-records.ts',

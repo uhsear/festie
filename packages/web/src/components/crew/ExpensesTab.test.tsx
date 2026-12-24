@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { api } from '@festie/shared';
+import { api, useAuthStore } from '@festie/shared';
+import { dismissFailed } from '@festie/shared/services';
 import { useCrewStore } from '@festie/shared/stores';
-import { renderWithQueryClient } from '../../test-utils';
+import { useUIStore } from '@festie/shared/stores/uiStore';
+import { rememberKey } from '@festie/shared/utils/inFlightRows';
+import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import ExpensesTab from './ExpensesTab';
+
+// Other tests replace the store action; the offline ones need the real one.
+const realSettle = useCrewStore.getState().settleExpense;
 
 vi.mock('../../lib/toastContext', () => ({
   useToast: () => ({ toast: vi.fn(), toastError: vi.fn(), toastUndo: vi.fn() }),
@@ -155,6 +161,99 @@ describe('ExpensesTab', () => {
     expect(settleExpense).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Yes, I paid' }));
     await waitFor(() => expect(settleExpense).toHaveBeenCalledWith('crew-1', { toUserId: 'sam', amount: 20 }));
+  });
+
+  describe('a payment saved offline', () => {
+    const paidPlan = { currency: 'USD', balances: [], settlements: [] };
+    const sentRow = expense({ id: 'pay-1', paid_by: 'me', amount: 20, split_with: ['sam'], category: 'settlement' });
+    const paidButton = () => screen.getByRole('button', { name: /I've paid Sam/ });
+    const storeRows = () => useCrewStore.getState().unsentPayments;
+
+    /** Settles with Sam while offline: api.post queues the write and hands back the unsent row. */
+    async function settleOffline() {
+      vi.spyOn(api, 'post').mockImplementation((async (path: string, body: object) => {
+        useUIStore.setState({ pendingSync: 1 });
+        return { ...body, id: `POST:${path}:1`, _optimistic: true };
+      }) as never);
+      const client = createTestQueryClient();
+      renderWithQueryClient(<ExpensesTab crewId="crew-1" members={members} currentUserId="me" />, client);
+      await userEvent.click(await screen.findByRole('button', { name: /I've paid Sam/ }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Yes, I paid' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      return client;
+    }
+    const refetch = (client: ReturnType<typeof createTestQueryClient>) => act(() => client.invalidateQueries());
+
+    beforeEach(() => {
+      useCrewStore.setState({ unsentPayments: [], settleExpense: realSettle } as never);
+      useUIStore.setState({ pendingSync: 0, failedSync: [] });
+      useAuthStore.setState({ user: { id: 'me', username: 'me', name: 'Me', createdAt: '', updatedAt: '' } });
+      mockApi([expense({})]);
+    });
+
+    it('shows an unsent payment, leaves Total spent alone and blocks a second one', async () => {
+      await settleOffline();
+      expect(screen.getByText('You paid Sam $20.00')).toBeInTheDocument();
+      expect(screen.getByText('Not sent yet')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Total spent' }).parentElement).toHaveTextContent('$40.00');
+      expect(paidButton()).toBeDisabled();
+      expect(screen.getByText(/Your payment to Sam isn't sent yet/)).toBeInTheDocument();
+    });
+
+    it('stays blocked when a reload lands before the payment is sent, also just after the queue empties', async () => {
+      const client = await settleOffline();
+      await refetch(client);
+      expect(paidButton()).toBeDisabled();
+      act(() => useUIStore.setState({ pendingSync: 0 }));
+      expect(paidButton()).toBeDisabled();
+      expect(storeRows()).toHaveLength(1);
+    });
+
+    it('stays blocked after another crew was open', async () => {
+      const client = await settleOffline();
+      await act(() => useCrewStore.getState().selectCrew('crew-2'));
+      await act(() => useCrewStore.getState().selectCrew('crew-1'));
+      await refetch(client);
+      expect(screen.getByText('Not sent yet')).toBeInTheDocument();
+      expect(paidButton()).toBeDisabled();
+    });
+
+    it('gives way to the sent payment once the list and plan are read again', async () => {
+      const client = await settleOffline();
+      act(() => useUIStore.setState({ pendingSync: 0 }));
+      mockApi([sentRow, expense({})], paidPlan);
+      await refetch(client);
+      await waitFor(() => expect(screen.queryByText('Not sent yet')).not.toBeInTheDocument());
+      expect(screen.getAllByText('You paid Sam $20.00')).toHaveLength(1);
+      expect(storeRows()).toEqual([]);
+    });
+
+    it('shows the sent payment once while other changes still wait', async () => {
+      const client = await settleOffline();
+      rememberKey('pay-1', storeRows()[0]!.id);
+      mockApi([sentRow, expense({})]);
+      await refetch(client);
+      await waitFor(() => expect(screen.queryByText('Not sent yet')).not.toBeInTheDocument());
+      expect(screen.getAllByText('You paid Sam $20.00')).toHaveLength(1);
+      // A new debt to the same person can be paid.
+      expect(paidButton()).toBeEnabled();
+    });
+
+    it('keeps a refused payment blocked until it is dismissed', async () => {
+      const client = await settleOffline();
+      const { id } = storeRows()[0]!;
+      act(() =>
+        useUIStore.setState({
+          pendingSync: 0,
+          failedSync: [{ clientId: id, label: 'Settle up', method: 'POST', url: '/x', error: 'no', at: 1 }],
+        }),
+      );
+      await refetch(client);
+      expect(paidButton()).toBeDisabled();
+      await act(() => dismissFailed(id));
+      expect(paidButton()).toBeEnabled();
+      expect(screen.queryByText('You paid Sam $20.00')).not.toBeInTheDocument();
+    });
   });
 
   it('removes my own expense after confirming', async () => {

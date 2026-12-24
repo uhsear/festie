@@ -12,7 +12,20 @@ import {
   describePayment,
   expenseAmountError,
   MAX_EXPENSE_AMOUNT,
+  isPaymentWaiting,
 } from './money';
+
+describe('isPaymentWaiting', () => {
+  const payment = { category: 'settlement', paid_by: 'me', split_with: ['sam'], _optimistic: true };
+
+  it('is true only for my unsent payment to that person', () => {
+    expect(isPaymentWaiting([payment], 'me', 'sam')).toBe(true);
+    expect(isPaymentWaiting([payment], 'me', 'kai')).toBe(false);
+    expect(isPaymentWaiting([payment], 'sam', 'sam')).toBe(false);
+    expect(isPaymentWaiting([{ ...payment, _optimistic: false }], 'me', 'sam')).toBe(false);
+    expect(isPaymentWaiting([{ ...payment, category: 'food' }], 'me', 'sam')).toBe(false);
+  });
+});
 
 describe('settlement helpers', () => {
   const rows = [

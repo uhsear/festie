@@ -5,7 +5,8 @@ import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/s
 import { api, ApiClientError } from '@festie/shared/services/api';
 import type { FestivalSet, Profile } from '@festie/shared/types';
 import type { PlanSnapshot } from '@festie/shared/utils';
-import { buildPreview, importScan, undoScan } from '../components/PlanQRScan';
+import { MEETING_POINT_KINDS } from '@festie/shared/constants';
+import { addMeetingPoint, buildPreview, importScan, undoScan } from '../components/PlanQRScan';
 import FestivalLinkScreen from '../app/f/[slug]';
 
 const h = vi.hoisted(() => ({ effects: [] as (() => void | (() => void))[], dismissTo: vi.fn() }));
@@ -180,6 +181,15 @@ describe('importing a scanned plan when the viewer has no picks loaded', () => {
     useFestivalDataStore.setState({ currentProfile: myProfile({ s1: 'must', s2: 'must' }), guestPicks: {} });
     await expect(undoScan(result!.scan)).rejects.toThrow();
     expect(api.put).not.toHaveBeenCalled();
+  });
+});
+
+describe('adding the meeting point of a scanned plan', () => {
+  it('sends a type the server accepts', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ meetingPoint: { id: 'm1' } } as never);
+    await addMeetingPoint({ ...friendPlan, meetingPoint: { label: 'Gate', lat: 1, lng: 2 } }, 'c1');
+    const { type } = post.mock.calls[0]![1] as { type: string };
+    expect(MEETING_POINT_KINDS.map((k) => k.type)).toContain(type);
   });
 });
 

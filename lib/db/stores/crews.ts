@@ -435,10 +435,6 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
       return Number(result.rows[0]?.count ?? 0);
     },
 
-    async updateMemberRole(crewId: string, userId: string, role: string) {
-      await pool.query('UPDATE crew_members SET role = $1 WHERE crew_id = $2 AND user_id = $3', [role, crewId, userId]);
-    },
-
     /**
      * Transfer crew ownership atomically: demote current owner, promote target.
      * Prevents inconsistent state where both or neither are owner.
@@ -574,10 +570,6 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
         crewId,
       ]);
       return crews.getById(crewId);
-    },
-
-    async deleteByFestival(festivalId: string) {
-      await pool.query('DELETE FROM crews WHERE festival_id = $1', [festivalId]);
     },
   };
 

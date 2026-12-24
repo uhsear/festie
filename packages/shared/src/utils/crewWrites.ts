@@ -8,7 +8,13 @@
  * on this device, replays on reconnect) or failed (in uiStore.failedSync, shown
  * in the PendingSyncSheet).
  */
-import type { CrewSettlement } from '../types';
+import { meetingPointKind } from '../constants/copy';
+import type {
+  CreateCrewMeetingPointRequest,
+  CrewMeetingPoint,
+  CrewSettlement,
+  UpdateCrewMeetingPointRequest,
+} from '../types';
 import { crewCopy } from './crewManage';
 import { pluralize } from './format';
 import { formatCents } from './money';
@@ -70,6 +76,49 @@ export function rowSyncState(
 ): 'pending' | 'failed' | null {
   if (failedClientIds.includes(item.id)) return 'failed';
   return isPending(item) ? 'pending' : null;
+}
+
+// ── Meeting point edits ─────────────────────────────────────────────────────
+
+/**
+ * The fields of `next` that differ from the point the edit started on, so a save
+ * never writes an old value over a crewmate's newer one. The meet time is left
+ * out: each form has its own rule for when the user changed it.
+ */
+export function changedMeetingPointFields(
+  point: CrewMeetingPoint,
+  next: Omit<CreateCrewMeetingPointRequest, 'meetAt' | 'recursDaily'>,
+): UpdateCrewMeetingPointRequest {
+  const changed: UpdateCrewMeetingPointRequest = {};
+  const stageReference = next.stageReference ?? null;
+  const latitude = next.latitude ?? null;
+  const longitude = next.longitude ?? null;
+  if (next.label !== point.label) changed.label = next.label;
+  if (next.location !== point.location) changed.location = next.location;
+  // The form shows a legacy type as Meet-up, which is not a change.
+  if (next.type !== meetingPointKind(point.type).type) changed.type = next.type;
+  if (stageReference !== (point.stage_reference || null)) changed.stageReference = stageReference;
+  // The server takes the coordinates only as a pair.
+  if (latitude !== (point.latitude ?? null) || longitude !== (point.longitude ?? null)) {
+    changed.latitude = latitude;
+    changed.longitude = longitude;
+  }
+  return changed;
+}
+
+/** The row with an edit applied. Only the keys the request holds change; the server's own fields keep their old values. */
+export function mergeMeetingPointEdit(point: CrewMeetingPoint, edit: UpdateCrewMeetingPointRequest): CrewMeetingPoint {
+  return {
+    ...point,
+    ...(edit.label !== undefined ? { label: edit.label } : {}),
+    ...(edit.location !== undefined ? { location: edit.location } : {}),
+    ...(edit.type !== undefined ? { type: edit.type } : {}),
+    ...(edit.meetAt !== undefined ? { meet_at: edit.meetAt } : {}),
+    ...(edit.stageReference !== undefined ? { stage_reference: edit.stageReference } : {}),
+    ...(edit.latitude !== undefined ? { latitude: edit.latitude } : {}),
+    ...(edit.longitude !== undefined ? { longitude: edit.longitude } : {}),
+    ...(edit.recursDaily !== undefined ? { recurs_daily: edit.recursDaily } : {}),
+  };
 }
 
 // ── Destructive crew actions ────────────────────────────────────────────────

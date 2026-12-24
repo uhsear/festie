@@ -1,6 +1,7 @@
 import type { CrewExpense } from '@festie/shared/types';
 import { describePayment, paymentStatusLine } from '@festie/shared/utils';
 import Button from '../ui/Button';
+import SyncMarker from './SyncMarker';
 
 interface PaymentsListProps {
   payments: CrewExpense[];
@@ -40,6 +41,7 @@ export default function PaymentsList({
           {paymentStatusLine(p, members, currentUserId) && (
             <div className="text-xs text-text-secondary">{paymentStatusLine(p, members, currentUserId)}</div>
           )}
+          <SyncMarker item={p} />
         </div>
         {!readOnly && p.paid_by === currentUserId && !p._optimistic && (
           <Button

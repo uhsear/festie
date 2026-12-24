@@ -35,6 +35,26 @@ describe('SettleUpCard', () => {
     expect(props.onRemind).toHaveBeenCalledWith('u3', 'Mira');
   });
 
+  it('turns off only the recipient whose payment is not sent yet, and says why', () => {
+    const waiting = {
+      id: 'w1',
+      crew_id: 'c1',
+      paid_by: 'me',
+      paid_by_name: 'Me',
+      description: 'Settlement payment',
+      amount: 5,
+      split_with: ['u2'],
+      category: 'settlement',
+      created_at: '2026-07-01T00:00:00Z',
+      _optimistic: true,
+    };
+    setup({ myPayments: [owe, { ...owe, toUserId: 'u4', toName: 'Lee' }], waitingPayments: [waiting] });
+    expect(screen.getByRole('button', { name: /I've paid Kai/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /I've paid Lee/ })).toBeEnabled();
+    expect(screen.getByText("Your payment to Kai isn't sent yet. You can record another once it is.")).toBeInTheDocument();
+    expect(screen.queryByText(/payment to Lee isn't sent yet/)).toBeNull();
+  });
+
   it('disables Remind and says Reminded today once that person was reminded', () => {
     setup({ remindedUserIds: new Set(['u3']) });
     expect(screen.getByRole('button', { name: 'Reminded today' })).toBeDisabled();

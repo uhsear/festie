@@ -16,6 +16,7 @@ import type {
 import { MAX_MEETING_POINTS_PER_CREW } from '../lib/constants';
 import { logCrewActivity } from '../lib/db/stores/activity';
 import { isCreatorOrOwner } from '../lib/helpers/creator-or-owner';
+import { meetingPointExpiry } from '../lib/meeting-point-expiry';
 
 export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
   const {
@@ -189,14 +190,7 @@ export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
           return sendError(res, 400, 'Pick a time in the future.', ErrorCodes.INVALID_INPUT);
         }
         const id = createOpaqueId('mp');
-        // A one-shot timed point auto-expires 30 min after its meet time. A
-        // recurring point (recursDaily) must NOT expire — it repeats every
-        // festival day, so leave expires_at NULL or the expireStale() sweep
-        // would deactivate it after the first occurrence (055).
-        let expiresAt = null;
-        if (meetAt && !recursDaily) {
-          expiresAt = new Date(new Date(meetAt).getTime() + 30 * 60_000).toISOString();
-        }
+        const expiresAt = meetingPointExpiry(meetAt, recursDaily);
 
         const point = await stores.crews.meetingPoints.create({
           id,
@@ -259,15 +253,10 @@ export default function createCrewMeetingPointRoutes(deps: RouteDeps) {
         }
 
         // Recompute expiry from the EFFECTIVE (post-merge) meetAt + recurrence so an
-        // edit can't strand a stale expires_at. A recurring point must NEVER expire
-        // (else the expireStale() sweep deactivates it after its first occurrence);
-        // re-timing a one-shot point must move its expiry with it. Mirrors create.
+        // edit can't strand a stale expires_at.
         const effMeetAt = (body.meetAt !== undefined ? body.meetAt : existing.meet_at) as string | null | undefined;
         const effRecurs = body.recursDaily !== undefined ? body.recursDaily : existing.recurs_daily;
-        let expiresAt: string | null = null;
-        if (effMeetAt && !effRecurs) {
-          expiresAt = new Date(new Date(effMeetAt).getTime() + 30 * 60_000).toISOString();
-        }
+        const expiresAt = meetingPointExpiry(effMeetAt, effRecurs);
 
         // pg returns TIMESTAMPTZ as a Date and the body sends an ISO string, so compare instants.
         const timeChanged =

@@ -22,6 +22,7 @@ export function resetAccountStores(): void {
     ...emptyCrewData(),
     crews: [],
     activeCrew: null,
+    unsentPayments: [],
     remindedOn: {},
     crewLoading: false,
     error: null,
