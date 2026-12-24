@@ -1,10 +1,10 @@
 import { Text, View } from 'react-native';
-import { headerTitleType, typeStyle, useTokens } from '../hooks/useTokens';
+import { MAX_FONT_SCALE, headerTitleType, typeStyle, useTokens } from '../hooks/useTokens';
 
 /**
  * Title node for native (expo-router Stack) headers. A long name is cut with "…"
  * at the normal size: React Native ignores minimumFontScale, so a title that
- * shrinks to fit has no readable floor.
+ * shrinks to fit has no readable floor. The text-size cap keeps the fixed titles whole.
  * Matches the app's dark header type (see Stack screenOptions in app/_layout.tsx).
  *
  * Uses headerTitleType (typeStyle('label', 600, { brandFace: true })) to resolve SpaceGrotesk_600SemiBold rather than
@@ -17,6 +17,7 @@ export default function HeaderTitle({ children, subtitle }: { children: string; 
   const title = (
     <Text
       numberOfLines={1}
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
       style={{
         color: colors.text.primary,
         ...headerTitleType,
@@ -31,6 +32,7 @@ export default function HeaderTitle({ children, subtitle }: { children: string; 
       {title}
       <Text
         numberOfLines={1}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
         style={{ ...typeStyle('caption'), color: colors.text.secondary }}
       >
         {subtitle}
