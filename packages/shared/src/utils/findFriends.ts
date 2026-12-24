@@ -7,6 +7,7 @@ import { LIVE_LOCATION } from '../constants/config';
 import type { CrewMeetingPoint, PeerLocation } from '../types/domain';
 import { nearestPin, type Coord } from './geo';
 import { isPeerStale } from './liveLocation';
+import { splitMeetingPoints } from './meetingPoints';
 
 /** A crewmate within this many metres of a stage pin is "near" it. */
 export const NEAR_STAGE_MAX_M = 150;
@@ -23,7 +24,7 @@ export interface CompassTarget {
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
 /**
- * Active meeting points with coords first (timed ones by soonest `meet_at`, then
+ * Current meeting points with coords first (timed ones by soonest `meet_at`, then
  * untimed ones in list order), then live crewmates by name.
  */
 export function compassTargets(input: {
@@ -32,7 +33,7 @@ export function compassTargets(input: {
   selfUserId?: string | null;
   nowMs: number;
 }): CompassTarget[] {
-  const usable = input.meetingPoints.filter((p) => p.active && finite(p.latitude) && finite(p.longitude));
+  const usable = splitMeetingPoints(input.meetingPoints, [], input.nowMs).current.filter((p) => p.active && finite(p.latitude) && finite(p.longitude));
   const timed = usable
     .map((p) => ({ p, ms: p.meet_at ? Date.parse(p.meet_at) : NaN }))
     .filter(({ ms }) => Number.isFinite(ms))

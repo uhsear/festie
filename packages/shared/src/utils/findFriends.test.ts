@@ -63,6 +63,14 @@ describe('compassTargets', () => {
     expect(targets).toHaveLength(1);
     expect(targets[0]).toMatchObject({ id: 'ok', label: 'Crew member' });
   });
+
+  it('leaves out a meeting point that is over', () => {
+    const over = mp('over', { meet_at: ago(31 * 60_000), expires_at: ago(60_000) });
+    const next = mp('next', { meet_at: ago(-60_000), expires_at: ago(-31 * 60_000) });
+    const keys = (meetingPoints: CrewMeetingPoint[]) => compassTargets({ meetingPoints, peers: {}, nowMs: NOW }).map((t) => t.key);
+    expect(keys([over, next])).toEqual(['mp:next']);
+    expect(keys([over])).toEqual([]);
+  });
 });
 
 describe('nearStageName', () => {
