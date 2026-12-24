@@ -813,6 +813,25 @@ describe('DetailPanel', () => {
     expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', 15);
   });
 
+  it('hands the set start to the reminder chips, so a time that has passed is not saved', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 7, 15, 19, 40) });
+    try {
+      vi.mocked(useDetailPanelData).mockReturnValue({
+        ...defaultDetailData(),
+        currentFestival: { id: 'fest-1', name: 'Test Fest', timeZone: 'UTC' } as ReturnType<typeof useDetailPanelData>['currentFestival'],
+        festivalDays: [{ date: '2026-08-15' }] as ReturnType<typeof useDetailPanelData>['festivalDays'],
+      });
+      render(<DetailPanel {...defaultProps} set={makeSet({ dayIndex: 0, startTime: '20:00' })} />);
+      fireEvent.click(screen.getByRole('button', { name: /Remind me/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remind me 30 minutes before' }));
+      expect(mockSaveReminder).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Remind me 15 minutes before' }));
+      await vi.waitFor(() => expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', 15));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('clears the reminder (null) when the active option is clicked', async () => {
     const user = userEvent.setup();
     vi.mocked(useDetailPanelData).mockReturnValue({

@@ -54,6 +54,14 @@ export function reminderIdentifier(setId: string): string {
   return `festie-reminder-${setId}`;
 }
 
+/**
+ * True while a reminder `leadMinutes` before the start can still be delivered. `startMs`
+ * comes from `getSetTimeBounds`; an unknown start rules nothing out.
+ */
+export function reminderCanFire(startMs: number | undefined, leadMinutes: number, nowMs: number = Date.now()): boolean {
+  return startMs === undefined || startMs - leadMinutes * 60_000 > nowMs;
+}
+
 // Lower PRIORITY_RANK = higher priority (kept first when the 64-notification
 // cap forces us to drop the long tail).
 
@@ -106,17 +114,16 @@ export function buildReminderPlan(args: BuildReminderPlanArgs): ReminderPlanEntr
     const bounds = getSetTimeBounds(set, days, timeZone);
     if (!bounds) continue;
 
-    const fireAtMs = bounds.startMs - leadMinutes * 60_000;
     // Skip reminders that would fire in the past — they can never deliver and
     // would just burn one of the 64 slots.
-    if (fireAtMs <= nowMs) continue;
+    if (!reminderCanFire(bounds.startMs, leadMinutes, nowMs)) continue;
 
     const priority = (picks?.[setId] as Priority) || 'maybe';
 
     entries.push({
       identifier: reminderIdentifier(setId),
       setId,
-      fireAtMs,
+      fireAtMs: bounds.startMs - leadMinutes * 60_000,
       leadMinutes,
       startMs: bounds.startMs,
       priority,

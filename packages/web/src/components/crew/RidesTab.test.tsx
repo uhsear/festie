@@ -55,6 +55,7 @@ function setup(
   isOwner = false,
   festivalId = 'fest-1',
   loadRides: () => Promise<void> = vi.fn().mockResolvedValue(undefined),
+  readOnly = false,
 ) {
   Object.assign(state, {
     rideOffers: offers,
@@ -67,7 +68,7 @@ function setup(
     crewMembers: members,
     activeCrew: { id: 'crew-1', festivalId, members },
   });
-  return render(<RidesTab crewId="crew-1" currentUserId="me" isOwner={isOwner} />);
+  return render(<RidesTab crewId="crew-1" currentUserId="me" isOwner={isOwner} readOnly={readOnly} />);
 }
 
 describe('RidesTab', () => {
@@ -162,6 +163,15 @@ describe('RidesTab', () => {
     expect(screen.queryByRole('button', { name: 'Offer a ride' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Post a ride' }));
     expect(await screen.findByText('New ride')).toBeTruthy();
+  });
+
+  it('invites no ride offers on an ended crew with an empty list', async () => {
+    await act(async () => {
+      setup([], false, 'fest-1', undefined, true);
+    });
+    expect(screen.getByText('This festival has ended. This list is read-only.')).toBeInTheDocument();
+    expect(screen.queryByText(/Offer a ride so/)).not.toBeInTheDocument();
+    expect(screen.queryByText('No rides yet')).not.toBeInTheDocument();
   });
 
   it('open ride offers Take a seat and shows seats, direction and time in festival time', async () => {

@@ -17,6 +17,8 @@ interface Props {
   reminderBusy: number | null | 'clear';
   onReminderClick: (minutes: number | null) => Promise<void>;
   canRemind: boolean;
+  /** Set start (epoch ms), for the reminder chips. */
+  startMs?: number;
   personalNote: string;
   onPersonalChange: (value: string) => void;
   personalStatus?: NoteSaveStatus;
@@ -31,6 +33,7 @@ export default function DetailReminderNotePanel({
   reminderBusy,
   onReminderClick,
   canRemind,
+  startMs,
   personalNote,
   onPersonalChange,
   personalStatus = 'idle',
@@ -89,6 +92,7 @@ export default function DetailReminderNotePanel({
               reminderIsDefault={reminderIsDefault}
               reminderBusy={reminderBusy}
               onReminderClick={onReminderClick}
+              startMs={startMs}
             />
           )}
           {note}

@@ -206,13 +206,12 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
           }}
         />
       ) : visibleItems.length === 0 ? (
-        <>
+        readOnly ? null : <>
           <EmptyState
             compact
             title="Nothing on the list yet"
             description="Add what your crew needs to bring, like a tent, a cooler or sunscreen."
           />
-          {!readOnly && (
           <div className="space-y-2 text-center">
             <p className="text-sm text-text-secondary">Start from a list:</p>
             <div className="flex flex-wrap justify-center gap-2">
@@ -230,7 +229,6 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
               ))}
             </div>
           </div>
-          )}
         </>
       ) : (
         <>

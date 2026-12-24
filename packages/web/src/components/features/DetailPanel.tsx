@@ -1,6 +1,6 @@
 import React, { memo, useState, useEffect, useCallback, useRef, type ComponentProps } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
-import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, MAP_COPY } from '@festie/shared/utils';
+import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, getSetTimeBounds, MAP_COPY } from '@festie/shared/utils';
 import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY } from '@festie/shared/constants';
@@ -440,6 +440,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             reminderBusy={reminderBusy}
             onReminderClick={handleReminderClick}
             canRemind={canRemind}
+            startMs={getSetTimeBounds(set, festivalDays, resolveFestivalTimeZone(currentFestival))?.startMs}
             onExpand={() => setSnap(1)}
           />
         ) : readOnly ? null : user ? (

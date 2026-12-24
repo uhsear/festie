@@ -68,7 +68,7 @@ export default function Dialog({
                      rounded-2xl bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card border border-border-light shadow-2xl p-5 space-y-4 dialog-content`}
         >
           {/* Sticky so Close stays in view when the body scrolls (long lists, 200% zoom, landscape phones). */}
-          <div className="sticky top-0 z-10 -mx-5 -mt-5 flex items-start justify-between gap-3 bg-inherit px-5 pb-2 pt-5">
+          <div className="sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-3 bg-inherit px-5 pb-2 pt-5">
             <div className="min-w-0">
               <RadixDialog.Title
                 className={`break-words text-base font-bold text-text-primary${icon ? ' flex items-center gap-2' : ''}`}

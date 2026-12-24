@@ -75,6 +75,15 @@ describe('PackingTab', () => {
     expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
   });
 
+  it('invites no additions on an ended crew with an empty list', async () => {
+    await act(async () => {
+      setup([], true, undefined, true);
+    });
+    expect(screen.getByText('This festival has ended. This list is read-only.')).toBeInTheDocument();
+    expect(screen.queryByText(/Add what your crew needs/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing on the list yet')).not.toBeInTheDocument();
+  });
+
   it('explains why Add is disabled until an item name is typed', () => {
     setup([item({})]);
     fireEvent.click(screen.getByRole('button', { name: 'Add packing item' }));

@@ -7,9 +7,11 @@ import {
   MAX_LOCAL_REMINDERS,
   DEFAULT_REMINDER_LEAD_MINUTES,
   effectiveReminders,
+  reminderCanFire,
   reminderLeadForSet,
   soonestReminders,
 } from './reminderSchedule';
+import { getSetTimeBounds } from './setStatus';
 import type { FestivalSet, FestivalDay, Priority } from '../types/domain';
 
 // A fixed "now" the local-frame helpers anchor against. The planner builds set
@@ -134,6 +136,36 @@ describe('buildReminderPlan', () => {
     const sets = [makeSet('a', '20:00')];
     const reminders = { a: -5 } as Record<string, number>;
     expect(buildReminderPlan({ reminders, picks: {}, sets, days, nowMs: localMs(8, 0) })).toEqual([]);
+  });
+});
+
+describe('reminderCanFire', () => {
+  const start = Date.UTC(2026, 7, 15, 20, 0);
+  const MIN = 60_000;
+
+  it('needs a fire time later than now, on the same boundary as the plan', () => {
+    const sets = [makeSet('a', '20:00')];
+    for (const [nowMs, fires] of [
+      [start - 30 * MIN - 1, true],
+      [start - 30 * MIN, false],
+      [start - 20 * MIN, false],
+    ] as const) {
+      expect(reminderCanFire(start, 30, nowMs)).toBe(fires);
+      const plan = buildReminderPlan({ reminders: { a: 30 }, picks: {}, sets, days, nowMs, timeZone: 'UTC' });
+      expect(plan).toHaveLength(fires ? 1 : 0);
+    }
+  });
+
+  it('counts a set after midnight from the next calendar date, in the festival zone', () => {
+    // 00:30 on the 15 August line-up is 04:30 UTC on 16 August in New York.
+    const startMs = getSetTimeBounds(makeSet('late', '00:30'), days, 'America/New_York')?.startMs;
+    expect(reminderCanFire(startMs, 60, Date.UTC(2026, 7, 16, 3, 29))).toBe(true);
+    expect(reminderCanFire(startMs, 60, Date.UTC(2026, 7, 16, 3, 30))).toBe(false);
+    expect(reminderCanFire(startMs, 15, Date.UTC(2026, 7, 16, 3, 30))).toBe(true);
+  });
+
+  it('does not rule out a reminder while the start is unknown', () => {
+    expect(reminderCanFire(undefined, 60, start)).toBe(true);
   });
 });
 

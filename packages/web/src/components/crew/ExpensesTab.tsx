@@ -645,7 +645,9 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
       <div id="expenses-list-panel">
       {/* Keyed by the filter: a new view is another list, not rows that came and went. */}
       <GlideOnChange key={view} ids={visibleExpenses.map(rowKey)} />
-      {expenses.length === 0 ? (
+      {expenses.length === 0 && readOnly ? (
+        <p className="text-sm text-text-secondary">No expenses were added.</p>
+      ) : expenses.length === 0 ? (
         <EmptyState
           compact
           title="No expenses yet"
