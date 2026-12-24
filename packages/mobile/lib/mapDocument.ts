@@ -334,6 +334,9 @@ export function buildMapHtml(
     }
     /* Behind the tag, which is the stage's button: a screen reader finds what is under the finger by hit test. */
     .festie-stage::after { z-index: -1; }
+    /* Where a raised signpost stands over another name, only the tags take taps; the rest would open the wrong stage. */
+    .festie-tag-only { pointer-events: none; }
+    .festie-tag-only .festie-stage-tag { pointer-events: auto; }
     /* Zoom buttons: 44px touch targets (maplibre ships 29px). */
     .maplibregl-ctrl-group button { width: 44px; height: 44px; }
     .maplibregl-ctrl-group { display: none; }
@@ -745,7 +748,7 @@ export function buildMapHtml(
       var names = MAPDATA_MARKERS.filter(isStage).map(function (m) {
         var parts = m.getElement().children;
         parts[1].style.height = '';
-        return { tag: parts[0], stem: parts[1] };
+        return { el: m.getElement(), tag: parts[0], stem: parts[1] };
       });
       var taken = MAPDATA_MARKERS.filter(function (m) { return !isStage(m) && m.getElement().style.display !== 'none'; })
         .map(function (m) { return m.getElement().getBoundingClientRect(); });
@@ -760,8 +763,17 @@ export function buildMapHtml(
         for (var hit = taken.find(hits); hit; hit = taken.find(hits)) lift = box.bottom - hit.top + 2;
         // Not off the top of the map either.
         if (lift > MAX_LIFT || (box.top >= 0 && box.top < lift)) lift = 0;
+        n.lift = lift;
         if (lift) n.stem.style.height = ${STAGE_STEM_PX} + lift + 'px';
-        taken.push({ left: box.left, right: box.right, top: box.top - lift, bottom: box.bottom - lift });
+        n.at = { left: box.left, right: box.right, top: box.top - lift, bottom: box.bottom - lift };
+        taken.push(n.at);
+      });
+      names.forEach(function (n) {
+        // A plain signpost's 44px target reaches down past its foot, where a raised name can now stand.
+        var low = n.at.bottom + ${STAGE_STEM_PX} + 5;
+        n.el.classList.toggle('festie-tag-only', n.lift > 0 || names.some(function (o) {
+          return o.lift > 0 && o.at.left < n.at.right && o.at.right > n.at.left && o.at.top < low && o.at.bottom > n.at.top;
+        }));
       });
     }
     function renderMapData(map, markers, keepAll) {

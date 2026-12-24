@@ -554,7 +554,7 @@ describe('map document live markers', () => {
           doc.zoomTo(1e6);
           return els.slice(0, names.length).map((el) => el.children[1]!.style.height ?? '');
         };
-        return { heights: run([...names, ...discs]), run };
+        return { heights: run([...names, ...discs]), run, els };
       }
 
       it('gets a longer stem that ends 2px above the disc, and the plain stem again once the zoom clears it', () => {
@@ -563,6 +563,19 @@ describe('map document live markers', () => {
         expect(heights).toEqual(['26px']);
         expect(run([NAME, disc(300, 210)])).toEqual(['']);
         expect(html).toContain('.festie-stage-stem { width: 2px; height: 14px; }');
+      });
+
+      it('takes taps only on its tag while raised, and so does a plain stage whose stem it stands beside', () => {
+        // The raised name stands at 188 to 208. The second name ends at 186, so its stem runs past the raised one.
+        const names = [NAME, box(150, 166, 90, 20), box(300, 166, 90, 20)];
+        const { heights, run, els } = stems(names, [disc(110, 210)]);
+        const tagOnly = () => els.slice(0, 3).map((el) => el.classes.has('festie-tag-only'));
+        expect(heights).toEqual(['26px', '', '']);
+        expect(tagOnly()).toEqual([true, true, false]);
+        run([...names, disc(300, 210)]);
+        expect(tagOnly()).toEqual([false, false, false]);
+        expect(html).toContain('.festie-tag-only { pointer-events: none; }');
+        expect(html).toContain('.festie-tag-only .festie-stage-tag { pointer-events: auto; }');
       });
 
       it('rises over a second disc and over a name that was raised before it', () => {
