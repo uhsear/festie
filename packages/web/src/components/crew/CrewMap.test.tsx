@@ -761,7 +761,17 @@ describe('CrewMap place card and Nearest', () => {
 
   it('leaves the camera of a crew map alone when the venue changes', async () => {
     const view = await renderReadyMap();
-    view.rerender(<CrewMap meetingPoints={[]} festival={{ ...FESTIVAL, latitude: 41.88, longitude: -87.62 } as Festival} />);
+    const moved = { ...FESTIVAL, latitude: 41.88, longitude: -87.62 } as Festival;
+    view.rerender(<CrewMap meetingPoints={[]} festival={moved} />);
+    expect(mapInstances[0]!.flyTo).not.toHaveBeenCalled();
+    // "Add meeting point here" turns authoring on after the venue arrived.
+    view.rerender(<CrewMap meetingPoints={[]} authoring festival={moved} />);
+    expect(mapInstances[0]!.flyTo).not.toHaveBeenCalled();
+  });
+
+  it('leaves the camera alone when the venue arrives while a member places a meeting point', async () => {
+    const view = await renderReadyMap({ hasList: true, authoring: true, festival: null });
+    view.rerender(<CrewMap hasList meetingPoints={[]} authoring festival={{ ...FESTIVAL, latitude: 41.88, longitude: -87.62 } as Festival} />);
     expect(mapInstances[0]!.flyTo).not.toHaveBeenCalled();
   });
 
