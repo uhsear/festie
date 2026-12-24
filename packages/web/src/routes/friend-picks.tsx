@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Checkbox from '../components/ui/Checkbox';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalEnded } from '@festie/shared/hooks';
 import { selectMyPicks, useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { fetchSharedPicks } from '@festie/shared/services';
 import {
@@ -163,7 +163,8 @@ function FriendPicksInner() {
   const currentFestivalId = useFestivalStore((s) => s.currentFestivalId);
   const currentProfile = useFestivalStore((s) => s.currentProfile);
   const myPicks = useFestivalStore(selectMyPicks) ?? undefined;
-  const readOnly = useFestivalReadOnly();
+  // Over or archived: a comparison only. Adding their picks would change the user's record of the festival.
+  const readOnly = useFestivalEnded();
   // On a hard load the festival list is still empty, so a null current festival is not yet a real choice.
   const festivalsPending = useFestivalStore((s) => s.isLoading || (s.festivals.length === 0 && !s.error));
   const ref = parseSharedPicksRef(search.from);
@@ -249,7 +250,7 @@ function FriendPicksInner() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto py-6 px-4 flex flex-col gap-4">
+    <div className="max-w-2xl mx-auto py-6 px-4 flex flex-col gap-4 [overflow-wrap:anywhere]">
       <header>
         <h1 className="type-title">{`${username}'s ${festivalName} picks`}</h1>
         {mine !== undefined && (

@@ -40,6 +40,8 @@ interface Props {
   isOwner: boolean;
   /** Archived festival: no post, edit, remove or seat controls. */
   readOnly?: boolean;
+  /** Festival over: people are still travelling home, so a new ride starts on that direction. */
+  ended?: boolean;
 }
 
 type Direction = 'to_festival' | 'home';
@@ -52,7 +54,7 @@ type Direction = 'to_festival' | 'home';
  * departure time in festival time, seats and who is riding. Members take and
  * leave seats; the poster or the owner can edit the ride.
  */
-export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = false }: Props) {
+export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = false, ended = false }: Props) {
   const { toast, toastError } = useToast();
   const { warning } = useHaptics();
 
@@ -102,7 +104,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
 
   function reset() {
     setDriver('');
-    setDirection('to_festival');
+    setDirection(ended ? 'home' : 'to_festival');
     setDay('');
     setTime('');
     setSeats('');

@@ -280,8 +280,8 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
     stats: [
       { label: 'Planned', value: String(plan.planned) },
       { label: 'Rated', value: String(stats.totalRated) },
-      { label: 'Stages', value: String(stageCount) },
-      { label: 'Days', value: String(dayCount) },
+      { label: stageCount === 1 ? 'Stage' : 'Stages', value: String(stageCount) },
+      { label: dayCount === 1 ? 'Day' : 'Days', value: String(dayCount) },
     ],
     rows:
       topSets.length > 0

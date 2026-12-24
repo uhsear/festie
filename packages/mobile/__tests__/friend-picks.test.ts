@@ -41,10 +41,10 @@ describe('T38 mobile friend picks', () => {
   });
 });
 
-describe('friend picks on an archived festival', () => {
+describe('friend picks on an archived or finished festival', () => {
   it('offers no tick box or Add, because the server refuses the picks', () => {
     expect(screen).toContain('const canAdd = !!user && !!currentProfile && !!mine && !readOnly;');
-    expect(screen).toContain('const readOnly = useFestivalReadOnly();');
+    expect(screen).toContain('const readOnly = useFestivalEnded();');
   });
   it('does not ask a viewer without a profile to join, because the server refuses that too', () => {
     expect(screen).toMatch(/\) : !currentProfile && !readOnly \? \(\s*<View style=\{styles\.banner\}>/);

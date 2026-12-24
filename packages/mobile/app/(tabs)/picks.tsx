@@ -59,6 +59,7 @@ import { COPY, SHARE_FAILED_COPY, clashCount } from '@festie/shared/constants';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useHaptics } from '../../hooks/useHaptics';
+import { useNow } from '../../hooks/useNow';
 import { duration as motionDuration, durationEffects, durationSpatial, easing } from '@festie/shared/tokens';
 import { safeStageColor } from '../../lib/stageColor';
 import { priorityColor } from '../../lib/priorityColor';
@@ -197,7 +198,7 @@ function PicksScreen() {
   const [bulkPriority, setBulkPriority] = useState<Priority>('must');
 
   // ── Organize / focus controls (shared with web) ─────────────────────────
-  const plan = usePicksPlan();
+  const plan = usePicksPlan({ nowMs: useNow(60_000) });
   const {
     groupMode,
     order,
@@ -207,6 +208,7 @@ function PicksScreen() {
     setSearch,
     stats,
     conflictGroups,
+    openClashes,
     rows,
     filtersActive,
     toggleCollapsed,
@@ -223,6 +225,8 @@ function PicksScreen() {
   // Archived festivals are read-only: the controls below are disabled, and this stops any other route in.
   const readOnly = useFestivalReadOnly();
   const ended = useFestivalEnded();
+  // Every clash has a set that already ended, so no clash card is left to scroll to.
+  const clashesOver = conflictGroups.length > 0 && openClashes.length === 0;
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [listenOpen, setListenOpen] = useState(false);
   const listRef = useRef<FlatList<GridRow>>(null);
@@ -244,18 +248,17 @@ function PicksScreen() {
       requestAnimationFrame(() => selectClashFilter());
       // The tab stays mounted, and an old offset would land past the shorter list.
       listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
-    } else if (ended) {
-      // Over but not archived yet: it has no clash cards either.
+    } else if (ended || clashesOver) {
+      // Over but not archived yet, or only past clashes: it has no clash cards either.
       requestAnimationFrame(() => selectClashFilter());
       listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
     } else {
       listRef.current?.scrollToOffset({ offset: clashY, animated: !reduceMotion });
     }
-    AccessibilityInfo.announceForAccessibility(
-      conflictGroups.length ? clashCount(conflictGroups.length) : COPY.clash.none,
-    );
+    const shown = ended || clashesOver ? conflictGroups.length : openClashes.length;
+    AccessibilityInfo.announceForAccessibility(shown ? clashCount(shown) : COPY.clash.none);
     router.setParams({ show: undefined });
-  }, [show, clashY, reduceMotion, conflictGroups.length, router, readOnly, ended]);
+  }, [show, clashY, reduceMotion, conflictGroups.length, openClashes.length, router, readOnly, ended, clashesOver]);
 
   // usePicks() also follows the crew roster, which would re-render this screen on every crew mate's pick.
   const { canPick, savePick } = usePickActions();
@@ -808,7 +811,7 @@ function PicksScreen() {
       />
     ) : null;
 
-  const bulkPanel = hasBulkGroups && !readOnly ? (
+  const bulkPanel = hasBulkGroups && !ended ? (
     <PicksBulkPanel
       bulkBusyKey={bulkBusyKey}
       bulkOpen={bulkOpen}
@@ -873,7 +876,7 @@ function PicksScreen() {
   };
 
   const picksHeader = <PicksHeader
-    conflictGroups={conflictGroups}
+    conflictGroups={openClashes}
     controlsRow={controlsRow}
     days={days}
     noPicks={noPicks}
@@ -926,7 +929,7 @@ function PicksScreen() {
         message={`Nothing matches “${search.trim()}”.`}
         action={{ label: 'Clear filters', onPress: clearFilters }}
       />
-    ) : stats.total === 0 && readOnly ? (
+    ) : stats.total === 0 && ended ? (
       <EmptyState
         illustration="picks"
         title="You had no picks here"

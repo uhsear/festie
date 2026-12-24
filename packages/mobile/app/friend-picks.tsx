@@ -3,7 +3,7 @@ import { AccessibilityInfo, findNodeHandle, View, Text, FlatList } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalEnded } from '@festie/shared/hooks';
 import { selectMyPicks, useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { fetchSharedPicks, mapErrorToUserMessage, type SharedPicksPayload } from '@festie/shared/services';
 import {
@@ -50,7 +50,8 @@ export default function FriendPicksScreen() {
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const myPicks = useFestivalDataStore(selectMyPicks);
-  const readOnly = useFestivalReadOnly();
+  // Archived or over: comparing still works, but there is nothing left to add or join.
+  const readOnly = useFestivalEnded();
   // On a cold start the festival list is still empty, so a null current festival is not yet a real choice.
   const festivalsPending = useFestivalDataStore((s) => s.isLoading || (s.festivals.length === 0 && !s.error));
 

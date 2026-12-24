@@ -51,6 +51,7 @@ import { useAnswerFirst } from '../hooks/useAnswerFirst';
 import { useMountLimit } from '../hooks/useMountLimit';
 import { useRevealShift } from '../hooks/useRevealShift';
 import { useKeptPlace } from '../hooks/useKeptPlace';
+import { useNow } from '../hooks/useSetStatus';
 
 type PicksViewMode = 'plan' | 'myday' | 'reminders' | 'notes';
 
@@ -177,7 +178,7 @@ function PicksViewInner() {
   const readOnly = useFestivalReadOnly();
   const ended = useFestivalEnded();
   const hasOpenMarks = markedWithoutSet(useInterestedRows()).length > 0;
-  const emptyTitle = readOnly ? 'You had no picks here' : 'No picks yet';
+  const emptyTitle = ended ? 'You had no picks here' : 'No picks yet';
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const isLoading = useFestivalStore((s) => s.isLoading);
@@ -213,18 +214,20 @@ function PicksViewInner() {
     filtersActive,
     stats,
     conflictGroups,
+    openClashes,
     clashIds,
     rows,
-  } = usePicksPlan({ deferSearch: true });
+  } = usePicksPlan({ deferSearch: true, nowMs: useNow() });
+  const clashesOver = conflictGroups.length > 0 && openClashes.length === 0;
 
   // The clash chip on the schedule links here with #clashes. Show the clash cards, scroll to them, then drop the hash.
-  // A festival that is over has no clash cards, so there the link filters the plan to the clashing sets instead.
+  // A festival or a clash that is over has no cards, so there the link filters the plan to the clashing sets instead.
   // While the skeleton shows there is nothing to scroll to, so the hash waits for the data.
   const ready = !!currentFestival && !(user && !currentProfile && isLoading);
   useEffect(() => {
     if (!ready || hash.replace(/^#/, '') !== 'clashes') return;
     setView('plan');
-    if (ended) {
+    if (ended || clashesOver) {
       // Cleared first, so the toggle always turns the filter on.
       clearFilters();
       toggleFilter('clashes');
@@ -236,7 +239,7 @@ function PicksViewInner() {
       void navigate({ to: '/picks', hash: undefined, replace: true });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [hash, ready, ended, clearFilters, toggleFilter, reducedMotion, navigate]);
+  }, [hash, ready, ended, clashesOver, clearFilters, toggleFilter, reducedMotion, navigate]);
 
   // True when the profile has any pick at all, which gates the calendar export
   // independently of the active filters.
@@ -314,7 +317,8 @@ function PicksViewInner() {
       hidden={!actionsOpen}
       className="flex flex-wrap justify-end gap-2 mb-3 [&[hidden]]:hidden [&_button]:whitespace-nowrap"
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && actionsOpen) setActionsOpen(false);
+        // React also bubbles the Escape that closes a dialog; hiding the row then would lose the focus return.
+        if (e.key === 'Escape' && actionsOpen && e.currentTarget.contains(e.target as Node)) setActionsOpen(false);
       }}
     >
       {actionButtons}
@@ -368,7 +372,7 @@ function PicksViewInner() {
           illustration="picks"
           title={emptyTitle}
           description={
-            readOnly
+            ended
               ? undefined
               : 'Tap Must See, Want to See or Maybe on any set to start your plan. Your first pick joins the festival.'
           }
@@ -417,7 +421,7 @@ function PicksViewInner() {
             >
               <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               {filterCount > 0 && (
-                <CountBadge tone="solid" className="absolute -right-1 -top-1" aria-hidden="true">
+                <CountBadge tone="solid" className="absolute right-0 top-0" aria-hidden="true">
                   {filterCount}
                 </CountBadge>
               )}
@@ -461,9 +465,9 @@ function PicksViewInner() {
 
   const trimmedSearch = listSearch.trim();
   const clashOnlyEmpty = effectiveFilter === 'clashes' && !trimmedSearch;
-  // Once the festival is over there is nothing to decide, and a Keep would drop picks from the user's history.
+  // Once a set or the festival is over there is nothing to decide, and a Keep would drop picks from the user's history.
   const showClashes = !ended && !(trimmedSearch && rows.length === 0);
-  const clashPane = showClashes && conflictGroups.length > 0;
+  const clashPane = showClashes && openClashes.length > 0;
 
   const filterChips = (
     <div role="group" aria-label="Filter picks" className="flex shrink-0 gap-2">
@@ -580,7 +584,7 @@ function PicksViewInner() {
               // Guests have cards above this one, so a picture would push the button off a phone screen.
               illustration={user ? 'picks' : undefined}
               title={emptyTitle}
-              description={readOnly ? undefined : 'Browse the lineup and tap the sets you want to see.'}
+              description={ended ? undefined : 'Browse the lineup and tap the sets you want to see.'}
               cta={{ label: 'Browse the lineup', onClick: () => navigate({ to: '/cards' }) }}
             />
           )}
@@ -680,7 +684,7 @@ function PicksViewInner() {
         <MarkedNoSet />
         {/* Wide windows: the clash cards sit beside the plan, or the rows share the width when nothing clashes. */}
         <div className={cn(clashPane && 'lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-6')}>
-        {showClashes && <PickConflicts groups={conflictGroups} />}
+        {showClashes && <PickConflicts groups={openClashes} />}
         <div className={cn(!clashPane && 'lg:grid lg:grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] lg:gap-x-6')}>
         {rows.length === 0 && (
           <EmptyState

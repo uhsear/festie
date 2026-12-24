@@ -36,6 +36,7 @@ function setup(
   isOwner = false,
   loadPacking: () => Promise<void> = vi.fn().mockResolvedValue(undefined),
   readOnly = false,
+  ended = false,
 ) {
   Object.assign(state, {
     packingItems: items,
@@ -47,7 +48,7 @@ function setup(
     crewMembers: members,
     activeCrew: { id: 'crew-1', members },
   });
-  return render(<PackingTab crewId="crew-1" currentUserId="me" isOwner={isOwner} readOnly={readOnly} />);
+  return render(<PackingTab crewId="crew-1" currentUserId="me" isOwner={isOwner} readOnly={readOnly} ended={ended} />);
 }
 
 const item = (over: Record<string, unknown>) => ({
@@ -82,6 +83,21 @@ describe('PackingTab', () => {
     expect(screen.getByText('This festival has ended. This list is read-only.')).toBeInTheDocument();
     expect(screen.queryByText(/Add what your crew needs/)).not.toBeInTheDocument();
     expect(screen.queryByText('Nothing on the list yet')).not.toBeInTheDocument();
+  });
+
+  it('asks for nothing more once the festival is over, and keeps claim and remove on saved items', async () => {
+    const { unmount } = setup([item({})], true, undefined, false, true);
+    expect(screen.queryByRole('button', { name: 'Add packing item' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /I'll bring it/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Remove / })).toBeInTheDocument();
+    unmount();
+
+    await act(async () => {
+      setup([], true, undefined, false, true);
+    });
+    expect(screen.getByText('Nothing on the list')).toBeInTheDocument();
+    expect(screen.queryByText(/Add what your crew needs/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('explains why Add is disabled until an item name is typed', () => {

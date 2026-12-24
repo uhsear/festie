@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@festie/shared';
+import { useFestivalEnded } from '@festie/shared/hooks';
 import { useAuthStore, useCrewStore, useUIStore } from '@festie/shared/stores';
 import { crewTabBadge } from '@festie/shared/utils';
 
@@ -24,14 +25,16 @@ export const balancesQueryOptions = (crewId: string | undefined) => ({
   enabled: !!crewId,
 });
 
-/** Crew tab badge: open polls not seen or voted on, else a dot for a changed balance. */
+/** Crew tab badge: open polls not seen or voted on (none once the festival is over), else a dot for a changed balance. */
 export function useCrewAttention() {
   const user = useAuthStore((s) => s.user);
-  const crewId = useCrewStore((s) => s.activeCrew?.id);
+  const crew = useCrewStore((s) => s.activeCrew);
+  const crewId = crew?.id;
+  const ended = useFestivalEnded(crew);
   const seen = useUIStore((s) => (crewId ? s.crewBadgeSeen[crewId] : undefined));
   const { data: polls = [] } = useQuery(pollsQueryOptions(crewId));
   const { data: balances = [] } = useQuery(balancesQueryOptions(crewId));
   if (!crewId) return { count: 0, dot: false, label: null };
   const myBalance = balances.find((b) => b.userId === user?.id)?.balance;
-  return crewTabBadge({ polls, myBalance, userId: user?.id, seen });
+  return crewTabBadge({ polls: ended ? [] : polls, myBalance, userId: user?.id, seen });
 }

@@ -30,6 +30,19 @@ describe('useDetailPanelData whoTitle', () => {
     expect(result.current.whoTitle).toBe('Who picked this (1)');
   });
 
+  it('speaks of the past once the festival is over, before it is archived', () => {
+    useFestivalStore.setState({
+      currentFestival: { id: 'f1', name: 'Past Fest', timeZone: 'UTC' } as never,
+      days: [{ id: 'd0', festivalId: 'f1', date: '2020-06-10' }] as never,
+    });
+    try {
+      const { result } = renderHook(() => useDetailPanelData(set));
+      expect(result.current.whoTitle).toBe('Nobody else picked this');
+    } finally {
+      useFestivalStore.setState({ currentFestival: null, days: [] });
+    }
+  });
+
   it('says nobody when the count is zero or missing', () => {
     const { result } = renderHook(() => useDetailPanelData(set));
     expect(result.current.whoTitle).toBe('Nobody else picked this yet');

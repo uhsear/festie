@@ -40,6 +40,7 @@ import {
   useViewAs,
   useDebouncedNote,
   useSpotifyPreview,
+  useFestivalEnded,
   useFestivalReadOnly,
 } from '@festie/shared/hooks';
 import { ensureSetFestivalLoaded, mapErrorToUserMessage } from '@festie/shared/services';
@@ -306,6 +307,7 @@ export default function SetDetailScreen() {
 
   // An archived festival is read-only: a pick shows as a label, and controls with nothing to show are hidden.
   const readOnly = useFestivalReadOnly();
+  const over = useFestivalEnded();
   const { getMyPick, savePick, getPickCount, saveReminder } = usePicks();
   const { getStageColor, getStageName } = useFestival();
   const viewAs = useViewAs();
@@ -423,11 +425,11 @@ export default function SetDetailScreen() {
 
   // Non-crew picks arrive only as an anonymous count, so the fallback shows the number without names.
   const othersTotal = set ? getPickCount(set.id) : 0;
-  const whoTitle = whoGoingTitle({ inCrew: !!activeCrew, going: others.length, total: othersTotal, over: readOnly });
+  const whoTitle = whoGoingTitle({ inCrew: !!activeCrew, going: others.length, total: othersTotal, over });
   const whoEmptyLine = whoGoingEmptyLine({
     going: others.length,
     total: activeCrew ? 0 : othersTotal,
-    over: readOnly,
+    over,
   });
 
   // ---- Notes (debounced save; flushed on unmount so closing the sheet keeps the text). ----
@@ -1196,7 +1198,7 @@ export default function SetDetailScreen() {
           )
         ) : readOnly ? null : user ? (
           <View style={styles.joinBox}>
-            <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.joinForNotes}</Text>
+            <Text style={styles.joinCopy}>{over ? GUEST_PROMPT_COPY.joinForNotesOver : GUEST_PROMPT_COPY.joinForNotes}</Text>
             <Button
               label={SET_SHEET_COPY.join.cta}
               loading={joining}
@@ -1206,7 +1208,7 @@ export default function SetDetailScreen() {
           </View>
         ) : (
           <View style={styles.joinBox}>
-            <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.setSheet}</Text>
+            <Text style={styles.joinCopy}>{over ? GUEST_PROMPT_COPY.setSheetOver : GUEST_PROMPT_COPY.setSheet}</Text>
             <Button label={GUEST_PROMPT_COPY.createAccount} onPress={() => goToAuth('/(auth)/register')} />
             <Button variant="ghost" label={GUEST_PROMPT_COPY.signIn} onPress={() => goToAuth('/(auth)/login')} />
           </View>

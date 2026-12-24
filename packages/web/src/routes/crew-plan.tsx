@@ -179,6 +179,15 @@ function CrewPlanContent() {
 
       <CrewFacesRow />
 
+      {!hasMeetPane && !hasPicksPane && !hasMorePane && (
+        <div className="space-y-2">
+          <p className="type-label text-text-secondary">Nothing was planned here.</p>
+          <Link to="/wrap" className={PILL_LINK}>
+            {COPY.wrap.open}
+          </Link>
+        </div>
+      )}
+
       <div className="page-panes space-y-4 lg:space-y-0">
         {/* Where the crew meets: the next meeting point, and the standing Home Base. */}
         {hasMeetPane && (

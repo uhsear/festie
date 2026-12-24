@@ -293,10 +293,20 @@ describe('RatePage', () => {
 
   it('shows the empty state when nothing needs rating', async () => {
     mocks.toRate = [];
+    mocks.unlocked = false;
     renderPage();
     expect(await screen.findByText('Nothing to rate at Moonlit Orchard Fest yet')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Rate your night' })).toBeInTheDocument();
     expect(screen.getByText('Moonlit Orchard Fest')).toBeInTheDocument();
+  });
+
+  it('promises no later sets once the festival is over', async () => {
+    mocks.toRate = [];
+    mocks.unlocked = true;
+    renderPage();
+    expect(await screen.findByText('Nothing to rate at Moonlit Orchard Fest')).toBeInTheDocument();
+    expect(screen.getByText('Add the sets you saw.')).toBeInTheDocument();
+    expect(screen.queryByText(/show up here after they end/)).toBeNull();
   });
 
   it('says ratings are closed on an archived festival and links its wrap and list', async () => {

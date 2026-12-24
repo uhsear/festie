@@ -78,8 +78,19 @@ describe('design sweep r6: mobile picks (source-level guards)', () => {
   it('a festival that is over shows no clash cards, and its clash link selects Clashes', () => {
     expect(read('components/picks/PicksHeader.tsx')).toContain('{ended ? null : <ClashCards ');
     const src = read('app/(tabs)/picks.tsx');
-    const branch = src.slice(src.indexOf('} else if (ended) {'), src.indexOf('offset: clashY'));
+    const branch = src.slice(src.indexOf('} else if (ended || clashesOver) {'), src.indexOf('offset: clashY'));
     expect(branch).toContain('selectClashFilter()');
+  });
+
+  it('shows cards only for clashes still to come, and its clash link filters when none is left', () => {
+    const src = read('app/(tabs)/picks.tsx');
+    expect(src).toContain('usePicksPlan({ nowMs: useNow(60_000) })');
+    expect(src).toContain('const clashesOver = conflictGroups.length > 0 && openClashes.length === 0;');
+    expect(src).toContain('conflictGroups={openClashes}');
+  });
+
+  it('a festival that is over offers no bulk add', () => {
+    expect(read('app/(tabs)/picks.tsx')).toContain('const bulkPanel = hasBulkGroups && !ended ? (');
   });
 
   it('My day leads the chips, toggles back to the grouping, and All leaves it', () => {

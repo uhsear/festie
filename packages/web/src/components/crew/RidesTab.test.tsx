@@ -56,6 +56,7 @@ function setup(
   festivalId = 'fest-1',
   loadRides: () => Promise<void> = vi.fn().mockResolvedValue(undefined),
   readOnly = false,
+  ended = false,
 ) {
   Object.assign(state, {
     rideOffers: offers,
@@ -68,11 +69,23 @@ function setup(
     crewMembers: members,
     activeCrew: { id: 'crew-1', festivalId, members },
   });
-  return render(<RidesTab crewId="crew-1" currentUserId="me" isOwner={isOwner} readOnly={readOnly} />);
+  return render(<RidesTab crewId="crew-1" currentUserId="me" isOwner={isOwner} readOnly={readOnly} ended={ended} />);
 }
 
 describe('RidesTab', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    [false, 'To the festival'],
+    [true, 'Heading home'],
+  ])('starts a new ride on the way that is left (festival over: %s)', async (ended, label) => {
+    await act(async () => {
+      setup([offer({})], false, 'fest-1', undefined, false, ended);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Post a ride' }));
+    const direction = screen.getByRole('group', { name: 'Direction' });
+    expect(within(direction).getByRole('button', { pressed: true })).toHaveTextContent(label);
+  });
 
   it('shows one loading status, not the empty state, while rides load', () => {
     setup([], false, 'fest-1', () => new Promise(() => {}));

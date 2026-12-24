@@ -7,7 +7,7 @@ import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import type { CrewPackingItem } from '@festie/shared/types';
 import { PACKING_TEMPLATES } from '@festie/shared/constants';
-import { useFestivalArchivedById, useFestivalReadOnly } from '@festie/shared/hooks';
+import { useFestivalArchivedById, useFestivalEnded, useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
   isPending,
@@ -78,6 +78,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
   // The festival on screen can be another one: only the end of the crew's own festival closes this crew's lists.
   const crewArchived = useFestivalArchivedById(activeCrew?.festivalId ?? currentFestival?.id);
   const readOnly = useFestivalReadOnly() && crewArchived !== false;
+  // Festival over: nothing left to bring, so no add or starter lists. Saved items stay editable.
+  const ended = useFestivalEnded(activeCrew);
   const [showForm, setShowForm] = useState(false);
   const onFormLayout = useFormShown(showForm, onFormShown);
   const [label, setLabel] = useState('');
@@ -184,7 +186,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
     <View style={styles.container}>
       <View style={crewStyles.sectionHead}>
         {heading}
-        {readOnly || showForm ? null : (
+        {readOnly || ended || showForm ? null : (
           <Button variant="secondary" icon="add" label="Add packing item" size="sm" onPress={() => setShowForm(true)} />
         )}
       </View>
@@ -234,6 +236,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           noun="the packing list"
           onRetry={() => void loadPacking(crewId).catch(() => {})}
         />
+      ) : visibleItems.length === 0 && ended ? (
+        <Text style={styles.templateHint}>Nothing on the list.</Text>
       ) : visibleItems.length === 0 ? (
         <>
           <Text style={styles.templateHint}>Start from a list:</Text>

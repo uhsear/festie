@@ -138,6 +138,7 @@ vi.mock('./ClashPrompt', () => ({
 }));
 const mockClearPick = vi.fn();
 const readOnlyMock = vi.hoisted(() => ({ value: false }));
+const endedMock = vi.hoisted(() => ({ value: false }));
 const statusMock = vi.hoisted(() => ({ value: null as null | { status: string; label: string } }));
 const moveMock = vi.hoisted(() => ({ value: null as null | { chip: string; line: string; a11y: string } }));
 vi.mock('@festie/shared/hooks', async (importOriginal) => ({
@@ -146,6 +147,7 @@ vi.mock('@festie/shared/hooks', async (importOriginal) => ({
   usePickClear: () => mockClearPick,
   useCanPick: () => true,
   useFestivalReadOnly: () => readOnlyMock.value,
+  useFestivalEnded: () => readOnlyMock.value || endedMock.value,
   useSetMove: () => moveMock.value,
   useViewAs: () => ({ target: null, clear: vi.fn(), ...mockViewAs }),
 }));
@@ -668,6 +670,21 @@ describe('DetailPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(defaultProps.onClose).toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/set/set-1' } });
+  });
+
+  it.each([
+    ['a guest', null, 'Create a free account to keep private notes and compare crew overlap.'],
+    ['a member with no profile', { id: 'u1', username: 'a' }, 'Join this festival to unlock notes.'],
+  ])('offers %s no reminders once the festival is over', async (_, user, line) => {
+    endedMock.value = true;
+    try {
+      useAuthStore.setState({ user } as never);
+      vi.mocked(useDetailPanelData).mockReturnValue({ ...defaultDetailData(), currentProfile: null });
+      await renderFull(<DetailPanel {...defaultProps} />);
+      expect(screen.getByText(line)).toBeInTheDocument();
+    } finally {
+      endedMock.value = false;
+    }
   });
 
   it('shows a guest no sign-in prompt on an archived festival', async () => {

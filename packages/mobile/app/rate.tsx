@@ -281,13 +281,14 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   }
 
   if (data.sets.length === 0) {
+    const over = isWrapUnlocked(data.festival);
     return (
       <View style={styles.screen}>
         {header}
         <EmptyState
           icon="musical-notes-outline"
-          title={`Nothing to rate at ${data.festival.name} yet`}
-          message="Sets you picked show up here after they end."
+          title={over ? `Nothing to rate at ${data.festival.name}` : `Nothing to rate at ${data.festival.name} yet`}
+          message={over ? 'Add the sets you saw.' : 'Sets you picked show up here after they end.'}
         />
         {fullListLink(true)}
       </View>

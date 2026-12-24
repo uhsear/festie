@@ -5,6 +5,7 @@ import { useSegments } from 'expo-router';
 import { useUIStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
 import { APP_SECTIONS, crewTabBadge, type AppSectionKey } from '@festie/shared/utils';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
+import { useFestivalEnded } from '@festie/shared/hooks';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { useInboxRefresh } from '../../hooks/useInboxRefresh';
 import { useTokens } from '../../hooks/useTokens';
@@ -83,6 +84,8 @@ export default function TabLayout() {
   const offlineMode = useUIStore((s) => s.offlineMode);
   const crewBadgeSeen = useUIStore((s) => s.crewBadgeSeen);
   const activeCrewId = useCrewStore((s) => s.activeCrew?.id);
+  // Once the crew's festival is over an open poll asks for nothing.
+  const crewEnded = useFestivalEnded(useCrewStore((s) => s.activeCrew));
   const polls = useCrewStore((s) => s.polls);
   const expenseBalances = useCrewStore((s) => s.expenseBalances);
   const loadPolls = useCrewStore((s) => s.loadPolls);
@@ -95,7 +98,7 @@ export default function TabLayout() {
     loadExpenses(activeCrewId).catch((e) => console.warn('crew badge: load failed', e));
   }, [userId, activeCrewId, offlineMode, loadPolls, loadExpenses]);
   const badge = crewTabBadge({
-    polls,
+    polls: crewEnded ? [] : polls,
     myBalance: expenseBalances.find((b) => b.userId === userId)?.balance,
     userId,
     seen: crewBadgeSeen[activeCrewId ?? ''],
