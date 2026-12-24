@@ -95,6 +95,18 @@ export function legacyPickBody(
   return base ? { [field]: applyDeltas(base, b[DELTA_FIELDS[field]]!) } : null;
 }
 
+/**
+ * The pick write without the sets the server refused because they left the lineup, or null when the refusal
+ * names none of them or no other set is left. The server refuses the whole write, which would lose every pick in it.
+ */
+export function knownPickBody(body: unknown, err: { details?: Record<string, unknown> }): { pickDeltas: PickDeltas } | null {
+  const [deltas, gone] = [deltasOf(body), err.details?.unknownSetIds];
+  if (!deltas || !Array.isArray(gone)) return null;
+  const left = Object.entries(deltas).filter(([setId]) => !gone.includes(setId));
+  if (left.length === 0 || left.length === Object.keys(deltas).length) return null;
+  return { ...(body as object), pickDeltas: Object.fromEntries(left) };
+}
+
 /** Deltas for the sets whose pick in `after` differs from `before`. Never removes a pick. */
 export function changedPickDeltas(before: Record<string, Priority>, after: Record<string, Priority>): PickDeltas {
   return Object.fromEntries(Object.entries(after).filter(([setId, priority]) => before[setId] !== priority));

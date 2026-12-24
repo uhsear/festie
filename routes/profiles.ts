@@ -46,6 +46,10 @@ function splitDeltas(
   };
 }
 
+// `crew:<setId>` keys are dropped: the notes table takes only real set ids, so they could never be stored.
+const withoutCrewNotes = (notes: Record<string, any>) =>
+  Object.fromEntries(Object.entries(notes).filter(([key]) => !key.startsWith('crew:')));
+
 export default function createProfilesRoutes(deps: RouteDeps) {
   const {
     express, log,
@@ -190,11 +194,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
 
       let noteDeltas;
       if (req.validatedBody?.noteDeltas !== undefined) {
-        // `crew:<setId>` keys are dropped: the notes table takes only real set ids, so they could never be stored.
-        const setNotes = Object.fromEntries(
-          Object.entries(req.validatedBody.noteDeltas).filter(([key]) => !key.startsWith('crew:')),
-        );
-        const split = splitDeltas(setNotes, '', normalizeNotePayload);
+        const split = splitDeltas(withoutCrewNotes(req.validatedBody.noteDeltas), '', normalizeNotePayload);
         if (split.error) return sendError(res, 400, split.error, ErrorCodes.INVALID_INPUT);
         noteDeltas = split.value;
       }
@@ -208,7 +208,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
 
       let nextNotes;
       if (req.validatedBody?.notes !== undefined) {
-        const normalized = normalizeNotePayload(req.validatedBody.notes);
+        const normalized = normalizeNotePayload(withoutCrewNotes(req.validatedBody.notes));
         if (normalized.error) return sendError(res, 400, normalized.error, ErrorCodes.INVALID_INPUT);
         nextNotes = normalized.value;
         // Validate notes size limits
@@ -261,21 +261,28 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         return sendError(res, 400, 'Pick references an unknown set', ErrorCodes.INVALID_INPUT);
       }
       // Removals skip this check: clearing a pick for a set that left the lineup is a harmless no-op.
-      if (pickDeltas && Object.keys(pickDeltas.set).some((setId) => !validSetIds.has(setId))) {
-        return sendError(res, 400, 'Pick references an unknown set', ErrorCodes.INVALID_INPUT);
+      const unknownSetIds = Object.keys(pickDeltas?.set ?? {}).filter((setId) => !validSetIds.has(setId));
+      if (unknownSetIds.length > 0) {
+        // The client resends the other picks without these ids.
+        return sendError(res, 400, 'Pick references an unknown set', ErrorCodes.INVALID_INPUT, { unknownSetIds });
       }
-      if (nextNotes !== undefined && Object.keys(nextNotes).some((key) => !validSetIds.has(key.startsWith('crew:') ? key.slice(5) : key))) {
-        return sendError(res, 400, 'Note references an unknown set', ErrorCodes.INVALID_INPUT);
+      const onlyKnownSets = (map: Record<string, any>) =>
+        Object.fromEntries(Object.entries(map).filter(([setId]) => validSetIds.has(setId)));
+      // A whole map from an offline device can still hold a note for a removed set. Drop it, or the live notes are lost too.
+      if (nextNotes !== undefined) {
+        const knownNotes = onlyKnownSets(nextNotes);
+        if (Object.keys(nextNotes).length > 0 && Object.keys(knownNotes).length === 0) {
+          return sendError(res, 400, 'Note references an unknown set', ErrorCodes.INVALID_INPUT);
+        }
+        nextNotes = knownNotes;
       }
       // Like picks: a removal passes, and the 400 puts a replayed note in the client's failed list with its text.
       if (noteDeltas && Object.keys(noteDeltas.set).some((setId) => !validSetIds.has(setId))) {
         return sendError(res, 400, 'Note references an unknown set', ErrorCodes.INVALID_INPUT);
       }
       // Drop reminders for sets removed from the lineup; rejecting would make every later save fail.
-      const knownReminders = (map: Record<string, any>) =>
-        Object.fromEntries(Object.entries(map).filter(([setId]) => validSetIds.has(setId)));
-      if (nextReminders !== undefined) nextReminders = knownReminders(nextReminders);
-      if (reminderDeltas) reminderDeltas.set = knownReminders(reminderDeltas.set);
+      if (nextReminders !== undefined) nextReminders = onlyKnownSets(nextReminders);
+      if (reminderDeltas) reminderDeltas.set = onlyKnownSets(reminderDeltas.set);
 
       // Interest marks are deltas. Ids outside the festival's lineup are dropped, like reminders: a lineup
       // entry that was removed must not break every later save.

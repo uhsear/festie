@@ -87,7 +87,7 @@ describe('pick delta helpers', () => {
   });
 });
 
-const reply = (status: number, error?: { code: string; message: string }) =>
+const reply = (status: number, error?: { code: string; message: string; unknownSetIds?: string[] }) =>
   ({
     ok: status >= 200 && status < 300,
     status,
@@ -445,6 +445,54 @@ describe('pick delta writes through api and the offline queue', () => {
 
     expect(queued()).toHaveLength(2);
     expect(useUIStore.getState().failedSync).toEqual([]);
+  });
+
+  describe('a pick write that names a set the organizer removed', () => {
+    const refused = (...unknownSetIds: string[]) =>
+      reply(400, { code: 'INVALID_INPUT', message: 'Pick references an unknown set', unknownSetIds });
+
+    it('resends the other sets under a fresh Idempotency-Key', async () => {
+      fetchSpy.mockResolvedValueOnce(refused('s1'));
+
+      await api.put('/profiles/p1', pickDeltaBody({ s1: 'must', s2: 'maybe', s3: null }), {
+        clientId: 'bulk-p1-1',
+        headers: { 'Idempotency-Key': 'k1' },
+      });
+
+      expect(sent()).toEqual([
+        { url: expect.stringContaining('/profiles/p1'), body: { pickDeltas: { s1: 'must', s2: 'maybe', s3: null } }, key: 'k1' },
+        { url: expect.stringContaining('/profiles/p1'), body: { pickDeltas: { s2: 'maybe', s3: null } }, key: 'k1:known' },
+      ]);
+    });
+
+    it('saves the other sets of a replayed offline write', async () => {
+      useUIStore.setState({ offlineMode: true });
+      await api.put('/profiles/p1', pickDeltaBody({ s1: 'must', s2: 'maybe' }), { clientId: 'bulk-p1-1' });
+      useUIStore.setState({ offlineMode: false });
+      fetchSpy.mockResolvedValueOnce(refused('s1'));
+
+      await drainQueue();
+
+      expect(sent().map((s) => s.body)).toEqual([{ pickDeltas: { s1: 'must', s2: 'maybe' } }, { pickDeltas: { s2: 'maybe' } }]);
+      expect(queued()).toEqual([]);
+      expect(useUIStore.getState().failedSync).toEqual([]);
+    });
+
+    it.each([
+      ['every set is gone', () => refused('s1', 's2')],
+      ['the refusal names none of its sets', () => refused('s9')],
+      ['the server does not name the sets', () => reply(400, { code: 'INVALID_INPUT', message: 'Pick references an unknown set' })],
+    ])('shows the refusal after one send when %s', async (_name, answer) => {
+      fetchSpy.mockResolvedValue(answer());
+      await expect(api.put('/profiles/p1', pickDeltaBody({ s1: 'must', s2: 'maybe' }))).rejects.toMatchObject({ status: 400 });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('resends once: a second refusal reaches the caller', async () => {
+      fetchSpy.mockResolvedValueOnce(refused('s1')).mockResolvedValue(refused('s2'));
+      await expect(api.put('/profiles/p1', pickDeltaBody({ s1: 'must', s2: 'maybe', s3: 'must' }))).rejects.toMatchObject({ status: 400 });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('old server without pick deltas', () => {
