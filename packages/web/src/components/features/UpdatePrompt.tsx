@@ -20,10 +20,13 @@ export default function UpdatePrompt() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
 
-    const hadController = !!navigator.serviceWorker.controller;
+    let hadController = !!navigator.serviceWorker.controller;
 
     const handleControllerChange = () => {
-      if (!hadController) return;
+      if (!hadController) {
+        hadController = true;
+        return;
+      }
       updateReadyRef.current = true;
       setUpdateReady(true);
     };

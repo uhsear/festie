@@ -61,6 +61,31 @@ describe('mobile Grid screen', () => {
       src.match(/scroll\.setBodyY\((\w+)\);[^}]*?bodyScrollRef\.current\?\.scrollTo\(\{ (?:y: )?\1, animated: false \}\)/g),
     ).toHaveLength(3);
   });
+  it('hides the columns, not the scroller that hears the touch, until the first jump to NOW', () => {
+    const tags = src.match(/<Animated\.ScrollView\s[\s\S]*?\n {8,10}>\n/g)!;
+    expect(tags).toHaveLength(2);
+    const [body, cols] = tags;
+    expect(body).toContain('onTouchStart={onBodyTouch}');
+    // iOS gives no touch to a view with opacity 0, so only the scroller inside it fades.
+    expect(body).toContain('style={styles.body}');
+    expect(body).not.toContain('bodyOpacity');
+    expect(cols).toContain('style={{ opacity: bodyOpacity }}');
+    expect(src).toContain('style={[styles.gutterStrip, { width: gutterW, opacity: bodyOpacity }]}');
+  });
+  it('shows the columns after the jump, a touch or the time limit, and never jumps after a touch', () => {
+    expect(src).toContain("useFirstShow(bodyHidden, useCallback(() => setReveal('late'), [setReveal]))");
+    const touch = src.slice(src.indexOf('const onBodyTouch ='), src.indexOf('// A new day starts uncentred'));
+    expect(touch).toMatch(/if \(!bodyHidden\) return;\s*didAutoScroll\.current = true;\s*setReveal\('touched'\);/);
+    expect(src).toContain('if (didAutoScroll.current || nowPx == null || bodyH === 0) return;');
+    expect(src).toMatch(/scrollTo\(\{ y: target, animated: false \}\);[^;]*requestAnimationFrame\(\(\) => setReveal\('placed'\)\);/);
+  });
+  it('offers "Jump to now" only while the NOW line is off the screen, on every vertical scroll', () => {
+    expect(src).toContain('setNowInView(nowLineInView(nowPx, scroll.getBodyY(), bodyH))');
+    expect(src).toContain('scroll.watchBodyY(check)');
+    expect(src).toMatch(/bodyY = next;\s*heard\(\);/);
+    expect(src).toMatch(/bodyY = e\.nativeEvent\.contentOffset\.y;\s*heard\(\);/);
+    expect(src).toContain('<NowButtonFade shown={!nowInView}>');
+  });
   it('memoises the stage columns, so a swipe mounts one column and does not redraw the rest', () => {
     expect(src).toContain('const GridColumn = memo(function GridColumn(');
     expect(src).toContain('stageSets: setsByStage.get(st.id) ?? NO_SETS,');

@@ -327,6 +327,32 @@ describe('a session that ended without a sign-out', () => {
     expect(put.mock.calls.map((c: unknown[]) => c[0])).toContain('/x');
   });
 
+  const saved = { status: 'ready' as const, syncedAt: 1 };
+  const unsaved = { status: 'idle' as const, syncedAt: null };
+  const downloaded = () =>
+    useOfflineReadinessStore.setState({ byFestival: { f1: { schedule: saved, picks: saved, crew: saved, weather: saved, art: saved } } });
+  const readiness = () => useOfflineReadinessStore.getState().getReadiness('f1');
+
+  it('does not show another account the crew plan as saved', async () => {
+    downloaded();
+    await expireSession();
+    useAuthStore.getState().setUser(account('b'));
+    expect(readiness()).toMatchObject({ crew: unsaved, schedule: saved, art: saved });
+  });
+
+  it('keeps the crew plan saved for the same user', async () => {
+    downloaded();
+    await expireSession();
+    useAuthStore.getState().setUser(account('a'));
+    expect(readiness()).toMatchObject({ crew: saved, schedule: saved, art: saved });
+  });
+
+  it('forgets the saved picks and crew plan when the user changes with no sign-out in between', () => {
+    downloaded();
+    useAuthStore.getState().setUser(account('b'));
+    expect(readiness()).toEqual({ schedule: saved, picks: unsaved, crew: unsaved, weather: saved, art: saved });
+  });
+
   it('leaves a guest who never had an account alone', () => {
     useAuthStore.setState({ user: null, ownerId: null });
     useAuthStore.getState().setUser(account('b'));

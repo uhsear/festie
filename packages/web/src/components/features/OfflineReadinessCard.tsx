@@ -160,7 +160,18 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
     document.head.appendChild(style);
   }, []);
 
-  if (summary.hidden) return null;
+  const deleteMapButton = hasMap && mapReady && (
+    <button
+      type="button"
+      onClick={() => void removeMap()}
+      className="mt-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua rounded"
+    >
+      Delete downloaded map
+    </button>
+  );
+
+  // A finished festival offers no download, but a saved map must stay removable.
+  if (summary.hidden) return deleteMapButton ? <div className={className}>{deleteMapButton}</div> : null;
 
   const handleDownload = () => void download();
   const mapMb = mapBytes != null ? ` The map is ${OFFLINE_MAP_COPY.sizeMb(mapBytes)} MB.` : '';
@@ -249,15 +260,7 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
               />
             ))}
           </ul>
-          {hasMap && mapReady && (
-            <button
-              type="button"
-              onClick={() => void removeMap()}
-              className="mt-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua rounded"
-            >
-              Delete downloaded map
-            </button>
-          )}
+          {deleteMapButton}
         </div>
       )}
     </section>
