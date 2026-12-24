@@ -20,8 +20,10 @@ set -euo pipefail
 #      timestamps only, no PII).
 #   4. Prunes the repo by scripts/lib/backup-retention.cjs: every dump from the
 #      last 48 h, the newest per day for 30 days, the newest per ISO week for
-#      12 weeks. The rest is published as ONE commit without a parent, so the
-#      repo has no history: a pruned dump is gone, as the privacy policy promises.
+#      12 weeks. The rest is published as ONE commit without a parent, so no
+#      branch history leads to a pruned dump (the privacy policy promises that
+#      deleted data leaves the backups). GitHub removes the unreachable objects
+#      in its own clean-up.
 #   5. Takes the shared $BACKUP_DIR/.backup.lock (same as backup-pg.sh). Waits
 #      BACKUP_LOCK_WAIT seconds (default 120; 0 = do not wait), then exits 75.
 #
@@ -37,7 +39,7 @@ set -euo pipefail
 # is never logged or echoed.
 #
 # Deploy key:  $BACKUP_DEPLOY_KEY (default ~/.ssh/festie_backups_deploy; ed25519, no passphrase)
-# Local clone: $BACKUP_GIT_CLONE   (default ~/festie-backups-git; shallow)
+# Local clone: $BACKUP_GIT_CLONE   (default ~/festie-backups-git; deleted and cloned again by each run)
 # Repo:        $BACKUP_GIT_REPO    (required, set in ../.env or the environment)
 #
 # -----------------------------------------------------------------------------
@@ -170,27 +172,29 @@ fi
 ENC_NAME="$BASENAME"
 log "Selected newest dump: $BASENAME"
 
-# 2. Clone on first run (shallow), else refresh
-if [ ! -d "$CLONE_DIR/.git" ]; then
-  rm -rf "$CLONE_DIR"
-  if git clone --depth 1 "$REPO_SSH" "$CLONE_DIR" >>"$LOG_FILE" 2>&1; then
-    log "Cloned $REPO_SSH (shallow)."
-  else
-    # Empty repo: clone fails; init instead
-    log "Clone failed (likely empty repo) -- initializing fresh."
-    mkdir -p "$CLONE_DIR"
-    git -C "$CLONE_DIR" init -q
-    git -C "$CLONE_DIR" remote add origin "$REPO_SSH"
-    git -C "$CLONE_DIR" checkout -q -b main 2>/dev/null || true
+# 2. A fresh clone each run. The pushed tree replaces the remote's, so it must start from
+# exactly what the remote holds: any doubt about that ends the run before a push.
+if ! REMOTE_MAIN="$(git ls-remote "$REPO_SSH" refs/heads/main 2>>"$LOG_FILE")"; then
+  log "ERROR: cannot read $REPO_SSH -- check deploy key / network."
+  exit 1
+fi
+rm -rf "$CLONE_DIR"
+BASE=""
+if [ -n "$REMOTE_MAIN" ]; then
+  if ! git clone -q --depth 1 --branch main "$REPO_SSH" "$CLONE_DIR" >>"$LOG_FILE" 2>&1; then
+    log "ERROR: git clone failed -- nothing pushed."
+    exit 1
   fi
+  BASE="$(git -C "$CLONE_DIR" rev-parse HEAD)"
+else
+  log "The backups repo has no main branch yet -- starting it."
+  git init -q -b main "$CLONE_DIR"
+  git -C "$CLONE_DIR" remote add origin "$REPO_SSH"
 fi
 
 cd "$CLONE_DIR"
 git config user.email "backup-bot@festie.us"
 git config user.name "festie-backup-bot"
-git fetch --depth 1 origin >>"$LOG_FILE" 2>&1 || true
-git checkout -q main 2>/dev/null || git checkout -q -b main
-git reset -q --hard origin/main 2>/dev/null || true
 
 mkdir -p "$DUMPS_SUBDIR"
 
@@ -239,15 +243,8 @@ if ! git diff --cached --quiet || ! git diff --quiet; then
   TREE="$(git write-tree)"
   COMMIT="$(git commit-tree "$TREE" -m "backup: $BASENAME ($(date '+%Y-%m-%d %H:%M:%S'))")"
   [ -n "$COMMIT" ] || { log "ERROR: git commit-tree returned no commit -- nothing pushed."; exit 1; }
-  # Replace only the commit this run started from. A repo with no known main gets a plain
-  # push, which git refuses when main exists after all.
-  LEASE=()
-  if BASE="$(git rev-parse -q --verify refs/remotes/origin/main)"; then LEASE=("--force-with-lease=main:$BASE"); fi
-  if git push -q "${LEASE[@]}" origin "$COMMIT:refs/heads/main" >>"$LOG_FILE" 2>&1; then
-    git reset -q --hard "$COMMIT"
-    # The local clone must not keep the pruned dumps either.
-    { git reflog expire --expire=now --all && git gc -q --prune=now; } >>"$LOG_FILE" 2>&1 \
-      || log "WARNING: old dumps were not cleaned from $CLONE_DIR."
+  # The lease lets the push replace only the commit this run cloned; an empty BASE means that main must not exist.
+  if git push -q "--force-with-lease=main:$BASE" origin "$COMMIT:refs/heads/main" >>"$LOG_FILE" 2>&1; then
     log "Pushed to $REPO_SSH (main). Repo now holds $(ls -1 "$DUMPS_SUBDIR"/*.gpg 2>/dev/null | wc -l) dumps."
   else
     log "ERROR: git push failed -- check deploy key / network."
