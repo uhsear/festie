@@ -25,7 +25,8 @@ gradient, transform or CSS variable. Masters have a transparent ground.
 | `display-name.svg`, `display-name-daylight.svg` | The large name. The flag stands taller and flies over the E. The viewBox is 532.7 × 195.5. |
 | `clear-space.svg`, `clear-space.png` | Diagram of the clear-space rule. |
 
-The source of the geometry is `packages/shared/src/brand/festieMark.ts`. Change that file, then run
+The source of the geometry is `packages/shared/src/brand/festieMark.ts`, with the large name in
+`festieDisplayName.ts` beside it. Change those files, then run
 `npm run build:brand`. The command writes every master, app icon, favicon and the email header from the
 shared paths and the tokens. Then run `npm run build:static-pages`. `festieMark.test.ts` fails when a
 master and the shared file drift.

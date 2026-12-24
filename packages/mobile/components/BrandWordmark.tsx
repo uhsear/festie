@@ -1,7 +1,7 @@
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { AUTH_COPY } from '@festie/shared/constants';
-import { festieNameArt } from '@festie/shared/brand';
+import { FESTIE_DISPLAY_NAME, festieNameArt } from '@festie/shared/brand';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles, useLargeText, useTokens } from '../hooks/useTokens';
@@ -22,7 +22,7 @@ export default function BrandWordmark({ reveal }: { reveal?: boolean }) {
   const reduceMotion = useReduceMotion();
   const largeText = useLargeText();
   const { colors } = useTokens();
-  const art = festieNameArt(colors, !largeText);
+  const art = festieNameArt(colors, largeText ? undefined : FESTIE_DISPLAY_NAME);
   const height = largeText ? ONE_LINE_HEIGHT : DISPLAY_HEIGHT;
   return (
     <Animated.View

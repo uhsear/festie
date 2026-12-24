@@ -17,7 +17,7 @@ describe('T10 large text: intro and auth (source-level guards)', () => {
 
   it('BrandWordmark still shows at large text, as the smaller one-line name', () => {
     const src = read('components/BrandWordmark.tsx');
-    expect(src).toContain('festieNameArt(colors, !largeText)');
+    expect(src).toContain('festieNameArt(colors, largeText ? undefined : FESTIE_DISPLAY_NAME)');
     expect(src).toContain('largeText ? ONE_LINE_HEIGHT : DISPLAY_HEIGHT');
     expect(src).not.toContain('return null');
   });

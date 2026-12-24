@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { FESTIE_MARK_PATH, FESTIE_MARK_SMALL_PATH, festieNameArt } from '@festie/shared/brand';
+import { FESTIE_DISPLAY_NAME, FESTIE_MARK_PATH, FESTIE_MARK_SMALL_PATH, festieNameArt } from '@festie/shared/brand';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
 import BrandWordmark from './BrandWordmark';
 import BrandMark from './BrandMark';
@@ -30,16 +30,16 @@ describe('BrandWordmark', () => {
   afterEach(() => useUIStore.setState({ theme: 'stage' }));
 
   it.each([
-    ['stage', colors, false],
-    ['daylight', colorsDaylight, false],
-    ['stage', colors, true],
-    ['daylight', colorsDaylight, true],
-  ] as const)('draws the name in %s fills and names it for screen readers', (theme, palette, display) => {
+    ['stage', colors, undefined],
+    ['daylight', colorsDaylight, undefined],
+    ['stage', colors, FESTIE_DISPLAY_NAME],
+    ['daylight', colorsDaylight, FESTIE_DISPLAY_NAME],
+  ] as const)('draws the name in %s fills and names it for screen readers', (theme, palette, drawing) => {
     useUIStore.setState({ theme });
-    const { getByTestId } = render(<BrandWordmark display={display} />);
+    const { getByTestId } = render(<BrandWordmark drawing={drawing} />);
     const el = getByTestId('brand-wordmark');
     expect(el.textContent).toBe('FESTIE');
-    const art = festieNameArt(palette, display);
+    const art = festieNameArt(palette, drawing);
     expect(partsOf(el)).toEqual(art.parts);
     expect(el.querySelector('svg')?.getAttribute('viewBox')).toBe(art.viewBox);
   });
