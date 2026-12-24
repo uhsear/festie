@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 import { useFestivalStore } from '../stores/festivalStore';
+import { isFestivalArchived } from '../utils/festivalArchive';
 
 type NotificationTopic = 'crew' | 'schedule';
 type TopicSubscriptions = { crew: boolean; schedule: boolean };
@@ -9,7 +10,8 @@ type TopicSubscriptions = { crew: boolean; schedule: boolean };
 /**
  * Per-festival topic mutes for the current festival, via GET/PUT /notifications/topics/:festivalId.
  * The endpoint is member-scoped, so `festival` is null (and no request is made) unless the user
- * is signed in and joined the current festival.
+ * is signed in and joined the current festival. It is also null for an archived festival, which sends
+ * no more crew or schedule alerts; saved mutes stay on the server.
  */
 export function useNotificationTopics(): {
   festival: { id: string; name: string } | null;
@@ -21,7 +23,9 @@ export function useNotificationTopics(): {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const currentProfile = useFestivalStore((s) => s.currentProfile);
   const festivalId =
-    user && currentFestival && currentProfile?.festivalId === currentFestival.id ? currentFestival.id : null;
+    user && currentFestival && !isFestivalArchived(currentFestival) && currentProfile?.festivalId === currentFestival.id
+      ? currentFestival.id
+      : null;
   const festivalName = currentFestival?.name ?? '';
 
   const [subs, setSubs] = useState<TopicSubscriptions | null>(null);

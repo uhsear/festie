@@ -97,10 +97,10 @@ describe('design sweep r6: inbox and notification settings (mobile)', () => {
   });
 
   it('status card row is a ToggleRow shared with the prefs rows', () => {
-    const section = read('components/AccountNotificationsSection.tsx');
+    const section = read('components/AccountNotificationPrefsSection.tsx');
     expect(section).toContain('<ToggleRow');
-    expect(section).toContain('hint={statusCardHint}');
-    expect(read('components/AccountNotificationPrefsSection.tsx')).toContain("import ToggleRow from './ToggleRow'");
+    expect(section).toContain('hint={STATUS_CARD.hint}');
+    expect(section).toContain("import ToggleRow from './ToggleRow'");
   });
 
   it('prefs skeletons are labelled progress bars', () => {

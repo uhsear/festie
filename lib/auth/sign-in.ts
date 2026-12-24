@@ -162,7 +162,18 @@ export async function finishSignIn(
   }
   const reactivated = Boolean(user.deletedAt);
   if (reactivated) {
-    await stores.users.reactivate(user.id);
+    try {
+      await stores.users.reactivate(user.id);
+    } catch (error: any) {
+      // The email index covers live rows only, so a newer account may have taken the address.
+      if (error?.code !== '23505' || error.constraint !== 'idx_users_email') throw error;
+      return deps.sendError(
+        res,
+        409,
+        'The email address of this account now belongs to another account, so it cannot be restored here. Write to support@festie.us.',
+        deps.ErrorCodes.CONFLICT,
+      );
+    }
     const restoredProfiles = await stores.profiles.restoreByUserId(user.id);
     invalidateUserCache();
     log.info('account:reactivated', { userId: user.id, username: user.username, restoredProfiles });

@@ -32,10 +32,12 @@ describe('ArchivedBanner collapse', () => {
     expect(src).toContain('padTop && { marginTop: -Math.min(insets.top, t.spacing[3]) }');
   });
 
-  it('hides on the More tab, its pages and the privacy policy, and while the festival picker is open, and says so to the chrome', () => {
-    expect(src).toContain("const onMore = path === '/account' || path === '/privacy' || path.startsWith('/settings/');");
+  it('stays on every tab, hides on the Wrap and while the festival picker is open, and says so to the chrome', () => {
+    // A bar that differs between tabs moves the page title on every switch.
+    for (const path of ['/account', '/settings', '/privacy']) expect(src).not.toContain(path);
+    expect(src).toContain("const onWrap = usePathname() === '/wrap';");
     expect(src).toContain('const pickerOpen = useFestivalPickerOpen();');
-    expect(src).toContain('const visible = readOnly && !onMore && !pickerOpen;');
+    expect(src).toContain('const visible = readOnly && !onWrap && !pickerOpen;');
     expect(src).toContain('onActiveChange?.(visible);');
     expect(src).toContain('if (!visible) return null;');
   });

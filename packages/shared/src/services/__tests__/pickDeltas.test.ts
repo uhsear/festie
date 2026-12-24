@@ -345,6 +345,98 @@ describe('pick delta writes through api and the offline queue', () => {
     });
   });
 
+  describe('note and reminder deltas', () => {
+    const BOOM = reply(500, { code: 'INTERNAL', message: 'boom' });
+    const REFUSED = reply(400, { code: 'INVALID_INPUT', message: 'no' });
+    const save = (field: string, set: string, value: unknown) =>
+      api.put('/profiles/p1', { [`${field}Deltas`]: { [set]: value } }, { clientId: `set-${field}-p1-${set}` });
+    const offline = async (write: () => Promise<unknown>) => {
+      useUIStore.setState({ offlineMode: true });
+      await write();
+      useUIStore.setState({ offlineMode: false });
+      await new Promise((r) => setTimeout(r, 5)); // entries are compared by age
+    };
+    /** What an older app version left in the queue: the whole map under a per-set id. */
+    const oldEntry = (field: string, map: object) => () =>
+      api.put('/profiles/p1', { [`${field}s`]: map }, { clientId: `${field}-p1-a` });
+
+    it.each([['note', 'x', 'y', 'z'], ['reminder', 5, 10, 15]] as const)('queues each %s by set, and only the newest value of one set', async (field, a, b, a2) => {
+      await offline(() => save(field, 'a', a));
+      await offline(() => save(field, 'b', b));
+      await offline(() => save(field, 'a', a2));
+      await drainQueue();
+      expect(sent().map((s) => s.body)).toEqual([{ [`${field}Deltas`]: { b } }, { [`${field}Deltas`]: { a: a2 } }]);
+    });
+
+    it.each([
+      ['note', { a: 'old', b: 'keep' }, 'new', { a: 'new', b: 'keep' }],
+      ['reminder', { a: 5, b: 10 }, null, { b: 10 }],
+    ] as const)('a held whole %s map takes a newer delta, sent directly or by a drain', async (field, map, value, left) => {
+      for (const direct of [true, false]) {
+        fetchSpy.mockClear();
+        await offline(oldEntry(field, map));
+        if (!direct) await offline(() => save(field, 'a', value));
+        fetchSpy.mockResolvedValueOnce(BOOM);
+        await drainQueue();
+        if (direct) await save(field, 'a', value);
+        await drainQueue();
+        expect(sent().slice(1).map((s) => s.body)).toEqual([{ [`${field}Deltas`]: { a: value } }, { [`${field}s`]: left }]);
+        expect(queued()).toEqual([]);
+      }
+    });
+
+    it.each(['sent', 'still queued'])('Try again on a failed whole map keeps a newer note that is %s', async (state) => {
+      await offline(oldEntry('note', { a: 'old', b: 'keep' }));
+      fetchSpy.mockResolvedValueOnce(REFUSED);
+      await drainQueue();
+      if (state === 'sent') await save('note', 'a', 'new');
+      else await offline(() => save('note', 'a', 'new'));
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+      expect(sent().slice(1).map((s) => s.body)).toEqual([{ noteDeltas: { a: 'new' } }, { notes: { a: 'new', b: 'keep' } }]);
+      expect(useUIStore.getState().failedSync).toEqual([]);
+    });
+
+    it.each([
+      ['note', 'held', { a: 'old', b: 'x' }, 'new', { a: 'new', b: 'x' }],
+      ['note', 'failed', { a: 'old', b: 'x' }, 'new', { a: 'new', b: 'x' }],
+      ['reminder', 'held', { a: 5, b: 10 }, null, { b: 10 }],
+      ['reminder', 'failed', { a: 5, b: 10 }, null, { b: 10 }],
+    ] as const)('never sends an old whole %s map that is %s once an old server took a newer one', async (field, state, map, value, local) => {
+      registerLocalPicks(() => local);
+      await offline(oldEntry(field, map));
+      fetchSpy.mockResolvedValueOnce(state === 'held' ? BOOM : REFUSED);
+      await drainQueue();
+      expect([queued().length, useUIStore.getState().failedSync.length]).toEqual(state === 'held' ? [1, 0] : [0, 1]);
+
+      fetchSpy.mockResolvedValueOnce(OLD_SERVER);
+      await save(field, 'a', value);
+      await drainQueue();
+
+      expect(sent().slice(1).map((s) => s.body)).toEqual([{ [`${field}Deltas`]: { a: value } }, { [`${field}s`]: local }]);
+      expect(queued()).toEqual([]);
+      expect(useUIStore.getState().failedSync).toEqual([]);
+    });
+
+    it('resends the whole map to an old server, and lists the write when no map is known', async () => {
+      const maps = { picks: { s1: 'must' }, notes: { a: 'x' }, reminders: { a: 5, b: 10 } };
+      registerLocalPicks((_id, field) => maps[field]);
+      fetchSpy.mockResolvedValueOnce(OLD_SERVER);
+      await save('note', 'b', 'y');
+      fetchSpy.mockResolvedValueOnce(OLD_SERVER);
+      await save('reminder', 'a', null);
+      expect(sent().map((s) => s.body)).toEqual([
+        { noteDeltas: { b: 'y' } }, { notes: { a: 'x', b: 'y' } },
+        { reminderDeltas: { a: null } }, { reminders: { b: 10 } },
+      ]);
+
+      registerLocalPicks(null);
+      await offline(() => save('note', 'b', 'y'));
+      fetchSpy.mockResolvedValueOnce(OLD_SERVER);
+      await drainQueue();
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['set-note-p1-b']);
+    });
+  });
+
   it('keeps a replay queued when the edge answers for a dead origin', async () => {
     await queueOffline();
     fetchSpy.mockResolvedValue(reply(530));

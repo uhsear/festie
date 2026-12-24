@@ -9,6 +9,7 @@ import { getOfflineQueue, type PendingEntry, type RewriteEntry } from './offline
 import { withoutNewerPicks } from './pickDeltas';
 import { keepQueuedNote } from './ratingQueueMerge';
 import { archivedFestivalId, buildArchivedSyncNotices, type ArchivedDrop } from '../utils/archivedSyncNotice';
+import { describeMutation } from '../utils/mutationLabel';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
 /**
@@ -461,7 +462,7 @@ export async function rewriteQueued(update: RewriteEntry): Promise<void> {
 
 /** Pick writes that each name other sets: a later one under the same clientId does not replace an earlier one. */
 const MERGED_PICKS = /^(?:bulk|guest-merge|interest-merge)-/;
-/** Note and reminder clientIds name one set, but every such write carries the profile's whole map. */
+/** An older app version queued these: each names one set but carries the profile's whole map. Delta writes use `set-note-` and `set-reminder-`. */
 const WHOLE_MAP = /^(?:note|reminder)-/;
 
 type WriteTarget = Pick<PendingEntry, 'clientId' | 'url' | 'method' | 'body'>;
@@ -480,11 +481,13 @@ function replacesQueued(write: WriteTarget, queued: WriteTarget): boolean {
   return map !== undefined && queued.url === write.url && queued.clientId.startsWith(map);
 }
 
-/** What is left of a rating that newer stars replace: its unsent note, with the new stars. Null when they carry a note or it has none. */
+/** What is left of a rating or a clear that newer stars replace: its unsent note ('' for a clear), with the new stars. Null when they carry a note or it has none. */
 function noteWithNewStars<T extends WriteTarget>(newer: WriteTarget, older: T): T | null {
   const merged = keepQueuedNote(newer, older);
+  if (merged === newer) return null;
+  const { method, url, body } = merged;
   // A fresh key, because the old one can replay the answer to the old stars.
-  return merged === newer ? null : { ...older, body: merged.body, idempotencyKey: freshIdempotencyKey(), maybeSent: false };
+  return { ...older, method, label: describeMutation(method, url, body), body, idempotencyKey: freshIdempotencyKey(), maybeSent: false };
 }
 
 /**
@@ -548,9 +551,8 @@ export async function forgetReplacedFailure(write: WriteTarget & { method: strin
       : replacesQueued(write, f) || replacesPatch(write, f),
   );
   for (const f of replaced) {
-    const merged = keepQueuedNote(write, f);
-    // maybeSent off: Try again needs a fresh key, because the old one can replay the answer to the old stars.
-    if (merged !== write) surfaceFailedSync({ ...f, body: merged.body, maybeSent: false });
+    const left = noteWithNewStars(write, f);
+    if (left) surfaceFailedSync(left);
     else await forgetFailed(f.clientId);
   }
 }

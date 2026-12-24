@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
-import { PASSWORD_RULES } from '@festie/shared/utils';
 import { validateNewPassword } from '@festie/shared/utils/authValidation';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { withReauth } from '@festie/shared/services/admin';
@@ -19,9 +18,9 @@ import { startDiscordLink } from '../../lib/discord';
 import ProviderButtons from '../auth/ProviderButtons';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
-import Input from '../ui/Input';
 import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
+import { NewPasswordFields } from './PasswordSection';
 import SectionTitle from './SectionTitle';
 
 // Local, not in DISCORD_COPY: the web festie-shared chunk has no byte budget left.
@@ -207,24 +206,11 @@ export default function SignInMethodsSection() {
 
       {showSetPassword && !hasPassword && (
         <form onSubmit={submitPassword} className="space-y-3">
-          <Input
-            label={ACCOUNT_COPY.newPasswordLabel}
-            type="password"
-            isPassword
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            autoComplete="new-password"
-            error={errors.password}
-          />
-          <p className="text-sm text-text-muted">{PASSWORD_RULES}</p>
-          <Input
-            label={ACCOUNT_COPY.confirmPasswordLabel}
-            type="password"
-            isPassword
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            autoComplete="new-password"
-            error={confirmPassword ? errors.confirmPassword : undefined}
+          <NewPasswordFields
+            newPassword={newPassword}
+            onNewPasswordChange={setNewPassword}
+            confirmPassword={confirmPassword}
+            onConfirmPasswordChange={setConfirmPassword}
           />
           <Button
             type="submit"
@@ -232,10 +218,12 @@ export default function SignInMethodsSection() {
             fullWidth
             isLoading={busy}
             disabled={offlineMode || !newPassword || !confirmPassword || Boolean(errors.password || errors.confirmPassword)}
+            aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
             className="min-h-[44px]"
           >
             {PROVIDER_COPY.setPassword}
           </Button>
+          {offlineMode && <p className="text-xs text-text-muted">{ACCOUNT_COPY.offlineHint}</p>}
         </form>
       )}
 

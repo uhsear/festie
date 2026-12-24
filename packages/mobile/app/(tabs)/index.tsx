@@ -950,7 +950,9 @@ export default function TimelineScreen() {
     <View style={styles.container} testID="schedule-screen">
       <ScreenHeader
         title={currentFestival.name}
-        titleLines={2}
+        // Two lines only where one would shrink the name too far: beside the Now pill, which is not drawn
+        // after the festival, or in large text.
+        titleLines={largeText || (headerActions && phase !== 'post') ? 2 : 1}
         right={headerActions}
         onTitlePress={() => setPickingFestival(true)}
         titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}

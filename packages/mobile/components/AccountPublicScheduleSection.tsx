@@ -214,7 +214,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[3],
     minHeight: 52,
   },
-  rowIcon: { width: 22, alignItems: 'center' },
+  rowIcon: { width: 24, alignItems: 'center' },
   // Level with the title, not centred on title plus hint.
   switchIcon: {
     width: 24,

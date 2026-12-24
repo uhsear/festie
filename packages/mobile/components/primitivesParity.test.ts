@@ -21,7 +21,9 @@ describe('mobile primitives parity with web (source guards)', () => {
   });
 
   it('notification prefs titles use SectionLabel', () => {
-    expect(read('AccountNotificationPrefsSection.tsx')).toContain('<SectionLabel>Notification types</SectionLabel>');
+    const prefs = read('AccountNotificationPrefsSection.tsx');
+    expect(prefs).toContain('<SectionLabel>Reminders</SectionLabel>');
+    expect(prefs).toContain('<SectionLabel>From your crew and Festie</SectionLabel>');
   });
 
   it('PressableScale reads the shared press scale and springs to it', () => {

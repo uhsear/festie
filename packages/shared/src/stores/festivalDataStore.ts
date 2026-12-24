@@ -539,7 +539,7 @@ function swapPickSync(
 /**
  * A dropped pick takes its reminder with it, so an unpicked set never fires a
  * reminder. A separate write (not one combined PUT) keeps each map on its own
- * offline clientId; a combined body could replay a stale reminders map.
+ * offline clientId, so a later edit of one replaces only that one in the queue.
  */
 async function clearReminderAfterPick(get: () => FestivalDataStore, festivalId: string, setId: string): Promise<void> {
   if (get().currentProfile?.reminders?.[setId] == null) return;
@@ -1062,8 +1062,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
 
   removePick: (festivalId: string, setId: string) => get().savePick({ festivalId, setId, priority: null }),
 
-  // FIX: PUT /profiles/:profileId with full notes map.
-  //      Was incorrectly hitting PUT /profiles/:festivalId/notes.
+  // PUT /profiles/:profileId with a note delta for this one set, so another device's notes stay.
   saveNote: async (request: SaveNoteRequest) => {
     refuseIfArchived(get);
     // Snapshot only this set's note, not the whole profile (see rollbackKeys).
@@ -1073,6 +1072,10 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const { currentProfile } = get();
       if (!currentProfile) {
         throw new Error('No active profile -- select a festival first');
+      }
+      // The server cannot store a crew note and drops its key from a delta, so sending it would report a save.
+      if (request.setId.startsWith('crew:')) {
+        throw new Error('Crew notes cannot be saved. Write it in your own note instead.');
       }
 
       const mergedNotes: Record<string, string> = {
@@ -1091,8 +1094,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         get,
         set,
         `/profiles/${currentProfile.id}`,
-        { notes: mergedNotes },
-        `note-${currentProfile.id}-${request.setId}`,
+        { noteDeltas: { [request.setId]: request.note } },
+        `set-note-${currentProfile.id}-${request.setId}`,
       );
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to save note');
@@ -1102,7 +1105,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     }
   },
 
-  // PUT /profiles/:profileId with the full reminders map (mirrors savePick).
+  // PUT /profiles/:profileId with a reminder delta for this one set (mirrors savePick).
   // The reminder backend (scheduler/FCM/DND) is live; this is the write path
   // no client previously exercised. minutes=null clears the set's reminder.
   saveReminder: async (request: SaveReminderRequest) => {
@@ -1137,8 +1140,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         get,
         set,
         `/profiles/${currentProfile.id}`,
-        { reminders: mergedReminders },
-        `reminder-${currentProfile.id}-${request.setId}`,
+        { reminderDeltas: { [request.setId]: request.minutes ?? null } },
+        `set-reminder-${currentProfile.id}-${request.setId}`,
       );
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to save reminder');
@@ -1495,10 +1498,10 @@ useUIStore.subscribe((state, prev) => {
   useFestivalDataStore.setState({ pickSync: next, lastSavedAt: Date.now() });
 });
 
-// The old-server fallback in api.ts uses these picks as its base when the queued body has no legacyPicks, then applies the write's own deltas.
-registerLocalPicks((profileId) => {
+// The old-server fallback in api.ts uses these maps as its base when the queued body has no legacyPicks, then applies the write's own deltas.
+registerLocalPicks((profileId, field) => {
   const profile = useFestivalDataStore.getState().currentProfile;
-  return profile?.id === profileId ? profile.picks : null;
+  return profile?.id === profileId ? (profile[field] ?? {}) : null;
 });
 
 // Swap the offline join's placeholder for the real profile when the queued POST /profiles replays.

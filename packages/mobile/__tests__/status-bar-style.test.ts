@@ -14,14 +14,18 @@ const ui = vi.hoisted(() => ({
 const run = vi.hoisted(() => ({ socketDown: false, syncingLong: false, cleanups: [] as (() => void)[] }));
 
 // The harness has no renderer, so the component is called once as a function and its effects run at once.
-vi.mock('react', () => ({
-  useEffect: (fn: () => void | (() => void)) => {
+vi.mock('react', () => {
+  const useEffect = (fn: () => void | (() => void)) => {
     const cleanup = fn();
     if (cleanup) run.cleanups.push(cleanup);
-  },
-  useRef: (current: unknown) => ({ current }),
-  useState: (v: unknown) => [v, () => {}],
-}));
+  };
+  return {
+    useEffect,
+    useLayoutEffect: useEffect,
+    useRef: (current: unknown) => ({ current }),
+    useState: (v: unknown) => [v, () => {}],
+  };
+});
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: () => {} },
   Alert: {},

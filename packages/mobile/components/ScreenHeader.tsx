@@ -66,6 +66,7 @@ export default function ScreenHeader({
   const t = useTokens();
   const styles = useStyles();
   const topInset = useHeaderTopInset();
+  const wraps = titleLines > 1;
   const titleText = (
     <Text
       style={styles.title}
@@ -79,6 +80,8 @@ export default function ScreenHeader({
       accessibilityRole={onTitlePress ? undefined : 'header'}
     >
       <DisplayWords text={title} fontSize={styles.title.fontSize} />
+      {/* A wrapped text box is as wide as the row, so a chevron beside it would float away from the words. */}
+      {onTitlePress && wraps ? <>{'\u00A0'}<TitleChevron /></> : null}
     </Text>
   );
   const subtitleText = subtitle ? (
@@ -116,17 +119,16 @@ export default function ScreenHeader({
             accessibilityRole="button"
             // A screen reader reads the label in place of the text inside, so the label carries the subtitle too.
             accessibilityLabel={[titleAccessibilityLabel ?? title, subtitle].filter(Boolean).join('. ')}
-            style={styles.titleButton}
           >
             <View style={styles.titleRow}>
               <View style={styles.titleButtonText}>{titleText}</View>
-              <Ionicons name="chevron-down" size={t.iconSize.action} color={t.colors.text.secondary} />
+              {wraps ? null : <TitleChevron />}
             </View>
             {subtitleText}
           </AppPressable>
         ) : (
           <>
-            {titleText}
+            <View style={styles.titleLine}>{titleText}</View>
             {subtitleText}
           </>
         )}
@@ -140,10 +142,17 @@ export default function ScreenHeader({
   );
 }
 
+function TitleChevron() {
+  const t = useTokens();
+  return <Ionicons name="chevron-down" size={t.iconSize.action} color={t.colors.text.secondary} />;
+}
+
 const useStyles = makeStyles((t) => ({
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    // The title line, the back chevron and the right slot are each 44pt tall, so from the top they share one
+    // line on every screen, whatever stands below the title.
+    alignItems: 'flex-start',
     gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
     // Top padding is supplied inline: `useHeaderTopInset() + spacing[2]`, so the header owns the top
@@ -170,13 +179,14 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     marginLeft: -t.spacing[2],
   },
-  titleButton: {
+  titleLine: {
     justifyContent: 'center',
     minHeight: 44,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 44,
     gap: t.spacing[1],
   },
   titleButtonText: {
@@ -185,6 +195,8 @@ const useStyles = makeStyles((t) => ({
   subtitle: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+    // The 44pt title line already leaves air under the words.
+    marginTop: -t.spacing[1],
   },
   right: {
     flexShrink: 0,

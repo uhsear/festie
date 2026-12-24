@@ -25,15 +25,34 @@ describe('banners push the navigator down', () => {
 
   it('wraps the Stack in a zero-top inset while a banner shows, so no header pads twice', () => {
     expect(layout).toContain('SafeAreaInsetsContext');
-    expect(layout).toContain('{ ...insets, top: 0 }');
-    expect(layout.indexOf('<SafeAreaInsetsContext.Provider')).toBeLessThan(layout.indexOf('<Stack\n'));
-    expect(layout.indexOf('</SafeAreaInsetsContext.Provider>')).toBeGreaterThan(layout.indexOf('</Stack>'));
+    // header-top-inset.test.ts checks what insetsUnderBars returns on each platform.
+    expect(layout).toContain('const navigatorInsets = useMemo(() => insetsUnderBars(insets, barShows), [insets, barShows]);');
+    for (const [open, close] of [
+      ['<SafeAreaInsetsContext.Provider value={navigatorInsets}>', '</SafeAreaInsetsContext.Provider>'],
+      ['<HeaderTopInsetProvider value={navigatorInsets.top}>', '</HeaderTopInsetProvider>'],
+    ]) {
+      expect(layout).toContain(open);
+      expect(layout.indexOf(open!)).toBeLessThan(layout.indexOf('<Stack\n'));
+      expect(layout.indexOf(close!)).toBeGreaterThan(layout.indexOf('</Stack>'));
+    }
   });
+
+  it('takes the inset from what the banners report, not from a height measured after they were drawn', () => {
+    expect(layout).toContain('const barShows = bannerActive || sosActive || announcementActive || verifyActive || archivedActive;');
+    expect(layout).toMatch(/<ArchivedBanner\s[^>]*onActiveChange=\{setArchivedActive\}/);
+    expect(layout).not.toMatch(/topBannerHeight/i);
+  });
+
+  it.each(['OfflineBanner', 'SosBanner', 'AnnouncementBanner', 'VerifyEmailBanner', 'ArchivedBanner'])(
+    '%s reports before the frame is drawn',
+    (banner) => {
+      expect(read(`components/${banner}.tsx`)).toMatch(/useLayoutEffect\(\(\) => \{\s*onActiveChange\?\.\(\w+\);\s*return \(\) => onActiveChange\?\.\(false\);/);
+    },
+  );
 
   it('on Android keeps the real inset and hides the header padding under the banner', () => {
     // Android native headers pad by the window inset, so a zero context inset leaves an empty strip.
-    expect(layout).toContain("!IS_ANDROID && topBannerHeight > 0 ? { ...insets, top: 0 } : insets");
-    expect(layout).toContain('IS_ANDROID && topBannerHeight > 0 && { marginTop: -insets.top }');
+    expect(layout).toContain('IS_ANDROID && barShows && { marginTop: -insets.top }');
     expect(layout).toMatch(/navigator: \{[^}]*zIndex: -1/);
   });
 });

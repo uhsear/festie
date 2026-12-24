@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
@@ -18,20 +18,21 @@ interface ArchivedBannerProps {
 
 /**
  * Shown while the festival on screen is archived: kept for good, read-only. The title alone shows; a tap opens the detail.
- * The More tab with its pages and the festival picker are not about that festival, so it hides there.
+ * It stays on every tab, More included, so the page titles do not move on a tab switch. It hides on the Wrap,
+ * which says by itself that the festival is over, and while the festival picker is open, which is not about that festival.
  */
 export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBannerProps) {
   const t = useTokens();
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const readOnly = useFestivalReadOnly();
-  const path = usePathname();
-  const onMore = path === '/account' || path === '/privacy' || path.startsWith('/settings/');
+  const onWrap = usePathname() === '/wrap';
   const pickerOpen = useFestivalPickerOpen();
-  const visible = readOnly && !onMore && !pickerOpen;
+  const visible = readOnly && !onWrap && !pickerOpen;
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
+  // A layout effect, so the header below takes or gives back the top inset in the same frame.
+  useLayoutEffect(() => {
     onActiveChange?.(visible);
     return () => onActiveChange?.(false);
   }, [visible, onActiveChange]);

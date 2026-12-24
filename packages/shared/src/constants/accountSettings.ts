@@ -168,6 +168,8 @@ export const NOTIFICATION_TOPIC_COPY = {
   updateFailed: "Couldn't update notification setting. Try again.",
   updateFailedOffline: "You're offline. Connect to change this.",
   topicLabels: { crew: 'Crew picks', schedule: 'Schedule changes' },
+  topicOffEverywhere: 'Off for every festival',
+  quietSameTime: "Start and end can't be the same.",
 } as const;
 
 export const AVATAR_COPY = {

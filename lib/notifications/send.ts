@@ -21,6 +21,7 @@ import { appOrigin } from './links.js';
 import { createLimiter } from '../concurrency.js';
 import { pathFestivalId } from '../../packages/shared/src/utils/pushTarget';
 import type { WebPushResult, WebPushSender } from './webpush.js';
+import { NOTIFICATION_TYPE_CHANNEL, NOTIFICATION_TYPE_PREF } from '../../packages/shared/src/constants/notificationRouting.js';
 
 const require = createRequire(import.meta.url);
 
@@ -193,29 +194,7 @@ function enforcePayloadSize(msg: { notification?: { body?: string } }, log: Log,
 }
 
 /** Map notification type -> user pref key */
-export const PREF_MAP: Record<string, string> = {
-  crew_update: 'crewUpdates',
-  schedule_change: 'scheduleChanges',
-  set_reminder: 'setReminders',
-  // M3 re-engagement triggers — each has its own per-type opt-out column.
-  lineup_drop: 'lineupDrops',
-  // "New lineups and set times" covers both announcements; no column of its own.
-  set_times_out: 'lineupDrops',
-  // Days announced by an admin before any set has a time: same switch, no column of its own.
-  days_out: 'lineupDrops',
-  crew_reformed: 'crewReformed',
-  wrap_ready: 'wrapReady',
-  // The Wrap toggle covers the morning rate prompt too (no own column).
-  rate_prompt: 'wrapReady',
-  crew_meeting_point: 'crewMeetingPoints',
-  crew_poll: 'crewPolls',
-  crew_money: 'crewMoney',
-  crew_ride: 'crewRides',
-  // T52 "Looking for you".
-  crew_nudge: 'crewNudges',
-  // Admin announcements share the "Schedule changes" switch: no own preference column.
-  festival_announcement: 'scheduleChanges',
-};
+export const PREF_MAP: Record<string, string> = NOTIFICATION_TYPE_PREF;
 
 /**
  * Safety-critical notification types. These BYPASS the DND window and have NO
@@ -255,33 +234,8 @@ const CRITICAL_CHANNEL: Record<string, { channelId: string; category: string }> 
   crew_sos: { channelId: 'sos', category: 'CREW_SOS' },
 };
 
-/**
- * DC7: type → Android channel mapping. Every type must name its channel.
- * crew_* types route to the 'crew' channel (DEFAULT importance) so users can
- * silence crew pings without losing their 'set-reminders' (HIGH) channel.
- * schedule_change gets its own HIGH 'schedule' channel; marketing-style nudges
- * (lineup, set times, wrap, rating) share the quieter 'news' channel so they
- * can be silenced without losing schedule changes.
- */
-const TYPE_CHANNEL_MAP: Record<NotificationType, string> = {
-  crew_sos: 'sos',
-  crew_update: 'crew',
-  crew_reformed: 'crew',
-  crew_meeting_point: 'crew',
-  crew_poll: 'crew',
-  crew_money: 'crew',
-  crew_ride: 'crew',
-  crew_nudge: 'crew',
-  // Exists on every build since DC7 (useMobilePush.ts); 'updates' was the legacy fallback.
-  set_reminder: 'set-reminders',
-  schedule_change: 'schedule',
-  festival_announcement: 'announcements',
-  lineup_drop: 'news',
-  days_out: 'news',
-  set_times_out: 'news',
-  wrap_ready: 'news',
-  rate_prompt: 'news',
-};
+/** Fails the type check when a notification type names no Android channel. */
+const TYPE_CHANNEL_MAP: Record<NotificationType, string> = NOTIFICATION_TYPE_CHANNEL;
 
 /** Time-sensitive types: a browser should show them soon or not at all. */
 const URGENT_WEB_TYPES = new Set(['set_reminder', 'crew_sos', 'crew_nudge']);

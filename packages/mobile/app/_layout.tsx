@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UIProvider } from '../contexts/UIContext';
-import { TopBannerProvider, useSetTopBannerHeight, useTopBannerHeight } from '../contexts/TopBannerContext';
+import { HeaderTopInsetProvider, TopBannerProvider, insetsUnderBars } from '../contexts/TopBannerContext';
 import OfflineBanner from '../components/OfflineBanner';
 import Toaster from '../components/Toaster';
 import SosBanner from '../components/SosBanner';
@@ -364,16 +364,11 @@ function AuthGate() {
   const [sosActive, setSosActive] = useState(false);
   const [announcementActive, setAnnouncementActive] = useState(false);
   const [verifyActive, setVerifyActive] = useState(false);
-  const setTopBannerHeight = useSetTopBannerHeight();
-  const topBannerHeight = useTopBannerHeight();
+  const [archivedActive, setArchivedActive] = useState(false);
+  // From what the banners report before paint. A measured height arrives after the frame was drawn.
+  const barShows = bannerActive || sosActive || announcementActive || verifyActive || archivedActive;
   const insets = useSafeAreaInsets();
-  // While a banner shows, it already holds the status-bar inset, so the navigator below it sees
-  // a zero top inset. Android native headers ignore this context and pad by the window inset, so there
-  // the inset stays and the navigator moves up by it: every header's top padding sits behind the banner.
-  const navigatorInsets = useMemo(
-    () => (!IS_ANDROID && topBannerHeight > 0 ? { ...insets, top: 0 } : insets),
-    [insets, topBannerHeight],
-  );
+  const navigatorInsets = useMemo(() => insetsUnderBars(insets, barShows), [insets, barShows]);
 
   // Ensure Android notification channels exist BEFORE any notification is
   // scheduled. useLocalReminders targets channelId 'updates' which must exist
@@ -597,7 +592,6 @@ function AuthGate() {
           bounces={false}
           nestedScrollEnabled
           keyboardShouldPersistTaps="handled"
-          onLayout={(e) => setTopBannerHeight(Math.ceil(e.nativeEvent.layout.height))}
         >
           <OfflineBanner onActiveChange={setBannerActive} onFilledChange={setBarFilled} />
           <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />
@@ -606,12 +600,16 @@ function AuthGate() {
           {!announcementActive && !sosActive && (
             <VerifyEmailBanner padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
           )}
-          <ArchivedBanner padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive} />
+          <ArchivedBanner
+            padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive}
+            onActiveChange={setArchivedActive}
+          />
         </ScrollView>
       )}
       <SafeAreaInsetsContext.Provider value={navigatorInsets}>
+      <HeaderTopInsetProvider value={navigatorInsets.top}>
         <View
-          style={[styles.navigator, IS_ANDROID && topBannerHeight > 0 && { marginTop: -insets.top }]}
+          style={[styles.navigator, IS_ANDROID && barShows && { marginTop: -insets.top }]}
           // Keep TalkBack inside the overlay (splash or intro) that visually covers the app.
           importantForAccessibility={loading || introShowing ? 'no-hide-descendants' : 'auto'}
           accessibilityElementsHidden={loading || introShowing}
@@ -715,6 +713,7 @@ function AuthGate() {
           </Stack>
           </ErrorBoundary>
         </View>
+      </HeaderTopInsetProvider>
       </SafeAreaInsetsContext.Provider>
       {!loading && <Toaster />}
       <ArtistSheetHost />

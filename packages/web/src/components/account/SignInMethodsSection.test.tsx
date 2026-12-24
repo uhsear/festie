@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { renderWithQueryClient } from '../../test-utils';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 
@@ -142,5 +143,48 @@ describe('SignInMethodsSection', () => {
     await waitFor(() =>
       expect(mockSetPassword).toHaveBeenCalledWith({ newPassword: 'Tr0ub4dor&3xyz', confirmPassword: 'Tr0ub4dor&3xyz' }),
     );
+  });
+
+  it('shows set-password errors when a field is left, not from the first character', async () => {
+    const user = userEvent.setup();
+    mockList.mockResolvedValue({ hasPassword: false, identities: [google] });
+    renderSection();
+    await user.click(await screen.findByRole('button', { name: 'Set a password' }));
+    const submit = screen.getAllByRole('button', { name: 'Set a password' }).at(-1)!;
+
+    await user.type(screen.getByLabelText('New password'), 'T');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('7 more characters needed')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Too short');
+    await user.tab();
+    expect(screen.getByRole('alert')).toHaveTextContent('7 more characters needed');
+    expect(submit).toBeDisabled();
+
+    await user.type(screen.getByLabelText('New password'), 'r0ub4dor&3xyz');
+    await user.type(screen.getByLabelText('Confirm new password'), 'T');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole('alert')).toHaveTextContent('Passwords do not match');
+    expect(submit).toBeDisabled();
+  });
+
+  it('keeps submit disabled and says why for a password the policy rejects', async () => {
+    const user = userEvent.setup();
+    mockList.mockResolvedValue({ hasPassword: false, identities: [google] });
+    renderSection();
+    await user.click(await screen.findByRole('button', { name: 'Set a password' }));
+    await user.type(screen.getByLabelText('New password'), 'alice-rocks-99');
+    await user.type(screen.getByLabelText('Confirm new password'), 'alice-rocks-99');
+    expect(screen.getByRole('alert')).toHaveTextContent('Password must not contain your username');
+    expect(screen.getAllByRole('button', { name: 'Set a password' }).at(-1)!).toBeDisabled();
+  });
+
+  it('says why the set-password button is disabled when the connection drops', async () => {
+    const user = userEvent.setup();
+    mockList.mockResolvedValue({ hasPassword: false, identities: [google] });
+    renderSection();
+    await user.click(await screen.findByRole('button', { name: 'Set a password' }));
+    act(() => useUIStore.setState({ offlineMode: true }));
+    expect(screen.getByText(ACCOUNT_COPY.offlineHint)).toBeInTheDocument();
   });
 });

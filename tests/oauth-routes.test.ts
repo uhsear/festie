@@ -429,6 +429,40 @@ describe('provider sign-in routes (database)', { skip, concurrency: 1 }, () => {
     assert.equal(res.body.data.reactivated, true);
   });
 
+  test('a provider sign-in to a deleted account whose email was taken answers 409', async () => {
+    const s = await server();
+    const email = uniqueEmail('taken');
+    const register = (username: string) =>
+      s.api
+        .post('/api/v1/auth/register')
+        .set(TRUSTED_MUTATION_HEADER, '1')
+        .send({ username, password: PASSWORD, confirmPassword: PASSWORD, dateOfBirth: '1995-01-01', tosAccepted: true, email })
+        .expect(201);
+    const first = (await register(uniqueName('t'))).body.data;
+    const subject = uniqueSubject();
+    await withPool((pool) =>
+      pool.query("INSERT INTO user_identities (user_id, provider, subject) VALUES ($1, 'google', $2)", [first.user.id, subject]),
+    );
+    await s.api
+      .delete('/api/v1/account/')
+      .set('x-user-token', first.token)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ password: PASSWORD })
+      .expect(200);
+    await register(uniqueName('n'));
+
+    const res = await signIn(s, 'google', { idToken: await googleToken({ sub: subject }) });
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal(res.body.error.code, 'CONFLICT');
+    assert.match(res.body.error.message, /belongs to another account.*support@festie\.us/);
+    assert.equal(res.body.data, null, 'no token in the body');
+    assert.equal(res.headers['set-cookie'], undefined);
+    const { rows } = await withPool((pool) =>
+      pool.query('SELECT COUNT(*)::int AS sessions FROM user_sessions WHERE user_id = $1', [first.user.id]),
+    );
+    assert.equal(rows[0].sessions, 0);
+  });
+
   test('an identity linked to the deleted-user placeholder never signs in', async () => {
     const s = await server();
     const subject = uniqueSubject();

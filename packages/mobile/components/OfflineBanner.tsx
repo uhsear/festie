@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, Alert, AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -156,9 +156,9 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
 
   // Report the bar's live presence to the chrome so the stack below it knows whether a bar
   // already paints behind the status bar. The bars sit in flow above the navigator; the root
-  // measures the stack (TopBannerContext) and zeroes the navigator's top inset while it shows.
+  // zeroes the navigator's top inset while one shows. A layout effect, so both change in the same frame.
   // Reset to false on unmount so a stale "active" can't strand the inset.
-  useEffect(() => {
+  useLayoutEffect(() => {
     onActiveChange?.(active);
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);

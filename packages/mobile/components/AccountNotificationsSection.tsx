@@ -1,30 +1,58 @@
-import { View, Text, Linking, Platform } from 'react-native';
+import { View, Text, Linking, useWindowDimensions } from 'react-native';
 import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useUIStore } from '@festie/shared/stores';
 import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useMobilePush } from '../hooks/useMobilePush';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
-import { useStatusCardPref, setStatusCardEnabled } from '../hooks/useStatusCardPref';
 import AppPressable from './AppPressable';
 import Button from './Button';
-import ToggleRow from './ToggleRow';
 
 /**
- * Push-notification toggle for the Account screen. Flips FCM registration on/off
+ * The icon of a settings row, hidden from screen readers. It sits level with the title line at any text size.
+ * A row with no hint passes `centred`, because its title is centred against the switch.
+ * Large text drops it, so the words get the full width.
+ */
+export function RowIcon({
+  name,
+  color,
+  centred,
+}: {
+  name: keyof typeof Ionicons.glyphMap;
+  color: string;
+  centred?: boolean;
+}) {
+  const t = useTokens();
+  const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
+  const large = useLargeText();
+  if (large) return null;
+  return (
+    <View
+      style={[styles.rowIcon, centred ? styles.rowIconCentred : { height: (styles.rowTitle.lineHeight ?? 0) * fontScale }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Ionicons name={name} size={t.iconSize.md} color={color} />
+    </View>
+  );
+}
+
+/**
+ * Push-notification toggle for the Notifications page, with the SOS row under it. Flips FCM registration on/off
  * via useMobilePush (POST/DELETE /notifications/token). Requires a real build —
  * in Expo Go getDevicePushTokenAsync fails, surfaced as an error toast.
  */
 export default function AccountNotificationsSection({ push }: { push: ReturnType<typeof useMobilePush> }) {
   const t = useTokens();
   const styles = useStyles();
+  const large = useLargeText();
   const haptics = useHaptics();
   const { registered, busy, error, register, unregister, permission, canAskAgain } = push;
   const offlineMode = useUIStore((s) => s.offlineMode);
   useAnnounceIos(error);
-  const statusCardOn = useStatusCardPref() !== false;
   const blocked = permission === 'denied' && !canAskAgain && !registered;
   // The first refusal resets the switch silently; say so and that it can be asked again.
   const declined = permission === 'denied' && canAskAgain && !registered;
@@ -57,15 +85,13 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
         : NOTIFICATION_TOPIC_COPY.pushPitch;
 
   const switchDisabled = busy || offlineMode;
-  const statusCardHint =
-    Platform.OS === 'ios'
-      ? 'Shows your current or next set on the lock screen. This device only.'
-      : 'Keeps your current or next set in a pinned notification. This device only.';
+  // An SOS reaches a closed app only as a push.
+  const sosStatus = registered ? 'Always on' : 'Only while Festie is open. Turn on push to get it any time.';
 
   return (
     <View style={styles.card}>
       <AppPressable
-        style={styles.row}
+        style={[styles.row, large && styles.rowStacked]}
         disabled={blocked || switchDisabled}
         onPress={() => void onToggle(!registered)}
         accessible={!blocked}
@@ -74,14 +100,11 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
         accessibilityHint={hint}
         accessibilityState={{ disabled: switchDisabled, checked: registered }}
       >
-        <View style={styles.rowIcon}>
-          <Ionicons
-            name={registered ? 'notifications' : 'notifications-outline'}
-            size={t.iconSize.md}
-            color={registered ? t.colors.accent.aqua : t.colors.text.secondary}
-          />
-        </View>
-        <View style={styles.rowBody}>
+        <RowIcon
+          name={registered ? 'notifications' : 'notifications-outline'}
+          color={registered ? t.colors.accent.aqua : t.colors.text.secondary}
+        />
+        <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
           <Text style={styles.rowTitle}>Push notifications</Text>
           <View style={styles.hintRow}>
             {registered && !busy ? <View style={styles.dot} /> : null}
@@ -104,32 +127,18 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
         )}
       </AppPressable>
 
-      <ToggleRow
-        label="Festival status card"
-        hint={statusCardHint}
-        value={statusCardOn}
-        onValueChange={(v) => {
-          haptics.select();
-          setStatusCardEnabled(v);
-        }}
-        style={styles.row}
-      >
-        <View style={styles.rowIcon}>
-          <Ionicons
-            name={statusCardOn ? 'albums' : 'albums-outline'}
-            size={t.iconSize.md}
-            color={statusCardOn ? t.colors.accent.aqua : t.colors.text.secondary}
-          />
+      <View style={[styles.row, large && styles.rowStacked]} accessible accessibilityLabel={`SOS from your crew: ${sosStatus}`}>
+        <RowIcon name="alert-circle" color={t.colors.accent.coral} centred={registered} />
+        <View style={[styles.rowBody, large && styles.rowBodyStacked]}>
+          <Text style={styles.rowTitle}>SOS from your crew</Text>
+          {registered ? null : <Text style={styles.rowHint}>{sosStatus}</Text>}
         </View>
-        <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>Festival status card</Text>
-          <Text style={styles.rowHint}>{statusCardHint}</Text>
-        </View>
-      </ToggleRow>
+        {registered ? <Text style={styles.alwaysOn}>{sosStatus}</Text> : null}
+      </View>
 
       {error ? (
         <View style={styles.errorRow} accessibilityLiveRegion="polite">
-          <Ionicons name="alert-circle-outline" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.errorIcon} />
+          <Ionicons name="alert-circle-outline" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.errorIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={styles.errorText}>{error}</Text>
         </View>
       ) : null}
@@ -139,7 +148,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.bg.secondary,
+    backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -154,9 +163,22 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[3],
     minHeight: 56,
   },
+  rowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+  },
+  rowBodyStacked: {
+    flex: 0,
+    alignSelf: 'stretch',
+  },
   rowIcon: {
     width: 24,
+    alignSelf: 'flex-start',
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowIconCentred: {
+    alignSelf: 'center',
   },
   rowBody: {
     flex: 1,
@@ -181,6 +203,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
     flexShrink: 1,
+  },
+  alwaysOn: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
   },
   errorRow: {
     flexDirection: 'row',

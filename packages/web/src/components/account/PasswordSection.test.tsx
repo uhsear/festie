@@ -129,6 +129,31 @@ describe('PasswordSection', () => {
     expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
   });
 
+  it('holds the mismatch error while a shorter confirm value is typed, and shows it on blur', async () => {
+    const user = userEvent.setup();
+    render(<PasswordSection />);
+    await user.type(screen.getByLabelText(/New password/), 'newpass123');
+    // Leaving the field empty first must not arm the error for the first character.
+    await user.click(screen.getByLabelText('Confirm new password'));
+    await user.click(screen.getByLabelText('Current password'));
+    await user.type(screen.getByLabelText('Confirm new password'), 'x');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole('alert')).toHaveTextContent('Passwords do not match');
+  });
+
+  it('mutes the character count again while the user returns to a short new password', async () => {
+    const user = userEvent.setup();
+    render(<PasswordSection />);
+    await user.type(screen.getByLabelText(/New password/), 'abc');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole('alert')).toHaveTextContent('5 more characters needed');
+    await user.type(screen.getByLabelText(/New password/), 'd');
+    expect(screen.getByText('4 more characters needed')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('calls changePassword and shows success toast on valid submit', async () => {
     const user = userEvent.setup();
     render(<PasswordSection />);

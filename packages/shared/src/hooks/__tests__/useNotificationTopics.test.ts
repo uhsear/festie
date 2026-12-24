@@ -11,10 +11,10 @@ vi.mock('../../services/api', () => ({
 
 const mockApi = api as unknown as { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
 
-function setMember(member: boolean) {
+function setMember(member: boolean, archivedAt: string | null = null) {
   useAuthStore.setState({ user: { id: 'u1' } } as never);
   useFestivalStore.setState({
-    currentFestival: { id: 'f1', name: 'Fest' },
+    currentFestival: { id: 'f1', name: 'Fest', archivedAt },
     currentProfile: member ? { festivalId: 'f1' } : { festivalId: 'other' },
   } as never);
 }
@@ -27,6 +27,14 @@ describe('useNotificationTopics', () => {
 
   it('makes no request for a non-member', () => {
     setMember(false);
+    const { result } = renderHook(() => useNotificationTopics());
+    expect(result.current.festival).toBeNull();
+    expect(mockApi.get).not.toHaveBeenCalled();
+  });
+
+  it('makes no request for an archived festival, which sends no more alerts', () => {
+    setMember(true, '2026-12-14T00:00:00.000Z');
+    mockApi.get.mockResolvedValue({ crew: true, schedule: true });
     const { result } = renderHook(() => useNotificationTopics());
     expect(result.current.festival).toBeNull();
     expect(mockApi.get).not.toHaveBeenCalled();

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Bell, BellOff, Check, SlidersHorizontal } from 'lucide-react';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import {
+  DEFAULT_QUIET_WINDOW,
   formatTime,
   isValidQuietWindow,
   MUST_SEE_REMINDER_OPTIONS,
@@ -22,6 +23,7 @@ import { isApiClientError } from '@festie/shared/services/api';
 import { useToast } from '../../lib/toastContext';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import { reminderDeliveryState } from '../../lib/reminderDeliveryState';
+import { inputBase } from '../../lib/styles';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
@@ -145,7 +147,7 @@ function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
               key={topic}
               label={label}
               ariaLabel={`${label} for ${festival.name}`}
-              hint={globalOff ? 'Off for every festival' : undefined}
+              hint={globalOff ? NOTIFICATION_TOPIC_COPY.topicOffEverywhere : undefined}
               checked={!globalOff && subs[topic]}
               disabled={globalOff || offlineMode}
               onChange={(v) =>
@@ -189,7 +191,7 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
 
   const save = (nextFrom: string, nextTo: string) => {
     if (!isValidQuietWindow(nextFrom, nextTo)) {
-      setProblem(nextFrom && nextTo ? "Start and end can't be the same." : 'Enter a start and end time.');
+      setProblem(nextFrom && nextTo ? NOTIFICATION_TOPIC_COPY.quietSameTime : 'Enter a start and end time.');
       return;
     }
     setProblem(null);
@@ -237,7 +239,7 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
               if (isValidQuietWindow(e.target.value, to)) save(e.target.value, to);
             }}
             onBlur={() => save(from, to)}
-            className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-base text-text-primary"
+            className={cn(inputBase, 'w-auto px-2')}
           />
         </label>
         <label className="flex items-center gap-2">
@@ -255,7 +257,7 @@ function QuietHoursEditor({ start, end, disabled }: { start: string; end: string
               if (isValidQuietWindow(from, e.target.value)) save(from, e.target.value);
             }}
             onBlur={() => save(from, to)}
-            className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-base text-text-primary"
+            className={cn(inputBase, 'w-auto px-2')}
           />
         </label>
       </div>
@@ -422,7 +424,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
 
   const quietOn = !!prefs.dndStart && !!prefs.dndEnd;
   // Turning quiet hours back on restores the last stored window, else Nights.
-  const lastWindow = useRef({ start: '23:00', end: '08:00' });
+  const lastWindow = useRef<{ start: string; end: string }>(DEFAULT_QUIET_WINDOW);
   if (prefs.dndStart && prefs.dndEnd) lastWindow.current = { start: prefs.dndStart, end: prefs.dndEnd };
   const win = lastWindow.current;
 

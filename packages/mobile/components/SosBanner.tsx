@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -71,7 +71,8 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
     return () => clearTimeout(id);
   }, [arrivalKey]);
 
-  useEffect(() => {
+  // A layout effect, so the header below takes or gives back the top inset in the same frame.
+  useLayoutEffect(() => {
     onActiveChange?.(active);
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);

@@ -29,11 +29,27 @@ describe('native stack headers', () => {
   it('ScreenHeader draws the subtitle inside the title button, and the button says it', () => {
     const header = read('components/ScreenHeader.tsx');
     const button = header.slice(header.indexOf('onPress={onTitlePress}'), header.indexOf('</AppPressable>\n        ) : ('));
-    expect(button).toMatch(/name="chevron-down"[^>]*\/>\s*<\/View>\s*\{subtitleText\}/);
+    expect(button).toMatch(/\{wraps \? null : <TitleChevron \/>\}\s*<\/View>\s*\{subtitleText\}/);
     expect(button).toContain("accessibilityLabel={[titleAccessibilityLabel ?? title, subtitle].filter(Boolean).join('. ')}");
     // A long name shrinks before it pushes the chevron under the bell.
     expect(header).toMatch(/titleButtonText: \{\s*flexShrink: 1,/);
-    expect(header).toMatch(/titleButton: \{\s*justifyContent: 'center',\s*minHeight: 44,\s*\}/);
+    // The row inside gives the button its 44pt target.
+    expect(header).toMatch(/titleRow: \{[^}]*minHeight: 44,/);
+  });
+
+  it('ScreenHeader keeps the title, the bell and the back chevron on one 44pt line on every screen', () => {
+    const header = read('components/ScreenHeader.tsx');
+    expect(header).toMatch(/\n {2}row: \{[^}]*alignItems: 'flex-start'/);
+    expect(header).toMatch(/<View style=\{styles\.titleLine\}>\{titleText\}<\/View>\s*\{subtitleText\}/);
+    expect(header).toMatch(/titleLine: \{\s*justifyContent: 'center',\s*minHeight: 44,\s*\}/);
+    expect(header).toMatch(/\n {2}back: \{[^}]*height: 44,/);
+  });
+
+  it('ScreenHeader draws the chevron after the last word of a title that may wrap', () => {
+    const header = read('components/ScreenHeader.tsx');
+    const title = header.slice(header.indexOf('const titleText = ('), header.indexOf('const subtitleText'));
+    expect(header).toContain('const wraps = titleLines > 1;');
+    expect(title).toMatch(/<DisplayWords [^>]*\/>[\s\S]*\{onTitlePress && wraps \? <>\{'\\u00A0'\}<TitleChevron \/><\/> : null\}\s*<\/Text>/);
   });
 });
 

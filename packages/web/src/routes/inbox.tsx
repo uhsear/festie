@@ -141,8 +141,6 @@ export default function InboxView() {
           })}
         </ul>
       )}
-
-      {loaded && <p className="mt-4 text-xs text-text-secondary">{INBOX_COPY.footnote}</p>}
     </div>
   );
 }

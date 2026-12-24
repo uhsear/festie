@@ -206,6 +206,7 @@ describe('AccountPage', () => {
     for (const l of links) expect(document.getElementById(l.getAttribute('href')!.slice(1))).not.toBeNull();
     await userEvent.click(within(rail).getByRole('link', { name: 'Privacy and sharing' }));
     expect(document.getElementById('privacy')).toHaveFocus();
+    for (const id of ['privacy', 'profile', 'sign-in']) expect(document.getElementById(id)).toHaveAttribute('data-focus-sink');
   });
 
   it('offers a Jump to control below the desktop breakpoint', () => {

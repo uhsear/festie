@@ -1,51 +1,40 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { EdgeInsets } from 'react-native-safe-area-context';
 
-// Two contexts so the root, which only writes, does not re-render when the height changes.
-const HeightContext = createContext(0);
-const SetHeightContext = createContext<(height: number) => void>(() => {});
-// Same split: the picker writes, the archived banner reads.
+const HeaderTopInsetContext = createContext(0);
+// Two contexts, so the picker, which only writes, does not re-render when the flag changes; the archived banner reads.
 const PickerOpenContext = createContext(false);
 const SetPickerOpenContext = createContext<(open: boolean) => void>(() => {});
 
-/**
- * Height of the root top banner stack (OfflineBanner, SosBanner, AnnouncementBanner), status-bar
- * inset included, or 0 while no bar shows. The stack sits in flow above the navigator; the root
- * reads this to zero the navigator's top inset while a bar shows.
- */
 export function TopBannerProvider({ children }: { children: ReactNode }) {
-  const [height, setHeight] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   return (
-    <SetHeightContext.Provider value={setHeight}>
-      <SetPickerOpenContext.Provider value={setPickerOpen}>
-        <HeightContext.Provider value={height}>
-          <PickerOpenContext.Provider value={pickerOpen}>{children}</PickerOpenContext.Provider>
-        </HeightContext.Provider>
-      </SetPickerOpenContext.Provider>
-    </SetHeightContext.Provider>
+    <SetPickerOpenContext.Provider value={setPickerOpen}>
+      <PickerOpenContext.Provider value={pickerOpen}>{children}</PickerOpenContext.Provider>
+    </SetPickerOpenContext.Provider>
   );
 }
 
-export function useTopBannerHeight(): number {
-  return useContext(HeightContext);
+/**
+ * The root insets as the navigator below the top bars sees them. A bar holds the status-bar space, so the
+ * top is zero while one shows. Android native headers ignore this and pad by the window inset, so there the
+ * inset stays and the root moves the navigator up by it instead.
+ */
+export function insetsUnderBars(insets: EdgeInsets, barShows: boolean): EdgeInsets {
+  return Platform.OS !== 'android' && barShows ? { ...insets, top: 0 } : insets;
 }
+
+/** The root gives the screen headers their top inset here. */
+export const HeaderTopInsetProvider = HeaderTopInsetContext.Provider;
 
 /**
  * The status-bar space a screen header still has to leave free: none while a root bar holds it.
- * The root zeroes the inset for the navigator, but on iOS each native tab measures its own insets, so
- * a tab that was first laid out off screen reports the full inset below the bar. On Android the root
- * moves the navigator up by the inset instead, so the header keeps it.
+ * It comes from the root and not from useSafeAreaInsets: on iOS each native tab measures its own insets
+ * and reports a change only after it has drawn, so a title would jump or start under the status bar.
  */
 export function useHeaderTopInset(): number {
-  const { top } = useSafeAreaInsets();
-  const bannerShows = useTopBannerHeight() > 0;
-  return Platform.OS !== 'android' && bannerShows ? 0 : top;
-}
-
-export function useSetTopBannerHeight(): (height: number) => void {
-  return useContext(SetHeightContext);
+  return useContext(HeaderTopInsetContext);
 }
 
 /** True while the festival picker is on screen: a bar about the current festival hides, because the picker is not about it. */
