@@ -11,6 +11,7 @@ vi.mock('./UserMenuProfileCard', () => ({ default: () => null }));
 const { unregisterPush } = vi.hoisted(() => ({ unregisterPush: vi.fn() }));
 vi.mock('../../hooks/usePushNotifications', () => ({ unregisterPushOnSignOut: unregisterPush }));
 
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import UserMenu from './UserMenu';
 
 const { contentLoads } = vi.hoisted(() => ({ contentLoads: vi.fn() }));
@@ -45,6 +46,16 @@ describe('UserMenu sign out', () => {
     expect(logout).not.toHaveBeenCalled();
     await act(async () => finishCleanup());
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('says how many unsent and failed changes signing out loses', async () => {
+    useUIStore.setState({ pendingSync: 2, failedSync: [{ clientId: 'c1', label: 'Pick', error: 'x', at: 0 }] as never });
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    fireEvent.click(screen.getByTestId('profile-badge'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }, { timeout: 5000 }));
+    const dialog = await screen.findByRole('dialog', { name: /sign out/i }, { timeout: 5000 });
+    expect(dialog).toHaveTextContent('3 unsent changes will be lost.');
+    useUIStore.setState({ pendingSync: 0, failedSync: [] });
   });
 
   it('gives the avatar trigger a pressed state', () => {

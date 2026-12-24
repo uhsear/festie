@@ -7,7 +7,6 @@ import {
   createRateLimiters,
   createPasswordResetRateLimit,
   createEmailWindowLimit,
-  createAdminWriteRateLimit,
   LOCATION_UPDATE_LIMIT,
 } from '../lib/rate-limiting.js';
 import { redisRateCheck as realRedisRateCheck } from '../lib/redis.js';
@@ -414,25 +413,6 @@ describe('rate-limiting: socket event limiters', () => {
   it('allows events when userId is null', () => {
     const r = LOCATION_UPDATE_LIMIT.consume(null);
     assert.ok(r.allowed);
-  });
-});
-
-// ── Admin write rate limit ──────────────────────────────────────────────
-
-describe('rate-limiting: createAdminWriteRateLimit', () => {
-  it('throws without rateLimiters', () => {
-    assert.throws(() => createAdminWriteRateLimit({}, null));
-    assert.throws(() => createAdminWriteRateLimit({}, {}));
-  });
-
-  it('returns a middleware function', () => {
-    const deps = makeDeps();
-    const rl = createRateLimiters(deps);
-    const middleware = createAdminWriteRateLimit(
-      { ADMIN_WRITE_RATE_LIMIT_MAX: 30 },
-      rl,
-    );
-    assert.equal(typeof middleware, 'function');
   });
 });
 

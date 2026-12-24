@@ -631,7 +631,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
 
         // Soft-delete: set deleted_at and hide the profiles. Picks and notes stay
         // until the 30-day purge, so a sign-in before then restores them.
-        // Sessions, refresh tokens and device tokens go now.
+        // Sessions, refresh tokens, device tokens and pending email-change links go now.
         // Retry once on deadlock (PG 40P01) — concurrent test cleanup can trigger this.
         // Owned crews are handed over first, so a failure there deletes nothing,
         // and a retry finds no owned crew with members left to hand over.
@@ -652,6 +652,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
           await invalidateUserSessions(req.user.userId);
           await stores.refreshTokens.revokeAll(req.user.userId);
           await stores.deviceTokens.deleteByUser(req.user.userId);
+          await stores.emailTokens.invalidatePendingEmailChanges(req.user.userId, currentUser.email ?? null);
           const removed = await stores.profiles.deleteByUserId(req.user.userId, { reason: 'account-deleted', keepPicks: true });
           removedProfiles.push(...(removed as typeof removedProfiles));
           await disconnectUserSockets(req.user.userId, io);

@@ -26,3 +26,22 @@ export function headingFromReading(r: { trueHeading: number; magHeading: number 
 export function needsCalibration(accuracy: number): boolean {
   return accuracy <= 1;
 }
+
+export interface Arrivals {
+  /** The place the person is walking into now, or null. */
+  planting: string | null;
+  /** 'outside' once a fix was outside the arrival radius, 'done' once the arrival played. */
+  seen: Record<string, 'outside' | 'done'>;
+}
+
+/**
+ * Whether an arrival may be celebrated: only a walk in from outside, one time per place. Opening the compass
+ * at the place is no arrival, and GPS noise out and in again does not repeat one. Returns `prev` when nothing changed.
+ */
+export function trackArrival(prev: Arrivals, place: string, inside: boolean): Arrivals {
+  const was = prev.seen[place];
+  if (inside && was === 'outside') return { planting: place, seen: { ...prev.seen, [place]: 'done' } };
+  const planting = inside && prev.planting === place ? place : null;
+  if (!inside && !was) return { planting, seen: { ...prev.seen, [place]: 'outside' } };
+  return planting === prev.planting ? prev : { ...prev, planting };
+}

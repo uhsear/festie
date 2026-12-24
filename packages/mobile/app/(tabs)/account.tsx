@@ -90,7 +90,8 @@ function AccountScreen() {
 
   const confirmLogout = () => {
     haptics.warning();
-    Alert.alert(COPY.auth.signOut, COPY.auth.signOutConfirm, [
+    const { pendingSync, failedSync } = useUIStore.getState();
+    Alert.alert(COPY.auth.signOut, COPY.auth.signOutConfirm(pendingSync + failedSync.length), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: COPY.auth.signOut,

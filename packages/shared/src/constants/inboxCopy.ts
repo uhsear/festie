@@ -1,11 +1,11 @@
 export const INBOX_COPY = {
-  title: 'Notifications',
+  title: 'Inbox',
   emptyTitle: 'No notifications yet',
   emptyBody: 'Set reminders, crew news, schedule changes and festival announcements show up here.',
   error: "Couldn't load your notifications.",
   retry: 'Try again',
-  bellLabel: 'Notifications',
-  bellLabelUnread: (n: number) => `Notifications, ${n} unread`,
+  bellLabel: 'Inbox',
+  bellLabelUnread: (n: number) => `Inbox, ${n} unread`,
   unreadA11y: 'Unread',
 } as const;
 

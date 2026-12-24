@@ -447,6 +447,7 @@ describe('account deletion announcements', () => {
         crews: { handOverOwnedCrews: async () => [] },
         refreshTokens: { revokeAll: async () => {} },
         deviceTokens: { deleteByUser: async () => {} },
+        emailTokens: { invalidatePendingEmailChanges: async () => {} },
         // Like the real store: rows that are already deleted are not returned again.
         profiles: { deleteByUserId: async () => profiles.splice(0) },
       },

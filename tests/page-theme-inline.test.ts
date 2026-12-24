@@ -41,6 +41,8 @@ describe('inline theme script and its CSP hash', () => {
     assert.equal(pageThemeInlineTag(' nonce="abc"'), `<script nonce="abc">${PAGE_THEME_SCRIPT}</script>`);
   });
 
+  // Every server-rendered page that embeds designCss needs this script, or the chosen Stage/Daylight theme
+  // never applies. Inlined, first paint waits on no /page-theme.js request.
   const pages: Record<string, string> = {
     festival: renderFestivalPage({ festival, origin: 'https://festie.us', slug: 'fest' }),
     'festival not found': renderFestivalNotFoundPage('https://festie.us'),
@@ -65,6 +67,7 @@ describe('inline theme script and its CSP hash', () => {
       nonceAttr: ' nonce="n0nce"', uptimeStr: '1m', workerId: 1, mem: { rss: 1, heapUsed: 1, heapTotal: 1 }, connections: 0, onlineUsers: 0, totalUsers: 0, totalFestivals: 0, totalProfiles: 0, metrics: null,
     });
     assert.ok(html.includes(`<script nonce="n0nce">${PAGE_THEME_SCRIPT}</script>`));
+    assert.doesNotMatch(html, /page-theme\.js/);
   });
 
   it('the global CSP hashes of the static pages include the same script hash and the inline legal css', () => {

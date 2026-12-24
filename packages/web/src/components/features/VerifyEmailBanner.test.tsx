@@ -12,7 +12,7 @@ const setUser = (user: unknown) =>
 describe('VerifyEmailBanner', () => {
   beforeEach(() => {
     resendVerification.mockReset().mockResolvedValue(undefined);
-    useUIStore.setState({ verifyBannerDismissed: false });
+    useUIStore.setState({ verifyBannerDismissed: false, verificationSent: null });
     useAnnouncementStore.setState({ items: [], dismissed: [] } as never);
     setUser({ id: 'u1', email: 'a@b.co', emailVerified: false });
   });
@@ -28,6 +28,12 @@ describe('VerifyEmailBanner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send link' }));
     await waitFor(() => expect(resendVerification).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/Link sent to a@b.co/)).toBeInTheDocument();
+  });
+
+  it('waits out the shared cooldown after a send from another control', () => {
+    useUIStore.setState({ verificationSent: { email: 'a@b.co', at: Date.now() } });
+    render(<VerifyEmailBanner />);
+    expect(screen.getByRole('button', { name: 'Send link' })).toBeDisabled();
   });
 
   it('shows a failed send as an alert and offers Try again', async () => {

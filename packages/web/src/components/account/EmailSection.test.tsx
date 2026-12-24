@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 
 const mockChangeEmail = vi.fn();
 const mockResend = vi.fn();
@@ -42,6 +43,7 @@ function setAuth(user: Record<string, unknown>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useUIStore.setState({ verificationSent: null });
   identities = { hasPassword: true, identities: [] };
   mockWithReauth.mockImplementation((run: () => Promise<unknown>) => run());
   mockChangeEmail.mockResolvedValue('Check it');
@@ -58,6 +60,23 @@ describe('EmailSection', () => {
     setAuth({ id: 'u1', email: 'a@x.us', emailVerified: true });
     render(<EmailSection />);
     expect(screen.queryByRole('button', { name: ACCOUNT_COPY.verifySendA11y })).not.toBeInTheDocument();
+  });
+
+  it('waits out the shared cooldown after a send from another control', () => {
+    useUIStore.setState({ verificationSent: { email: 'a@x.us', at: Date.now() } });
+    setAuth({ id: 'u1', email: 'a@x.us', emailVerified: false });
+    render(<EmailSection />);
+    const button = screen.getByRole('button', { name: ACCOUNT_COPY.verifySendA11y });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(ACCOUNT_COPY.verifyCooldownA11y(30));
+  });
+
+  it('toasts why a resend failed', async () => {
+    mockResend.mockRejectedValue('offline');
+    setAuth({ id: 'u1', email: 'a@x.us', emailVerified: false });
+    render(<EmailSection />);
+    await userEvent.click(screen.getByRole('button', { name: ACCOUNT_COPY.verifySendA11y }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Could not resend verification email. Try again.', 'error'));
   });
 
   it('shows Add email with no address', () => {

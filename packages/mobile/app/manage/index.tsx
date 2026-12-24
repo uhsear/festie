@@ -14,6 +14,7 @@ import {
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
+import { useResendVerification, useVerificationSent } from '@festie/shared/hooks';
 import { ORGANIZER_COPY as COPY } from '@festie/shared/constants/organizerCopy';
 import { useAuthStore } from '@festie/shared/stores';
 import { describeDeleteImpact, filterFestivals, formatFestivalDateRange, nativeSharePayload } from '@festie/shared/utils';
@@ -46,7 +47,6 @@ export default function ManageScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const organizerPlatform = useAuthStore((s) => s.user?.organizerPlatform);
-  const resendVerification = useAuthStore((s) => s.resendVerification);
 
   const [me, setMe] = useState<Me | null>(null);
   const [meError, setMeError] = useState<unknown>(null);
@@ -54,8 +54,9 @@ export default function ManageScreen() {
   const [festivals, setFestivals] = useState<ManageFestival[] | null>(null);
   const [festivalsError, setFestivalsError] = useState<unknown>(null);
   const [query, setQuery] = useState('');
-  const [resending, setResending] = useState(false);
-  const [resendNote, setResendNote] = useState<{ text: string; error: boolean } | null>(null);
+  const { busy: resending, sent: resent, error: resendError, resend } = useResendVerification(COPY.resendFailed);
+  const { cooldown } = useVerificationSent();
+  const resendNote = resendError ? { text: resendError, error: true } : resent && !resending ? { text: ACCOUNT_COPY.verifySent, error: false } : null;
   const [qr, setQr] = useState<{ name: string; link: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -92,19 +93,6 @@ export default function ManageScreen() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch the festivals once the email is confirmed.
     if (confirmed) void loadFestivals();
   }, [confirmed, loadFestivals]);
-
-  const resend = async () => {
-    setResending(true);
-    setResendNote(null);
-    try {
-      await resendVerification();
-      setResendNote({ text: ACCOUNT_COPY.verifySent, error: false });
-    } catch (error) {
-      setResendNote({ text: mapErrorToUserMessage(error, COPY.resendFailed), error: true });
-    } finally {
-      setResending(false);
-    }
-  };
 
   const share = (festival: ManageFestival, link: string) => {
     Share.share(nativeSharePayload(COPY.shareText(festival.name), link, Platform.OS === 'ios')).catch(() => undefined);
@@ -173,7 +161,15 @@ export default function ManageScreen() {
   const confirmBanner = !me.emailConfirmed ? (
     <View style={styles.banner} accessibilityRole="alert">
       <Text style={styles.body}>{COPY.confirmEmail}</Text>
-      <Button label={COPY.resend} variant="secondary" size="sm" style={styles.start} disabled={resending} onPress={() => void resend()} />
+      <Button
+        label={COPY.resend}
+        variant="secondary"
+        size="sm"
+        style={styles.start}
+        disabled={resending || cooldown > 0}
+        accessibilityValue={cooldown > 0 ? { text: ACCOUNT_COPY.verifyCooldownA11y(cooldown) } : undefined}
+        onPress={() => void resend()}
+      />
       {resendNote ? (
         <LiveText kind={resendNote.error ? 'error' : 'status'} style={styles.body}>
           {resendNote.text}

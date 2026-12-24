@@ -63,6 +63,7 @@ function AccountPageInner() {
   // A rail jump mounts every section first: the ones above the target would otherwise mount during the scroll and push it away.
   const [mountAll, setMountAll] = useState(false);
   const offlineMode = useUIStore((s) => s.offlineMode);
+  const unsent = useUIStore((s) => s.pendingSync + s.failedSync.length);
 
   useEffect(() => {
     // Keep the hash so /delete-account's link lands on the danger zone after sign-in.
@@ -201,7 +202,7 @@ function AccountPageInner() {
           open={confirmSignOut}
           onOpenChange={setConfirmSignOut}
           title={COPY.auth.signOut}
-          description={COPY.auth.signOutConfirm}
+          description={COPY.auth.signOutConfirm(unsent)}
           confirmLabel={COPY.auth.signOut}
           destructive
           onConfirm={handleSignOut}

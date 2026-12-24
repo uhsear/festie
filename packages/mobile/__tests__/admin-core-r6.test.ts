@@ -60,7 +60,7 @@ describe('admin core r6', () => {
   it('analytics keeps the growth section mounted across a festival switch', () => {
     const src = read('app/admin/analytics.tsx');
     expect(src).toContain('loading && !loadedOnce');
-    expect(src).toMatch(/\) : \(\s*<LoadingState label="Loading analytics" \/>\s*\)\}/);
+    expect(src).toMatch(/\) : \(\s*<LoadingState label="Loading analytics" compact \/>\s*\)\}/);
   });
   it('home exposes the archived toggle state, a restoring label and finds organizations', () => {
     const src = read('app/admin/index.tsx');

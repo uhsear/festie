@@ -14,7 +14,7 @@ import { API_ORIGIN } from '../lib/apiOrigin';
 import { useAuthStore, useUIStore, isTransientAuthError } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import { scrubSensitiveUrl } from '@festie/shared/utils';
-import { colors as stageColors, colorsDaylight } from '@festie/shared/tokens';
+import { colors as stageColors, colorsDaylight, duration } from '@festie/shared/tokens';
 import { useFonts } from 'expo-font';
 import {
   SpaceGrotesk_400Regular,
@@ -61,6 +61,8 @@ import DiscordConsentHost from '../components/DiscordConsentHost';
 // 4-second bootTimedOut ceiling is the forced-hide backstop so the app never
 // wedges. preventAutoHideAsync must run at module scope (before any render).
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// The native splash of an older store build holds the earlier logo, so it melts into the flag of BootOverlay.
+SplashScreen.setOptions({ duration: duration.fast, fade: true });
 
 // Set the root view background so Android gesture-nav's system navigation bar
 // inherits the app background instead of defaulting to white (which flashes

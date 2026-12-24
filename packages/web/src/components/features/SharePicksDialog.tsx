@@ -148,11 +148,13 @@ function QrSection() {
 
   const qr = useMemo(() => {
     if (!currentFestival || !currentProfile) return null;
+    // A crew from another festival never leaks its meeting point or Plan B into this festival's code.
+    const crew = activeCrew && (!activeCrew.festivalId || activeCrew.festivalId === currentFestival.id) ? activeCrew : null;
     const { input } = buildPlanSnapshotInput({
       festival: { id: currentFestival.id, name: currentFestival.name },
       picks: currentProfile.picks as Record<string, Priority> | undefined,
-      meetingPoints,
-      planB: activeCrew?.festivalId === currentFestival.id ? activeCrew.homeBasePlanB : null,
+      meetingPoints: crew ? meetingPoints : undefined,
+      planB: crew?.homeBasePlanB,
       nowMs: Date.now(),
     });
     const encoded = encodePlanSnapshot(input);

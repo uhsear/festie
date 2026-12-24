@@ -428,7 +428,7 @@ export default function AdminAnalyticsScreen() {
               ) : null}
             </>
           ) : (
-            <LoadingState label="Loading analytics" />
+            <LoadingState label="Loading analytics" compact />
           )}
 
           <GrowthSection refreshToken={refreshToken} />

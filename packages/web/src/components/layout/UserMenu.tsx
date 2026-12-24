@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { useAuthStore } from '@festie/shared';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useNavigate } from '@tanstack/react-router';
 import { COPY } from '@festie/shared/constants';
 import { identityLabel } from '@festie/shared/utils';
@@ -34,6 +35,7 @@ export default function UserMenu({ user }: UserMenuProps) {
   const ConfirmDialog = lazyConfirmDialog.useLazyMount(confirmSignOut, () => setConfirmSignOut(false));
 
   const logout = useAuthStore((state) => state.logout);
+  const unsent = useUIStore((state) => state.pendingSync + state.failedSync.length);
 
   const close = useCallback(() => setIsOpen(false), []);
 
@@ -87,7 +89,7 @@ export default function UserMenu({ user }: UserMenuProps) {
           open={confirmSignOut}
           onOpenChange={setConfirmSignOut}
           title={COPY.auth.signOut}
-          description={COPY.auth.signOutConfirm}
+          description={COPY.auth.signOutConfirm(unsent)}
           confirmLabel={COPY.auth.signOut}
           destructive
           onConfirm={handleLogout}

@@ -163,6 +163,21 @@ describe('SharePicksDialog', () => {
     expect(planBOf()).toBeUndefined();
   });
 
+  it.each([
+    ['this festival', 'f1', { label: 'Main gate', lat: 1, lng: 2 }],
+    ['no festival', undefined, { label: 'Main gate', lat: 1, lng: 2 }],
+    ['another festival', 'f2', undefined],
+  ])('encodes the right meeting point for a crew of %s', (_name, festivalId, expected) => {
+    Object.assign(crewState, {
+      activeCrew: { festivalId },
+      meetingPoints: [{ id: 'm1', label: 'Main gate', active: true, meet_at: null, latitude: 1, longitude: 2 }],
+    });
+    render(<SharePicksDialog />);
+    open();
+    const decoded = decodePlanSnapshot(extractPlanSnapshotText(lastQRValue));
+    expect(decoded.ok && decoded.data.meetingPoint).toEqual(expected);
+  });
+
   it('puts a /p# URL in the QR that round-trips to the snapshot', () => {
     render(<SharePicksDialog />);
     open();

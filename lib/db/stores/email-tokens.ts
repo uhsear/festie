@@ -145,7 +145,8 @@ export function createEmailTokensStore(pool: Pool) {
      * Kill pending email-change tokens without issuing a replacement. Called
      * from every password rotation: the security notice tells the owner to
      * change their password, so that action must actually revoke the attacker's
-     * pending link. `keepEmail` spares a pending signup/resend token.
+     * pending link. Account deletion calls it too, so the old email can still
+     * restore the account. `keepEmail` spares a pending signup/resend token.
      */
     async invalidatePendingEmailChanges(userId: string, keepEmail: string | null) {
       await pool.query(SUPERSEDE_PENDING_CHANGES, [userId, keepEmail]);

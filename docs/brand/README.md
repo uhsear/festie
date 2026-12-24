@@ -108,6 +108,7 @@ The mark carries no exception to the product rule that the danger colour means d
    text, the mobile sign-in screens show the one-line name, so the form keeps its room.
 3. **Mark alone** where no name is shown: an error state, a square slot, a loading screen and the app icons.
    The offline page is the exception: it shows the offline picture and no mark.
+   In the phone's compass it also stands at a crew meeting point when you arrive.
 
 The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the name from
 `festieNameArt()`, so they need no font. The static `packages/web/public/og-image.png` is a 24-bit PNG on
@@ -133,6 +134,8 @@ and a name together.
 - Do not add effects such as a shadow, glow, outline or gradient.
 - Do not crop the mark or place it inside a tile. The app icons and the cropped flag above are the only exceptions.
 - Do not stretch, straighten or redraw the flag. The pictures below hold the only other flags.
+- Do not move the flag except through `packages/shared/src/brand/festieFlagWave.ts`. The pole stands still,
+  and every movement starts from the still mark.
 
 ## Pictures
 

@@ -50,6 +50,7 @@ function buildApp(stores: any, emitter?: any) {
       crews: { listByUser: async () => [], handOverOwnedCrews: async () => [] },
       refreshTokens: { revokeAll: async () => {} },
       deviceTokens: { deleteByUser: async () => {} },
+      emailTokens: { invalidatePendingEmailChanges: async () => {} },
       profiles: { deleteByUserId: async () => [] },
       ...stores,
     },
