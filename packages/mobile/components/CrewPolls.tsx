@@ -367,7 +367,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
 
   const endChips = (choices: typeof POLL_END_CHOICES) => (
     <>
-      <Text style={styles.optionsLabel}>Ends</Text>
+      <Text style={styles.fieldLabel}>Ends</Text>
       <View style={styles.chipRow} accessibilityRole="radiogroup">
         {choices.map((c) => {
           const checked = endChoice === c.id;
@@ -459,6 +459,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
         {heading}
         {readOnly || shownKind ? null : (
           <Button
+            variant="secondary"
             label="Create poll"
             icon="add"
             size="sm"
@@ -484,7 +485,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
             </>
           ) : !selectedSlot ? (
             <>
-              <Text style={styles.optionsLabel}>Pick a timeslot</Text>
+              <Text style={styles.fieldLabel}>Pick a timeslot</Text>
               {slotDays.map((dayIndex) => (
                 <View key={dayIndex} style={styles.slotGroup}>
                   <Text style={styles.slotDayHeader} accessibilityRole="header">
@@ -531,7 +532,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
                   {dayLabel(selectedSlot.dayIndex)} · {formatTime(selectedSlot.startTime)} — change
                 </Text>
               </AppPressable>
-              <Text style={styles.optionsLabel}>Question</Text>
+              <Text style={styles.fieldLabel}>Question</Text>
               <TextField
                 style={styles.fieldFlush}
                 placeholder="e.g. Which set should we catch?"
@@ -541,7 +542,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
                 returnKeyType="done"
                 accessibilityLabel="Schedule poll question"
               />
-              <Text style={styles.optionsLabel}>Options (pick 2–{MAX_POLL_OPTIONS})</Text>
+              <Text style={styles.fieldLabel}>Options (pick 2–{MAX_POLL_OPTIONS})</Text>
               {selectedSlot.sets.map((set) => {
                 const checked = !!picked[set.id];
                 // P2: blocked = an unchecked row while the 4-option cap is full.
@@ -587,10 +588,10 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
           )
         ) : (
           <>
-            <Text style={styles.optionsLabel}>Question</Text>
+            <Text style={styles.fieldLabel}>Question</Text>
             <TextField
               style={styles.fieldFlush}
-              placeholder="e.g. What should we decide?"
+              placeholder="e.g. Which stage first?"
               value={question}
               onChangeText={setQuestion}
               maxLength={500}
@@ -599,7 +600,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, heading }: C
               onSubmitEditing={() => optionRefs.current[0]?.focus()}
               accessibilityLabel="Poll question"
             />
-            <Text style={styles.optionsLabel}>Options (2–{MAX_POLL_OPTIONS})</Text>
+            <Text style={styles.fieldLabel}>Options (2–{MAX_POLL_OPTIONS})</Text>
             {options.map((o, i) => (
               <View key={`opt-${i}`} style={styles.optionInputRow}>
                 <TextField
@@ -699,10 +700,6 @@ const useStyles = makeStyles((t) => ({
   capText: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
-  },
-  optionsLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
   },
   optionInputRow: {
     flexDirection: 'row',

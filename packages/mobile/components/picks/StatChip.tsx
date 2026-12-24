@@ -13,7 +13,7 @@ export default function StatChip({
   icon,
   active,
   clash,
-  unit = 'picks',
+  noun = 'pick',
   onPress,
 }: {
   label: string;
@@ -22,12 +22,13 @@ export default function StatChip({
   active: boolean;
   /** Draws the clash mark in place of an icon. */
   clash?: boolean;
-  /** Noun the screen reader says after the count. */
-  unit?: string;
+  /** Singular noun the screen reader says after the count. */
+  noun?: string;
   onPress: () => void;
 }) {
   const t = useTokens();
   const styles = useStyles();
+  const unit = count === 1 ? noun : `${noun}s`;
   return (
     <AppPressable
       style={[styles.statChip, active && styles.statChipActive]}

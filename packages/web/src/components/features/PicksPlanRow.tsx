@@ -8,6 +8,7 @@ import type { FestivalSet, Priority } from '@festie/shared/types';
 import { COPY, PRIORITY_OPTIONS, clashMinutes } from '@festie/shared/constants';
 import {
   formatSetTimeRange,
+  spokenSetTimeRange,
   artistDisplayName,
   resolveStageColor,
   reminderLeadLabel,
@@ -74,7 +75,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
   );
 
   const label =
-    `${artist}, ${time}${stageName ? `, ${stageName}` : ''}` +
+    `${artist}, ${spokenSetTimeRange(set) || 'TBA'}${stageName ? `, ${stageName}` : ''}` +
     (hasNote ? ', has note' : '') +
     (hasReminder ? `, reminder ${reminderLeadA11y(reminder)} before` : '') +
     (hasClash ? ', clash' : '') +

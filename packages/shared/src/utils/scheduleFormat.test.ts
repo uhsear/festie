@@ -9,6 +9,7 @@ import {
   splitCardsByNow,
   reminderNoteSummary,
   formatSetTimeRange,
+  spokenSetTimeRange,
   buildListenList,
   listenListText,
 } from './scheduleFormat';
@@ -212,14 +213,14 @@ describe('formatDayChip', () => {
 describe('formatSetWhen', () => {
   it('joins day, time and status', () => {
     const set = mk('a', '15:00', '15:55');
-    expect(formatSetWhen(set, days, status('upcoming', 'In 2h'))).toBe('Saturday, Nov 7 · 3:00 PM – 3:55 PM · In 2h');
-    expect(formatSetWhen(set, days, status('live', 'LIVE'))).toBe('Saturday, Nov 7 · 3:00 PM – 3:55 PM · Live now');
-    expect(formatSetWhen(set, days, status('past', 'Ended'))).toBe('Saturday, Nov 7 · 3:00 PM – 3:55 PM · Ended');
-    expect(formatSetWhen(set, days, status('later', '3:00 PM'))).toBe('Saturday, Nov 7 · 3:00 PM – 3:55 PM');
+    expect(formatSetWhen(set, days, status('upcoming', 'In 2h'))).toBe('Saturday, Nov 7 · 3–3:55 PM · In 2h');
+    expect(formatSetWhen(set, days, status('live', 'LIVE'))).toBe('Saturday, Nov 7 · 3–3:55 PM · Live now');
+    expect(formatSetWhen(set, days, status('past', 'Ended'))).toBe('Saturday, Nov 7 · 3–3:55 PM · Ended');
+    expect(formatSetWhen(set, days, status('later', '3:00 PM'))).toBe('Saturday, Nov 7 · 3–3:55 PM');
   });
   it('handles TBA and a missing day', () => {
     expect(formatSetWhen(mk('a', '', ''), days, status('tba', 'TBA'))).toBe('Saturday, Nov 7 · Time TBA');
-    expect(formatSetWhen({ ...mk('a', '15:00', ''), dayIndex: undefined }, days, null)).toBe('3:00 PM');
+    expect(formatSetWhen({ ...mk('a', '15:00', ''), dayIndex: undefined }, days, null)).toBe('3 PM');
   });
 });
 
@@ -257,9 +258,27 @@ describe('reminderNoteSummary', () => {
 
 describe('formatSetTimeRange', () => {
   it('shows start – end, the start alone, or nothing', () => {
-    expect(formatSetTimeRange(mk('a', '15:00', '15:55'))).toBe('3:00 PM – 3:55 PM');
-    expect(formatSetTimeRange(mk('a', '15:00', ''))).toBe('3:00 PM');
+    expect(formatSetTimeRange(mk('a', '15:00', '15:55'))).toBe('3–3:55 PM');
+    expect(formatSetTimeRange(mk('a', '15:00', ''))).toBe('3 PM');
     expect(formatSetTimeRange(mk('a', '', '15:55'))).toBe('');
+  });
+
+  it.each([
+    ['en-US', '13:00', '14:25', '1–2:25 PM'],
+    ['en-US', '14:25', '15:25', '2:25–3:25 PM'],
+    ['en-US', '11:00', '12:30', '11 AM–12:30 PM'],
+    ['en-US', '23:00', '00:30', '11 PM–12:30 AM'],
+    ['en-US', '08:00', '02:00', '8 AM–2 AM'],
+    ['en-GB', '21:00', '22:30', '21:00–22:30'],
+    ['de-DE', '9:05', '10:00', '09:05–10:00'],
+  ])('%s prints %s to %s as %s', (locale, start, end, expected) => {
+    expect(formatSetTimeRange(mk('a', start, end), locale)).toBe(expected);
+  });
+
+  it('has a spoken form with full times and "to"', () => {
+    expect(spokenSetTimeRange(mk('a', '15:00', '15:55'))).toBe('3:00 PM to 3:55 PM');
+    expect(spokenSetTimeRange(mk('a', '15:00', ''))).toBe('3:00 PM');
+    expect(spokenSetTimeRange(mk('a', '', '15:55'))).toBe('');
   });
 });
 

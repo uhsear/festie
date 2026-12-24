@@ -109,6 +109,13 @@ describe('ExpensesTab', () => {
     expect(screen.queryByText(/Add the first one/)).not.toBeInTheDocument();
   });
 
+  it.each([false, true])('says what Money does over an empty list, unless the festival ended: %s', async (ended) => {
+    mockApi([], { currency: 'USD', balances: [], settlements: [] });
+    setup(ended);
+    await screen.findByText(ended ? 'No expenses were added.' : 'No expenses yet');
+    expect(screen.queryAllByText('Add a shared cost and Festie works out who owes what.')).toHaveLength(ended ? 0 : 1);
+  });
+
   it('splits the Actual, Planned and All filter into three equal columns', async () => {
     mockApi([expense({})]);
     setup();

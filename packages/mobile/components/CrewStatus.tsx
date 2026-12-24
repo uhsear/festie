@@ -26,6 +26,7 @@ import AppPressable from './AppPressable';
 import Button from './Button';
 import SectionLabel from './SectionLabel';
 import TextField from './TextField';
+import CrewFormSheet from './crew/CrewFormSheet';
 import { crewFormStyles } from './crew/formStyles';
 
 interface CrewStatusProps {
@@ -52,8 +53,8 @@ const statusIcon = (status: string | null): keyof typeof Ionicons.glyphMap =>
  *
  * CARDINAL RULE: this is offline-DEGRADED-SYNCS, NOT live GPS. Every row is a
  * snapshot the member set (often offline) that delivered on the next signal
- * blip. The copy ALWAYS says "as of N ago" (formatStaleness) and "sent when
- * signal returns" — it NEVER implies a live, moving position.
+ * blip. The copy ALWAYS says "as of N ago" (formatStaleness) — it NEVER implies
+ * a live, moving position.
  *
  * Offline path: updateMyStatus queues the PUT with a deterministic clientId so
  * repeated toggles collapse, optimistically upserts my row, and reconciles on
@@ -134,6 +135,13 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
     setShowForm(false);
   };
 
+  const closeSheet = () => {
+    // The error of a failed send shows in this sheet, and its form must keep what was typed.
+    if (busy) return;
+    if (showForm) reset();
+    else setShowPresets(false);
+  };
+
   // Capture the device position via expo-location for a distance-based ETA to
   // the target meeting point's saved coord. Permission denial gracefully falls
   // back to the manual estimate.
@@ -170,15 +178,21 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
   };
 
   const sendPreset = async (key: CrewStatusKey) => {
-    if (busy) return;
+    if (busy || locating) return;
     if (key === 'on-my-way') {
       setShowPresets(false);
       setShowForm(true);
       return;
     }
+    let fix: Awaited<ReturnType<typeof quietFix>> = null;
+    if (key === 'lost') {
+      // Not busy yet: a GPS read can hang, and the sheet, which covers SOS, must still close.
+      setLocating(true);
+      fix = await quietFix();
+      setLocating(false);
+    }
     setBusy(true);
     try {
-      const fix = key === 'lost' ? await quietFix() : null;
       await updateMyStatus(
         crewId,
         {
@@ -258,161 +272,137 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
     <View style={styles.container}>
       <View style={styles.header}>
         <SectionLabel style={styles.headerLabel}>Crew status</SectionLabel>
-        {!readOnly && !showForm && !showPresets ? (
-          <AppPressable
-            style={styles.headerButton}
-            onPress={() => setShowPresets(true)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-          >
-            <Text style={styles.headerButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{mine ? 'Update mine' : 'Share status'}</Text>
-          </AppPressable>
+        {!readOnly ? (
+          <Button variant="secondary" size="sm" label={mine ? 'Update mine' : 'Share status'} onPress={() => setShowPresets(true)} />
         ) : null}
       </View>
 
       {/* Honesty banner: this is NEVER live. */}
       {activeStatuses.length > 0 ? <Text style={styles.banner}>{CREW_STATUS_HONESTY}</Text> : null}
 
-      {showPresets ? (
-        <View style={styles.formBox}>
-          <View style={styles.formHeader}>
-            <Text style={styles.formTitle}>Share my status</Text>
-            <AppPressable
-              onPress={() => setShowPresets(false)}
-              style={styles.iconButton}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel status"
-            >
-              <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </AppPressable>
-          </View>
-          <View style={styles.statusGrid}>
-            {CREW_STATUS_PRESETS.map((preset) => {
-              if (preset.key === 'at-stage' && !stageName) return null;
-              const label = preset.key === 'at-stage' ? `At ${stageName}` : preset.label;
-              return (
-                <AppPressable
-                  key={preset.key}
-                  style={styles.statusChip}
-                  onPress={() => sendPreset(preset.key)}
-                  disabled={busy}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                >
-                  <Ionicons name={STATUS_ICON[preset.key]} size={t.iconSize.sm} color={t.colors.text.secondary} />
-                  <Text style={styles.statusChipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
-                </AppPressable>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {showForm ? (
-        <View style={styles.formBox}>
-          <View style={styles.formHeader}>
-            <Text style={styles.formTitle}>On my way</Text>
-            <AppPressable
-              onPress={reset}
-              style={styles.iconButton}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel status"
-            >
-              <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </AppPressable>
-          </View>
-
-          {/* ETA target: a meeting point. Coordless points still work (manual ETA). */}
-          <Text style={styles.fieldLabel}>Heading to</Text>
-          <View style={styles.typeGrid}>
-            <AppPressable
-              style={[styles.targetChip, !targetId && styles.targetChipActive]}
-              onPress={() => setTargetId('')}
-              activeOpacity={0.8}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: !targetId }}
-              accessibilityLabel="No specific point"
-            >
-              <Text style={[styles.targetChipText, !targetId && styles.targetChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>No specific point</Text>
-            </AppPressable>
-            {openTargets.map((m) => {
-              const active = targetId === m.id;
-              const hasCoord = typeof m.latitude === 'number' && typeof m.longitude === 'number';
-              return (
-                <AppPressable
-                  key={m.id}
-                  style={[styles.targetChip, active && styles.targetChipActive]}
-                  onPress={() => setTargetId(m.id)}
-                  activeOpacity={0.8}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: active }}
-                  accessibilityLabel={`Heading to ${m.label}`}
-                >
-                  {hasCoord ? (
-                    <Ionicons name="location" size={t.iconSize.xs} color={active ? t.colors.accent.aqua : t.colors.text.muted} />
-                  ) : null}
-                  <Text style={[styles.targetChipText, active && styles.targetChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{m.label}</Text>
-                </AppPressable>
-              );
-            })}
-          </View>
-
-          {/* Location capture → geo ETA, or manual estimate. */}
-          <View style={styles.captureRow}>
+      {/* One sheet for both steps: iOS can drop a second Modal that opens while the first one closes. */}
+      <CrewFormSheet
+        visible={showPresets || showForm}
+        title={showForm ? 'On my way' : 'Share my status'}
+        onClose={closeSheet}
+        footer={
+          showForm ? (
             <Button
-              variant="utility"
-              size="sm"
-              icon="locate-outline"
-              label="Use my location"
-              loadingLabel="Locating…"
-              loading={locating}
-              onPress={captureLocation}
-              accessibilityLabel="Use my location for ETA"
+              label={
+                target
+                  ? `On my way to ${target.label}${effectiveEta != null ? ` · ETA ~${effectiveEta} min` : ''}`
+                  : 'Share status'
+              }
+              loading={busy}
+              loadingLabel="Sharing…"
+              numberOfLines={2}
+              onPress={submit}
+              accessibilityLabel="Share status"
             />
-            {computedEta != null ? (
-              <Text style={styles.etaText}>ETA ~{computedEta} min</Text>
-            ) : (
-              <TextField
-                style={styles.etaInput}
-                placeholder="ETA min"
-                placeholderTextColor={t.colors.text.placeholder}
-                keyboardType="number-pad"
-                value={manualEta}
-                onChangeText={setManualEta}
-                maxLength={4}
-                accessibilityLabel="ETA in minutes"
+          ) : null
+        }
+      >
+        {showForm ? (
+          <>
+            {/* ETA target: a meeting point. Coordless points still work (manual ETA). */}
+            <Text style={styles.fieldLabel}>Heading to</Text>
+            <View style={styles.typeGrid}>
+              <AppPressable
+                style={[styles.targetChip, !targetId && styles.targetChipActive]}
+                onPress={() => setTargetId('')}
+                activeOpacity={0.8}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: !targetId }}
+                accessibilityLabel="No specific point"
+              >
+                <Text style={[styles.targetChipText, !targetId && styles.targetChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>No specific point</Text>
+              </AppPressable>
+              {openTargets.map((m) => {
+                const active = targetId === m.id;
+                const hasCoord = typeof m.latitude === 'number' && typeof m.longitude === 'number';
+                return (
+                  <AppPressable
+                    key={m.id}
+                    style={[styles.targetChip, active && styles.targetChipActive]}
+                    onPress={() => setTargetId(m.id)}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    accessibilityLabel={`Heading to ${m.label}`}
+                  >
+                    {hasCoord ? (
+                      <Ionicons name="location" size={t.iconSize.xs} color={active ? t.colors.accent.aqua : t.colors.text.muted} />
+                    ) : null}
+                    <Text style={[styles.targetChipText, active && styles.targetChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{m.label}</Text>
+                  </AppPressable>
+                );
+              })}
+            </View>
+
+            {/* Location capture → geo ETA, or manual estimate. */}
+            <View style={styles.captureRow}>
+              <Button
+                variant="utility"
+                size="sm"
+                icon="locate-outline"
+                label="Use my location"
+                loadingLabel="Locating…"
+                loading={locating}
+                onPress={captureLocation}
+                accessibilityLabel="Use my location for ETA"
               />
-            )}
-          </View>
+              {computedEta != null ? (
+                <Text style={styles.etaText}>ETA ~{computedEta} min</Text>
+              ) : (
+                <TextField
+                  style={styles.etaInput}
+                  placeholder="ETA min"
+                  placeholderTextColor={t.colors.text.placeholder}
+                  keyboardType="number-pad"
+                  value={manualEta}
+                  onChangeText={setManualEta}
+                  maxLength={4}
+                  accessibilityLabel="ETA in minutes"
+                />
+              )}
+            </View>
 
-          <TextField
-            style={styles.input}
-            placeholder="Note (optional, e.g. grabbing water first)"
-            placeholderTextColor={t.colors.text.placeholder}
-            value={note}
-            onChangeText={setNote}
-            maxLength={280}
-            accessibilityLabel="Status note"
-          />
-
-          <Button
-            label={
-              target
-                ? `On my way to ${target.label}${effectiveEta != null ? ` · ETA ~${effectiveEta} min` : ''}`
-                : 'Share status'
-            }
-            loading={busy}
-            loadingLabel="Sharing…"
-            numberOfLines={2}
-            onPress={submit}
-            accessibilityLabel="Share status"
-          />
-          <Text style={styles.sendHint}>Sent when signal returns.</Text>
-        </View>
-      ) : null}
+            <TextField
+              style={styles.input}
+              placeholder="Note (optional)"
+              placeholderTextColor={t.colors.text.placeholder}
+              value={note}
+              onChangeText={setNote}
+              maxLength={280}
+              accessibilityLabel="Status note"
+            />
+          </>
+        ) : (
+          <>
+            <Text style={styles.fieldLabel}>Tap one to send it to your crew.</Text>
+            <View style={styles.statusGrid}>
+              {CREW_STATUS_PRESETS.map((preset) => {
+                if (preset.key === 'at-stage' && !stageName) return null;
+                const label = preset.key === 'at-stage' ? `At ${stageName}` : preset.label;
+                return (
+                  <AppPressable
+                    key={preset.key}
+                    style={styles.statusChip}
+                    onPress={() => sendPreset(preset.key)}
+                    disabled={busy || locating}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                  >
+                    <Ionicons name={STATUS_ICON[preset.key]} size={t.iconSize.sm} color={t.colors.text.secondary} />
+                    <Text style={styles.statusChipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
+                  </AppPressable>
+                );
+              })}
+            </View>
+          </>
+        )}
+      </CrewFormSheet>
 
       {/* Crew status list with HONEST staleness. */}
       {activeStatuses.length > 0 ? (
@@ -505,20 +495,6 @@ const useStyles = makeStyles((t) => ({
   },
   // No margins: the label shares its centre line with the button, and the container has a gap.
   headerLabel: { marginTop: 0, marginBottom: 0 },
-  headerButton: {
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    minHeight: 44, // WCAG 2.5.5 / Apple HIG minimum touch target
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.input,
-  },
-  headerButtonText: {
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
-  },
   banner: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
@@ -541,16 +517,9 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.input,
   },
-  statusChipActive: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
   statusChipText: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
-  },
-  statusChipTextActive: {
-    color: t.colors.accent.aqua,
   },
   typeGrid: {
     flexDirection: 'row',
@@ -598,14 +567,6 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
   },
   input: { marginBottom: 0 },
-  sendHint: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    textAlign: 'center',
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
   list: {
     gap: t.spacing[2],
   },

@@ -35,7 +35,7 @@ export const COPY = {
       cta: 'Add sets I caught',
     },
     emptyEnded: {
-      title: 'No Wrap for you here',
+      title: 'No sets in your Wrap',
       description: "You didn't pick or mark any sets at this festival.",
       cta: 'See the Crew Wrap',
     },
@@ -43,7 +43,7 @@ export const COPY = {
   },
   find: { name: 'Find', action: 'Find your crew', icon: 'find' },
   homeBase: {
-    name: 'Home Base', set: 'Set Home Base',
+    name: 'Home Base', set: 'Set Home Base', edit: 'Edit Home Base',
     hint: "Your crew's main meeting spot. Only the crew owner can change it.", icon: 'homeBase',
     planBLabel: 'Plan B (optional)', planBPlaceholder: 'Here at the top of each hour',
   },

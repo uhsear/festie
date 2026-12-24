@@ -192,7 +192,7 @@ function AppearancePage() {
         <View style={styles.row}>
           <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Ionicons
-              name={hapticsEnabled ? 'phone-portrait' : 'phone-portrait-outline'}
+              name="phone-portrait-outline"
               size={t.iconSize.md}
               color={hapticsEnabled ? t.colors.accent.aqua : t.colors.text.secondary}
             />

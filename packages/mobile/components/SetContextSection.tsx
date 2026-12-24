@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { usePicks, useSetContext } from '@festie/shared/hooks';
 import { COPY, PRIORITY_LABELS } from '@festie/shared/constants';
-import { artistDisplayName } from '@festie/shared/utils';
+import { artistDisplayName, spokenSetTimeRange } from '@festie/shared/utils';
 import type { SetContextEntry } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -41,7 +41,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
         style={styles.row}
         onPress={() => router.replace(`/set/${e.set.id}`)}
         accessibilityRole="button"
-        accessibilityLabel={`${COPY.setContext.openA11y(artist, stage, e.time, lead)}${pick ? ` ${PRIORITY_LABELS[pick]}.` : ''}`}
+        accessibilityLabel={`${COPY.setContext.openA11y(artist, stage, spokenSetTimeRange(e.set), lead)}${pick ? ` ${PRIORITY_LABELS[pick]}.` : ''}`}
         {...artistOpenActions(e.set, separator)}
       >
         <View style={styles.rowText}>

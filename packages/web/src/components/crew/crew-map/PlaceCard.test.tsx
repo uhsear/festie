@@ -98,11 +98,17 @@ describe('PlaceCard', () => {
 
   it('gives stages with no spot yet their names and Close only', () => {
     renderCard({
-      place: { ...stage, id: 'stages:s1', name: '3 stages, spots not set yet', kindLabel: 'Basscon, Mutate, Unreal', isGroup: true },
+      place: { ...stage, id: 'stages:s1', name: 'Basscon, Mutate, Unreal', kindLabel: 'Exact locations not announced yet', isGroup: true },
     });
-    expect(screen.getByRole('dialog')).toHaveTextContent(/^3 stages, spots not set yetBasscon, Mutate, Unreal$/);
+    expect(screen.getByRole('dialog')).toHaveTextContent(/^Basscon, Mutate, UnrealExact locations not announced yet$/);
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('never cuts the names of many stages with no spot', () => {
+    const name = Array.from({ length: 9 }, (_, i) => `Long Stage Name ${i + 1}`).join(', ');
+    renderCard({ place: { ...stage, name, isGroup: true } });
+    expect(screen.getByText(name).className).not.toContain('line-clamp');
   });
 
   it('has a neutral border, since aqua means selected', () => {

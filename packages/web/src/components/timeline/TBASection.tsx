@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
 import type { OtherPick } from '@festie/shared/hooks';
-import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
+import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel, spokenSetTimeRange } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS, COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import Avatar from '../ui/Avatar';
@@ -121,7 +121,7 @@ export default function TBASection({
               <button
                 type="button"
                 className="absolute inset-0 z-[1] cursor-pointer border-0 bg-transparent p-0 m-0"
-                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, ${timeRange ?? COPY.tba.time}${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
+                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, ${timeRange ? spokenSetTimeRange(s) : COPY.tba.time}${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
                 onClick={() => onOpenDetail(s)}
               />
               <div className="relative z-[2] pointer-events-none font-semibold text-sm mb-1">

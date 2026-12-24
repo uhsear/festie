@@ -260,6 +260,7 @@ export default function DobTermsFields({
                 </AppPressable>
               </View>
               <DateTimePicker
+                style={{ alignSelf: 'center' }}
                 value={dob ?? pickerStart}
                 mode="date"
                 display="spinner"

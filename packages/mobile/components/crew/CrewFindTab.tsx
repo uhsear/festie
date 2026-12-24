@@ -114,8 +114,13 @@ export default function CrewFindTab({
 
       <CrewStatus crewId={crew.id} currentUserId={user.id} />
 
-      {pointsEmpty && !crew.homeBaseLocation ? null : <SectionLabel>Meeting points</SectionLabel>}
-      {crew.homeBaseLocation ? homeBase : null}
+      {/* CrewMeetingPoints draws the title and a saved Home Base, except when it has no points to show. */}
+      {pointsEmpty ? (
+        <>
+          {pointsEmpty && !crew.homeBaseLocation ? null : <SectionLabel>Meeting points</SectionLabel>}
+          {crew.homeBaseLocation ? homeBase : null}
+        </>
+      ) : null}
       {/* display none, not unmounted: the list inside loads the points, and an empty wrapper would still take a gap. */}
       <View style={pointsEmpty ? { display: 'none' } : undefined}>
         <CrewMeetingPoints
@@ -128,6 +133,12 @@ export default function CrewFindTab({
           days={crewFestival ? festivalDays : undefined}
           onEmptyChange={setPointsEmpty}
           columnWidth={paneWidth}
+          heading={
+            <View style={styles.sectionHeadTitle}>
+              <SectionLabel style={styles.sectionLabelFlush}>Meeting points</SectionLabel>
+            </View>
+          }
+          homeBase={crew.homeBaseLocation ? homeBase : null}
         />
       </View>
       {crew.homeBaseLocation ? null : homeBase}

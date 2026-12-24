@@ -37,7 +37,7 @@ export default function HandOverSheet({ visible, crewName, candidates, notice = 
 
   return (
     <SheetShell visible={visible} onClose={close} backdropLabel="Close" maxHeight="80%">
-      <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {crewCopy.handOverTitle(crewName)}
       </Text>
       <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>

@@ -108,11 +108,11 @@ function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
   );
 }
 
-/** One artist's genres, Spotify logo row and links, or one line that says there are none. */
+/** One artist's genres and links, the Spotify logo first, or one line that says there are none. */
 function ArtistDetails({ artist }: { artist: Artist }) {
   const styles = useStyles();
   const attribution = spotifyAttributionFor([artist]);
-  // The logo row already opens the artist's Spotify page.
+  // The logo pill already opens the artist's Spotify page.
   const links = artistLinkEntries(artist.links).filter((link) => link.url !== attribution?.href);
   if (!artist.photo && !artist.genres?.length && !attribution && links.length === 0) {
     return (
@@ -128,9 +128,9 @@ function ArtistDetails({ artist }: { artist: Artist }) {
           {artist.genres.map(genreChipLabel).join(' · ')}
         </Text>
       ) : null}
-      {attribution ? <SpotifyAttribution href={attribution.href} /> : null}
-      {links.length > 0 ? (
+      {attribution || links.length > 0 ? (
         <View style={styles.linkRow}>
+          {attribution ? <SpotifyAttribution pill href={attribution.href} /> : null}
           {links.map((link) => (
             <ArtistLinkPill
               key={link.key}

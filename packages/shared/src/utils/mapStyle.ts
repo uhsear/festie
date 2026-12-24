@@ -44,8 +44,65 @@ function openFreeMapStyleUrl(theme: ThemePreference = 'stage'): string {
   return `https://${OPENFREEMAP_HOST}/styles/${theme === 'daylight' ? 'positron' : 'dark'}`;
 }
 
+/** Stage-theme map colours, light enough to find your way at night and quieter than every marker. */
+const STAGE_MAP = {
+  water: '#1c3a5a',
+  building: '#2a2a38',
+  casing: '#3a3a4a',
+  minorRoad: '#4a4a5e',
+  majorRoad: '#5a5a70',
+  roadName: '#8a8aa0',
+  placeName: '#a8a8bc',
+  nameHalo: '#0c0c0c',
+} as const;
+
+/** [layer id, paint property, value] */
+type BasemapPaint = readonly [layer: string, property: string, value: string | number];
+
+const PLACE_NAME_LAYERS = ['place_other', 'place_suburb', 'place_village', 'place_town', 'place_city', 'place_city_large'];
+
+const STAGE_BASEMAP_PAINT: readonly BasemapPaint[] = [
+  ['water', 'fill-color', STAGE_MAP.water],
+  ['waterway', 'line-color', STAGE_MAP.water],
+  ['building', 'fill-color', STAGE_MAP.building],
+  ['building', 'fill-outline-color', STAGE_MAP.casing],
+  ['highway_path', 'line-color', STAGE_MAP.minorRoad],
+  ['highway_path', 'line-opacity', 1],
+  ['highway_minor', 'line-color', STAGE_MAP.minorRoad],
+  ['highway_minor', 'line-opacity', 1],
+  ['highway_major_casing', 'line-color', STAGE_MAP.casing],
+  ['highway_major_inner', 'line-color', STAGE_MAP.majorRoad],
+  ['highway_major_subtle', 'line-color', STAGE_MAP.majorRoad],
+  ['highway_motorway_casing', 'line-color', STAGE_MAP.casing],
+  ['highway_motorway_inner', 'line-color', STAGE_MAP.majorRoad],
+  ['highway_motorway_subtle', 'line-color', STAGE_MAP.majorRoad],
+  // Served at half strength, the one-way arrows fade into the lighter roads.
+  ['road_oneway', 'icon-opacity', 1],
+  ['road_oneway_opposite', 'icon-opacity', 1],
+  ['highway_name_other', 'text-color', STAGE_MAP.roadName],
+  ['highway_name_motorway', 'text-color', STAGE_MAP.roadName],
+  // The served style gives motorway names no halo, and they sit on the road that is now light.
+  ['highway_name_motorway', 'text-halo-color', STAGE_MAP.nameHalo],
+  ['highway_name_motorway', 'text-halo-width', 1],
+  // Town names sit on the main roads, so they need a lighter text and a solid halo there.
+  ...PLACE_NAME_LAYERS.flatMap((id): BasemapPaint[] => [
+    [id, 'text-color', STAGE_MAP.placeName],
+    [id, 'text-halo-color', STAGE_MAP.nameHalo],
+    [id, 'text-halo-blur', 0],
+  ]),
+];
+
+/**
+ * The paint to set over a style from `pickMapStyle` once it loads. OpenFreeMap's dark style draws roads at
+ * about 1.1:1 on its ground, too dark to read. Empty for Daylight and for a PMTiles style, which has its own
+ * palette. The remote style can rename a layer, so the caller skips an id the map does not have.
+ */
+export function basemapPaint(style: object | string, theme: ThemePreference): readonly BasemapPaint[] {
+  return typeof style === 'string' && theme !== 'daylight' ? STAGE_BASEMAP_PAINT : [];
+}
+
 const PMTILES_PALETTE = {
-  stage: { background: '#0c0c14', earth: '#15151f', landuse: '#1a2a1f', water: '#13263a', roads: '#3a3a4a', roadWidth: 1, buildings: '#23232f' },
+  stage: { background: '#0c0c14', earth: '#15151f', landuse: '#1a2a1f', water: STAGE_MAP.water, roads: STAGE_MAP.majorRoad, roadWidth: 1, buildings: STAGE_MAP.building },
   daylight: { background: '#f2f0eb', earth: '#ece9e2', landuse: '#dcebd5', water: '#b8d4ea', roads: '#c9c5bd', roadWidth: 1.5, buildings: '#ddd8cf' },
 } as const;
 

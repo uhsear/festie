@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pickMapStyle, pmtilesVectorStyle, OPENFREEMAP_HOST, isPmtilesInput, setOfflineBasemap } from '../mapStyle';
+import { basemapPaint, pickMapStyle, pmtilesVectorStyle, OPENFREEMAP_HOST, isPmtilesInput, setOfflineBasemap } from '../mapStyle';
 
 describe('pickMapStyle', () => {
   it('uses the dark OpenFreeMap style for Stage and when no theme is given', () => {
@@ -36,6 +36,45 @@ describe('pmtilesVectorStyle', () => {
   it('pickMapStyle passes the theme to the PMTiles style', () => {
     const cfg = { version: 1 as const, offlineBasemap: { pmtilesUrl: 'https://festie.us/b.pmtiles' } };
     expect(bg(pickMapStyle(cfg, 'daylight') as any)).toBe('#f2f0eb');
+  });
+});
+
+describe('roads on the dark basemap', () => {
+  const luminance = (hex: string) =>
+    [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+      const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+      return sum + weight * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    }, 0);
+  const contrast = (light: string, dark: string) => (luminance(light) + 0.05) / (luminance(dark) + 0.05);
+
+  it('lifts roads to 2:1 and road names to 4.5:1 on the ground OpenFreeMap serves', () => {
+    const paint = basemapPaint(pickMapStyle(null, 'stage'), 'stage');
+    const value = (id: string, property: string) => String(paint.find(([l, p]) => l === id && p === property)?.[2]);
+    for (const id of ['highway_path', 'highway_minor', 'highway_major_inner', 'highway_motorway_inner']) {
+      expect(contrast(value(id, 'line-color'), '#0c0c0c'), id).toBeGreaterThan(2);
+    }
+    for (const id of ['highway_name_other', 'highway_name_motorway']) {
+      expect(contrast(value(id, 'text-color'), '#0c0c0c'), id).toBeGreaterThan(4.5);
+    }
+    // Place names lie on the lighter roads, so the halo behind them must be solid.
+    for (const id of ['place_other', 'place_suburb', 'place_village', 'place_town', 'place_city', 'place_city_large']) {
+      expect(contrast(value(id, 'text-color'), value(id, 'text-halo-color')), id).toBeGreaterThan(4.5);
+      expect(value(id, 'text-halo-blur'), id).toBe('0');
+    }
+  });
+
+  it('draws the one-way arrows at full strength on the lighter roads', () => {
+    const paint = basemapPaint(pickMapStyle(null, 'stage'), 'stage');
+    expect(paint).toContainEqual(['road_oneway', 'icon-opacity', 1]);
+    expect(paint).toContainEqual(['road_oneway_opposite', 'icon-opacity', 1]);
+  });
+
+  it('leaves Daylight and a PMTiles basemap to their own colours', () => {
+    const saved = pmtilesVectorStyle('https://festie.us/b.pmtiles');
+    expect(basemapPaint(pickMapStyle(null, 'daylight'), 'daylight')).toEqual([]);
+    expect(basemapPaint(saved, 'stage')).toEqual([]);
+    const color = (id: string, property: string) => (saved.layers.find((l) => l.id === id) as any).paint[property];
+    expect(contrast(color('roads', 'line-color'), color('earth', 'fill-color'))).toBeGreaterThan(2);
   });
 });
 

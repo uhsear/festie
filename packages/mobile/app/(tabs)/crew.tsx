@@ -423,10 +423,10 @@ function CrewScreen() {
   }, []);
 
   const handleRegenerate = (crewId: string) => {
-    Alert.alert('Regenerate invite code', 'The current code will stop working. Continue?', [
+    Alert.alert('Replace invite code?', 'The current code will stop working. Continue?', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Regenerate',
+        text: 'Replace',
         style: 'destructive',
         onPress: async () => {
           setRegenBusy(true);
@@ -434,7 +434,7 @@ function CrewScreen() {
             await regenerateInvite(crewId);
             showNotice(crewCopy.inviteRegenerated);
           } catch (err) {
-            reportFailure("Couldn't regenerate the code", err);
+            reportFailure("Couldn't replace the invite code", err);
           } finally {
             setRegenBusy(false);
           }

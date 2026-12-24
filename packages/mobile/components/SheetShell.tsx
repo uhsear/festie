@@ -3,6 +3,7 @@ import {
   Keyboard,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -156,11 +157,23 @@ function SheetContent({ visible, onClose, onExited, backdropLabel, maxHeight, ke
   // A native tab nests its own SafeAreaProvider, whose inset counts the tab bar that the Modal covers.
   const insets = { bottom: sheetBottomInset(useSafeAreaInsets().bottom, initialWindowMetrics?.insets.bottom) };
   const { pan, onLayout, scrimStyle, panelStyle } = useSheetMotion({ visible, onClose, onExited, keyboardAvoiding });
+  // The iOS keyboard covers the home indicator, so its inset would be an empty strip above the keys.
+  // Android reports a keyboard height without the system bar, so the inset stays there.
+  const [iosKeyboardUp, setIosKeyboardUp] = useState(false);
+  useEffect(() => {
+    if (!keyboardAvoiding || Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardWillShow', () => setIosKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setIosKeyboardUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [keyboardAvoiding]);
   // A sheet on its way out takes no more taps, so a row cannot fire twice.
   const pointerEvents = visible ? 'auto' : 'none';
 
   const panel = (
-    <Animated.View style={[styles.sheet, { paddingBottom: t.spacing[5] + insets.bottom }, style, panelStyle]}>
+    <Animated.View style={[styles.sheet, { paddingBottom: t.spacing[5] + insets.bottom }, iosKeyboardUp && { paddingBottom: t.spacing[5] }, style, panelStyle]}>
       {/* First, so it paints behind: when the sheet grows it can keep its old place and would cover the last button. */}
       <View style={styles.apron} />
       <View style={styles.band} {...pan.panHandlers}>

@@ -18,6 +18,7 @@ import {
   type MapPlace,
 } from '@festie/shared/utils';
 import { shareOrCopy } from '../../../lib/share';
+import { cn } from '@/lib/utils';
 import Button, { buttonClasses } from '../../ui/Button';
 
 interface Props {
@@ -105,7 +106,11 @@ export default function PlaceCard({
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 break-words text-sm font-semibold text-text-primary" title={place.name}>
+          {/* A group's names are all the card has to say, so none may be cut. */}
+          <p
+            className={cn(!place.isGroup && 'line-clamp-2', 'break-words text-sm font-semibold text-text-primary')}
+            title={place.name}
+          >
             {place.name}
           </p>
           {lineupDay === null && <p className="text-xs text-text-secondary">{place.kindLabel}</p>}

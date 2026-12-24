@@ -15,7 +15,7 @@ describe('t47 mobile inbox wiring', () => {
   it('each row names its festival and uses the shared label', () => {
     const src = read('app/inbox.tsx');
     expect(src).toContain('inboxRowLabel(item, ago, unread)');
-    expect(src).toContain('item.festivalName');
+    expect(src).toContain('inboxFestivalName(item)');
   });
 
   it('the artist line carries the same "Artist:" prefix as web', () => {
@@ -61,7 +61,7 @@ describe('inbox offline and bell badge', () => {
   it('shows the saved-notifications notice and joins time and festival on one line', () => {
     const inbox = src('app/inbox.tsx');
     expect(inbox).toContain('INBOX_SAVED_NOTICE');
-    expect(inbox).toContain("[ago, item.festivalName].filter(Boolean).join(' · ')");
+    expect(inbox).toContain("[ago, inboxFestivalName(item)].filter(Boolean).join(' · ')");
     expect(inbox).toContain('accessibilityLiveRegion="polite"');
   });
   it('draws the bell count with the shared aqua-tint CountBadge', () => {
