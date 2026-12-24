@@ -115,8 +115,8 @@ describe('openapi: generateOpenAPISpec', () => {
 
   it('includes notification endpoints', () => {
     const spec = generateOpenAPISpec({});
-    assert.ok(spec.paths['/api/v1/notifications/tokens']);
-    assert.ok(spec.paths['/api/v1/notifications/preferences']);
+    assert.ok(spec.paths['/api/v1/notifications/token']);
+    assert.ok(spec.paths['/api/v1/notifications/prefs']);
   });
 
   it('includes admin bulk endpoints', () => {
@@ -290,7 +290,6 @@ const ALLOWLIST: Record<string, string> = {
   'DELETE /api/v1/crews/{crewId}/rides/{itemId}': 'undocumented: public route not yet in the spec',
   'DELETE /api/v1/crews/{crewId}/rides/{itemId}/seat': 'undocumented: public route not yet in the spec',
   'DELETE /api/v1/festivals/{id}': 'undocumented: public route not yet in the spec',
-  'DELETE /api/v1/notifications/token': 'undocumented: public route not yet in the spec',
   'DELETE /api/v1/profiles/{id}': 'undocumented: public route not yet in the spec',
   'DELETE /api/v1/ratings/{setId}': 'undocumented: public route not yet in the spec',
   'GET /api/v1/account/export': 'undocumented: public route not yet in the spec',
@@ -341,7 +340,6 @@ const ALLOWLIST: Record<string, string> = {
   'GET /api/v1/internal/metrics-json': 'internal: out of the public spec on purpose',
   'GET /api/v1/metrics': 'internal: out of the public spec on purpose',
   'GET /api/v1/notifications/history': 'undocumented: public route not yet in the spec',
-  'GET /api/v1/notifications/prefs': 'undocumented: public route not yet in the spec',
   'GET /api/v1/notifications/topics/{festivalId}': 'undocumented: public route not yet in the spec',
   'GET /api/v1/notifications/vapid-key': 'undocumented: public route not yet in the spec',
   'GET /api/v1/ratings/crew-wrap/{crewId}/{festivalId}': 'undocumented: public route not yet in the spec',
@@ -357,8 +355,6 @@ const ALLOWLIST: Record<string, string> = {
   'PATCH /api/v1/account/payment-handles': 'undocumented: public route not yet in the spec',
   'PATCH /api/v1/account/public-schedule': 'undocumented: public route not yet in the spec',
   'PATCH /api/v1/admin/artists/{id}': 'admin: out of the public spec on purpose',
-  'PATCH /api/v1/notifications/prefs': 'undocumented: public route not yet in the spec',
-  'PATCH /api/v1/profiles/{id}': 'undocumented: public route not yet in the spec',
   'POST /api/v1/account/avatar': 'undocumented: public route not yet in the spec',
   'POST /api/v1/account/email': 'undocumented: public route not yet in the spec',
   'POST /api/v1/account/share-link/{festivalId}': 'undocumented: public route not yet in the spec',
@@ -402,7 +398,6 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/auth/unsubscribe': 'undocumented: public route not yet in the spec',
   'POST /api/v1/auth/verify': 'undocumented: public route not yet in the spec',
   'POST /api/v1/calendar-sync/{festivalId}': 'undocumented: public route not yet in the spec',
-  'POST /api/v1/crews/join': 'undocumented: public route not yet in the spec',
   'POST /api/v1/crews/{crewId}/checkin': 'undocumented: public route not yet in the spec',
   'POST /api/v1/crews/{crewId}/checkin/done': 'undocumented: public route not yet in the spec',
   'POST /api/v1/crews/{crewId}/expenses/remind': 'undocumented: public route not yet in the spec',
@@ -431,8 +426,6 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/festivals/{id}/unarchive': 'admin: documented under /api/v1/admin/festivals/{id}/unarchive',
   'POST /api/v1/metrics/web-vitals': 'internal: out of the public spec on purpose',
   'POST /api/v1/notifications/read': 'undocumented: public route not yet in the spec',
-  'POST /api/v1/notifications/token': 'undocumented: public route not yet in the spec',
-  'POST /api/v1/profiles': 'undocumented: public route not yet in the spec',
   'POST /api/v1/ratings/{setId}': 'undocumented: public route not yet in the spec',
   'PUT /api/v1/account/display-name': 'undocumented: public route not yet in the spec',
   'PUT /api/v1/account/payment-handles': 'undocumented: public route not yet in the spec',
@@ -452,9 +445,7 @@ const ALLOWLIST: Record<string, string> = {
   'PUT /api/v1/crews/{crewId}/rides/{itemId}': 'undocumented: public route not yet in the spec',
   'PUT /api/v1/crews/{crewId}/transfer': 'undocumented: public route not yet in the spec',
   'PUT /api/v1/festivals/{id}': 'undocumented: public route not yet in the spec',
-  'PUT /api/v1/notifications/prefs': 'undocumented: public route not yet in the spec',
   'PUT /api/v1/notifications/topics/{festivalId}': 'undocumented: public route not yet in the spec',
-  'PUT /api/v1/profiles/{id}': 'undocumented: public route not yet in the spec',
   'PUT /api/v1/ratings/{setId}/caught': 'undocumented: public route not yet in the spec',
 };
 
@@ -469,6 +460,12 @@ describe('openapi: route coverage', () => {
   it('documents every public /api/v1 route or lists it in ALLOWLIST', () => {
     const missing = routes.filter((key) => !documented.has(key) && !(key in ALLOWLIST));
     assert.deepEqual(missing, [], 'Undocumented routes: document them in lib/openapi.ts or add them to ALLOWLIST with a reason.');
+  });
+
+  it('documents only registered /api/v1 routes', () => {
+    const live = new Set(routes);
+    const phantom = [...documented].filter((key) => key.includes(' /api/v1/') && !live.has(key));
+    assert.deepEqual(phantom, [], 'Documented operations that no route serves. Correct the method or path in lib/openapi.ts.');
   });
 
   it('keeps ALLOWLIST free of stale entries', () => {
