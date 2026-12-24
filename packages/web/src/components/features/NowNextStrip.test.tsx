@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent } from '@testing-library/react';
 
 const state: Record<string, unknown> = {};
 const nav = vi.fn();
@@ -17,7 +17,7 @@ vi.mock('@festie/shared/hooks', () => ({
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => nav }));
 vi.mock('../../hooks/useSetStatus', () => ({ useNow: () => nowMs }));
 
-import NowNextStrip from './NowNextStrip';
+import NowNextStrip, { useNowNextFocus, useNowNextToday } from './NowNextStrip';
 
 const local = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo, d, h, mi).getTime();
 const mk = (id: string, date: string, startTime: string, endTime: string, dayIndex: number) => ({
@@ -55,6 +55,15 @@ describe('NowNextStrip', () => {
     state.selectedDay = 0;
     render(<NowNextStrip />);
     expect(screen.getByTestId('now-next-strip')).toBeInTheDocument();
+    delete state.selectedDay;
+  });
+
+  it('keeps today\'s pick for the banner while another day is selected, and not for the strip', () => {
+    nowMs = local(2030, 5, 15, 20, 48);
+    state.selectedDay = 1;
+    const { result } = renderHook(() => ({ today: useNowNextToday(), focus: useNowNextFocus() }));
+    expect(result.current.today).not.toBeNull();
+    expect(result.current.focus).toBeNull();
     delete state.selectedDay;
   });
 

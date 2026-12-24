@@ -14,7 +14,7 @@ import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { cn } from '../../lib/utils';
 import { stageTextColor } from '../ui/StageBadge';
-import TimelineGridCell from './TimelineGridCell';
+import TimelineGridCell, { type TileEntrance } from './TimelineGridCell';
 
 const SLOT_MINUTES = 15;
 
@@ -157,6 +157,35 @@ interface TimelineGridProps {
   onSavePick: (setId: string, priority: string | null) => void;
 }
 
+// Module level, so it outlives the route: the staggered entrance plays on the first grid of the visit only.
+let gridEntered = false;
+
+export function resetGridEntrance() {
+  gridEntered = false;
+}
+
+/**
+ * How each tile arrives: staggered on the first grid of the visit, from the new day's side on a day change. A tile that
+ * a filter or a search brings back, or one added later, does not move.
+ */
+function useTileEntrance(day: number, sets: FestivalSet[]): (setId: string) => TileEntrance {
+  const [entrance, setEntrance] = useState(() => ({
+    day,
+    kind: (gridEntered ? 'none' : 'stagger') as TileEntrance,
+    ids: new Set(sets.map((s) => s.id)),
+  }));
+  const shown = new Set(sets.map((s) => s.id));
+  if (entrance.day !== day) {
+    setEntrance({ day, kind: day > entrance.day ? 'day-enter-next' : 'day-enter-prev', ids: shown });
+  } else if ([...entrance.ids].some((id) => !shown.has(id))) {
+    setEntrance({ ...entrance, ids: new Set([...entrance.ids].filter((id) => shown.has(id))) });
+  }
+  useEffect(() => {
+    if (sets.length > 0) gridEntered = true;
+  }, [sets]);
+  return (setId) => (entrance.ids.has(setId) ? entrance.kind : 'none');
+}
+
 export default function TimelineGrid({
   visibleStages,
   timedSets,
@@ -176,6 +205,7 @@ export default function TimelineGrid({
   onSavePick,
 }: TimelineGridProps) {
   const theme = useUIStore((state) => state.theme);
+  const entranceOf = useTileEntrance(selectedDay, timedSets);
   // Pre-compute stageId -> sets map once instead of filtering inside every
   // stage column .map() iteration. O(n) once vs O(stages * sets) per render.
   const setsByStage = useMemo(() => {
@@ -349,9 +379,11 @@ export default function TimelineGrid({
             <TimelineGridCell
               key={s.id}
               set={s}
+              entrance={entranceOf(s.id)}
               stageName={st.name}
               stageColor={color}
               columnIndex={ci}
+              lastColumn={ci === visibleStages.length - 1}
               topSlot={topSlot}
               spanSlots={spanSlots}
               rowHeight={rowHeight}

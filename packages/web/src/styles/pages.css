@@ -78,19 +78,6 @@
   outline-offset: -3px;
   border-radius: 12px;
 }
-@keyframes card-crew-in {
-  from {
-    opacity: 0;
-    transform: translateX(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-.card-grid .card-overlap {
-  animation: card-crew-in var(--duration-med) var(--ease-out) both;
-}
 .card-grid .card-priority-btn {
   position: relative;
 }
@@ -351,9 +338,6 @@
   .set-card:hover {
     transform: none !important;
     transition: none !important;
-  }
-  .card-grid .card-overlap {
-    animation: none;
   }
 }
 /* Panes beside each other where they fit; one column below 64rem. */

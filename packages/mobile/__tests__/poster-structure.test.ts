@@ -50,6 +50,18 @@ describe('web and mobile posters share one structure', () => {
     }
   });
 
+  it('both lock-screen posters draw the shared flag and the pick marks of the app, never font characters', () => {
+    for (const p of ['web/src/components/features/LockscreenPoster.tsx', 'mobile/components/LockscreenPoster.tsx']) {
+      const src = read(p);
+      expect(src).toContain('fill={flag.color} d={flag.path}');
+      for (const key of ['row', 'time', 'corner', 'legend']) expect(src).toContain(`LOCKSCREEN_MARK_U.${key}`);
+      expect(src).toContain('festieIconParts(LOCKSCREEN_MARK_ICON[icon])');
+      expect(src).toContain('PRIORITY_SYMBOLS');
+      expect(src).not.toMatch(/[★●○]/);
+      expect(src).not.toMatch(/gradient|blur/i);
+    }
+  });
+
   it('both schedule posters draw the shared layout: one cloth, whole act names and the footer lockup', () => {
     for (const p of ['web/src/components/features/ScheduleImagePoster.tsx', 'mobile/components/ScheduleImagePoster.tsx']) {
       const src = read(p);

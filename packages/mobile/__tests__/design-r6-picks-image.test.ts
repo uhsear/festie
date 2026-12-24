@@ -11,11 +11,11 @@ describe('design r6 picks image', () => {
     expect(src).not.toContain('Format: ');
   });
 
-  it('names the Dark/Light control Colours and the glow switch Glow', () => {
+  it('names the Dark/Light control Colours and the flag switch Flag', () => {
     expect(src).toContain('accessibilityLabel="Colours"');
     expect(src).not.toContain('accessibilityLabel="Style"');
     expect(src).toContain("heading('Colours')");
-    expect(src).toContain("switchRow('Glow', lockStyle === 'poster'");
+    expect(src).toContain("switchRow('Flag', lockStyle === 'poster'");
   });
 
   it('uses one term, Lock screen, for the shape', () => {

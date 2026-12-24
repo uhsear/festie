@@ -6,7 +6,7 @@ import { useUrgentBannerShowing } from '@festie/shared/hooks';
 import { useHaptics } from '../../hooks/useHaptics';
 import { buttonClasses } from '../ui/Button';
 import IconButton from '../ui/IconButton';
-import { useNowNextFocus } from './NowNextStrip';
+import { useNowNextToday } from './NowNextStrip';
 
 /**
  * FestivalDayBanner — offers the Now & Next page on festival days. Ported from legacy renderFestivalModeDayBanner in
@@ -28,10 +28,10 @@ export default function FestivalDayBanner() {
   const { select } = useHaptics();
   // An SOS or urgent announcement is the only banner that matters then; the nudge returns when it clears.
   const urgentShowing = useUrgentBannerShowing();
-  // The Now & Next strip under the sub-header opens the same page, so the nudge would only push the lineup down.
-  const stripShowing = useNowNextFocus() !== null;
+  // The Now & Next strip on the Lineup opens the same page, so the nudge would only push the lineup down.
+  const hasPickToday = useNowNextToday() !== null;
 
-  const hidden = dismissed || urgentShowing || stripShowing;
+  const hidden = dismissed || urgentShowing || hasPickToday;
 
   const dismiss = () => {
     try {
